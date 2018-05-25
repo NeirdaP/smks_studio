@@ -12,7 +12,7 @@ import os
 import nuke  # @UnresolvedImport
 import nukescripts.panels  # @UnresolvedImport
 
-from kabaret.app.ui.gui.widgets.find_qt import QtCore
+from qtpy import QtCore
 
 print("WARNING: Not implemented !")
 

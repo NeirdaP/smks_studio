@@ -2,7 +2,7 @@ import sys
 import os
 
 from kabaret.app.ui.gui.widgets.view import View
-from kabaret.app.ui.gui.widgets.find_qt import QtGui
+from qtpy import QtGui, QtWidgets
 
 print ("WARNING: experimental implementation !")
 
@@ -50,10 +50,10 @@ class TDView(View):
 
         # GUI
 
-        self.toolbar = QtGui.QToolBar(top_parent)
+        self.toolbar = QtWidgets.QToolBar(top_parent)
         top_layout.addWidget(self.toolbar)
 
-        scrolled_parent.setLayout(QtGui.QVBoxLayout())
+        scrolled_parent.setLayout(QtWidgets.QVBoxLayout())
         scrolled_parent.layout().setContentsMargins(1, 1, 1, 1)
 
         self.host = TDToolHost(self, scrolled_parent)
@@ -162,13 +162,13 @@ class TDView(View):
         self.host.on_show()
 
 
-class TDToolHost(QtGui.QWidget):
+class TDToolHost(QtWidgets.QWidget):
 
     def __init__(self, view, parent):
         super(TDToolHost, self).__init__(parent)
         self.view = view
         self.tool = None
-        lo = QtGui.QVBoxLayout()
+        lo = QtWidgets.QVBoxLayout()
         lo.setContentsMargins(0, 0, 0, 0)
         self.setLayout(lo)
 

@@ -6,7 +6,6 @@ from kabaret.app.ui import gui
 from dev_studio.icons import gui as _ # register our icons.gui resourses
 from dev_studio.icons import flow as _  # register our icons.flow resourses
 
-
 from kabaret.app.ui.gui.styles import Style
 from qtpy import QtWidgets, QtGui
 
@@ -21,7 +20,7 @@ class MyStyle(Style):
     def __init__(self):
         super(MyStyle, self).__init__('MyStyle')
 
-    def apply(self, widget):
+    def apply(self, widget=None):
 
         app = QtWidgets.QApplication.instance()
 
@@ -34,12 +33,8 @@ class MyStyle(Style):
 
             QtWidgets.QApplication.setPalette(palette)
 
-# Uncomment this to activate MyStyle
-#MyStyle() # install my style (the last installed is set as default)
-
 
 class MyStudioGUISession(gui.KabaretStandaloneGUISession):
-
     pass
 
 
@@ -52,4 +47,3 @@ if __name__ == '__main__':
     session.cmds.Cluster.connect(host, port, cluster_name)
     session.start()
     session.close()
- 

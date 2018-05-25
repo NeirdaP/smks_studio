@@ -33,7 +33,7 @@ def create_new_td_view():
     if _MWW is None:
         raise Exception('No Main Window Manager, cannot create a view.')
     
-    view = _MWW.add_view(TDView.view_type_name())
+    return _MWW.add_view(TDView.view_type_name())
 
 
 def _on_connect_action():
