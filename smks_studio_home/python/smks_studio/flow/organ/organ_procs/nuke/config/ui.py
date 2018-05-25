@@ -12,10 +12,9 @@ import os
 import nuke  # @UnresolvedImport
 import nukescripts.panels  # @UnresolvedImport
 
-from client.qt import embedded
 from kabaret.app.ui.gui.widgets.find_qt import QtCore
-from studio.clients.maya.flow_context_view import FlowContextView
-from studio.clients.standalone.flow.object_view import FlowObjectView
+
+print("WARNING: Not implemented !")
 
 _CLIENT = None
 _CONTEXT_OID = None
@@ -31,15 +30,19 @@ def on_client_ready():
 def init_client():
     global _CLIENT
     global _TICK_TIMER
-    
-    _CLIENT = embedded.create_client()
-    _CLIENT.add_ready_handler(on_client_ready)
-    
-    _TICK_TIMER = QtCore.QTimer()
-    _TICK_TIMER.timeout.connect(_CLIENT.tick)
-    _TICK_TIMER.start(100)
 
-    nuke.addOnScriptClose(uninit_client)
+    # TODO: remplace client
+    print("WARNING: Not implemented !")
+
+    # from kabaret.app.ui.gui import embedded
+    # _CLIENT = embedded.create_client()
+    # _CLIENT.add_ready_handler(on_client_ready)
+    #
+    # _TICK_TIMER = QtCore.QTimer()
+    # _TICK_TIMER.timeout.connect(_CLIENT.tick)
+    # _TICK_TIMER.start(100)
+    #
+    # nuke.addOnScriptClose(uninit_client)
 
     return _CLIENT
 
@@ -56,52 +59,6 @@ def set_context_oid(oid):
 
 class NoMainWindow(object):
     pass
-
-class FlowContextPanel(FlowContextView):
-    '''
-    Overrides the FlowContextView to allow existing w/o a main_window and using the 
-    global client.
-    '''
-
-    def __init__(self):
-        client = get_client()
-        context_oid = get_context_oid()
-        super(FlowContextPanel, self).__init__(client, None, NoMainWindow(), context_oid)
-
-    def delete_on_close(self):
-        return True
-
-    def duplicate_view(self, *extra_args, **extra_kwargs):
-        raise NotImplementedError('yet...')
-
-class FlowObjectPanel(FlowObjectView):
-    '''
-    Overrides the FlowObjectView to allow existing w/o a main_window and using the 
-    global client.
-    '''
-
-    def __init__(self):
-        client = get_client()
-        context_oid = get_context_oid()
-        super(FlowObjectPanel, self).__init__(client, None, NoMainWindow(), context_oid)
-
-    def delete_on_close(self):
-        return True
-
-    def duplicate_view(self, *extra_args, **extra_kwargs):
-        raise NotImplementedError('yet...')
-
-#class TestPanel(QtGui.QWidget):
-#    
-#    def __init__(self):
-#        print 'CREATING TEST PANEL WIDGET'
-#        super(TestPanel, self).__init__()
-#        
-#        self.setLayout(QtGui.QVBoxLayout())
-#        self.b = QtGui.QPushButton('TEST', self)
-#        self.layout().addWidget(self.b)
-#        
-#        self.show()
 
 def my_registerWidgetAsPanel(widget, name, id):
     '''

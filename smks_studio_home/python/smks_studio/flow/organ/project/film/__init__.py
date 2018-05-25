@@ -3,7 +3,6 @@
 import kabaret.flow2 as flow
 
 # smks_studio.flow.organ imports
-from ...objectslib.search import SearchGroup
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
@@ -27,41 +26,6 @@ class CreateEditCutAction(flow.Action):
         edit.cuts.touch()
         self.message.set('Cut %r created.' % (cut_name,))
 
-class FilmSearchGroup(SearchGroup):
-    
-    _PRESETS = {
-        'Assets_Statuses': dict(
-            query_select='\n'.join((
-                'name = this.name()',
-                'mod = this.mod.status.get()',
-                'setup = this.setup.status.get()',
-                'hair = this.hair.status.get()',
-                'shad_anim = this.shad_anim.status.get()',
-                'shad_render = this.shad_render.status.get()',
-                'usable = not this.usable.get() and "X" or ""',
-                'comment = this.comment.get()',
-            )),
-            query_from='CastingItem',
-            query_as='this.asset.get()',
-            query_where='',
-            query_sort_by='name',
-        ),
-        'Shot_Statuses': dict(
-            query_select='\n'.join((
-                'name = this.sequence.name()+"/"+this.name()',
-                'status = this.status.get()',
-                'anim = this.anim.status.get()',
-                'bake = this.bake.status.get()',
-                'lighting = this.bake.status.get()',
-                'render = this.bake.status.get()',
-                'comp = this.bake.status.get()',
-            )),
-            query_from='Shot',
-            query_as='',
-            query_where='',
-            query_sort_by='name',
-        ),
-    }
 
 class Film(flow.Object, FolderMixin):
     
@@ -73,8 +37,7 @@ class Film(flow.Object, FolderMixin):
     shared_vrak = flow.Child(SharedVraks)
     sequences = flow.Child(Sequences)
     create_edit_cut = flow.Child(CreateEditCutAction)
-    
-    search = flow.Child(FilmSearchGroup)
+
     
 class CreateFilmAction(flow.Action):
 

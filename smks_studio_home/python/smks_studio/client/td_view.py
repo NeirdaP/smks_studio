@@ -1,8 +1,10 @@
 import sys
 import os
 
-from client.qt.find_qt import QtGui, QtCore
-from client.qt.widgets.view import View
+from kabaret.app.ui.gui.widgets.view import View
+from kabaret.app.ui.gui.widgets.find_qt import QtGui
+
+print ("WARNING: experimental implementation !")
 
 
 class TDView(View):
@@ -196,27 +198,3 @@ class TDToolHost(QtGui.QWidget):
 
     def ensure_visible(self, w):
         self.view._scroll_area.ensureWidgetVisible(w)
-
-
-class TDTool(QtGui.QWidget):
-
-    def __init__(self, client, toolbar, parent):
-        super(TDTool, self).__init__(parent)
-        self.client = client
-        self.toolbar = toolbar
-        self.build()
-
-    def build(self):
-        pass
-
-    def ensure_visible(self, w):
-        self.parentWidget().ensure_visible(w)
-
-    def on_hide(self):
-        pass
-
-    def on_show(self):
-        pass
-
-    def on_die(self):
-        pass
