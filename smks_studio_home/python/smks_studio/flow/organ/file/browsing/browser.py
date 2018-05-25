@@ -1,0 +1,809 @@
+# lib imports
+
+import glob
+import os
+import shutil
+
+import kabaret.flow2 as flow
+from .entry import Entry
+from ..path import FolderMixin
+
+# smks_studio.flow.neopipe imports
+from ...action.edit_action import EditAction, ExploreEditAction, ExtensionBasedEditAction, TextEditorsAction
+
+
+class ExploreBrowserAction(ExploreEditAction):
+
+    def _get_edited_path(self, button):
+        browser = self._file
+        path = self._get_longest_existing_dir_path(
+            browser.get_root_path().replace('//', '/')
+        )
+        return path
+
+
+class _ConnectFileToFolderConnectAction(flow.ConnectAction):
+    
+    ACTION_NAME = '!!!ABSTRACT CLASS!!!'
+    
+    _browser = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        if [ url for url in urls if os.path.exists(url) ]:
+            return 'Drop %i File(s) here' % (len(urls))
+
+    # def accepts(self, source):
+    #     files = source.get('files')
+    #     return [ i for i in files if os.path.exists(i) ]
+    #
+    # def action_label(self, source):
+    #     paths = source.get('files')
+    #     name = ''
+    #     try:
+    #         paths[1]
+    #     except IndexError:
+    #         name = os.path.basename(paths[0])
+    #     else:
+    #         name = '%s files' % (len(paths),)
+    #
+    #     return '%s %s to %s' % (
+    #         self.ACTION_NAME,
+    #         name,
+    #         os.path.basename(self._browser.get_import_path()),
+    #     )
+
+    def run(self, objects, urls):
+        self._do_it(urls)
+
+    def _do_it(self, urls):
+        raise NotImplementedError
+    
+class CopyFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
+
+    ACTION_NAME = 'Copy'
+
+    def _do_it(self, urls):
+        for path in urls:
+            self._browser.copy_file_here(path)
+        self._browser._refresh()
+         
+class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
+    
+    ACTION_NAME = 'Move'
+
+    def _do_it(self, urls):
+        for path in urls:
+            self._browser.move_file_here(path)
+        self._browser._refresh()
+
+class CreateSubfolderAction(flow.Action):
+    
+    _browser = flow.Parent()
+    
+    folder_name = flow.Param()
+    
+    def get_buttons(self):
+        return ['Create']
+    
+    def run(self, button):
+        if button != 'Create':
+            self.message.set('Unknow button %r' % (button,))
+            return self.get_result(close=False)
+        
+        path = self._browser.get_import_path()+'/'+self.folder_name.get()
+        if os.path.exists(path):
+            self.message.set('The path\n%s\nalready exists!' % (path,))
+            return self.get_result(close=False)
+        os.makedirs(path) 
+        self._browser.touch()
+
+
+class Browser(flow.DynamicMap):
+
+    explore = flow.Child(ExploreBrowserAction)
+    _show_sequences = flow.Param(True).editor('bool').ui(hidden=True)
+    create_subfolder = flow.Child(CreateSubfolderAction)
+    
+    _copy_file_here = flow.Child(CopyFileToFolderConnectAction)
+    _move_file_here = flow.Child(MoveFileToFolderConnectAction)
+    
+    path = flow.Computed()
+
+    @classmethod
+    def mapped_type(cls):
+        return BrowserItem
+
+    def __init__(self, parent, name):
+        super(Browser, self).__init__(parent, name)
+        self._entry_cache = {}
+
+    def get_root_path(self):
+        '''
+        Subclasses must implemented this and return the path to browse.
+        '''
+        raise NotImplementedError()
+
+    def compute_child_value(self, child_value):
+        if child_value == self.path:
+            self.path.set(self.get_root_path())
+        else:
+            super(Browser, self).compute_child_value(child_value)
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self._entry_cache.clear()
+        path = self.path.get()
+        entry = Entry.from_path(path, path, '')
+        content = entry.content(show_sequences=self._show_sequences.get())
+
+        # content.sort(cmp=lambda a, b: a.basename < b.basename)
+        for i, e in enumerate(content):
+            attr_name = 'C%04i' % (i,)
+            self._entry_cache[attr_name] = e
+
+        return sorted(self._entry_cache.keys())
+
+    def _configure_child(self, child):
+        child.set_file_entry(self._entry_cache[child.name()])
+
+    def columns(self):
+        return ['File']
+
+    def _fill_row_cells(self, row, item):
+        row['File'] = item.display_name.get()
+
+    def _get_mapped_item_type(self, mapped_name):
+        if self._entry_cache[mapped_name].is_seq():
+            return SeqItem
+
+        elif self._entry_cache[mapped_name].is_dir():
+            return DirItem
+
+        else:
+            return FileItem
+
+    def get_import_path(self):
+        return self.path.get()
+
+    def copy_file_here(self, path):
+        dst = self.get_import_path()
+        if not os.path.exists(dst):
+            os.makedirs(dst)
+        shutil.copy(path, dst)
+
+    def move_file_here(self, path):
+        dst = self.get_import_path()
+        if not os.path.exists(dst):
+            os.makedirs(dst)
+        shutil.move(path, dst)
+
+        
+class OpenAction(ExtensionBasedEditAction):
+
+    def _get_edited_path(self, button):
+        path = self._file.full_path.get()
+        return path.replace('/', '\\')
+
+class TextEditAction(TextEditorsAction):
+
+    def _get_edited_path(self, button):
+        path = self._file.full_path.get()
+        return path.replace('/', '\\')
+
+
+class ExploreItem(ExploreEditAction):
+
+    def _get_edited_path(self, button):
+        path = self._file.full_path.get()
+        path = self._get_longest_existing_dir_path(path.replace('//', '/'))
+        return path
+
+
+class PDPlayer(EditAction):
+
+    TRACK_PROCESS = False
+
+    ICON = 'pdplayer'
+
+    EDITOR_NAME = 'PDPlayer'
+
+    _item = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._item.get_first_frame_full_path()
+        path = path.replace('/', '\\')
+        return path
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return 'I:/bin/Pdplayer/pdplayer.exe'
+        
+    def _get_executable(self, button):
+        return self.get_default_executable(button)
+
+class PDPlayerVersions(PDPlayer):
+    '''
+    NB: This will only work with png images :/
+    '''
+
+    EDITOR_NAME = 'PDPlayer Versions'
+    
+    occ_multiply = flow.Param(False).editor('bool')
+    
+    def _get_versioned_folder(self):
+        raise NotImplementedError()
+    
+    def _get_shot(self):
+        '''
+        Must be implemented to have PDPlayer's work area defined correctly
+        '''
+        return None
+    
+    def get_buttons(self):
+        folder = self._get_versioned_folder()
+        if not folder.is_reversioned.get():
+            return ['Folder not reversioned :/']
+
+        versions = folder.get_user_version_names()
+        if os.path.exists(folder.get_valid_filename()):
+            versions = ['VALID']+versions
+        if not versions:
+            versions = ['No Version Found :/'] 
+        return versions
+
+    def _get_command_args(self, button):
+        version = button
+        if ':/' in version:
+            return None
+        
+        folder = self._get_versioned_folder()
+        path = folder.get_version_folder(version, in_repo=True)
+        
+        sequences = {}
+        for name in os.listdir(path):
+            #print(name)
+            try:
+                sname, frame, ext = name.rsplit('.', 2)
+            except:
+                continue
+            if ext != 'png':
+                #print('! ext', ext)
+                continue
+            try:
+                frame = int(frame)
+            except:
+                #print('! frame', repr(frame))
+                continue
+            #print('++')
+            sequences[sname] = min(frame, sequences.get(sname,99999999))
+        
+        occ_mult = self.occ_multiply.get()
+        args = []
+        for sname, first in sequences.iteritems():
+            img_path = os.path.join(path, '%s.%04d.png' % (sname, first))
+            print(img_path)
+            this_args = []
+            this_args.append(img_path)
+            this_args.append('--force_sequence')
+            this_args.append('--begin=%s' % (first,))
+            this_args.append('--alpha=ignore')
+            if occ_mult and 'occlusion' in sname.lower():
+                this_args.append('--blend=multiply')
+                args = args+this_args
+            else:
+                args = this_args+args
+        fps = self.root().project().settings.image.frame_rate.get()
+        shot = self._get_shot()
+        if shot:
+            wa_end = shot.montage.nb_frames.get()
+        
+        #cmd = ' --fps=%s --counter=frame --frame_base=1 %s --timeline=%s --wa_end=%s --toggle_layer_stack' % (fps, layers)
+        args += [
+            '--fps=%s' % (fps,),
+            '--counter=frame',
+            '--frame_base=1',
+            '--timeline_fit_all_layers',
+            '--timeline_fit_all_layers', # needed twice !!
+            '--wa_begin=0',
+            '--wa_end=%i' % (wa_end,),
+        ]
+        
+        return [self.get_default_executable(button)]+args
+        
+class Hannah(EditAction):
+
+    TRACK_PROCESS = False
+
+    ICON = 'hannah'
+
+    _item = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get()
+        return path
+
+    def _get_executable(self, button):
+        return r'I:\bin\SMKS_BIN\HannaH\latest\hannah.exe'
+
+    def _get_command_args(self, button):
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+        return [executable, '-m', filename]
+
+class SpeedGrade(EditAction):
+
+    ICON = 'speedgrade'
+
+    EDITOR_NAME = 'SpeedGrade'
+
+    _item = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._item.get_first_frame_full_path()
+        path = path.replace('/', '\\')
+        return path
+
+    def _get_executable(self, button):
+        return 'I:/bin/SpeedGrade/bin/SpeedGradeDI.exe',
+
+class MrViewer(EditAction):
+
+    ICON = 'mrviewer'
+    
+    EDITOR_NAME = 'MrViewer'
+    
+    _item = flow.Parent()
+
+    def _get_child_env(self, button):
+        env = super(MrViewer, self)._get_child_env(button)
+
+        project = self.root().project()
+        home = str(os.path.join(project.get_system_path(), 'MrViewer_Home'))
+        if not os.path.exists(home):
+            os.makedirs(home)
+        env['HOME'] = home
+        return env
+
+    def _get_executable(self, button):
+        return 'I:/bin/mrViewer-v3.7.0-Windows-64/bin/mrViewer.exe'
+    
+    def _get_to_open(self, button):
+        return [self._item.get_first_frame_full_path()]
+
+    def _get_command_args(self, button):
+        project = self.root().project()
+        fps = project.settings.image.frame_rate.get()
+        to_open = self._get_to_open(button)
+        executable = self._get_executable(button)
+        return [executable, '--fps', str(fps)]+to_open
+
+class MrViewerReels(MrViewer):
+    
+    PLAY_SEQ = '- Play Sequence -'
+    VERSIONS_STACK = '- Versions Stack -'
+    MODES = (
+        PLAY_SEQ,
+        VERSIONS_STACK
+    )
+    
+    def _get_reel_folder(self):
+        project = self.root().project()
+        work_path = os.path.dirname(self._item.get_first_frame_full_path())
+        repo, sub = project.get_repo_path(work_path)
+        return repo+sub
+    
+    def get_buttons(self):
+        self.message.set('Select what you want to load')
+        
+        d = self._get_reel_folder()
+        reels = [ i.split('.',1)[0] for i in glob.glob1(d, '*.reel') ]
+        reels.insert(0, self.PLAY_SEQ)
+        reels.append(self.UPDATED_BABS)
+        reels.append(self.VERSIONS_STACK)
+        return reels
+    
+    def _get_to_open(self, button):
+        if button not in self.MODES:
+            to_open = [os.path.join(self._get_reel_folder(), button+'.reel')]
+        else:
+            if button == self.PLAY_SEQ:
+                to_open = [self._item.get_first_frame_full_path()]
+                raise ValueError('Unknown button %r' % (button,))
+
+        return to_open
+            
+class MrViewerBABs(MrViewer):
+    
+    use_5_shots = flow.Param(False).editor('bool')
+    
+    def _get_bab_center_shot(self):
+        raise NotImplementedError()
+    
+    def _get_bab_shots(self, center_shot):
+        '''
+        Returns two lists: prev_shots and next_shots.
+        Both have 2 item, either None or a shot.
+        '''
+        # NB: this will only return shots from one sequence before center_shot and
+        # one after... Fuck minus project and those sequence with one shot (the BAB5 
+        # will not have 5 shot in case of 2 consecutive sequences w/ only one shot...)
+        
+        seq = center_shot.sequence
+
+        seqs = seq._mng.parent # to be compatible with organ AND minus :/
+        seq_names = sorted(seqs.mapped_names())
+        seq_index = seq_names.index(seq.name())
+
+        prev_seq_name = seq_names[max(0, seq_index-1)]
+        prev_seq = seqs.get_mapped(prev_seq_name)
+
+        next_seq_name = seq_names[max(0, seq_index+1)]
+        next_seq = seqs.get_mapped(next_seq_name)
+
+        all_shots = [ 
+            (prev_seq, name) for name in sorted(prev_seq.shots.mapped_names())
+        ]
+        all_shots.extend(
+            (seq, name) for name in sorted(seq.shots.mapped_names())
+        )
+        all_shots.extend(
+            (next_seq, name) for name in sorted(next_seq.shots.mapped_names())
+        )
+                        
+        center = all_shots.index((seq, center_shot.name()))
+        nb = len(all_shots)
+        
+        prev_shots = []
+        if center > 1:
+            seq, shot_name = all_shots[center-2]
+            prev_shots.append(seq.shots.get_mapped(shot_name))
+        else:
+            prev_shots.append(None)
+        if center > 0:
+            seq, shot_name = all_shots[center-1]
+            prev_shots.append(seq.shots.get_mapped(shot_name))
+        else:
+            prev_shots.append(None)
+            
+        next_shots = []
+        if center < nb-1:
+            seq, shot_name = all_shots[center+1]
+            next_shots.append(seq.shots.get_mapped(shot_name))
+        else:
+            prev_shots.append(None)
+        if center < nb-2:
+            seq, shot_name = all_shots[center+2]
+            next_shots.append(seq.shots.get_mapped(shot_name))
+        else:
+            prev_shots.append(None)
+
+        if 1:
+            print('----- FOUND SHOTS:')
+            for seq, sn in all_shots:
+                print('   ', seq.name(), sn)
+            print('------------------')
+            print('CENTER:', center)
+            print('PREV:', [s and s.name() or repr(s) for s in prev_shots])
+            print('NEXT:', [s and s.name() or repr(s) for s in next_shots])
+            
+        return prev_shots, next_shots
+    
+    def OLD_get_bab_shots(self, center_shot):
+        # Did not want to debug this so I made another one, see _get_bab_shots(self, center_shot)
+        
+        seq = center_shot.sequence
+        seqs = seq._mng.parent # to be compatible with organ AND minus :/
+        shot_names = sorted(seq.shots.mapped_names())
+        center = shot_names.index(center_shot.name())
+                        
+        prev_names = shot_names[max(0,center-2):center]
+        prev_shots = [ seq.shots.get_mapped(n) for n in prev_names ] 
+        
+        if center < 2:
+            seq_names = sorted(seqs.mapped_names())
+            seq_index = seq_names.index(seq.name())
+            prev_seq_name = seq_names[max(0, seq_index-1)]
+            prev_seq = seqs.get_mapped(prev_seq_name)
+            prev_shot_names = prev_seq.shots.mapped_names()
+            prev_shots.insert(0, prev_seq.shots.get_mapped(prev_shot_names[-1]))
+            if center == 0 and len(prev_shot_names)<2:
+                # get yet another seq :/
+                prev_seq_name = seq_names[max(0, seq_index-2)]
+                prev_seq = seqs.get_mapped(prev_seq_name)
+                prev_shot_names = prev_seq.shots.mapped_names()
+                prev_shots.insert(0, prev_seq.shots.get_mapped(prev_shot_names[-1]))
+            else:
+                prev_shots.insert(0, prev_seq.shots.get_mapped(prev_shot_names[-2]))
+                
+        next_names = shot_names[center+1: max(0,center+3)]
+        next_shots = [ seq.shots.get_mapped(n) for n in next_names ] 
+
+        if center > len(shot_names)-2:
+            seq_names = sorted(seqs.mapped_names())
+            seq_index = seq_names.index(seq.name())
+            next_seq_name = seq_names[max(0, seq_index+1)]
+            next_seq = seqs.get_mapped(next_seq_name)
+            next_shot_names = next_seq.shots.mapped_names()
+            next_shots.append(next_seq.shots.get_mapped(next_shot_names[0]))
+            try:
+                next_shots.append(next_seq.shots.get_mapped(next_shot_names[1]))
+            except:
+                pass 
+
+        return prev_shots, next_shots
+    
+    def _get_shot_valid_blast_path(self, shot):
+        raise NotImplementedError()
+    
+    def _get_shot_sound(self, shot):
+        raise NotImplementedError()
+    
+    def _get_blast_seq_path(self, blast_path):
+        raise NotImplementedError()
+    
+    def _get_to_open(self, button):
+        return self._get_updated_bab_reels(button)
+
+    def _get_reel_folder(self, button):
+        raise NotImplementedError()
+    
+    def _get_updated_bab_reels(self, blast_path):
+        path = self._get_reel_folder(blast_path)
+        
+        this_shot = self._get_bab_center_shot()
+        prev_shots, next_shots = self._get_bab_shots(this_shot)
+        
+        def get_shot_reel_content(shot):
+            if shot is None:
+                return []
+            first = shot.montage.first.get()
+            last = shot.montage.last.get()
+            lines = []
+            lines.append(
+                '"%s" %i %i %i %i' % (
+                    self._get_shot_valid_blast_path(shot), 
+                    first, last, first, last
+                )
+            )
+            sound = self._get_shot_sound(shot)
+            if sound:
+                lines.append(
+                    'audio: '+sound
+                )
+            return lines
+        
+        bab3_content = [
+            '#',
+            '# mrViewer BAB Reel',
+            '#',
+            '# Created by %s' % (self.oid(),),
+            '#',
+            '',
+            'Version 2.0',
+        ]
+        bab5_content = list(bab3_content)
+        
+        # PREV SHOTS
+        for shot in prev_shots:
+            lines = get_shot_reel_content(shot)
+            bab5_content.extend(lines)
+        
+        lines = get_shot_reel_content(prev_shots[-1])
+        bab3_content.extend(lines)
+        
+        # BLAST
+        first = this_shot.montage.first.get()
+        last = this_shot.montage.last.get()
+        if os.path.isdir(path):
+            blast_path = self._get_blast_seq_path(blast_path)
+        else:
+            blast_path = blast_path 
+        line = '"%s" %i %i %i %i' % (
+                blast_path, 
+                first, last, first, last
+            )
+        sound = self._get_shot_sound(this_shot)
+        bab5_content.append(line)
+        bab3_content.append(line)
+        if sound:
+            l = 'audio: '+sound
+            bab5_content.append(l)
+            bab3_content.append(l)
+        
+        # NEXT SHOTS
+        for shot in next_shots:
+            lines = get_shot_reel_content(shot)
+            bab5_content.extend(lines)
+
+        lines = get_shot_reel_content(next_shots[0])
+        bab3_content.extend(lines)
+            
+
+        bab3_content.append('EDL\n')
+        bab3 = os.path.join(path, 'BAB3.reel')
+        with open(bab3, 'w') as fh:
+            fh.write('\n'.join(bab3_content))
+            
+        bab5_content.append('EDL\n')
+        bab5 = os.path.join(path, 'BAB5.reel')
+        with open(bab5, 'w') as fh:
+            fh.write('\n'.join(bab5_content))
+        
+        if self.use_5_shots.get():
+            return [bab3, bab5]
+        return [bab3]
+    
+class MediaPlayerClassic(EditAction):
+    
+    EDITOR_NAME = 'Media Player Classic'
+    
+    _item = flow.Parent()
+    
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get().replace('/', '\\')
+        return path
+
+    def _get_executable(self, button):
+        return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
+
+class VLC(EditAction):
+    
+    EDITOR_NAME = 'VLC'
+    
+    _item = flow.Parent()
+    
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get().replace('/', '\\')
+        return path
+
+    def _get_executable(self, button):
+        p = r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe'
+        if os.path.exists(p):
+            return p
+
+        p = r"C:\Program Files\VideoLAN\VLC\vlc.exe"
+        return p
+
+class QuickTime(EditAction):
+
+    ICON = 'quicktime'
+
+    EDITOR_NAME = 'QuickTime'
+
+    _item = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get().replace('/', '\\')
+        return path
+
+    def _get_executable(self, button):
+        path = r'C:\Program Files (x86)\(x86)\QuickTime\QuickTimePlayer.exe'
+        if not os.path.exists(path):
+            path = r'C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe'
+        return path
+
+
+class BrowserItem(flow.Object):
+
+    pd_player = flow.Child(PDPlayer).ui(group='Image Viewers')
+    hannah = flow.Child(Hannah).ui(group='Image Viewers')
+    speed_grade = flow.Child(SpeedGrade).ui(group='Image Viewers')
+    mr_viewer = flow.Child(MrViewer).ui(group='Image Viewers')
+    media_player_classic = flow.Child(MediaPlayerClassic).ui(group='Movie Viewers')
+    vlc = flow.Child(VLC).ui(group='Movie Viewers')
+    quick_time = flow.Child(QuickTime).ui(group='Movie Viewers')
+    open = flow.Child(OpenAction).ui(label='Open...', group='Select Action')
+    text_edit = flow.Child(TextEditAction).ui(label='Text Edit...', group='Select Action')
+    explore = flow.Child(ExploreItem).ui(group='More Actions')
+    
+    full_path = flow.Computed()
+    root_path = flow.Computed().ui(hidden=True)
+    dirname = flow.Computed().ui(hidden=True)
+    basename = flow.Computed().ui(hidden=True)
+    padding = flow.Computed().ui(hidden=True)
+    extension = flow.Computed().ui(hidden=True)
+    display_name = flow.Computed()
+    
+    def __init__(self, *args, **kwargs):
+        super(BrowserItem, self).__init__(*args, **kwargs)
+        self._entry = None
+    
+    def DEBUG(self):
+        print(self._entry.root_path, self._entry.dirname, self._entry.basename)
+        print (self._entry.frames , self._entry.first, self._entry.last)
+        print(self._entry.is_seq())
+        print(self._entry.is_dir())
+        print(self._entry.has_content())
+        
+    def compute_child_value(self, child_value):
+        if child_value == self.root_path:
+            self.root_path.set(self._entry.root_path)
+            return
+        
+        if child_value == self.dirname:
+            self.dirname.set(self._entry.dirname)
+            return
+        
+        if child_value == self.basename:
+            self.basename.set(self._entry.basename)
+            return
+        
+        if child_value == self.padding:
+            p = 'n/a'
+            if self._entry.is_seq():
+                p = self._entry.padding_str()
+            self.padding.set(p)
+            return
+        
+        if child_value == self.extension:
+            self.extension.set(self._entry.extension)
+            return
+        
+        if child_value == self.display_name:
+            self.display_name.set(self._entry.display_name())
+            return
+        
+        if child_value == self.full_path:
+            self.full_path.set(self._entry.full_path())
+            return
+        
+        return super(BrowserItem, self).compute_child_value(child_value)
+    
+    def set_file_entry(self, entry):
+        self._entry = entry
+    
+    def get_file_entry(self):
+        return self._entry
+    
+    def get_first_frame_full_path(self):
+        return self._entry.get_first_frame().full_path()
+    
+class ItemBrowser(Browser):
+    
+    _item = flow.Parent()
+    
+    def _get_entries(self, progress=None):
+        #TODO: USE PROGRESS!!!
+        entry = self._item.get_file_entry()
+
+        content = entry.content(show_sequences=self._show_sequences.get())
+        attr_names = [ 'C%04i' % (i,) for i, e in enumerate(content) ]
+        
+        return sorted(zip(attr_names, content))
+
+    def get_root_path(self):
+        return self._item.get_file_entry().full_path()
+
+    def get_import_path(self):
+        return self._item.get_file_entry().get_folder()
+
+class SeqItemContent(flow.Object):
+
+    ICON = 'sequence'
+    
+    file_sequence = flow.Parent()
+    content = flow.Child(ItemBrowser)
+
+    def get_file_entry(self):
+        return self.file_sequence.get_file_entry()
+    
+class SeqItem(BrowserItem):
+    
+    ICON = 'sequence'
+
+    expand = flow.Child(SeqItemContent)
+    
+class DirItem(BrowserItem):
+    
+    ICON = 'folder'
+
+    content = flow.Child(ItemBrowser)
+
+class FileItem(BrowserItem):
+    
+    ICON = 'file'
+
+
+class FolderBrowser(Browser, FolderMixin):
+    
+    def get_root_path(self):
+        return FolderMixin.path(self)

@@ -1,0 +1,121 @@
+import kabaret.flow2 as flow
+from ..action.afterfx import AfterFXEdit
+# smks_studio.flow.organ imports
+from ..action.edit_action import ExploreEditAction
+from ..file.browsing.browser import FolderBrowser
+from ..file.path import FolderMixin
+from ..file.reversion_file import ReversionFile
+
+
+class ExploreFolderMixinEditAction(ExploreEditAction):
+    
+    def _get_raw_path(self):
+        return self._file.path()
+
+class CutComp(ReversionFile):
+    
+    ICON = 'afterfx'
+    
+    cut = flow.Parent()
+
+    open = flow.Child(AfterFXEdit)
+        
+    def path_extension(self):
+        return 'aep'
+    
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+        
+        
+        cut_name = self.cut.name()
+        edit_name = self.cut.edit.name()
+        
+        return '%s_%s-%s%s' % (edit_name, cut_name, self.name(), ext)
+
+    
+class Cut(flow.Object, FolderMixin):
+    
+    edit = flow.Parent(2)
+    
+    explore = flow.Child(ExploreFolderMixinEditAction)
+    comp = flow.Child(CutComp)
+    render = flow.Child(FolderBrowser)
+    source_files = flow.Child(FolderBrowser)
+    sound_files = flow.Child(FolderBrowser)
+    
+    def _get_path_folder_object(self):
+        return self.edit
+
+    def on_validate(self, rvs_file):
+        pass
+    
+class CreateCutAction(flow.Action):
+
+    _edit = flow.Parent()
+
+    cut_name = flow.Param()
+
+    def get_buttons(self):
+        self.message.set('Enter Cut name and click "Create".\n(NB: it usually is "Delivery")')
+        return ['Create']
+        
+    def run(self, button):
+        cut_name = str(self.cut_name.get()) # cannot use unicode in **kwargs :/
+        self._edit.add(cut_name)
+        self._edit.touch()
+        self.message.set('Cut %s/%s created.' % (self._edit.name(), cut_name,))
+
+class Cuts(flow.Map, FolderMixin):
+
+    edit = flow.Parent()
+    
+    explore = flow.Child(ExploreFolderMixinEditAction)
+    create_cut = flow.Child(CreateCutAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return Cut
+        
+class Edit(flow.Object, FolderMixin):
+    
+    edith = flow.Parent(2)
+    cuts = flow.Child(Cuts)
+    
+#    def _get_path_folder_object(self):
+#        return self.edith
+
+class CreateEditAction(flow.Action):
+
+    _edits = flow.Parent()
+
+    edit_name = flow.Param()
+
+    def get_buttons(self):
+        self.message.set('Enter Edit name and click "Create".\n(NB: it usually is the same name as a Film)')
+        return ['Create']
+        
+    def run(self, button):
+        edit_name = str(self.edit_name.get()) # cannot use unicode in **kwargs :/
+        self._edits.add(edit_name)
+        self._edits.touch()
+        self.message.set('Edit %r created.' % (edit_name,))
+
+class Edith(flow.Map, FolderMixin):
+    
+    project = flow.Parent()
+
+    create_edit = flow.Child(CreateEditAction)
+    
+    @classmethod
+    def mapped_type(cls):
+        return Edit
+    
+    def get_or_create_edit(self, edit_name):
+        try:
+            edit = self.get_mapped(edit_name)
+        except flow.MissingChildError:
+            edit = self.add(edit_name)
+            self.touch()
+        return edit
+    

@@ -1,0 +1,143 @@
+# lib imports
+
+import kabaret.flow2 as flow
+
+# kabaret.flow.objects imports
+
+class GotoCaseAction(flow.Action):
+    '''
+    Subclass this Action to provide case access to your assets.
+        - Configure the class attributes:
+            CASE_TYPE_NAME: string used in messages and logs
+            CASE_TYPE:      string (name of film used for the case)
+            CASE_CATEGORY:  string (name of the sequence for the case)
+            
+        - Implement the _get_asset() method (return a smks_studio.flow.project.bank.asset.Asset)
+        - override the _get_log() if needed (return an objectslib like smks_studio.flow.organ.event_log.EventLog)
+    
+    Two pre-typed actions are available:
+        GotoWorkCaseAction and GotoUseCaseAction
+    '''
+    CASE_TYPE_NAME = 'Some'
+    CASE_TYPE = 'Cases'
+    CASE_CATEGORY = None
+    
+    def _get_asset(self):
+        raise NotImplementedError(self)
+    
+    def _get_log(self):
+        return None
+        
+    def _log(self, event, message):
+        log = self._get_log()
+        if log is not None:
+            log.log(event, message)
+            
+    def _case_category(self):
+        return self.CASE_CATEGORY or self._get_asset().asset_type_name()
+        
+    def get_buttons(self):
+        if self.get_existing_case() is not None:
+            return super(GotoCaseAction, self).get_buttons()
+        else:
+            self.message.set('The %s Case does not exists.\nCreate it ?' % (self.CASE_TYPE_NAME,))
+            return ['Yes']
+
+    def needs_dialog(self):
+        if self.get_existing_case() is not None:
+            return False
+        else:
+            return True
+    
+    def run(self, button):
+        if button is None:
+            return self.get_result(close=True, goto=self.get_goto_case_oid())
+        
+        if button != 'Yes':
+            return self.get_result(close=True)
+        
+        self.create_case()
+        return self.get_result(close=True, goto=self.get_goto_case_oid())
+    
+    def get_goto_case_oid(self):
+        case = self.get_existing_case()
+        if case is None:
+            return self.root().project().oid()
+        return case.oid()
+            
+    def get_existing_case(self):
+        asset = self._get_asset()
+        asset_name = asset.name()
+        project = self.root().project()
+        
+        if asset.bank.is_film_bank():
+            film = asset.bank.get_film()
+        else:
+            try:
+                film = project.films.get_mapped(self.CASE_TYPE)
+            except (flow.MissingChildError, ValueError):
+                return None
+        
+        try:
+            seq = film.sequences.get_mapped(self._case_category())
+        except (flow.MissingChildError, ValueError):
+            return None
+
+        try:
+            shot = seq.shots.get_mapped(asset_name)
+        except flow.MissingChildError:
+            return None
+        
+        return shot
+        
+    def create_case(self):
+        self._log('Event', 'Creating %s Case' % (self.CASE_TYPE_NAME,))
+
+        asset = self._get_asset()
+        asset_name = asset.name()
+        project = self.root().project()
+        
+        if asset.bank.is_film_bank():
+            film = asset.bank.get_film()
+        else:
+            try:
+                film = getattr(project.films, self.CASE_TYPE)
+            except (flow.MissingChildError, AttributeError):
+                film = project.films.add(self.CASE_TYPE)
+        
+        try:
+            seq = getattr(film.sequences, self._case_category())
+        except (flow.MissingChildError, AttributeError):
+            seq = film.sequences.add(self._case_category())
+        
+        try:
+            shot = seq.shots.get_mapped(asset_name)
+        except (flow.MissingChildError, ValueError):
+            shot = seq.shots.add(asset_name)
+            self._log('Event', '%s Case Created' % (self.CASE_TYPE_NAME,))
+            shot.casting.force_usable.set(True)
+            shot.casting.add_asset(asset)
+            
+            cam = project.banks.default_cam.get()
+            if cam is not None:
+                shot.casting.add_asset(cam)
+            else:
+                self._log('Event', '%s adding Cam to case, default cam not configured in bank %r ' % (self.CASE_TYPE_NAME, asset.bank.oid()))
+            
+            shot.lighting.on_validate_options.submit_render.set(False)
+            shot.comp.on_validate_options.submit_render.set(False)
+            shot.anim.initialize.submit.submit_for_workcase()
+            
+        else:
+            self._log('Event', '%s Case Shot already exist. Aborting.' % (self.CASE_TYPE_NAME,))
+
+
+class GotoWorkCaseAction(GotoCaseAction):
+    
+    CASE_TYPE_NAME = 'Work'
+    CASE_TYPE = 'WCases'
+
+class GotoUseCaseAction(GotoCaseAction):
+    
+    CASE_TYPE_NAME = 'Use'
+    CASE_TYPE = 'UCases'

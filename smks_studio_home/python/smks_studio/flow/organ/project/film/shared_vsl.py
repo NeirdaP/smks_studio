@@ -1,0 +1,73 @@
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from ...file.file import Folder
+from ...file.path import FolderMixin
+from ...file.vrak import VSLFile
+
+
+class GenericExtraVSL(VSLFile):
+    pass
+
+class BankVSL(GenericExtraVSL):
+    shared_vsls = flow.Parent()
+    bank = flow.Parent(2)
+
+class ExtraVSL(GenericExtraVSL):
+    shared_vsls = flow.Parent(2)
+    bank = flow.Parent(3)
+
+class CreateExtraVSLAction(flow.Action):
+    _vsls = flow.Parent()
+
+    extra_vsl_name = flow.Param('MaterialLib')
+
+    def __init__(self, *args, **kwargs):
+        super(CreateExtraVSLAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return ['Create Exta VSL File']
+
+    def get_buttons(self):
+        self.message.set('Please enter the name of the extra vsl file.')
+
+    def run(self, button):
+        name = self.extra_vsl_name.get()
+        if '_' in name or ' ' in name:
+            self.message.set('Invalid character in vsl name (Only letters and numbers).')
+            return self.get_result(close=False)
+
+        self._vsls.do_create_vsl(name)
+
+class ExtraVSLFiles(flow.Map, FolderMixin):
+
+    create_vsl = flow.Child(CreateExtraVSLAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return ExtraVSL
+
+    def do_create_vsl(self, name):
+        name = str(name) # cant unicode in kwargs...
+        vsl = self.add(name)
+        self.touch() #TODO: this should occur automaticaly!!! >:/
+        return vsl
+
+
+class BankVSLFolder(Folder):
+    pass
+
+class SharedVSL(flow.Object, FolderMixin):
+
+    ICON = 'vrak'
+
+    bank_vsl = flow.Child(BankVSL)
+    bank_folder = flow.Child(BankVSLFolder)
+
+    extra = flow.Child(ExtraVSLFiles)
+
+    def get_all_vsl_paths(self):
+        return [self.bank_vsl.filename.get()] + [
+            vsl.filename.get() 
+            for _name, vsl in self.extra.iteritems()
+        ]

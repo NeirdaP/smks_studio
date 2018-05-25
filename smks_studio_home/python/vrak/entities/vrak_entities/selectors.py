@@ -1,0 +1,558 @@
+'''
+
+
+'''
+
+import fnmatch
+
+from .._base_entities import etype, VRAKEntity, Param, ChoiceParam
+from .factory import VRAKToolsFactory
+
+@VRAKToolsFactory.register
+@etype
+class Selector(VRAKEntity):
+    
+    patterns = Param('')
+    composition_mode = ChoiceParam(['Remove', 'Add'], 'Add')
+    _use_cache = Param(False)
+    
+    def __init__(self, eid, **param_values):
+        super(Selector, self).__init__(eid, **param_values)
+        self._selected_lights = None
+        self._selected_nodes = None
+        self._selected_meshes = None
+        
+    def pre_cook(self, render_context):
+        self._selected_lights = None
+        self._selected_nodes = None
+        self._selected_meshes = None
+    
+    def _get_plugin_patterns(self):
+        shape_full_names = self._get_patterns(self.patterns)
+        return [
+            n.rsplit('|',1)[-1].replace(':', '__')
+            for n in shape_full_names
+        ]
+
+    def _compose_plugin_patterns(self, incl_patterns_set, excl_patterns_set):
+        '''
+        Updates the givens sets with the pattern of this selector, depending on
+        its composition_mode.
+        ''' 
+        patterns = self._get_plugin_patterns()
+        if self.composition_mode == 'Add':
+            incl_patterns_set.update(patterns)
+        else:
+            excl_patterns_set.update(patterns)
+    
+    def get_all_patterns(self, scene=None):
+        '''
+        Returns two lists of patterns: include_patterns, exclude_patterns
+        The lists are build using this selector all the selectors under it.
+        '''
+        #FIXME: we should have an exec_context to get the scene.
+        # For now, the get_report does not gives an exec_context so we 
+        # do this ugly stuff:
+        scene = scene or self._scene 
+        
+        incl_patterns, excl_patterns = set(self._get_plugin_patterns()), set([])
+        #/!\ we use self.eid+'/*' as eid_filters here because we DONT WANT to hit ourself:
+        typed_ent_lists = scene.get_typed_entities(self.eid+'/*', [self.etype.__name__])
+        for etype, path_to_ent in typed_ent_lists.iteritems():
+            for selector in path_to_ent.values():
+                selector._compose_plugin_patterns(incl_patterns, excl_patterns)
+                
+        return sorted(incl_patterns), sorted(excl_patterns)
+
+    def _select_lights(self, cook_context):
+        vray = cook_context.get_vray()
+        
+        light_type_patterns = ('Light*', 'SunLight', 'MayaLight*')        
+        all_lights = []
+        for light_type_pattern in light_type_patterns:
+            all_lights.extend(vray.utils.findByType(light_type_pattern))
+            
+        light_filter = lambda patt: [ light for light in all_lights if fnmatch.fnmatch(light.name(), pattern) ]
+        
+        incl_patterns, excl_patterns = self.get_all_patterns(cook_context.scene)
+        with cook_context.log_section('Getting Lights for %s %r', self.__class__.__name__, self.eid):
+            self._selected_lights = []
+            if incl_patterns:
+                for pattern in incl_patterns:
+                    with cook_context.log_section('Include Pattern: %r', pattern):
+                        if pattern.startswith('@'):
+                            selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                            selected = selector.get_selected_lights(cook_context)
+                            cook_context.debug_log('Selected here: %r', selected)
+                            self._selected_lights.extend(selected)
+                        else:
+                            for light in light_filter(pattern):
+                                cook_context.debug_log('Match %r', light.name())
+                                self._selected_lights.append(light)
+                                
+                if excl_patterns:
+                    for pattern in excl_patterns:
+                        with cook_context.log_section('Exclude Pattern: %r', pattern):
+                            if pattern.startswith('@'):
+                                selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                                selected = selector.get_selected_lights(cook_context)
+                                cook_context.debug_log('Selected here: %r', selected)
+                                for light in selected:
+                                    try:
+                                        self._selected_lights.remove(light)
+                                    except ValueError:
+                                        pass
+                            else:
+                                for light in light_filter(pattern):
+                                    cook_context.debug_log('Match %r', light.name())
+                                    try:
+                                        self._selected_nodes.remove(light)
+                                    except ValueError:
+                                        pass
+                    
+            else:
+                cook_context.log('No pattern set...')
+
+    def _select_nodes(self, cook_context):
+        incl_patterns, excl_patterns = self.get_all_patterns(cook_context.scene)
+        with cook_context.log_section('Getting nodes for %s %r', self.__class__.__name__, self.eid):
+            self._selected_nodes = []
+            if incl_patterns:
+                vray = cook_context.get_vray()
+                for pattern in incl_patterns:
+                    with cook_context.log_section('Include Pattern: %r', pattern):
+                        if pattern.startswith('@'):
+                            selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                            selected = selector.get_selected_nodes(cook_context)
+                            cook_context.debug_log('Selected here: %r', selected)
+                            self._selected_nodes.extend(selected)
+                        else:
+                            for plugin in vray.utils.findByName(str(pattern)+'@node'): # we should not use @node!!!
+                                cook_context.debug_log('Match %r', plugin.name())
+                                self._selected_nodes.append(plugin)
+                if excl_patterns:
+                    for pattern in excl_patterns:
+                        with cook_context.log_section('Exclude Pattern: %r', pattern):
+                            if pattern.startswith('@'):
+                                selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                                selected = selector.get_selected_nodes(cook_context)
+                                cook_context.debug_log('Selected here: %r', selected)
+                                for node in selected:
+                                    try:
+                                        self._selected_nodes.remove(node)
+                                    except ValueError:
+                                        pass
+                            else:
+                                for plugin in vray.utils.findByName(pattern+'@node'):
+                                    cook_context.debug_log('Match %r', plugin.name())
+                                    try:
+                                        self._selected_nodes.remove(plugin)
+                                    except ValueError:
+                                        pass
+                    
+            else:
+                cook_context.log('No pattern set...')
+                
+    def _select_meshes(self, cook_context):
+        nodes = self.get_selected_nodes(cook_context)
+        self._selected_meshes = []
+        with cook_context.log_section('Selector: get meshes for %r', self.eid):
+            if nodes:
+                for node in nodes:
+                    mesh = node.get('geometry')
+                    if mesh is not None:
+                        self._selected_meshes.append(mesh)
+                        cook_context.debug_log(mesh.name())
+            else:
+                cook_context.log('No nodes selected, no mesh to find...')
+
+    def get_report(self, app):
+        ret = super(Selector, self).get_report(app)
+
+        incl_patterns, excl_patterns = self.get_all_patterns()
+        
+        ret += '<h2>%d Include patterns in this Selector:</h2>\n'%(len(incl_patterns),)
+        ret += '<ul>\n'
+        for pattern in incl_patterns:
+            ret += '  <li>%s</li>\n'%(pattern,)
+        ret += '</ul>\n' 
+        
+        ret += '<h2>%d Exclude patterns in this Selector:</h2>\n'%(len(excl_patterns),)
+        ret += '<ul>\n'
+        for pattern in excl_patterns:
+            ret += '  <li>%s</li>\n'%(pattern,)
+        ret += '</ul>\n' 
+        
+        return ret
+
+    def get_selected_nodes(self, cook_context):
+        if not self._use_cache or self._selected_nodes is None: #TODO: decide if we use cached infos
+            self._select_nodes(cook_context)
+        return self._selected_nodes
+    
+    def get_selected_meshes(self, cook_context):
+        if not self._use_cache or self._selected_meshes is None: #TODO: decide if we use cached infos
+            self._select_meshes(cook_context)
+        return self._selected_meshes
+            
+    def get_selected_lights(self, cook_context):
+        if not self._use_cache or self._selected_lights is None:
+            self._select_lights(cook_context)
+        return self._selected_lights
+
+#
+#    ====================================
+#    ==================================== V2 Stuffs
+#    ====================================
+#
+#
+#class Pattern(objectslib):
+#
+#    def __init__(self, pattern):
+#        super(Pattern, self).__init__()
+#        
+#        self._not = False
+#        self._pattern = pattern
+#        self._matcher = self._name_match
+#        
+#        if self._pattern.startswith('$'):
+#            self._pattern = self._pattern[1:]
+#            self._matcher = self._flag_match
+#            
+#    def __str__(self):
+#        if self._matcher == self._name_match:
+#            matcher_name = 'name::'
+#        elif self._matcher == self._flag_match:
+#            matcher_name = 'flag::'
+#        else:
+#            matcher_name = '??::'
+#        return '%s%s%r'%(self._not and 'NOT ' or '', matcher_name, self._pattern)
+#    
+#    def empty(self):
+#        return not self._pattern and True or False
+#    
+#    def negate(self):
+#        self._not = not self._not
+#        
+#    def matches(self, plugin_infos):
+#        if self._not:
+#            return not self._matcher(plugin_infos)
+#        else:
+#            return self._matcher(plugin_infos)
+#    
+#    def _name_match(self, plugin_infos):
+#        return fnmatch.fnmatch(plugin_infos.name(), self._pattern)
+#    
+#    def _flag_match(self, plugin_infos):
+#        for flag in plugin_infos.flags():
+#            if fnmatch.fnmatch(flag, self._pattern):
+#                return True
+#        return False
+#    
+#class _CompositePattern(objectslib):
+#
+#    def __init__(self, patterns):
+#        super(_CompositePattern, self).__init__()
+#        self._match_returned = True
+#        self._patterns = tuple([ p for p in patterns if not p.empty() ])
+#
+#    def __str__(self):
+#        raise NotImplementedError
+#    
+#    def empty(self):
+#        return not self._patterns and True or False
+#
+#    def negate(self):
+#        self._match_returned = not self._match_returned
+#
+#    def matches(self, value):
+#        raise NotImplementedError
+#
+#class Or(_CompositePattern):
+#
+#    def __str__(self):
+#        if not self._patterns:
+#            return '/nothing here/'
+#        if len(self._patterns) == 1:
+#            joined = str(self._patterns[0])
+#        else:
+#            joined = '(%s)'%(' OR '.join([ str(i) for i in self._patterns ]),)
+#        return '%s%s'%(not self._match_returned and ' NOT ' or '', joined,)
+#    
+#    def matches(self, value):
+#        for pattern in self._patterns:
+#            if pattern.matches(value):
+#                return self._match_returned
+#        return not self._match_returned
+#    
+#class And(_CompositePattern):
+#    
+#    def __str__(self):
+#        if self.empty():
+#            return '/empty composite pattern/'
+#        if len(self._patterns) == 1:
+#            joined = str(self._patterns[0])
+#        else:
+#            joined = '(%s)'%(' AND '.join([ str(i) for i in self._patterns ]),)
+#        return '%s%s'%(not self._match_returned and ' NOT ' or '', joined,)
+#    
+#    def matches(self, value):
+#        for pattern in self._patterns:
+#            if not pattern.matches(value):
+#                return not self._match_returned
+#        return self._match_returned
+
+class MatchExpr(object):
+    
+    def __init__(self, expr):
+        super(MatchExpr, self).__init__()
+        self._expr = expr
+        self._code = None
+    
+    def __str__(self):
+        return self.code()
+    
+    def _pattern_to_tokens(self, pattern):
+        if pattern.startswith('$'):
+            return ['match_flag(%r)'%(pattern[1:],)]
+        return ['match_name(%r)'%(pattern,)]
+    
+    def _parse_expr(self):
+        tokens = []
+        last_is_op = True # no op before first patterns
+        for token in self._expr.split(' '):
+            token = token.strip()
+            if not token:
+                continue
+            if token in '()':
+                tokens.append(token)
+                last_is_op = True
+                continue
+            
+            while token.startswith('('):
+                if not last_is_op:
+                    tokens.append('or')
+                tokens.append('(')
+                token = token[1:]
+                last_is_op = True
+
+            extra = []
+            while token.endswith(')'):
+                token = token[:-1]
+                extra.append(')')
+
+            if token == 'and':
+                tokens.append('and')
+                last_is_op = True
+            elif token == 'or':
+                tokens.append('or')
+                last_is_op = True
+            else:
+                if not last_is_op:
+                    tokens.append('or')
+                if token == 'not':
+                    tokens.append('not')
+                    last_is_op = True
+                else:
+                    tokens.extend(self._pattern_to_tokens(token))
+                    last_is_op = False
+                    
+            tokens.extend(extra)
+                
+        return ' '.join(tokens)
+        
+        andeds = []
+        for anded in self._expr.split('and'):
+            oreds = ' or '.join([ repr(i) for i in anded.split('or') ])
+            andeds.append(oreds)
+        code = ' and '.join(andeds)
+        return code
+    
+    def code(self):
+        if self._code is None:
+            self._code = self._parse_expr()
+        return self._code
+    
+    def matches(self, plugin_infos):
+        context = dict(
+            match_name=lambda pattern, pi=plugin_infos: self._matches_name(pi, pattern),
+            match_flag=lambda pattern, pi=plugin_infos: self._matches_flag(pi, pattern),
+        )
+        return eval(self.code(), context, context)
+    
+    def _matches_name(self, plugin_infos, pattern):
+        return fnmatch.fnmatch(plugin_infos.name(), pattern)
+    
+    def _matches_flag(self, plugin_infos, pattern):
+        for flag in plugin_infos.flags():
+            if fnmatch.fnmatch(flag, pattern):
+                return True
+        return False
+    
+class PluginInfos(object): 
+    
+    def __init__(self, plugin):
+        super(PluginInfos, self).__init__()
+        self._plugin = plugin
+        self._name = None
+        self._flags = None
+    
+    def name(self):
+        if self._name is not None:
+            return self._name
+        self._name = self._plugin.name()
+        return self._name
+    
+    def flags(self):
+        if self._flags is not None:
+            return self._flags
+    
+        try:
+            str_flags = self._plugin.get('user_attributes')
+        except:
+            str_flags = ''
+        flags = [ i.strip() for i in str_flags.split(';') ]
+        
+        self._flags = flags
+        return self._flags
+
+@VRAKToolsFactory.register
+class Selector_V2(VRAKEntity):
+    '''
+    This is Selector V2.
+    It composes the patterns in the entities parameter with OR and AND's this with the children Selectors OR'ed together.
+    
+    It can negate some patterns or selector references using a leading '-':
+        *Toto* -*UNUSED* -@HIDDEN_SHAPES
+        
+    It can access the vray user attributes using patterns like:
+        $Smoothed_*
+
+    It can reference patterns from another selector with:
+        @PAHT/TO/SELECTOR
+
+    The result of the selector is never cached. Each usage will rebuild an up to date list of matching plugins.
+    '''
+    
+    patterns = Param('')
+
+    def __init__(self, eid, **param_values):
+        super(Selector_V2, self).__init__(eid, **param_values)
+        self._building_pattern = False
+    
+    def _build_local_patterns(self):
+        return self.patterns
+
+    def _get_local_pattern(self, cook_context):
+        if self._building_pattern:
+            raise Exception('Cyclick reference in Selector patterns (eid: %r)'%(self.eid,))
+        self._building_pattern = True
+        
+        patterns = self._get_patterns(self._build_local_patterns())
+
+        # Transform maya shape names into plugin name pattern:
+        #FIXEME: this is a bit arch. maybe the match_name should deal with it, so that we can use ':' in flags...
+        patterns = [
+            n.rsplit('|',1)[-1].replace(':', '__')
+            for n in patterns
+        ]
+        
+        # Resolve ref to other selectors:
+        resolved_patterns = []
+        for pattern in patterns:
+            if pattern.startswith('@'):
+                selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                pattern = '('+selector._get_pattern(cook_context)+')'
+                resolved_patterns.append(pattern)
+            else:
+                resolved_patterns.append(pattern)
+                
+        pattern = ' '.join(resolved_patterns)
+        self._building_pattern = False
+        return pattern
+    
+    def _get_children_pattern(self, cook_context):
+        children_patterns = []
+        
+        #/!\ we use self.eid+'/*' as eid_filters here because we DONT WANT to hit ourself:
+        typed_ent_lists = cook_context.scene.get_typed_entities(self.eid+'/*', [self.etype.__name__])
+        for etype, path_to_ent in typed_ent_lists.iteritems():
+            for selector in path_to_ent.values():
+                try:
+                    pattern = selector._get_pattern(cook_context)
+                except Exception, err:
+                    cook_context.log('Could not use sub selector %r, error call _get_pattern: %s'%(selector.eid, err))
+                else:
+                    children_patterns.append(pattern)
+        
+        if children_patterns:
+            return 'and ('+' or '.join(children_patterns)+')'
+        return ''
+    
+    def _get_pattern(self, cook_context):
+        local_pattern = self._get_local_pattern(cook_context)
+        children_pattern = self._get_children_pattern(cook_context)
+
+        pattern = ' '.join([local_pattern] + (children_pattern and [children_pattern] or []) )
+        cook_context.debug_log('Whole Pattern for %r: %s', self.eid, pattern)
+        return pattern
+            
+    def iter_nodes(self, cook_context):
+        for node in cook_context.get_vray().utils.findByType('Node'):
+            yield node
+    
+    def iter_geometry(self, cook_context):
+        for node in self.iter_nodes(cook_context):
+            yield node.get('geometry')
+
+    def iter_lights(self, cook_context):
+        plugin_type_patterns = ['Light*', 'SunLight', 'MayaLight*']
+        for plugin_type_pattern in plugin_type_patterns:
+            for node in cook_context.get_vray().utils.findByType(plugin_type_pattern):
+                yield node
+    
+    def _select(self, iterator, cook_context):
+        ret = []
+        pattern = self._get_pattern(cook_context)
+        
+        matcher = MatchExpr(pattern)
+        cook_context.debug_log('STARTING SELECTION pattern: %s', matcher)
+        for plugin in iterator(cook_context):
+            plugin_infos = PluginInfos(plugin)
+            if matcher.matches(plugin_infos):
+                ret.append(plugin)
+                cook_context.debug_log('Match '+plugin.name())
+        return ret
+                    
+    def get_report(self, app):
+        report = super(Selector_V2, self).get_report(app)
+
+        #FIXME: we should have an exec_context to get the scene.
+        # For now, the get_report does not gives an exec_context so we 
+        # do this ugly stuff:
+        class FakeCookContext:
+            @classmethod
+            def debug_log(self, text, *formats):
+                print text%formats
+        FakeCookContext.app = app
+        FakeCookContext.scene = self._scene
+        
+        pattern = self._get_pattern(FakeCookContext)
+        matcher = MatchExpr(pattern)
+        report += '<h3>Pattern:</h3><p>%s<br>%s</p>'%(pattern, matcher,)
+        return report
+    
+    def get_selected_nodes(self, cook_context):
+        try:
+            return self._select(self.iter_nodes, cook_context)
+        except Exception, err:
+            import traceback
+            traceback.print_exc()
+            raise
+        
+    def get_selected_meshes(self, cook_context):
+        return self._select(self.iter_geometry, cook_context)
+    
+    def get_selected_lights(self, cook_context):
+        return self._select(self.iter_lights, cook_context)
+    

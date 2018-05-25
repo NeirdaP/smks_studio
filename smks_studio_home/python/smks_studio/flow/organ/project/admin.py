@@ -1,0 +1,264 @@
+# lib imports
+import os
+
+# kabaret.flow imports
+
+import kabaret.flow2 as flow
+
+# kabaret.flow.objects imports
+
+# smks_studio.flow.organ imports
+from ..action.edit_action import TextEditorsAction
+from ..file.file import File
+
+
+class CreateMountScriptAction(flow.Action):
+    
+    _rvs_admin = flow.Parent()
+    
+    def get_buttons(self):
+        sp = self.script_path()
+        if os.path.exists(sp):
+            self.message.set('This will overwrite the existing script!')
+        else:
+            self.message.set('This will create the mount script.')
+        return ['Ok']
+    
+    def run(self, button):
+        if button != 'Ok':
+            self.message.set('Unknow button %r'%(button,))
+            return self.get_result(close=False)
+
+        self.create_linux_script()
+    
+    def script_path(self):
+        admin = self._rvs_admin
+        return os.path.join(os.path.dirname(admin.get_repo_path(False)), 'rvs_mount.sh')
+    
+    def create_linux_script(self):
+        admin = self._rvs_admin
+        script_content = admin.get_mount_command()
+        script_path = self.script_path()
+        import io
+        with io.open(script_path, 'w', newline='\n') as fh:
+            fh.write(script_content)
+        self.message.set('Script saved:\n%s'%(script_path,))
+        
+class ReversionAdmin(flow.Object):
+
+    admin = flow.Parent()
+
+    repo_path = flow.Computed()
+    repo_exists = flow.Computed()
+    work_path = flow.Computed()
+    work_exists = flow.Computed()
+    is_up = flow.Computed()
+    no_threads = flow.Param(False).editor('bool')
+    
+    mount_command = flow.Computed().editor('textarea', wrap=False)
+    create_mount_script = flow.Child(CreateMountScriptAction)
+    
+    def child_value_changed(self, child_value):
+        if child_value == self.no_threads:
+            self.mount_command.touch()
+            
+    def compute_child_value(self, child_value):
+        if child_value is self.repo_path:
+            self.repo_path.set(self.get_repo_path(False))
+        elif child_value is self.repo_exists:
+            self.repo_exists.set(self.get_repo_path_exists())
+        elif child_value is self.work_path:
+            self.work_path.set(self.get_work_path(False))
+        elif child_value is self.work_exists:
+            self.work_exists.set(self.get_work_path_exists())
+        elif child_value is self.is_up:
+            self.is_up.set(self.get_is_up())
+        elif child_value is self.mount_command:
+            self.mount_command.set(self.get_mount_command())
+        else:
+            super(ReversionAdmin, self).compute_child_value(child_value)
+
+    def get_repo_path(self, linux):
+        path = os.path.join(self.admin.project.get_system_path(), 'RVS', 'REPO')
+        if linux:
+            path = path.replace('\\', '/').replace('P:', '/data/SMKS_SITE/WORKING')
+        return path
+    
+    def get_repo_path_exists(self):
+        return os.path.exists(self.get_repo_path(False))
+    
+    def get_work_path(self, linux):
+        path = self.admin.project.get_work_path()
+        if linux:
+            path = path.replace('\\', '/').replace('P:', '/data/SMKS_SITE/WORKING')
+        return path
+    
+    def get_work_path_exists(self):
+        return os.path.exists(self.get_work_path(False))
+    
+    def get_is_up(self):
+        work_path = self.get_work_path(linux=False) 
+        return os.path.exists(os.path.join(work_path, '[REVERSION_ROOT]'))
+    
+    def get_smks_studio_path(self, linux):
+        import smks_studio
+        path = os.path.dirname(os.path.dirname(smks_studio.__file__))
+        if linux:
+            path = path.replace('\\', '/')
+            if path.startswith('X:'):
+                path = path.replace('X:', '/data/SMKS_DEV')
+            else:
+                path = path.replace('P:', '/data/SMKS_SITE/WORKING')
+        return path
+    
+    def get_mount_command(self):
+        # commands for reversion3 are different:
+        no_thread_flag = ''
+        if self.no_threads.get():
+            no_thread_flag = 'NoThread'
+        commands = [
+            'if [ $(id -un) != "rvs_user" ]',
+            '  then',
+            '  (',
+            '     echo "You must su -l rvs_user to mount a reversion filesystem !"',
+            '  )',
+            '  else',
+            '  (',
+            '    export SMKS_STUDIO_HOME='+self.get_smks_studio_path(True),
+            '    export PYTHONPATH=$SMKS_STUDIO_HOME',
+            '    python -m reversion3.rvsfs '+self.get_repo_path(True)+' '+self.get_work_path(True)+' '+no_thread_flag,
+            '  )',
+            'fi',
+            ''
+        ]
+            
+        return '\n'.join(commands)
+
+class CreateFoldersAction(flow.Action):
+    
+    _CREATE_ALL = '<-Create All->'
+    _CANCEL = 'Ok'
+    
+    _project = flow.Parent(2)
+    
+    def _get_folders(self):
+        project = self._project
+        return {
+            'WORK': project.get_work_path(),
+            'SYSTEM': project.get_system_path(),
+            'RVS REPO': project.admin.reversion.get_repo_path(linux=False),
+            'TOOLS': project.get_tools_path(),
+            'TOOLS/NUKE': project.get_nuke_project_tools_path(),
+            'AWAY': project.get_away_path(),
+            'REFS': project.get_refs_path(),
+            'PROD': project.get_prod_path(),
+            'MayaProjects': project.settings.maya.get_maya_project_path(),
+        }
+    
+    def _get_missign_folders(self):
+        missing = {}
+        for name, path in self._get_folders().items():
+            if not os.path.exists(path):
+                missing[name] = path
+        return missing
+    
+    def get_buttons(self):
+        _buttons = sorted(self._get_missign_folders().keys())
+        if not _buttons:
+            self.message.set('Everything Already Exists.')
+            _buttons = [self._CANCEL]
+        else:
+            self.message.set('Select the folders to create, or click %r'%(self._CREATE_ALL))
+            _buttons.append(self._CREATE_ALL)
+        return _buttons
+    
+    def run(self, button):
+        if button == self._CANCEL:
+            return
+        
+        if button == self._CREATE_ALL:
+            to_create = self._get_missign_folders()
+        else:
+            to_create = {button: self._get_folders()[button]}
+        for name, path in to_create.items():
+            self.message.set('Creating %r'%(name,))
+            os.makedirs(path)
+        self.message.set('Done.')
+        
+        return self.get_result(close=False, refresh=True)
+
+
+class ReloadOrganAction(flow.Action):
+    
+    def get_buttons(self):
+        return ['Confirm']
+    
+    def run(self, button):
+        import sys
+        import smks_studio.organ
+        module_name = smks_studio.flow.organ.__name__
+        unloaded = []
+        for k in sorted(sys.modules.keys()):
+            m = sys.modules[k]
+            if m is None:
+                continue
+            n = m.__name__
+            if n.startswith(module_name):
+                print 'Unloading Module', n
+                unloaded.append(n)
+                del sys.modules[k]
+            else:
+                pass
+        
+        for name in unloaded:
+            print 'Loading', name
+            __import__(name)
+
+
+class OrganActions(flow.Object):
+    
+    reload = flow.Child(ReloadOrganAction)
+
+
+class ProjectMonkeyPatch(File):
+    
+    _admin = flow.Parent()
+
+    edit = flow.Child(TextEditorsAction)
+    
+    def path_extension(self):
+        return 'py'
+    
+    def path_dirname(self):
+        return self._admin.project.get_tools_path()
+    
+    def apply(self):
+        script_filename = self.filename.get()
+        if not os.path.isfile(script_filename):
+            print '### Monkey Patch does not exists:', script_filename
+            return
+        
+        print '### Monkey Patching project with', script_filename
+        namespace = dict(
+            __file__=script_filename,
+            project=self._admin.project
+        )
+        try:
+            execfile(script_filename, namespace, namespace)
+        except:
+            print '!!! Error applying Project Monkey Patch:'
+            import traceback
+            traceback.print_exc()
+            print '!!! Project Monkey Patch Failed.'
+        else:
+            print '>>> Project Monkey Patch Done.'
+            
+        
+class Admin(flow.Object):
+    
+    project = flow.Parent()
+    
+    create_folders = flow.Child(CreateFoldersAction)
+    reversion = flow.Child(ReversionAdmin)
+    organ = flow.Child(OrganActions)
+    project_monkey_patch = flow.Child(ProjectMonkeyPatch)

@@ -1,0 +1,172 @@
+# lib imports
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+
+from ...file.path import FolderMixin
+from .asset import Asset, Char, Prop, Set, LightSet, Cam
+from .shared_vsl import SharedVSL
+
+
+class _CreateAssetAction(flow.Action):
+
+    _assets = flow.Parent()
+    asset_name = flow.Param()
+    
+    ASSET_TYPE = None # must be set in subclasses
+    
+    def get_buttons(self):
+        return ['Create', 'Create and Open']
+        
+    def run(self, button):
+        asset_name = str(self.asset_name.get().strip()) # be sure to avoid unicodes!!
+        if not asset_name:
+            self.message.set('Please enter an Asset Name')
+            
+        asset_names = self._assets.mapped_names()
+        if asset_name in asset_names:
+            self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
+            return
+        
+        asset = self._assets.add(asset_name, self.ASSET_TYPE)
+        self._assets.touch()
+        
+        self.message.set('Asset %r Created.' % (asset_name,))
+        self.asset_name.set('')
+
+        if button == 'Create':
+            return self.get_result(close=False)
+        else:
+            return self.get_result(goto=asset.oid())
+        
+class CreateCharAction(_CreateAssetAction):
+    
+    ASSET_TYPE = Char
+    
+class CreatePropAction(_CreateAssetAction):
+    
+    ASSET_TYPE = Prop
+    
+class CreateSetAction(_CreateAssetAction):
+    
+    ASSET_TYPE = Set
+    
+class CreateLightsetAction(_CreateAssetAction):
+    
+    ASSET_TYPE = LightSet
+
+class CreateCamAction(_CreateAssetAction):
+    
+    ASSET_TYPE = Cam
+    
+            
+class Assets(flow.Map, FolderMixin):
+    
+    bank = flow.Parent()
+    
+    create_char = flow.Child(CreateCharAction)
+    create_prop = flow.Child(CreatePropAction)
+    create_set = flow.Child(CreateSetAction)
+    create_lightset = flow.Child(CreateLightsetAction)
+    create_cam = flow.Child(CreateCamAction)
+        
+    @classmethod
+    def mapped_type(cls):
+        #return Film
+        return Asset
+
+    def columns(self):
+        return ['Name', 'Type']
+
+    # TODO: sort rows
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Type'] = type(item).__name__.rsplit('.', 1)[-1]
+
+    def path_basename(self):
+        return ''
+
+class Bank(flow.Object, FolderMixin):
+
+    _banks = flow.Parent()
+    
+    shared_vsl = flow.Child(SharedVSL)
+    assets = flow.Child(Assets)
+    
+    # OBSOLETE:
+    #default_lightset = flow.Connection(LightSet) #FIXME: WHY THE FUCK THIS ORDER IS NOT RESPECTED IN CLIENTS (index is 1)???
+    #default_cam = flow.Connection(Cam)
+    
+    def get_asset_count(self):
+        return len(self.assets)
+    
+    def is_project_bank(self):
+        return True
+    
+    def is_film_bank(self):
+        return False
+    
+    def get_film(self):
+        return None
+    
+class FilmBank(Bank):
+
+    def is_project_bank(self):
+        return False
+    
+    def is_film_bank(self):
+        return True
+
+    def get_film(self):
+        return self._banks
+    
+
+class CreateBankAction(flow.Action):
+    
+    _banks = flow.Parent()
+    bank_name = flow.Param('Bank')
+    
+    def run(self, button):
+        bank_name = str(self.bank_name.get()).strip()
+        
+        bank_names = self._banks.mapped_names()
+        if bank_name in bank_names:
+            self.message.set('The Bank %r already exists.' % (bank_name,))
+            return
+        
+        self._banks.add(bank_name)
+        
+        self.message.set('Bank %r Created.' % (bank_name,))
+        
+class Banks(flow.Map, FolderMixin):
+
+    ICON = 'bank'
+
+    project = flow.Parent()
+    default_bank = flow.Connection(Bank)
+    default_cam = flow.Connection(Cam)
+    
+    create_bank = flow.Child(CreateBankAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return Bank
+
+    def columns(self):
+        return ['Name', 'Asset Count']
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        if item.get_asset_count():
+            row['Asset Count'] = item.get_asset_count()
+        else:
+            row['Asset Count'] = "empty"
+    
+    def get_default_bank(self):
+        bank = self.default_bank.get()
+        if bank is None:
+            bank = self.get_mapped('Bank')
+        return bank
+
+    def children_names(self):
+        return self.mapped_names()

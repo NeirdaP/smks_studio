@@ -1,0 +1,684 @@
+# lib imports
+
+import os
+import shutil
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from .shot_task import ShotTask, MayaShotTaskScene
+from ...file.vrak import VrakStage
+from ...event_log import EventLog
+from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from ...utils.python import get_call_script
+
+from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+
+from .render import RenderLayers, LightingMusterSubmit
+
+from ...organ_procs.maya import vrak_embedded as maya_vrak_embedded
+from ...organ_procs import assets as assets_module
+from ...organ_procs import utils
+
+
+def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
+                  do_scene_init, force_scene_init, cooked_path, cooked_namespace,
+                  vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init):
+    import os
+
+    worker.set_log_filename(log_filename)
+    
+    worker.message('INIT LIGHTING:')
+    worker.message('    do scene: %r' % (do_scene_init,))
+    worker.message('    scene exists: %r' % (os.path.exists(lighting_scene),))
+    worker.message('    force scene: %r' % (force_scene_init,))
+    worker.message('    do stage: %r' % (do_stage_init,))
+    worker.message('    casting stage exists: %r' % (os.path.exists(vrak_casting_stage),))
+    worker.message('    stage exists: %r' % (os.path.exists(vrak_stage),))
+    worker.message('    force stage: %r' % (force_stage_init,))
+    
+    nb_steps = 6
+    step = 0
+    
+    if do_scene_init:
+        do_it = True
+        forced = False
+        if os.path.exists(lighting_scene):
+            forced = True
+            if not force_scene_init:
+                step += 3
+                worker.set_progress(step, nb_steps, 'Lighting Scene exists, skipping Init.')
+                do_it = False
+        
+        if do_it:
+            step += 1
+            worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
+            assets_module.init_lighting_scene(
+                maya_settings, lighting_scene, 
+                cooked_path, cooked_namespace,
+                first, last,
+                worker.message
+            )
+    
+            step += 1
+            worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
+            utils.publish_file(lighting_scene, 'Initialized', True, worker.message)
+
+            step += 1
+            if not forced: # reset render setting only for first init of lighting scene.
+                worker.set_progress(step, nb_steps, 'Initializing Render Settings After First Lighting Initialization.')
+                worker.action.reset_render_settings()
+
+    if do_stage_init:
+        do_it = True
+        if os.path.exists(vrak_casting_stage):
+            if not force_stage_init:
+                step += 1
+                worker.set_progress(step, nb_steps, 'VRAK Casting Stage exists, skipping Init.')
+                do_it = False
+        if do_it:
+            step += 1
+            worker.set_progress(step, nb_steps, 'Initializing VRAK Casting Stage.')
+            worker.action.do_casting_stage_init()
+
+        do_it = True
+        if os.path.exists(vrak_stage):
+            if not force_stage_init:
+                step += 1
+                worker.set_progress(step, nb_steps, 'VRAK Stage exists, skipping Init.')
+                do_it = False
+        if do_it:
+            step += 1
+            worker.set_progress(step, nb_steps, 'Initializing VRAK Stage.')
+            worker.action.do_casting_stage_file_init()
+
+    # This must be called to trigger next jobs in the pipeline:
+    step += 1
+    worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
+    worker.action.on_validated_lighting()
+
+
+class InitMode(flow.values.ChoiceValue):
+
+    INIT_IF_MISSING = 'Initialize if missing'
+    FORCE_INIT = 'Force Initialization'
+    SKIP = 'Do nothing'
+    
+    CHOICES = [INIT_IF_MISSING, SKIP, FORCE_INIT]
+
+    def get_do_and_force(self):
+        '''
+        Return 2 bools: do_it, force_it
+        '''
+        v = self.get()
+        if v == self.SKIP:
+            return False, False
+        if v == self.FORCE_INIT:
+            return True, True
+        return True, False
+     
+class InitLightingJob(MayaLocalJob):
+    
+    _lighting = flow.Parent(3)
+    
+    init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
+    init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
+    
+    def get_log_filename(self):
+        scene_path = self.get_lighting_scene()
+        log_path = os.path.normpath(scene_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
+        return log_path
+
+    def _build_script(self):
+        first, last = self.get_range()
+        lighting_scene = self.get_lighting_scene()
+        cooked_path = self.get_cooked_path()
+        cooked_namespace = self.get_cooked_namespace(cooked_path)
+        vrak_casting_stage = self.get_vrak_casting_stage()
+        vrak_stage = self.get_vrak_stage()
+        
+        do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
+        do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
+        
+        project = self.root().project()
+        maya_settings = project.settings.maya.get_maya_settings()
+        
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            init_lighting, 
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            maya_settings=maya_settings,
+            first=first, last=last,
+            lighting_scene=lighting_scene,
+            do_scene_init=do_scene_init,
+            force_scene_init=force_scene_init,
+            cooked_path=cooked_path,
+            cooked_namespace=cooked_namespace,
+            vrak_casting_stage=vrak_casting_stage,
+            vrak_stage=vrak_stage,
+            do_stage_init=do_stage_init,
+            force_stage_init=force_stage_init,
+        )
+        return def_script+'\n'+call_script
+    
+    def get_range(self):
+        montage = self._lighting.shot.montage
+        first = montage.first.get()
+        last = montage.last.get()
+        return first, last
+    
+    def get_lighting_scene(self):
+        return self._lighting.scene.filename.get()
+
+    def get_cooked_path(self):
+        cooked = self._lighting.shot.bake.scene
+        return cooked.get_version_path(version='VALID')
+
+    def get_cooked_namespace(self, alembic_path):
+        ns = 'AnimBake' #os.path.basename(alembic_path).split('=',1)[-1].split('.',1)[0].replace('-', '_')
+        return ns
+    
+    def get_vrak_casting_stage(self):
+        return self._lighting.casting_stage.filename.get()
+    
+    def get_vrak_stage(self):
+        return self._lighting.stage.filename.get()
+    
+#    def get_vrak_stages_to_include(self):
+#        '''
+#        Returns a list of "pipe" stages and a list of "asset" stages
+#        needed by this lighting.
+#        '''
+#        pipe_stages = []
+#        
+#        film = self._lighting.shot.sequence.film
+#        proj_vraks = film.project.vraks
+#        pipe_stages += proj_vraks.get_all_stage_paths()
+#        
+#        shared_vrak = film.shared_vrak
+#        pipe_stages += shared_vrak.get_all_stage_paths()
+#        
+#        asset_stages = []
+#        
+#        casting = self._lighting.shot.casting
+#        asset_stages += casting.get_casted_vrak_stages()
+#        
+#        return pipe_stages, asset_stages
+    
+    def do_casting_stage_init(self):
+        self._lighting.casting_stage.do_initialize(self.message.set)
+    
+    def do_casting_stage_file_init(self):
+        self._lighting.stage.do_initialize(self.message.set)
+        
+    def reset_render_settings(self):
+        # Might be called by the client to force reset of render submit settings
+        if 0:
+            # we are not using smedge anymore, this calls the poll manager and hangs !
+            self._lighting.shot.render.smedge.submit.settings.reset_all.run_from_pipe()
+        
+    def on_validated_lighting(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._lighting.stage.trigger_on_validate()
+
+class SubmitInitializeAction(RunJobAction):
+
+    init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
+    init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
+
+    def __init__(self, *args, **kwargs):
+        super(SubmitInitializeAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return ['Confirm']
+
+    def _configure_job(self, job, button):
+        job.init_vrak.set(self.init_vrak.get())
+        job.init_scene.set(self.init_scene.get())
+
+    def submit_from_bake_scene_validation(self):
+        '''
+        Mimics the run() method, but with a different job configuration...
+        '''
+        button = 'any button'
+        job = self._get_jobs(button).create_job()
+        job.show_console.set(self.show_console.get() and True or False)
+        job.init_vrak.set(InitMode.INIT_IF_MISSING)
+        job.init_scene.set(InitMode.INIT_IF_MISSING)
+        job.submit()
+
+class InitializeJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitLightingJob
+
+    def _update_stats(self, message):
+        message.set('No Statistic for Lighting init :/')
+
+class InitializeGroup(flow.Object):
+
+    ICON = 'job'
+
+    anim = flow.Parent()
+    
+    submit = flow.Child(SubmitInitializeAction)
+    jobs = flow.Child(InitializeJobs)
+
+class OnValidateParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    submit_render = flow.Param(True).editor('bool')
+
+
+def do_show_vrak(proj_name, project_python_path, stage_path):
+    maya_vrak_embedded.show(proj_name, project_python_path, stage_path)
+
+
+class OpenVrak(MayaToolActionScript):
+    
+    _lighting = flow.Parent(3)
+        
+    def needs_dialog(self):
+        return True
+    
+    def run(self, button):
+        project = self.root().project()
+        project_name = project.name()
+        project_python_path = project.get_tools_path()
+
+        stage_path = self._lighting.stage.filename.get()
+        do_show_vrak(project_name, project_python_path, stage_path)
+        return self.get_result(close=True)
+
+
+def do_reboot_vrak():
+    maya_vrak_embedded.reboot()
+
+
+class RebootVrak(MayaToolActionScript):
+
+    def needs_dialog(self):
+        return True
+    
+    def run(self, button):
+        do_reboot_vrak()
+        return self.get_result(close=True)
+
+
+class MayaContextVrakTools(flow.Object):
+    
+    ICON = 'vrak'
+    
+    _lighting = flow.Parent(2)
+    
+    open_vrak = flow.Child(OpenVrak)
+    reboot_vrak = flow.Child(RebootVrak)
+
+
+class NotImplementedAction(flow.Action):
+    
+    def get_buttons(self):
+        self.message.set('Sorry, not implemented yet...')
+        return ['Don\'t worry, I\'ll do it myself...']
+        
+    def run(self, button):
+        return
+
+
+class HairToolAction(MayaToolActionScript):
+
+    _tools = flow.Parent()
+    
+    def get_asset(self):
+        shot = self._tools._lighting.shot
+        casting = shot.casting
+        for name, cast_item in casting.iteritems():
+            asset = cast_item.asset.get()
+            if asset.name() == shot.name():
+                return asset
+        raise Exception('Could not find asset of Work Case :/')
+    
+    def _get_hair_set_names(self):
+        shot = self._tools._lighting.shot
+        return '%s_HAIR' % (shot.name(),), '%s_SCALP' % (shot.name(),)
+
+class CreateHairSetsAction(HairToolAction):
+    
+    
+    def needs_dialog(self):
+        return True
+
+    @classmethod
+    def create_hair_sets(cls, name, hair_set_name, scalp_set_name):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise
+        scalp_set = scalp_set_name
+        if not maya.cmds.objExists(scalp_set):
+            maya.cmds.sets(n=scalp_set)
+        if not maya.cmds.objExists('HAIR'):
+            maya.cmds.group(n='HAIR', empty=True)
+            maya.cmds.vray("addAttributesFromGroup", 'HAIR', "vray_user_attributes", 1)
+            maya.cmds.setAttr('HAIR.vrayUserAttributes', name, type='string')
+        hair_set = hair_set_name
+        if not maya.cmds.objExists(hair_set):
+            maya.cmds.sets('HAIR', scalp_set, n=hair_set)
+        
+    def run(self, button):
+        hair_set_name, scalp_set_name = self._get_hair_set_names()
+        try:
+            CreateHairSetsAction.create_hair_sets(self._tools._lighting.shot.name(), hair_set_name, scalp_set_name)
+        except ImportError:
+            self.message.set("Please run it in Maya")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def summary(self):
+        return 'Creates the _HAIR, _SCALP sets and the HAIR root group.'
+    
+    def _get_hair_set_names(self):
+        asset = self.get_asset()
+        hair_set_name = asset.asset_config.hair_set_name.get()
+        scalp_set_name = asset.asset_config.scalp_set_name.get()
+        return hair_set_name, scalp_set_name
+
+class ExportHairToAssetAction(HairToolAction):
+        
+    def get_buttons(self):
+        self.message.set('Confirm export Hair to asset?')
+        return ['Confirm']
+
+    @classmethod
+    def export_hair_to_asset(cls, hair_set_name, scene, vrak, wcase_name):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise
+        import os, sys
+
+        if not os.path.exists(os.path.dirname(scene)):
+            os.makedirs(os.path.dirname(scene))
+
+            maya.cmds.select(hair_set_name, r=True, ne=True)
+            maya.cmds.file(scene, force=True, options="v=0;", typ="mayaAscii", es=True)
+
+            def messager(x):
+                sys.stderr.write(str(x) + '\\n')
+
+            publish_msg = "Validated after export from work case %s" % wcase_name
+            utils.publish_file(scene, publish_msg, True, messager)
+            utils.publish_file(vrak, publish_msg, True, messager)
+        
+    def run(self, button):
+        if button != 'Confirm':
+            return
+        
+        asset = self.get_asset()
+        asset_hair_scene = asset.hair.scene.filename.get()
+        asset_vrak_hair_stage = asset.hair.stage.filename.get()
+        hair_set_name, _scalp_set_name = self._get_hair_set_names()
+        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
+                                                     asset_vrak_hair_stage, self._tools._lighting.oid())
+        return self.get_result(close=True)
+
+    def summary(self):
+        return 'Export the Hair to the asset.'
+
+        
+class MayaContextTools(flow.Object):
+
+    ICON = 'maya_tools'
+
+    supa_save = flow.Child(SupaSaveClientAction)
+    
+    vrak_tools = flow.Child(MayaContextVrakTools)
+
+
+class MayaWorkCaseContextTools(MayaContextTools):
+    
+    _lighting = flow.Parent()
+    
+    shading_sep = flow.Param(None).editor('label', label='<h2>Shading WCase Tools</h2>').ui(label='')
+    send_vrak_to_bank = flow.Child(NotImplementedAction)
+    
+    hair_sep = flow.Param(None).editor('label', label='<h2>Hair WCase Tools</h2>').ui(label='')
+    create_hair_sets = flow.Child(CreateHairSetsAction)
+    export_to_asset = flow.Child(ExportHairToAssetAction)
+
+class InitCastingVrakStageAction(flow.Action):
+    
+    _casting_stage = flow.Parent()
+    
+    def get_buttons(self):
+        if self._casting_stage.exists.get():
+            self.message.set('The stage already exists.')
+            return ['Reset the stage']
+        else:
+            self.message.set('The stage does not exists yet.')
+            return ['Initialize the stage.']
+        
+    def run(self, button):
+        self._casting_stage.do_initialize(messager=self.message.set)
+        
+class CastingVrakStage(VrakStage):
+    
+    _lighting = flow.Parent()
+    
+    initialize = flow.Child(InitCastingVrakStageAction)
+
+    def do_initialize(self, messager):
+        content = ['#\n# Lighting Stage Casting\n#\n\n']
+        def add_stage(path):
+            content.append("include(%r, under='')"%(path,))
+            
+        content.append('\n# - Pipe Stages')
+        
+        film = self._lighting.shot.sequence.film
+        proj_vraks = film.project.vraks
+        for stage in proj_vraks.get_all_stage_paths():
+            add_stage(stage)
+        
+        content.append('\n# - Asset Stages')
+        casting = self._lighting.shot.casting
+        for stage in casting.get_casted_vrak_stages():
+            add_stage(stage)
+
+        content.append('\n# - Film override Stages')
+        shared_vrak = film.shared_vrak
+        if 0:
+            # those stage are to be added manually by users when needed...
+            for stage in shared_vrak.get_all_stage_paths():
+                add_stage(stage)
+        else:
+            add_stage(shared_vrak.film_vrak.filename.get())
+            
+        content.append('\n# - Seq override Stages')
+        seq_vrak = self._lighting.shot.sequence.override_stage
+        add_stage(seq_vrak.filename.get())
+                    
+        with open(self.filename.get(), 'w') as fh:
+            fh.write('\n'.join(content)+'\n')
+        
+        try:
+            self.do_publish('(re)Initialized', also_validate=True)
+        except Exception as err:
+            messager('ERROR: '+str(err))
+            raise
+
+        messager('Publish done.')
+        self.trigger_on_validate()
+
+class InitVrakStageAction(flow.Action):
+    
+    _stage = flow.Parent()
+    
+    def get_buttons(self):
+        if self._stage.exists.get():
+            self.message.set('The stage already exists.')
+            return ['Reset the stage']
+        else:
+            self.message.set('The stage does not exists yet.')
+            return ['Initialize the stage.']
+        
+    def run(self, button):
+        self._stage.do_initialize(messager=self.message.set)
+
+class LightingVrakStage(VrakStage):
+    
+    _lighting = flow.Parent()
+    
+    initialize = flow.Child(InitVrakStageAction)
+    
+    def path(self): 
+        """Use path of the lighting scene, with .vrak extension."""
+        return self._lighting.scene.path().rsplit('.', 1)[0]+'.'+self.path_extension()
+    
+    def do_initialize(self, messager):
+        content = ['#\n# Lighting Stage\n#\n\n']
+        
+        casting_vrak_path = self._lighting.casting_stage.get_valid_filename()
+        content.append("include(%r, under='')"%(casting_vrak_path,))
+        
+        self.add_wcase_vrak_content(content)
+         
+        with open(self.filename.get(), 'w') as fh:
+            fh.write('\n'.join(content)+'\n')
+        
+        try:
+            self.do_publish('(re)Initialized', also_validate=True)
+        except Exception as err:
+            messager('ERROR: '+str(err))
+            raise
+
+        messager('Publish done.')
+        self.trigger_on_validate()
+    
+    def add_wcase_vrak_content(self, content):
+        if not self._lighting.is_workcase():
+            return
+        asset = self._lighting.get_case_asset()
+        if asset is None:
+            # not a case ?!?
+            return
+        
+        values = dict(
+            vsl_path=asset.shad_render.vsl.filename.get(),
+            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset.asset_type_name(), asset.name()),
+            vsl_export_eid='WCase/VSL_Export',
+            asset_name=asset.name(),
+        )
+        content += ['''
+
+set_kind(%(vsl_export_eid)r, 'VSL_Export')
+set('WCase/VSL_Export', material_shape_pattern='@./sel', settings_pattern='_NONE_', vsl_path=%(vsl_path)r)
+
+set_kind(' % (vsl_export_eid)s/sel', 'Selector_V2')
+set(' % (vsl_export_eid)s/sel', patterns='$%(asset_name)s')
+
+set_kind(' % (vsl_load_eid)s', 'VSL_Load')
+set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)
+
+'''%values]
+    
+class RenderGroupRenderLayers(RenderLayers):
+    
+    lighting = flow.Parent()
+    
+    def path_dirname(self):
+        return os.path.join(self.lighting.path_dirname(), 'render')
+
+class InitializeFromAnimAction(flow.Action):
+    
+    SHOW_IN_PARENT_INLINE = False
+    
+    _lighting = flow.Parent()
+    
+    def get_buttons(self):
+        self.message.set('Will init Lighting Scene by copying Anim scene.')
+        return ['Ok, go.']
+        
+    def run(self, button):
+        lighting = self._lighting
+        anim = lighting.shot.anim
+        
+        src = anim.scene.get_valid_filename()
+        if not os.path.exists(src):
+            self.message.set(
+                '<font color=red><b>Anim Scene not found !</b></font>'
+            )
+            return self.get_result(close=False)
+        
+        dst = lighting.scene.filename.get()
+        shutil.copy(src, dst)
+        
+class Lighting(ShotTask):
+
+    scene = flow.Child(MayaShotTaskScene)
+    casting_stage = flow.Child(CastingVrakStage)
+    stage = flow.Child(LightingVrakStage)
+    
+    tools = flow.Child(MayaContextTools).ui(hidden=True)
+    work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
+
+    initialize = flow.Child(InitializeGroup)
+    initialize_from_anim = flow.Child(InitializeFromAnimAction)
+    
+    on_validate_options = flow.Child(OnValidateParams)
+
+    layers = flow.Child(RenderGroupRenderLayers).ui(hidden=False)
+    render = flow.Child(LightingMusterSubmit).ui(hidden=False)
+
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def is_workcase(self):
+        return (
+            self.shot.sequence.name() == 'SHD' or 
+            self.shot.sequence.film.name() == 'WCases'
+        )
+    
+    def get_case_asset(self):
+        if not self.is_workcase():
+            return None
+        
+        shot = self.shot
+        casting = shot.casting
+        for name, cast_item in casting.iteritems():
+            asset = cast_item.asset.get()
+            if asset.name() == shot.name():
+                return asset
+        raise Exception('Could not find asset of Work Case :/')
+
+    def get_maya_context(self):
+        if self.is_workcase():
+            return self.work_case_tools
+        else:
+            return self.tools
+
+    def on_validate(self, rvs_file):
+        if rvs_file == self.scene:
+            if self.stage.can_publish():
+                self.log.log('Validate Scene', 'Auto Publish+Validate Stage')
+                #NB: this do_publish does not triggers on_validate() for the stage (and this one is used intentionally) 
+                self.stage.do_publish('Auto publish after scene validation', also_validate=True)
+            else:
+                self.log.log('Validate Scene', 'Cannot publish (no work or locked)')
+                
+            if self.on_validate_options.submit_render.get():
+                self.log.log('Validate Scene', 'Submitting Render on new version')
+                #self.shot.render.smedge.submit.submit_from_lighting_validate()
+                self.render.do_submit()
+                
+        elif rvs_file == self.casting_stage:
+            self.log.log('Validate Casting Vrak Stage', 'Nothing to do...')
+            
+        elif rvs_file == self.stage:
+            self.log.log('Validate Vrak Stage', 'Nothing to do...')
+
+        else:
+            self.log.log('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
+            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())

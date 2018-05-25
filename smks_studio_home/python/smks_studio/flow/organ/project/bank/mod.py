@@ -1,0 +1,93 @@
+# lib imports
+
+import kabaret.flow2 as flow
+import smks_studio.flow.organ.organ_procs.assets as assets_module
+# smks_studio.flow.organ imports
+from .asset_task import AssetTask, MayaTaskScene
+from ...action.maya_client_actions import SupaSaveClientAction
+from ...event_log import EventLog
+
+
+# smks_studio.organ imports
+
+
+class InitializeModAction(flow.Action):
+    
+    SHOW_IN_PARENT_INLINE = False
+
+    _mod = flow.Parent()
+    _publish_message = flow.Param('Initialization.')
+    
+    def get_buttons(self):
+        self.message.set('')
+        scene = self._mod.scene
+        if scene.exists.get():
+            self.message.set('Mod Scene exists! Reset?')
+            return ['Reset the Mod scene']
+        else:
+            return ['Create the Mod scene']
+        
+    def run(self, button):
+        self._mod.log.log('Initialize', 'Running Mod scene initialization.')
+        assets_module.init_maya_scene(self._mod.scene.filename.get(), button, self.message.set)
+        
+#class UpdateSetupAction(flow.Action):
+#    
+#    _mod = flow.Parent()
+#    
+#    def get_buttons(self):
+#        setup_scene = self._mod.asset.setup.scene
+#        if setup_scene.exists.get():
+#            self.message.set('Setup exists! You may lose some work.')
+#            return ['Overwrite the setup scene.']
+#        else:
+#            return ['Run']
+#            
+#    def run(self, button):
+#        import smks_studio.flow.organ.organ_procs.assets as assets
+#        mod_filename = self._mod.scene.filename.get()
+#        setup_filename = self._mod.asset.setup.scene.filename.get()
+#        publish_message = 'Updated from Mod scene %r' % (self._mod.scene.oid(),)
+#        assets.update_setup(mod_filename, setup_filename, publish_message, self.message.set)
+
+class MayaContextTools(flow.Object):
+
+    ICON = 'maya_tools'
+
+    supa_save = flow.Child(SupaSaveClientAction)
+
+class OnValidateParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    initialize_missing_setup = flow.Param(True).editor('bool').ui(label='Init Setup if it does not exists')
+
+class Mod(AssetTask):
+
+    scene = flow.Child(MayaTaskScene)
+
+    tools = flow.Child(MayaContextTools).ui(hidden=True)
+
+    initialize = flow.Child(InitializeModAction)
+    on_validate_options = flow.Child(OnValidateParams)
+    
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def get_maya_context(self):
+        return self.tools
+
+    def on_validate(self, rvs_file):
+        if rvs_file is not self.scene:
+            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+        
+        do_init_setup = self.on_validate_options.initialize_missing_setup.get()
+        if not do_init_setup:
+            self.log.log('Validate', 'Configured to not init setup.')
+            return 
+        
+        setup = self.asset.setup
+        if setup.scene.exists.get():
+            self.log.log('Validate', 'Setup already exists, nothing to do.')
+        else:
+            self.log.log('Validate', 'Running Setup Initialization.')
+            setup.initialize.do_init_from_mod()

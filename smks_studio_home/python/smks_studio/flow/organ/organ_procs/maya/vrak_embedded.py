@@ -1,0 +1,63 @@
+'''
+
+
+'''
+
+import os
+
+from PySide import QtGui
+
+
+def reboot():
+    import slop.gui.embedded
+
+    main_window = slop.gui.embedded.MAIN_WIN
+    if main_window is not None:
+        main_window.deleteLater()
+        slop.gui.embedded.MAIN_WIN = None
+    
+    import sys
+    for k, v in sys.modules.items():
+        if k.startswith('slop'):
+            del sys.modules[k]
+        elif k.startswith('vrak'):
+            del sys.modules[k]
+        elif k.startswith('smks_studio.vrak'):
+            del sys.modules[k]
+        elif k.startswith('project_vrak'):
+            del sys.modules[k]
+
+
+def show(proj_name, project_python_path, stage_path=None):
+
+    import slop.gui.embedded
+
+    from maya.OpenMayaUI import MQtUtil
+    import shiboken
+
+    mayaMainWindowPtr = MQtUtil.mainWindow()
+    main_window = shiboken.wrapInstance(long(mayaMainWindowPtr), QtGui.QMainWindow)
+
+    import vrak
+    vrak_path = os.path.dirname(vrak.__file__)
+    
+    import smks_studio.vrak
+    smks_vrak_path = os.path.dirname(smks_studio.vrak.__file__)
+    
+    os.environ['SLOP_PLUGIN_PATH'] = ';'.join((vrak_path, smks_vrak_path))
+    os.environ['SMKS_PROJ'] = proj_name
+    os.environ['SMKS_PROJ_PYTHON_PATH'] = project_python_path
+    
+    argv = []
+    
+    if stage_path is not None:
+        argv += [stage_path]
+
+    slop.gui.embedded.show('VRAK', main_window, argv)
+
+    # Patch the main window for maya fucking focus behavior:
+    # see http://alamoureux.net/2015/02/09/qtmaya-switch-focus-sur-les-widgets-qt/
+    def EatKeyPress(*args):
+        print 'EAT KEYPRESS! FUCK MAYA!!!!!! \o/'
+    slop.gui.embedded.MAIN_WIN.keyPressEvent = EatKeyPress
+    

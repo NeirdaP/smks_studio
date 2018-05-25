@@ -1,0 +1,535 @@
+
+
+# lib imports
+
+import os
+import subprocess
+
+import kabaret.flow2 as flow
+from .shot_task import ShotTask
+from ...action.local_job import LocalJob, Jobs, RunJobAction
+from ...event_log import EventLog
+from ...file.browsing.browser import Browser
+from ...file.nuke import NukeScript
+from ...file.reversion_file import ReversionFolder
+from ...muster import submit as muster_submit
+from ...organ_procs import utils
+from ...smedge.nuke_render import NukeRenderSettings, ReadOnlyNukeRenderSettings
+# smks_studio.flow.organ imports
+from ...utils.python import get_call_script
+
+
+class NukeSubmitJobSettings(ReadOnlyNukeRenderSettings):
+
+    job = flow.Parent()
+
+    def get_scene(self):
+        return self.job._jobs.comp.script
+
+    def get_shot(self):
+        return self.job._jobs.comp
+
+
+class NukeSubmitJob(LocalJob):
+    '''
+    This local job only submits to Smedge. There is no communication once the
+    submition is done, and the status represent the submition state.
+    ''' 
+
+    ICON = 'smedge'
+
+    _jobs = flow.Parent()
+
+    settings = flow.Child(NukeSubmitJobSettings)
+
+    def get_script_filename(self):
+        script = self._jobs._task_job.comp.script
+        return script.get_valid_filename().replace('\\', '/')
+    
+    def get_render_node_name(self):
+        return self.settings.render_node_name.get()
+        
+    def get_output_path(self):
+        version = self.settings.get_version()
+        return self._jobs._task_job.comp.render.get_version_path(version=version, in_repo=True)
+    
+    def get_log_filename(self):
+        '''
+        We use the log as a bat file to exetute submit commands...
+        '''
+        script_filename = self.get_script_filename()
+        # leading '.' avoid versioning
+        log_path = os.path.normpath(script_filename+'/../.log_files/.'+self.name()+'.bat')
+        return log_path
+
+    def _get_worker_client_executable(self):
+        raise AttributeError('NukeSubmitJob does not use a client....')
+
+    def _get_submitter(self):
+        project = self.root().project()
+        project_name = project.name()
+        project_python_path = project.get_tools_path()
+
+        script_path = self.get_script_filename()
+
+        render_node_name = self.get_render_node_name()
+
+        repo_write_path = self.get_output_path()
+
+        # leading '.' avoid versioning
+        smedge_log_dir = os.path.normpath(repo_write_path+'/../.log_files/.'+self.name()+'_smedge_log')
+        if not os.path.exists(smedge_log_dir):
+            print('CREATING SMEDGE LOG FILES FOLDER:')
+            print(smedge_log_dir)
+            os.makedirs(smedge_log_dir)
+
+        return self.settings.get_submitter(
+            project_name, project_python_path, script_path, 
+            render_node_name, repo_write_path, smedge_log_dir, 
+        )
+
+    def get_submit_cmds(self):
+        submitter = self._get_submitter()
+        cmds = submitter.get_submit_cmds()
+        return cmds
+        
+    def get_output_sequences(self):
+        '''
+        Returns a list of strings like:
+            (
+                ('seq_name', 'path/to/seq.#.exr [1->99]'),
+                ('another_name', path/to/another/seq.#.exr [1->99]'),
+            )
+        '''
+        submitter = self._get_submitter()
+        seqs = submitter.get_output_sequences()
+        return seqs
+
+    def _prepare_render_folders(self, submitter):
+        import sys
+
+        def messager(x):
+            sys.stderr.write('%s\n' % (' '.join([str(i) for i in x]),))
+
+        version = submitter.version
+
+        script_path = submitter.get_script_path_no_version()
+        utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
+
+        output_sequences = submitter.get_output_sequences()
+        for out_name, output_sequence in output_sequences:
+            print(output_sequence)
+            parent = os.path.dirname(output_sequence)
+            dir, base = os.path.split(parent)
+            try:
+                _version, base = base.split('=')
+            except ValueError:
+                base = base
+            rvs_output = os.path.join(dir, base)
+            # ugly and duplicated... should be handled by someone else :
+            rvs_output = rvs_output.replace('\\', '/').replace('//', '/').replace('/SYSTEM/RVS/REPO/', '/WORK/')
+            print('----PREPARING RENDER FOLDER--->', version)
+            print(' ', rvs_output)
+            utils.ensure_folder_version_exists(rvs_output, version, messager)
+    
+    def submit(self):
+        self.set_progress(1, 4, 'Computing Submit Commands')
+
+        submitter = self._get_submitter()
+        cmds = submitter.get_submit_cmds()
+                
+        bat_filename = self.get_log_filename()
+        dir = os.path.dirname(bat_filename)
+        if not os.path.exists(dir):
+            os.makedirs(dir)
+        with open(bat_filename, 'w') as fh:
+            for cmd in cmds:
+                fh.write(' '.join(cmd)+'\n')
+
+        self.set_progress(2, 4, 'Preparing Render Folder')
+        self._prepare_render_folders(submitter)
+
+        self.set_progress(3, 4, 'Executing Batch File')
+
+        bat_run_cmd = ('start', 'cmd', '/C', bat_filename) # use /K instead of /C to keep shell open
+        try:
+            retcode = subprocess.call(bat_run_cmd, shell=True)
+            if retcode < 0:
+                msg = 'Error submiting render (return code %r)' % (retcode,)
+                self.on_error(msg)
+                raise Exception('msg')
+        except OSError as e:
+            msg = "Execution failed: %r"%(e,)
+            self.on_error(msg)
+            raise Exception(msg)
+
+        self.set_progress(4, 4, 'Submit done.')
+
+
+class RenderJobs(Jobs):
+
+    shot = flow.Parent(3)
+    comp = flow.Parent(2)
+    
+    @classmethod
+    def mapped_type(cls):
+        return NukeSubmitJob
+
+    def columns(self):
+        return ['Date', 'User', 'Status', 'Progress', 'Version', 'Message']
+
+    def rows(self):
+        rows = super(RenderJobs, self).rows() # use super to have correct ordering
+        ret = []
+        for oid, infos in rows:
+            ret.append((oid, infos))
+            name = oid.rsplit('/',1)[-1] # UGGLY!!!! we should not assume that!
+            job = self.get_mapped(name)
+            infos['Version'] = job.settings.get_version()
+        return ret
+
+
+class SubmitNukeRenderActionSettings(NukeRenderSettings):
+
+    _action = flow.Parent()
+
+    def get_script(self):
+        return self._action._parent.comp.script
+
+    def get_shot(self):
+        return self._action._parent.comp.shot
+
+
+class SubmitRenderAction(RunJobAction):
+
+    settings = flow.Child(SubmitNukeRenderActionSettings)
+
+    def _configure_job(self, job, button):
+        job.settings.update(self.settings)
+
+    def _get_jobs(self, button):
+        return self._parent.jobs
+
+    def run_after_script_validation(self):
+        self.settings.version.set_new_version()
+        self.run('Script Validated')
+
+
+class RenderJobsGroup(flow.Object):
+    
+    ICON = 'smedge'
+    
+    comp = flow.Parent()
+
+    submit = flow.Child(SubmitRenderAction)
+    jobs = flow.Child(RenderJobs)
+
+
+class OnValidateParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    submit_render = flow.Param(True).editor('bool')
+
+
+class CompRenderedSequences(Browser):
+    
+    comp = flow.Parent()
+    
+    def get_root_path(self):
+        return self.comp.render.get_version_path(version='VALID')
+
+
+class CompRenderFolder(ReversionFolder):
+    
+    comp = flow.Parent()
+    
+    def path_dirname(self):
+        return os.path.join(super(CompRenderFolder, self).path_dirname(), 'render')
+    
+    def path_basename(self):
+        shot = self.comp.shot
+        seq = shot.sequence
+        film = seq.film
+        
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+        
+        return film_name+'_'+seq_name+'_'+shot_name+'-Comp-Render'
+
+
+class UpdateNukeRenderNodeNamesAction(flow.Action):
+    
+    _nrnnsv = flow.Parent()
+    
+    def needs_dialog(self):
+        return True
+    
+    def run(self, button):
+        self._nrnnsv.update_choices()
+
+
+class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
+
+    STRICT_CHOICES = False
+
+    _comp_task = flow.Parent(4)
+    
+    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
+    
+    @classmethod
+    def get_default(cls):
+        return ['Out']
+
+    def __init__(self, *args, **kwargs):
+        super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
+        self._choices = None
+        
+    def reset(self):
+        self.set(self.get_default())
+        
+    def choices(self):
+        if self._choices is None:
+            self.update_choices()
+        return self._choices
+    
+    def update_choices(self):
+        script = self._comp_task.script.filename.get()
+        with open(script, 'r') as fh:
+            lines = fh.readlines()
+        names = []
+        def on_name(name, store):
+            if not store:
+                return False
+            names.append(name)
+            return False
+        store = False
+        for line in lines:
+            l = line.strip()
+            if l.startswith('Write {'):
+                store = True
+                continue
+            if l.startswith('name '):
+                store = on_name(l.split(' ', 1)[-1].strip(), store)
+        self._choices = names
+        self.touch()
+
+
+class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
+
+    render_node_names = flow.Param(
+        NukeRenderNodeNamesSettingsValue.get_default(), 
+        NukeRenderNodeNamesSettingsValue
+    ).editor('multi_choices', allow_add=True)
+    
+    def reset(self):
+        self.render_node_names.set('OUT')
+        
+    def as_dict(self, namespace=None):
+        return self._with_namespace(namespace, dict(
+            render_node_names=[ str(i) for i in self.render_node_names.get() ], # avoid unicodes !!!
+        ))
+
+
+class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
+
+    pool = flow.Param('NUKE', muster_submit.PoolValue)
+
+
+class CompSubmitSettings(muster_submit.MusterSubmitSettings):
+    
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    paused = flow.Param(True, muster_submit.PausedValue).editor('bool')
+    
+    job_settings = flow.Child(NukeJobSettingsGroup)
+    render_settings = flow.Child(NukeRenderSettingsGroup)
+    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+
+    def reset(self):
+        self.version.reset()
+        self.paused.reset()
+        self.job_settings.reset()
+        self.render_settings.reset()
+        self.sequence_settings.reset()
+        
+    def as_dict(self):
+        ret = dict(
+            version=self.version.resolved(),
+            paused=self.paused.resolved() and True or False,
+        )
+        ret.update(self.job_settings.as_dict('job'))
+        ret.update(self.render_settings.as_dict('render'))
+        ret.update(self.sequence_settings.as_dict('sequence'))
+        
+        return ret
+
+
+class CompMusterSubmit(muster_submit.MusterSubmitGroup):
+    
+    comp = flow.Parent()
+    
+    settings = flow.Child(CompSubmitSettings)
+
+    def get_settings(self):
+        return self.settings
+
+    def get_settings_summary(self, settings_dict):
+        if not settings_dict.get('render.render_node_names'):
+            return '<font color=red>!!! MISSING WRITE NODE NAME !!!</font>'
+        
+    def get_setting_names_for_job_row(self):
+        return ['version', 'render.render_node_names']
+
+    def get_shot(self):
+        return self.comp.shot
+    
+    def get_render_file_object(self):
+        return self.comp.script
+    
+    def get_output_path(self):
+        return self.comp.render.dirname.get()
+    
+    def get_dept(self):
+        return 'Comp'
+
+    def get_default_extension(self):
+        return 'png'
+            
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept, 
+            script_object, vrak_object, output_path, maya_project_path,
+            settings_dict
+        ):
+        version = settings_dict['version']
+        render_node_names = settings_dict['render.render_node_names']
+        first = settings_dict['sequence.first']
+        last = settings_dict['sequence.last']
+        step = settings_dict['sequence.step']
+        image_extension = settings_dict['sequence.extension']
+        pools = settings_dict['job.pool']
+        priority = settings_dict['job.priority']
+        packet_size = settings_dict['job.packet_size']
+        paused = settings_dict['paused']
+        
+        env = script_object.nuke_edit.get_render_env()
+        
+        job_ids = muster.submit_nuke_job(
+            dept, project_tools_path,
+            script_object, output_path, version,
+            render_node_names=render_node_names, 
+            first=first, last=last, step=step, image_extension=image_extension,
+            env=env,
+            pools=pools, priority=priority, packet_size=packet_size, paused=paused
+        )
+        return job_ids
+
+
+class NukeShotTaskScript(NukeScript):
+
+    _shot_task = flow.Parent()
+
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+        
+        task_name = self._shot_task.name()
+        
+        shot = self._shot_task.shot
+        seq = shot.sequence
+        film = seq.film
+        
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+        
+        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
+
+
+class NukeToolActionScript(flow.Action):
+
+    _comp = flow.Parent(2)
+
+    def needs_dialog(self):
+        return True
+
+    def get_pyscript(self, func, *args, **kwargs):
+        def_script, call_script = get_call_script(
+            func,
+            [], None, None,
+            *args, 
+            **kwargs
+        )
+        return def_script+'\n'+call_script
+
+
+def update_range(first, last):
+    try:
+        import nuke  # @UnresolvedImport
+    except ImportError:
+        raise
+    nuke.root()['first_frame'].setValue(first)
+    nuke.root()['last_frame'].setValue(last)
+
+
+class UpdateRangeAction(NukeToolActionScript):
+
+    def run(self, button):
+        montage = self._comp.shot.montage
+        try:
+            update_range(montage.first.get(), montage.last.get())
+        except ImportError:
+            self.message.set("Please run it in nuke")
+        return self.get_result(close=True)
+
+
+def show_read_manager():
+    pass
+    # TODO: manage client
+    # nuke_module.read_manager.show_panel(client)
+
+
+class ShowReadManagerAction(NukeToolActionScript):
+            
+    def run(self, button):
+       self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
+       return self.get_result(close=False)
+       # return self.get_result(close=True)
+
+
+class SupaSaveAction(NukeToolActionScript):
+    pass
+
+
+class NukeContextTools(flow.Object):
+
+    update_range = flow.Child(UpdateRangeAction)
+    read_manager = flow.Child(ShowReadManagerAction)
+    supa_save = flow.Child(SupaSaveAction)
+
+
+class Comp(ShotTask):
+
+    script = flow.Child(NukeShotTaskScript)
+    on_validate_options = flow.Child(OnValidateParams)
+    
+    render = flow.Child(CompRenderFolder).ui(label='Render Folder')
+    images = flow.Child(CompRenderedSequences)
+    render_jobs = flow.Child(RenderJobsGroup).ui(hidden=True)
+    muster_render_jobs = flow.Child(CompMusterSubmit).ui(hidden=False)
+
+    tools = flow.Child(NukeContextTools).ui(hidden=True)
+
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def get_nuke_context(self):
+        return self.tools
+    
+    def on_validate(self, rvs_file):
+        if rvs_file == self.script:
+            if self.on_validate_options.submit_render.get():
+                self.log.log('Validate Comp Script', 'Submitting Render')
+            else:
+                self.log.log('Validate Comp Script', 'Submit not requested in on_validate_options, nothing to do...')
+                return
+            self.muster_render_jobs.do_submit()

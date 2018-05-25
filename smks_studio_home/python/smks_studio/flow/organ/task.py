@@ -1,0 +1,71 @@
+'''
+
+    organ.objects.task
+
+    Defines the Task Object.
+    It is has a Planning that manage its start date and end date depending on an optional previous task,
+    a lead User and a User affected to it, and a Status.
+
+'''
+
+# lib imports
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from smks_studio.flow.organ.file.path import FolderMixin
+
+
+class Status(flow.values.ChoiceValue):
+    CHOICES = {
+        None: ('Okay', 'Not Okay'),
+        'Okay': ('Not Okay',),
+        'Not Okay': ('Okay',),
+    }
+
+    def choices(self):
+        value = self.get()
+        return self.__class__.CHOICES.get(value, [])
+
+
+class TaskStatus(Status):
+
+    CHOICES = {
+        None: (None, 'WAIT', 'INV', 'WIP', 'OOP'),
+        'WAIT': ('INV', 'WIP', 'OOP'),
+        'INV': ('WIP', 'OOP'),
+        'WIP': ('RVW',),
+        'RVW': ('DONE', 'RTK', 'OOP'),
+        'RTK': ('WIP',),
+        'DONE': ('WIP',),
+        'OOP': ('WAIT', 'INV',),
+    }
+
+    retake_count = flow.Param(0)
+
+    def _notify_stats(self, old_value, new_value):
+        '''
+        Called by the parent class to update stats.
+        Overriden to also increment the retake_count when appropriate.
+        '''
+        if new_value == 'RTK':
+            self.inc_retake_count()
+        super(TaskStatus, self)._notify_stats(old_value, new_value)
+
+    def inc_retake_count(self):
+        self.retake_count.incr()
+
+class Task(flow.Object, FolderMixin):
+    ICON = 'task'
+
+    status = flow.Param(None, TaskStatus)
+
+    def on_validate(self, rvs_file):
+        '''
+        Will be called by children reversion files when the VALID version changes.
+        Default is to do nothing, subclasses can react by overriding.
+        '''
+        pass
+
+    def summary(self):
+        return self.status.get()

@@ -1,0 +1,379 @@
+# lib imports
+
+import os
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from ...file.path import FolderMixin
+from ...file.browsing.browser import FolderBrowser
+from ...file.reversion_file import ReversionFile
+
+from ...utils.python import get_call_script
+from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from ...action.edit_action import ExtensionBasedEditAction
+
+
+class FxFile(ReversionFile):
+    
+    _fxs = flow.Parent(1)
+    _shot = flow.Parent(3)
+
+    open = flow.Child(ExtensionBasedEditAction)
+    
+    def path_dirname(self):
+        # Add an extra folder as requested by Niels:
+        d = super(FxFile, self).path_dirname()
+        return os.path.join(d, self.name())
+
+    def path_basename(self):
+        # use shot id as prefix:
+        shot = self._shot.name()
+        seq = self._shot.sequence.name()
+        film = self._shot.sequence.film.name()
+        
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+
+        return '%s_%s_%s-%s%s' % (film, seq, shot, self.name(), ext)
+
+class HouScene(FxFile):
+    
+    ICON = 'houdini'
+
+    #open = flow.Child(HoudiniEdit)
+
+    def path_extension(self):
+        return 'hip'
+    
+class AEComp(FxFile):
+    
+    ICON = 'afterfx'
+    
+    #open = flow.Child(AfterFXEdit)
+        
+    def path_extension(self):
+        return 'aep'
+
+class MayaScene(FxFile):
+    
+    ICON = 'maya'
+    
+    def path_extension(self):
+        return 'ma'
+    
+class MaxScene(FxFile):
+    
+    ICON = '3dsmax'
+    
+    def path_extension(self):
+        return 'max'
+    
+class NukeScript(FxFile):
+    
+    ICON = 'nuke'
+    
+    def path_extension(self):
+        return 'nk'
+
+def run_mayapy(worker, log_filename, maya_settings, script_path):
+
+    import os, sys
+    
+    worker.set_log_filename(log_filename)
+
+    worker.message('Setting up Project Tools Path')
+    project_tools_path = worker.action.get_project_tools_path()
+    if project_tools_path not in sys.path:
+        sys.path.append(project_tools_path)
+        
+    worker.message('Importing smks_studio.organ.assets')
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+    worker.message('Importing smks_studio.organ.assets.maya')
+    import smks_studio.flow.organ.organ_procs.assets.maya
+    
+    worker.message('Applying Maya Settings')
+    assets_module.maya.apply_maya_settings(maya_settings, worker.message)
+    
+    worker.message('Executing script %r' % (script_path))
+    if not os.path.exists(script_path):
+        worker.message('Script file does not exists :/ Aborting.')
+        raise Exception('Script file %r not found' % (script_path,))
+    else:
+        namespace = dict(
+            __file__=script_path,
+            maya_settings=maya_settings, 
+            smks_studio=smks_studio, 
+            worker=worker, 
+            client=worker.client
+        )
+        worker.message('''NB: script can access those variables:
+maya_settings: a dict of settings for maya.
+assets_module. a module with pipeline tools.
+assets_module.maya: a module with maya pipeline tools.
+worker.message: should be used in pipeline tools as the 'messager' argument.
+worker.set_progress(current_step_number, nb_total_steps, step_message): to show progress in other clients.
+worker.action.get_script_oid(): return the kabaret objectslib id of the executed script.
+worker.action.get_anim_casting_infos(usable_only=True): return detailed informations about the anim casting of this shot.
+client: the kabaret studio client. All commands are in client.cmds.<ActorName>
+'''
+        )
+        execfile(script_path, namespace, namespace)
+        
+class MayaPyJob(MayaLocalJob):
+    
+    _script = flow.Parent(2)
+    
+    def get_log_filename(self):
+        script_path = self.get_script_path()
+        log_path = os.path.normpath(script_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
+        return log_path
+
+    def _build_script(self):
+        script_path = self.get_script_path()
+        
+        project = self.root().project()
+        maya_settings = project.settings.maya.get_maya_settings()
+        
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            run_mayapy,
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            maya_settings=maya_settings,
+            script_path=script_path, 
+        )
+        return def_script+'\n'+call_script
+    
+    def get_script_path(self):
+        return self._script.filename.get()
+    
+    def get_script_oid(self):
+        return self._script.oid()
+    
+    def get_anim_casting_infos(self, usable_only=True):
+        return self._script._shot.casting.get_anim_casting_infos(usable_only)
+    
+    def get_project_tools_path(self):
+        project = self.root().project()
+        return project.get_tools_path()
+        
+class SubmitMayaPyAction(RunJobAction):
+    
+    def __init__(self, *args, **kwargs):
+        super(SubmitMayaPyAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return ["Confirm"]
+
+    def _configure_job(self, job, button):
+        pass
+
+class MayaPyJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return MayaPyJob
+    
+    def _update_stats(self, message):
+        message.set('No Statistics for MayaPyJobs :/')
+
+class MayaPyScript(FxFile):
+    
+    ICON = 'mayapy'
+    
+    execute = flow.Child(SubmitMayaPyAction)
+    jobs = flow.Child(MayaPyJobs)
+    
+    def path_extension(self):
+        return 'py'
+     
+class AddHoudiniFxAction(flow.Action):
+    
+    _fxs = flow.Parent()
+    scene_name = flow.Param('')
+    
+    def get_buttons(self):
+        return ['Create']
+
+    def run(self, button):
+        scene_name = self.scene_name.get().strip()
+        if not scene_name:
+            self.message.set('Please enter a scene name.')
+            return self.get_result(close=False)
+        
+        scene_name = str(scene_name)
+        self._fxs.add(scene_name, HouScene)
+        self._fxs.touch()
+        
+class AddAfterEffectAction(flow.Action):
+    
+    _fxs = flow.Parent()
+    comp_name = flow.Param('')
+    
+    def get_buttons(self):
+        return ['Create']
+
+    def run(self, button):
+        comp_name = self.comp_name.get().strip()
+        if not comp_name:
+            self.message.set('Please enter a comp name.')
+            return self.get_result(close=False)
+        
+        comp_name = str(comp_name)
+        self._fxs.add(comp_name, AEComp)
+        self._fxs.touch()
+
+class AddMayaAction(flow.Action):
+    
+    _fxs = flow.Parent()
+    scene_name = flow.Param('')
+    
+    def get_buttons(self):
+        return ['Create']
+
+    def run(self, button):
+        scene_name = self.scene_name.get().strip()
+        if not scene_name:
+            self.message.set('Please enter a scene name.')
+            return self.get_result(close=False)
+        
+        scene_name = str(scene_name)
+        self._fxs.add(scene_name, MayaScene)
+        self._fxs.touch()
+
+class AddMaxAction(flow.Action):
+    
+    _fxs = flow.Parent()
+    scene_name = flow.Param('')
+    
+    def get_buttons(self):
+        return ['Create']
+
+    def run(self, button):
+        scene_name = self.scene_name.get().strip()
+        if not scene_name:
+            self.message.set('Please enter a scene name.')
+            return self.get_result(close=False)
+        
+        scene_name = str(scene_name)
+        self._fxs.add(scene_name, MaxScene)
+        self._fxs.touch()
+
+class AddNukeAction(flow.Action):
+    
+    _fxs = flow.Parent()
+    script_name = flow.Param('')
+    
+    def get_buttons(self):
+        return ['Create']
+
+    def run(self, button):
+        script_name = self.script_name.get().strip()
+        if not script_name:
+            self.message.set('Please enter a script name.')
+            return self.get_result(close=False)
+        
+        script_name = str(script_name)
+        self._fxs.add(script_name, NukeScript)
+        self._fxs.touch()
+
+class AddMayaPyAction(flow.Action):
+    
+    _fxs = flow.Parent()
+    script_name = flow.Param('')
+    
+    def prepate(self):
+        return ['Create']
+    
+    def run(self, button):
+        script_name = self.script_name.get().strip()
+        if not script_name:
+            self.message.set('Please enter a script name.')
+            return self.get_result(close=False)
+        
+        script_name = str(script_name)
+        self._fxs.add(script_name, MayaPyScript)
+        self._fxs.touch()
+        
+class RemoveFx(flow.Action):
+
+    SHOW_IN_PARENT_INLINE = False
+    
+    _fxs = flow.Parent()
+
+    confirm = flow.Param(False).editor('bool')
+    
+    def get_buttons(self):
+        return self._fxs.mapped_names()
+        self.confirm.set(False)
+        self.message.set('Warning: NO UNDO!')
+        
+    def run(self, button):
+        if not self.confirm.get():
+            self.message.set('Please check the confirm box.')
+            return self.get_result(close=False)
+        
+        self._fxs.remove(button)
+        self.message.set('Fx removed: '+button)
+        self.confirm.set(False)
+        self.get_result(close=False, refresh=True)
+        
+class FxScenes(flow.Map, FolderMixin):
+        
+    add_houdini = flow.Child(AddHoudiniFxAction)
+    add_after_effect = flow.Child(AddAfterEffectAction)
+    add_maya = flow.Child(AddMayaAction)
+    add_max = flow.Child(AddMaxAction)
+    add_nuke = flow.Child(AddNukeAction)
+    add_maya_py = flow.Child(AddMayaPyAction)
+    remove_fx = flow.Child(RemoveFx)
+    
+    @classmethod    
+    def mapped_type(cls):
+        return FxFile
+    
+    def columns(self):
+        return ['Name', 'Infos']
+    
+    def _get_row_data(self, name, child):
+        exists = child.exists.get()
+        if exists:
+            is_reversionned = child.is_reversioned.get()
+            if is_reversionned:
+                locker, is_me = child.get_lock_infos()
+                if locker:
+                    if is_me:
+                        lock_info = 'Locked by You'
+                    else:
+                        lock_info = 'Locked by '+locker
+                else:
+                    lock_info = 'Ready to edit'
+            else:
+                lock_info = 'file is not reversionned :/'
+        else:
+            lock_info = 'file does not exists :/'
+            
+        infos = '%s' % (lock_info,)
+        
+        return dict(
+            Name=name,
+            Infos=infos,
+        )
+        
+    def rows(self):
+        ret = []
+        for name, child in self.iteritems():
+            ret.append((child.oid(), self._get_row_data(name, child)))
+        return ret
+    
+    def on_validate(self, file):
+        pass
+    
+class Fxs(flow.Object, FolderMixin):
+
+    in_files = flow.Child(FolderBrowser)
+    scenes = flow.Child(FxScenes)
+    out_files = flow.Child(FolderBrowser)
+

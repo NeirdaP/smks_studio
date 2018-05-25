@@ -1,0 +1,127 @@
+Lundi 14/05
+Lancement du projet à partir de pycharm:
+ - utiliser le python I:/bin/Python273_KBR/python
+ - lancer les projets en tant que modules smks_studio.station et kabaret.studio.clients.standalone.client
+ - définir les variables d'environnement KABARET_HOME et SMKS_STUDIO_HOME
+ - impossible de lancer en debug car argv[0] = kabaret.studio.clients.standalone.client
+	or le programme attend le chemin du fichier (__file__)
+ - Pb avec KabaretStudioStation._get_valou_root_path(), fixme à régler
+ 
+Analyse du code:
+ - Client:
+	- client envoyant des commandes au serveurs et recevant des données de celui-ci
+	- notifie les "subscribers" quand des messages leurs sont adressé
+	
+ - Worker:
+	- Execute un travail et dit s'il est disponible ou pas
+	- Note: fonction get_assigned_job_uid non existante
+	- Note: b and True or False ?
+	
+ - user_toolbar.Ui ?
+
+ - user_toolbar : 
+	- 34: FIXME: this name should be unic
+	- Connection Tool Button: ajouter un tooltip ? changer la lettre en icon ?
+	- login_label: défini uniquement lorsque K_menu s'ouvre
+
+ - CmdGroup: cmd_group -> parent_group
+ 
+ - Cmd: Transforme une fonction d'un acteur en une commande à envoyer à la station
+ 
+ - FlowNavigationWidget: 
+	- navigateur -> widget définissant le chemin courant
+	- FlowFormWidget(FormWidget) -> widget affichant l'objet courant :
+		update avec load() et _on_object_infos()
+	
+ 
+Modifications:
+ - Client: 
+	- Le processus ne se termine pas lorsqu'on ferme l'application -> self._tornado_thread.stop()
+	- Afficher l'arborescence de Valou lorsque les données sont accessibles -> self.refresh() dans on_client_ready()	
+ - FlowWidget:
+	- Add Projects list and an open button
+	- Add doubleclick handler on this list for opening the project
+	- Note: Les commandes peuvent être synchrones s'ils ont déjà le resultat et les renvoient en valeur de retour le cas échéant
+
+Mardi 15/05:	
+Analyse de Organ, noyau de Kabaret:
+	-> Représentation en uml des modules et des dépendances 
+
+Mercredi 16/05:
+Suite analyse de Organ:
+	-> Analyse des AssetTasks et des ShotTasks
+	-> Etude du workflow
+	-> Problème reporté par Max: le versionning du lighting se fait par sous-dossier (différents lighting) alors que le compo se versionne entièrement
+	
+
+Jeudi 17/05:
+Fin analyse du Workflow
+Discussion sur l'intégration du nouveau Kabaret
+Début le l'intégration
+
+Vendredi 18/05:
+Suite intégration
+Note:
+	- import from flow2
+	- CompleteTypeNameAction: need value validation (with enter) to run correctly - Should we have a semi-completion list - cast v into string ?
+	- ReversionFileHistory: DirtyMap?
+	- Browser: DynamicMap ?
+	- ConnectAction(Object ?)
+	- PipelineConnection -> Connection
+	- Task to organ.objects.Task
+	
+Mardi 22/05:
+Suite intégration:
+	- intégration Reversion3
+	- intégration smks_studio.organ.*
+	- RenderLayer: DynamicMap ?
+	- Project Type looks good :D
+	
+	- compute_child_value erro in OrganProject -> change store = flow.Computed(r'P:\KABARET_PROJECTS') to flow.Param
+	- change importlib to imp for python 2.7
+	- change overriding of Map function "rows" for _fill_row_cells
+	- change collapsing icon
+	- add something to map to sort rows ?
+	- ReversionFileHistory -> _set_clean(), child_touched(child) ?
+	- change overriding of Action function "prepare" for "get_buttons" and "needs_dialog"
+	
+Mercredi 22/05:
+Suite intégration:
+	- Action change indirect action via pyscript to direct call
+	- Remove client usage
+	- ShowPlayBlastManager: add play_bab
+	- add self._env['PYTHONPATH'] = PYTHONPATH
+	
+Note:
+	- See 'DynamicMap' and 'client call' later with Dee
+	- add second folder like system tools 
+	    in organ.project:
+		def get_tools_path(self):
+			return os.path.join(self.get_system_path(), 'TOOLS')
+			
+Jeudi 23/05:
+Suite intégration:
+	- Try to implement class which inherits from DynamicMap
+	- Change 'rows' overriding of Map to fill_cells
+	- Change ConnectAction overriding
+	- Change AssetSourcesFolder get_root_path: remove + name()
+Note:
+	- ParamField: editor_factory().create -> editor options is empty
+	- SharedVSL, ExtraVSLFiles has not on_validate function -> cannot publish bank_vsl
+	- Cases, add ValueError catches for get_existing_case
+	- Cases, use get_mapped rather than getattr
+	- kabaret.client and kabaret.studio ?
+	
+Repo creation:
+	- configure pyscharm:
+		add python interpreter in File > settings > Project > Project Interpreter, choose I:/bin/Python273_KBR/python.exe
+		make a new project with smks_studio as root
+		open kabaret project in the same window
+		in project settings (File > settings > Project) set smks_studio dependant to kabaret
+		for each project define the "python" folder as source root
+		Add run configuration (Run > edit configuration), add python run
+			Script path: kabaret\python\dev_studio\gui.py
+			Parameters: --host 192.168.1.215 --port 6379 --cluster SMKS_DEV --session Supamonks
+			Project: smks_studio
+			
+			

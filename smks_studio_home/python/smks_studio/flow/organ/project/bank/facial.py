@@ -1,0 +1,118 @@
+# lib imports
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+
+from .asset_task import AssetTask, MayaTaskScene
+from ...event_log import EventLog
+from ...action.maya_client_actions import SupaSaveClientAction
+
+# smks_studio.organ imports
+
+import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+            
+class InitializeFacialAction(flow.Action):
+    
+    SHOW_IN_PARENT_INLINE = False
+
+    _facial = flow.Parent()
+    
+    INIT_EMTPY_TXT = 'Initialize with Empty scene'
+    INIT_FROM_MOD_TXT = 'Initialize from Mod scene'
+
+    RESET_EMPTY_TXT = 'Reset to Empty scene'
+    RESET_FROM_MOD_TXT = 'Reset to Mod scene'
+    
+    def get_buttons(self):
+        self.message.set('')
+        mod = self._facial.asset.mod
+        if not mod.scene.exists.get():
+            self.message.set('Mod Scene does not exists!')
+            return [self.INIT_EMTPY_TXT]
+        else:
+            if self._facial.scene.exists.get():
+                self.message.set('Facial scene exists.\nConfirm initialization?')
+                return [self.RESET_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
+            else:
+                return [self.INIT_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
+        
+    def run(self, button):
+        if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):
+            self.do_empty(button==self.RESET_EMPTY_TXT)
+        elif button in (self.INIT_FROM_MOD_TXT, self.RESET_FROM_MOD_TXT):
+            self.do_init_from_mod(button==self.RESET_FROM_MOD_TXT)
+        else:
+            self.message.set('Where the hell does that button comes from?!? %r' % (button,))
+    
+    def do_empty(self, force=False):
+        if not force:
+            if self._facial.scene.exists.get():
+                self._facial.log.log('Initialize', 'Init Aborted: scene exists!')
+        publish_message = 'Facial Init to empty scene'
+        assets_module.init_maya_scene(self._facial.scene.filename.get(), publish_message)
+        self._facial.log.log('Initialize', 'Init with empty scene.')
+
+        # This must be called because smks_studio.organ has validated the scene outside the flow:
+        self._facial.scene.trigger_on_validate()
+        
+    def do_init_from_mod(self, force=False):
+        if not force:
+            if self._facial.scene.exists.get():
+                self._facial.log.log('Initialize', 'Init Aborted: scene exists!')
+        mod_filename = self._facial.asset.mod.scene.filename.get()
+        facial_filename = self._facial.scene.filename.get()
+        msg = 'Init from Mod scene %r' % (self._facial.asset.mod.scene.oid(),)
+        publish_message = msg
+        import sys
+        messager = lambda txt: (sys.stdout.write('# INIT FROM MOD: %s\n' % (txt,)) or 1) and self.message.set(txt)
+        try:
+            assets_module.update_facial(mod_filename, facial_filename, publish_message, messager)
+        except Exception as error:
+            print('#################################### facial.initalize.do_init_from_mod() error')
+            import traceback
+            trace = traceback.format_exc()
+            print(trace)
+            msg = ('ERROR %s:\n' % (error,))+trace
+            print('####################################')
+        self._facial.log.log('Initialize', msg)
+        
+        # This must be called because smks_studio.organ has validated the scene outside the flow:
+        self._facial.scene.trigger_on_validate()
+        
+class MayaContextTools(flow.Object):
+
+    ICON = 'maya_tools'
+
+    supa_save = flow.Child(SupaSaveClientAction)
+
+class OnValidateParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    bakake = flow.Param(True).editor('bool')
+
+class Facial(AssetTask):
+
+    scene = flow.Child(MayaTaskScene)
+
+    tools = flow.Child(MayaContextTools).ui(hidden=True)
+
+    initialize = flow.Child(InitializeFacialAction)
+    on_validate_options = flow.Child(OnValidateParams)
+    
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def get_maya_context(self):
+        return self.tools
+
+    def on_validate(self, rvs_file):
+        if rvs_file is not self.scene:
+            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+        
+        bakake = self.on_validate_options.bakake.get()
+        if bakake:
+            self.log.log('Validate', 'BAKAKEEEEEE !!!')
+        else:
+            self.log.log('Validate', 'Nothing to do. Nothing Done.')

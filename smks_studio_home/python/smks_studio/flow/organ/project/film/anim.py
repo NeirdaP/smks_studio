@@ -1,0 +1,536 @@
+# lib imports
+
+import os
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from .shot_task import ShotTask, MayaShotTaskScene
+from ...event_log import EventLog
+from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from ...utils.python import get_call_script
+
+from ...action.edit_action import ExploreEditAction
+from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
+from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ...organ_procs import assets as assets_module
+from ...organ_procs.assets import maya as maya_assets_module
+from ...organ_procs.maya import playblast_gui as maya_playblast_gui
+from ...organ_procs import utils
+
+from .blast import PlayBlastGroup
+
+
+def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
+    worker.set_log_filename(log_filename)
+    
+    nb_steps = len(asset_infos)+1+2
+    step = 1
+    worker.set_progress(step, nb_steps, 'Initializing Anim.')
+    maya_assets_module.open_new_scene(anim_scene, maya_settings, worker.message)
+
+    maya_assets_module.set_range(first, last, worker.message)
+    worker.message('Saving scene because zwib.')
+    maya_assets_module.save_scene(worker.message)
+    
+    for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
+        step += 1
+        worker.set_progress(step, nb_steps, 'Adding Asset %r' % (asset_name,))
+        
+        try:
+            assets_module.ensure_is_casted(
+                bank, asset_type, asset_name, ref_index, 
+                ref_namespace, for_anim_scene,
+                worker.message
+            )
+        except Exception as err:
+            worker.message('Error adding %s %r: %s' % (asset_type, asset_name, err))
+            
+    step += 1
+    worker.set_progress(step, nb_steps, 'Saving Anim Scene')
+    maya_assets_module.save_scene(worker.message)
+
+    utils.publish_file(anim_scene, 'Initialized.', also_validate, worker.message)
+
+    if also_validate:
+        # This must be called to trigger next jobs in the pipeline:
+        step += 1
+        worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
+        worker.action.on_validated_anim()
+
+
+class InitAnimJob(MayaLocalJob):
+    
+    _anim = flow.Parent(3)
+    validate = flow.Param(False).ui(editable=False)
+    
+    def get_log_filename(self):
+        anim_path = self.get_anim_scene()
+        log_path = os.path.normpath(anim_path+'/../.log_files/.'+self.name()+'.log') # leading '.' avoid versioning
+        return log_path
+
+    def _build_script(self):
+        anim_scene = self.get_anim_scene()
+        first, last = self.get_anim_first_last()
+        asset_infos = self.get_casting_asset_infos()
+
+        project = self.root().project()
+        maya_settings = project.settings.maya.get_maya_settings()
+        
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            init_anim, 
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            maya_settings=maya_settings,
+            anim_scene=anim_scene,
+            first=first, last=last,
+            asset_infos=asset_infos,
+            also_validate=self.validate.get() and True or False
+        )
+        return def_script+'\n'+call_script
+    
+    def get_anim_scene(self):
+        return self._anim.scene.filename.get()
+    
+    def get_anim_first_last(self):
+        montage = self._anim.get_montage()
+        first = montage.first.get()
+        last = montage.last.get()
+        return first, last
+    
+    def get_casting_asset_infos(self):
+        casting = self._anim.get_casting()
+        return casting.get_anim_casting_infos()
+
+    def on_validated_anim(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._anim.scene.trigger_on_validate()
+
+
+class SubmitInitializeAction(RunJobAction):
+
+    validate_after_init = flow.Param(False).editor('bool')
+    
+    INIT_FROM_LAYOUT = 'Init From Layout (Split this shot)'
+    INIT_NO_ANIM = 'Init without Animation'
+    
+    _group = flow.Parent()
+    
+    def get_buttons(self):
+        scene = self._group.anim.scene
+        if scene.is_reversioned.get():
+            locker, has_lock = scene.get_lock_infos()
+            if locker is not None:
+                if not has_lock:
+                    self.message.set('You cannot initialize the Anim scene, %s has the lock.' % (locker,))
+                    return ['Cancel']
+
+        if not scene.exists.get():
+            self.message.set('This will create the Anim scene.')
+        else:
+            self.message.set('This will reset the Anim scene and validate it if requested')
+        return [self.INIT_FROM_LAYOUT, self.INIT_NO_ANIM]
+
+    def run(self, button):
+        if button == self.INIT_FROM_LAYOUT:
+            shot = self._group.anim.shot
+            shot.sequence.layout.split.submit.submit_for_shot(shot)
+            return
+        return super(SubmitInitializeAction, self).run(button)
+    
+    def _configure_job(self, job, button):
+        job.validate.set(self.validate_after_init.get())
+    
+    def submit_for_workcase(self):
+        return super(SubmitInitializeAction, self).run(None)
+
+
+class InitializeJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitAnimJob
+
+    def _update_stats(self, message):
+        message.set('No Statistic for Anim init :/')
+
+class InitializeGroup(flow.Object):
+
+    ICON = 'job'
+
+    anim = flow.Parent()
+    
+    submit = flow.Child(SubmitInitializeAction)
+    jobs = flow.Child(InitializeJobs)
+
+class OnValidateParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    do_bake = flow.Param(True).editor('bool')
+
+
+def apply_casting(message, status, asset_infos):
+    
+    log_lines = []
+    log = lambda txt, l=log_lines: (l.append(txt) or 1) and message.set('\n'.join(l))
+    set_step = lambda txt: (log('### '+txt) or 1) and status.set('WIP: '+txt)
+    set_failed = lambda why: (log('#> Oops, Failed:\n'+str(why)) or 1) and status.set('RTK: '+str(why))
+    set_success = lambda: (log('#> Success!') or 1) and status.set('DONE with success')
+
+    set_step('Importing modules')
+    try:
+        import maya.cmds  # @UnresolvedImport
+    except:
+        set_failed('Cannot run outside Maya :/')
+        return
+
+    try:
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+    except:
+        set_failed('Cannot import smks_studio.flow.organ.organ_procs.maya module')
+        return
+
+    errors = []
+
+    for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
+        set_step('Checking %r' % (asset_name,))
+
+        try:
+            assets_module.ensure_is_casted(
+                bank, asset_type, asset_name, ref_index,
+                ref_namespace, for_anim_scene,
+                log
+            )
+        except Exception as err:
+            errors.append('Error Checking Asset ref: %s' % (err,))
+
+        if errors:
+            set_failed('\n'+'\n'.join(errors))
+        else:
+            set_success()
+
+def _do_show_casting_views(banks_oid, casting_oid):
+    from kabaret.app.ui.gui.widgets.main_window import MainWindow, QtCore
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowObjectView
+
+    # TODO: manage client
+    main_window = MainWindow(None, None, with_styling=False)
+
+    main_window.register_view_type(FlowObjectView)
+
+    left = main_window.add_view(
+        FlowObjectView.view_type_name(),
+        area=QtCore.Qt.LeftDockWidgetArea,
+    )
+    left.form_widget.goto(banks_oid)
+
+    right = main_window.add_view(
+        FlowObjectView.view_type_name(),
+        area=QtCore.Qt.RightDockWidgetArea,
+    )
+    right.form_widget.goto(casting_oid)
+
+    main_window.setWindowTitle('Edit Casting')
+    main_window.show()
+
+
+class EditCastingAction(MayaToolActionScript):
+    
+    _anim = flow.Parent(2)
+    
+    def __init__(self, *args, **kwargs):
+        super(EditCastingAction, self).__init__(*args, **kwargs)
+
+    def run(self, button):
+        self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
+        return self.get_result(close=False)
+        # casting_oid = self._anim.get_casting()._mng.parent.oid()
+        # banks_oid = self.root().project().banks.oid()
+        # _do_show_casting_views(banks_oid, casting_oid)
+        # return self.get_result(close=True)
+
+
+class ApplyCastingAction(MayaToolActionScript):
+
+    _anim = flow.Parent(2)
+
+    status = flow.Param('_').ui(editable=False)
+
+    def get_buttons(self):
+        self.message.set('Will add the missing reference to assets in casting.')
+        return ['Run', 'Close']
+        
+    def run(self, button):    
+        if button == 'Close':
+            return self.get_result(close=True)
+        
+        if button == 'Run':
+            self.status.set('WIP')
+            apply_casting(self.message, self.status, self.get_casting_asset_infos())
+            return self.get_result(close=False)
+    
+    def get_casting_asset_infos(self):
+        casting = self._anim.get_casting()
+        return casting.get_anim_casting_infos()
+
+
+def _do_update_range(first, last):
+    import sys
+    maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
+
+
+class UpdateRangeClientAction(MayaToolActionScript):
+    
+    _anim = flow.Parent(2)
+    
+    def get_buttons(self):
+        self.message.set('This will conform the scene playback range to the Montage range.')
+        return ['Confirm', 'Cancel']
+        
+    def run(self, button):
+        if button == 'Confirm':
+            montage = self._anim.get_montage()
+            _do_update_range(montage.first.get(), montage.last.get())
+            return self.get_result(close=True)
+
+
+def _do_save_range(first, last):
+    import sys
+    first_value, last_value = maya_assets_module.get_range(lambda x: sys.stderr.write('%s\n' % (x,)))
+
+    first.set(first_value)
+    last.set(last_value)
+    
+    
+class SaveRangeClientAction(MayaToolActionScript):
+    
+    _OK_BUTT = 'Save Ranges to Montage'
+    
+    _anim = flow.Parent(2)
+    
+    def get_buttons(self):
+        self.message.set('This will update the Montage range to match the scene playback range.')
+        return [self._OK_BUTT, 'Cancel']
+    
+    def run(self, button):
+        if button != self._OK_BUTT:
+            return
+        montage = self._anim.get_montage()
+        _do_save_range(montage.first, montage.last)
+        return self.get_result(close=True)
+    
+def _do_create_additional_bksn():
+    import sys
+    maya_assets_module.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
+
+class CreateAdditionalBksnClientAction(MayaToolActionScript):
+    
+    def get_buttons(self):
+        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
+        return ['Go']
+        
+    def run(self, button):
+        _do_create_additional_bksn()
+        return self.get_result(close=True)
+
+
+def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
+                           play_bab_action, explore_action, publish_blast_action,
+                           local_path, scene_path):
+    # TODO: manage client
+    maya_playblast_gui.show_panel(
+        montage_range_value,
+        play_seq_action, play_movie_action, play_bab_action,
+        explore_action,
+        publish_blast_action,
+        local_path, scene_path
+    )
+
+    
+class PlayBlastPlaySeqAction(PDPlayer):
+    
+    def _get_edited_path(self, button):
+        path = button.replace('/', '\\')
+        print('View sequence path', path)
+        return path
+
+class PlayBlastPlayMovAction(VLC):
+    
+    def _get_edited_path(self, button):
+        path = button.replace('/', '\\')
+        print('View movie', path)
+        return path
+        
+class PlayBABAction(MrViewerBABs):
+
+    def _get_bab_center_shot(self):
+        return self._item._anim.shot
+
+    def _get_shot_valid_blast_path(self, shot):
+        blast_folder = shot.anim.blast.folder.dirname.get()
+        d,b = os.path.split(blast_folder)
+        return os.path.normpath(
+            os.path.join(
+                d,
+                'VALID='+b,
+                b.split('-', 1)[0]+'-anim_blasts.#.png'
+            )
+        )
+
+    def _get_shot_sound(self, shot):
+        return None
+    
+    def _get_blast_seq_path(self, blast_path):
+        name = os.path.basename(
+            os.path.normpath(
+                os.path.join(
+                    blast_path, '..', '..'
+                )
+            )
+        )
+        return os.path.join(blast_path, name+'.#.png')
+            
+    def _get_reel_folder(self, path):
+        if not os.path.isdir(path):
+            # when it's a movie....
+            path = os.path.dirname(path)
+        reels = os.path.join(os.path.dirname(path), 'REELS')
+        if not os.path.exists(reels):
+            os.makedirs(reels)
+        return reels
+
+class PlayBlastExploreAction(ExploreEditAction):
+    
+    def _get_edited_path(self, button):
+        path = button.replace('/', '\\')
+        print('Exploring path', path)
+        return path
+
+class ShowPlayBlastManager(MayaToolActionScript):
+    
+    _anim = flow.Parent(2)
+    
+    montage_range = flow.Computed([-1, -1])
+    
+    _play_blast_sequence = flow.Child(PlayBlastPlaySeqAction)
+    _play_blast_movie = flow.Child(PlayBlastPlayMovAction)
+    _play_bab = flow.Child(PlayBABAction)
+    _explore_blast = flow.Child(PlayBlastExploreAction)
+    
+    def compute_child_value(self, child_value):
+        if child_value == self.montage_range:
+            montage = self._anim.get_montage()
+            first = montage.first.get()
+            last = montage.last.get()
+            self.montage_range.set([first, last])
+        else:
+            super(ShowPlayBlastManager, self).compute_child_value(child_value)
+    
+    def get_publish_blast_action(self):
+        return self._anim.blast._publish_blast
+    
+    def needs_dialog(self):
+        return True
+    
+    def run(self, button):
+        self.message.set("<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
+        scene_path = self._anim.scene.filename.get()
+        dir, base = os.path.split(scene_path)
+        local_path = 'E:\\LOCAL_STORE_P'+os.path.splitdrive(dir)[-1]+'\\'+base.split('.',1)[0]+'_blasts'
+
+        montage_range_value = self.montage_range
+        play_seq_action = self._play_blast_sequence
+        play_movie_action = self._play_blast_movie
+        play_bab_action = self._play_bab
+        explore_action = self._explore_blast
+        publish_blast_action = self.get_publish_blast_action()
+
+        show_playblast_manager(
+            montage_range_value,
+            play_seq_action, play_movie_action, play_bab_action,
+            explore_action,
+            publish_blast_action,
+            local_path, scene_path
+        )
+        return self.get_result(close=True)
+
+def _do_create_cfx_export_sets(cfx_asset_namespaces):
+    import sys
+    maya_assets_module.create_cfx_export_sets(cfx_asset_namespaces, lambda x: sys.stderr.write('%s\n' % (x,)))
+
+class CreateCFXExportSetsAction(MayaToolActionScript):
+    
+    _anim_task = flow.Parent(3)
+    
+    def get_buttons(self):
+        self.message.set('This will create all the missing CFX EXPORT SET with default content.')
+        return ['Go']
+        
+    def run(self, button):
+        cfx_asset_namespaces = self._anim_task.shot.casting.get_cfx_asset_namespaces()
+        _do_create_cfx_export_sets(cfx_asset_namespaces)
+        return self.get_result(close=True)
+
+
+class BaseMayaContextTools(flow.Object):
+
+    ICON = 'maya_tools'
+
+    update_range = flow.Child(UpdateRangeClientAction)
+    save_range = flow.Child(SaveRangeClientAction)
+    edit_casting = flow.Child(EditCastingAction)
+    apply_casting = flow.Child(ApplyCastingAction)
+    playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
+    supa_save = flow.Child(SupaSaveClientAction)
+
+
+class CFXContextTools(flow.Object):
+    create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction)
+    
+class MayaContextTools(BaseMayaContextTools):
+    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
+    cfx = flow.Child(CFXContextTools)
+        
+class Anim(ShotTask):
+
+    scene = flow.Child(MayaShotTaskScene)
+    blast = flow.Child(PlayBlastGroup)
+    
+    tools = flow.Child(MayaContextTools).ui(hidden=True)
+
+    initialize = flow.Child(InitializeGroup)
+
+    on_validate_options = flow.Child(OnValidateParams)
+        
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def get_film_seq_shot_dept(self):
+        shot = self.shot
+        seq = shot.sequence
+        film = seq.film
+        
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+        
+        return film_name, seq_name, shot_name, 'Anim'
+    
+    def get_montage(self):
+        return self.shot.montage
+    
+    def get_casting(self):
+        return self.shot.casting
+    
+    def get_maya_context(self):
+        return self.tools
+
+    def on_validate(self, rvs_file):
+        if rvs_file == self.scene:
+            if self.on_validate_options.do_bake.get():
+                self.log.log('Validate Scene', 'Submitting bake job.')
+                self.shot.bake.update_archive.submit.submit_from_anim_validation()
+            else:
+                self.log.log('Validate Scene', 'Configured to not submit bake...')

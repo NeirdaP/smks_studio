@@ -1,0 +1,288 @@
+import os
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from .shot_task import ShotTask, MayaShotTaskScene
+from ...event_log import EventLog
+from ...file.alembic import AlembicArchive
+from ...utils.python import get_call_script
+from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+
+
+
+class AnimCacheArchive(AlembicArchive):
+    
+    _bake = flow.Parent()
+    
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+        
+        task_name = self._bake.name()
+        
+        shot = self._bake.shot
+        seq = shot.sequence
+        film = seq.film
+        
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+        
+        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
+
+def bake_anim(
+        worker, log_filename, 
+        maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
+        attr_sets_to_bake, attr_values_to_store, attr_bake_name
+    ):
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
+    
+    NB_STEPS = 3
+    
+    worker.set_log_filename(log_filename)
+    worker.set_progress(1, NB_STEPS, 'Baking Anim.')
+    assets_module.bake_anim(
+        maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
+        attr_sets_to_bake, attr_values_to_store, attr_bake_name, 
+        worker.message
+    )
+    
+    # This must be called to trigger next jobs in the pipeline:
+    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+    worker.action.on_validated_alembic_cache()
+
+class BakeJob(MayaLocalJob):
+    
+    _bake_group = flow.Parent(2)
+    
+    def get_log_filename(self):
+        alembic_path = self.get_alembic_path()
+        log_path = os.path.normpath(alembic_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
+        return log_path
+
+    def _build_script(self):
+        anim_scene = self.get_anim_scene()
+        alembic_path = self.get_alembic_path()
+        alembic_write_path = self.get_alembic_write_path()
+        
+        attr_sets_to_bake, attr_values_to_store, attr_bake_name = self.get_cfx_sets_to_bake_to_shape()
+        
+        project = self.root().project()
+        maya_settings = project.settings.maya.get_maya_settings()
+        
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            bake_anim, 
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            maya_settings=maya_settings,
+            anim_scene=anim_scene,
+            alembic_path=alembic_path,
+            alembic_write_path=alembic_write_path,
+            bksn_set_patterns=['*:*_BKSN', 'ADDITIONAL_BKSN'], #FIXME: shouldn't this be build from asset.asset_config.get_bksn_set_name()?
+            attr_sets_to_bake=attr_sets_to_bake,
+            attr_values_to_store=attr_values_to_store, 
+            attr_bake_name=attr_bake_name,
+        )
+        return def_script+'\n'+call_script
+    
+    def get_anim_scene(self):
+        return self._bake_group.bake_task.shot.anim.scene.get_valid_filename()
+    
+    def get_cfx_sets_to_bake_to_shape(self):
+        '''
+        Before baking, we had some an attr to shape transforms that depicts in which selection set those shapes are.
+        It is later used (has a way to have selection set in the archive) by the For-CFX scene init.
+        '''
+        set_names = []
+        values_to_store = []
+        attr_bake_name = 'smks_cfx_contexts'
+        
+        casting = self._bake_group.bake_task.shot.casting
+        for namespace in casting.get_cfx_asset_namespaces():
+            set_names.append('CFX_EXPORT_'+namespace)
+            values_to_store.append(namespace)
+            
+        return set_names, values_to_store, attr_bake_name
+        
+    def get_alembic_path(self):
+        return self._bake_group.bake_task.archive.filename.get()
+    
+    def get_alembic_write_path(self):
+        # We must ensure it exists and is reversionned first!
+        archive = self._bake_group.bake_task.archive
+        archive.do_add_to_reversion()
+        # THE SERVER CAN'T HANDLE TOO QUICK close/open :( so:
+        print('---- PAUSING 2 SECONDS ---- (I know -___-)')
+        import time
+        time.sleep(2)
+        return archive.get_direct_write_path()
+    
+    def on_validated_alembic_cache(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._bake_group.bake_task.archive.trigger_on_validate()
+        
+class SubmitBakeAction(RunJobAction):
+    
+    def __init__(self, *args, **kwargs):
+        super(SubmitBakeAction, self).__init__(*args, **kwargs)
+
+    def _configure_job(self, job, button):
+        pass
+
+    def submit_from_anim_validation(self):
+        self.run('any button')
+        
+class BakeJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return BakeJob
+    
+    def _update_stats(self, message):
+        message.set('No Statistics for BakeJobs :/')
+
+class BakeGroup(flow.Object):
+
+    ICON = 'job'
+
+    bake_task = flow.Parent()
+
+    submit = flow.Child(SubmitBakeAction)
+    jobs = flow.Child(BakeJobs)
+
+class OnValidateArchiveParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    cook = flow.Param(True).editor('bool')
+
+
+def cook_archive(worker, log_filename, maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene):
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
+    
+    NB_STEPS = 2
+    
+    worker.set_log_filename(log_filename)
+    worker.set_progress(1, NB_STEPS, 'Cooking Scene.')
+    assets_module.cook_archive(
+        maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene, worker.message
+    )
+    
+    # This must be called to trigger next jobs in the pipeline:
+    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+    worker.action.on_validated_cooked()
+
+class CookJob(MayaLocalJob):
+    
+    _cook_group = flow.Parent(2)
+    
+    def get_log_filename(self):
+        cooked_path = self.get_cooked_scene()
+        log_path = os.path.normpath(cooked_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
+        return log_path
+
+    def _build_script(self):
+        alembic_read_path = self.get_alembic_read_path()
+        cooked_scene = self.get_cooked_scene()
+        namespace_to_alembic_override_cache = self.get_namespace_to_alembic_override_cache()
+        
+        project = self.root().project()
+        maya_settings = project.settings.maya.get_maya_settings()
+        
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            cook_archive, 
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            maya_settings=maya_settings,
+            alembic_read_path=alembic_read_path,
+            namespace_to_alembic_override_cache=namespace_to_alembic_override_cache,
+            cooked_scene=cooked_scene,
+        )
+        return def_script+'\n'+call_script
+    
+    def get_alembic_read_path(self):
+        # We must ensure it exists and is reversionned first!
+        archive = self._cook_group.bake_task.archive
+        return archive.get_direct_read_path()
+    
+    def get_namespace_to_alembic_override_cache(self):
+        '''
+        Returns a dict of namespace -> alembic file containing shapes that should replace the ones in the
+        anim alembic.
+        '''
+        casting = self._cook_group.bake_task.shot.casting
+        return casting.get_namespaced_anim_override_caches()
+    
+    def get_cooked_scene(self):
+        return self._cook_group.bake_task.scene.filename.get()
+        
+    def on_validated_cooked(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._cook_group.bake_task.scene.trigger_on_validate()
+        
+class SubmitCookAction(RunJobAction):
+    
+    def __init__(self, *args, **kwargs):
+        super(SubmitCookAction, self).__init__(*args, **kwargs)
+
+    def _configure_job(self, job, button):
+        pass
+
+    def submit_from_archive_validation(self):
+        self.run('any button')
+
+class CookJobs(Jobs):
+    
+    @classmethod
+    def mapped_type(cls):
+        return CookJob
+    
+    def _update_stats(self, message):
+        message.set('No Statistics for CookJobs :/')
+        
+class CookGroup(flow.Object):
+    
+    ICON = 'job'
+    
+    bake_task = flow.Parent()
+    
+    submit = flow.Child(SubmitCookAction)
+    jobs = flow.Child(CookJobs)
+    
+class OnValidateCookParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    ensure_lighting_exists = flow.Param(True).editor('bool')
+
+class AnimBake(ShotTask):
+
+    
+    archive = flow.Child(AnimCacheArchive)
+    update_archive = flow.Child(BakeGroup)
+    on_validate_archive_options = flow.Child(OnValidateArchiveParams)
+    scene = flow.Child(MayaShotTaskScene)
+    update_scene = flow.Child(CookGroup)
+    on_validate_cook_options = flow.Child(OnValidateCookParams)
+    
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def on_validate(self, rvs_file):
+        if rvs_file == self.archive:
+            if self.on_validate_archive_options.cook.get():
+                self.log.log('Validate Archive', 'Submitting Cook job.')
+                self.update_scene.submit.submit_from_archive_validation()
+            else:
+                self.log.log('Validate Archive', 'Configured to not initialize lighting...')
+        if rvs_file == self.scene:
+            if self.on_validate_cook_options.ensure_lighting_exists.get():
+                self.log.log('Validate Archive', 'Ensuring Lighting scene exists.')
+                self.shot.lighting.initialize.submit.submit_from_bake_scene_validation()
+            else:
+                self.log.log('Validate Archive', 'Configured to not initialize lighting...')
+        

@@ -1,0 +1,75 @@
+# import lib
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+
+from ...file.path import FolderMixin
+from ...file.vrak import VrakStage
+
+
+class GenericExtraVrak(VrakStage):
+
+    pass
+
+class FilmVrak(GenericExtraVrak):
+
+    shared_vraks = flow.Parent()
+    film = flow.Parent(2)
+
+class ExtraVrak(GenericExtraVrak):
+
+    shared_vraks = flow.Parent(2)
+    film = flow.Parent(3)
+
+class CreateExtraVrakAction(flow.Action):
+
+    _stages = flow.Parent()
+
+    extra_stage_name = flow.Param('FilmTweak')
+
+    def __init__(self, *args, **kwargs):
+        super(CreateExtraVrakAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return ['Create Exta Vrak Stage']
+
+    def get_buttons(self):
+        self.message.set('Please enter the name of the extra vrak stage.')
+
+    def run(self, button):
+        name = self.extra_stage_name.get()
+        if '_' in name or ' ' in name:
+            self.message.set('Invalid character in stage name (Only letters and numbers).')
+            return self.get_result(close=False)
+
+        self._stages.do_create_stage(name)
+
+class ExtraVrakStages(flow.Map, FolderMixin):
+
+    create_stage = flow.Child(CreateExtraVrakAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return ExtraVrak
+
+    def do_create_stage(self, name):
+        name = str(name) # cant unicode in kwargs...
+        stage = self.add(name)
+        self.touch() #TODO: this should occur automaticaly!!! >:/
+        return stage
+
+class SharedVraks(flow.Object, FolderMixin):
+
+    ICON = 'vrak'
+
+    film_vrak = flow.Child(FilmVrak)
+
+    extra = flow.Child(ExtraVrakStages)
+
+    def get_all_stage_paths(self):
+        return [self.film_vrak.filename.get()] + [
+            vrak.filename.get() 
+            for _name, vrak in self.extra.iteritems()
+        ]
+        

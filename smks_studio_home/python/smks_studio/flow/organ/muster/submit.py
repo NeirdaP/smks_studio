@@ -1,0 +1,697 @@
+'''
+
+
+    Synopsis:
+        Subclass the MusterSubmitGroup() class and add settings to it.
+        The settgins must be a subclass of SubmitSettings() (or at least
+        have a as_dict() method)
+
+        Implement all the needed methods in your MusterSubmitGroup() subclass:
+            get_settings(), get_shot(), get_render_file_object(), get_output_folder_object(),
+            get_dept(), and _submit_job()
+        The _submit_job must use the muster passed as argument to submit a job
+        and return the jobId.
+    
+    See an example in the Lighting Render task...
+    
+'''
+# lib imports
+import time 
+import getpass
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from ..utils.html import html_table
+
+#
+#    SETTING VALUE (value that have a default and can reset)
+#
+
+
+class UseDefaultValueAction(flow.Action):
+    
+    _value = flow.Parent()
+    
+    def __init__(self, *args, **kwargs):
+        super(UseDefaultValueAction, self).__init__(*args, **kwargs)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._value.do_use_default()
+        
+class SetDefaultValueAction(flow.Action):
+    
+    _value = flow.Parent()
+    
+    def __init__(self, *args, **kwargs):
+        super(SetDefaultValueAction, self).__init__(*args, **kwargs)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._value.do_set_default()
+
+
+class SettingValue(flow.values.Value):
+    
+    _parent = flow.Parent()
+    
+    use_default = flow.Child(UseDefaultValueAction)
+
+    def reset(self):
+        self.do_use_default()
+            
+    def get_muster_group(self):
+        return self._parent.get_muster_group()
+    
+    def do_use_default(self):
+        self.set(self.get_unset_value())
+    
+    def get_unset_value(self):
+        return ''
+
+    def do_set_default(self):
+        self.set(self.get_default_value())
+        
+    def get_default_value(self):
+        return self.get_unset_value()
+    
+    def resolved(self):
+        v = self.get()
+        if v == self.get_unset_value():
+            return self.get_default_value()
+        return v
+    
+class ExtensionValue(SettingValue):
+
+    set_default = flow.Child(SetDefaultValueAction)
+
+    def get_default_value(self):
+        return self.get_muster_group().get_default_extension()
+
+class CamNamesValue(SettingValue):
+    
+    from_casting = flow.Child(SetDefaultValueAction)
+    
+    def get_default_value(self):
+        v = ['AnimBake:CAM']
+        shot = self.get_muster_group().get_shot()
+        if shot is not None:
+            v = ' '.join(shot.casting.get_render_camera_names())
+        return v
+    
+class PriorityValue(SettingValue):
+
+    #set_default = flow.Child(SetDefaultValueAction)
+    
+    def get_unset_value(self):
+        return 10
+
+class PacketSizeValue(SettingValue):
+
+    #set_default = flow.Child(SetDefaultValueAction)
+    
+    def get_unset_value(self):
+        return 5
+
+class PausedValue(SettingValue):
+
+    def get_unset_value(self):
+        return True
+    
+#
+#         PROJECT SETTINGS VALUE
+#
+
+class ProjectSettingsValue(SettingValue):
+
+    def get_project_settings(self):
+        return self.root().project().settings
+    
+    def get_project_value(self, project_settings):
+        raise NotImplementedError()
+    
+    def get_default_value(self):
+        return self.get_project_value(self.get_project_settings())
+        
+    from_project = flow.Child(SetDefaultValueAction)
+
+class FrameRateValue(ProjectSettingsValue):
+    
+    def get_project_value(self, project_settings):
+        return project_settings.image.frame_rate.get()
+
+class WidthValue(ProjectSettingsValue):
+    
+    def get_project_value(self, project_settings):
+        return project_settings.image.width.get()
+
+class HeightValue(ProjectSettingsValue):
+    
+    def get_project_value(self, project_settings):
+        return project_settings.image.height.get()
+
+class PaddingValue(ProjectSettingsValue):
+    
+    def get_project_value(self, project_settings):
+        return project_settings.image.padding.get()
+
+class PixelAspectRatioValue(ProjectSettingsValue):
+    
+    def get_project_value(self, project_settings):
+        return project_settings.image.pixel_aspect_ratio.get()
+
+#
+#         MONTAGE VALUE
+#
+
+class MontageValue(SettingValue):
+
+    def get_montage(self):
+        return self.get_muster_group().get_montage()
+    
+    def get_montage_value(self, montage):
+        raise NotImplementedError()
+    
+    def get_default_value(self):
+        return self.get_montage_value(self.get_montage())
+        
+    from_montage = flow.Child(SetDefaultValueAction)
+    
+class FirstFrameValue(MontageValue):
+    
+    def get_montage_value(self, montage):
+        return montage.first.get()
+    
+class LastFrameValue(MontageValue):
+    
+    def get_montage_value(self, montage):
+        return self.get_montage().last.get()
+    
+class StepFrameValue(MontageValue):
+    
+    def get_montage_value(self, montage):
+        return 1
+
+#
+#    EVEN MORE COMPLICATED VALUES
+#
+
+class UpdatePoolsAction(flow.Action):
+    
+    _pool_value = flow.Parent()
+    
+    def needs_dialog(self):
+        return True
+    
+    def run(self, button):
+        self._pool_value.update_pool_list()
+
+class PoolValue(flow.values.ChoiceValue):
+
+    POOL_LIST = None
+    
+    update = flow.Child(UpdatePoolsAction)
+    
+    @classmethod
+    def get_default(cls):
+        return 'SUPA_ALL'
+
+    def update_pool_list(self):
+        muster = self.root().project().muster
+        self.__class__.POOL_LIST = muster.fetch_pools()
+        self.set(self.get())
+        
+    def choices(self):
+        if self.__class__.POOL_LIST is None:
+            self.update_pool_list()
+        return self.__class__.POOL_LIST
+    
+    def reset(self):
+        self.set(self.get_default())
+    
+    def resolved(self):
+        return self.get()
+
+class SubmitVersion(flow.values.ChoiceValue):
+
+    DEFAULT = '<New Version>'
+
+    _parent = flow.Parent()
+    
+    def reset(self):
+        self.set(self.DEFAULT)
+    
+    def get_muster_group(self):
+        return self._parent.get_muster_group()
+    
+    def choices(self):
+        scene = self.get_muster_group().get_render_file_object()
+        versions = scene.get_incremental_versions()
+        next = scene.get_next_version(versions)+' (Will be created)'
+        return [next]+versions
+
+    def set_new_version(self):
+        self.set(self.choices()[0])
+
+    def get(self):
+        v = super(SubmitVersion, self).get()
+        choices = self.choices()
+        if v not in choices:
+            v = choices[0]
+        return v
+    
+    def set(self, value):
+        choices = self.choices()
+        if value not in choices:
+            value = choices[0]
+        super(SubmitVersion, self).set(value)
+        
+    def resolved(self):
+        value = self.get()
+        if value == self.DEFAULT:
+            value = self.choices()[0]
+
+        if '(' in value:
+            return value.split('(',1)[0].strip()
+
+        return value
+
+class SaveDefaultChoicesAction(flow.Action):
+    
+    _value = flow.Parent()
+    
+    def get_buttons(self):
+        self.message.set('Save current selected items as permanent choices ?\n(Unchecked items will be lost!)')
+        return ['Yes']
+    
+    def run(self, button):
+        value = self._value.get()
+        saved = ' '.join(sorted(set(value)))
+        self._value.defaults.set(saved)
+        self.message.set('List saved !')
+
+class VrakRenderEidsValue(flow.values.MultiChoiceValue):
+
+    STRICT_CHOICES = False
+    
+    defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    save_list = flow.Child(SaveDefaultChoicesAction)
+    
+    @classmethod
+    def get_default(cls):
+        return ['Renderers/RGB']
+
+    def reset(self):
+        self.set(self.get_default())
+    
+    def resolved(self):
+        return self.get()
+    
+    def choices(self):
+        try:
+            return [ i.strip() for i in self.defaults.get().split(' ') ]
+        except:
+            return ['Error in choice list !']
+
+class VrakRenderLayerValue(flow.values.Value):
+    
+    def summary(self):
+        return ' (<- You should not have to change that...)'
+#
+#
+#    SETTINGS GROUPS 
+#
+#
+class SettingsGroup(flow.Object):
+
+    _parent = flow.Parent()
+    
+    def get_muster_group(self):
+        return self._parent.get_muster_group()
+    
+    def reset(self):
+        '''
+        Must be implemented to make all setting value use the default.
+        '''
+        raise NotImplementedError()
+    
+    def _with_namespace(self, namespace, d):
+        if namespace is None:
+            return d
+        return dict([ ('.'.join((namespace,k)), v) for k, v in d.items() ])
+        
+    def as_dict(self, namespace=None):
+        '''
+        Must be implemented to return a dict with all settings of this group.
+        '''
+        raise NotImplementedError()
+    
+class ImageSettingsGroup(SettingsGroup):
+
+    frame_rate = flow.Param('', FrameRateValue)
+    width = flow.Param('', WidthValue)
+    height = flow.Param('', HeightValue)
+    padding = flow.Param('', PaddingValue)
+    pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue)
+
+    def reset(self):
+        self.frame_rate.reset()
+        self.width.reset()
+        self.height.reset()
+        self.padding.reset()
+        self.pixel_aspect_ratio.reset()
+
+    def as_dict(self, namespace=None):
+        return self._with_namespace(namespace, dict(
+            frame_rate=self.frame_rate.resolved(),
+            width=self.width.resolved(),
+            height=self.height.resolved(),
+            padding=self.padding.resolved(),
+            pixel_aspect_ratio=self.pixel_aspect_ratio.resolved(),
+        ))
+        
+            
+class SequenceSettingsGroup(SettingsGroup):
+
+    first = flow.Param('', FirstFrameValue)
+    last = flow.Param('', LastFrameValue)
+    step = flow.Param('', StepFrameValue)
+    extension = flow.Param('exr', ExtensionValue)
+
+    def reset(self):
+        self.first.reset()
+        self.last.reset()
+        self.step.reset()
+        self.extension.reset()
+
+    def as_dict(self, namespace=None):
+        return self._with_namespace(namespace, dict(
+            first=self.first.resolved(),
+            last=self.last.resolved(),
+            step=self.step.resolved(),
+            extension=self.extension.resolved(),
+        ))
+        
+
+class VrakRenderSettingsGroup(SettingsGroup):
+    
+    cam_names = flow.Param('', CamNamesValue)
+    vrak_render_eids = flow.Param(
+        VrakRenderEidsValue.get_default(), VrakRenderEidsValue
+    ).editor('multi_choices', allow_add=True)
+    vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
+    
+    def reset(self):
+        self.cam_names.reset()
+        self.vrak_render_eids.reset()
+        self.vrak_render_layer.set('VRAK')
+        
+    def as_dict(self, namespace=None):
+        return self._with_namespace(namespace, dict(
+            cam_names=self.cam_names.resolved(),
+            vrak_render_eids=self.vrak_render_eids.resolved(),
+            vrak_render_layer=self.vrak_render_layer.get(),
+        ))
+        
+
+class JobSettingsGroup(SettingsGroup):
+
+    pool = flow.Param(PoolValue.get_default(), PoolValue)
+    priority = flow.Param(1, PriorityValue)
+    packet_size = flow.Param(5, PacketSizeValue)
+
+    def reset(self):
+        self.pool.reset()
+        self.priority.reset()
+        self.packet_size.reset()
+
+    def as_dict(self, namespace=None):
+        return self._with_namespace(namespace, dict(
+            pool=self.pool.resolved(),
+            priority=self.priority.resolved(),
+            packet_size=self.packet_size.resolved(),
+        ))
+        
+
+#
+#
+#    SETTINGS BASE CLASS
+#
+#
+class ResetAllSettingsAction(flow.Action):
+    
+    _settings = flow.Parent()
+    
+    def get_buttons(self):
+        self.message.set('Confirm ???\nNO UNDO !!!')
+        return ['Confirm reset all to default']
+    
+    def run(self, button):
+        if button != 'Confirm reset all to default':
+            return
+        self._settings.reset()
+        
+class MusterSubmitSettings(flow.Object):
+
+    _muster_group = flow.Parent()
+    
+    reset_all_settings = flow.Child(ResetAllSettingsAction)
+    
+    def get_muster_group(self):
+        return self._muster_group
+
+    def reset(self):
+        '''
+        Must be implemented to make all setting value use the default.
+        '''
+        raise NotImplementedError()
+    
+    def as_dict(self):
+        '''
+        Must be implemented to return a dict with all settings.
+        '''
+        raise NotImplementedError()
+
+#
+#
+#    THE SUBMIT ACTION
+#
+#
+class SubmitMusterAction(flow.Action):
+    
+    ICON = 'muster8'
+
+    _muster_group = flow.Parent()
+    
+    def get_buttons(self):
+        
+        settings = self._muster_group.get_settings()
+        settings_dict = settings.as_dict()
+        setting_summary = self._muster_group.get_settings_summary(settings_dict) or '' 
+        summary = html_table(sorted(settings_dict.items()), titled_keys=False)
+        self.message.set(setting_summary+'\n'+summary)
+        return ['Goto Settings', 'Submit']
+    
+    def run(self, button):
+        if button == 'Goto Settings':
+            return self.get_result(goto=self._muster_group.settings.oid())
+        
+        if button != 'Submit':
+            return
+        self._muster_group.do_submit()
+
+
+#
+#
+#    SUBMIT GROUP (and job map)
+#
+#
+class MusterJob(flow.Object):
+
+    ICON = 'muster8'
+
+    job_id = flow.Param().ui(editable=False)
+    timestamp = flow.Param().editor('datetime').ui(editable=False)
+    user = flow.Param().ui(editable=False)
+    settings = flow.Param().ui(editable=False)
+
+class _SetNbJobDisplayAction(flow.Action):
+    
+    NB = -1
+    
+    _jobs = flow.Parent()
+    
+    def __init__(self, *args, **kwargs):
+        super(_SetNbJobDisplayAction, self).__init__(*args, **kwargs)
+
+    def needs_dialog(self):
+        return False
+    
+    def run(self, button):
+        self._jobs.set_max_job_display(self.NB)
+
+class SetNbJobDisplayAction_5(_SetNbJobDisplayAction):
+    NB = 5
+
+class SetNbJobDisplayAction_10(_SetNbJobDisplayAction):
+    NB = 10
+
+class SetNbJobDisplayAction_20(_SetNbJobDisplayAction):
+    NB = 20
+        
+class SetNbJobDisplayAction_50(_SetNbJobDisplayAction):
+    NB = 50
+        
+class SetNbJobDisplayAction_ALL(_SetNbJobDisplayAction):
+    NB = -1
+        
+class MusterJobs(flow.Map):
+        
+    _muster_group = flow.Parent()
+    
+    @classmethod
+    def mapped_type(cls):
+        return MusterJob
+    
+    @staticmethod
+    def nice_setting_name(setting_name):
+        return setting_name.split('.', 1)[-1].replace('_', ' ').title()
+    
+    def columns(self):
+        return ['Created', 'By', ]+[ self.nice_setting_name(i) for i in self._muster_group.get_setting_names_for_job_row() ]
+    
+    def rows(self):
+        ret = []
+        setting_cols = self._muster_group.get_setting_names_for_job_row()
+        for _name, job in self.iteritems():
+            ts = job.timestamp.get()
+            row = dict(
+                Created=time.ctime(ts),
+                By=job.user.get(),
+            )
+            if setting_cols:
+                settings = job.settings.get() or {}
+                for setting_col in setting_cols:
+                    row[self.nice_setting_name(setting_col)] = settings.get(setting_col)
+            ret.append((ts, (job.oid(), row)))
+        
+        return sorted([ r for ts, r in ret ], reverse=True)
+    
+class MusterSubmitGroup(flow.Object):
+    
+    ICON = 'muster8'
+    
+    submit = flow.Child(SubmitMusterAction)
+    jobs = flow.Child(MusterJobs)
+
+    def get_project_name(self):
+        return self.root().project().name()
+    
+    def get_project_tools_path(self):
+        return self.root().project().get_tools_path()
+    
+    def get_settings(self):
+        '''
+        Must return an instance of MusterSubmitSettings
+        '''
+        raise NotImplementedError()
+    
+    def get_settings_summary(self, settings_dic):
+        '''
+        Override to return html text depicting the current state of the settings.
+        Default is to return None.
+        '''
+        return None
+    
+    def get_setting_names_for_job_row(self):
+        '''
+        Must return the list of settings keys in self.settings.as_dict() to 
+        display in the job map.
+        '''
+        return []
+    
+    def get_shot(self):
+        '''
+        Must return the instance of the Shot owning the task to render.
+        '''
+        raise NotImplementedError()
+    
+    def get_montage(self):
+        return self.get_shot().montage
+    
+    def get_render_file_object(self):
+        '''
+        Must return an instance of the ReversionedFile to render.
+        '''
+        raise NotImplementedError()
+        #return self.get_shot().lighting.scene
+    
+    def get_vrak_object(self):
+        '''
+        Must return an instance of the VrakStage to use for render.
+        Not all job will need this, so default is to return None.
+        '''
+        return None
+        
+    def get_output_path(self):
+        '''
+        Must return the path (in WORK) that will contain the (versionned) folders for each rendered sequence.
+        '''
+        raise NotImplementedError()
+        #return self.render.layers
+    
+    def get_dept(self):
+        '''
+        Must return the departement owning the job (a string).
+        '''
+        raise NotImplementedError()
+
+    def get_default_extension(self):
+        '''
+        Must return the default extension for rendered files.
+        (Used only when using a ExtensionValue in the settings)
+        '''
+        raise NotImplementedError() 
+    
+    def do_submit(self):
+        project = self.root().project()
+        muster = project.muster
+        project_name = self.get_project_name()
+        project_tools_path = self.get_project_tools_path()
+        dept = self.get_dept()
+        scene_object = self.get_render_file_object()
+        vrak_object = self.get_vrak_object()
+        output_path = self.get_output_path()
+        maya_project_path = project.settings.maya.project_path.get()
+        settings = self.get_settings().as_dict()
+        
+        job_ids = self._submit_job(
+            muster, project_name, project_tools_path, dept, 
+            scene_object, vrak_object, output_path, maya_project_path, 
+            settings
+        )
+        
+        for job_id in job_ids:
+            job_entry_name = 'Job%s' % (job_id,)
+            job = self.jobs.add(job_entry_name)
+            job.job_id.set(job_id)
+            job.timestamp.set(time.time())
+            job.user.set(getpass.getuser())
+            job.settings.set(settings)
+
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept,
+            scene_object, vrak_object, output_path, maya_project_path,
+            settings_dict,
+        ):
+        '''
+        Must call muster.submit_***() and return the id of the created job
+        '''
+        raise NotImplementedError()
+        
+

@@ -1,0 +1,217 @@
+# lib imports
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from ...file.path import FolderMixin
+from ...file.browsing.browser import Browser
+from ...action.edit_action import ExploreEditAction
+from .casting import Casting
+from .anim import Anim
+from .anim_bake import AnimBake
+from .lighting import Lighting
+from .fxs import Fxs
+from .comp import Comp
+from .polish import Polish
+
+from .shot_summaries import Summaries
+
+
+class Montage(flow.Object):
+
+    index = flow.Param(0)
+    first = flow.Param(1)
+    fade_in = flow.Param(0)
+    last = flow.Param(100)
+    fade_out = flow.Param(0)
+    
+    nb_frames = flow.Computed()
+    
+    def child_value_changed(self, child_value):
+        if child_value in (self.first, self.last):
+            self.nb_frames.touch()
+            return
+        super(Montage, self).child_value_changed(child_value)
+            
+    def compute_child_value(self, child_value):
+        if child_value is self.nb_frames:
+            self.nb_frames.set(self.get_nb_frames())
+            
+    def get_nb_frames(self):
+        return int(self.last.get() or 0)-int(self.first.get() or 0)+1
+    
+class ExploreShotAction(ExploreEditAction):
+
+    def _get_raw_path(self):
+        return self._file.path()
+
+class ImageSourceFolder(Browser):
+    
+    sources = flow.Parent()
+    
+    def get_root_path(self):
+        return self.sources.path()+'/'+self.name()
+
+class ShotSources(flow.Object, FolderMixin):
+
+    painted = flow.Child(ImageSourceFolder)
+    plates = flow.Child(ImageSourceFolder)
+
+class RemoveThisShotAction(flow.Action):
+
+    SHOW_IN_PARENT_INLINE = False
+
+    _shot = flow.Parent()
+    _shots = flow.Parent(2)
+    
+    confirm = flow.Param('')
+    
+    def get_buttons(self):
+        self.confirm.set('')
+        self.message.set('NO UNDO!, please confirm by entering "CONFIRM" in the confirm field.')
+        return ['Ok', 'Cancel']
+        
+    def run(self, button):
+        if button == 'Cancel':
+            return self.get_result(close=True)
+        
+        if self.confirm.get() != 'CONFIRM':
+            self.message.set('Please enter "CONFIRM" in the confirm field!')
+            self.confirm.set('')
+            return self.get_result(close=False)
+        
+        if button == 'Ok':
+            shots = self._shots # store it because the relation will no longer be valid after remove!
+            shots.remove(self._shot.name())
+            shots.touch()
+
+
+class GenericShot(flow.Object, FolderMixin):
+    ICON = 'shot'
+
+    # status = flow.Child(Status)
+    explore = flow.Child(ExploreShotAction)
+
+class Shot(GenericShot):#, NamedConfigProvider):
+        
+    sequence = flow.Parent(2)
+
+    montage = flow.Child(Montage)
+    summaries = flow.Child(Summaries)
+    
+    anim = flow.Child(Anim)
+    bake = flow.Child(AnimBake)
+    lighting = flow.Child(Lighting)
+    fx = flow.Child(Fxs)
+    comp = flow.Child(Comp)
+    polish = flow.Child(Polish)
+    casting = flow.Child(Casting)
+    
+    src = flow.Child(ShotSources).ui(label='Sources Images')
+    
+    remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
+    
+class CreateShotAction(flow.Action):
+
+    ICON = 'add'
+
+    _shots = flow.Parent()
+
+    shot_name = flow.Param()
+
+    def get_buttons(self):
+        self.message.set('Enter Shot name and click "Create".')
+        return ['Create']
+        
+    def run(self, button):
+        shot_name = str(self.shot_name.get()) # cannot use unicode in **kwargs :/
+        if shot_name.lower() == 'layout':
+            self.message.set('You cannot have a shot named %r' % (shot_name,))
+            return self.get_result(close=False)
+        
+        new_shot = self._shots.add(shot_name)
+        self.message.set('Shot %r created.' % (shot_name,))
+        return self.get_result(goto=new_shot.oid())
+    
+class CreateManyShots(flow.Action):
+    
+    ICON = 'add'
+    
+    _shots = flow.Parent()
+
+    first = flow.Param(1)
+    last = flow.Param(1)
+    step = flow.Param(1)
+    prefix = flow.Param('P')
+    padding = flow.Param(3)
+    
+    shot_names = flow.Computed([])
+    
+    def child_value_changed(self, child_value, old_value, new_value):
+        if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
+            self.update_shot_names()
+            
+    def _compute_shot_names(self):
+        try:
+            first = int(self.first.get())
+            last = int(self.last.get())
+            step = int(self.step.get())
+            padding = int(self.padding.get())
+        except:
+            raise ValueError('Could not get first, last, step and/or padding, please use integers!')
+        prefix = self.prefix.get()
+        return [
+            str('%s%s' % (prefix, str(i).zfill(padding)))  # !!! str() because cannot use unicode in **kwargs :/
+            for i in range(first, last+1, step)
+        ]
+    
+    def update_shot_names(self):
+        MAX_LEN = 100
+        names = ', '.join(self._compute_shot_names())
+        try:
+            names[MAX_LEN]
+        except IndexError:
+            pass
+        else:
+            names = names[:MAX_LEN]+'...'
+        self.shot_names.set(names)
+        
+    def get_buttons(self):
+        self.message.set('BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!!')
+        self.update_shot_names()
+        return ['Create Shots']
+    
+    def run(self, button):
+        existing = set(self._shots.mapped_names())
+        for name in self._compute_shot_names():
+            if name in existing:
+                self.message.set('Skipping existing shot %r' % (name,))
+                continue
+            try:
+                self._shots.add(name)
+            except Exception as err:
+                self.message.set('Error creating shot %r: %s' % (name, err))
+                raise
+            else:
+                self.message.set('Shot %r created.' % (name,))
+                
+        self._shots.touch()
+        
+class Shots(flow.Map, FolderMixin):
+
+    sequence = flow.Parent()
+
+    create_shot = flow.Child(CreateShotAction)
+    create_many_shots = flow.Child(CreateManyShots)
+    
+    @classmethod
+    def mapped_type(cls):
+        return Shot
+
+    def add(self, shot_name):
+        shot = super(Shots, self).add(shot_name)
+        shot.montage.index.set(len(self))
+        return shot
+
+    def path_basename(self):
+        return ''

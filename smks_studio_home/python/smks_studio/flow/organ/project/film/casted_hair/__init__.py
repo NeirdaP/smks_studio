@@ -1,0 +1,87 @@
+# lib imports
+
+import kabaret.flow2 as flow
+from .bake_hair import HairCacheFolder, BakeHairGroup
+from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
+from ..casted_task import CastedTask
+# smks_studio.flow.organ imports
+from ....event_log import EventLog
+from ....utils.html import HtmlInfoLine
+
+
+class OnValidateParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    bake_hair = flow.Param(False).editor('bool')
+         
+class OnValidateCacheParams(flow.Object):
+
+    ICON = 'rvs_valid'
+
+    cook = flow.Param(False).editor('bool')
+         
+class CastedAssetHairTask(CastedTask):
+    
+    initialize_scene = flow.Child(InitHairSceneGroup)
+    scene = flow.Child(HairScene)
+    maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
+    on_validate_options = flow.Child(OnValidateParams)
+    
+    bake_hair = flow.Child(BakeHairGroup)
+    hair_cache = flow.Child(HairCacheFolder)
+    on_validate_cache_options = flow.Child(OnValidateCacheParams)
+    
+    log = flow.Child(EventLog).ui(hidden=True)
+    
+    def _summary(self, no_hair_txt=None):
+        ret = HtmlInfoLine()
+        
+        asset = self._casting_item.asset.get()
+        has_hair = asset.hair.scene.exists.get()
+
+        if not has_hair:
+            ret.add(no_hair_txt or 'No hair scene exists in this asset.')
+            if self.scene.exists.get():
+                ret.add('[FORCED]').red().bold()
+                
+        elif not self.scene.exists.get():
+            ret.add('Hair scene missing').red().bold()
+
+        else:
+            
+            cache = self.hair_cache
+            anim_bake = self.shot.bake.scene
+            if cache.path_is_older_than_path(anim_bake):
+                ret.add('Hair Cache too old').orange().bold()
+            else:
+                ret.add('Ready to edit').italic()
+        
+        
+        return ret
+
+    def text_summary(self):
+        return self._summary(no_hair_txt='X').to_string()
+    
+    def summary(self):
+        return self._summary().to_html()
+
+    def get_maya_context(self):
+        return self.maya_tools
+
+    def on_validate(self, rvs_file):
+        if rvs_file == self.scene:
+            if self.on_validate_options.bake_hair.get():
+                self.log.log('Validate Hair Scene', 'Submitting Hair Bake')
+            else:
+                self.log.log('Validate Hair Scene', 'Submit Hair Bake not requested in on_validate_options, nothing to do...')
+                return
+            self.bake_hair.submit.run_after_hair_scene_validation()
+        
+        elif rvs_file == self.hair_cache:
+            if self.on_validate_cache_options.cook.get():
+                self.log.log('Validate Hair Cache', 'Submitting Hair Cook')
+            else:
+                self.log.log('Validate Hair Cache', 'Submit Hair Cook not requested in on_validate_cache_options, nothing to do...')
+                return
+            self.shot.hair_cache.cook_hair.submit.submit_from_casted_hair_cache_validation()

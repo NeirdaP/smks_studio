@@ -1,0 +1,568 @@
+
+# lib imports
+
+import os
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+from ..bank.asset import Asset
+from .casted_hair import CastedAssetHairTask
+from .casted_cfx import CastedAssetCFXTask
+
+
+class AddAssetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            asset = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset:
+                    self._casting.add_asset(asset, cast_id=cast_id)
+
+
+class RemoveAssetFromCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        removable_objects = [o for o in objects if isinstance(o, Asset) and self._casting.has_asset(o)]
+        if not removable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in removable_objects]
+        return 'Remove %s from %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if isinstance(o, Asset) and self._casting.has_asset(o):
+                self._casting.remove_asset(o)
+
+
+class AddCastingToCasting(flow.ConnectAction):
+    
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects if isinstance(o, Casting)]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add all assets from %s to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if isinstance(object, Casting):
+                self._casting.add_casting(o)
+        
+class DuplicateCastingItemAction(flow.Action):
+
+    ICON = 'add'
+
+    _casting_item = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(DuplicateCastingItemAction, self).__init__(parent, name)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        casting = self._casting_item._casting
+        casting.add_asset(self._casting_item.asset.get())
+        casting.touch()
+        
+class RemoveCastingItemAction(flow.Action):
+
+    ICON = 'delete'
+
+    _casting_item = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(RemoveCastingItemAction, self).__init__(parent, name)
+
+    def get_buttons(self):
+        self.message.set('Confirm? (no undo...)')
+        return ['Confirm']
+
+    def run(self, button):
+        if button != 'Confirm':
+            self.message.set('Remove from casting canceled.')
+            return
+
+        casting = self._casting_item._casting
+        casting.remove(self._casting_item.namespace.get())
+        casting.touch()
+        try:
+            self.message.set('Removed from casting.')
+        except:
+            # It can not work since the root of self._casting_item is now itself and does not 
+            # support value update events... :/
+            # I'll deal with this later, if I ever find a good idea about it :p
+            print('+++++ CATCHED ERROR +++++')
+            import traceback
+            traceback.print_exc()
+            print('---> This is while removing a mapped item from one of the mapped item actions...')
+
+
+class NeedsCFXChoices(flow.values.ChoiceValue):
+    
+    CHOICES = ['Default', 'Forced', 'Skipped']
+
+
+class GotoAssetAction(flow.Action):
+    
+    _casting_item = flow.Parent()
+    
+    def get_buttons(self):
+        try:
+            self._casting_item.asset.get()
+        except:
+            self.message.set('Could not resolve asset path :/')
+            return ['Show me the Casting Item']
+        else: 
+            return ['Mod', 'Facial', 'Setup', 'Hair', 'Shad Render']
+        
+    def run(self, button):
+        if 'Casting' in button:
+            dst = self._casting_item
+        else:
+            asset = self._casting_item.asset.get()
+            dst = getattr(asset, button.lower().replace(' ', '_'))
+        return self.get_result(goto=dst.oid())
+        
+class CastingItem(flow.Object):
+
+    ICON = 'asset'
+
+    _casting = flow.Parent()
+
+    asset = flow.Connection(Asset)
+    
+    cast_id = flow.Param(0).ui(editable=False)
+    namespace = flow.Param().ui(editable=False)
+    comment = flow.Param()
+    
+    goto_asset_task = flow.Child(GotoAssetAction).ui(group='Goto')
+    duplicate_this_asset = flow.Child(DuplicateCastingItemAction)
+    remove_this_asset = flow.Child(RemoveCastingItemAction)
+
+    hair = flow.Child(CastedAssetHairTask)
+    needs_cfx = flow.Param('Default', NeedsCFXChoices)
+    cfx = flow.Child(CastedAssetCFXTask)
+    
+    def get_maya_namespace(self, for_dept=None):
+        ns = self.namespace.get()
+        if not for_dept:
+            return ns
+        name, id = ns.split('_')
+        return '_'.join((name, 'For', for_dept, id))
+
+    def get_anim_casting_infos(self):
+        '''
+        Returns:
+            (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+        for this casting item.
+        '''
+        ref_namespace = self.namespace.get()
+        ref_index = self.cast_id.get()
+        
+        asset = self.asset.get()
+        return (
+            asset.bank.name(),
+            asset.__class__.__name__,
+            asset.name(),
+            ref_index,
+            ref_namespace,
+            asset.get_for_anim_path(),
+        )
+    
+    def get_shad_render_stage(self):
+        asset = self.asset.get()
+        return asset.shad_render.stage.filename.get()
+    
+    def get_shad_hair_stages(self):
+        asset = self.asset.get()
+        if not asset.asset_config.has_hair.get():
+            return []
+        hair_shad_stage = asset.hair.stage.filename.get()
+        hair_cache_stage = self.hair.hair_cache.get_VALID_vrak_filename()
+        return [hair_shad_stage, hair_cache_stage]
+        
+    def get_render_cam_name(self):
+        asset = self.asset.get()
+        return asset.asset_config.get_render_camera_name()
+    
+    def get_usable(self):
+        try:
+            asset = self.asset.get()
+        except:
+            return False
+        try:
+            return asset.usable.get()
+        except:
+            return False
+
+    def _get_asset_comment(self):
+        try:
+            asset = self.asset.get()
+        except:
+            return ''
+        try:
+            ret = asset.comment.get()
+        except:
+            return ''
+        else:
+            return str(ret or '').strip()
+            
+    def get_comments(self):
+        item_comment = str(self.comment.get() or '').strip()
+        asset_comment = self._get_asset_comment()
+        
+        if item_comment and asset_comment:
+            return '%s (%s)' % (item_comment, asset_comment)
+
+        return item_comment+asset_comment
+    
+    def get_needs_cfx(self):
+        try:
+            asset = self.asset.get()
+        except:
+            return False
+
+        return (
+            self.needs_cfx.get() != 'Skipped'
+            and 
+            asset.asset_config.has_cfx.get()
+        )
+    
+    def get_namespaced_anim_override_caches(self):
+        try:
+            asset = self.asset.get()
+        except:
+            return []
+        
+        ret = {}
+        
+        base_namespace = self.namespace.get()
+
+        # Hair
+        # namespace_suffix = '_HAIR'
+        # -> no hair cache, it's VRAK managed...
+
+        #CFX
+        namespace_suffix = '_CFX'
+        if self.needs_cfx.get() != 'Skipped' and asset.asset_config.has_cfx.get():
+            path = self.cfx.cfx_export.get_direct_read_path()
+            # only feed path that are ready to use:
+            if os.path.exists(path):
+                ret[base_namespace+namespace_suffix] = path
+            
+        return ret 
+    
+class ClearCastingAction(flow.Action):
+
+    ICON = 'delete'
+
+    _casting = flow.Parent()
+
+    def get_buttons(self):
+        if self._casting.mapped_names():
+            self.message.set('BEWARE: NO UNDO!!!')
+            return ['Confirm']
+        else:
+            self.message.set('The Casting is already empty...')
+            return ['I know...']
+
+    def run(self, button):
+        if button != 'Confirm':
+            return
+        self._casting.clear()
+
+class ToggleMoreInfosAction(flow.Action):
+    
+    _casting = flow.Parent()
+    
+    def __init__(self, *args, **kwargs):
+        super(ToggleMoreInfosAction, self).__init__(*args, **kwargs)
+
+    def needs_dialog(self):
+        return False
+    
+    def run(self, button):
+        self._casting.do_toggle_more_infos()
+
+class InitializeAllHairAction(flow.Action):
+
+    _casting = flow.Parent()
+
+    def get_buttons(self):
+        self.message.set(
+            "This will initialize all hair scenes for assets configured with Hair. It will erase all the previous work on those scene !"
+        )
+        return ['Confirm','Cancel']
+
+    def run(self, button):
+        if button != 'Confirm':
+            return
+
+        for name, casted_item in self._casting.iteritems():
+            asset = casted_item.asset.get()
+            if asset is None :
+                print('Problem with asset')
+                continue
+            has_hair = asset.asset_config.has_hair.get()
+            if has_hair:
+                print('Triggering hair initialization for %s' % (name,))
+                casted_item.hair.initialize_scene.submit.run(None)
+
+class BakeAllHairAction(flow.Action):
+
+    _casting = flow.Parent()
+
+    def get_buttons(self):
+        self.message.set("This will bake all asset's hair scenes.")
+        return ['Confirm','Cancel']
+
+    def run(self, button):
+        if button != 'Confirm':
+            return
+
+        for name, casted_item in self._casting.iteritems():
+            asset = casted_item.asset.get()
+            if asset is None :
+                print('Problem with asset')
+                continue
+            has_hair = asset.asset_config.has_hair.get()
+            if has_hair:
+                print('Triggering hair bake for %s' % (name,))
+                casted_item.hair.bake_hair.submit.run(None)
+
+class InitializeAllForCFXAction(flow.Action):
+    
+    _casting = flow.Parent()
+    
+    def get_buttons(self):
+        self.message.set(
+            'This will initialize the For-CFX scenes for each asset configured with CFX.\n(The CFX Scene will probably need to be re-worked...)'
+        )
+        return ['Confirm', 'Cancel']
+    
+    def run(self, button):
+        if button != 'Confirm':
+            return
+        
+        err_msgs = []
+        for name, casted_item in self._casting.iteritems():
+            asset = casted_item.asset.get()
+            if asset is None :
+                err_msgs.append('Problem with asset in %r' % (name,))
+                continue
+            has_cfx = asset.asset_config.has_cfx.get()
+            if has_cfx:
+                print('Triggering For-CFX initialization for %s' % (name,))
+                casted_item.cfx.init_for_cfx.submit.run_without_confirm()
+        
+        if err_msgs:
+            self.message.set('<font color=red><h2>ERRORS</h2></font><br>'+'<br>'.join(err_msgs))
+            return self.get_result(close=False)
+        else:
+            return self.get_result()
+            
+class Casting(flow.Map):
+
+    ICON = 'casting'
+
+    shot = flow.Parent()
+
+    _add_asset = flow.Child(AddAssetToCasting)
+    _remove_asset = flow.Child(RemoveAssetFromCasting)
+    _add_casting = flow.Child(AddCastingToCasting)
+    
+    toggle_more_infos = flow.Child(ToggleMoreInfosAction).ui(group='ui')
+    initialize_all_hair = flow.Child(InitializeAllHairAction).ui(group='batch_action')
+    bake_all_hair = flow.Child(BakeAllHairAction).ui(group='batch_action')
+    initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
+    
+    clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
+    force_usable = flow.Param(False).editor('bool')
+
+    @classmethod
+    def mapped_type(cls):
+        return CastingItem
+
+    def __init__(self, *args, **kwargs):
+        super(Casting, self).__init__(*args, **kwargs)
+        self._extended_infos = False
+        
+    def do_toggle_more_infos(self):
+        self._extended_infos = not self._extended_infos
+        
+    def columns(self):
+        return ['Namespace', 'Bank']+(self._extended_infos and ['Usable', 'Hair', 'CFX', 'Comments'] or [])
+
+    def _fill_row_cells(self, row, item):
+        extended_infos = self._extended_infos
+        force_usable = self.force_usable.get()
+        asset = item.asset.get()
+
+        if asset is not None:
+            bank = asset.bank
+            bankp = bank._banks
+            bank = '/'.join((bankp.name(), bank.name()))
+        else:
+            bank = 'NONE'
+
+        if extended_infos:
+            row.update(dict(
+                Usable=item and 'Forced' or item.get_usable() and 'Yep' or 'Nope :/',
+                Hair=item.hair.text_summary(),
+                CFX=item.cfx.text_summary(),
+                Comments=item.get_comments(),
+            ))
+
+        row['Namespace'] = item.name()
+        row['Bank'] = bank
+    
+    def add(self, asset_name, cast_id=None):
+        if cast_id is None:
+            cast_id = self.get_next_id(asset_name)
+        namespace = self.make_namespace(asset_name, cast_id)
+        casting_item = super(Casting, self).add(namespace)
+
+        casting_item.cast_id.set(cast_id)
+        casting_item.namespace.set(namespace)
+
+        return casting_item
+
+    def accepts_asset(self, asset):
+        # TMP FOR MAX (use cases needed for film's bank assets...)
+        return True
+
+        # if asset.bank.is_film_bank():
+        #     if not asset.bank.get_film() == self.shot.sequence.film:
+        #         return False
+        # return True
+    
+    def add_asset(self, asset, cast_id=None):
+        if not self.accepts_asset(asset):
+            raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
+        casting_item = self.add(asset.name(), cast_id)
+        casting_item.asset.set(asset)
+
+    def remove_asset(self, asset):
+        next_id = self.get_next_id(asset.name())
+        last_id = next_id-1
+        namespace = self.make_namespace(asset.name(), last_id)
+        print('-----REMOVE--------------', namespace)
+        casting_item = self.get_mapped(namespace)
+        casting_item.asset.set(None)
+        self.remove(namespace)
+
+    def add_casting(self, casting):
+        raise NotImplementedError()
+    
+    def clear(self):
+        for namespace in self.mapped_names():
+            casting_item = self.get_mapped(namespace)
+            casting_item.asset.set(None)
+            self.remove(namespace)
+
+    def make_namespace(self, asset_name, cast_id):
+        return '%s_id%s' % (asset_name, cast_id)
+
+    def get_next_id(self, asset_name):
+        names = self.mapped_names()
+        max_index = -1
+        for name in names:
+            if name.startswith(asset_name+'_id'):
+                name, index = name.split('_id')
+                index = int(index)
+                max_index = max(max_index, index)
+        return max_index + 1
+
+    def has_asset(self, asset):
+        for name in self.mapped_names():
+            if name.startswith(asset.name()+'_id'):
+                return True
+        return False
+
+    def get_maya_namespaces(self, for_dept=None):
+        '''
+        Used by the Bake jobs.
+        The for_dept param can be None or a string like 'Anim' (used by the old pipe)
+        '''
+        ret = []
+        for namespace in self.mapped_names():
+            casting_item = self.get_mapped(namespace)
+            ret.append(casting_item.get_maya_namespace(for_dept))
+        return ret
+    
+    def get_anim_casting_infos(self, usable_only=True):
+        '''
+        Returns a list of:
+            (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+        per casted asset.
+        ''' 
+        force_usable = self.force_usable.get()
+        ret = [ 
+            casting_item.get_anim_casting_infos() 
+            for _name, casting_item in self.iteritems() 
+            if force_usable or (not usable_only or casting_item.get_usable()) 
+        ]
+        return ret
+    
+    def get_casted_vrak_stages(self, usable_only=True):
+        '''
+        Returns the list of shad render stages casted here.
+        '''
+        force_usable = self.force_usable.get()
+        ret = []
+        for _name, casting_item in self.iteritems():
+            if force_usable or (not usable_only or casting_item.get_usable()):
+                stage = casting_item.get_shad_render_stage()
+                if stage not in ret:
+                    ret.append(stage)
+                hair_stages = casting_item.get_shad_hair_stages()
+                for stage in hair_stages:
+                    if stage not in ret:
+                        ret.append(stage) 
+        return ret
+
+    def get_render_camera_names(self):
+        '''
+        Returns a list of (namespaced) camera names usable for render.
+        '''
+        ret = [ casting_item.get_render_cam_name() for _name, casting_item in self.iteritems() ]
+        return [ i for i in ret if i is not None ]
+    
+    def get_cfx_asset_namespaces(self):
+        '''
+        Returns a list of namespace (asset_idX) that requires a CFX scene.
+        '''
+        ret = [ casting_item.namespace.get() for _name, casting_item in self.iteritems() if casting_item.get_needs_cfx() ]
+        return ret
+    
+    def get_namespaced_anim_override_caches(self):
+        '''
+        Returns a list of alembic files with shapes that should replace the ones from anim bake.
+        (Path is VALID and in the repo)
+        '''
+        ret = {}
+        [ ret.update(casting_item.get_namespaced_anim_override_caches()) for _name, casting_item in self.iteritems() ]
+        return ret
