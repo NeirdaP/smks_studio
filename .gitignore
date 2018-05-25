@@ -3,3 +3,5 @@
 *.sublime-project
 *.sublime-workspace
 .idea
+.ssh_key
+.ssh_key.pub
