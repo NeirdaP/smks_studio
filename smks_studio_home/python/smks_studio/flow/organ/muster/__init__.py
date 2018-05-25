@@ -1,7 +1,7 @@
 # lib imports
 import sys
 import os
-import subprocess 
+import subprocess
 import getpass
 
 import kabaret.flow2 as flow
@@ -11,7 +11,7 @@ from smks_studio.flow.organ.action.maya import MayaEnv2015
 
 from ..organ_procs import utils
 
-from ..event_log import EventLog 
+from ..event_log import EventLog
 
 
 class TestConnectAction(flow.Action):
@@ -349,7 +349,7 @@ class Muster(flow.Object):
         '''
         from . import maya_render_vrak_hooker
 
-        import smks_studio.organ.utils
+        from smks_studio.flow.organ.organ_procs import utils
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
 
         session = self.get_session()
@@ -689,7 +689,7 @@ class Muster(flow.Object):
         env_dict = envset.get_env()
 
         ''' Template specific attributes '''
-        maya_py_path = envset.get_mayapy()
+        envset.get_mayapy()
         if 1:  # 'SUPA_ALL' in pools:
             # SUPA_ALL pool has only OMAR stations and OMAR does not have maya on the usual path so...
             # also, muster does not support space in exe path so this fucks up:

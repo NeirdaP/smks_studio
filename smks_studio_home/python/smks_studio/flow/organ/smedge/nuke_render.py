@@ -54,8 +54,6 @@ class NukeSmedgeSubmit(BaseSmedgeSubmitter):
         return os.path.join(sd, sn)
 
     def get_submit_cmds(self):
-        cmds = []
-        
         submiter = self.SMEDGE_SUBMITER_PATH
         
         base_name = os.path.basename(self.script_path)
@@ -64,8 +62,8 @@ class NukeSmedgeSubmit(BaseSmedgeSubmitter):
         import smks_studio
         nuke_path = os.path.dirname(os.path.dirname(smks_studio.__file__))
         
-        import smks_studio.organ.nuke.py_render
-        nuke_py_render_path = smks_studio.organ.nuke.py_render.get_main_script()
+        import smks_studio.flow.organ.organ_procs.nuke.py_render
+        nuke_py_render_path = smks_studio.flow.organ.organ_procs.nuke.py_render.get_main_script()
         
         from smks_studio.flow.organ.action.nuke import NukeEnv
         nuke_exe = NukeEnv.find_nuke_exe()
@@ -75,7 +73,7 @@ class NukeSmedgeSubmit(BaseSmedgeSubmitter):
         verbose = True
         disk_cache_path = "E:/temp/nuke_cache" # What is that hardcoded shit?!?! o.O
         out_filename = self.get_output_sequences()[0][1].split(' ', 1)[0]
-        out_file_config_name = self.image_extension # tricky magic shit (extension must match a config name in smks_studio.organ.nuke.py_render.out_config :/)
+        out_file_config_name = self.image_extension # tricky magic shit (extension must match a config name in smks_studio.flow.organ.organ_procs.nuke.py_render.out_config :/)
         
         script_cmd_args = [
             # we cannot use the current executable since it might be nuke or even maya:
@@ -109,7 +107,6 @@ class NukeSmedgeSubmit(BaseSmedgeSubmitter):
             'paused_flag': self.pause and '-paused yes' or '',
         }
 
-
         cmd_str = (
             submiter+' script '
             '-type "Generic Script" '
@@ -121,9 +118,9 @@ class NukeSmedgeSubmit(BaseSmedgeSubmitter):
             '-range %(first)s-%(last)s '
             '-packetsize %(packet_size)s '
             ' % (paused_flag)s '
-        )%options
-        cmd = cmd_str.split()
-        return [cmd]
+        ) % options
+
+        return [cmd_str.split()]
 
     def get_output_sequences(self):
         script_name = os.path.basename(self.script_path).split('=')[-1]
@@ -208,7 +205,7 @@ class NukeRenderNodeName(flow.values.ChoiceValue):
         return self._choices 
 
     def update_name_list(self):
-        script = self._settings.get_script()
+        self._settings.get_script()
         #TODO: inspect the script file to list the names...
         self._choices = ['Out', 'Out_1', 'Out_2']
         self.touch()

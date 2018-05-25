@@ -12,8 +12,6 @@ import os
 import nuke  # @UnresolvedImport
 import nukescripts.panels  # @UnresolvedImport
 
-from qtpy import QtCore
-
 print("WARNING: Not implemented !")
 
 _CLIENT = None
@@ -93,7 +91,7 @@ def install_kabaret():
     menubar=nuke.menu("Nuke")
     k_menu=menubar.addMenu("-[ K ]-")
     
-    widget = "__import__('smks_studio.organ.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
+    widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
     name = 'Kabaret Context Tools'
     id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
     flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
@@ -103,7 +101,7 @@ def install_kabaret():
         flow_context_panel_type(widget, name, id).addToPane(pane)
     k_menu.addCommand(name, addFlowContextPanel)
 
-    widget = "__import__('smks_studio.organ.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel" 
+    widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel"
     name = 'Kabaret Browser' 
     id = 'com.supamonks.kabaret.nuke.FlowObjectPanel' 
     flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)

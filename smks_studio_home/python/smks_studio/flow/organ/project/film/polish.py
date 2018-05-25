@@ -123,7 +123,7 @@ class CreateNewRenderVersionAction(flow.Action):
         )
             
     def run(self, button):
-        import smks_studio.organ.utils
+        import smks_studio.flow.organ.organ_procs.utils as utils
         
         import sys
         messager = lambda *x: sys.stderr.write('%s\n' % (' '.join([ str(i) for i in x ]),))
@@ -134,7 +134,7 @@ class CreateNewRenderVersionAction(flow.Action):
         version = self.version_to_create.resolve_version()
         
         script_path = self.get_script_path_no_version()
-        smks_studio.organ.utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
+        utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
 
         output_sequence = self.get_output_sequence()
         print(output_sequence)
@@ -146,7 +146,7 @@ class CreateNewRenderVersionAction(flow.Action):
             base = base
         rvs_output = os.path.join(dir, base)
         print('----PREPARING RENDER FOLDER--->', version)
-        path = smks_studio.organ.utils.ensure_folder_version_exists(rvs_output, version, messager)
+        path = utils.ensure_folder_version_exists(rvs_output, version, messager)
         first_frame = os.path.join(path, os.path.basename(output_sequence))
         with open(first_frame, 'w') as fh:
             fh.write('#\n# Template file name done by Kabaret\n#\n\n')
@@ -160,10 +160,12 @@ class PolishTaskScript(ReversionFile):
 
     polish = flow.Parent()
     edit = flow.Child(AfterFXEdit)
+
+    def path_extension(self):
+        return '.aep'
     
     def path_basename(self):
         ext = self.path_extension()
-        ext = '.aep'
         
         shot = self.polish.shot
         seq = shot.sequence

@@ -283,7 +283,7 @@ def test():
     builder = Builder('''
     This is a test 
     for the pyhong code Builder...
-''')
+    ''')
 
     builder.add_import('os')
     
@@ -322,4 +322,3 @@ def test():
 
 if __name__ == '__main__':
     test()
-    

@@ -29,7 +29,7 @@ class CastedTask(Task):
     def path_basename(self):
         return self._casting_item.namespace.get()
 
-    def on_validate(self):
+    def on_validate(self, rvs_file):
         raise Exception('on_validate not implemented for CastedTask %r' % (self,))
 
 def get_casted_path_basename(Object):
@@ -73,9 +73,9 @@ class CastedTaskMayaScene(MayaScene):
 class CastedTaskFolder(ReversionFolder):
     
     _casted_asset_task = flow.Parent()
-    
-    def _get_path_folder_object(self):
-        return self.hair_task
+
+    # def _get_path_folder_object(self):
+    #     return self.hair_task
     
     def path_basename(self):
         return get_casted_path_basename(self)

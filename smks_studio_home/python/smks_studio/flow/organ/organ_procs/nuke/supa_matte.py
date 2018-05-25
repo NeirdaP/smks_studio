@@ -7,7 +7,7 @@
 
 '''
 
-import smks_studio.organ.nuke.supa_matte as supa_matte
+import smks_studio.flow.organ.organ_procs.nuke.supa_matte as supa_matte
 
 supa_matte.remove_supa_mattes_knobs(nuke.selectedNode())
 reload(supa_matte)
@@ -35,17 +35,9 @@ class SupaMattesData(object):
     def __init__(self):    
         super(SupaMattesData, self).__init__()
         
-        self.names = {} # id: name
-        self.names[self.SHAPE] = {}
-        self.names[self.MATERIAL] = {}
-        self.names[self.SELECTION] = {}
-        
-        self.ids = {}   # name: id
-        self.ids[self.SHAPE] = {}
-        self.ids[self.MATERIAL] = {}
-        self.ids[self.SELECTION] = {}
-                
-        self._selected = [] # list of (type, name)
+        self.names = {self.SHAPE: {}, self.MATERIAL: {}, self.SELECTION: {}} # name: id
+        self.ids = {self.SHAPE: {}, self.MATERIAL: {}, self.SELECTION: {}}  # name: id
+        self._selected = []  # list of (type, name)
         
     @classmethod 
     def from_str(cls, str_value):
@@ -419,7 +411,8 @@ class SupaMattesWidget(QtGui.QWidget):
             a.setCheckable(True)
             checked = (matte_type, matte_name) in selected
             a.setChecked(checked)
-            a.toggled.connect(lambda checked, matte_name=matte_name: self.on_toggle_matte(checked, matte_type, matte_name))
+            a.toggled.connect(lambda _checked, _matte_name=matte_name:
+                                self.on_toggle_matte(_checked, matte_type, _matte_name))
             
     def update(self):
         self._update_names_menus()
@@ -541,14 +534,20 @@ class SupaMattesWidget(QtGui.QWidget):
             else:
                 # connect the merge so that the input pass thru 
                 merge.setInput(0, input)
-                
+
+
 class SupaMattesKnob(object):
+    def __init__(self):
+        self.widget = None
+
     def makeUI(self):
         self.widget = SupaMattesWidget()
         return self.widget
 
+
 def is_supa_mattes(node):
     return 'SUPA_MATTES_KNOB' in node.knobs()
+
 
 def convert_to_supa_mattes(node):
     if not node.__class__.__name__ == 'Group':
@@ -567,13 +566,10 @@ def convert_to_supa_mattes(node):
     data_knob = nuke.EvalString_Knob('data', 'data', '')
     data_knob.setVisible(False)
     node.addKnob(data_knob)
-    
+
+
 def remove_supa_mattes_knobs(node):
-    for name in (
-            'data', 
-            'SUPA_MATTES_KNOB',
-            'picker',
-        ):
+    for name in ('data', 'SUPA_MATTES_KNOB', 'picker'):
         try:
             k = node[name]
         except NameError:

@@ -364,7 +364,7 @@ class FxScenes(flow.Map, FolderMixin):
         
     def rows(self):
         ret = []
-        for name, child in self.iteritems():
+        for name, child in self.mapped_items():
             ret.append((child.oid(), self._get_row_data(name, child)))
         return ret
     

@@ -195,7 +195,7 @@ class ReloadOrganAction(flow.Action):
     
     def run(self, button):
         import sys
-        import smks_studio.organ
+        import smks_studio.flow.organ
         module_name = smks_studio.flow.organ.__name__
         unloaded = []
         for k in sorted(sys.modules.keys()):

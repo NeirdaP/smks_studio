@@ -41,11 +41,12 @@ class MayaSceneMayaProcs(flow.Object):
         print('Minus Applying Maya Settings.')
         import maya.cmds #@UnresolvedImport outside maya
         
-        from smks_studio.organ import utils
+        from smks_studio.flow.organ.organ_procs import utils
         
         frame_rate = settings.get('frame_rate') or 25
         print('   FrameRate: %r'%frame_rate)
-        def set_frame_rate(frame_rate):
+
+        def set_frame_rate(rate):
             to_unit = {
                 15:    'game',
                 24:    'film',
@@ -55,9 +56,10 @@ class MayaSceneMayaProcs(flow.Object):
                 50:    'palf',
                 60:    'ntscf',
             }
-            units = to_unit.get(frame_rate, '%sfps'%frame_rate)
+            units = to_unit.get(frame_rate, '%sfps' % rate)
             maya.cmds.currentUnit(time=units)
             maya.cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
+
         set_frame_rate(frame_rate)
         
         w = settings.get('width', 10)

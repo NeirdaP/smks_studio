@@ -6,16 +6,6 @@
 
 import os
 
-from .utils import get_main_window
-
-
-# import sys
-# for p in sys.path:
-#    print '---------->', p
-# print '-----?<'
-# import kabaret
-# print '-----?>'
-
 def with_gui():
     return '_SMKS_FOR_RENDER_ENV_' not in os.environ
 

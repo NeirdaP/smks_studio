@@ -749,8 +749,12 @@ class _Reversion_MIXIN(object):
 
         entries = rvs.get_entries(public_only=True, progress=None)
         versions = []
-        filter = lambda versions: [ v for v in versions if not rvs.is_dynamic_versions(v) ]
-        [ versions.extend(filter(e.vers)) for e in entries ]
+
+        def static_versions(_versions):
+            return [v for v in _versions if not rvs.is_dynamic_versions(v)]
+
+        for e in entries:
+            versions.extend(static_versions(e.vers))
         return versions
     
     def filter_user_version_names(self, version_names):
@@ -793,17 +797,22 @@ class _Reversion_MIXIN(object):
             return []
         
         versions = []
-        filter = lambda versions: [ v for v in versions if not rvs.is_dynamic_versions(v) ]
-        [ versions.extend(filter(e.vers)) for e in entries ]
 
-        def v_to_int(v):
+        def static_versions(_versions):
+            return [v for v in _versions if not rvs.is_dynamic_versions(v)]
+
+        for e in entries:
+            versions.extend(static_versions(e.vers))
+
+        def v_to_int(_v):
             try:
-                return int(v[1:])
+                return int(_v[1:])
             except:
                 return None
-        sortable = [ (v_to_int(v), v) for v in versions ]
+
+        sortable = [(v_to_int(v), v) for v in versions]
         sortable.sort(reverse=True)
-        return [ v for i, v in sortable if i is not None]
+        return [v for i, v in sortable if i is not None]
         
     @classmethod
     def get_next_version(cls, incremetal_versions, default_prefix='V', forced_prefix=None):
@@ -814,7 +823,7 @@ class _Reversion_MIXIN(object):
         if not incremetal_versions:
             return default_prefix+'1'
         prefix = forced_prefix or incremetal_versions[0][0]
-        
+        last = 0
         for v in incremetal_versions:
             try:
                 last = int(v[1:])

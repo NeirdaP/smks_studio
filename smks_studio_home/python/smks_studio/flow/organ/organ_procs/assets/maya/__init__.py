@@ -34,8 +34,9 @@ FETCHED MAYA SETTINGS
     import maya.cmds #@UnresolvedImport outside maya
 
     frame_rate = settings.get('frame_rate') or 25
-    print '   FrameRate: %r'%frame_rate
-    def set_frame_rate(frame_rate):
+    print '   FrameRate: %r' % frame_rate
+
+    def set_frame_rate(rate):
         to_unit = {
             15:    'game',
             24:    'film',
@@ -45,9 +46,10 @@ FETCHED MAYA SETTINGS
             50:    'palf',
             60:    'ntscf',
         }
-        units = to_unit.get(frame_rate, '%sfps'%frame_rate)
+        units = to_unit.get(rate, '%sfps' % rate)
         maya.cmds.currentUnit(time=units)
         maya.cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
+
     set_frame_rate(frame_rate)
     
     w = settings.get('width', 10)
@@ -369,7 +371,7 @@ def create_cfx_export_set(messager):
         assert_selection_set_exists(set_name, messager)
     except:
         messager('Creating set %r' % (set_name,))
-        set = maya.cmds.sets(name=set_name)    
+        maya.cmds.sets(name=set_name)
     else:
         messager('Set %r already exists...' % (set_name,))
     
@@ -394,7 +396,7 @@ def create_cfx_export_sets(cfx_asset_namespaces, messager):
             asset_name, index = namespace.rsplit('_', 1)
             messager('Creating set %r for %s %s' % (set_name, asset_name, index))
             maya.cmds.select("*|%s|%s"%(asset_name, index))
-            set = maya.cmds.sets(name=set_name)    
+            maya.cmds.sets(name=set_name)
         else:
             messager('Set %r already exists, skipping...' % (set_name,))
             
@@ -562,7 +564,7 @@ def import_alembic_cache(cache_path, cache_namespace, messager):
         root = cache_namespace+':_ASSETS_' # FIXME: this should be a parameter with default value
         
     with context_generator(cache_namespace):
-        r = maya.cmds.AbcImport(
+        maya.cmds.AbcImport(
             cache_path,
             fitTimeRange=True,
             setToStartFrame=True,

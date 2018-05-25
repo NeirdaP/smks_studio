@@ -1,7 +1,7 @@
 '''
 
-import smks_studio.organ.nuke.read_manager
-reload(smks_studio.organ.nuke.read_manager)
+import smks_studio.flow.organ.organ_procs.nuke.read_manager
+reload(smks_studio.flow.organ.organ_procs.nuke.read_manager)
 
 
 ''' 
@@ -198,7 +198,6 @@ class ReadManagerPanel(QtGui.QWidget):
             item.select_node()
     
     def _on_item_context_menu(self, pos):
-        column = self.tree.columnAt(pos.x())
         items = self.tree.selectedItems()
         m = QtGui.QMenu(self)
         if len(items)>1:
@@ -301,7 +300,7 @@ class ReadManagerPanel(QtGui.QWidget):
         
         m = QtGui.QMenu(self)
         for v in versions:
-            m.addAction(v, lambda v=v, il=items: self._set_items_version(il, v))
+            m.addAction(v, lambda _v=v, il=items: self._set_items_version(il, _v))
         
         m.popup(QtGui.QCursor.pos())
     

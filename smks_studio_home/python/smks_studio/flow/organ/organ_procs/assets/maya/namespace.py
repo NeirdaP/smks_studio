@@ -120,7 +120,7 @@ def prune(namespace):
             return
 
 def prune_all():
-    system_ns = set([':shared', ':UI'])
+    system_ns = [':shared', ':UI']
     with context(':'):
         all_namespaces = maya.cmds.namespaceInfo(
             recurse=True, listOnlyNamespaces=True, absoluteName=True

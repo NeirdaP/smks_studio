@@ -111,7 +111,7 @@ class GotoCaseAction(flow.Action):
             seq = film.sequences.add(self._case_category())
         
         try:
-            shot = seq.shots.get_mapped(asset_name)
+            seq.shots.get_mapped(asset_name)
         except (flow.MissingChildError, ValueError):
             shot = seq.shots.add(asset_name)
             self._log('Event', '%s Case Created' % (self.CASE_TYPE_NAME,))

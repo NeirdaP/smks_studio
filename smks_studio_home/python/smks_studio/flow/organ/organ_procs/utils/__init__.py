@@ -180,7 +180,12 @@ def copy_file_and_publish(src, dst, publish_message, also_validate, messager):
         messager('ERROR: '+msg)
         return False
     return True
-        
+
+
+def filter_func(client, _versions):
+    return [v for v in _versions if not client.is_dynamic_versions(v)]
+
+
 def get_user_versions(path, messager):
     '''
     Returns a list of existing versions on the given named.
@@ -193,9 +198,11 @@ def get_user_versions(path, messager):
     
     entries = client.get_entries(public_only=True, progress=None)
     versions = []
-    filter = lambda versions: [ v for v in versions if not client.is_dynamic_versions(v) ]
-    [ versions.extend(filter(e.vers)) for e in entries ]
+
+    for e in entries:
+        versions.extend(filter_func(client, e.vers))
     return versions
+
 
 def ensure_folder_version_exists(path, version, messager):
     '''

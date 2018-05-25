@@ -13,7 +13,6 @@ from ...utils.python import get_call_script
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
-from ...organ_procs import assets as assets_module
 from ...organ_procs.assets import maya as maya_assets_module
 from ...organ_procs.maya import playblast_gui as maya_playblast_gui
 from ...organ_procs import utils
@@ -22,6 +21,7 @@ from .blast import PlayBlastGroup
 
 
 def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
     worker.set_log_filename(log_filename)
     
     nb_steps = len(asset_infos)+1+2
@@ -211,31 +211,6 @@ def apply_casting(message, status, asset_infos):
             set_failed('\n'+'\n'.join(errors))
         else:
             set_success()
-
-def _do_show_casting_views(banks_oid, casting_oid):
-    from kabaret.app.ui.gui.widgets.main_window import MainWindow, QtCore
-    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowObjectView
-
-    # TODO: manage client
-    main_window = MainWindow(None, None, with_styling=False)
-
-    main_window.register_view_type(FlowObjectView)
-
-    left = main_window.add_view(
-        FlowObjectView.view_type_name(),
-        area=QtCore.Qt.LeftDockWidgetArea,
-    )
-    left.form_widget.goto(banks_oid)
-
-    right = main_window.add_view(
-        FlowObjectView.view_type_name(),
-        area=QtCore.Qt.RightDockWidgetArea,
-    )
-    right.form_widget.goto(casting_oid)
-
-    main_window.setWindowTitle('Edit Casting')
-    main_window.show()
-
 
 class EditCastingAction(MayaToolActionScript):
     

@@ -26,12 +26,10 @@ def generic_init():
     
     print 'Adding gizmos path'
     nuke.pluginAddPath(os.path.normpath(__file__+'/../../../gizmos'))
-    
-    if 0:
-        import smks_studio.organ.nuke.settings
-        smks_studio.organ.nuke.settings.install() 
-    else:
-        print '!!!! SETTINGS DISABLED FOR NOW !!!'
+
+    # import smks_studio.flow.organ.organ_procs.nuke.settings
+    # smks_studio.flow.organ.organ_procs.nuke.settings.install()
+    print '!!!! SETTINGS DISABLED FOR NOW !!!'
         
     print 'Hooking script save for ReVersion'
     nuke._original_scriptSave = nuke.scriptSave

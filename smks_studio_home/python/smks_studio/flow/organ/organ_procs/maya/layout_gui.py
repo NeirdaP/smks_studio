@@ -11,8 +11,8 @@ try:
     from PySide import QtGui
     from PySide import QtCore
 except ImportError:
-    from PyQt4 import QtGui
-    from PyQt4 import QtCore
+    from qtpy import QtGui
+    from qtpy import QtCore
     
 
 _THE_PANEL = None
@@ -35,6 +35,8 @@ class ShotHandle(object):
         
         self.width = 10
         self.height = 10
+
+        self.flipper = 0
         
     def set_size(self, w, h):
         self.width = 16
@@ -108,10 +110,14 @@ class Shot(object):
         self.right_handle = ShotHandle()
         
         self.update_colors()
+        self._edited_infos = {}
+        self.casting = None
+        self.first = self.last = self.nb_frames = 0
+        self.shot_name = self.label = ''
 
     def set_infos(self, shot_infos):
         self.shot_infos = shot_infos
-        self._edited_infos = {}
+        self._edited_infos.clear()
         
         self.casting = shot_infos.get('casting')
         
@@ -309,8 +315,7 @@ class ShotLine(QtGui.QWidget):
         self.layout_panel = layout_panel
 
         self._shots = []
-        
-        #self.nb_frames = 100
+
         self.frame_width = 1
         
         self._press_pos = None
@@ -326,6 +331,8 @@ class ShotLine(QtGui.QWidget):
         self.setMouseTracking(True)
         
         self.resize(100, 100)
+
+        self._on_selection_changed_cb = lambda shots: None
         
         try:
             import maya
@@ -362,8 +369,8 @@ class ShotLine(QtGui.QWidget):
         
         self.dirty = True
 
-    def add_shot(self, shot_infos):
-        self._shots.append(Shot(shot_infos, self._save_shot))
+    def add_shot(self, shot_info):
+        self._shots.append(Shot(shot_info, self._save_shot))
         self.dirty = True
     
     def shots(self):
@@ -371,7 +378,7 @@ class ShotLine(QtGui.QWidget):
     
     def _save_shot(self, shot):
         shot_infos = shot.shot_infos
-        self.layout_panel.save_shot(shot_infos, lambda result, err, shot=shot: self._on_shot_saved(shot, result, err))
+        self.layout_panel.save_shot(shot_infos, lambda result, err, _shot=shot: self._on_shot_saved(_shot, result, err))
         self.dirty = True
         self.update()
         
@@ -401,7 +408,7 @@ class ShotLine(QtGui.QWidget):
     def _do_popup(self, shot, pos):
         menu = QtGui.QMenu(self)
         for label, callback in self._shot_actions:
-            menu.addAction(label, lambda shot=shot:callback(shot))
+            menu.addAction(label, lambda _shot=shot: callback(_shot))
 
         menu.popup(self.mapToGlobal(pos))
         
@@ -421,7 +428,7 @@ class ShotLine(QtGui.QWidget):
         self._on_selection_changed()
 
     def selected_shots(self):
-        return [ shot for shot in self._shots if shot.is_selected() ]
+        return [shot for shot in self._shots if shot.is_selected()]
         
     def set_on_selection_changed(self, f):
         self._on_selection_changed_cb = f

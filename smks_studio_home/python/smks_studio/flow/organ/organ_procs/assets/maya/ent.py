@@ -40,7 +40,8 @@ class Ent(str):
     def __new__(cls, name):
         if isinstance(name, cls):
             return name
-        ent = str.__new__(cls, name)
+        ent = str.__new__(cls)
+        ent.__init__(name)
         return ent
 
     def __getattribute__(self, name):
@@ -69,7 +70,7 @@ class Ent(str):
     def __ror__(self, parent):
         if self == '..':
             return self.__class__(parent).parent()
-        return self.__class__(''.join(parent, self._SEP, self))
+        return self.__class__(''.join((parent, self._SEP, self)))
 
     def __add__(self, suffix):
         return self.__class__('%s%s' % (self, suffix))

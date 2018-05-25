@@ -1,5 +1,3 @@
-
-
 from __future__ import with_statement
 
 import contextlib
@@ -8,49 +6,50 @@ import glob
 import os
 import time
 
-#from smks.neopipe.tools import rvs as rvs_tools
+# from smks.neopipe.tools import rvs as rvs_tools
 
-#from smks_maya.sceneio.current import current_scene
-#from smks_maya.sceneio.save import ExtraDialogOptions, show_dialog
+# from smks_maya.sceneio.current import current_scene
+# from smks_maya.sceneio.save import ExtraDialogOptions, show_dialog
 
-#_THE_PANEL = None
+# THE_PANEL = None
 
 MOV = 'MOV'
 SEQ = 'SEQ'
 _DISPLAY_TYPE_TO_MENU_NAME = {
-    'NURBSCurves':'NurbsCurvesItemPB',
-    'NURBSSurfaces':'NurbsSurfacesItemPB',
-    'PolyMeshes':'PolymeshesItemPB',
-    'SubdivSurfaces':'SubdivSurfacesItemPB',
-    'Planes':'PlanesItemPB',
-    'Lights':'LightsItemPB',
-    'Cameras':'CamerasItemPB',
-    'Joints':'JointsItemPB',
-    'IKHandles':'IkHandlesItemPB',
-    'Deformers':'DeformersItemPB',
-    'Dynamics':'DynamicsItemPB',
-    'Particle Instancers':'ParticleInstancersItemPB',
-    'Fluids':'FluidsItemPB',
-    'HairSystems':'HairSystemsItemPB',
-    'Follicles':'FolliclesItemPB',
-    'NCloths':'NClothsItemPB',
-    'NParticles':'NParticlesItemPB',
-    'NRigids':'NRigidsItemPB',
-    'DynamicConstraints':'DynamicConstraintsItemPB',
-    'Locators':'LocatorsItemPB',
-    'Dimensions':'DimensionsItemPB',
-    'Pivots':'PivotsItemPB',
-    'Handles':'HandlesItemPB',
-    'Textures':'TexturesItemPB',
-    'Strokes':'StrokesItemPB',
-    'MotionTrails':'MotionTrailsItemPB',
-    'CVs':'NurbsCVsItemPB',
-    'Hulls':'NurbsHullsItemPB',
-    'Grid':'GridItemPB',
-    'HUD':'HUDItemPB',
-    'SelectionHighlighting':'SelectionItemPB',
+    'NURBSCurves': 'NurbsCurvesItemPB',
+    'NURBSSurfaces': 'NurbsSurfacesItemPB',
+    'PolyMeshes': 'PolymeshesItemPB',
+    'SubdivSurfaces': 'SubdivSurfacesItemPB',
+    'Planes': 'PlanesItemPB',
+    'Lights': 'LightsItemPB',
+    'Cameras': 'CamerasItemPB',
+    'Joints': 'JointsItemPB',
+    'IKHandles': 'IkHandlesItemPB',
+    'Deformers': 'DeformersItemPB',
+    'Dynamics': 'DynamicsItemPB',
+    'Particle Instancers': 'ParticleInstancersItemPB',
+    'Fluids': 'FluidsItemPB',
+    'HairSystems': 'HairSystemsItemPB',
+    'Follicles': 'FolliclesItemPB',
+    'NCloths': 'NClothsItemPB',
+    'NParticles': 'NParticlesItemPB',
+    'NRigids': 'NRigidsItemPB',
+    'DynamicConstraints': 'DynamicConstraintsItemPB',
+    'Locators': 'LocatorsItemPB',
+    'Dimensions': 'DimensionsItemPB',
+    'Pivots': 'PivotsItemPB',
+    'Handles': 'HandlesItemPB',
+    'Textures': 'TexturesItemPB',
+    'Strokes': 'StrokesItemPB',
+    'MotionTrails': 'MotionTrailsItemPB',
+    'CVs': 'NurbsCVsItemPB',
+    'Hulls': 'NurbsHullsItemPB',
+    'Grid': 'GridItemPB',
+    'HUD': 'HUDItemPB',
+    'SelectionHighlighting': 'SelectionItemPB',
 }
 ALL_DISPLAY_TYPES = _DISPLAY_TYPE_TO_MENU_NAME.keys()
+
 
 class _DisplayOption(object):
 
@@ -79,7 +78,9 @@ class _DisplayOption(object):
         print self.name(), self.active
 
     def set_active(self, b):
-        '''Tells whether the option is active or not (should be applied when blasting)'''
+        """
+        Tells whether the option is active or not (should be applied when blasting)
+        """
         self.active = b and True or False
         self.update_controls()
 
@@ -125,6 +126,7 @@ class _DisplayOption(object):
             return
             
         return self._restore(maya)
+
 
 class AmbiantOcclusionDisplayOption(_DisplayOption):
 
@@ -209,9 +211,10 @@ class AntiAliasingDisplayOption(_DisplayOption):
         self.update_controls()
 
     def _store_to_restore(self, maya):
-        self._to_restore = {}
-        self._to_restore['multiSampleEnable'] = maya.cmds.getAttr("hardwareRenderingGlobals.multiSampleEnable")
-        self._to_restore['lineAAEnable'] = maya.cmds.getAttr("hardwareRenderingGlobals.lineAAEnable")
+        self._to_restore = {
+            'multiSampleEnable': maya.cmds.getAttr("hardwareRenderingGlobals.multiSampleEnable"),
+            'lineAAEnable': maya.cmds.getAttr("hardwareRenderingGlobals.lineAAEnable")
+        }
 
     def _apply(self, maya):
         v = self.active and 1 or 0
@@ -293,7 +296,7 @@ class BlastInfos(object):
             blasts.append(blast)
         
         if blasts and blasts[-1].has_seq:
-            blasts[-1].can_publish = (not blast.published_version) and True or False
+            blasts[-1].can_publish = (not blasts[-1].published_version) and True or False
         
         return blasts
     
@@ -506,25 +509,6 @@ class PlayBlastManager(object):
         except ImportError:
             raise Error("You cannot blast outside of Maya.")
         return maya
-    
-    #def show_panel(self):
-    #    global _THE_PANEL
-    #
-    #    from . import ui
-    #
-    #    if _THE_PANEL is not None:
-    #        _THE_PANEL.show()
-    #        _THE_PANEL.refresh()
-    #        return
-    #
-    #    tll = ui.QtGui.QApplication.instance().topLevelWidgets()
-    #    mwl = [ tl for tl in tll if tl.__class__.__name__ == 'QMainWindow' ]
-    #    if not mwl:
-    #        raise Exception('Could not find the Main Window. Supa Blast init aborted.')
-    #    mw = mwl[0]
-    #
-    #    _THE_PANEL = ui.PlayBlastPanel(mw)
-    #    _THE_PANEL.show()
 
     def get_selected_frame_range(self):
         maya = self._get_maya()
@@ -540,7 +524,7 @@ class PlayBlastManager(object):
         
         str_range = maya.cmds.timeControl(playback_widget, range=True, query=True)
         try:
-            start, end = [ int(i) for i in str_range.strip('"').split(':') ]
+            start, end = [int(i) for i in str_range.strip('"').split(':')]
         except Exception, err:
             raise Error(str(err))
         
@@ -687,9 +671,10 @@ class PlayBlastManager(object):
         hud_button_name = 'organ_hud_ll_button'
         shot_id = os.path.basename(self.local_path)
         dt = time.strftime(time.strftime('%Y-%m-%d'))
-        def hud_update_ll(hbt=hud_button_name, shot_id=shot_id, dt=dt, *args):
+
+        def hud_update_ll(hbt=hud_button_name, _shot_id=shot_id, _dt=dt, *args):
             curr = maya.cmds.currentTime(query=True)
-            label = '%s - %s' % (shot_id, dt)
+            label = '%s - %s' % (_shot_id, _dt)
             maya.cmds.hudButton(hbt, e=True, l=label)
 
         maya.cmds.headsUpDisplay(
@@ -729,14 +714,12 @@ class PlayBlastManager(object):
         user = getpass.getuser().upper()
         focus = maya.cmds.getPanel(withFocus=True)
         camera = maya.cmds.modelPanel(focus, q=True, camera=True)
-        def hud_update_lr(
-                hbt=hud_button_name, range_lb=range_lb,
-                user=user, cam=camera,
-                *args
-            ):
+
+        def hud_update_lr(hbt=hud_button_name, _range_lb=range_lb,
+                          _user=user, cam=camera, *args):
             focal = maya.cmds.getAttr(camera + ".focalLength")
             curr = maya.cmds.currentTime(query=True)
-            label = '%s - %04i %s (foc: %.02f)' % (user, curr, range_lb, focal)
+            label = '%s - %04i %s (foc: %.02f)' % (_user, curr, _range_lb, focal)
             maya.cmds.hudButton(hbt, e=True, l=label)
 
         maya.cmds.headsUpDisplay(
@@ -810,7 +793,6 @@ class PlayBlastManager(object):
             maya.cmds.modelEditor(model_panel, e=True, **{flag:value})
 
     def _apply_playblast_display_options(self, display_options):
-        maya = self._get_maya()
 
         print '----->>>>>>>>>>>>>', display_options
         display_options_instances = []
@@ -898,41 +880,7 @@ class PlayBlastManager(object):
                 path = dir+'/'+blast.seq_pattern().split('.')[0]
             
             path = path.replace('\\', '/')
-            
-#            playblastViewerOn = 0
-#            playblastShowOrnaments = 1;
-#            playblastDisplaySizeSource = 1
-#            useStartEnd = 1
-#            playblastClearCache = 1
-#            playblastOffscreen = 1
-#            playblastPadding = 4
-#            playblastUseSequenceTime = 0
-#            playblastQuality = 100
-#    
-#            args = (
-#                1,
-#                path,
-#                playblastViewerOn,
-#                format,
-#                playblastShowOrnaments,
-#                blast.scale,
-#                compression,
-#                playblastDisplaySizeSource,
-#                blast.width,
-#                blast.height,
-#                useStartEnd,
-#                blast.start,
-#                blast.end,
-#                playblastClearCache,
-#                playblastOffscreen,
-#                playblastPadding,
-#                playblastUseSequenceTime,
-#                playblastQuality,
-#            )
-#            args = ', '.join([ '"%s"'%i for i in args ]) 
-#            cmd = 'doPlayblastArgList 5 { } { } {%s}' %args
-#            print cmd
-#            maya.mel.eval(cmd)
+
             maya.cmds.playblast(
                 startTime=blast.start,
                 endTime=blast.end,
@@ -989,12 +937,13 @@ class PlayBlastManager(object):
     def publish_blast(self, blast, publish_message, validate):
         maya.cmds.file(save=True)
 
-        action_prms = {}
-        action_prms['publish_message'] = publish_message
-        action_prms['validate'] = validate
-        action_prms['blast_path'] = blast.seq_path()
-        action_prms['blast_pattern'] = blast.seq_pattern()
-        
+        action_prms = {
+            'publish_message': publish_message,
+            'validate': validate,
+            'blast_path': blast.seq_path(),
+            'blast_pattern': blast.seq_pattern()
+        }
+
         blast.published_version = '(publish in progress)'
         blast.write_infos(allow_overwrite=True)
         

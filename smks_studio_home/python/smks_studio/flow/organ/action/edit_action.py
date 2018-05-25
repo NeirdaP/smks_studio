@@ -214,7 +214,7 @@ class TextEditorsAction(ExtensionBasedEditAction):
     def get_buttons(self):
         if self._PREFERENCE_DEFAULT is not None:
             return []
-        return super(TextEditorsAction, self).prepare()
+        return super(TextEditorsAction, self).get_buttons()
 
     def run(self, button):
         if self.set_default.get():

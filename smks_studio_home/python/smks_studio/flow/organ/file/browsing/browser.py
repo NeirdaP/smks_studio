@@ -281,11 +281,12 @@ class PDPlayerVersions(PDPlayer):
         for sname, first in sequences.iteritems():
             img_path = os.path.join(path, '%s.%04d.png' % (sname, first))
             print(img_path)
-            this_args = []
-            this_args.append(img_path)
-            this_args.append('--force_sequence')
-            this_args.append('--begin=%s' % (first,))
-            this_args.append('--alpha=ignore')
+            this_args = [
+                img_path,
+                '--force_sequence',
+                '--begin=%s' % (first,),
+                '--alpha=ignore'
+            ]
             if occ_mult and 'occlusion' in sname.lower():
                 this_args.append('--blend=multiply')
                 args = args+this_args
@@ -293,16 +294,16 @@ class PDPlayerVersions(PDPlayer):
                 args = this_args+args
         fps = self.root().project().settings.image.frame_rate.get()
         shot = self._get_shot()
+        wa_end = 0
         if shot:
             wa_end = shot.montage.nb_frames.get()
-        
-        #cmd = ' --fps=%s --counter=frame --frame_base=1 %s --timeline=%s --wa_end=%s --toggle_layer_stack' % (fps, layers)
+
         args += [
             '--fps=%s' % (fps,),
             '--counter=frame',
             '--frame_base=1',
             '--timeline_fit_all_layers',
-            '--timeline_fit_all_layers', # needed twice !!
+            '--timeline_fit_all_layers',  # needed twice !!
             '--wa_begin=0',
             '--wa_end=%i' % (wa_end,),
         ]
@@ -397,18 +398,18 @@ class MrViewerReels(MrViewer):
         d = self._get_reel_folder()
         reels = [ i.split('.',1)[0] for i in glob.glob1(d, '*.reel') ]
         reels.insert(0, self.PLAY_SEQ)
-        reels.append(self.UPDATED_BABS)
+        # eels.append(self.UPDATED_BABS)
         reels.append(self.VERSIONS_STACK)
         return reels
     
     def _get_to_open(self, button):
+        to_open = []
         if button not in self.MODES:
             to_open = [os.path.join(self._get_reel_folder(), button+'.reel')]
         else:
             if button == self.PLAY_SEQ:
-                to_open = [self._item.get_first_frame_full_path()]
+                # to_open = [self._item.get_first_frame_full_path()]
                 raise ValueError('Unknown button %r' % (button,))
-
         return to_open
             
 class MrViewerBABs(MrViewer):
@@ -552,24 +553,21 @@ class MrViewerBABs(MrViewer):
         this_shot = self._get_bab_center_shot()
         prev_shots, next_shots = self._get_bab_shots(this_shot)
         
-        def get_shot_reel_content(shot):
-            if shot is None:
+        def get_shot_reel_content(s):
+            if s is None:
                 return []
-            first = shot.montage.first.get()
-            last = shot.montage.last.get()
-            lines = []
-            lines.append(
-                '"%s" %i %i %i %i' % (
-                    self._get_shot_valid_blast_path(shot), 
-                    first, last, first, last
+            montage_first = s.montage.first.get()
+            montage_last = s.montage.last.get()
+            content = [
+                '"%s" %i %i %i %i' %
+                (self._get_shot_valid_blast_path(s), montage_first, montage_last, montage_first, montage_last)
+            ]
+            shot_sound = self._get_shot_sound(s)
+            if shot_sound:
+                content.append(
+                    'audio: ' + shot_sound
                 )
-            )
-            sound = self._get_shot_sound(shot)
-            if sound:
-                lines.append(
-                    'audio: '+sound
-                )
-            return lines
+            return content
         
         bab3_content = [
             '#',

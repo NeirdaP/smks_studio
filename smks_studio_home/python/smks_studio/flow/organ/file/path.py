@@ -25,7 +25,7 @@ class PathMixin(object):
         Subclasses may override this to return the extension to use for this path.
         The default is to retun None which discards the extension.
         '''
-        return None
+        return ''
     
     def path_basename(self):
         '''

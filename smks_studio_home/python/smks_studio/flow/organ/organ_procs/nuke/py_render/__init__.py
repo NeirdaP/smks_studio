@@ -19,7 +19,6 @@ from ..env import NukeEnv
 
 def _run(nuke, args, env):
     print '----->>>>>', ' '.join([nuke]+list(args))
-    
     subprocess.call([nuke]+args, env=env)
 
 
@@ -47,7 +46,8 @@ def check_cache_path(cache_path):
         print 'We will be using nuke default...'
         
         
-def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config_name, first_frame, last_frame=None, cont=True, nukex=True, verbose=True, disk_cache_path=None, smks_studio_import_path=None):
+def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config_name, first_frame, last_frame=None,
+           cont=True, nukex=True, verbose=True, disk_cache_path=None, smks_studio_import_path=None):
     '''
     Launch a subprocess to render the given frame of the given write node in the given nuke script.
     '''
@@ -68,7 +68,7 @@ def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config
     # use smks_studio_import_path to access the official nuke env and reversion3:
     import sys
     sys.path.insert(0, smks_studio_import_path)
-    import smks_studio.organ.nuke.env
+    from smks_studio.flow.organ.organ_procs.nuke.env import NukeEnv
     import reversion3.client
     
     if 1:
@@ -102,7 +102,7 @@ def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config
         
     if cont: args.append('--cont')
     if verbose: args.append('-V 2')
-    args.extend(('-X', write_node))
+    args.extend(('-X', supa_write_node))
     if range: args.extend(('-F', range))
     args.extend(('-x', script_path))
         
@@ -130,6 +130,7 @@ def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config
     print
 
     _run(nuke_exe, args, env)
+
 
 def prepare_write_node(write_node):
     print 'Organ preparing Write Node', write_node.name()
@@ -164,6 +165,7 @@ def get_main_script():
         ret = ret[:-1]
     return ret
 
+
 if __name__ == '__main__':
     # this is called when smedge wants to starts each packet job
     argv = list(sys.argv)
@@ -174,7 +176,5 @@ if __name__ == '__main__':
     if len(argv) != 12:
         print 'Smedge Nuke Render Error: wrong numbers of argument.'
 
-    nuke_exe, script_path, write_node, out_sequence, out_file_config_name, first_frame, last_frame, cont, nukex, verbose, disk_cache_path, nuke_path = argv    
-    render(nuke_exe, script_path, write_node, out_sequence, out_file_config_name, first_frame, last_frame, cont, nukex, verbose, disk_cache_path, nuke_path)
-    
-    
+    # NOTE: check if *argv run well
+    render(*argv)

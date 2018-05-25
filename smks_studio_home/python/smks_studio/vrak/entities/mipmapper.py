@@ -174,9 +174,3 @@ class MipMapper(Util):
                         bitmap_buffer.set('color_space', 1)
                         bitmap_buffer.set('gamma', float(self.force_gamma))
         self._ctx = None
-
-#        textureAlpha = vray.utils.findByType('TexBitmap')
-#        for texture_alpha in textureAlpha:
-#            texture_alpha.set('alpha_from_intensity', 1)
-
-        

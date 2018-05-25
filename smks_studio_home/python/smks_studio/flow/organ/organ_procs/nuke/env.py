@@ -124,8 +124,8 @@ class NukeEnv(object):
         self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
         
         # This will let nuke exec the init.py / menu.py in smks_stufio.organ.nuke
-        import smks_studio.organ.nuke
-        NUKE_PATH = [os.path.dirname(smks_studio.organ.nuke.__file__)]
+        import smks_studio.flow.organ.organ_procs.nuke
+        NUKE_PATH = [os.path.dirname(smks_studio.flow.organ.organ_procs.nuke.__file__)]
         
         # Tools by TDs:
         NUKE_PATH += ['T:/TOOLZ/SCRIPT/_NUKE']

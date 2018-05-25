@@ -152,7 +152,7 @@ def _check_input(node, log):
     read = node.input(0)
     if not read.Class() == 'Read':
         log.Error("The node %r is not a Read node"%(read.name(),))
-    _check_read(read)
+    _check_read(read, log)
     
 def check_input(node):
     log = Log('Check')
@@ -178,7 +178,7 @@ def check_read(read, do_show_log=True):
     
     try:
         _check_read(read, log)
-    except Error, err:
+    except Error:
         pass
     
     if do_show_log:

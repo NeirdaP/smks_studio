@@ -299,19 +299,16 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         with open(script, 'r') as fh:
             lines = fh.readlines()
         names = []
-        def on_name(name, store):
-            if not store:
-                return False
-            names.append(name)
-            return False
         store = False
         for line in lines:
-            l = line.strip()
-            if l.startswith('Write {'):
+            stripped = line.strip()
+            if stripped.startswith('Write {'):
                 store = True
                 continue
-            if l.startswith('name '):
-                store = on_name(l.split(' ', 1)[-1].strip(), store)
+            if stripped.startswith('name '):
+                if store:
+                    names.append(stripped.split(' ', 1)[-1].strip())
+                store = False
         self._choices = names
         self.touch()
 
