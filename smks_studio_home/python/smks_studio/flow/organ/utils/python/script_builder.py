@@ -276,8 +276,6 @@ class Builder(object):
             '\n'.join(body),
             '\n'.join(footer),
         ))
-        
-        
 
 
 def test():

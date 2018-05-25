@@ -7,8 +7,9 @@
 
 '''
 
-import smks_studio.organ.nuke.config.batch as batch_config
-batch_config.generic_init()
+print("Not implemented !")
+# import smks_studio.organ.nuke.config.batch as batch_config
+# batch_config.generic_init()
 
 #import os, sys
 #
