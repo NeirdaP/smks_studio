@@ -170,6 +170,9 @@ class ExtensionBasedEditAction(EditAction):
             self.message.set('Choose an editor for %s' % (os.path.basename(path),))
             return [editor.LABEL for editor in self._get_editor_types(path)]
 
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button in self._cancel_buttons:
             return
