@@ -51,7 +51,7 @@ class MayaEnv2015(object):
     def install_path(self):
         if self._install_path is None:
             self._install_path = self.find_install_path()
-        return self._install_path
+        return self._install_path         
 
     def get_maya_exe(self):
         return os.path.join(self.install_path(), 'bin', 'maya.exe')
@@ -150,12 +150,12 @@ class MayaEnv2015(object):
         PYTHONPATH = self._env.get('PYTHONPATH', '').split(';')
 
         # TODO:
-        print("WARNING: maya env work in progress")
+        # print("WARNING: maya env work in progress")
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
-        # import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
-        # userSetup_path = os.path.dirname(maya_startup.__file__)
-        # PYTHONPATH += [userSetup_path]
+        import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
+        userSetup_path = os.path.dirname(maya_startup.__file__)
+        PYTHONPATH += [userSetup_path]
 
         if 0: #<-- this one works until signla/slot communication :/
             # This will make the Maya PyQt4 compiled by PEL available in maya's python:

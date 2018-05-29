@@ -59,7 +59,23 @@ def install_kabaret_client():
     if not with_gui():
         print 'SKIPPING KABARET GUI INSTALLATION (are we a render farm here?)'
         return
-    
+
+    from kabaret.app.ui.gui.embedded import MayaEmbeddedSession
+
+    class SmksMayaSession(MayaEmbeddedSession):
+        pass
+
+
+    print('Installing Kabaret Embedded Session')
+    # host = os.environ['KABARET_HOST']
+    # port = os.environ['KABARET_PORT']
+    # cluster_name = os.environ['KABARET_CLUSTER_NAME']
+
+    session = SmksMayaSession(session_name="SmksMaya")
+    session.cmds.Cluster.connect_from_env()
+    session.start()
+    return     
+
     global _MWW
 
     # TODO: remplace client
