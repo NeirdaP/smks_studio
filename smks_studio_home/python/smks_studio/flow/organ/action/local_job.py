@@ -123,9 +123,9 @@ class LocalJob(flow.Action):
 
     timestamp = flow.Param(0).editor('datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
-    status = flow.Computed('Waiting')
-    progress = flow.Computed(0).editor('percent')
-    message = flow.Computed('').editor('textarea', wrap=False)
+    status = flow.Param('Waiting').ui(editable=False)
+    progress = flow.Param(0).editor('percent').ui(editable=False)
+    message = flow.Param('').editor('textarea', wrap=False).ui(editable=False)
 
     log_filename = flow.Computed()
 
@@ -207,15 +207,13 @@ class MayaLocalJob(LocalJob):
         env = MayaEnv2015(os.environ.copy())
     
         #mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
-        command_args = [env.get_mayapy(), '-m', 'smks_studio.mayapy_client', self.oid()]
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
         env_dict = env.get_env()
 
         creationflags = 0  # <- NOT USED, replaced by 'start cmd...' and shell=True
         shell = False
         if self.show_console.get():
             command_args = ['start', 'cmd', '/C'] + command_args # use /K instead of /C to keep shell open ?
-            #command_args = ['start', 'explorer']
-            #creationflags = 16 # win32con.CREATE_NO_WINDOW == 16, force new shell window
             shell = True
             
         print('### MayaLocalJob Command Line ###\n', subprocess.list2cmdline(command_args))

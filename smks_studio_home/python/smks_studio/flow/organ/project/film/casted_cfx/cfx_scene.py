@@ -9,9 +9,6 @@ from ....action.edit_action import ExploreEditAction
 from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 from ....file.browsing.browser import PDPlayer, VLC, MrViewerBABs
-from ....organ_procs import assets as assets_module
-from ....organ_procs.assets.maya import create_cfx_export_set as maya_create_cfx_export_set
-from ....organ_procs.maya import playblast_gui as maya_playblast_gui
 from ....utils.python import get_call_script
 
 
@@ -20,7 +17,9 @@ from ....utils.python import get_call_script
 
 
 def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene, first, last):
-    
+
+    from ....organ_procs import assets as assets_module
+
     nb_steps = 3
     
     worker.set_log_filename(log_filename)
@@ -139,6 +138,8 @@ class CFXScene(CastedTaskMayaScene):
 
 def _do_create_cfx_export_set():
     import sys
+    from ....organ_procs.assets.maya import create_cfx_export_set as maya_create_cfx_export_set
+
     maya_create_cfx_export_set(lambda x: sys.stderr.write('%s\n' % (x,)))
 
 class CreateCFXExportSetAction(MayaToolActionScript):
@@ -159,6 +160,8 @@ class CFXSceneSupaSaveClientAction(SupaSaveClientAction):
 
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action, play_bab_action,
                            explore_action, publish_blast_action, local_path, scene_path):
+    from ....organ_procs.maya import playblast_gui as maya_playblast_gui
+
     maya_playblast_gui.show_panel(montage_range_value, play_seq_action, play_movie_action,
                                   play_bab_action, explore_action, publish_blast_action,
                                   local_path, scene_path)

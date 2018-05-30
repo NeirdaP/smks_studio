@@ -137,7 +137,8 @@ class BakableAssetConfig(AssetConfig):
     def compute_child_value(self, child_value):
         if child_value == self.bksn_set_name:
             self._update_bksn_set_name()
-        return super(BakableAssetConfig, self).compute_child_value(child_value)
+        else:
+            return super(BakableAssetConfig, self).compute_child_value(child_value)
     
     def _update_bksn_set_name(self):
         self.bksn_set_name.set(

@@ -27,7 +27,7 @@ import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
 
 def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_name, shad_anim_scene):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
+
     NB_STEPS = 3
     
     worker.set_log_filename(log_filename)
@@ -91,6 +91,9 @@ class SubmitInitializeAction(RunJobAction):
     
     def __init__(self, *args, **kwargs):
         super(SubmitInitializeAction, self).__init__(*args, **kwargs)
+
+    def _configure_job(self, job, button):
+        pass
 
     def get_buttons(self):
         return ['Confirm']

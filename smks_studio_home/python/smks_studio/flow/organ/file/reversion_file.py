@@ -79,7 +79,7 @@ class _AbstractPublishAction(flow.Action):
         else:
             self.message.set('Publish done, refreshing history...')
             # file.history.refresh_history.run(None)
-            # file_object.history.touch_items()
+            # file_object.history.touch()
             self.message.set('Done.')
         
         if also_validate:
@@ -175,7 +175,7 @@ class AddVersionAction(flow.Action):
         if not errors:
             self.message.set('Versions %r added.' % (versions,))
 
-        self._file.history.touch_items()
+        self._file.history.touch()
 
 
 class RemoveVersionAction(flow.Action):
@@ -208,7 +208,7 @@ class RemoveVersionAction(flow.Action):
         else:
             self.message.set('Version %r removed.' % (version,))
 
-        self._file.history.touch_items()
+        self._file.history.touch()
         
 class TextEditEntryAction(TextEditorsAction):
 
@@ -248,7 +248,10 @@ class EntryBrowser(Browser):
         )
 
 class ReVersionHistoryEntry(flow.Object):
-    
+
+
+    #TODO: use a memory value store here !
+
     _history = flow.Parent()
     
     _revision = flow.Param('').ui(editable=False)
@@ -530,7 +533,7 @@ class StealWorkAction(flow.Action):
         else:
             self.message.set('The file is now yours!')
         
-        self._file.history.touch_items() 
+        self._file.history.touch()
 
 
 class TrashWorkAction(flow.Action):
@@ -574,7 +577,7 @@ class TrashWorkAction(flow.Action):
         else:
             self.message.set('The revision has been trashed!')
         
-        self._file.history.touch_items() 
+        self._file.history.touch()
         
 class _Reversion_MIXIN(object):
     '''
@@ -629,7 +632,7 @@ class _Reversion_MIXIN(object):
         if rvs.is_reversioned:
             return
         rvs.add_to_reversion()
-        self.history.touch_items()
+        self.history.touch()
             
     def get_valid_filename(self):
         d, b = os.path.split(self.filename.get())
@@ -690,7 +693,7 @@ class _Reversion_MIXIN(object):
         msg, ok = rvs.set_version(new_version, revision_name)
         if not ok:
             raise Exception(msg)
-        self.history.touch_items()
+        self.history.touch()
         if new_version == 'VALID':
             self.trigger_on_validate()
             
@@ -699,7 +702,7 @@ class _Reversion_MIXIN(object):
         msg, ok = rvs.set_version('VALID', revision_name)
         if not ok:
             raise Exception(msg)
-        self.history.touch_items()
+        self.history.touch()
         self.trigger_on_validate()
     
     def trigger_on_validate(self):
