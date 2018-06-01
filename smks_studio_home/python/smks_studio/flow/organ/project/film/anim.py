@@ -19,8 +19,8 @@ from .blast import PlayBlastGroup
 
 def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
-    from ...organ_procs.assets import maya as maya_assets_module
-    from ...organ_procs import utils
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.organ.organ_procs import utils
 
     worker.set_log_filename(log_filename)
     
@@ -254,7 +254,7 @@ class ApplyCastingAction(MayaToolActionScript):
 
 def _do_update_range(first, last):
     import sys
-    from ...organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
@@ -275,7 +275,7 @@ class UpdateRangeClientAction(MayaToolActionScript):
 
 def _do_save_range(first, last):
     import sys
-    from ...organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     first_value, last_value = maya_assets_module.get_range(lambda x: sys.stderr.write('%s\n' % (x,)))
 
     first.set(first_value)
@@ -301,7 +301,7 @@ class SaveRangeClientAction(MayaToolActionScript):
     
 def _do_create_additional_bksn():
     import sys
-    from ...organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     maya_assets_module.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
 
 class CreateAdditionalBksnClientAction(MayaToolActionScript):
@@ -318,7 +318,7 @@ class CreateAdditionalBksnClientAction(MayaToolActionScript):
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
                            play_bab_action, explore_action, publish_blast_action,
                            local_path, scene_path):
-    from ...organ_procs.maya import playblast_gui as maya_playblast_gui
+    from smks_studio.flow.organ.organ_procs.maya import playblast_gui as maya_playblast_gui
 
     # TODO: manage client
     maya_playblast_gui.show_panel(
@@ -439,7 +439,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
 
 def _do_create_cfx_export_sets(cfx_asset_namespaces):
     import sys
-    from ...organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     maya_assets_module.create_cfx_export_sets(cfx_asset_namespaces, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 class CreateCFXExportSetsAction(MayaToolActionScript):

@@ -138,7 +138,7 @@ class CFXScene(CastedTaskMayaScene):
 
 def _do_create_cfx_export_set():
     import sys
-    from ....organ_procs.assets.maya import create_cfx_export_set as maya_create_cfx_export_set
+    from smks_studio.flow.organ.organ_procs.assets.maya import create_cfx_export_set as maya_create_cfx_export_set
 
     maya_create_cfx_export_set(lambda x: sys.stderr.write('%s\n' % (x,)))
 
