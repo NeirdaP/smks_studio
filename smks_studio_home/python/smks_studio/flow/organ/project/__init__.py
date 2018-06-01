@@ -85,5 +85,5 @@ class OrganProject(flow.Object, FolderMixin):
             raise ValueError('Cannot get repo path for path outside WORK: %r (WORK=%r)' % (abs_work_path, work_path))
         
         in_repo_path = abs_work_path[len(work_path):]
-        #repo_root_path = self.admin.reversion.get_repo_path(linux=False)
-        return '', in_repo_path
+        repo_root_path = self.admin.reversion.get_repo_path(linux=False)
+        return repo_root_path, in_repo_path
