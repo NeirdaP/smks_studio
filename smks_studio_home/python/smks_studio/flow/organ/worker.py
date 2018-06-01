@@ -29,6 +29,28 @@ class WriteTee(object):
         self._fh.flush()
         self._orig.write(text)
 
+class ActionCall(object):
+
+    def __init__(self, client_action_proxy, name):
+        super(ActionCall, self).__init__()
+        self._client_action_proxy = client_action_proxy
+        self._name = name
+
+    def __call__(self, *args, **kwargs):
+        return self._client_action_proxy._call(self._name, args, kwargs)
+
+class ActionProxy(object):
+
+    def __init__(self, worker):
+        super(ActionProxy, self).__init__()
+        self._worker = worker
+
+    def __getattr__(self, name):
+        return ActionCall(self, name)
+
+    def _call(self, name, args, kwargs):
+        return self._worker._action_sync_call(name, args, kwargs)
+
 class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid):
@@ -46,6 +68,8 @@ class WorkerSession(KabaretSession):
         self._log_fh = None
 
         self.job_oid = job_oid
+
+        self.action = ActionProxy(self)
 
         self.execute_job()
 
@@ -78,6 +102,12 @@ class WorkerSession(KabaretSession):
 
         # mark the job done so that client can stop ticking.
         self.close_log()
+
+    def _action_no_result_call(self, method_name, args=(), kwargs={}):
+        getattr(self.job, method_name)(*args)
+
+    def _action_sync_call(self, method_name, args=(), kwargs={}):
+        return getattr(self.job, method_name)(*args)
 
     def set_log_filename(self, filename):
         if self._log_fh is not None:
