@@ -564,23 +564,19 @@ class MusterJobs(flow.Map):
     
     def columns(self):
         return ['Created', 'By', ]+[ self.nice_setting_name(i) for i in self._muster_group.get_setting_names_for_job_row() ]
-    
-    def rows(self):
-        ret = []
+
+    def _fill_row_cells(self, row, item):
         setting_cols = self._muster_group.get_setting_names_for_job_row()
-        for _name, job in self.iteritems():
-            ts = job.timestamp.get()
-            row = dict(
-                Created=time.ctime(ts),
-                By=job.user.get(),
-            )
-            if setting_cols:
-                settings = job.settings.get() or {}
-                for setting_col in setting_cols:
-                    row[self.nice_setting_name(setting_col)] = settings.get(setting_col)
-            ret.append((ts, (job.oid(), row)))
-        
-        return sorted([ r for ts, r in ret ], reverse=True)
+        ts = item.timestamp.get()
+        row.update(dict(
+            Created=time.ctime(ts),
+            By=item.user.get(),
+        ))
+        if setting_cols:
+            settings = item.settings.get() or {}
+            for setting_col in setting_cols:
+                row[self.nice_setting_name(setting_col)] = settings.get(setting_col)
+
     
 class MusterSubmitGroup(flow.Object):
     
