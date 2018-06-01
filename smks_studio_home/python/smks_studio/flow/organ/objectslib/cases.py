@@ -75,17 +75,17 @@ class GotoCaseAction(flow.Action):
         else:
             try:
                 film = project.films.get_mapped(self.CASE_TYPE)
-            except (flow.MissingChildError, ValueError):
+            except flow.MappedNameError:
                 return None
         
         try:
             seq = film.sequences.get_mapped(self._case_category())
-        except (flow.MissingChildError, ValueError):
+        except flow.MappedNameError:
             return None
 
         try:
             shot = seq.shots.get_mapped(asset_name)
-        except flow.MissingChildError:
+        except flow.MappedNameError:
             return None
         
         return shot
@@ -101,18 +101,18 @@ class GotoCaseAction(flow.Action):
             film = asset.bank.get_film()
         else:
             try:
-                film = getattr(project.films, self.CASE_TYPE)
-            except (flow.MissingChildError, AttributeError):
+                film = project.films.get_mapped(self.CASE_TYPE)
+            except flow.MappedNameError:
                 film = project.films.add(self.CASE_TYPE)
         
         try:
-            seq = getattr(film.sequences, self._case_category())
-        except (flow.MissingChildError, AttributeError):
+            seq = film.sequences.get_mapped(self._case_category())
+        except flow.MappedNameError:
             seq = film.sequences.add(self._case_category())
         
         try:
             seq.shots.get_mapped(asset_name)
-        except (flow.MissingChildError, ValueError):
+        except flow.MappedNameError:
             shot = seq.shots.add(asset_name)
             self._log('Event', '%s Case Created' % (self.CASE_TYPE_NAME,))
             shot.casting.force_usable.set(True)
