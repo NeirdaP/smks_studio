@@ -229,7 +229,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    submit_render = flow.Param(True).editor('bool')
+    submit_render = flow.Param(True).ui(editor='bool')
 
 
 class CompRenderedSequences(Browser):
@@ -318,7 +318,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
     render_node_names = flow.Param(
         NukeRenderNodeNamesSettingsValue.get_default(), 
         NukeRenderNodeNamesSettingsValue
-    ).editor('multi_choices', allow_add=True)
+    ).ui(editor='multi_choices', allow_add=True)
     
     def reset(self):
         self.render_node_names.set('OUT')
@@ -337,7 +337,7 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    paused = flow.Param(True, muster_submit.PausedValue).editor('bool')
+    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
     
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)

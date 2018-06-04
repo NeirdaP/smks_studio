@@ -400,7 +400,7 @@ class Casting(flow.Map):
     initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
     
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
-    force_usable = flow.Param(False).editor('bool')
+    force_usable = flow.Param(False).ui(editor='bool')
 
     @classmethod
     def mapped_type(cls):

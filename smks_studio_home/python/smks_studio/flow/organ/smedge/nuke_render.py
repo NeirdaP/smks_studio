@@ -334,11 +334,11 @@ class NukeRenderSettings(Abstract_NukeRenderSettings):
     extension = flow.Param('png')
     render_node_name = flow.Param(
         NukeRenderNodeName.get_default(), NukeRenderNodeName
-    ).editor('choices', allow_add=True)
+    ).ui(editor='choices', allow_add=True)
     pool = flow.Param(NukeSmedgeSubmit.get_default_pool(), PoolValue)
     priority = flow.Param(10)
     packet_size = flow.Param(5)
-    pause = flow.Param(False).editor('bool')
+    pause = flow.Param(False).ui(editor='bool')
 
     notes = flow.Param('')
 
@@ -353,7 +353,7 @@ class ReadOnlyNukeRenderSettings(Abstract_NukeRenderSettings):
     pool = flow.Param().ui(editable=False)
     priority = flow.Param(10).ui(editable=False)
     packet_size = flow.Param(5).ui(editable=False)
-    pause = flow.Param(False).editor('bool').ui(editable=False)
+    pause = flow.Param(False).ui(editor='bool').ui(editable=False)
 
     notes = flow.Param('').ui(editable=False)
 

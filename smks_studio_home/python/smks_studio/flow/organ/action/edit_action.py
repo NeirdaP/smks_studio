@@ -205,7 +205,7 @@ class TextEditorsAction(ExtensionBasedEditAction):
 
     reset_default_editor = flow.Child(ResetDefaultTextEditorAction)
 
-    set_default = flow.Param().editor('bool')
+    set_default = flow.Param().ui(editor='bool')
 
     @classmethod
     def _create_value_store(cls, parent, name):

@@ -48,8 +48,8 @@ class SupaSaveClientAction(MayaToolActionScript):
 
     _scene_parent = flow.Parent(2)
 
-    publish_message = flow.Param('').editor('textarea', wrap=True, editable=True)
-    validate = flow.Param(True).editor('bool')
+    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
+    validate = flow.Param(True).ui(editor='bool')
 
     def get_buttons(self):
         self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')

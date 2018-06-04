@@ -121,11 +121,11 @@ class LocalJob(flow.Action):
     '''
     ICON = 'job'
 
-    timestamp = flow.Param(0).editor('datetime').ui(editable=False)
+    timestamp = flow.Param(0).ui(editor='datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
     status = flow.Param('Waiting').ui(editable=False)
-    progress = flow.Param(0).editor('percent').ui(editable=False)
-    message = flow.Param('').editor('textarea', wrap=False).ui(editable=False)
+    progress = flow.Param(0).ui(editor='percent').ui(editable=False)
+    message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
 
     log_filename = flow.Computed()
 
@@ -133,7 +133,7 @@ class LocalJob(flow.Action):
 
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
 
-    show_console = flow.Param(True).editor('bool')
+    show_console = flow.Param(True).ui(editor='bool')
 
     def compute_child_value(self, child_value):
         if child_value == self.log_filename:
@@ -318,7 +318,7 @@ class RunJobAction(flow.Action):
 
     _parent = flow.Parent()
 
-    show_console = flow.Param(True).editor('bool')
+    show_console = flow.Param(True).ui(editor='bool')
 
     def _configure_job(self, job, button):
         '''

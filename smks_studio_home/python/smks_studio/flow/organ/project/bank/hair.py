@@ -117,7 +117,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    do_nothing = flow.Param(True).editor('bool')
+    do_nothing = flow.Param(True).ui(editor='bool')
 
 class Hair(AssetTask):
 

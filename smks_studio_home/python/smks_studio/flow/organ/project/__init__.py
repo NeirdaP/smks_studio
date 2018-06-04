@@ -24,7 +24,7 @@ class OrganProject(flow.Object, FolderMixin):
     
     banks = flow.Child(Banks)
 
-    films = flow.Child(Films).editor('flow.map', cols=['name', 'status'])
+    films = flow.Child(Films)
 
     edith = flow.Child(Edith)
 

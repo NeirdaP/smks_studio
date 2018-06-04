@@ -60,7 +60,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    initialize_missing_setup = flow.Param(True).editor('bool').ui(label='Init Setup if it does not exists')
+    initialize_missing_setup = flow.Param(True).ui(editor='bool').ui(label='Init Setup if it does not exists')
 
 class Mod(AssetTask):
 

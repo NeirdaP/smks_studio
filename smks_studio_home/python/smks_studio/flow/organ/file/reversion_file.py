@@ -40,7 +40,7 @@ class _AbstractPublishAction(flow.Action):
 #    _file = flow.Parent(3)
     
     publish_message = flow.Param('')
-    validate = flow.Param(True).editor('bool')
+    validate = flow.Param(True).ui(editor='bool')
 
     def _file_object(self):
         raise NotImplementedError
@@ -260,7 +260,7 @@ class ReVersionHistoryEntry(flow.Object):
     rev_type = flow.Param('').ui(editable=False)
     versions = flow.Param(list).ui(editable=False)
     message = flow.Param('').ui(editable=False)
-    file_exists = flow.Param(True).ui(editable=False).editor('bool')
+    file_exists = flow.Param(True).ui(editable=False).ui(editor='bool')
     infos = flow.Param(dict()).ui(editable=False)
     
     validate = flow.Child(ValidateAction).ui(group='rvs_top_action')
@@ -326,7 +326,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
 #   _items = flow.Computed(dict)
 
-    _show_revisions = flow.Param(False).editor('bool')
+    _show_revisions = flow.Param(False).ui(editor='bool')
 
 #   refresh_history = flow.Child(RefreshHistoryAction)
     toggle_revisions = flow.Child(ToggleHistoryShowRevisionsAction)
@@ -921,7 +921,7 @@ class ReversionFile(_Reversion_MIXIN, File):
     
     _parent = flow.Parent()
     
-    is_reversioned = flow.Computed(cached=False).editor('bool')
+    is_reversioned = flow.Computed(cached=False).ui(editor='bool')
     add_to_reversion = flow.Child(AddToReVersionAction)
     
     locked_by = flow.Computed(cached=False)
@@ -938,7 +938,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
 
     _parent = flow.Parent()
     
-    is_reversioned = flow.Computed(cached=False).editor('bool')
+    is_reversioned = flow.Computed(cached=False).ui(editor='bool')
     add_to_reversion = flow.Child(AddToReVersionAction)
     
     locked_by = flow.Computed(cached=False)

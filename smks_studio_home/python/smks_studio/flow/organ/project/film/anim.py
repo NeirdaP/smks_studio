@@ -111,7 +111,7 @@ class InitAnimJob(MayaLocalJob):
 
 class SubmitInitializeAction(RunJobAction):
 
-    validate_after_init = flow.Param(False).editor('bool')
+    validate_after_init = flow.Param(False).ui(editor='bool')
     
     INIT_FROM_LAYOUT = 'Init From Layout (Split this shot)'
     INIT_NO_ANIM = 'Init without Animation'
@@ -169,7 +169,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    do_bake = flow.Param(True).editor('bool')
+    do_bake = flow.Param(True).ui(editor='bool')
 
 
 def apply_casting(message, status, asset_infos):

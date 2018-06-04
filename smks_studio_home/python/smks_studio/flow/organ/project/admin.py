@@ -53,9 +53,9 @@ class ReversionAdmin(flow.Object):
     work_path = flow.Computed()
     work_exists = flow.Computed()
     is_up = flow.Computed()
-    no_threads = flow.Param(False).editor('bool')
+    no_threads = flow.Param(False).ui(editor='bool')
     
-    mount_command = flow.Computed().editor('textarea', wrap=False)
+    mount_command = flow.Computed().ui(editor='textarea', wrap=False)
     create_mount_script = flow.Child(CreateMountScriptAction)
     
     def child_value_changed(self, child_value):

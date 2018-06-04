@@ -403,7 +403,7 @@ class VrakRenderSettingsGroup(SettingsGroup):
     cam_names = flow.Param('', CamNamesValue)
     vrak_render_eids = flow.Param(
         VrakRenderEidsValue.get_default(), VrakRenderEidsValue
-    ).editor('multi_choices', allow_add=True)
+    ).ui(editor='multi_choices', allow_add=True)
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
     
     def reset(self):
@@ -516,7 +516,7 @@ class MusterJob(flow.Object):
     ICON = 'muster8'
 
     job_id = flow.Param().ui(editable=False)
-    timestamp = flow.Param().editor('datetime').ui(editable=False)
+    timestamp = flow.Param().ui(editor='datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
     settings = flow.Param().ui(editable=False)
 

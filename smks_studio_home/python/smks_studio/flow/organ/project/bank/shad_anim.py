@@ -218,91 +218,23 @@ class UpdateForAnimGroup(flow.Object):
     jobs = flow.Child(UpdateForAnimJobs)
 
 
-
-
 class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
     update_for_anim = flow.Param(True).ui(editable=False)
 
+
 class ForAnimScene(MayaTaskScene):
 
     def path_basename(self):
-        '''Overridden to use 'for_anim' instead of task name 'shad_anim'.'''
+        """ Overridden to use 'for_anim' instead of task name 'shad_anim'. """
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
         task_name = 'for_anim'
         asset_name = self._asset_task.asset.name()
         return asset_name+'_'+task_name+ext 
 
-
-#class MayaToolActionScript(flow.Action):
-#    
-#    def get_pyscript(self, func, *args, **kwargs):
-#        def_script, call_script = get_call_script(
-#            func,
-#            [], None, None,
-#            *args, 
-#            **kwargs
-#        )
-#        return def_script+'\n'+call_script
-#
-#def supa_save(publish_action_oid, publish_message, also_validate):
-#    if 0:
-#        print('----GLOBALS')
-#        for k, v in globals().iteritems():
-#            print('\t%s=%r')%(k,v)
-#        print('----LOCALS')
-#        for k, v in locals().iteritems():
-#            print('\t%s=%r')%(k,v)
-#
-#    global client, form, QtGui 
-#
-#    import maya.cmds #@UnresolvedImport
-#    
-#    try:
-#        maya.cmds.file(save=True)
-#    except Exception as err:
-#        QtGui.QMessageBox.critical(
-#            None, 'Supa Save',
-#            'Something went wrong while saving:\n   %s\n\nPublish aborted.'%err
-#        )
-#        return
-#    
-#    publish_message_oid = publish_action_oid+'/publish_message'
-#    validate_oid = publish_action_oid+'/validate'
-#    with client.sync():
-#        client.cmds.Projects.set_value(publish_message_oid, publish_message)
-#        client.cmds.Projects.set_value(validate_oid, also_validate)
-#        
-#    with client.no_result():
-#        #FIXME: shouldn't we check that the 'Publish' button is available in the action??
-#        client.cmds.Projects.action_run(publish_action_oid, 'Publish')
-#    
-#class SupaSaveClientAction(MayaToolActionScript):
-#    
-#    _shad_anim = flow.Parent(2)
-#    
-#    publish_message = flow.Param('').editor('textarea', wrap=True, editable=True)
-#    validate = flow.Param(True).editor('bool')
-#    
-#    def get_buttons(self):
-#        self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
-#        return ['Run', 'Close']
-#        
-#    def run(self, button):    
-#        if button == 'Close':
-#            print('CLOSE BUTTON, msg=%r, validate=%r' % (self.publish_message.get(), self.validate.get()))
-#            return self.get_result(close=True)
-#        
-#        if button == 'Run':
-#            publish_action = self._shad_anim.scene.publish
-#            publish_action_oid = publish_action.oid()
-#            publish_message = self.publish_message.get()
-#            also_validate = self.validate.get()
-#            pyscript = self.get_pyscript(supa_save, publish_action_oid, publish_message, also_validate)
-#            return self.get_result(close=True, pyscript=pyscript)
 
 def supa_check_shad_anim(message, status, bksn_set_name):
 

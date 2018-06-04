@@ -469,11 +469,11 @@ class MayaRenderSettings(Abstract_MayaRenderSettings):
     extension = flow.Param('exr')
     vrak_render_eids = flow.Param(
         VrakRenderEids.get_default(), VrakRenderEids
-    ).editor('multi_choices', allow_add=True)
+    ).ui(editor='multi_choices', allow_add=True)
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(10)
     packet_size = flow.Param(5)
-    pause = flow.Param(False).editor('bool')
+    pause = flow.Param(False).ui(editor='bool')
 
     notes = flow.Param('')
 
@@ -491,7 +491,7 @@ class ReadOnlyMayaRenderSettings(Abstract_MayaRenderSettings):
     pool = flow.Param().ui(editable=False)
     priority = flow.Param(10).ui(editable=False)
     packet_size = flow.Param(5).ui(editable=False)
-    pause = flow.Param(False).editor('bool').ui(editable=False)
+    pause = flow.Param(False).ui(editor='bool').ui(editable=False)
 
     notes = flow.Param('').ui(editable=False)
 

@@ -14,6 +14,6 @@ class CFXDoc(flow.Object):
 
     ICON = 'bookmark_add'
 
-    for_cfx_label = flow.Param(None).ui(label='').editor('label',
+    for_cfx_label = flow.Param(None).ui(label='').ui(editor='label',
         label=get_doc_string()
     )

@@ -22,7 +22,7 @@ class RemoveAssetAction(flow.Action):
     
     _asset = flow.Parent()
     
-    password = flow.Param().editor('password')
+    password = flow.Param().ui(editor='password')
     
     def get_buttons(self):
         self.message.set('')
@@ -55,8 +55,8 @@ class Asset(flow.Object, FolderMixin):
     
     bank = flow.Parent(2)
     
-    thumbnail = flow.Computed().ui(label='').editor('thumbnail', editable=True, height=100)
-    usable = flow.Param(False).editor('bool')
+    thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
+    usable = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
 
     mod = flow.Child(Mod)
@@ -105,10 +105,10 @@ class AssetConfig(flow.Object):
 
     asset = flow.Parent()
     
-    has_hair = flow.Param(False).editor('bool')
+    has_hair = flow.Param(False).ui(editor='bool')
     hair_set_name = flow.Computed()
     scalp_set_name = flow.Computed()
-    has_cfx = flow.Param(False).editor('bool')
+    has_cfx = flow.Param(False).ui(editor='bool')
     
     def compute_child_value(self, child_value):
         if child_value == self.hair_set_name:
@@ -150,7 +150,7 @@ class BakableAssetConfig(AssetConfig):
 
 class CharAssetConfig(BakableAssetConfig):
 
-    has_cfx = flow.Param(True).editor('bool').ui(editable=True)
+    has_cfx = flow.Param(True).ui(editor='bool').ui(editable=True)
 
 class Char(Asset):
     
@@ -166,8 +166,8 @@ class Set(Asset):
 
 class NoHairAssetConfig(AssetConfig):
 
-    has_hair = flow.Param(False).editor('bool').ui(editable=False)
-    has_cfx = flow.Param(False).editor('bool').ui(editable=False)
+    has_hair = flow.Param(False).ui(editor='bool').ui(editable=False)
+    has_cfx = flow.Param(False).ui(editor='bool').ui(editable=False)
 
 class LightSet(Asset):
     

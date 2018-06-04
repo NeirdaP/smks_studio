@@ -157,7 +157,7 @@ class OnValidateArchiveParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    cook = flow.Param(True).editor('bool')
+    cook = flow.Param(True).ui(editor='bool')
 
 
 def cook_archive(worker, log_filename, maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene):
@@ -258,7 +258,7 @@ class OnValidateCookParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    ensure_lighting_exists = flow.Param(True).editor('bool')
+    ensure_lighting_exists = flow.Param(True).ui(editor='bool')
 
 class AnimBake(ShotTask):
 

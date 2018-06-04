@@ -13,13 +13,13 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    bake_hair = flow.Param(False).editor('bool')
+    bake_hair = flow.Param(False).ui(editor='bool')
          
 class OnValidateCacheParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    cook = flow.Param(False).editor('bool')
+    cook = flow.Param(False).ui(editor='bool')
          
 class CastedAssetHairTask(CastedTask):
     

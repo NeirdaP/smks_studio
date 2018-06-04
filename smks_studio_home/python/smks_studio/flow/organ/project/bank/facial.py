@@ -91,7 +91,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    bakake = flow.Param(True).editor('bool')
+    bakake = flow.Param(True).ui(editor='bool')
 
 class Facial(AssetTask):
 

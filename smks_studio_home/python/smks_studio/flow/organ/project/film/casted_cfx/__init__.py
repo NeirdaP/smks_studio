@@ -17,7 +17,7 @@ class OnValidateCfxSceneParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    export_cfx = flow.Param(True).editor('bool')
+    export_cfx = flow.Param(True).ui(editor='bool')
     
 class CastedAssetCFXTask(CastedTask):
 
@@ -25,13 +25,13 @@ class CastedAssetCFXTask(CastedTask):
     
     preroll = flow.Param(50)
     
-    for_cfx_label = flow.Param(None).ui(label='').editor('label',
+    for_cfx_label = flow.Param(None).ui(label='').ui(editor='label',
         label='<hr><h3>For CFX (filtering Anim Bake)</h3>'
     )
     init_for_cfx = flow.Child(InitForCFXSceneGroup)
     for_cfx = flow.Child(ForCFXScene)
     
-    cfx_label = flow.Param(None).ui(label='').editor('label',
+    cfx_label = flow.Param(None).ui(label='').ui(editor='label',
         label='<hr><h3>CFX Scene (Where you work)</h3>'
     )
     init_cfx = flow.Child(InitCFXSCeneGroup)
@@ -40,7 +40,7 @@ class CastedAssetCFXTask(CastedTask):
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
     on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
 
-    export_label = flow.Param(None).ui(label='').editor('label',
+    export_label = flow.Param(None).ui(label='').ui(editor='label',
         label='<hr><h3>Export (Will be used in anim cook)</h3>'
     )
     export_cfx = flow.Child(ExportCFXGroup)

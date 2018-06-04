@@ -101,7 +101,7 @@ class CreateSubfolderAction(flow.Action):
 class Browser(flow.DynamicMap):
 
     explore = flow.Child(ExploreBrowserAction)
-    _show_sequences = flow.Param(True).editor('bool').ui(hidden=True)
+    _show_sequences = flow.Param(True).ui(editor='bool').ui(hidden=True)
     create_subfolder = flow.Child(CreateSubfolderAction)
     
     _copy_file_here = flow.Child(CopyFileToFolderConnectAction)
@@ -227,7 +227,7 @@ class PDPlayerVersions(PDPlayer):
 
     EDITOR_NAME = 'PDPlayer Versions'
     
-    occ_multiply = flow.Param(False).editor('bool')
+    occ_multiply = flow.Param(False).ui(editor='bool')
     
     def _get_versioned_folder(self):
         raise NotImplementedError()
@@ -414,7 +414,7 @@ class MrViewerReels(MrViewer):
             
 class MrViewerBABs(MrViewer):
     
-    use_5_shots = flow.Param(False).editor('bool')
+    use_5_shots = flow.Param(False).ui(editor='bool')
     
     def _get_bab_center_shot(self):
         raise NotImplementedError()

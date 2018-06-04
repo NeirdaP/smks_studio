@@ -17,7 +17,7 @@ class File(flow.Object, FileMixin):
     ICON = 'file'
 
     filename = flow.Computed()
-    exists = flow.Computed(cached=False).editor('bool')
+    exists = flow.Computed(cached=False).ui(editor='bool')
 
     explore = flow.Child(ExploreEditAction)
     
@@ -80,7 +80,7 @@ class Folder(flow.Object, FolderMixin):
     ICON = 'folder'
 
     dirname = flow.Computed()
-    exists = flow.Computed(cached=False).editor('bool')
+    exists = flow.Computed(cached=False).ui(editor='bool')
     create = flow.Child(CreateFolderAction)
     explore = flow.Child(ExploreFolderEditAction)
 

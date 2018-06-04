@@ -18,7 +18,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    do_split = flow.Param(False).editor('bool')
+    do_split = flow.Param(False).ui(editor='bool')
 
 class LayoutScene(MayaScene):
     

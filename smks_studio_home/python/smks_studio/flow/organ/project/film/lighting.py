@@ -271,7 +271,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    submit_render = flow.Param(True).editor('bool')
+    submit_render = flow.Param(True).ui(editor='bool')
 
 
 def do_show_vrak(proj_name, project_python_path, stage_path):
@@ -443,10 +443,10 @@ class MayaWorkCaseContextTools(MayaContextTools):
     
     _lighting = flow.Parent()
     
-    shading_sep = flow.Param(None).editor('label', label='<h2>Shading WCase Tools</h2>').ui(label='')
+    shading_sep = flow.Param(None).ui(editor='label', label='<h2>Shading WCase Tools</h2>').ui(label='')
     send_vrak_to_bank = flow.Child(NotImplementedAction)
     
-    hair_sep = flow.Param(None).editor('label', label='<h2>Hair WCase Tools</h2>').ui(label='')
+    hair_sep = flow.Param(None).ui(editor='label', label='<h2>Hair WCase Tools</h2>').ui(label='')
     create_hair_sets = flow.Child(CreateHairSetsAction)
     export_to_asset = flow.Child(ExportHairToAssetAction)
 

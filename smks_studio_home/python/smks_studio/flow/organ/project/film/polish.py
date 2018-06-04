@@ -18,7 +18,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    create_new_render_version = flow.Param(True).editor('bool')
+    create_new_render_version = flow.Param(True).ui(editor='bool')
 
 class PolishRenderedSequences(Browser):
     

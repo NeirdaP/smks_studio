@@ -303,7 +303,7 @@ class RemoveFx(flow.Action):
     
     _fxs = flow.Parent()
 
-    confirm = flow.Param(False).editor('bool')
+    confirm = flow.Param(False).ui(editor='bool')
     
     def get_buttons(self):
         return self._fxs.mapped_names()

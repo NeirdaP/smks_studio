@@ -351,7 +351,7 @@ class RenderLayers(flow.Map, FolderMixin):
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
     
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    paused = flow.Param(True, muster_submit.PausedValue).editor('bool')
+    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
     
     job_settings = flow.Child(muster_submit.JobSettingsGroup)
     render_settings = flow.Child(muster_submit.VrakRenderSettingsGroup)
