@@ -1,6 +1,4 @@
 
-import maya.cmds #@UnresolvedImport
-
 class Error(Exception):
     pass
 
@@ -40,8 +38,7 @@ class Ent(str):
     def __new__(cls, name):
         if isinstance(name, cls):
             return name
-        ent = str.__new__(cls)
-        ent.__init__(name)
+        ent = str.__new__(cls, name)
         return ent
 
     def __getattribute__(self, name):
@@ -65,12 +62,12 @@ class Ent(str):
     def __or__(self, name):
         if name == '..':
             return self.parent()
-        return self.__class__(''.join((self, self._SEP, name)))
+        return self.__class__(self._SEP.join((self, name)))
 
     def __ror__(self, parent):
         if self == '..':
             return self.__class__(parent).parent()
-        return self.__class__(''.join((parent, self._SEP, self)))
+        return self.__class__(self._SEP.join((parent, self)))
 
     def __add__(self, suffix):
         return self.__class__('%s%s' % (self, suffix))
@@ -84,14 +81,17 @@ class Ent(str):
         return [ self.__class__(name) for name in self.split(self._SEP) ]
     
     def long(self):
+        import maya.cmds  # @UnresolvedImport
         if self.startswith(self._SEP):
             return self
         return self.__class__(maya.cmds.ls(str(self), long=True)[0])
 
     def exists(self):
+        import maya.cmds  # @UnresolvedImport
         return maya.cmds.objExists(self)
 
     def is_group(self):
+        import maya.cmds  # @UnresolvedImport
         return(
             maya.cmds.nodeType(self) == 'transform'
             and
@@ -99,9 +99,11 @@ class Ent(str):
         )
     
     def has_children(self):
+        import maya.cmds  # @UnresolvedImport
         return maya.cmds.listRelatives(self, children=True) is not None
     
-    def iter_children(self, fullPath=True): 
+    def iter_children(self, fullPath=True):
+        import maya.cmds  # @UnresolvedImport
         children = maya.cmds.listRelatives(self, children=True, fullPath=fullPath)
         if children is None:
             return
