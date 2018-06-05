@@ -5,15 +5,15 @@ import re
 from kabaret.app.ui import gui
 from kabaret.app import resources
 
-from dev_studio.icons import gui as _ # register our icons.gui resourses
-from dev_studio.icons import flow as _  # register our icons.flow resourses
+from smks_studio.resources import gui as _ # register our icons.gui resourses
+from smks_studio.resources import flow as _  # register our icons.flow resourses
 
 # from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 from kabaret.app.ui.gui.styles import Style, StylesManager
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, DockWidget, DockTitleBar
 from qtpy import QtWidgets, QtGui, QtCore
 
-from smks_studio.gui import flow_view
+from smks_studio._gui import flow_view
 
 class MyStyle(Style):
     '''
@@ -48,7 +48,7 @@ class MyStyle(Style):
 
         widget.setStyleSheet(self.getCSS())
 
-        sans_font = QtGui.QFont("Helvetica [Cronyx]", 12)
+        sans_font = QtGui.QFont("Verdana", 11)
         widget.setFont(sans_font)
 
     def getCSS(self):
@@ -103,7 +103,8 @@ class CustomTitleBar(DockTitleBar):
     def __init__(self, main_window_manager, dock, view):
         super(CustomTitleBar, self).__init__(main_window_manager, dock, view)
         self.setContentsMargins(0, 0, 0, 0)
-        MyStyle().applyCSS(self)
+        self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+        self.install_tools()
 
     def install_tools(self):
         if not self.installed:
@@ -117,6 +118,19 @@ class CustomTitleBar(DockTitleBar):
             title_lbl = QtWidgets.QLabel(self)
             title_lbl.setText(self.parent().windowTitle())
             layout.addWidget(title_lbl)
+            layout.addSpacerItem(QtWidgets.QSpacerItem(20, 20, QtWidgets.QSizePolicy.MinimumExpanding))
+            duplicate_btn = QtWidgets.QPushButton()
+            duplicate_btn.clicked.connect(self.duplicate_view)
+            duplicate_btn.setIcon(resources.get_icon(('icons.gui', 'duplicate')))
+            layout.addWidget(duplicate_btn)
+            self.maximize_butt = QtWidgets.QPushButton()
+            self.maximize_butt.clicked.connect(self.toggle_maximized)
+            self.maximize_butt.setIcon(resources.get_icon(('icons.gui', 'maximize')))
+            layout.addWidget(self.maximize_butt)
+            close_btn = QtWidgets.QPushButton()
+            close_btn.clicked.connect(self.parent().close)
+            close_btn.setIcon(resources.get_icon(('icons.gui', 'remove-button')))
+            layout.addWidget(close_btn)
 
             self.installed = True
 
@@ -146,10 +160,24 @@ class CustomTitleBar(DockTitleBar):
             self.dock.setTitleBarWidget(self)
             self.install_tools()
 
+    def duplicate_view(self):
+        if self.view:
+            self.view.create_view()
+
+    def toggle_maximized(self):
+        if self.maximize_butt:
+            if self.mwm._maximised_to_restore:
+                self.maximize_butt.setIcon(resources.get_icon(('icons.gui', 'maximize')))
+                self.mwm.toggle_maximized_dock(self)
+            else:
+                self.maximize_butt.setIcon(resources.get_icon(('icons.gui', 'minimize')))
+                self.mwm.toggle_maximized_dock(self)
+            self.maximize_butt.setText("")
+
 
 class CustomWindowManager(MainWindowManager):
 
-    def make_dock_widget(self, dock_closed_callback, title, parent, view):
+    def _create_dock_widget(self, dock_closed_callback, title, parent, view):
         dock = DockWidget(dock_closed_callback, title, parent)
         tb = CustomTitleBar(self, dock, view)
         dock.setTitleBarWidget(tb)

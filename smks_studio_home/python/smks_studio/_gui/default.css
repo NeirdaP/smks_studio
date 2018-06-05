@@ -3,7 +3,7 @@
 }
 
 QMainWindow {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 palette(dark), stop:1 palette(base));
+    background-color: qlineargradient(x1:0, y1:0, x2:0.5, y2:1, stop:0 palette(dark), stop:1 palette(light));
 }
 
 QMainWindow QToolBar, QMainWindow QToolBar QWidget {
@@ -26,12 +26,14 @@ QMainWindow QDockWidget View > QWidget {
 }
 
 QMainWindow QDockWidget View FlowPage  {
-    margin: 0;
+    margin: 8px;
+    margin-top: 0px;
     padding: 8px;
+    padding-top: 0px;
     background-color: palette(window);
     border-width: 8px;
     border-top-width: 0px;
-    border-color: palette(dark);
+    border-color: transparent;
 }
 
 QMainWindow QDockWidget View FlowPage > QWidget  {
@@ -87,23 +89,40 @@ QMainWindow QDockWidget View FlowPage QToolButton{
 QMainWindow QDockWidget View QTreeWidget QWidget,
 QMainWindow QDockWidget View QWidget FormField,
 QMainWindow QDockWidget View QWidget FormField QWidget  {
-    margin-bottom: 2px;
+    margin-bottom: 0px;
     margin-left: 1px;
     margin-right: 0px;
     padding: 1px;
 }
 
-CustomTitleBar {
+View QWidget[edited="true"], View QWidget QTextEdit[edited="true"] {
+    font-weight: bold;
+    background-color: palette(dark);
+}
+
+QMainWindow DockTitleBar {
     background-color: palette(mid);
-    border-color: palette(highlighted-text);
+    border-color: palette(highlighted);
     border-width: 1px;
-    padding: 3px;
     margin-bottom: 1px;
     margin-top: 2px;
-    margin-left: 5px;
-    margin-right: 5px;
+    margin-left: 8px;
+    margin-right: 8px;
     border-top-right-radius: 4px;
     border-top-left-radius: 4px;
+}
+
+QMainWindow DockTitleBar QLabel {
+    background-color: transparent;
+    border-width: 0px;
+    margin-left: 12px;
+    margin-right: 2px;
+}
+
+QMainWindow DockTitleBar QPushButton {
+    border-width: 0px;
+    margin-left: 2px;
+    margin-right: 12px;
 }
 
 QToolBar QLabel {
@@ -145,7 +164,7 @@ QMainWindow QDockWidget QMenu {
 
 QMainWindow QMenu::item{
     background-color: transparent;
-    margin: 0;
+    margin: 0px;
     padding: 2px;
     height: 22px;
     padding-left: 30px;
@@ -199,15 +218,15 @@ QMainWindow QDockWidget QMenu::icon:!checked
 QToolButton[hide_arrow="true"]::menu-indicator { image: none; }
 
 QMainWindow QTreeView::item {
-    margin-bottom: 1px;
-    margin-top: 1px;
+    padding: 2px 0px;
+    margin: 0px;
     border-top-width: 5px;
     border-bottom-width: 5px;
 }
 
 QMainWindow QTreeView::item:hover {
-    padding: 0;
-    margin: 0;
+    padding: 2px 0px;
+    margin: 0px;
     color: palette(highlight);
 }
 
@@ -216,32 +235,146 @@ QMainWindow QTreeView QWidget {
 }
 
 QMainWindow QTreeView::item QWidget{
-    padding: 0px 1px;
-    margin-bottom: 5px;
+    padding: 1px;
+    margin: 0px;
 }
 
-QMainWindow QDockWidget View QWidget QTextEdit, QMainWindow QDockWidget View QWidget QLineEdit {
+QMainWindow QTextEdit, QMainWindow QLineEdit, QMainWindow QDateTimeEdit {
     background-color: palette(base);
     border-width: 1px;
     border-color: palette(text);
     border-radius: 2px;
-    height: 25px;
-    max-width: 400px;
-}
-
-QMainWindow QDockWidget View QWidget QLineEdit, QMainWindow QDockWidget View QWidget QAbstractButton {
-    max-width: 600px;
+    height: 30px;
+    padding: 4px;
 }
 
 QMainWindow View QHeaderView {
-    background-color: palette(light);
-    border-bottom-width: 0;
-    margin-bottom: 2px;
+	border: none;
+	border-bottom-width: 0;
+	padding: 0;
 }
 
 QMainWindow View QHeaderView::section {
-    background-color: palette(light);
-    padding: 3px;
+     background-color: palette(light);
+     padding: 4px;
+     border: none;
+     border-right: 1px solid palette(shadow);
+     border-bottom: none;
+     height: 22px;
+ }
+
+QMainWindow View QTableView, QMainWindow View QTableWidget {
+	background-color: palette(base);
+	padding: 0;
+	margin: 0;
+}
+
+/*
+#############################################
+		TabWidget
+#############################################
+*/
+
+QTabWidget::pane {
+    border: 1px solid palette(mid);
+    background-color: palette(window);
+    margin-top: -1px;
+    padding: 5px;
+}
+QTabBar{
+    background-color: palette(dark);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    alignment: center;
+    margin-top: 3px;
+}
+QTabBar::tab {
+    border: 1px solid palette(mid);
+    border-bottom-style: none;
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+
+    margin-right: -5px;
+}
+QTabBar::tab:first
+{
+	border-top-left-radius: 10px;
+}
+QTabBar::tab:last
+{
+    margin-right: 0;
+    border-top-right-radius: 10px;
+}
+
+QTabBar::tab:!selected
+{
+    color: palette(text);
+    border-bottom-style: solid;
+    margin-top: 3px;
+    background-color: palette(mid);
+}
+
+QTabBar::tab:selected
+{
+    color: palette(highlighted-text);
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    margin-bottom: 0px;
+    background-color: palette(highlight);
+}
+
+QTabBar::tab:first:selected
+{
+    border-top-left-radius: 10px;
+    border-top-right-radius: 3px;
+}
+
+QTabBar::tab:last:selected
+{
+    border-top-left-radius: 3px;
+    border-top-right-radius: 13px;
+}
+
+QTabBar::tab:!selected:hover
+{
+    background-color: palette(mid);
+}
+
+QCheckBox {
+    spacing: 5px;
     height: 25px;
-    border-width: 0;
+    padding: 0px;
+    margin: 2px;
+}
+
+QCheckBox::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 2px;
+    border-width: 2px;
+    border-style: solid;
+    border-color: palette(light);
+}
+
+QCheckBox::indicator:unchecked {
+    background-color: palette(base);
+}
+
+QCheckBox::indicator:unchecked:hover {
+    border-color: palette(text);
+}
+
+QCheckBox::indicator:checked {
+    background-color: palette(highlight);
+}
+
+QCheckBox::indicator:checked:hover {
+    border-color: palette(text);
+}
+
+QCheckBox::indicator:indeterminate {
+    background-color: palette(highlight);
+    padding: 1px 5px;
 }
