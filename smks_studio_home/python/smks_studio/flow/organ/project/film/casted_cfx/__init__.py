@@ -26,13 +26,13 @@ class CastedAssetCFXTask(CastedTask):
     preroll = flow.Param(50)
     
     for_cfx_label = flow.Param(None).ui(label='').ui(editor='label',
-        label='<hr><h3>For CFX (filtering Anim Bake)</h3>'
+        text='<hr><h3>For CFX (filtering Anim Bake)</h3>'
     )
     init_for_cfx = flow.Child(InitForCFXSceneGroup)
     for_cfx = flow.Child(ForCFXScene)
     
     cfx_label = flow.Param(None).ui(label='').ui(editor='label',
-        label='<hr><h3>CFX Scene (Where you work)</h3>'
+        text='<hr><h3>CFX Scene (Where you work)</h3>'
     )
     init_cfx = flow.Child(InitCFXSCeneGroup)
     cfx = flow.Child(CFXScene)
@@ -41,7 +41,7 @@ class CastedAssetCFXTask(CastedTask):
     on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
 
     export_label = flow.Param(None).ui(label='').ui(editor='label',
-        label='<hr><h3>Export (Will be used in anim cook)</h3>'
+        text='<hr><h3>Export (Will be used in anim cook)</h3>'
     )
     export_cfx = flow.Child(ExportCFXGroup)
     cfx_export = flow.Child(CFXExportCache)
