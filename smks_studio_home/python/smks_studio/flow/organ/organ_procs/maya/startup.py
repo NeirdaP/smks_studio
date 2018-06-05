@@ -62,8 +62,13 @@ def install_kabaret_client():
 
     from kabaret.app.ui.gui.embedded import MayaEmbeddedSession
 
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowContextView
+
     class SmksMayaSession(MayaEmbeddedSession):
-        pass
+
+        def register_view_types(self):
+            type_name = self.main_window_manager.register_view_type(FlowContextView)
+            self.main_window_manager.add_view(type_name)
 
 
     print('Installing Kabaret Embedded Session')
@@ -74,33 +79,6 @@ def install_kabaret_client():
     session = SmksMayaSession(session_name="SmksMaya")
     session.cmds.Cluster.connect_from_env()
     session.start()
-    return     
-
-    global _MWW
-
-    # TODO: remplace client
-    print("WARNING: Not implemented !")
-
-    # from kabaret.app.ui.gui import embedded
-    # main_window_wrapper = embedded.install(get_main_window('Kabaret embedded installation aborted.'))
-    # _MWW = main_window_wrapper
-    #
-    # main_window_wrapper.register_view_type(FlowObjectView)
-    # main_window_wrapper.register_view_type(FlowContextView)
-    # main_window_wrapper.register_view_type(TDView)
-    #
-    # menu = main_window_wrapper.k_menu()
-    # menu.addAction('Toggle Context View', toggle_context_view)
-    # menu.addAction('Create TD View', create_new_td_view)
-    # menu.addAction('New Flow Browser', create_new_view)
-    # menu.addSeparator()
-    #
-    # admin_menu = menu.addMenu('Admin')
-    # admin_menu.addAction('Reload Context', reload_context)
-    # admin_menu.aboutToShow.connect(_about_to_show_admin_menu)
-    # _MWW._connect_action = admin_menu.addAction('Connection', _on_connect_action)
-    #
-    # _MWW.client.add_ready_handler(_on_client_ready)
 
 
 def generic_init():
