@@ -19,9 +19,7 @@ from smks_studio.resources import status as _, flow as __, gui as ___
 class OrganProject(flow.Object, FolderMixin):
 
     open = flow.Child(Launchers)
-    
-    #vraks = flow.Child(ProjVraks)
-    
+
     banks = flow.Child(Banks)
 
     films = flow.Child(Films)

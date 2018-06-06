@@ -91,7 +91,7 @@ class Bank(flow.Object, FolderMixin):
     _banks = flow.Parent()
     
     shared_vsl = flow.Child(SharedVSL)
-    assets = flow.Child(Assets)
+    assets = flow.Child(Assets).ui(sort_by="Name")
     
     # OBSOLETE:
     #default_lightset = flow.Connection(LightSet) #FIXME: WHY THE FUCK THIS ORDER IS NOT RESPECTED IN CLIENTS (index is 1)???
