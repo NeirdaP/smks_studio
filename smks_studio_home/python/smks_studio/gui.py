@@ -41,7 +41,7 @@ class MyStudioGUISession(gui.KabaretStandaloneGUISession):
 
 if __name__ == '__main__':
     argv = sys.argv[1:]  # get ride of first args wich is script filename
-    session_name, host, port, cluster_name, db, password = MyStudioGUISession.parse_command_line_args(
+    session_name, host, port, cluster_name, db, password, remaining_args = MyStudioGUISession.parse_command_line_args(
         argv
     )
     session = MyStudioGUISession(session_name=session_name)
