@@ -37,7 +37,7 @@ class MyStyle(Style):
         palette.setColor(QtGui.QPalette.Highlight, QtGui.QColor(126, 255, 255))
         palette.setColor(QtGui.QPalette.HighlightedText, QtGui.QColor(12, 20, 20))
         palette.setColor(QtGui.QPalette.WindowText, QtGui.QColor(190, 230, 230))
-        palette.setColor(QtGui.QPalette.Window, QtGui.QColor(60, 67, 70))
+        palette.setColor(QtGui.QPalette.Window, QtGui.QColor(60, 67, 70, 128))
         palette.setColor(QtGui.QPalette.Text, QtGui.QColor(200, 220, 220))
         palette.setColor(QtGui.QPalette.Base, QtGui.QColor(40, 47, 50))
         palette.setColor(QtGui.QPalette.Dark, QtGui.QColor(30, 37, 40))
@@ -209,8 +209,7 @@ class MyStudioGUISession(gui.KabaretStandaloneGUISession):
 
 if __name__ == '__main__':
     argv = sys.argv[1:]  # get ride of first args wich is script filename
-    session_name, host, port, cluster_name,\
-    db, password = MyStudioGUISession.parse_command_line_args(
+    session_name, host, port, cluster_name, db, password, remaining_args = MyStudioGUISession.parse_command_line_args(
         argv
     )
     session = MyStudioGUISession(session_name=session_name)
