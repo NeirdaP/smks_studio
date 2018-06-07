@@ -13,7 +13,6 @@ from ...file.browsing.browser import Browser
 from ...file.nuke import NukeScript
 from ...file.reversion_file import ReversionFolder
 from ...muster import submit as muster_submit
-from ...organ_procs import utils
 from ...smedge.nuke_render import NukeRenderSettings, ReadOnlyNukeRenderSettings
 # smks_studio.flow.organ imports
 from ...utils.python import get_call_script
@@ -107,6 +106,7 @@ class NukeSubmitJob(LocalJob):
 
     def _prepare_render_folders(self, submitter):
         import sys
+        from smks_studio.flow.organ.organ_procs import utils as utils
 
         def messager(x):
             sys.stderr.write('%s\n' % (' '.join([str(i) for i in x]),))

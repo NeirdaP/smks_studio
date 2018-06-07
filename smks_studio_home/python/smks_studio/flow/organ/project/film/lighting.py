@@ -16,15 +16,13 @@ from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAc
 
 from .render import RenderLayers, LightingMusterSubmit
 
-from ...organ_procs.maya import vrak_embedded as maya_vrak_embedded
-from ...organ_procs import utils
-
 
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
                   do_scene_init, force_scene_init, cooked_path, cooked_namespace,
                   vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init):
     import os
     from smks_studio.flow.organ.organ_procs import assets as assets_module
+    from smks_studio.flow.organ.organ_procs import utils as utils
 
     worker.set_log_filename(log_filename)
     
@@ -275,6 +273,7 @@ class OnValidateParams(flow.Object):
 
 
 def do_show_vrak(proj_name, project_python_path, stage_path):
+    from smks_studio.flow.organ.organ_procs.maya import vrak_embedded as maya_vrak_embedded
     maya_vrak_embedded.show(proj_name, project_python_path, stage_path)
 
 
@@ -296,6 +295,7 @@ class OpenVrak(MayaToolActionScript):
 
 
 def do_reboot_vrak():
+    from smks_studio.flow.organ.organ_procs.maya import vrak_embedded as maya_vrak_embedded
     maya_vrak_embedded.reboot()
 
 
@@ -400,6 +400,7 @@ class ExportHairToAssetAction(HairToolAction):
         except ImportError:
             raise
         import os, sys
+        from smks_studio.flow.organ.organ_procs import utils as utils
 
         if not os.path.exists(os.path.dirname(scene)):
             os.makedirs(os.path.dirname(scene))

@@ -9,10 +9,6 @@ from ...file.browsing.browser import Browser
 from ...file.vrak import VrakStage, VSLFile
 from ...objectslib import cases
 
-# smks_studio.flow.organ imports
-
-from ...organ_procs import utils
-
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
 
@@ -96,6 +92,7 @@ class InitializeShadRenderAction(flow.Action):
         return '\n'.join(content)
     
     def init_stage(self, force):
+        from smks_studio.flow.organ.organ_procs import utils as utils
         self.init_vsl(force)
         if not force:
             if self._shad_render.stage.exists.get():
@@ -114,6 +111,7 @@ class InitializeShadRenderAction(flow.Action):
         self._shad_render.stage.trigger_on_validate()
 
     def init_vsl(self, force):
+        from smks_studio.flow.organ.organ_procs import utils as utils
         if not force:
             if self._shad_render.vsl.exists.get():
                 self._shad_render.log.log('Initialize', 'VSL Init Aborted: vsl exists!')
