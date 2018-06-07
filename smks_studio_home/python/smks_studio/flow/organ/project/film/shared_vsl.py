@@ -66,6 +66,6 @@ class SharedVSL(flow.Object, FolderMixin):
 
     def get_all_vsl_paths(self):
         return [self.bank_vsl.filename.get()] + [
-            vsl.filename.get() 
-            for _name, vsl in self.extra.iteritems()
+            self.extra.get_mapped(_name).filename.get()
+            for _name in self.extra.mapped_names()
         ]

@@ -120,13 +120,6 @@ class Layout(Task):
         Used by some clients with client.cmds.Projects.call()
         '''
         return self.get_casting().get_anim_casting_infos(usable_only=False)
-#        ret = []
-#        for name, casting_item in self.get_casting().iteritems():
-#            d = {}
-#            d['namespace'] = casting_item.namespace.get()
-#            d['asset_type'] = casting_item.asset.get().asset_type_name()
-#            ret.append(d)
-#        return ret
     
     def get_shot_infos(self):
         '''
@@ -157,7 +150,8 @@ class Layout(Task):
         else:
             shots = self.sequence.shots
             ret = []
-            for name, shot in shots.iteritems():
+            for name in shots.mapped_names():
+                shot = shots.get_mapped(name)
                 ret.append(
                     {
                         'name': name,

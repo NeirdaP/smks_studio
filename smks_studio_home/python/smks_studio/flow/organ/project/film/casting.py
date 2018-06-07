@@ -321,7 +321,8 @@ class InitializeAllHairAction(flow.Action):
         if button != 'Confirm':
             return
 
-        for name, casted_item in self._casting.iteritems():
+        for name in self._casting.mapped_names():
+            casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
                 print('Problem with asset')
@@ -343,7 +344,8 @@ class BakeAllHairAction(flow.Action):
         if button != 'Confirm':
             return
 
-        for name, casted_item in self._casting.iteritems():
+        for name in self._casting.mapped_names():
+            casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
                 print('Problem with asset')
@@ -368,7 +370,8 @@ class InitializeAllForCFXAction(flow.Action):
             return
         
         err_msgs = []
-        for name, casted_item in self._casting.iteritems():
+        for name in self._casting.mapped_names():
+            casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
                 err_msgs.append('Problem with asset in %r' % (name,))

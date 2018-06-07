@@ -336,8 +336,9 @@ class HairToolAction(MayaToolActionScript):
     def get_asset(self):
         shot = self._tools._lighting.shot
         casting = shot.casting
-        for name, cast_item in casting.iteritems():
-            asset = cast_item.asset.get()
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
             if asset.name() == shot.name():
                 return asset
         raise Exception('Could not find asset of Work Case :/')
@@ -651,8 +652,9 @@ class Lighting(ShotTask):
         
         shot = self.shot
         casting = shot.casting
-        for name, cast_item in casting.iteritems():
-            asset = cast_item.asset.get()
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
             if asset.name() == shot.name():
                 return asset
         raise Exception('Could not find asset of Work Case :/')

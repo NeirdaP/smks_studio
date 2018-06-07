@@ -67,7 +67,6 @@ class SharedVraks(flow.Object, FolderMixin):
 
     def get_all_stage_paths(self):
         return [self.film_vrak.filename.get()] + [
-            vrak.filename.get() 
-            for _name, vrak in self.extra.iteritems()
+            self.extra.get_mapped(_name).filename.get()
+            for _name in self.extra.mapped_names()
         ]
-        

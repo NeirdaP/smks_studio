@@ -35,7 +35,8 @@ class Summaries(flow.Object):
         anim_bake = self.shot.bake.scene
         infos = []
         seen_assets = set()
-        for name, casting_item in casting.iteritems():
+        for name in casting.mapped_names():
+            casting_item = casting.get_mapped(name)
             try:
                 asset = casting_item.asset.get()
             except:
@@ -66,7 +67,8 @@ class Summaries(flow.Object):
         casting = self.shot.casting
         
         infos = []
-        for name, casting_item in casting.iteritems():
+        for name in casting.mapped_names():
+            casting_item = casting.get_mapped(name)
             infos.append(name+casting_item.cfx.summary())
             
         self.cfx_status.set('<br><br>'.join(infos))
