@@ -21,7 +21,7 @@ class OrganProject(flow.Object, FolderMixin):
 
     open = flow.Child(Launchers)
 
-    vraks = Child(ProjVraks)
+    vraks = flow.Child(ProjVraks)
 
     banks = flow.Child(Banks)
 
