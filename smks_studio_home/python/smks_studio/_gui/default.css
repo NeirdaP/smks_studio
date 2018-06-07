@@ -7,14 +7,14 @@ QMainWindow {
 }
 
 QMainWindow QToolBar QLabel {
-    padding: 10px;
+    padding: 6px;
 }
 
 
 QMainWindow QToolBar, QMainWindow QToolBar QWidget {
     background-color: palette(mid);
     color: palette(text);
-    padding: 5px;
+    padding: 4px;
 }
 
 QMainWindow QToolBar {
@@ -213,13 +213,6 @@ View QTextEdit, View QLineEdit, View QDateTimeEdit {
     border-radius: 2px;
     height: 30px;
     padding: 4px;
-}
-
-View QWidget QToolButton{
-    margin: 1;
-    padding: 12px;
-    border-width: 1px;
-    font-size: 12pt;
 }
 
 View QTextEdit:read-only, View QWidget QWidget QTextEdit:read-only{
