@@ -17,7 +17,6 @@ from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAc
 from .render import RenderLayers, LightingMusterSubmit
 
 from ...organ_procs.maya import vrak_embedded as maya_vrak_embedded
-from ...organ_procs import assets as assets_module
 from ...organ_procs import utils
 
 
@@ -25,6 +24,7 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
                   do_scene_init, force_scene_init, cooked_path, cooked_namespace,
                   vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init):
     import os
+    from smks_studio.flow.organ.organ_procs import assets as assets_module
 
     worker.set_log_filename(log_filename)
     
@@ -611,7 +611,13 @@ class InitializeFromAnimAction(flow.Action):
             return self.get_result(close=False)
         
         dst = lighting.scene.filename.get()
-        shutil.copy(src, dst)
+        if not os.path.exists(os.path.dirname(dst)):
+            os.mkdir(os.path.dirname(dst))
+        try:
+            shutil.copy(src, dst)
+        except OSError:
+            import traceback
+            self.message.set(traceback.format_exc())
         
 class Lighting(ShotTask):
 

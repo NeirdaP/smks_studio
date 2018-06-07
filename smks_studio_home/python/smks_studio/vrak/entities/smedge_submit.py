@@ -12,15 +12,15 @@ from .factories import SmksVrakEntityFactory
 
 #---- DESACTIVATED: we are using the neopipe to submit... @SmksVrakEntityFactory.register
 class SmedgeSubmit(Executable):
-    render_entity = flow.Param('RENDERS/All')
-    scene_path = flow.Param('_AUTO_')
-    job_name = flow.Param('_AUTO_')
-    start = flow.Param('_AUTO_')
-    end = flow.Param('_AUTO_')
-    packed_size = flow.Param(5)
-    pool = flow.Param('SUPA_ALL')
+    render_entity = Param('RENDERS/All')
+    scene_path = Param('_AUTO_')
+    job_name = Param('_AUTO_')
+    start = Param('_AUTO_')
+    end = Param('_AUTO_')
+    packed_size = Param(5)
+    pool = Param('SUPA_ALL')
     paused = BoolParam(True)
-    priority = flow.Param(10)
+    priority = Param(10)
     
     def get_stage_path(self, app):
         stage_path = app.session().stage().filename()

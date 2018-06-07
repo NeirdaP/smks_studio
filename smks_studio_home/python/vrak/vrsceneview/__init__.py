@@ -3,7 +3,7 @@
 
 '''
 
-from .gui.qt import QtGui, QtCore
+from .gui.qt import QtGui
 
 from .gui.widgets.main_window import MainWindow
 

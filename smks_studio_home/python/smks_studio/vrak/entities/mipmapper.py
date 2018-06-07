@@ -24,7 +24,7 @@ class MipMapper(Util):
     
     local = BoolParam(False)
     
-    force_gamma = flow.Param(0)
+    force_gamma = Param(0)
     
     def find_img2tiledexr(self):
         self.IMG2TILEDEXR = None

@@ -174,7 +174,7 @@ class NatronEdit(EditAction):
     def get_render_env(self):
         env = NatronEnv({})
 
-        context_node = self._get_nuke_context_node()
+        context_node = self._get_natron_context_node()
         env.set_context_oid(context_node.oid())
         
         project_tools_path = self._get_project_tools_path()
