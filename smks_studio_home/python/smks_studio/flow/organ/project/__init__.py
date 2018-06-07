@@ -7,6 +7,7 @@ from .edith import Edith
 from .film import Films
 from .settings import Settings
 from .admin import Admin
+from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
 from ..file.path import FolderMixin
@@ -19,6 +20,8 @@ from smks_studio.resources import status as _, flow as __, gui as ___
 class OrganProject(flow.Object, FolderMixin):
 
     open = flow.Child(Launchers)
+
+    vraks = Child(ProjVraks)
 
     banks = flow.Child(Banks)
 

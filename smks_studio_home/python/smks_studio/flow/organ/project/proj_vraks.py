@@ -1,0 +1,47 @@
+# lib imports
+import os
+
+import kabaret.flow2 as flow
+
+# smks_studio.flow.organ imports
+
+from ..file.path import FolderMixin
+from ..file.vrak import VrakStage
+
+
+class GenericProjVrak(VrakStage):
+    pass
+
+
+class DefaultShadingVrak(GenericProjVrak):
+
+    bank = flow.Parent(2)
+
+
+class DefaultLightingVrak(GenericProjVrak):
+
+    bank = flow.Parent(2)
+
+
+class RenderSettingsVrak(GenericProjVrak):
+
+    proj = flow.Parent(2)
+
+
+class ProjVraks(flow.Object, FolderMixin):
+
+    ICON = 'vrak'
+
+    default_shading = flow.Child(DefaultShadingVrak)
+    default_lighting = flow.Child(DefaultLightingVrak)
+    render_settings = flow.Child(RenderSettingsVrak)
+
+    def get_all_stage_paths(self):
+        return [
+            self.default_shading.filename.get(),
+            self.default_lighting.filename.get(),
+            self.render_settings.filename.get(),
+        ]
+    
+    def on_validate(self, child):  # this is needed by contained reversionned file. It's called upon validation
+        pass
