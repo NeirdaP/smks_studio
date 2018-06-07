@@ -63,13 +63,6 @@ View FlowPage NavigationBar > QFrame {
     margin: 7px 0px;
 }
 
-View FlowPage QToolButton{
-    margin: 0;
-    padding: 2px;
-    border-width: 1px;
-    font-size: 12pt;
-}
-
 QMainWindow View QWidget[edited="true"], QMainWindow View QWidget QTextEdit[edited="true"] {
     font-weight: bold;
     background-color: palette(dark);
@@ -222,16 +215,23 @@ View QTextEdit, View QLineEdit, View QDateTimeEdit {
     padding: 4px;
 }
 
-View QWidget QTextEdit:read-only{
+View QWidget QToolButton{
+    margin: 1;
+    padding: 12px;
+    border-width: 1px;
+    font-size: 12pt;
+}
+
+View QTextEdit:read-only, View QWidget QWidget QTextEdit:read-only{
     border-color: palette(mid);
     background-color: palette(window);
 }
 
-View QWidget QPushButton:disable{
+View QPushButton:disable{
     border-color: palette(mid);
 }
 
-View QWidget QLineEdit:read-only{
+View QLineEdit:read-only{
     border-color: palette(mid);
     background-color: palette(window);
 }
