@@ -307,7 +307,7 @@ class RefreshRenderLayersAction(flow.Action):
     def _progress(self, nb_step, curr_step, msg):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))
 
-class RenderLayers(flow.Map, FolderMixin):
+class RenderLayers(flow.DynamicMap, FolderMixin):
     
     render = flow.Parent()
     
