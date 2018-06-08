@@ -179,7 +179,7 @@ class UpdateRenderNodeNamesAction(flow.Action):
     _render_node_name_value = flow.Parent()
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self._render_node_name_value.update_name_list()
@@ -219,6 +219,9 @@ class ResetAction(flow.Action):
 
     def get_buttons(self):
         return ['Confirm']
+
+    def needs_dialog(self):
+        return True
 
     def run(self, button):
         if button != 'Confirm':

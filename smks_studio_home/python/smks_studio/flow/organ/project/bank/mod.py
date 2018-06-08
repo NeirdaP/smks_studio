@@ -26,6 +26,9 @@ class InitializeModAction(flow.Action):
             return ['Reset the Mod scene']
         else:
             return ['Create the Mod scene']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         self._mod.log.log('Initialize', 'Running Mod scene initialization.')

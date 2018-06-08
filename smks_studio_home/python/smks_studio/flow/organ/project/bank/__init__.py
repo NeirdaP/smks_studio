@@ -17,6 +17,9 @@ class _CreateAssetAction(flow.Action):
     
     def get_buttons(self):
         return ['Create', 'Create and Open']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         asset_name = str(self.asset_name.get().strip()) # be sure to avoid unicodes!!
@@ -125,6 +128,9 @@ class CreateBankAction(flow.Action):
     
     _banks = flow.Parent()
     bank_name = flow.Param('Bank')
+
+    def needs_dialog(self):
+        return False
     
     def run(self, button):
         bank_name = str(self.bank_name.get()).strip()

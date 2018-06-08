@@ -206,7 +206,7 @@ class UpdatePoolsAction(flow.Action):
     _pool_value = flow.Parent()
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self._pool_value.update_pool_list()
@@ -288,6 +288,9 @@ class SaveDefaultChoicesAction(flow.Action):
     def get_buttons(self):
         self.message.set('Save current selected items as permanent choices ?\n(Unchecked items will be lost!)')
         return ['Yes']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         value = self._value.get()
@@ -450,7 +453,10 @@ class ResetAllSettingsAction(flow.Action):
     def get_buttons(self):
         self.message.set('Confirm ???\nNO UNDO !!!')
         return ['Confirm reset all to default']
-    
+
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         if button != 'Confirm reset all to default':
             return
@@ -496,7 +502,10 @@ class SubmitMusterAction(flow.Action):
         summary = html_table(sorted(settings_dict.items()), titled_keys=False)
         self.message.set(setting_summary+'\n'+summary)
         return ['Goto Settings', 'Submit']
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button == 'Goto Settings':
             return self.get_result(goto=self._muster_group.settings.oid())

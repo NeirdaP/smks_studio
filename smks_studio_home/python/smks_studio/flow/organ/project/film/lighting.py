@@ -282,7 +282,7 @@ class OpenVrak(MayaToolActionScript):
     _lighting = flow.Parent(3)
         
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         project = self.root().project()
@@ -302,7 +302,7 @@ def do_reboot_vrak():
 class RebootVrak(MayaToolActionScript):
 
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         do_reboot_vrak()
@@ -332,6 +332,9 @@ class NotImplementedAction(flow.Action):
 class HairToolAction(MayaToolActionScript):
 
     _tools = flow.Parent()
+
+    def needs_dialog(self):
+        return False
     
     def get_asset(self):
         shot = self._tools._lighting.shot
@@ -463,6 +466,9 @@ class InitCastingVrakStageAction(flow.Action):
         else:
             self.message.set('The stage does not exists yet.')
             return ['Initialize the stage.']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         self._casting_stage.do_initialize(messager=self.message.set)
@@ -526,6 +532,9 @@ class InitVrakStageAction(flow.Action):
         else:
             self.message.set('The stage does not exists yet.')
             return ['Initialize the stage.']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         self._stage.do_initialize(messager=self.message.set)
@@ -600,6 +609,9 @@ class InitializeFromAnimAction(flow.Action):
     def get_buttons(self):
         self.message.set('Will init Lighting Scene by copying Anim scene.')
         return ['Ok, go.']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         lighting = self._lighting

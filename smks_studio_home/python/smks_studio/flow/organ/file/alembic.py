@@ -27,7 +27,7 @@ class LoadAlembicAction(flow.Action):
         maya.cmds.AbcImport(path, mode="import", fitTimeRange=True, setToStartFrame=True)
 
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         path = self._archive.get_direct_read_path()

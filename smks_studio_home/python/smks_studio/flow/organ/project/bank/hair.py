@@ -73,7 +73,10 @@ class InitializeHairAction(flow.Action):
         elif exists == (False, True):
             self.message.set('Scene is missing?')
             return ['Create Scene', 'Reset Stage', 'Create Scene and Reset Stage']
-                
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button == 'Goto Asset Config':
             return self.get_result(goto=self._hair.asset.asset_config.oid())

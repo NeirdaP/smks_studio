@@ -295,9 +295,9 @@ class RefreshRenderLayersAction(flow.Action):
     #SHOW_IN_PARENT_INLINE = False
 
     _render_layers = flow.Parent()
-    
-    def get_buttons(self):
-        return self.oid(), [] # no buttons => no dialog, direct exec
+
+    def needs_dialog(self):
+        return True
 
     def run(self, button):
         self.message.set('Refreshing')

@@ -54,7 +54,7 @@ class EditShotsMayaClientAction(MayaToolActionScript):
     _layout = flow.Parent(2)
     
     def needs_dialog(self):
-        return True
+        return False
         
     def run(self, button):
         import smks_studio

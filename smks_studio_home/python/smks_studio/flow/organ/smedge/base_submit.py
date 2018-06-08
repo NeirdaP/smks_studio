@@ -94,7 +94,7 @@ class UpdatePoolsAction(flow.Action):
     _pool_value = flow.Parent()
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self._pool_value.update_pool_list()

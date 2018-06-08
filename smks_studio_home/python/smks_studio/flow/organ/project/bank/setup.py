@@ -50,6 +50,9 @@ class InitializeSetupAction(flow.Action):
                 return [self.RESET_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
             else:
                 return [self.INIT_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):

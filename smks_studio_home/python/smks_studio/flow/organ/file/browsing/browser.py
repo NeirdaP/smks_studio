@@ -84,6 +84,9 @@ class CreateSubfolderAction(flow.Action):
     
     def get_buttons(self):
         return ['Create']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         if button != 'Create':

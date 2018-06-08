@@ -116,6 +116,9 @@ class ValidateAction(flow.Action):
         else:
             self.message.set('This will make this revision used by all dependencies.')
             return [self._CONFIRM_BUTTON]
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         if button not in (self._CONFIRM_BUTTON, self._REVALIDATE_BUTTON):
@@ -153,6 +156,9 @@ class AddVersionAction(flow.Action):
         else:
             self.message.set('Enter the names of the versions to add here (separated with space) or click a version name to add it.')
             return [self._USE_FIELD_BUTTON] + self._get_addable_user_versions()
+
+    def needs_dialog(self):
+        return True
 
     def run(self, button):
         if button == self._NOTHING_BUTTON:
@@ -195,6 +201,9 @@ class RemoveVersionAction(flow.Action):
         else:
             self.message.set('No version to remove here.')
             return [self._NOTHING_BUTTON]
+
+    def needs_dialog(self):
+        return True
             
     def run(self, button):
         if button == self._NOTHING_BUTTON:
@@ -504,7 +513,7 @@ class AddToReVersionAction(flow.Action):
             return [self.DOIT_BUTTON]
 
     def needs_dialog(self):
-        return False
+        return True
             
     def run(self, button):
         if button == self.CANCEL_BUTTON:
@@ -535,6 +544,9 @@ class StealWorkAction(flow.Action):
         
         self.message.set('%r has the lock.' % (locker,))
         return ['Let it be mine!!!']
+
+    def needs_dialog(self):
+        return True
 
     def run(self, button):
         if button == self._NOTHING_BUTTON:
@@ -579,7 +591,9 @@ class TrashWorkAction(flow.Action):
         self.message.set('Are you sure you want to trash the WORK revision?\n!!! NO UNDO !!!.')
         return [self._DO_IT_BUTTON, 'Nope... Let me think about it just a little more please...']
         
-    
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button != self._DO_IT_BUTTON:
             return

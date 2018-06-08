@@ -219,6 +219,9 @@ class EditCastingAction(MayaToolActionScript):
     def __init__(self, *args, **kwargs):
         super(EditCastingAction, self).__init__(*args, **kwargs)
 
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
         return self.get_result(close=False)
@@ -413,7 +416,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
         return self._anim.blast._publish_blast
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self.message.set("<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")

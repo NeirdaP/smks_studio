@@ -25,6 +25,9 @@ class TestConnectAction(flow.Action):
     def get_buttons(self):
         self.message.set('')
         return ['Test']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         if button != 'Test':
@@ -46,7 +49,10 @@ class OverridPasswordAction(flow.Action):
     def get_buttons(self):
         self.message.set('Enter the password you want to use.')
         return ['Use Password']
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         password = self.new_password.get().strip()
         self._v.set_use_overridden(password)
@@ -59,6 +65,9 @@ class UseDefaultPasswordAction(flow.Action):
     def get_buttons(self):
         self.message.set('Remove any overridden password ?')
         return ['Confirm ?']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         if button != 'Confirm ?':
@@ -130,6 +139,9 @@ class OpenMusterConsoleAction(flow.Action):
     
     def __init__(self, *args, **kwargs):
         super(OpenMusterConsoleAction, self).__init__(*args, **kwargs)
+
+    def needs_dialog(self):
+        return False
 
     def run(self, button):
         config = self._muster.config

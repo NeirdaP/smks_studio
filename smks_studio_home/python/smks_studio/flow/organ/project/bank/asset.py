@@ -28,6 +28,9 @@ class RemoveAssetAction(flow.Action):
         self.message.set('')
         self.password.set('')
         return ['Remove this Asset']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         if button != 'Remove this Asset':
@@ -192,7 +195,10 @@ You can use some special tokens:
     def get_buttons(self):
         self.message.set(self.HELP.strip())
         return ['Reset']
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button != 'Reset':
             return

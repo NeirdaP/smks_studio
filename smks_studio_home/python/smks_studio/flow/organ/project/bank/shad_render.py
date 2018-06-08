@@ -52,7 +52,10 @@ class InitializeShadRenderAction(flow.Action):
         else:
             self.message.set('Vrak Stage does not exists.')
             return [self.INIT_EMTPY_TXT]
-        
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button == self.RESET_EMPTY_TXT:
             try:

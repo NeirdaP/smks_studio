@@ -238,6 +238,9 @@ class SaveDefaultChoicesAction(flow.Action):
     def get_buttons(self):
         self.message.set('Save current selected items as permanent choices ?\n(Unchecked items will be lost!)')
         return ['Yes']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         value = self._value.get()
@@ -273,6 +276,9 @@ class ResetAction(flow.Action):
 
     def get_buttons(self):
         return ['Confirm']
+
+    def needs_dialog(self):
+        return True
 
     def run(self, button):
         if button != 'Confirm':

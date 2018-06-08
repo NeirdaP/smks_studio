@@ -23,7 +23,10 @@ class CreateMountScriptAction(flow.Action):
         else:
             self.message.set('This will create the mount script.')
         return ['Ok']
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button != 'Ok':
             self.message.set('Unknow button %r'%(button,))
@@ -171,7 +174,10 @@ class CreateFoldersAction(flow.Action):
             self.message.set('Select the folders to create, or click %r'%(self._CREATE_ALL))
             _buttons.append(self._CREATE_ALL)
         return _buttons
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button == self._CANCEL:
             return
@@ -192,6 +198,9 @@ class ReloadOrganAction(flow.Action):
     
     def get_buttons(self):
         return ['Confirm']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         import sys
