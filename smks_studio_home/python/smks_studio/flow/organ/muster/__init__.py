@@ -198,14 +198,17 @@ class Muster(flow.Object):
         
         PATH = os.environ.get('PATH', '').split(';')
         sdk_path = str(self.config.sdk_path.get())
-        if sdk_path not in PATH:
-            PATH.append(sdk_path)
         if install_path not in PATH:
             PATH.append(install_path)
+        if sdk_path not in PATH:
+            PATH.append(sdk_path)
         os.environ['PATH'] = ';'.join(PATH)
-        
+
+        if install_path not in sys.path:
+            sys.path.append(install_path)
         if sdk_path not in sys.path:
             sys.path.append(sdk_path)
+
 
         #print('>>>> CLIENT API')
         import MClientAPI #@UnresolvedImport
