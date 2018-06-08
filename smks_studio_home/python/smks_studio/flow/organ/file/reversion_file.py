@@ -353,8 +353,23 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Exists', 'Message', 'Infos']
 
-    def mapped_names(self, page_num=0, page_size=None):
+    def clear(self):
+        '''
+        Remove all Objects from the Map.
+        '''
+        item_names = self._entries_cache.keys()
         self._entries_cache.clear()
+
+        for name in item_names:
+            try:
+                self._mng.children[name]
+            except KeyError:
+                pass
+            else:
+                del self._mng.children[name]
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self.clear()
         show_revisions = self._show_revisions.get() and True or False
         rvs = self._file.get_client()
         if not rvs.is_reversioned:

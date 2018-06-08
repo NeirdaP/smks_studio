@@ -82,4 +82,3 @@ class Summaries(flow.Object):
             infos.append(name+casting_item.hair.summary())
             
         self.hair_status.set('<br><br>'.join(infos))
-        
