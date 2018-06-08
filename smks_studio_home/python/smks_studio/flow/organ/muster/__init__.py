@@ -192,11 +192,12 @@ class Muster(flow.Object):
         #print('>>>> CONFIGURE')
         self._log('Configure', 'Configuring MUSTER environment.')
         
-        install_path = self.config.install_path.get()
+        install_path = str(self.config.install_path.get())
         os.environ['MUSTER'] = install_path
+        os.environ['MUSTER9'] = install_path
         
         PATH = os.environ.get('PATH', '').split(';')
-        sdk_path = self.config.sdk_path.get()
+        sdk_path = str(self.config.sdk_path.get())
         if sdk_path not in PATH:
             PATH.append(sdk_path)
         if install_path not in PATH:
@@ -324,7 +325,7 @@ class Muster(flow.Object):
             self._MClientAPI.Disconnect(session)
             raise Exception(err.getDescription())
         
-        print('-> NEW FOLDER CREATED'), name, newJob.getJobId()
+        print('-> NEW FOLDER CREATED', name, newJob.getJobId())
         return self._create_folders(session, path[1:], newJob.getJobId())
 
     def _get_or_create_job_folder(self, session, filename_object, dept):        
