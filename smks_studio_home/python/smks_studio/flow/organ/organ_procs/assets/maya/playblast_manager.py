@@ -947,7 +947,7 @@ class PlayBlastManager(object):
         blast.published_version = '(publish in progress)'
         blast.write_infos(allow_overwrite=True)
         
-        infos = self.publish_blast_action.run(button=action_prms)
+        infos = self.publish_blast_action.run(blast_infos=action_prms)
             
         published_version = infos['version']
         # published_path = infos['published_path']

@@ -323,7 +323,6 @@ def show_playblast_manager(montage_range_value, play_seq_action, play_movie_acti
                            local_path, scene_path):
     from smks_studio.flow.organ.organ_procs.maya import playblast_gui as maya_playblast_gui
 
-    # TODO: manage client
     maya_playblast_gui.show_panel(
         montage_range_value,
         play_seq_action, play_movie_action, play_bab_action,
