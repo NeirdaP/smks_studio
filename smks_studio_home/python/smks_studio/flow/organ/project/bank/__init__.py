@@ -143,6 +143,7 @@ class CreateBankAction(flow.Action):
         self._banks.add(bank_name)
         
         self.message.set('Bank %r Created.' % (bank_name,))
+        self._banks.touch()
         return self.get_result(goto=self._banks.get_mapped(bank_name).oid())
 
 
@@ -165,11 +166,24 @@ class ExistingBanksName(flow.values.ChoiceValue):
         self._choices = self._banks.mapped_names()
         self.touch()
 
+class ConfirmAction(flow.Action):
+
+    _action_to_do = flow.Parent()
+
+    def get_buttons(self):
+        self.message.set('Are you sure to do that ?')
+        return ['do it !']
+
+    def run(self, button):
+        self._action_to_do.do_it(self)
+        return self.get_result()
+
 
 class RemoveBankAction(flow.Action):
     _banks = flow.Parent()
 
-    bank_name = flow.Param(70).ui(editor='percent')
+    bank_name = flow.Param('Bank', ExistingBanksName)
+    confirm = flow.Child(ConfirmAction).ui(hidden=True)
 
     def needs_dialog(self):
         return True
@@ -179,12 +193,16 @@ class RemoveBankAction(flow.Action):
 
         bank_names = self._banks.mapped_names()
         if bank_name in bank_names:
-            self._banks.remove(bank_name)
-            self.message.set('Bank %r Removed.' % (bank_name,))
-            return self.get_result(close=True)
+            return self.get_result(next_action=self.confirm.oid())
 
         self.message.set('The bank %r doesn\'t exist.' % (bank_name,))
         return self.get_result(close=False)
+
+    def do_it(self, action):
+        bank_name = str(self.bank_name.get()).strip()
+        self._banks.remove(bank_name)
+        action.message.set('Bank %r Removed.' % (bank_name,))
+        self._banks.touch()
 
 
 class Banks(flow.Map, FolderMixin):
@@ -196,7 +214,7 @@ class Banks(flow.Map, FolderMixin):
     default_cam = flow.Connection(Cam)
     
     create_bank = flow.Child(CreateBankAction)
-    remove_bank = flow.Child(CreateBankAction)
+    remove_bank = flow.Child(RemoveBankAction)
 
     @classmethod
     def mapped_type(cls):
@@ -220,3 +238,4 @@ class Banks(flow.Map, FolderMixin):
 
     def children_names(self):
         return self.mapped_names()
+
