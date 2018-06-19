@@ -10,7 +10,6 @@ QMainWindow QToolBar QLabel {
     padding: 6px;
 }
 
-
 QMainWindow QToolBar, QMainWindow QToolBar QWidget {
     background-color: palette(mid);
     color: palette(text);
@@ -24,6 +23,10 @@ QMainWindow QToolBar {
 
 QMainWindow View > QWidget {
     background-color: palette(window);
+}
+
+QWidget[dialog="true"], QWidget[dialog="true"] > FlowPage {
+    background-color: palette(mid);
 }
 
 QMainWindow View QWidget {
@@ -46,6 +49,23 @@ QMainWindow View FlowPage > QWidget  {
     margin: 0px 8px;
     border-top-width: 1px;
     border-color: palette(dark);
+}
+
+QDialog > FlowPage  {
+    margin: 0px;
+    border-width: 0px;
+}
+
+QWidget[dialog="true"] > FlowPage > QWidget  {
+    background-color: palette(mid);
+    padding: 2px;
+    margin: 0px;
+}
+
+QWidget[dialog="true"] > FlowPage QTreeView  {
+    background-color: palette(mid);
+    padding: 2px;
+    margin: 0px;
 }
 
 QMainWindow View FlowPage FlowForm  {
@@ -107,10 +127,17 @@ DockTitleBar QPushButton {
     margin-right: 12px;
 }
 
-QPushButton, QToolButton {
+QPushButton {
+    border-width: 1px;
+    padding: 2px;
+    height: 22px;
+    border-color: palette(light);
+}
+
+QToolButton {
+    padding: 2px;
     border-width: 1px;
     border-color: palette(light);
-    height: 25px;
 }
 
 QPushButton:hover, QPushButton:selected, QToolButton:hover {
@@ -119,6 +146,7 @@ QPushButton:hover, QPushButton:selected, QToolButton:hover {
 }
 
 QToolButton[square="true"] {
+    padding: 0;
     margin-left: 2px;
     border-left-width: 2px;
     border-color: palette(mid);
@@ -135,6 +163,10 @@ QToolButton[no_border="true"]{
 QToolButton[no_border="true"]:hover {
     border-width: 1px;
     border-color: palette(highlight);
+}
+
+QToolButton QMenu {
+    padding: 2px;
 }
 
 QMenu {
@@ -226,7 +258,7 @@ View QTextEdit, View QLineEdit, View QWidget QDateTimeEdit {
     border-width: 1px;
     border-color: palette(light);
     border-radius: 2px;
-    height: 30px;
+    height: 25px;
     padding: 4px;
 }
 
@@ -382,7 +414,7 @@ QTabBar::tab:!selected:hover
 
 QCheckBox {
     spacing: 5px;
-    height: 25px;
+    height: 22px;
     padding: 0px;
     margin: 1px;
 }

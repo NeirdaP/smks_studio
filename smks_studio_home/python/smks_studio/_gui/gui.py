@@ -39,7 +39,7 @@ class MyStyle(Style):
         palette.setColor(QtGui.QPalette.WindowText, QtGui.QColor(190, 230, 230))
         palette.setColor(QtGui.QPalette.Window, QtGui.QColor(60, 67, 70, 128))
         palette.setColor(QtGui.QPalette.Text, QtGui.QColor(200, 220, 220))
-        palette.setColor(QtGui.QPalette.Base, QtGui.QColor(40, 47, 50))
+        palette.setColor(QtGui.QPalette.Base, QtGui.QColor(30, 37, 40, 128))
         palette.setColor(QtGui.QPalette.Dark, QtGui.QColor(30, 37, 40))
         palette.setColor(QtGui.QPalette.Light, QtGui.QColor(85, 117, 120))
         palette.setColor(QtGui.QPalette.Mid, QtGui.QColor(50, 57, 60))
@@ -101,10 +101,10 @@ class Banner(QtWidgets.QToolBar):
 class CustomTitleBar(DockTitleBar):
 
     def __init__(self, main_window_manager, dock, view):
+        self.title_lbl = None
         super(CustomTitleBar, self).__init__(main_window_manager, dock, view)
         self.setContentsMargins(0, 0, 0, 0)
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
-        self.install_tools()
 
     def install_tools(self):
         if not self.installed:
@@ -115,9 +115,9 @@ class CustomTitleBar(DockTitleBar):
             layout.setContentsMargins(0,0,0,0)
             layout.setSpacing(0)
             self.setLayout(layout)
-            title_lbl = QtWidgets.QLabel(self)
-            title_lbl.setText(self.parent().windowTitle())
-            layout.addWidget(title_lbl)
+            self.title_lbl = QtWidgets.QLabel(self)
+            self.title_lbl.setText(self.parent().windowTitle())
+            layout.addWidget(self.title_lbl)
             layout.addSpacerItem(QtWidgets.QSpacerItem(20, 20, QtWidgets.QSizePolicy.MinimumExpanding))
             duplicate_btn = QtWidgets.QPushButton()
             duplicate_btn.clicked.connect(self.duplicate_view)
@@ -133,6 +133,11 @@ class CustomTitleBar(DockTitleBar):
             layout.addWidget(close_btn)
 
             self.installed = True
+
+    def on_view_title_change(self):
+        super(CustomTitleBar, self).on_view_title_change()
+        if self.title_lbl:
+            self.title_lbl.setText(self.parent().windowTitle())
 
     def uninstall_tools(self):
         if self.installed:
