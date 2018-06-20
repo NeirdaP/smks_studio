@@ -103,7 +103,8 @@ class Asset(flow.Object, FolderMixin):
     
 #    def get_render_camera_name(self):
 #        return None
-    
+
+
 class AssetConfig(flow.Object):
 
     asset = flow.Parent()
@@ -122,7 +123,8 @@ class AssetConfig(flow.Object):
             self.scalp_set_name.set(
                 '%s_SCALP' % (self.asset.name(),)
             )
-        return super(AssetConfig, self).compute_child_value(child_value)
+        else:
+            return super(AssetConfig, self).compute_child_value(child_value)
 
     def get_bksn_set_name(self):
         return None

@@ -17,6 +17,10 @@ from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAc
 from .render import RenderLayers, LightingMusterSubmit
 
 
+def messager(message):
+    print(message)
+
+
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
                   do_scene_init, force_scene_init, cooked_path, cooked_namespace,
                   vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init):
@@ -350,8 +354,8 @@ class HairToolAction(MayaToolActionScript):
         shot = self._tools._lighting.shot
         return '%s_HAIR' % (shot.name(),), '%s_SCALP' % (shot.name(),)
 
+
 class CreateHairSetsAction(HairToolAction):
-    
     
     def needs_dialog(self):
         return True
@@ -362,6 +366,8 @@ class CreateHairSetsAction(HairToolAction):
             import maya.cmds
         except ImportError:
             raise
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        maya_utils._ensure_vray_loaded(messager)
         scalp_set = scalp_set_name
         if not maya.cmds.objExists(scalp_set):
             maya.cmds.sets(n=scalp_set)
@@ -372,6 +378,7 @@ class CreateHairSetsAction(HairToolAction):
         hair_set = hair_set_name
         if not maya.cmds.objExists(hair_set):
             maya.cmds.sets('HAIR', scalp_set, n=hair_set)
+        print("Done")
         
     def run(self, button):
         hair_set_name, scalp_set_name = self._get_hair_set_names()
