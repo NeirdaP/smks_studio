@@ -157,14 +157,10 @@ class ExistingBanksName(flow.values.ChoiceValue):
 
     def __init__(self, *args, **kwargs):
         super(ExistingBanksName, self).__init__(*args, **kwargs)
-        self._choices = self._banks.mapped_names()
 
     def choices(self):
-        return self._choices
+        return self._banks.mapped_names()
 
-    def update_name_list(self):
-        self._choices = self._banks.mapped_names()
-        self.touch()
 
 class ConfirmAction(flow.Action):
 
