@@ -94,11 +94,7 @@ class Bank(flow.Object, FolderMixin):
     _banks = flow.Parent()
     
     shared_vsl = flow.Child(SharedVSL)
-    assets = flow.Child(Assets).ui(sort_by="Name", show_filter=True)
-    
-    # OBSOLETE:
-    #default_lightset = flow.Connection(LightSet) #FIXME: WHY THE FUCK THIS ORDER IS NOT RESPECTED IN CLIENTS (index is 1)???
-    #default_cam = flow.Connection(Cam)
+    assets = flow.Child(Assets).ui(sort_by="Name", show_filter=True, columns_width=(60, 40), auto_fit=False)
     
     def get_asset_count(self):
         return len(self.assets)
