@@ -14,25 +14,31 @@ from ...event_log import EventLog
 class InitializeModAction(flow.Action):
     
     SHOW_IN_PARENT_INLINE = False
+    CANCEL_BTN = 'Cancel'
 
     _mod = flow.Parent()
     _publish_message = flow.Param('Initialization.')
     
     def get_buttons(self):
         self.message.set('')
-        scene = self._mod.scene
-        if scene.exists.get():
+        if self._mod.scene.exists.get():
             self.message.set('Mod Scene exists! Reset?')
-            return ['Reset the Mod scene']
+            return ['Reset the Mod scene', InitializeModAction.CANCEL_BTN]
         else:
             return ['Create the Mod scene']
 
     def needs_dialog(self):
-        return True
+        if self._mod.scene.exists.get():
+            self.message.set('Mod Scene exists! Reset?')
+            return True
+        else:
+            return False
         
     def run(self, button):
-        self._mod.log.log('Initialize', 'Running Mod scene initialization.')
-        assets_module.init_maya_scene(self._mod.scene.filename.get(), button, self.message.set)
+        if button != InitializeModAction.CANCEL_BTN:
+            self._mod.log.log('Initialize', 'Running Mod scene initialization.')
+            assets_module.init_maya_scene(self._mod.scene.filename.get(), button, self.message.set)
+            self._mod.touch()
         
 #class UpdateSetupAction(flow.Action):
 #    
