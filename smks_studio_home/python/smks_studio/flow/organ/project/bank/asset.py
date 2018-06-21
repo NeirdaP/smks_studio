@@ -41,8 +41,9 @@ class RemoveAssetAction(flow.Action):
         
         self.message.set('Removing Asset.')
         asset_name = self._asset.name()
-        self._asset.bank.assets.remove(asset_name)
-        self.message.set('Asset %r removed.' % (asset_name,))
+        bank = self._asset.bank
+        bank.assets.remove(asset_name)
+        return self.get_result(goto=bank.oid())
 
 class AssetSourcesFolder(Browser):
     
