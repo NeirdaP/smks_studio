@@ -3,7 +3,8 @@
 }
 
 QMainWindow {
-    background-color: qlineargradient(x1:0, y1:0, x2:0.5, y2:1, stop:0 palette(dark), stop:1 palette(light));
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                stop:0 white, stop: 0.4 palette(midlight), stop:1 palette(window));
 }
 
 QMainWindow QToolBar QLabel {
@@ -12,7 +13,7 @@ QMainWindow QToolBar QLabel {
 
 QMainWindow QToolBar, QMainWindow QToolBar QWidget {
     background-color: palette(mid);
-    color: palette(text);
+    color: palette(light);
     padding: 4px;
 }
 
@@ -23,6 +24,8 @@ QMainWindow QToolBar {
 
 QMainWindow View > QWidget {
     background-color: palette(window);
+    margin: 0;
+    padding: 0;
 }
 
 QWidget[dialog="true"], QWidget[dialog="true"] > FlowPage {
@@ -30,25 +33,39 @@ QWidget[dialog="true"], QWidget[dialog="true"] > FlowPage {
 }
 
 QMainWindow View QWidget {
-    margin-top: 1;
+    margin-top: 1px;
     margin-bottom: 1px;
-    margin-left: 8px;
-    margin-right: 8px;
+    margin-left: 6px;
+    margin-right: 3px;
+}
+
+QMainWindow View > QWidget {
+    margin-left: 12px;
+    margin-right: 12px;
 }
 
 QMainWindow View FlowPage  {
-    margin-bottom: 4px;
-    border-width: 8px;
+    margin-bottom: 8px;
+    border-width: 12px;
     border-top-width: 0px;
     border-color: transparent;
 }
 
-QMainWindow View FlowPage > QWidget  {
+QMainWindow View FlowPage NavigationBar  {
+    background-color: palette(window);
+    padding: 1px;
+    margin: 0px 12px;
+    border-bottom-width: 1px;
+    border-color: palette(dark);
+}
+
+QMainWindow View FlowPage FlowForm  {
     background-color: palette(window);
     padding: 4px;
-    margin: 0px 8px;
+    margin: 0px 12px;
+    margin-bottom: 8px;
     border-top-width: 1px;
-    border-color: palette(dark);
+    border-color: palette(mid);
 }
 
 QDialog > FlowPage  {
@@ -58,18 +75,16 @@ QDialog > FlowPage  {
 
 QWidget[dialog="true"] > FlowPage > QWidget  {
     background-color: palette(mid);
+    color: palette(light);
     padding: 2px;
     margin: 0px;
 }
 
 QWidget[dialog="true"] > FlowPage QTreeView  {
     background-color: palette(mid);
+    alternate-background-color: palette(light);
     padding: 2px;
     margin: 0px;
-}
-
-QMainWindow View FlowPage FlowForm  {
-    margin-bottom: 4px;
 }
 
 QMainWindow View FlowPage > QWidget QWidget {
@@ -77,67 +92,45 @@ QMainWindow View FlowPage > QWidget QWidget {
     margin: 0px;
 }
 
-View FlowPage NavigationBar > QFrame {
-    border-left-width: 1px;
-    border-color: palette(base);
-    margin: 5px 0px;
-}
-
-QMainWindow View FlowPage QWidget[edited="true"], QMainWindow View FlowPage QWidget QTextEdit[edited="true"] {
-    font-weight: bold;
-    background-color: palette(dark);
-}
-
-QMainWindow View FlowPage QWidget[error="true"],
- QMainWindow View FlowPage QWidget QTextEdit[error="true"],
-  QMainWindow View FlowPage QWidget QDateTimeEdit[error="true"] {
-    border-color: red;
-    border-width: 1px;
-}
-
-QMainWindow View FlowPage QWidget[error="true"] QToolTip,
- QMainWindow View FlowPage QWidget QTextEdit[error="true"] QToolTip,
-  QMainWindow View FlowPage QWidget QDateTimeEdit[error="true"] QToolTip{
-    border-color: red;
-    border-width: 1px;
-    background-color: #FFAAAA;
-}
-
 DockTitleBar {
     background-color: palette(mid);
-    border-color: palette(highlighted);
-    border-width: 1px;
-    margin-bottom: 0px;
-    margin-top: 4px;
-    margin-left: 8px;
-    margin-right: 8px;
-    border-top-right-radius: 4px;
-    border-top-left-radius: 4px;
+    color: palette(light);
+    border-color: transparent;
+    border-width: 12px;
+    padding: 8px 0;
+    margin: 0 8px;
+    border-bottom-width: 0;
+    border-top-right-radius: 14px;
+    border-top-left-radius: 14px;
 }
 
 DockTitleBar QLabel {
-    border-width: 0px;
-    margin-left: 12px;
-    margin-right: 2px;
+    color: palette(light);
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    margin-left: 16px;
 }
 
 DockTitleBar QPushButton {
-    border-width: 0px;
-    margin-left: 2px;
-    margin-right: 12px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    margin-right: 16px;
 }
 
 QPushButton {
     border-width: 1px;
     padding: 2px;
     height: 22px;
-    border-color: palette(light);
+    border-color: palette(mid);
 }
 
 QToolButton {
-    padding: 2px;
+    padding: 1px;
     border-width: 1px;
-    border-color: palette(light);
+    border-color: palette(mid);
+    color: palette(text);
 }
 
 QPushButton:hover, QPushButton:selected, QToolButton:hover {
@@ -147,8 +140,8 @@ QPushButton:hover, QPushButton:selected, QToolButton:hover {
 
 QToolButton[square="true"] {
     padding: 0;
-    margin-left: 2px;
-    border-left-width: 2px;
+    margin-left: 1px;
+    border-left-width: 1px;
     border-color: palette(mid);
     border-radius: 0px;
 }
@@ -170,7 +163,8 @@ QToolButton QMenu {
 }
 
 QMenu {
-    background-color: palette(dark);
+    background-color: palette(midlight);
+    color: palette(window-text)
 }
 
 QMenu::item{
@@ -179,12 +173,12 @@ QMenu::item{
     height: 22px;
     padding-left: 30px;
     padding-right: 20px;
+    color: palette(window-text)
 }
 
 QMenuBar {
-    border-width: -5px;
-    padding: 5px;
-    margin: 0px;
+    padding: 1px 5px;
+    margin: 0px 4px;
     spacing: 2px; /* spacing between menu bar items */
 }
 
@@ -193,6 +187,7 @@ QMenuBar::item {
     margin-left: 3px;
     padding: 2px;
     height: 20px;
+    color: palette(window-text)
 }
 
 QMenu::item:selected, QMenuBar::item:selected { /* when selected using mouse or keyboard */
@@ -201,7 +196,7 @@ QMenu::item:selected, QMenuBar::item:selected { /* when selected using mouse or 
 }
 
 QMenu::item:pressed, QMenuBar::item:pressed {
-    background: palette(dark);
+    background: palette(light);
     color: palette(text)
 }
 
@@ -227,12 +222,14 @@ QMenu::icon:!checked
 
 QToolButton[hide_arrow="true"]::menu-indicator { image: none; }
 
+QMainWindow QTreeView {
+}
+
 QMainWindow QTreeView::item {
     padding: 0px 2px;
     margin: 0px 2px;
     border-top-width: 5px;
     border-bottom-width: 5px;
-    /* background-color: red; */
 }
 
 QMainWindow QTreeView::item:hover {
@@ -253,18 +250,38 @@ QMainWindow QTreeView::item:has-children {
     /* background-color: blue; */
 }
 
-View QTextEdit, View QLineEdit, View QWidget QDateTimeEdit {
+QTextEdit, QLineEdit, QWidget QDateTimeEdit {
     background-color: palette(base);
     border-width: 1px;
-    border-color: palette(light);
+    border-color: palette(mid);
     border-radius: 2px;
     height: 25px;
     padding: 4px;
 }
 
-View QTextEdit:read-only, View QWidget QWidget QTextEdit:read-only{
+QTextEdit:read-only {
     border-color: palette(mid);
     background-color: palette(window);
+}
+
+QWidget[edited="true"] {
+    font-weight: bold;
+    background-color: palette(dark);
+}
+
+QWidget[error="true"],
+QTextEdit[error="true"],
+QDateTimeEdit[error="true"] {
+    border-color: red;
+    border-width: 1px;
+}
+
+QWidget[error="true"] QToolTip,
+QTextEdit[error="true"] QToolTip,
+QDateTimeEdit[error="true"] QToolTip{
+    border-color: red;
+    border-width: 1px;
+    background-color: #FFAAAA;
 }
 
 View QPushButton:disable{
@@ -283,7 +300,8 @@ View QHeaderView {
 }
 
 View QHeaderView::section {
-     background-color: palette(light);
+     background-color: palette(mid);
+     color: palette(light);
      padding: 4px;
      border: none;
      border-right: 1px solid palette(mid);
@@ -295,7 +313,7 @@ View MapFieldFilterLineEdit {
     padding: 4px;
     height: 22px;
     font-size: 11pt;
-    border-color: palette(light);
+    border-color: palette(mid);
 }
 
 View QTreeView[table="true"] {
@@ -304,7 +322,7 @@ View QTreeView[table="true"] {
 	padding: 0;
 	margin: 0;
 	border-width: 1px;
-    border-color: palette(light);
+    border-color: palette(mid);
     border-radius: 2px;
 }
 
@@ -314,7 +332,7 @@ View QTreeView[table="true"]::item {
 	border-style: solid;
     border-width: 0;
     border-right-width: 1px;
-    border-color: palette(light);
+    border-color: palette(mid);
 }
 
 View QTreeView[table="true"]::item:hover {
@@ -380,7 +398,7 @@ QTabBar::tab:last
 
 QTabBar::tab:!selected
 {
-    color: palette(text);
+    color: palette(light);
     border-bottom-style: solid;
     margin-top: 3px;
     background-color: palette(mid);
@@ -422,10 +440,10 @@ QCheckBox {
 QCheckBox::indicator {
     width: 15px;
     height: 15px;
-    border-radius: 2px;
-    border-width: 2px;
+    border-radius: 0;
+    border-width: 1px;
     border-style: solid;
-    border-color: palette(light);
+    border-color: palette(mid);
 }
 
 QCheckBox::indicator:unchecked {

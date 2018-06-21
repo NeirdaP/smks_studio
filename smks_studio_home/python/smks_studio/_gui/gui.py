@@ -7,6 +7,7 @@ from kabaret.app import resources
 
 from smks_studio.resources import gui as _ # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
+from smks_studio.resources import font as _
 
 # from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 from kabaret.app.ui.gui.styles import Style, StylesManager
@@ -34,22 +35,25 @@ class MyStyle(Style):
         # setup the palette
         palette = QtWidgets.QApplication.palette()
         # A color to indicate a selected item or the current item. By default, the highlight color is Qt.darkBlue.
-        palette.setColor(QtGui.QPalette.Highlight, QtGui.QColor(126, 255, 255))
+        palette.setColor(QtGui.QPalette.Highlight, QtGui.QColor(148, 125, 255))
         palette.setColor(QtGui.QPalette.HighlightedText, QtGui.QColor(12, 20, 20))
-        palette.setColor(QtGui.QPalette.WindowText, QtGui.QColor(190, 230, 230))
-        palette.setColor(QtGui.QPalette.Window, QtGui.QColor(60, 67, 70, 128))
-        palette.setColor(QtGui.QPalette.Text, QtGui.QColor(200, 220, 220))
-        palette.setColor(QtGui.QPalette.Base, QtGui.QColor(30, 37, 40, 128))
-        palette.setColor(QtGui.QPalette.Dark, QtGui.QColor(30, 37, 40))
-        palette.setColor(QtGui.QPalette.Light, QtGui.QColor(85, 117, 120))
-        palette.setColor(QtGui.QPalette.Mid, QtGui.QColor(50, 57, 60))
+        palette.setColor(QtGui.QPalette.WindowText, QtGui.QColor(12, 20, 20))
+        palette.setColor(QtGui.QPalette.Window, QtGui.QColor(240, 240, 240, 120))
+        palette.setColor(QtGui.QPalette.AlternateBase, QtGui.QColor(240, 230, 230))
+        palette.setColor(QtGui.QPalette.Text, QtGui.QColor(12, 20, 20))
+        palette.setColor(QtGui.QPalette.Base, QtGui.QColor(250, 250, 250))
+        palette.setColor(QtGui.QPalette.Dark, QtGui.QColor(110, 110, 110))
+        palette.setColor(QtGui.QPalette.Light, QtGui.QColor(255, 230, 238))
+        palette.setColor(QtGui.QPalette.Mid, QtGui.QColor(156, 28, 35))
+        palette.setColor(QtGui.QPalette.Midlight, QtGui.QColor(215, 180, 195))
 
         widget.setPalette(palette)
 
         widget.setStyleSheet(self.getCSS())
 
-        sans_font = QtGui.QFont("Verdana", 11)
-        widget.setFont(sans_font)
+        id = QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'ropa-sans'))
+        font = QtGui.QFont(QtGui.QFontDatabase.applicationFontFamilies(id)[0], 14)
+        widget.setFont(font)
 
     def getCSS(self):
         this_folder = os.path.dirname(__file__)
@@ -103,7 +107,6 @@ class CustomTitleBar(DockTitleBar):
     def __init__(self, main_window_manager, dock, view):
         self.title_lbl = None
         super(CustomTitleBar, self).__init__(main_window_manager, dock, view)
-        self.setContentsMargins(0, 0, 0, 0)
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
 
     def install_tools(self):
@@ -112,25 +115,27 @@ class CustomTitleBar(DockTitleBar):
                 layout = self.layout()
             else:
                 layout = QtWidgets.QHBoxLayout(self)
-            layout.setContentsMargins(0,0,0,0)
-            layout.setSpacing(0)
+
             self.setLayout(layout)
             self.title_lbl = QtWidgets.QLabel(self)
             self.title_lbl.setText(self.parent().windowTitle())
-            layout.addWidget(self.title_lbl)
-            layout.addSpacerItem(QtWidgets.QSpacerItem(20, 20, QtWidgets.QSizePolicy.MinimumExpanding))
+            layout.addWidget(self.title_lbl, alignment=QtCore.Qt.AlignBottom)
+            layout.addSpacerItem(QtWidgets.QSpacerItem(35, 35, QtWidgets.QSizePolicy.MinimumExpanding))
             duplicate_btn = QtWidgets.QPushButton()
             duplicate_btn.clicked.connect(self.duplicate_view)
             duplicate_btn.setIcon(resources.get_icon(('icons.gui', 'duplicate')))
-            layout.addWidget(duplicate_btn)
+            layout.addWidget(duplicate_btn, alignment=QtCore.Qt.AlignBottom)
             self.maximize_butt = QtWidgets.QPushButton()
             self.maximize_butt.clicked.connect(self.toggle_maximized)
             self.maximize_butt.setIcon(resources.get_icon(('icons.gui', 'maximize')))
-            layout.addWidget(self.maximize_butt)
+            layout.addWidget(self.maximize_butt, alignment=QtCore.Qt.AlignBottom)
             close_btn = QtWidgets.QPushButton()
             close_btn.clicked.connect(self.parent().close)
             close_btn.setIcon(resources.get_icon(('icons.gui', 'remove-button')))
-            layout.addWidget(close_btn)
+            layout.addWidget(close_btn, alignment=QtCore.Qt.AlignBottom)
+
+            layout.setContentsMargins(4, 0, 4, 4)
+            layout.setSpacing(0)
 
             self.installed = True
 
@@ -153,9 +158,6 @@ class CustomTitleBar(DockTitleBar):
 
     def sizeHint(self):
         return QtCore.QSize(self.width(), 35)
-
-    def minimumSizeHint(self):
-        return QtCore.QSize(0, 30)
 
     def on_floating(self, b):
         if b:
