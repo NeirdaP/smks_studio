@@ -38,14 +38,14 @@ class MyStyle(Style):
         palette.setColor(QtGui.QPalette.Highlight, QtGui.QColor(148, 125, 255))
         palette.setColor(QtGui.QPalette.HighlightedText, QtGui.QColor(12, 20, 20))
         palette.setColor(QtGui.QPalette.WindowText, QtGui.QColor(12, 20, 20))
-        palette.setColor(QtGui.QPalette.Window, QtGui.QColor(240, 240, 240, 120))
+        palette.setColor(QtGui.QPalette.Window, QtGui.QColor(240, 240, 240))
         palette.setColor(QtGui.QPalette.AlternateBase, QtGui.QColor(240, 230, 230))
         palette.setColor(QtGui.QPalette.Text, QtGui.QColor(12, 20, 20))
         palette.setColor(QtGui.QPalette.Base, QtGui.QColor(250, 250, 250))
-        palette.setColor(QtGui.QPalette.Dark, QtGui.QColor(110, 110, 110))
+        palette.setColor(QtGui.QPalette.Dark, QtGui.QColor(158, 147, 150))
         palette.setColor(QtGui.QPalette.Light, QtGui.QColor(255, 230, 238))
         palette.setColor(QtGui.QPalette.Mid, QtGui.QColor(156, 28, 35))
-        palette.setColor(QtGui.QPalette.Midlight, QtGui.QColor(215, 180, 195))
+        palette.setColor(QtGui.QPalette.Midlight, QtGui.QColor(225, 210, 215))
 
         widget.setPalette(palette)
 
