@@ -404,6 +404,9 @@ class ExportHairToAssetAction(HairToolAction):
         self.message.set('Confirm export Hair to asset?')
         return ['Confirm']
 
+    def needs_dialog(self):
+        return True
+
     @classmethod
     def export_hair_to_asset(cls, hair_set_name, scene, vrak, wcase_name):
         try:
@@ -416,15 +419,15 @@ class ExportHairToAssetAction(HairToolAction):
         if not os.path.exists(os.path.dirname(scene)):
             os.makedirs(os.path.dirname(scene))
 
-            maya.cmds.select(hair_set_name, r=True, ne=True)
-            maya.cmds.file(scene, force=True, options="v=0;", typ="mayaAscii", es=True)
+        maya.cmds.select(hair_set_name, r=True, ne=True)
+        maya.cmds.file(scene, force=True, options="v=0;", typ="mayaAscii", es=True)
 
-            def messager(x):
-                sys.stderr.write(str(x) + '\\n')
+        def messager(x):
+            sys.stderr.write(str(x) + '\\n')
 
-            publish_msg = "Validated after export from work case %s" % wcase_name
-            utils.publish_file(scene, publish_msg, True, messager)
-            utils.publish_file(vrak, publish_msg, True, messager)
+        publish_msg = "Validated after export from work case %s" % wcase_name
+        utils.publish_file(scene, publish_msg, True, messager)
+        utils.publish_file(vrak, publish_msg, True, messager)
         
     def run(self, button):
         if button != 'Confirm':
