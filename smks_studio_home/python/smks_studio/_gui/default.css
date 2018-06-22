@@ -19,7 +19,17 @@ QToolBar {
 }
 
 QWidget[dialog="true"], QWidget[dialog="true"] > FlowPage {
-    background-color: palette(mid);
+    background-color: palette(midlight);
+    color: palette(text);
+}
+
+QDialog {
+    background-color: palette(midlight);
+    color: palette(text);
+}
+
+QDialog QWidget{
+    color: palette(text);
 }
 
 View > QWidget {
