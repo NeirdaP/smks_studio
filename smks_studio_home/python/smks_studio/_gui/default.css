@@ -142,7 +142,8 @@ NavigationBar QToolButton {
 }
 
 View QToolButton[square="true"] {
-    padding: 2px;
+    padding: 0;
+    margin: 0;
     margin-left: 2px;
     border-left-width: 1px;
     border-color: palette(mid);
