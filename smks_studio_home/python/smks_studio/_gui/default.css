@@ -19,12 +19,12 @@ QToolBar {
 }
 
 QWidget[dialog="true"], QWidget[dialog="true"] > FlowPage {
-    background-color: palette(midlight);
+    background-color: palette(window);
     color: palette(text);
 }
 
 QDialog {
-    background-color: palette(midlight);
+    background-color: palette(window);
     color: palette(text);
 }
 
@@ -178,7 +178,7 @@ QToolButton QMenu {
 }
 
 QMenu {
-    background-color: palette(light);
+    background-color: palette(window);
     color: palette(window-text)
 }
 
@@ -345,7 +345,7 @@ QTreeView[table="true"]::item {
 }
 
 QTreeView[table="true"]::item:hover {
-    background-color: palette(light);
+    background-color: palette(midlight);
     border-width: 1px 0px;
     border-color: palette(text);
 }

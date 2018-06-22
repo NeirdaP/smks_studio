@@ -226,7 +226,7 @@ class Banner(QtWidgets.QToolBar):
         if icon_path and os.path.exists(icon_path):
             icon = QtGui.QIcon(icon_path)
         else:
-            icon = resources.get_icon(('icons.flow', 'default_profile'))
+            icon = resources.get_icon(('icons.flow', 'default_profile2'))
         self.icon_lbl.setPixmap(icon.pixmap(50, 50))
 
     def contextMenuEvent(self, event):
