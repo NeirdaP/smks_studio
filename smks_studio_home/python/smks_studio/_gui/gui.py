@@ -104,25 +104,36 @@ class PaletteDialog(QtWidgets.QDialog):
         self.window_text_btn = self.make_btn(QtGui.QPalette.WindowText)
         layout.addRow('Window Text', self.window_text_btn)
         self.base_btn = self.make_btn(QtGui.QPalette.Base)
-        layout.addRow('Base', self.base_btn)
+        layout.addRow('Text Field, Table, Input Field, ...', self.base_btn)
         self.text_btn = self.make_btn(QtGui.QPalette.Text)
         layout.addRow('Text', self.text_btn)
         self.light_btn = self.make_btn(QtGui.QPalette.Light)
-        layout.addRow('Light', self.light_btn)
+        layout.addRow('Hover HighLight and Title color', self.light_btn)
         self.midlight_btn = self.make_btn(QtGui.QPalette.Midlight)
-        layout.addRow('MidLight', self.midlight_btn)
+        layout.addRow('Dialog', self.midlight_btn)
         self.mid_btn = self.make_btn(QtGui.QPalette.Mid)
-        layout.addRow('Mid', self.mid_btn)
+        layout.addRow('Border and Banner', self.mid_btn)
         self.dark_btn = self.make_btn(QtGui.QPalette.Dark)
         layout.addRow('Dark', self.dark_btn)
         self.button_btn = self.make_btn(QtGui.QPalette.Button)
         layout.addRow('Button', self.button_btn)
 
-        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel |
+                                             QtWidgets.QDialogButtonBox.Apply)
+        buttons.clicked.connect(lambda button: button == buttons.button(QtWidgets.QDialogButtonBox.Apply)
+                                               and self.apply())
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         self.layout().addWidget(buttons)
         self.adjustSize()
+        self.apply_callback = []
+
+    def add_apply_callback(self, callback):
+        self.apply_callback.append(callback)
+
+    def apply(self):
+        for callback in self.apply_callback:
+            callback()
 
     def make_btn(self, color_role):
         pixmap = QtGui.QPixmap(64, 64)
@@ -222,33 +233,37 @@ class Banner(QtWidgets.QToolBar):
         self.menu.exec_(self.mapToGlobal(event.pos()))
         event.accept()
 
+    def handle_color_dialog(self, dialog):
+        settings = QtCore.QSettings()
+        settings.beginGroup('colors')
+        color = dialog.palette.color(QtGui.QPalette.Light)
+        settings.setValue('light', color)
+        color = dialog.palette.color(QtGui.QPalette.Highlight)
+        settings.setValue('highlight', color)
+        color = dialog.palette.color(QtGui.QPalette.Mid)
+        settings.setValue('mid', color)
+        color = dialog.palette.color(QtGui.QPalette.Midlight)
+        settings.setValue('midlight', color)
+        color = dialog.palette.color(QtGui.QPalette.Dark)
+        settings.setValue('dark', color)
+        color = dialog.palette.color(QtGui.QPalette.Window)
+        settings.setValue('window', color)
+        color = dialog.palette.color(QtGui.QPalette.Button)
+        settings.setValue('button', color)
+        color = dialog.palette.color(QtGui.QPalette.Text)
+        settings.setValue('text', color)
+        color = dialog.palette.color(QtGui.QPalette.Base)
+        settings.setValue('base', color)
+        color = dialog.palette.color(QtGui.QPalette.WindowText)
+        settings.setValue('window_text', color)
+        settings.endGroup()
+        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+
     def show_color_dialog(self):
         dialog = PaletteDialog(self)
+        dialog.add_apply_callback(lambda: self.handle_color_dialog(dialog))
         if dialog.exec_() == QtWidgets.QDialog.Accepted:
-            settings = QtCore.QSettings()
-            settings.beginGroup('colors')
-            color = dialog.palette.color(QtGui.QPalette.Light)
-            settings.setValue('light', color)
-            color = dialog.palette.color(QtGui.QPalette.Highlight)
-            settings.setValue('highlight', color)
-            color = dialog.palette.color(QtGui.QPalette.Mid)
-            settings.setValue('mid', color)
-            color = dialog.palette.color(QtGui.QPalette.Midlight)
-            settings.setValue('midlight', color)
-            color = dialog.palette.color(QtGui.QPalette.Dark)
-            settings.setValue('dark', color)
-            color = dialog.palette.color(QtGui.QPalette.Window)
-            settings.setValue('window', color)
-            color = dialog.palette.color(QtGui.QPalette.Button)
-            settings.setValue('button', color)
-            color = dialog.palette.color(QtGui.QPalette.Text)
-            settings.setValue('text', color)
-            color = dialog.palette.color(QtGui.QPalette.Base)
-            settings.setValue('base', color)
-            color = dialog.palette.color(QtGui.QPalette.WindowText)
-            settings.setValue('window_text', color)
-            settings.endGroup()
-        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+            self.handle_color_dialog(dialog)
 
 
     def change_profile(self):
