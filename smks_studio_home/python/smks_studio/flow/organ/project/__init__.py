@@ -23,11 +23,11 @@ class OrganProject(flow.Object, FolderMixin):
 
     vraks = flow.Child(ProjVraks)
 
-    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False).ui(style={'header_color': (120, 200, 0)})
+    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
 
-    films = flow.Child(Films).ui(style={'header_color': (200, 80, 0)})
+    films = flow.Child(Films)
 
-    edith = flow.Child(Edith).ui(style={'header_color': (120, 80, 200)})
+    edith = flow.Child(Edith)
 
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False)
     muster = flow.Child(Muster)

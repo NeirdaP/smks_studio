@@ -28,24 +28,31 @@ class MyStyle(Style):
 
     def __init__(self):
         super(MyStyle, self).__init__(MyStyle.STYLE_NAME)
+        self.targets = set()
 
     def apply(self, widget=None):
         widget = widget or QtWidgets.QApplication.instance()
 
+        settings = QtCore.QSettings()
+        settings.beginGroup('colors')
+
         # setup the palette
         palette = QtWidgets.QApplication.palette()
         # A color to indicate a selected item or the current item. By default, the highlight color is Qt.darkBlue.
-        palette.setColor(QtGui.QPalette.Highlight, QtGui.QColor(148, 125, 255))
-        palette.setColor(QtGui.QPalette.HighlightedText, QtGui.QColor(12, 20, 20))
-        palette.setColor(QtGui.QPalette.WindowText, QtGui.QColor(12, 20, 20))
-        palette.setColor(QtGui.QPalette.Window, QtGui.QColor(240, 240, 240))
-        palette.setColor(QtGui.QPalette.AlternateBase, QtGui.QColor(240, 230, 230))
-        palette.setColor(QtGui.QPalette.Text, QtGui.QColor(12, 20, 20))
-        palette.setColor(QtGui.QPalette.Base, QtGui.QColor(250, 250, 250))
-        palette.setColor(QtGui.QPalette.Dark, QtGui.QColor(158, 147, 150))
-        palette.setColor(QtGui.QPalette.Light, QtGui.QColor(255, 230, 238))
-        palette.setColor(QtGui.QPalette.Mid, QtGui.QColor(156, 28, 35))
-        palette.setColor(QtGui.QPalette.Midlight, QtGui.QColor(225, 210, 215))
+        palette.setColor(QtGui.QPalette.Highlight, settings.value('highlight', QtGui.QColor(148, 125, 255)))
+        palette.setColor(QtGui.QPalette.HighlightedText, settings.value('highlighted_text', QtGui.QColor(12, 20, 20)))
+        palette.setColor(QtGui.QPalette.WindowText, settings.value('window_text', QtGui.QColor(12, 20, 20)))
+        palette.setColor(QtGui.QPalette.Window, settings.value('window', QtGui.QColor(240, 240, 240)))
+        palette.setColor(QtGui.QPalette.AlternateBase, settings.value('alternate_base', QtGui.QColor(240, 230, 230)))
+        palette.setColor(QtGui.QPalette.Text, settings.value('text', QtGui.QColor(12, 20, 20)))
+        palette.setColor(QtGui.QPalette.Base, settings.value('base', QtGui.QColor(250, 250, 250)))
+        palette.setColor(QtGui.QPalette.Dark, settings.value('dark', QtGui.QColor(158, 147, 150)))
+        palette.setColor(QtGui.QPalette.Light, settings.value('light', QtGui.QColor(255, 230, 238)))
+        palette.setColor(QtGui.QPalette.Mid, settings.value('mid', QtGui.QColor(156, 28, 35)))
+        palette.setColor(QtGui.QPalette.Midlight, settings.value('midlight', QtGui.QColor(225, 210, 215)))
+        palette.setColor(QtGui.QPalette.Button, settings.value('button', QtGui.QColor(225, 220, 225)))
+
+        settings.endGroup()
 
         widget.setPalette(palette)
 
@@ -53,11 +60,19 @@ class MyStyle(Style):
 
         id = QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'ropa-sans'))
         font = QtGui.QFont(QtGui.QFontDatabase.applicationFontFamilies(id)[0], 14)
+        font = settings.value('font', font)
         widget.setFont(font)
+
+        self.targets.add(widget)
+
+    def update(self):
+        for target in self.targets:
+            self.apply(target)
 
     def getCSS(self):
         this_folder = os.path.dirname(__file__)
-        css_file = os.path.join(this_folder, 'default.css')
+        settings = QtCore.QSettings()
+        css_file = settings.value('css_file', os.path.join(this_folder, 'default.css'))
         with open(css_file, 'r') as r:
             css = r.read()
         return css
@@ -70,6 +85,61 @@ class MyStyle(Style):
             widget_css = m.group(1)
             widget.setStyleSheet("QWidget %s" % widget_css)
 
+
+class PaletteDialog(QtWidgets.QDialog):
+
+    def __init__(self, parent):
+        super(PaletteDialog, self).__init__(parent)
+        layout = QtWidgets.QFormLayout()
+        self.setLayout(QtWidgets.QVBoxLayout())
+        self.layout().addLayout(layout)
+        self.palette = QtGui.QPalette(QtWidgets.QApplication.instance().palette())
+
+        self.highlight_btn = self.make_btn(QtGui.QPalette.Highlight)
+        layout.addRow('Highlight', self.highlight_btn)
+        self.highlighted_text_btn = self.make_btn(QtGui.QPalette.HighlightedText)
+        layout.addRow('Highlighted Text', self.highlighted_text_btn)
+        self.window_btn = self.make_btn(QtGui.QPalette.Window)
+        layout.addRow('Window', self.window_btn)
+        self.window_text_btn = self.make_btn(QtGui.QPalette.WindowText)
+        layout.addRow('Window Text', self.window_text_btn)
+        self.base_btn = self.make_btn(QtGui.QPalette.Base)
+        layout.addRow('Base', self.base_btn)
+        self.text_btn = self.make_btn(QtGui.QPalette.Text)
+        layout.addRow('Text', self.text_btn)
+        self.light_btn = self.make_btn(QtGui.QPalette.Light)
+        layout.addRow('Light', self.light_btn)
+        self.midlight_btn = self.make_btn(QtGui.QPalette.Midlight)
+        layout.addRow('MidLight', self.midlight_btn)
+        self.mid_btn = self.make_btn(QtGui.QPalette.Mid)
+        layout.addRow('Mid', self.mid_btn)
+        self.dark_btn = self.make_btn(QtGui.QPalette.Dark)
+        layout.addRow('Dark', self.dark_btn)
+        self.button_btn = self.make_btn(QtGui.QPalette.Button)
+        layout.addRow('Button', self.button_btn)
+
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        self.layout().addWidget(buttons)
+        self.adjustSize()
+
+    def make_btn(self, color_role):
+        pixmap = QtGui.QPixmap(64, 64)
+        pixmap.fill(QtGui.QColor(self.palette.color(color_role)))
+        btn = QtWidgets.QPushButton()
+        btn.setIcon(QtGui.QIcon(pixmap))
+        btn.clicked.connect(lambda: self._change_color(btn, color_role))
+        return btn
+
+    def _change_color(self, btn, color_role):
+        color = QtWidgets.QColorDialog.getColor(self.palette.color(color_role), self)
+        if color.isValid():
+            self.palette.setColor(color_role, color)
+            pixmap = QtGui.QPixmap(64, 64)
+            pixmap.fill(QtGui.QColor(self.palette.color(color_role)))
+            btn.setIcon(QtGui.QIcon(pixmap))
+
 class Banner(QtWidgets.QToolBar):
 
     @classmethod
@@ -81,16 +151,17 @@ class Banner(QtWidgets.QToolBar):
         self.session = session
 
         self.setObjectName("banner")
-        self.setAutoFillBackground(True)
 
-        icon = resources.get_icon(('icons.gui', 'kabaret_icon'))
-        icon_lbl = QtWidgets.QLabel(self)
-        icon_lbl.setPixmap(icon.pixmap(50, 50))
-        icon_lbl.setMinimumHeight(55)
-        self.addWidget(icon_lbl)
+        username = self.session.session_uid().split(':')[0]
+
+        self.icon_lbl = QtWidgets.QLabel(self)
+        self.icon_lbl.setMinimumHeight(55)
+        self.update_user_picture()
+        self.addWidget(self.icon_lbl)
 
         session_lbl = QtWidgets.QLabel(self)
-        session_lbl.setText(self.session.session_uid())
+
+        session_lbl.setText(username)
         session_lbl.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
         sans_font = QtWidgets.QApplication.instance().font()
         sans_font.setPointSize(13)
@@ -101,6 +172,133 @@ class Banner(QtWidgets.QToolBar):
         self.setMovable(False)
         self.setFloatable(False)
 
+        self.show_color_dialog_action = QtWidgets.QAction(self)
+        self.show_color_dialog_action.setText("Customize Colors...")
+
+        self.change_profile_action = QtWidgets.QAction(self)
+        self.change_profile_action.setText("Change Picture...")
+
+        self.change_css_action = QtWidgets.QAction(self)
+        self.change_css_action.setText("Change CSS...")
+
+        self.save_settings_action = QtWidgets.QAction(self)
+        self.save_settings_action.setText("Save Settings...")
+
+        self.load_settings_action = QtWidgets.QAction(self)
+        self.load_settings_action.setText("Load Settings...")
+
+        self.reset_settings_action = QtWidgets.QAction(self)
+        self.reset_settings_action.setText("Reset Settings")
+
+        self.menu = QtWidgets.QMenu(self)
+        self.menu.addAction(self.show_color_dialog_action)
+        self.menu.addAction(self.change_profile_action)
+        self.menu.addAction(self.change_css_action)
+        self.menu.addAction(self.save_settings_action)
+        self.menu.addAction(self.load_settings_action)
+        self.menu.addAction(self.reset_settings_action)
+
+        self.show_color_dialog_action.triggered.connect(self.show_color_dialog)
+        self.change_profile_action.triggered.connect(self.change_profile)
+        self.change_css_action.triggered.connect(self.change_css)
+        self.save_settings_action.triggered.connect(self.save_settings)
+        self.load_settings_action.triggered.connect(self.load_settings)
+        self.reset_settings_action.triggered.connect(self.reset_settings)
+
+    def update_user_picture(self):
+        username = self.session.session_uid().split(':')[0]
+        settings = QtCore.QSettings()
+        settings.beginGroup('user_image')
+        icon_path = settings.value(username, '')
+        settings.endGroup()
+
+        if icon_path and os.path.exists(icon_path):
+            icon = QtGui.QIcon(icon_path)
+        else:
+            icon = resources.get_icon(('icons.flow', 'default_profile'))
+        self.icon_lbl.setPixmap(icon.pixmap(50, 50))
+
+    def contextMenuEvent(self, event):
+        self.menu.exec_(self.mapToGlobal(event.pos()))
+        event.accept()
+
+    def show_color_dialog(self):
+        dialog = PaletteDialog(self)
+        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+            settings = QtCore.QSettings()
+            settings.beginGroup('colors')
+            color = dialog.palette.color(QtGui.QPalette.Light)
+            settings.setValue('light', color)
+            color = dialog.palette.color(QtGui.QPalette.Highlight)
+            settings.setValue('highlight', color)
+            color = dialog.palette.color(QtGui.QPalette.Mid)
+            settings.setValue('mid', color)
+            color = dialog.palette.color(QtGui.QPalette.Midlight)
+            settings.setValue('midlight', color)
+            color = dialog.palette.color(QtGui.QPalette.Dark)
+            settings.setValue('dark', color)
+            color = dialog.palette.color(QtGui.QPalette.Window)
+            settings.setValue('window', color)
+            color = dialog.palette.color(QtGui.QPalette.Button)
+            settings.setValue('button', color)
+            color = dialog.palette.color(QtGui.QPalette.Text)
+            settings.setValue('text', color)
+            color = dialog.palette.color(QtGui.QPalette.Base)
+            settings.setValue('base', color)
+            color = dialog.palette.color(QtGui.QPalette.WindowText)
+            settings.setValue('window_text', color)
+            settings.endGroup()
+        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+
+
+    def change_profile(self):
+        username = self.session.session_uid().split(':')[0]
+        settings = QtCore.QSettings()
+        settings.beginGroup('user_image')
+        picture = settings.value(username, resources.get('icons.flow', 'default_profile'))
+        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Image", picture,
+                                                         "Image Files (*.png *.jpg *.bmp)")
+        if filename[0]:
+            settings.setValue(username, filename[0])
+        settings.endGroup()
+        self.update_user_picture()
+
+    def change_css(self):
+        settings = QtCore.QSettings()
+        this_folder = os.path.dirname(__file__)
+        css_file = settings.value('css_file', os.path.join(this_folder, 'default.css'))
+        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open CSS File",
+                                                         css_file,
+                                                         "CSS Files (*.css)")
+        if filename[0]:
+            settings.setValue('css_file', filename[0])
+        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+
+    def load_settings(self):
+        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Settings File",
+                                                         '',
+                                                         "Settings Files (*.ini)")
+        if filename[0]:
+            settings = QtCore.QSettings(filename[0], QtCore.QSettings.IniFormat)
+            own_settings = QtCore.QSettings()
+            for key in settings.allKeys():
+                own_settings.setValue(key, settings.value(key))
+        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+
+    def save_settings(self):
+        filename = QtWidgets.QFileDialog.getSaveFileName(self, "Save Settings File",
+                                                         '',
+                                                         "Settings Files (*.ini)")
+        if filename[0]:
+            settings = QtCore.QSettings(filename[0], QtCore.QSettings.IniFormat)
+            own_settings = QtCore.QSettings()
+            for key in own_settings.allKeys():
+                settings.setValue(key, own_settings.value(key))
+
+    def reset_settings(self):
+        settings = QtCore.QSettings()
+        settings.clear()
+        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
 
 class CustomTitleBar(DockTitleBar):
 
