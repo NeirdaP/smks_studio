@@ -5,32 +5,48 @@ from kabaret.app import resources
 class ColorPicker(QtWidgets.QDialog):
 
     def __init__(self):
-        super(ColorPicker, self).__init__(None, QtCore.Qt.FramelessWindowHint)
+        super(ColorPicker, self).__init__(None)
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         self.color = QtGui.QColor()
+        self.dropper_pix = resources.get_icon(('icons.gui','dropper')).pixmap(20, 20)
         desktop = QtWidgets.QApplication.desktop()
+        self.screen_pix = QtGui.QPixmap.grabWindow(desktop.winId(), 0, 0, desktop.width(), desktop.height()).toImage()
         self.setFixedSize(desktop.width(), desktop.height())
-        self.setCursor(resources.get_icon(('icons.gui', 'dropper')).pixmap(10,10))
+        self.timer = QtCore.QTimer()
+        self.timer.setInterval(33)
+        self.timer.timeout.connect(self.update)
+
+    def showEvent(self, e):
+        self.move(0, 0)
+        self.timer.start()
+        super(ColorPicker, self).showEvent(e)
 
     def mouseReleaseEvent(self, event):
-        desktop = QtWidgets.QApplication.desktop()
-        screen_pix = QtGui.QPixmap.grabWindow(
-            desktop.winId(), 0, 0, desktop.width(), desktop.height()
-        )
-        self.color = QtGui.QColor(screen_pix.toImage().pixel(event.pos()))
+        self.releaseMouse()
+        self.color = QtGui.QColor(self.screen_pix.pixel(event.pos()))
         self.accept()
 
     def keyReleaseEvent(self, event):
         if event.key() == QtCore.Qt.Key_Escape:
+            self.releaseMouse()
             self.reject()
 
     def paintEvent(self, event):
+        super(ColorPicker, self).paintEvent(event)
         painter = QtGui.QPainter(self)
-        desktop = QtWidgets.QApplication.desktop()
-        screen_pix = QtGui.QPixmap.grabWindow(
-            desktop.winId(), 0, 0, desktop.width(), desktop.height()
-        )
-        painter.drawPixmap(QtCore.QPoint(0,0), screen_pix)
+        painter.drawImage(QtCore.QPoint(0, 0), self.screen_pix)
+
+        painter = QtGui.QPainter()
+        pix = QtGui.QPixmap(60,60)
+        pix.fill(QtGui.QColor(255,255,255,0))
+        painter.begin(pix)
+        color = QtGui.QColor(self.screen_pix.pixel(self.mapFromGlobal(self.cursor().pos())))
+        painter.setBrush(color)
+        painter.drawPixmap(QtCore.QPoint(30, 10), self.dropper_pix)
+        painter.drawEllipse(QtCore.QPoint(45, 25), 5, 5)
+
+        painter.end()
+        self.setCursor(pix)
 
 
 class SmksColorDialog(QtWidgets.QColorDialog):
@@ -77,7 +93,6 @@ class SmksColorDialog(QtWidgets.QColorDialog):
         dialog = ColorPicker()
         if dialog.exec_() == QtWidgets.QDialog.Accepted:
             self.setCurrentColor(dialog.color)
-
 
 
 class PaletteDialog(QtWidgets.QDialog):
