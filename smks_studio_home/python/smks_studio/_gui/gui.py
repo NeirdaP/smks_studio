@@ -1,6 +1,5 @@
 
 import sys, os
-import re
 
 from kabaret.app.ui import gui
 from kabaret.app import resources
@@ -21,7 +20,6 @@ class MyStyle(Style):
     This is to show how to add a style to the app, and make it the default one.
     Beware that a style needs more than this to be readable (tabbed dock window and
     splitters need some luvin'!)
-
     '''
 
     STYLE_NAME = 'Kabaret_2_Default'
@@ -51,12 +49,13 @@ class MyStyle(Style):
         palette.setColor(QtGui.QPalette.Mid, settings.value('mid', QtGui.QColor(156, 28, 35)))
         palette.setColor(QtGui.QPalette.Midlight, settings.value('midlight', QtGui.QColor(225, 210, 215)))
         palette.setColor(QtGui.QPalette.Button, settings.value('button', QtGui.QColor(225, 220, 225)))
+        palette.setColor(QtGui.QPalette.ButtonText, settings.value('button_text', QtGui.QColor(12, 20, 20)))
 
         settings.endGroup()
 
         widget.setPalette(palette)
 
-        widget.setStyleSheet(self.getCSS())
+        self.apply_css(widget, self.get_css())
 
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'exo-2-0'))
@@ -72,21 +71,13 @@ class MyStyle(Style):
         for target in self.targets:
             self.apply(target)
 
-    def getCSS(self):
+    def get_css(self):
         this_folder = os.path.dirname(__file__)
         settings = QtCore.QSettings()
         css_file = settings.value('css_file', os.path.join(this_folder, 'default.css'))
         with open(css_file, 'r') as r:
             css = r.read()
         return css
-
-    def applyCSS(self, widget):
-        css = self.getCSS()
-        widget_class = widget.__class__.__name__
-        m = re.search("%s\s*([^{}]+{\s*[^{}]+\s*})" % widget_class, css)
-        if m is not None:
-            widget_css = m.group(1)
-            widget.setStyleSheet("QWidget %s" % widget_css)
 
 
 class PaletteDialog(QtWidgets.QDialog):
@@ -120,6 +111,8 @@ class PaletteDialog(QtWidgets.QDialog):
         layout.addRow('Border and Scrollbar', self.dark_btn)
         self.button_btn = self.make_btn(QtGui.QPalette.Button)
         layout.addRow('Button', self.button_btn)
+        self.button_text_btn = self.make_btn(QtGui.QPalette.ButtonText)
+        layout.addRow('Button Text', self.button_text_btn)
 
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel |
                                              QtWidgets.QDialogButtonBox.Apply)
@@ -262,6 +255,8 @@ class Banner(QtWidgets.QToolBar):
         settings.setValue('window', color)
         color = dialog.palette.color(QtGui.QPalette.Button)
         settings.setValue('button', color)
+        color = dialog.palette.color(QtGui.QPalette.ButtonText)
+        settings.setValue('button_text', color)
         color = dialog.palette.color(QtGui.QPalette.Text)
         settings.setValue('text', color)
         color = dialog.palette.color(QtGui.QPalette.Base)

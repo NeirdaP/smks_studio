@@ -456,15 +456,18 @@ QCheckBox::indicator:unchecked {
 }
 
 QCheckBox::indicator:unchecked:hover {
-    border-color: palette(midlight);
+    border-color: palette(dark);
+    background-color: palette(midlight);
 }
 
 QCheckBox::indicator:checked {
     background-color: palette(highlight);
+    image: url({icons.gui.checked-white});
 }
 
 QCheckBox::indicator:checked:hover {
-    border-color: palette(midlight);
+    border-color: palette(dark);
+    background-color: palette(midlight);
 }
 
 QCheckBox::indicator:indeterminate {
@@ -566,4 +569,21 @@ QGroupBox::title {
     text-align: top center;
     margin: 2px;
     margin-top: -4px;
+}
+
+QTreeView::branch:has-children:!has-siblings:closed,
+QTreeView::branch:closed:has-children:has-siblings {
+    border-top-width: 2px;
+    border-image: none;
+    image: url({icons.flow.collapsed});
+}
+
+QTreeView::branch:open:has-children:!has-siblings,
+QTreeView::branch:open:has-children:has-siblings  {
+    border-image: none;
+    image: url({icons.flow.expanded});
+}
+
+QTreeView::branch:has-siblings:!adjoins-item {
+    border-image: url({icons.flow.branch});
 }
