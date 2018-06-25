@@ -1,0 +1,148 @@
+from qtpy import QtWidgets, QtGui, QtCore
+
+from kabaret.app import resources
+
+class ColorPicker(QtWidgets.QDialog):
+
+    def __init__(self):
+        super(ColorPicker, self).__init__(None, QtCore.Qt.FramelessWindowHint)
+        self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        self.color = QtGui.QColor()
+        desktop = QtWidgets.QApplication.desktop()
+        self.setFixedSize(desktop.width(), desktop.height())
+        self.setCursor(resources.get_icon(('icons.gui', 'dropper')).pixmap(10,10))
+
+    def mouseReleaseEvent(self, event):
+        desktop = QtWidgets.QApplication.desktop()
+        screen_pix = QtGui.QPixmap.grabWindow(
+            desktop.winId(), 0, 0, desktop.width(), desktop.height()
+        )
+        self.color = QtGui.QColor(screen_pix.toImage().pixel(event.pos()))
+        self.accept()
+
+    def keyReleaseEvent(self, event):
+        if event.key() == QtCore.Qt.Key_Escape:
+            self.reject()
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        desktop = QtWidgets.QApplication.desktop()
+        screen_pix = QtGui.QPixmap.grabWindow(
+            desktop.winId(), 0, 0, desktop.width(), desktop.height()
+        )
+        painter.drawPixmap(QtCore.QPoint(0,0), screen_pix)
+
+
+class SmksColorDialog(QtWidgets.QColorDialog):
+
+    @staticmethod
+    def getColor(initial, parent):
+        color_dialog = SmksColorDialog(parent)
+        if color_dialog.exec_() == QtWidgets.QDialog.Accepted:
+            return color_dialog.currentColor()
+        return QtGui.QColor()
+
+    def __init__(self, parent):
+        super(SmksColorDialog, self).__init__(parent)
+        hbox = QtWidgets.QHBoxLayout()
+        self.layout().insertLayout(self.layout().count()-1, hbox)
+        html_label = QtWidgets.QLabel(self)
+        html_label.setText("HTML:")
+        self.color_edit = QtWidgets.QLineEdit(self)
+        self.pipette_btn = QtWidgets.QPushButton(self)
+        self.pipette_btn.setIcon(resources.get_icon(('icons.gui', 'dropper')))
+
+        self.color_edit.editingFinished.connect(self.handle_color_edit)
+        self.currentColorChanged.connect(self.handle_color_changed)
+        self.pipette_btn.clicked.connect(self.show_pipette)
+
+        hbox.addWidget(html_label,10)
+        hbox.addWidget(self.color_edit,50)
+        hbox.addStretch()
+        hbox.addWidget(self.pipette_btn,10)
+
+    def handle_color_edit(self):
+        if not self.color_edit.text().startswith('#'):
+            self.color_edit.setText('#'+self.color_edit.text())
+        self.setCurrentColor(QtGui.QColor(self.color_edit.text()))
+
+    def handle_color_changed(self):
+        self.color_edit.setText(self.currentColor().name())
+
+    def keyPressEvent(self, event):
+        event.ignore()
+        pass
+
+    def show_pipette(self):
+        dialog = ColorPicker()
+        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+            self.setCurrentColor(dialog.color)
+
+
+
+class PaletteDialog(QtWidgets.QDialog):
+
+    def __init__(self, parent):
+        super(PaletteDialog, self).__init__(parent)
+        layout = QtWidgets.QFormLayout()
+        self.setLayout(QtWidgets.QVBoxLayout())
+        self.layout().addLayout(layout)
+        self.palette = QtGui.QPalette(QtWidgets.QApplication.instance().palette())
+
+        self.highlight_btn = self.make_btn(QtGui.QPalette.Highlight)
+        layout.addRow('Highlight', self.highlight_btn)
+        self.highlighted_text_btn = self.make_btn(QtGui.QPalette.HighlightedText)
+        layout.addRow('Highlighted Text', self.highlighted_text_btn)
+        self.window_btn = self.make_btn(QtGui.QPalette.Window)
+        layout.addRow('Window', self.window_btn)
+        self.window_text_btn = self.make_btn(QtGui.QPalette.WindowText)
+        layout.addRow('Window Text', self.window_text_btn)
+        self.base_btn = self.make_btn(QtGui.QPalette.Base)
+        layout.addRow('Text Field, Table, Input Field, ...', self.base_btn)
+        self.text_btn = self.make_btn(QtGui.QPalette.Text)
+        layout.addRow('Text', self.text_btn)
+        self.light_btn = self.make_btn(QtGui.QPalette.Light)
+        layout.addRow('Hover HighLight and Title color', self.light_btn)
+        self.midlight_btn = self.make_btn(QtGui.QPalette.Midlight)
+        layout.addRow('Dialog', self.midlight_btn)
+        self.mid_btn = self.make_btn(QtGui.QPalette.Mid)
+        layout.addRow('Banner', self.mid_btn)
+        self.dark_btn = self.make_btn(QtGui.QPalette.Dark)
+        layout.addRow('Border and Scrollbar', self.dark_btn)
+        self.button_btn = self.make_btn(QtGui.QPalette.Button)
+        layout.addRow('Button', self.button_btn)
+        self.button_text_btn = self.make_btn(QtGui.QPalette.ButtonText)
+        layout.addRow('Button Text', self.button_text_btn)
+
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel |
+                                             QtWidgets.QDialogButtonBox.Apply)
+        buttons.clicked.connect(lambda button: button == buttons.button(QtWidgets.QDialogButtonBox.Apply)
+                                               and self.apply())
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        self.layout().addWidget(buttons)
+        self.adjustSize()
+        self.apply_callback = []
+
+    def add_apply_callback(self, callback):
+        self.apply_callback.append(callback)
+
+    def apply(self):
+        for callback in self.apply_callback:
+            callback()
+
+    def make_btn(self, color_role):
+        pixmap = QtGui.QPixmap(64, 64)
+        pixmap.fill(QtGui.QColor(self.palette.color(color_role)))
+        btn = QtWidgets.QPushButton()
+        btn.setIcon(QtGui.QIcon(pixmap))
+        btn.clicked.connect(lambda: self._change_color(btn, color_role))
+        return btn
+
+    def _change_color(self, btn, color_role):
+        color = SmksColorDialog.getColor(self.palette.color(color_role), self)
+        if color.isValid():
+            self.palette.setColor(color_role, color)
+            pixmap = QtGui.QPixmap(64, 64)
+            pixmap.fill(QtGui.QColor(self.palette.color(color_role)))
+            btn.setIcon(QtGui.QIcon(pixmap))
