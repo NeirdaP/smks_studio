@@ -19,12 +19,16 @@ def reboot():
     import sys
     for k, v in sys.modules.items():
         if k.startswith('slop'):
+            print 'reboot %s' % k
             del sys.modules[k]
         elif k.startswith('vrak'):
+            print 'reboot %s' % k
             del sys.modules[k]
         elif k.startswith('smks_studio.vrak'):
+            print 'reboot %s' % k
             del sys.modules[k]
         elif k.startswith('project_vrak'):
+            print 'reboot %s' % k
             del sys.modules[k]
 
 
