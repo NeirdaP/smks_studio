@@ -14,6 +14,7 @@ from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, DockWidget
 from qtpy import QtWidgets, QtGui, QtCore
 
 from smks_studio._gui import flow_view
+from smks_studio._gui.palette_dialog import PaletteDialog
 
 class MyStyle(Style):
     '''
@@ -79,73 +80,6 @@ class MyStyle(Style):
             css = r.read()
         return css
 
-
-class PaletteDialog(QtWidgets.QDialog):
-
-    def __init__(self, parent):
-        super(PaletteDialog, self).__init__(parent)
-        layout = QtWidgets.QFormLayout()
-        self.setLayout(QtWidgets.QVBoxLayout())
-        self.layout().addLayout(layout)
-        self.palette = QtGui.QPalette(QtWidgets.QApplication.instance().palette())
-
-        self.highlight_btn = self.make_btn(QtGui.QPalette.Highlight)
-        layout.addRow('Highlight', self.highlight_btn)
-        self.highlighted_text_btn = self.make_btn(QtGui.QPalette.HighlightedText)
-        layout.addRow('Highlighted Text', self.highlighted_text_btn)
-        self.window_btn = self.make_btn(QtGui.QPalette.Window)
-        layout.addRow('Window', self.window_btn)
-        self.window_text_btn = self.make_btn(QtGui.QPalette.WindowText)
-        layout.addRow('Window Text', self.window_text_btn)
-        self.base_btn = self.make_btn(QtGui.QPalette.Base)
-        layout.addRow('Text Field, Table, Input Field, ...', self.base_btn)
-        self.text_btn = self.make_btn(QtGui.QPalette.Text)
-        layout.addRow('Text', self.text_btn)
-        self.light_btn = self.make_btn(QtGui.QPalette.Light)
-        layout.addRow('Hover HighLight and Title color', self.light_btn)
-        self.midlight_btn = self.make_btn(QtGui.QPalette.Midlight)
-        layout.addRow('Dialog', self.midlight_btn)
-        self.mid_btn = self.make_btn(QtGui.QPalette.Mid)
-        layout.addRow('Banner', self.mid_btn)
-        self.dark_btn = self.make_btn(QtGui.QPalette.Dark)
-        layout.addRow('Border and Scrollbar', self.dark_btn)
-        self.button_btn = self.make_btn(QtGui.QPalette.Button)
-        layout.addRow('Button', self.button_btn)
-        self.button_text_btn = self.make_btn(QtGui.QPalette.ButtonText)
-        layout.addRow('Button Text', self.button_text_btn)
-
-        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel |
-                                             QtWidgets.QDialogButtonBox.Apply)
-        buttons.clicked.connect(lambda button: button == buttons.button(QtWidgets.QDialogButtonBox.Apply)
-                                               and self.apply())
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        self.layout().addWidget(buttons)
-        self.adjustSize()
-        self.apply_callback = []
-
-    def add_apply_callback(self, callback):
-        self.apply_callback.append(callback)
-
-    def apply(self):
-        for callback in self.apply_callback:
-            callback()
-
-    def make_btn(self, color_role):
-        pixmap = QtGui.QPixmap(64, 64)
-        pixmap.fill(QtGui.QColor(self.palette.color(color_role)))
-        btn = QtWidgets.QPushButton()
-        btn.setIcon(QtGui.QIcon(pixmap))
-        btn.clicked.connect(lambda: self._change_color(btn, color_role))
-        return btn
-
-    def _change_color(self, btn, color_role):
-        color = QtWidgets.QColorDialog.getColor(self.palette.color(color_role), self)
-        if color.isValid():
-            self.palette.setColor(color_role, color)
-            pixmap = QtGui.QPixmap(64, 64)
-            pixmap.fill(QtGui.QColor(self.palette.color(color_role)))
-            btn.setIcon(QtGui.QIcon(pixmap))
 
 class Banner(QtWidgets.QToolBar):
 
@@ -231,8 +165,25 @@ class Banner(QtWidgets.QToolBar):
         if icon_path and os.path.exists(icon_path):
             icon = QtGui.QIcon(icon_path)
         else:
-            icon = resources.get_icon(('icons.flow', 'default_profile2'))
-        self.icon_lbl.setPixmap(icon.pixmap(50, 50))
+            icon = resources.get_icon(('icons.flow', 'default_profile'))
+        pix = QtGui.QPixmap(100, 100)
+        pix.fill(QtGui.QColor(255,255,255,0))
+        painter = QtGui.QPainter()
+        painter.begin(pix)
+        painter.setPen(QtGui.QPen(QtWidgets.QApplication.palette().color(QtGui.QPalette.Highlight), 5))
+        painter.setBrush(QtGui.QColor(255,255,255))
+        painter.drawEllipse(10,10,80,80)
+        painter.end()
+
+        mask = pix.createMaskFromColor(QtGui.QColor(255,255,255), QtCore.Qt.MaskOutColor)
+        image = icon.pixmap(100,100)
+
+        painter.begin(pix)
+        painter.setClipRegion(QtGui.QRegion(mask))
+        painter.drawPixmap(QtCore.QPoint(50 - image.width() * 0.5, 50 - image.height() * 0.5), image)
+        painter.end()
+
+        self.icon_lbl.setPixmap(pix.scaled(50,50))
 
     def contextMenuEvent(self, event):
         self.menu.exec_(self.mapToGlobal(event.pos()))
@@ -277,7 +228,7 @@ class Banner(QtWidgets.QToolBar):
         username = self.session.session_uid().split(':')[0]
         settings = QtCore.QSettings()
         settings.beginGroup('user_image')
-        picture = settings.value(username, resources.get('icons.flow', 'default_profile'))
+        picture = settings.value(username, resources.get('icons.flow', 'default_profile2'))
         filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Image", picture,
                                                          "Image Files (*.png *.jpg *.bmp)")
         if filename[0]:
