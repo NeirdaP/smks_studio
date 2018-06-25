@@ -439,6 +439,7 @@ class ExportHairToAssetAction(HairToolAction):
         hair_set_name, _scalp_set_name = self._get_hair_set_names()
         ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
                                                      asset_vrak_hair_stage, self._tools._lighting.oid())
+        asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
 
     def summary(self):
