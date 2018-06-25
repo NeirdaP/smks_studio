@@ -58,6 +58,9 @@ class MyStyle(Style):
 
         widget.setStyleSheet(self.getCSS())
 
+        QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
+        QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'exo-2-0'))
+        QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'inconsolata'))
         id = QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'ropa-sans'))
         font = QtGui.QFont(QtGui.QFontDatabase.applicationFontFamilies(id)[0], 14)
         font = settings.value('font', font)
@@ -112,9 +115,9 @@ class PaletteDialog(QtWidgets.QDialog):
         self.midlight_btn = self.make_btn(QtGui.QPalette.Midlight)
         layout.addRow('Dialog', self.midlight_btn)
         self.mid_btn = self.make_btn(QtGui.QPalette.Mid)
-        layout.addRow('Border and Banner', self.mid_btn)
+        layout.addRow('Banner', self.mid_btn)
         self.dark_btn = self.make_btn(QtGui.QPalette.Dark)
-        layout.addRow('Dark', self.dark_btn)
+        layout.addRow('Border and Scrollbar', self.dark_btn)
         self.button_btn = self.make_btn(QtGui.QPalette.Button)
         layout.addRow('Button', self.button_btn)
 
@@ -192,6 +195,12 @@ class Banner(QtWidgets.QToolBar):
         self.change_css_action = QtWidgets.QAction(self)
         self.change_css_action.setText("Change CSS...")
 
+        self.change_font_action = QtWidgets.QAction(self)
+        self.change_font_action.setText("Change Font...")
+
+        self.reset_settings_action = QtWidgets.QAction(self)
+        self.reset_settings_action.setText("Reset Settings")
+
         self.save_settings_action = QtWidgets.QAction(self)
         self.save_settings_action.setText("Save Settings...")
 
@@ -201,10 +210,12 @@ class Banner(QtWidgets.QToolBar):
         self.reset_settings_action = QtWidgets.QAction(self)
         self.reset_settings_action.setText("Reset Settings")
 
+
         self.menu = QtWidgets.QMenu(self)
         self.menu.addAction(self.show_color_dialog_action)
         self.menu.addAction(self.change_profile_action)
         self.menu.addAction(self.change_css_action)
+        self.menu.addAction(self.change_font_action)
         self.menu.addAction(self.save_settings_action)
         self.menu.addAction(self.load_settings_action)
         self.menu.addAction(self.reset_settings_action)
@@ -215,6 +226,7 @@ class Banner(QtWidgets.QToolBar):
         self.save_settings_action.triggered.connect(self.save_settings)
         self.load_settings_action.triggered.connect(self.load_settings)
         self.reset_settings_action.triggered.connect(self.reset_settings)
+        self.change_font_action.triggered.connect(self.change_font)
 
     def update_user_picture(self):
         username = self.session.session_uid().split(':')[0]
@@ -287,6 +299,14 @@ class Banner(QtWidgets.QToolBar):
                                                          "CSS Files (*.css)")
         if filename[0]:
             settings.setValue('css_file', filename[0])
+        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+
+    def change_font(self):
+        settings = QtCore.QSettings()
+        font = settings.value('font', QtWidgets.QApplication.font())
+        font, ok = QtWidgets.QFontDialog.getFont(font, self, "Change CSS")
+        if ok:
+            settings.setValue('font', font)
         StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
 
     def load_settings(self):
