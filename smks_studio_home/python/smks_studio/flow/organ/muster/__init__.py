@@ -204,8 +204,6 @@ class Muster(flow.Object):
             PATH.append(sdk_path)
         os.environ['PATH'] = ';'.join(PATH)
 
-        if install_path not in sys.path:
-            sys.path.append(install_path)
         if sdk_path not in sys.path:
             sys.path.append(sdk_path)
 
