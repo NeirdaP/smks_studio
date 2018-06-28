@@ -91,12 +91,12 @@ class Mod(AssetTask):
         
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
         if not do_init_setup:
-            self.log.log('Validate', 'Configured to not init setup.')
+            self.log.add_entry('Validate', 'Configured to not init setup.')
             return 
         
         setup = self.asset.setup
         if setup.scene.exists.get():
-            self.log.log('Validate', 'Setup already exists, nothing to do.')
+            self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
-            self.log.log('Validate', 'Running Setup Initialization.')
+            self.log.add_entry('Validate', 'Running Setup Initialization.')
             setup.initialize.do_init_from_mod()

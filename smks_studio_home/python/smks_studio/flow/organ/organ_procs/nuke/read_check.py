@@ -44,7 +44,7 @@ class Log(object):
         if self._progress:
             self._progress.setMessage(title)
             self._progress.setProgress((step*100)/nb_step)
-        print 'Progress: %s/%s %s' % (step, nb_step, title)
+        print('Progress: %s/%s %s' % (step, nb_step, title))
         
     def Info(self, *args):
         txt = ' '.join([ str(i) for i in args ])
@@ -108,11 +108,12 @@ def _check_frames(path, start, end, log):
     miss_blocks = []
     curr_miss_block = None
     nb = (end+1)-start
-    
+
+    i = start
     for i in range(start, end+1):
         log.set_progress('Checking Frame %i' % (i,), i, nb)
         f = ('%s/%s.'+padder+'.%s')%(dirname, name, i, ext)
-        print f
+        print(f)
         if not _render_file_exists(f):
             if curr_miss_block is None:
                 curr_miss_block = []
@@ -203,5 +204,5 @@ def show_logs(logs):
         dialog.addMultilineTextInput(label, str(log))
     dialog.addButton('Close')
     dialog.setWidth(800)
-    print '--------->', dialog.show()
+    print('--------->', dialog.show())
     

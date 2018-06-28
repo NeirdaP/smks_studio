@@ -7,8 +7,8 @@
 _ORIGINAL_CREATE_NODES = None
 
 def install():
-    print ''
-    print 'Installing Organ Custom Nodes'
+    print('')
+    print('Installing Organ Custom Nodes')
     global _ORIGINAL_CREATE_NODES
     if _ORIGINAL_CREATE_NODES is not None:
         return

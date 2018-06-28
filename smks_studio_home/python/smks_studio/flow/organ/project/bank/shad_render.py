@@ -208,4 +208,4 @@ class ShadRender(AssetTask):
             self.maps.ensure_folder_exists()
             msg += ['Created Maps folder']
         
-        self.log.log('Validate', ', '.join(msg))
+        self.log.add_entry('Validate', ', '.join(msg))

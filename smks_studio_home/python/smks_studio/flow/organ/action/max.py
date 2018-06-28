@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import logging
 
 import kabaret.flow2 as flow
 # smks_studio.flow.organ imports
@@ -14,7 +15,6 @@ class MaxEnv(object):
         self._env = env
         self._set_up = False
 
-
     def get_env(self):
         if not self._set_up:
             self.setup()
@@ -22,12 +22,8 @@ class MaxEnv(object):
         return self._env
     
     def setup(self):
-        print('Setting Up %s Environment...' % (self.__class__.__name__))
-        
-        if 0:
-            print('---------- 3DS Max ENV')
-            for k, v in sorted(self._env.items()):
-                print('%30s %r' % (k, v))
+        logging.getLogger('kabaret.smks_studio.max').debug('Setting Up %s Environment...' % self.__class__.__name__)
+
 
 class MaxEdit(EditAction):
 

@@ -31,7 +31,7 @@ class SkinShader(Shader):
 
         try:
             overall_color = self.overall_color.to_vray()
-        except Exception, err:
+        except Exception as err:
             raise Exception('Invalid Value for parameter "overall_color" of %r (%s)'%(self.eid, err))
         else:
             overall_color_plugin_name = prefix+'SKIN_PINK_vr_fSSS@sss'

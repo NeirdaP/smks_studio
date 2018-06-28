@@ -14,7 +14,7 @@ def print_scene(vray, params=True, settings=False, links=True, name_filters=[]):
         try:
             plugin.type()
         except:
-            print 'ERROR READING PLUGIN', plugin.name()
+            print('ERROR READING PLUGIN', plugin.name())
             continue
 
         if not settings and plugin.type().lower().startswith('setting'):
@@ -34,17 +34,17 @@ def print_scene(vray, params=True, settings=False, links=True, name_filters=[]):
     lt = None
     for t, n, p in sorted(nodes):
         if t != lt:
-            print '#-------------------------------------------', t
+            print('#-------------------------------------------', t)
             lt = t
-        print ' -%s'%(n,)
+        print(' -%s'%(n,))
         if params:
             pp = vray.utils.getPluginParams(p, True)
             for ppn in sorted(pp.keys()):
-                print '    %s=%r'%(ppn, str(pp[ppn])[:100])
+                print('    %s=%r'%(ppn, str(pp[ppn])[:100]))
         elif links:
             pp = vray.utils.getPluginParams(p, True)
             for ppn in sorted(pp.keys()):
                 v = pp[ppn]
                 if isinstance(v, vray.utils.Plugin):
-                    print '    %s->%s'%(ppn, v.name())
+                    print('    %s->%s'%(ppn, v.name()))
 

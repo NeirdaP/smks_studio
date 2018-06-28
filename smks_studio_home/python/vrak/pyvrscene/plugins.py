@@ -251,7 +251,7 @@ class TexRamp(_VrayPluginWrapper):
                 for n, i in enumerate(v):
                     try:
                         float(i)
-                    except Exception, err:
+                    except Exception as err:
                         new_v.append(i)
                         continue
                     tex_float = TexFloatOp(self.plugin_name()+'_ramp_pos_bugg_workaround_%i'%(n,))
@@ -503,8 +503,8 @@ def get_class_from_vray_plugin_type_name(plugin_type_name, allow_auto_create=Tru
         plugin_class = eval(plugin_type_name)
     except NameError:
         if allow_auto_create:
-            print '! WARNING !', __name__, 'auto-creating PluginWrapper subclass:'
-            print 'class ' + plugin_type_name + '(_VrayPluginWrapper): pass'
+            print('! WARNING !', __name__, 'auto-creating PluginWrapper subclass:')
+            print('class ' + plugin_type_name + '(_VrayPluginWrapper): pass')
             plugin_class = _create_plugin_class(plugin_type_name)
         else:
             raise TypeError('Undefined PluginWrapper class %r (and auto-create disabled).' % (plugin_type_name,))

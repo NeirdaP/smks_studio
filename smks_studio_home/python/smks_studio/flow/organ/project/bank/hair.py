@@ -146,5 +146,5 @@ class Hair(AssetTask):
         
         do_nothing = self.on_validate_options.do_nothing.get()
         if not do_nothing:
-            self.log.log('Validate', 'Nothing to do. Nothing Done.')
+            self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
             return

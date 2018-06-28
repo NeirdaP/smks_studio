@@ -35,6 +35,7 @@ class AddAssetToCasting(flow.ConnectAction):
                     asset = o
                 if asset:
                     self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
 
 
 class RemoveAssetFromCasting(flow.ConnectAction):
@@ -52,6 +53,7 @@ class RemoveAssetFromCasting(flow.ConnectAction):
         for o in objects:
             if isinstance(o, Asset) and self._casting.has_asset(o):
                 self._casting.remove_asset(o)
+        self._casting.touch()
 
 
 class AddCastingToCasting(flow.ConnectAction):
@@ -69,6 +71,7 @@ class AddCastingToCasting(flow.ConnectAction):
         for o in objects:
             if isinstance(object, Casting):
                 self._casting.add_casting(o)
+        self._casting.touch()
         
 class DuplicateCastingItemAction(flow.Action):
 

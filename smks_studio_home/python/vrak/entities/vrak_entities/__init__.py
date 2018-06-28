@@ -107,7 +107,7 @@ class ShaderAssign(Geom):
         if cook_context is not None:
             cook_context.log('Looking for Shader Entity %r', path)
         else:
-            print '#-------- Looking for Shader Entity %r'%(path,)
+            print('#-------- Looking for Shader Entity %r'%(path,))
             
         try:
             shader = self.get_entity_from_path(cook_context.app, path)
@@ -306,7 +306,7 @@ class ShapesDelete(Geom):
                 for node_plugin in plugins:
                     try:
                         cook_context.get_vray().utils.delete(node_plugin.name())
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.log('Warning: could not delete %r: %s', node_plugin.name(), err)
         else:
             cook_context.log('No target node found to delete.')
@@ -368,7 +368,7 @@ class SmoothedMesh(Geom):
     def _insert_static_smoothed_mesh(self, vray, node):
         mesh = node.get('geometry')
         if mesh is None:
-            print "WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s"%(node.type(), node.name())
+            print("WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s"%(node.type(), node.name()))
             return
         elif mesh.type() == 'GeomStaticSmoothedMesh':
             ssm = mesh
@@ -452,7 +452,7 @@ class ObjectProperties(Geom):
     def _insert_mtl_wrapper(self, vray, node):
         material = node.get('material')
         if material is None:
-            print "WARNING: inserting MtlWrapper: No Material on %s %s"%(node.type(), node.name())
+            print("WARNING: inserting MtlWrapper: No Material on %s %s"%(node.type(), node.name()))
             mtl_wrapper = vray.utils.create('MtlWrapper', 'NO_MATERIAL_for_'+node.name()+'@mtlwrapper_by_VRAK')
             node.set('material', mtl_wrapper)
         elif material.type() == 'MtlWrapper':
@@ -585,7 +585,7 @@ class RenderStats(Geom):
         vray = cook_context.get_vray()
         material = node.get('material')
         if material is None:
-            print "WARNING: inserting RenderStats: No Material on %s %s"%(node.type(), node.name())
+            print("WARNING: inserting RenderStats: No Material on %s %s"%(node.type(), node.name()))
             render_stats = vray.utils.create('MtlRenderStats', 'NO_MATERIAL_for_'+node.name()+'@renderStats_by_VRAK')
             node.set('material', render_stats)
         elif material.type() == 'MtlRenderStats':
@@ -624,7 +624,7 @@ class MayaShapesOverride(Geom):
         enabled_status = self.enabled and 'True: The shape may appear' or 'False: The shape will be skipped'
         try:
             self._get_material(None, app)
-        except Exception, err:
+        except Exception as err:
             shader_status = '<font color=red>%s</font>'%(err,)
         else:
             shader_status = 'Found material at %r'%(self.shader,)
@@ -678,7 +678,7 @@ class MayaShapesOverride(Geom):
         if cook_context is not None:
             cook_context.log('Looking for Shader Entity %r', path)
         else:
-            print '#-------- Looking for Shader Entity %r'%(path,)
+            print('#-------- Looking for Shader Entity %r'%(path,))
             
         try:
             shader = self.get_entity_from_path(cook_context and cook_context.app or app, path)
@@ -771,7 +771,7 @@ class ParamOverride(Util):
                     cook_context.debug_log('[ParamOverride] %s->%s', self.eid, plugin.name())
                 try:
                     plugin.set(param_name, value)
-                except Exception, err:
+                except Exception as err:
                     cook_context.log('Error setting %r on plugin %r (a %r): %s'%(param_name, plugin.name(), plugin.type(), err))
 
 @VRAKToolsFactory.register
@@ -927,7 +927,7 @@ class SetObjectID(Util):
                         cook_context.debug_log('Auto Object ID: %r -> %r'%(node_plugin.name(), object_id))
                     try:
                         node_plugin.set(param_name, object_id)
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.log('Warning: could not set objectslib id on %r: %s', node_plugin.name(), err)
                     if auto_increment:
                         object_id += 1
@@ -1056,7 +1056,7 @@ class ExtraTex(Util):
         if cook_context is not None:
             cook_context.log('Looking for Texture Entity %r', path)
         else:
-            print '#-------- Looking for Texture Entity %r'%(path,)
+            print('#-------- Looking for Texture Entity %r'%(path,))
             
         try:
             texture = self.get_entity_from_path(cook_context.app, path)
@@ -1077,7 +1077,7 @@ class ExtraTex(Util):
         
         try:
             texture = texture.get_texture_plugin(cook_context)
-        except Exception, err:
+        except Exception as err:
             raise Exception('There was an error in the get_texture_plugin() method of %r (%s).'%(texture, err))
         
         return texture

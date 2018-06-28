@@ -5,6 +5,7 @@ from __future__ import absolute_import
 import os
 import time 
 import getpass
+import logging
 
 import kabaret.flow2 as flow
 
@@ -689,7 +690,7 @@ class _Reversion_MIXIN(object):
             #TODO: all files in the pipe should be versioned by default...
             if 0:
                 filename = self.filename.get()
-                print('Activating Reversion on', filename)
+                logging.getLogger('kabaret.smks_studio.file').debug('Activating Reversion on ' + filename)
                 self.path_ensure_exists()
                 # we create an working version to activate reversion:
                 with open(filename, 'w') as fh:
@@ -801,7 +802,6 @@ class _Reversion_MIXIN(object):
         try:
             entries = rvs.get_entries(public_only=True, progress=None)
         except reversion3.client.UnreversionedError:
-            print(1)
             return []
         
         versions = []
@@ -809,7 +809,7 @@ class _Reversion_MIXIN(object):
             if 'VALID' in e.vers:
                 versions = list(e.vers)
                 break
-        print('--->', versions)
+        logging.getLogger('kabaret.smks_studio.file').info('--->' + str(versions))
         
         if incremental_versions_only:
             incr_vers = self.get_incremental_versions()
@@ -905,14 +905,16 @@ class _Reversion_MIXIN(object):
                 self.oid(), err_msg
                 )
             )
-        print("#" )
-        print("# Waiting...")
-        print("# For the server..." )
-        print("# To acknowledge...")
-        print("# This new version !")
-        print("# ...")
+        logging.getLogger('kabaret.smks_studio.file').info('\n'.join((
+            "#",
+            "# Waiting...",
+            "# For the server...",
+            "# To acknowledge...",
+            "# This new version !",
+            "# ..."
+        )))
         time.sleep(2)
-        print("# Should be Ok by now (finger crossed!)")
+        logging.getLogger('kabaret.smks_studio.file').info("# Should be Ok by now (finger crossed!)")
         
         if not publish_msg:
             return

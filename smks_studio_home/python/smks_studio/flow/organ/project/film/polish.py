@@ -191,9 +191,9 @@ class Polish(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.script:
             if self.on_validate_options.create_new_render_version.get():
-                self.log.log('Validate Polish Script', 'Creating New Render Version')
+                self.log.add_entry('Validate Polish Script', 'Creating New Render Version')
             else:
-                self.log.log('Validate Polish Script', 'New Render Version not requested in on_validate_options, nothing to do...')
+                self.log.add_entry('Validate Polish Script', 'New Render Version not requested in on_validate_options, nothing to do...')
                 return
             self.create_new_render_version.run_after_script_validation()
         

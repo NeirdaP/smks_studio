@@ -23,7 +23,7 @@ def get_client():
     return _CLIENT
 
 def on_client_ready():
-    print 'Kabaret Client Connected!'
+    print('Kabaret Client Connected!')
     
 def init_client():
     global _CLIENT
@@ -111,12 +111,12 @@ def install_kabaret():
         flow_object_panel_type(widget, name, id).addToPane(pane)
     k_menu.addCommand(name, addFlowObjectPanel)
 
-    nuke.addOnCreate(first_root_creation_callback, args=(addFlowContextPanel), nodeClass='Root')
+    nuke.addOnCreate(first_root_creation_callback, args=addFlowContextPanel, nodeClass='Root')
     
 def generic_init():
-    print 'Installing Organ Nuke GUI.'
+    print('Installing Organ Nuke GUI.')
 
-    print 'Installing Supa Nodes'
+    print('Installing Supa Nodes')
     menu = nuke.menu("Nodes")
     smks_nodes_menu = menu.addMenu("S u p a m o n k S")
     #smks_nodes_menu.addCommand('Supa Read', '__import__("smks_nuke.supa_read", fromlist=["smks_nuke"]).create_supa_read()')
@@ -124,9 +124,9 @@ def generic_init():
     #smks_nodes_menu.addCommand('Out', 'nuke.createNode("SMKS_Out")')
     #smks_nodes_menu.addCommand('ReadCheck', 'nuke.createNode("SMKS_ReadCheck")')
     
-    print 'Branding UI Colors'
+    print('Branding UI Colors')
     nuke.toNode("preferences")['DAGBackColor'].setValue(824123903)
 
-    print 'Installing Embedded Kabaret'
+    print('Installing Embedded Kabaret')
     install_kabaret()
 

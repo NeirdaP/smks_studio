@@ -1,5 +1,6 @@
 # lib imports
 import os
+import logging
 
 class PathMixin(object):
     '''
@@ -41,7 +42,9 @@ class PathMixin(object):
         if folder is None:
             return 'NO_ROOT_PATH'
         if not isinstance(folder, PathMixin):
-            print('!!!! NOT PathMixin'), folder, folder.__class__.__mro__
+            logging.getLogger('kabaret.smks_studio.file').warning(' '.join((
+                '!!!! NOT PathMixin', folder, folder.__class__.__mro__
+            )))
             return 'NO_PARENT_PATH'
         else:
             return folder.path()

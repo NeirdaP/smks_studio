@@ -7,7 +7,7 @@ from .. import utils
 
 
 def print_message(text):
-    print __name__+': '+text
+    print(__name__+': '+text)
 
 def init_file(filename, publish_message, file_content=None, messager=None):
     messager = messager or print_message
@@ -67,7 +67,7 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     
     try:
         maya.assert_selection_set_exists('Setup:'+bksn_set_name, messager)
-    except Exception, error:
+    except Exception as error:
         messager('[WARNING] while checking bksn selection set: %s' % (error,))
         
     maya.save_scene(messager)
@@ -201,9 +201,9 @@ def str_change_in_file(src_path, replace_map, dst_path):
         content = r.read()
 
     for (pattern, repl) in replace_map:
-        print '   replace:', pattern
-        print '   by     :', repl
-        print ''
+        print('   replace:', pattern)
+        print('   by     :', repl)
+        print('')
         content = re.sub(pattern, repl, content)
     # time.sleep(0.5) # We has issue that come from the rvs file-system (But I think this is useless.)
 

@@ -49,9 +49,9 @@ def get_selected_shapes(gui):
         gui.get_inputs(inputs)
         return
         
-    print 'Creating Selector for shapes:'
+    print('Creating Selector for shapes:')
     for shape in shapes:
-        print '  ', shape
+        print('  ', shape)
 
     gui.app.cmds.item.change_kind(path, [], '_wathever_', 'Selector')
     gui.app.cmds.item.set_properties(path, [], patterns=' '.join(shapes))

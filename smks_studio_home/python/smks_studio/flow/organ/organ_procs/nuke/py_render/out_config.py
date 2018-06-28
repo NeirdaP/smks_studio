@@ -18,7 +18,7 @@ class OutConfig(object):
     
     @classmethod
     def get_config(cls, name):
-        print 'Looking for File Type Config %r' % (name,)
+        print('Looking for File Type Config %r' % (name,))
         return cls._REGISTRY.get(name, cls._DEFAULT_CONFIG)
     
     @classmethod
@@ -31,9 +31,9 @@ class OutConfig(object):
         self.knob_values = knob_values
     
     def apply(self, write_node):
-        print 'Applying Render Config:', self.name
+        print('Applying Render Config:', self.name)
         for k, v in self.knob_values.items():
-            print '   %s->%r' % (k, v)
+            print('   %s->%r' % (k, v))
             write_node[k].setValue(v)
 
 # Register the default config (named 'None')

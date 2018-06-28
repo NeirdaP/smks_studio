@@ -12,8 +12,8 @@ reload(smks_studio.flow.organ.organ_procs.maya.playblast_gui)
 import time
 import traceback
 
-from PySide import QtCore
-from PySide import QtGui
+from qtpy import QtCore
+from qtpy import QtGui, QtWidgets
 
 # from . import cmds
 from ..assets.maya import playblast_manager
@@ -60,7 +60,7 @@ from ..assets.maya import playblast_manager
 
 
 
-class CtrlWidget(QtGui.QWidget):
+class CtrlWidget(QtWidgets.QWidget):
     '''
     This widget can create a variety of control
     widget on itself (or, sometimes another widget).
@@ -460,17 +460,17 @@ class PlayBlastParams(CtrlWidget):
         return True
     
     def on_set_size_from_montage_range(self):
-        print 'on_set_size_from_montage_range'
+        print('on_set_size_from_montage_range')
         try:
             first, last = self.playblast_panel.manager.get_montage_range()
-        except Exception, err:
-            print 'Error getting range from Montage:\n'+str(err)
+        except Exception as err:
+            print('Error getting range from Montage:\n'+str(err))
             return False
         self.set_range(first, last)
         return True
     
     def on_set_size_from_render_setting(self):
-        print 'on_set_size_from_render_setting'
+        print('on_set_size_from_render_setting')
         try:
             import maya.cmds
         except ImportError:
@@ -719,7 +719,7 @@ class PlayBlastHistory(QtGui.QListWidget):
         # context = PathActionContext(blast.movie_path().path)
         # try:
         #    self.media_player_action(context)
-        # except Exception, err:
+        # except Exception as err:
         #    raise Exception('Could not launch MediaPlayerClassic to read blast movie :/ (%s)', err)
         self.playblast_panel.manager.view_blast_movie(blast)
             
@@ -803,7 +803,7 @@ class PlayBlastHistory(QtGui.QListWidget):
         self.on_refresh()
 
 
-class PlayBlastPanel(QtGui.QWidget):
+class PlayBlastPanel(QtWidgets.QWidget):
 
     def __init__(self, parent, montage_range_value,
                  play_seq_action, play_movie_action, play_bab_action,
@@ -851,7 +851,7 @@ class PlayBlastPanel(QtGui.QWidget):
                 self, 'Supa Blast Error', str(err)
             )
             raise
-        except Exception, err:
+        except Exception as err:
             QtGui.QMessageBox.critical(
                 self, 'Error???', str(err)
             )
@@ -861,7 +861,7 @@ class PlayBlastPanel(QtGui.QWidget):
     def on_blast_mov(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.MOV
-        print 'Supa Blast Movie:', params
+        print('Supa Blast Movie:', params)
         blast = self.manager.blast(**params)
         self.history_panel.on_refresh()
         self.history_panel.on_play_movie(blast)
@@ -870,7 +870,7 @@ class PlayBlastPanel(QtGui.QWidget):
     def on_blast_seq(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.SEQ
-        print 'Supa Blast Sequence:', params
+        print('Supa Blast Sequence:', params)
         blast = self.manager.blast(**params)
         self.history_panel.on_refresh()
         self.history_panel.on_view_sequence(blast)

@@ -100,7 +100,7 @@ class MipMapper(Util):
                 self.log('Executing cmd: %s', cmd)
                 try:
                     result = os.system(cmd)
-                except Exception, err:
+                except Exception as err:
                     self.warn('error while generating the mipmap %r from %s (%s)', mipmap_path, original_map_path, err)
                     return None
                 else:

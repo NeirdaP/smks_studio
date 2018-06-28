@@ -160,7 +160,7 @@ def publish_file(path, message, also_validate, messager):
         messager('Cannot publish unreversionned file %r' % (path,))
         try:
             ensure_reversionned(path, messager)
-        except Exception, err:
+        except Exception as err:
             return 'Error Adding to reversion for first publish: %s' % (err,), False
         else:
             return None, True
@@ -241,15 +241,15 @@ def ensure_folder_version_exists(path, version, messager):
             None, True, path, err_msg
             )
         )
-    print "#" 
-    print "# Waiting..."
-    print "# For the server..." 
-    print "# To acknowledge..."
-    print "# This new version !"
-    print "# ..."
+    print("#" )
+    print("# Waiting...")
+    print("# For the server..." )
+    print("# To acknowledge...")
+    print("# This new version !")
+    print("# ...")
     import time
     time.sleep(3)
-    print "# Should be Ok by now (finger crossed!)"
+    print("# Should be Ok by now (finger crossed!)")
 
     err_msg, ok = client.publish(rev_message)
     if not ok:
@@ -268,7 +268,7 @@ def get_version_message(path, version, messager):
     rev_name = rvs.get_version_revision(version)
     try:
         message = rvs._get_revision_data(rev_name, 'message') # this should be public :/
-    except Exception, err:
+    except Exception as err:
         messager('Warning: error getting revision message: %s' % (err,))
         message = ''
     messager('=> Message for version %r is: %s' % (version, message))

@@ -67,7 +67,7 @@ class BasicShader(VrayShadingNetwork):
         try:
             color = self.color.to_vray()
         except:
-            print 'warning: could not use %r as %s.color, using default (RED).'%(self.color, self.eid)
+            print('warning: could not use %r as %s.color, using default (RED).'%(self.color, self.eid))
             color = vray.color.Color(1.0, 0.0, 0.0)
             
         lambert = self._create(

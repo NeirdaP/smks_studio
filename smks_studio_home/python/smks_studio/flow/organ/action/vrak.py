@@ -1,6 +1,7 @@
 # lib imports
 import os
 import sys
+import logging
 
 import kabaret.flow2 as flow
 
@@ -31,7 +32,7 @@ class VrakEnv(object):
         ) 
 
     def setup(self):
-        print('Setting Up %s Environment...' % (self.__class__.__name__))
+        logging.getLogger('kabaret.smks_studio.resolve').info('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
 
@@ -50,13 +51,12 @@ class VrakEnv(object):
         self._env['SLOP_PLUGIN_PATH'] = ';'.join(plugin_paths)
         self._env['python_exe'] = ''
 
-        if 1:
-            print('---------- VRAK ENV')
-            for k, v in sorted(self._env.items()):
-                print('%30s %r' % (k, v))
-            print('---------- VRAK PYTHONPATH')
-            for p in self._env['PYTHONPATH'].split(';'):
-                print('\t', p)
+        logging.getLogger('kabaret.smks_studio.resolve').debug('---------- VRAK ENV')
+        for k, v in sorted(self._env.items()):
+            logging.getLogger('kabaret.smks_studio.resolve').debug('%30s %r' % (k, v))
+            logging.getLogger('kabaret.smks_studio.resolve').debug('---------- VRAK PYTHONPATH')
+        for p in self._env['PYTHONPATH'].split(';'):
+            logging.getLogger('kabaret.smks_studio.resolve').debug('\t' + p)
 
 class VrakEdit(EditAction):
 
@@ -76,7 +76,7 @@ class VrakEdit(EditAction):
         return self._stage.filename.get()
 
     def _get_executable(self, button):
-        exe = sys.executable#.replace('w.exe', '.exe')
+        exe = sys.executable
         exe = os.environ.get('python_exe', exe) or exe
         return exe
 

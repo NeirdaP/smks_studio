@@ -75,7 +75,7 @@ class _DisplayOption(object):
 
     def _on_control_change(self):
         self.active = self.w.isChecked()
-        print self.name(), self.active
+        print(self.name(), self.active)
 
     def set_active(self, b):
         """
@@ -99,12 +99,12 @@ class _DisplayOption(object):
             import maya
             import maya.cmds
         except ImportError:
-            print 'WARNING: DisplayOption %r could no find maya.cmds, aborting.' % (self.name(),)
+            print('WARNING: DisplayOption %r could no find maya.cmds, aborting.' % (self.name(),))
             return None
         return maya
 
     def apply(self):
-        print '----apply', self.name(), self.active
+        print('----apply', self.name(), self.active)
         self._to_restore = None
 
         maya = self._get_maya()
@@ -284,7 +284,7 @@ class BlastInfos(object):
     def get_history(cls, blast_path):
         
         if not os.path.exists(blast_path):
-            print "BLAST PATH DOES NOT EXISTS", blast_path
+            print("BLAST PATH DOES NOT EXISTS", blast_path)
             os.makedirs(blast_path)
         
         blasts = []
@@ -311,7 +311,7 @@ class BlastInfos(object):
             i += 1
             blast_path = path / ('%s_%s' % (blast_dir,i))
             
-        print 'Creating Blast Infos:', blast_path
+        print('Creating Blast Infos:', blast_path)
         os.makedirs(blast_path)
         blast = cls()
         blast.path = blast_path
@@ -407,7 +407,7 @@ class BlastInfos(object):
         if os.path.exists(infos_path):
             execfile(infos_path, {}, {'blast':self})
         else:
-            print 'Could not find info file %r'%infos_path
+            print('Could not find info file %r'%infos_path)
         
         # -- MOVIE 
         self.has_mov = False
@@ -497,8 +497,8 @@ class PlayBlastManager(object):
     def _assert_current_scene(self):
         maya_scene = maya.cmds.file(query=True, sceneName=True)
         if not maya_scene.replace('\\', '/') == self.scene_path.replace('\\', '/'):
-            print 'CURRENT MAYA SCENE:', maya_scene
-            print 'MANAGER SCENE     :', self.scene_path
+            print('CURRENT MAYA SCENE:', maya_scene)
+            print('MANAGER SCENE     :', self.scene_path)
             raise Exception('The current scene is not:\n  %s\nPlease close and reopen the PlayBlast Manager.' % (self.scene_path,))
     
     def _get_maya(self):
@@ -525,7 +525,7 @@ class PlayBlastManager(object):
         str_range = maya.cmds.timeControl(playback_widget, range=True, query=True)
         try:
             start, end = [int(i) for i in str_range.strip('"').split(':')]
-        except Exception, err:
+        except Exception as err:
             raise Error(str(err))
         
         return start, end
@@ -536,7 +536,7 @@ class PlayBlastManager(object):
         try:
             s = int(maya.cmds.playbackOptions(q=True, animationStartTime=True))
             e = int(maya.cmds.playbackOptions(q=True, animationEndTime=True))
-        except Exception, err:
+        except Exception as err:
             raise Error(str(err))
         return s, e
 
@@ -546,7 +546,7 @@ class PlayBlastManager(object):
         try:
             s = int(maya.cmds.playbackOptions(q=True, minTime=True))
             e = int(maya.cmds.playbackOptions(q=True, maxTime=True))
-        except Exception, err:
+        except Exception as err:
             raise Error(str(err))
         return s, e
 
@@ -557,7 +557,7 @@ class PlayBlastManager(object):
     def blast(self, type, start, end, width, height, scale, bg_color, supa_distord_compatible, display_types, display_options):
         self._assert_current_scene()
         blast = BlastInfos.create(self.local_path, start, end, width, height, scale, bg_color, supa_distord_compatible, display_types, display_options)
-        print 'Blast Created:', blast.path
+        print('Blast Created:', blast.path)
         self._do_blast(type, blast)
         return blast
 
@@ -567,12 +567,12 @@ class PlayBlastManager(object):
     def _apply_playblast_display(self, display_types):
         maya = self._get_maya()
 
-        print 'APPLYING PLAYBLAST DISPLAY>>>'
+        print('APPLYING PLAYBLAST DISPLAY>>>')
         for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.iteritems():
-            print '  ', type, menu_name, type in display_types
+            print('  ', type, menu_name, type in display_types)
             maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
             maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
-        print '<<<'
+        print('<<<')
     
     def _apply_display_override(self, supa_distord_compatible):
         maya = self._get_maya()
@@ -585,7 +585,7 @@ class PlayBlastManager(object):
         except:
             raise Exception("Please select the view to blast !")
         
-        print 'APPLYING MODELPANEL DISPLAY', model_panel
+        print('APPLYING MODELPANEL DISPLAY', model_panel)
         
         restore_data['model_panel'] = model_panel
         
@@ -593,10 +593,10 @@ class PlayBlastManager(object):
         cam_overscan = maya.cmds.getAttr(cam+'.overscan')
         
         panZoomEnabled = maya.cmds.getAttr(cam+'.panZoomEnabled')
-        print '------------> STORING PAN ZOOM and DEACTIVATING IT:', panZoomEnabled
+        print('------------> STORING PAN ZOOM and DEACTIVATING IT:', panZoomEnabled)
         maya.cmds.setAttr(cam+'.panZoomEnabled', 0)
 
-        print '------> SUPA BLAST OVERSCAN BEFORE BLAST:', cam_overscan
+        print('------> SUPA BLAST OVERSCAN BEFORE BLAST:', cam_overscan)
         if not supa_distord_compatible:
             restore_data['cam'] = cam
             restore_data['cam.panZoomEnabled'] = panZoomEnabled
@@ -647,7 +647,7 @@ class PlayBlastManager(object):
         )
         changed_flags = []
         for flag, value in display_flags:
-            print '  ', flag, value
+            print('  ', flag, value)
             current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag:True})
             if current_value != value:
                 changed_flags.append((flag, current_value))
@@ -662,7 +662,7 @@ class PlayBlastManager(object):
                 maya.cmds.headsUpDisplay(removePosition=[section, block])
                 
     def _add_playblast_hud(self, start, end):
-        print '>>>> Setting Up Blast HUD'
+        print('>>>> Setting Up Blast HUD')
         self._clear_hud()
         
         #--- lower left
@@ -745,7 +745,7 @@ class PlayBlastManager(object):
         #return [5,0], [5,1], [9,0], [9,1]
     
     def _restore_display_overrides(self, restore_data):
-        print 'RESTORING MODELPANEL DISPLAY', restore_data
+        print('RESTORING MODELPANEL DISPLAY', restore_data)
         model_panel = restore_data.get('model_panel')
         if not model_panel:
             raise Exception('Cannot restory display w/o model panel name :/')
@@ -757,7 +757,7 @@ class PlayBlastManager(object):
             except:
                 pass
             else:
-                print '------------> RESTORE PAN ZOOM:', panZoomEnabled
+                print('------------> RESTORE PAN ZOOM:', panZoomEnabled)
                 maya.cmds.setAttr(cam+'.panZoomEnabled', panZoomEnabled)
                 
             try:
@@ -794,7 +794,7 @@ class PlayBlastManager(object):
 
     def _apply_playblast_display_options(self, display_options):
 
-        print '----->>>>>>>>>>>>>', display_options
+        print('----->>>>>>>>>>>>>', display_options)
         display_options_instances = []
         for display_option_type_name, active in display_options:
             display_option = eval(display_option_type_name+'()')
@@ -805,9 +805,9 @@ class PlayBlastManager(object):
         return display_options_instances
 
     def _restore_display_options(self, display_options_instances):
-        print 'RESTOTING PLAYBLAST DISPLAY>>>'
+        print('RESTOTING PLAYBLAST DISPLAY>>>')
         for display_option in display_options_instances:
-            print '  ', display_option
+            print('  ', display_option)
             display_option.restore()
 
     @contextlib.contextmanager
@@ -915,11 +915,11 @@ class PlayBlastManager(object):
         raise Error('This function is not yet implemented')
     
     def view_blast_seq(self, blast):
-        print 'VIEW BLAST SEQ'
+        print('VIEW BLAST SEQ')
         self.play_seq_action.run(button=blast.seq_path())
         
     def view_blast_movie(self, blast):
-        print 'VIEW BLAST MOVIE'
+        print('VIEW BLAST MOVIE')
         self.play_movie_action.run(button=blast.movie_path())
     
     def view_bab(self, blast):
@@ -927,11 +927,11 @@ class PlayBlastManager(object):
             path = blast.seq_path()
         else:
             path = blast.movie_path()
-        print 'VIEW BAB:', path
+        print('VIEW BAB:', path)
         self.play_bab_action.run(button=path)
 
     def explore_blast(self, blast):
-        print 'EXPLORE BLAST'
+        print('EXPLORE BLAST')
         self.explore_action.run(button=blast.path)
     
     def publish_blast(self, blast, publish_message, validate):

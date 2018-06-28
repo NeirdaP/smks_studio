@@ -480,7 +480,7 @@ class Selector_V2(VRAKEntity):
             for selector in path_to_ent.values():
                 try:
                     pattern = selector._get_pattern(cook_context)
-                except Exception, err:
+                except Exception as err:
                     cook_context.log('Could not use sub selector %r, error call _get_pattern: %s'%(selector.eid, err))
                 else:
                     children_patterns.append(pattern)
@@ -533,7 +533,7 @@ class Selector_V2(VRAKEntity):
         class FakeCookContext:
             @classmethod
             def debug_log(self, text, *formats):
-                print text%formats
+                print(text%formats)
         FakeCookContext.app = app
         FakeCookContext.scene = self._scene
         
@@ -545,7 +545,7 @@ class Selector_V2(VRAKEntity):
     def get_selected_nodes(self, cook_context):
         try:
             return self._select(self.iter_nodes, cook_context)
-        except Exception, err:
+        except Exception as err:
             import traceback
             traceback.print_exc()
             raise

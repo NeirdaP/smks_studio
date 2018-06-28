@@ -95,15 +95,15 @@ class CastedAssetCFXTask(CastedTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.for_cfx:
             if not self.cfx.exists.get():
-                self.log.log('Validate For CFX Scene', 'CFX Scene does not exists, submitting initialization...')
+                self.log.add_entry('Validate For CFX Scene', 'CFX Scene does not exists, submitting initialization...')
                 self.init_cfx.submit.run_after_for_cfx_validation()
             else:
-                self.log.log('Validate For CFX Scene', 'CFX Scene already exists, nothing to do...')
+                self.log.add_entry('Validate For CFX Scene', 'CFX Scene already exists, nothing to do...')
         
         elif rvs_file == self.cfx:
             if self.on_validate_cfx_options.export_cfx.get():
-                self.log.log('Validate Cfx Scene', 'Submitting CFX Export')
+                self.log.add_entry('Validate Cfx Scene', 'Submitting CFX Export')
             else:
-                self.log.log('Validate Cfx Scene', 'CFX Export not requested in on_validate_cfx_options, nothing to do...')
+                self.log.add_entry('Validate Cfx Scene', 'CFX Export not requested in on_validate_cfx_options, nothing to do...')
                 return
             self.export_cfx.submit.submit_from_cfx_scene_validation()

@@ -145,7 +145,7 @@ class EventLog(flow.Map):
     def mapped_type(cls):
         return LogEntry
     
-    def log(self, event_name, details):
+    def add_entry(self, event_name, details):
         ts = time.time()
         index = len(self)+1
         name = 'e%04d_%i' % (index, ts)

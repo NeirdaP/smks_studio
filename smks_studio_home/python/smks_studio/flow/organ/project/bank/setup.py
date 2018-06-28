@@ -155,24 +155,24 @@ class Setup(AssetTask):
         if self.on_validate_options.update_shad_anim.get():
             shad_anim = self.asset .shad_anim
             if not shad_anim.scene.exists.get():
-                self.log.log('Validate', 'Shad Anim scene does not exists, submitting initialization.')
+                self.log.add_entry('Validate', 'Shad Anim scene does not exists, submitting initialization.')
                 shad_anim.initialize.submit.do_init_from_setup()
             else:
                 if self.on_validate_options.force_update_for_anim.get():
-                    self.log.log('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
+                    self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
                     shad_anim.update_for_anim.submit.submit_from_setup()
                 else:
-                    self.log.log('Validate', 'Shad Anim scene already exists, foce for-anim update not requested: nothing to do.')
+                    self.log.add_entry('Validate', 'Shad Anim scene already exists, foce for-anim update not requested: nothing to do.')
         
         if self.on_validate_options.update_shad_render.get():
             shad_render = self.asset.shad_render
             if not shad_render.stage.exists.get():
-                self.log.log('Validate', 'Shad Render Stage does not exists, submitting initialization.')
+                self.log.add_entry('Validate', 'Shad Render Stage does not exists, submitting initialization.')
                 shad_render.initialize.do_init_from_setup()
             else:
-                self.log.log('Validate', 'Shad Render Stage already exists, nothing to do')
+                self.log.add_entry('Validate', 'Shad Render Stage already exists, nothing to do')
                 
         if self.on_validate_options.init_hair.get():
             hair_task = self.asset.hair
-            self.log.log('Validate', 'Submitting Hair Scene and Stage creation.')
+            self.log.add_entry('Validate', 'Submitting Hair Scene and Stage creation.')
             hair_task.initialize.submit_from_setup_validation()

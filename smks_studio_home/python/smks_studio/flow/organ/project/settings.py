@@ -39,13 +39,13 @@ class MayaSettings(flow.Object):
             maya_project_path=self.project_path.get(),
             user_away_path=self.user_away_path.get(),
         )
-        print '---------------------'
-        print '---------------------'
-        print 'FETCHED MAYA SETTINGS'
+        print('---------------------')
+        print('---------------------')
+        print('FETCHED MAYA SETTINGS')
         for k, v in settings.items():
-            print '  %s=%r'%(k,v)
-        print '---------------------'
-        print '---------------------'
+            print('  %s=%r'%(k,v))
+        print('---------------------')
+        print('---------------------')
         return settings
         
     def get_maya_project_path(self):

@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import logging
 import subprocess
 
 import kabaret.flow2 as flow
@@ -68,13 +69,11 @@ class EditAction(flow.Action):
             return
         env = self._get_child_env(button)
 
-        print('-------------------')
-        print('-------------------')
-        print('-------------------')
-        print(command_args)
-        print('-------------------')
-        print('-------------------')
-        print('-------------------')
+        logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
+            '-------------------',
+            str(command_args),
+            '-------------------'
+        )))
         popen = subprocess.Popen(command_args, env=env)
         if self.TRACK_PROCESS:
             self.popen = popen
@@ -110,6 +109,7 @@ class DefaultEditor(AbstractEditor):
 
 
 class ExtensionBasedEditAction(EditAction):
+
     _DEFAULT_EDITORS = [DefaultEditor]
     _EDITORS = []
 

@@ -3,10 +3,10 @@
 try:
     import maya.standalone; maya.standalone.initialize()
 except:
-    print '--------- ERROR Initializing MAYA ---------'
+    print('--------- ERROR Initializing MAYA ---------')
     import traceback
     traceback.print_exc()
-    print '-------------------------------------------'
+    print('-------------------------------------------')
     raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
 
@@ -50,16 +50,16 @@ class WorkerSession(KabaretSession):
         self.execute_job()
 
     def execute_job(self):
-        print '#########'
-        print '#########'
-        print '######### EXECUTING CLIENT ACTION OBJECT', self.job_oid
+        print('#########')
+        print('#########')
+        print('######### EXECUTING CLIENT ACTION OBJECT', self.job_oid)
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
 
         script = self.job.get_script()
-        print '++++++++ SCRIPT:'
-        print script
-        print '++++++++++++++++'
+        print('++++++++ SCRIPT:')
+        print(script)
+        print('++++++++++++++++')
 
         self.job.start()
 
@@ -68,12 +68,12 @@ class WorkerSession(KabaretSession):
         # execute the script
         try:
             exec(script, namespace, namespace)
-        except Exception, err:
+        except Exception as err:
             import traceback
-            print '----------- CLIENT ACTION ERROR TRACE --------------'
+            print('----------- CLIENT ACTION ERROR TRACE --------------')
             traceback.print_exc()
-            print '-------------------------------------------------'
-            print 'logging error in client action:', str(err)
+            print('-------------------------------------------------')
+            print('logging error in client action:', str(err))
             self.job.on_error(str(err))
         else:
             self.job.finish()
@@ -111,15 +111,15 @@ class WorkerSession(KabaretSession):
         self._log_fh = None
 
     def message(self, message):
-        print 'MESSAGE:', message
+        print('MESSAGE:', message)
         self.job.show_message(message)
 
     def set_progress(self, step, nb_step, message):
-        print 'PROGRESS: %s/%s %s' % (step, nb_step, message)
+        print('PROGRESS: %s/%s %s' % (step, nb_step, message))
         self.job.set_progress(step, nb_step, message)
 
     def log_error(self, message):
-        print 'ERROR:', message
+        print('ERROR:', message)
         self.job.on_error(message)
 
 

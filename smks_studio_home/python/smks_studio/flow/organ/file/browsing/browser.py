@@ -3,6 +3,7 @@
 import glob
 import os
 import shutil
+import logging
 
 import kabaret.flow2 as flow
 from .entry import Entry
@@ -283,7 +284,7 @@ class PDPlayerVersions(PDPlayer):
         args = []
         for sname, first in sequences.iteritems():
             img_path = os.path.join(path, '%s.%04d.png' % (sname, first))
-            print(img_path)
+            logging.getLogger('kabaret.smks_studio.file').info(img_path)
             this_args = [
                 img_path,
                 '--force_sequence',
@@ -419,18 +420,15 @@ class MrViewerBABs(MrViewer):
     
     use_5_shots = flow.Param(False).ui(editor='bool')
     
-    def _get_bab_center_shot(self):
-        raise NotImplementedError()
-    
     def _get_bab_shots(self, center_shot):
         '''
         Returns two lists: prev_shots and next_shots.
         Both have 2 item, either None or a shot.
         '''
         # NB: this will only return shots from one sequence before center_shot and
-        # one after... Fuck minus project and those sequence with one shot (the BAB5 
+        # one after... Fuck minus project and those sequence with one shot (the BAB5
         # will not have 5 shot in case of 2 consecutive sequences w/ only one shot...)
-        
+
         seq = center_shot.sequence
 
         seqs = seq._mng.parent # to be compatible with organ AND minus :/
@@ -443,7 +441,7 @@ class MrViewerBABs(MrViewer):
         next_seq_name = seq_names[max(0, seq_index+1)]
         next_seq = seqs.get_mapped(next_seq_name)
 
-        all_shots = [ 
+        all_shots = [
             (prev_seq, name) for name in sorted(prev_seq.shots.mapped_names())
         ]
         all_shots.extend(
@@ -452,10 +450,10 @@ class MrViewerBABs(MrViewer):
         all_shots.extend(
             (next_seq, name) for name in sorted(next_seq.shots.mapped_names())
         )
-                        
+
         center = all_shots.index((seq, center_shot.name()))
         nb = len(all_shots)
-        
+
         prev_shots = []
         if center > 1:
             seq, shot_name = all_shots[center-2]
@@ -467,7 +465,7 @@ class MrViewerBABs(MrViewer):
             prev_shots.append(seq.shots.get_mapped(shot_name))
         else:
             prev_shots.append(None)
-            
+
         next_shots = []
         if center < nb-1:
             seq, shot_name = all_shots[center+1]
@@ -480,16 +478,20 @@ class MrViewerBABs(MrViewer):
         else:
             prev_shots.append(None)
 
-        if 1:
-            print('----- FOUND SHOTS:')
-            for seq, sn in all_shots:
-                print('   ', seq.name(), sn)
-            print('------------------')
-            print('CENTER:', center)
-            print('PREV:', [s and s.name() or repr(s) for s in prev_shots])
-            print('NEXT:', [s and s.name() or repr(s) for s in next_shots])
-            
+        logging.getLogger('kabaret.smks_studio.file').debug('----- FOUND SHOTS:')
+        for seq, sn in all_shots:
+            logging.getLogger('kabaret.smks_studio.file').debug(' '.join((seq.name(), sn)))
+        logging.getLogger('kabaret.smks_studio.file').debug('\n'.join((
+            '------------------',
+            'CENTER: ' + str(center),
+            'PREV: ' + str([s and s.name() or repr(s) for s in prev_shots]),
+            'NEXT: ' + str([s and s.name() or repr(s) for s in next_shots])
+        )))
+
         return prev_shots, next_shots
+    
+    def _get_bab_center_shot(self):
+        raise NotImplementedError()
     
     def OLD_get_bab_shots(self, center_shot):
         # Did not want to debug this so I made another one, see _get_bab_shots(self, center_shot)
@@ -709,11 +711,15 @@ class BrowserItem(flow.Object):
         self._entry = None
     
     def DEBUG(self):
-        print(self._entry.root_path, self._entry.dirname, self._entry.basename)
-        print (self._entry.frames , self._entry.first, self._entry.last)
-        print(self._entry.is_seq())
-        print(self._entry.is_dir())
-        print(self._entry.has_content())
+        logging.getLogger('kabaret.smks_studio.file').debug(' '.join((
+            str(self._entry.root_path), str(self._entry.dirname), str(self._entry.basename)
+        )))
+        logging.getLogger('kabaret.smks_studio.file').debug(' '.join((
+            str(self._entry.frames) , str(self._entry.first), str(self._entry.last)
+        )))
+        logging.getLogger('kabaret.smks_studio.file').debug(str(self._entry.is_seq()))
+        logging.getLogger('kabaret.smks_studio.file').debug(str(self._entry.is_dir()))
+        logging.getLogger('kabaret.smks_studio.file').debug(str(self._entry.has_content()))
         
     def compute_child_value(self, child_value):
         if child_value == self.root_path:

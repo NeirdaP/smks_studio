@@ -8,10 +8,10 @@ reload(smks_studio.flow.organ.organ_procs.maya.layout_gui)
 import os
 
 try:
-    from PySide import QtGui
+    from PySide import QtGui, QtWidgets
     from PySide import QtCore
 except ImportError:
-    from qtpy import QtGui
+    from qtpy import QtGui, QtWidgets
     from qtpy import QtCore
     
 
@@ -303,7 +303,7 @@ class Shot(object):
         self.left_handle.paint(p) 
         self.right_handle.paint(p)       
         
-class ShotLine(QtGui.QWidget):
+class ShotLine(QtWidgets.QWidget):
     
     LOCKED = 90
     SINGLE = 100
@@ -619,7 +619,7 @@ class ShotLine(QtGui.QWidget):
     def _set_playback_range(self, shot):
         self._maya.cmds.playbackOptions(min=shot.first, max=shot.last)
 
-class ShotLineCtrls(QtGui.QToolBar):
+class ShotLineCtrls(QtWidgets.QToolBar):
     
     def __init__(self, parent, shot_line, layout_panel):
         super(ShotLineCtrls, self).__init__(parent)
@@ -652,7 +652,7 @@ class ShotLineCtrls(QtGui.QToolBar):
         a.triggered.connect(self._on_edit_mode_all)
         self.addAction(a)
 
-        space = QtGui.QWidget()
+        space = QtWidgets.QWidget()
         space.setSizePolicy(QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Preferred)
         self.addWidget(space)
         
@@ -694,7 +694,7 @@ class ShotLineCtrls(QtGui.QToolBar):
         self.layout_panel.auto_arrange_shots()
 
 
-class LayoutPanel(QtGui.QWidget):
+class LayoutPanel(QtWidgets.QWidget):
 
     def __init__(self, parent, layout):
         super(LayoutPanel, self).__init__(parent, QtCore.Qt.Window)
@@ -840,14 +840,14 @@ class LayoutPanel(QtGui.QWidget):
         shots = sorted([ (shot.shot_name, shot) for shot in self.shot_line.shots() ])
         last_last = None
         for _, shot in shots:
-            print '...', _
+            print('...', _)
             if last_last is None:
                 last_last = shot.last
-                print '  first one...'
+                print('  first one...')
                 continue
             new_first = last_last+1
             new_last = new_first+shot.nb_frames
-            print '   ', new_first, new_last
+            print('   ', new_first, new_last)
             last_last = new_last
             shot.set_first(new_first)
             shot.set_last(new_last)

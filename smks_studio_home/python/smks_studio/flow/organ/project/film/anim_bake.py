@@ -275,14 +275,14 @@ class AnimBake(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.archive:
             if self.on_validate_archive_options.cook.get():
-                self.log.log('Validate Archive', 'Submitting Cook job.')
+                self.log.add_entry('Validate Archive', 'Submitting Cook job.')
                 self.update_scene.submit.submit_from_archive_validation()
             else:
-                self.log.log('Validate Archive', 'Configured to not initialize lighting...')
+                self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
         if rvs_file == self.scene:
             if self.on_validate_cook_options.ensure_lighting_exists.get():
-                self.log.log('Validate Archive', 'Ensuring Lighting scene exists.')
+                self.log.add_entry('Validate Archive', 'Ensuring Lighting scene exists.')
                 self.shot.lighting.initialize.submit.submit_from_bake_scene_validation()
             else:
-                self.log.log('Validate Archive', 'Configured to not initialize lighting...')
+                self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
         

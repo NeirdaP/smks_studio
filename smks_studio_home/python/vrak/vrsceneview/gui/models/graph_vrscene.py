@@ -27,7 +27,7 @@ class VRNode(GraphNode):
         for pat, color in cls.TYPE_TO_COLOR:
             if fnmatch.fnmatch(node_type, pat):
                 return color
-        print 'NO COLOR FOR NODE TYPE', node_type
+        print('NO COLOR FOR NODE TYPE', node_type)
         return '#888888'
     
     def set_pyvrscene(self, pyvrscene):

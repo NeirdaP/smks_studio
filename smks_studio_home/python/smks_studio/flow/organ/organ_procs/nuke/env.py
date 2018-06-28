@@ -1,7 +1,6 @@
-
-
 import os
 import sys
+import logging
 
 class NukeEnv(object):
 
@@ -13,15 +12,15 @@ class NukeEnv(object):
 
     @classmethod
     def find_install_path(cls):
-        print 'Looking for Nuke Installation.'
+        logging.getLogger('kabaret.smks_studio.nuke').debug('Looking for Nuke Installation.')
         install_path = None
         for path in cls._INSTALL_PATHS:
-            print '   ', path
+            logging.getLogger('kabaret.smks_studio.nuke').debug('   ', path)
             if os.path.isdir(path):
-                print '    Found!'
+                logging.getLogger('kabaret.smks_studio.nuke').debug('    Found!')
                 install_path = path
                 break
-            print '    Missing.'
+            logging.getLogger('kabaret.smks_studio.maya').debug('    Missing.')
         if install_path is None:
             raise Exception('Could not find Nuke Installation')
         return install_path
@@ -82,7 +81,7 @@ class NukeEnv(object):
         self._env['SMKS_STUDIO_HOME'] = self.get_smks_studio_home()
 
     def setup(self):
-        print 'Setting Up %s Environment...' % (self.__class__.__name__)
+        logging.getLogger('kabaret.smks_studio.maya').info('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
         self.setup_context_oid()
@@ -96,7 +95,7 @@ class NukeEnv(object):
             # conflicts with maya's internal python (which is a
             # damn old version)
             python_dir = os.path.dirname(sys.executable)
-            print "  Removing System Python Path:", python_dir
+            logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
             PYTHONPATH = PYTHONPATH.split(';')
             PYTHONPATH = [
                 path for path in PYTHONPATH
@@ -166,9 +165,9 @@ class NukeEnv(object):
         self._env['foundry_LICENSE'] = '4101@supafarm01'
 
         if 1:
-            print '---------- NUKE ENV'
+            print('---------- NUKE ENV')
             for k, v in sorted(self._env.items()):
-                print '%30s %r' % (k, v)
-            print '---------- NUKE ENV PYTHONPATH'
+                print('%30s %r' % (k, v))
+            print('---------- NUKE ENV PYTHONPATH')
             for p in self._env['PYTHONPATH'].split(';'):
-                print '\t', p
+                print('\t', p)

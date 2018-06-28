@@ -116,6 +116,6 @@ class Facial(AssetTask):
         
         bakake = self.on_validate_options.bakake.get()
         if bakake:
-            self.log.log('Validate', 'BAKAKEEEEEE !!!')
+            self.log.add_entry('Validate', 'BAKAKEEEEEE !!!')
         else:
-            self.log.log('Validate', 'Nothing to do. Nothing Done.')
+            self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')

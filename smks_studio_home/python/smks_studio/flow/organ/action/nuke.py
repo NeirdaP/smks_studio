@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import logging
 
 import kabaret.flow2 as flow
 
@@ -23,11 +24,15 @@ class NukeEdit(EditAction):
         try:
             context_node = script_parent.get_nuke_context()
         except:
-            print('---!--- WARNING: No nuke context node found, using the scene parent...')
             import traceback
-            print('<<<<<-------')
-            traceback.print_exc()
-            print('>>>>>-------')
+
+            logging.getLogger('kabaret.smks_studio.nuke').warning(
+                'No nuke context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.nuke').warning('\n'.join((
+                '<<<<<-------',
+                traceback.format_exc(),
+                '>>>>>-------'
+            )))
             context_node = script_parent
         return context_node
     
@@ -81,14 +86,18 @@ class NukeEditor(AbstractEditor):
         parent = edited_object._mng.parent
         try:
             context_node = parent.get_nuke_context()
+            return context_node
         except:
             import traceback
-            print('---!--- WARNING: Error getting nuke context Object, using the scene parent...')
-            print('<<<<<-------')
-            traceback.print_exc()
-            print('>>>>>-------')
-            context_node = parent
-        return context_node
+
+            logging.getLogger('kabaret.smks_studio.nuke').warning(
+                'No nuke context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.nuke').warning('\n'.join((
+                '<<<<<-------',
+                traceback.format_exc(),
+                '>>>>>-------'
+            )))
+        return None
 
     def _get_project_tools_path(self, edited_object):
         project = edited_object.root().project()

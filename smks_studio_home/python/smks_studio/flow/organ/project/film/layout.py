@@ -237,9 +237,9 @@ class Layout(Task):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.on_validate_options.do_split.get():
-                self.log.log('Validate Scene', 'Submitting split job [NOT YET IMPLEMENTED]')
+                self.log.add_entry('Validate Scene', 'Submitting split job [NOT YET IMPLEMENTED]')
                 self.split.submit.submit_from_layout_validation()
             else:
-                self.log.log('Validate Scene', 'Configured to not submit split...')
+                self.log.add_entry('Validate Scene', 'Configured to not submit split...')
 
     

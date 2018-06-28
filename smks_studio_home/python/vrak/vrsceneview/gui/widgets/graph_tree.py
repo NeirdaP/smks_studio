@@ -162,7 +162,7 @@ class NodeIdsModel(QtCore.QAbstractItemModel):
 
     def data(self, index, role):
         if not index.isValid():
-            print '!' 
+            print('!' )
             return None
     
         if role == QtCore.Qt.DisplayRole:
@@ -224,7 +224,7 @@ class FocusIdsModel(NodeIdsModel):
             return self._scene.get_focus_node_ids()
         return []
     
-class GraphTree(QtGui.QWidget):
+class GraphTree(QtWidgets.QWidget):
     
     def __init__(self, parent):
         super(GraphTree, self).__init__(parent)

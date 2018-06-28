@@ -263,9 +263,9 @@ class Scene(object):
 
         if ent_type == 'directionalLight':
             if name in self.gizmos and maya.cmds.ls(name):
-                print 'Updating Existing Gizmos'
+                print('Updating Existing Gizmos')
             else:
-                print 'Creating gizmo for %r'%(name,)
+                print('Creating gizmo for %r'%(name,))
                 if not maya.cmds.ls(name):
                     default_name = maya.cmds.shadingNode('directionalLight', asLight=True)
                     if default_name != name:
@@ -290,13 +290,13 @@ class Scene(object):
 
         else:
             if name in self.gizmos and maya.cmds.ls(name):
-                print 'Updating Existing Gizmos'
+                print('Updating Existing Gizmos')
             else:
-                print 'Creating gizmo for %r'%(name,)
+                print('Creating gizmo for %r'%(name,))
                 if not maya.cmds.ls(name):
                     default_name, crap = maya.cmds.sphere()
                     if default_name != name:
-                        print 'renaming gizmo', default_name,  'to', name
+                        print('renaming gizmo', default_name,  'to', name)
                         final_name = maya.cmds.rename(default_name, name)
                         if final_name != name:
                             # name already in use, gizmo exists but not found by ls() ?!?
@@ -312,11 +312,11 @@ class Scene(object):
 
     def ZZ_apply_gizmo_from_maya(self, name):
         if name not in self.gizmos:
-            print 'No gizmos registered for %r'%(name,)
+            print('No gizmos registered for %r'%(name,))
             return
 
         if not maya.cmds.ls(name):
-            print 'Gizmo not found (deleted?)'
+            print('Gizmo not found (deleted?)')
             self.gizmos.remove(name)
             return
 
@@ -325,7 +325,7 @@ class Scene(object):
             raise Exception('Unknown entity %r'%(name,))
 
         if ent_type == 'directionalLight':
-            print 'Reading directionalLight gizmo for %r'%(name,)
+            print('Reading directionalLight gizmo for %r'%(name,))
             params = {}
             params['color'] = (
                 maya.cmds.getAttr(name+'.colorR'),
@@ -338,16 +338,16 @@ class Scene(object):
             params['transform'] = t
 
         else:
-            print 'Reading Default gizmo for %r'%(name,)
+            print('Reading Default gizmo for %r'%(name,))
             params = {}
             m = maya.cmds.xform(name, q=True, m=True, ws=True )
             t = m4_to_vr_tr(m)
             params['transform'] = t
 
-        print '---- Updating Ent:'
-        print self._entities[ent_type][name]
-        print '---- To:'
-        print params
+        print('---- Updating Ent:')
+        print(self._entities[ent_type][name])
+        print('---- To:')
+        print(params)
         self._entities[ent_type][name].update(params)
 
     def ZZ_apply_gizmo_from_vray(self, name):
@@ -356,10 +356,10 @@ class Scene(object):
         if ent_type == 'directionalLight':
             plugins = findByName(name+'Shape')
             if not plugins:
-                print '    Gizmo not found, removing it.'
+                print('    Gizmo not found, removing it.')
                 self.gizmos.remove(name)
                 return
-            print '    Update Scene directionalLight %r from vray plugin.'%(name,)
+            print('    Update Scene directionalLight %r from vray plugin.'%(name,))
 
             pnames = ('color', 'intensity', 'transform')
             params = plugins[0].params(getValues=True)
@@ -368,16 +368,16 @@ class Scene(object):
         else:
             plugins = findByName(name+'Shape@node')
             if not plugins:
-                print '    Gizmo not found, removing it.'
+                print('    Gizmo not found, removing it.')
                 self.gizmos.remove(name)
                 return
-            print '    Update Scene Ent %r from vray plugin.'%(name,)
+            print('    Update Scene Ent %r from vray plugin.'%(name,))
 
             params = {'transform': plugins[0].get('transform')}
 
-        print '-----> got from vray:'
+        print('-----> got from vray:')
         for p in params:
-            print p, '->', params[p]
+            print(p, '->', params[p])
         self._entities[ent_type][name].update(params)
 
     def cook(self, render_eid=None):
@@ -388,7 +388,7 @@ class Scene(object):
         return
     
         self.sync()
-        print 'Cooking VRAK Scene.'
+        print('Cooking VRAK Scene.')
         
         import maya.cmds    #@UnresolvedImport @UnusedImport
         import vray   #@UnresolvedImport
@@ -431,12 +431,12 @@ class Scene(object):
 
         import maya.cmds
         
-        print 'Applying gizmos.'
+        print('Applying gizmos.')
         for name in tuple(self.gizmos): # we might alter the set so we copy it
-            print '  Apply gizmo', name
+            print('  Apply gizmo', name)
             self.apply_gizmo_from_vray(name)
 
-        print 'Cleaning Up maya junk.'
+        print('Cleaning Up maya junk.')
         to_keep = [
             'renderView',
             'aaFilter',
@@ -446,7 +446,7 @@ class Scene(object):
             if plugin.name() not in to_keep:
                 0 and delete(plugin)
 
-        print 'Building entities.'
+        print('Building entities.')
         for name, params in self._entities['directionalLight'].iteritems():
             directional_light = create('MayaLightDirect', name)
             for k, v in params.items():
@@ -523,18 +523,18 @@ class Scene(object):
                     volume=None,
                 )
 
-        print 'Scene cooked to VRay in %.2f seconds.'%(time.time()-start_t)
+        print('Scene cooked to VRay in %.2f seconds.'%(time.time()-start_t))
         
 def print_m4(m4):
     m4 = [ ('%7.4f'%i) for i in m4]
-    print m4[:4]
-    print m4[4:8]
-    print m4[8:12]
-    print m4[12:16]
+    print(m4[:4])
+    print(m4[4:8])
+    print(m4[8:12])
+    print(m4[12:16])
 
 def print_vr_tr(tr):
-    print tr.m
-    print tr.offs
+    print(tr.m)
+    print(tr.offs)
 
 def m4_to_vr_tr(m):
     if 0:

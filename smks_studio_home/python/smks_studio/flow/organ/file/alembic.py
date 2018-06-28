@@ -64,7 +64,6 @@ class AlembicArchive(ReversionFile):
     def get_direct_write_path(self):
         # ensure exists and is reversionned:
         self.do_add_to_reversion()
-        print('------------ -> WAIT ONE FUKCING SECOND FOR THE SERVER TO AKNOWLEDGE !!!')
         import time
         time.sleep(1)
 

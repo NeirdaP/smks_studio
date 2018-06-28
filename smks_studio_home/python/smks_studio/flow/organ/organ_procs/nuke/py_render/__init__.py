@@ -18,7 +18,7 @@ from ..env import NukeEnv
 
 
 def _run(nuke, args, env):
-    print '----->>>>>', ' '.join([nuke]+list(args))
+    print('----->>>>>', ' '.join([nuke]+list(args)))
     subprocess.call([nuke]+args, env=env)
 
 
@@ -31,19 +31,19 @@ def check_cache_path(cache_path):
         if os.path.exists(drive):
             try:
                 os.makedirs(cache_path)
-            except Exception, err:
-                print 3*'WARNING\n' + 'CACHE PATH %r cannot be created (error %r)' % (cache_path, err)
-                print 'We will be using nuke default...'
+            except Exception as err:
+                print(3*'WARNING\n' + 'CACHE PATH %r cannot be created (error %r)' % (cache_path, err))
+                print('We will be using nuke default...')
         else:
-            print 3*'WARNING\n' + 'CACHE PATH %r cannot be created (missing drive %r)' % (cache_path, drive)
-            print 'We will be using nuke default...'
+            print(3*'WARNING\n' + 'CACHE PATH %r cannot be created (missing drive %r)' % (cache_path, drive))
+            print('We will be using nuke default...')
             
     elif not os.path.isdir(cache_path):
-        print 3*'WARNING\n'+(
+        print(3*'WARNING\n'+(
             "This path cant be used for nuke cache, it is not a folder: "
             +repr(cache_path)
-        )
-        print 'We will be using nuke default...'
+        ))
+        print('We will be using nuke default...')
         
         
 def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config_name, first_frame, last_frame=None,
@@ -51,19 +51,19 @@ def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config
     '''
     Launch a subprocess to render the given frame of the given write node in the given nuke script.
     '''
-    print 'Rendering Nuke:'
-    print 'nuke_exe [NOT USED]:', nuke_exe
-    print 'script_path:', script_path
-    print 'supa_write_node:', supa_write_node
-    print 'out_sequence', out_sequence
-    print 'out_file_config_name', out_file_config_name
-    print 'first_frame:', first_frame
-    print 'last_frame:', last_frame
-    print 'cont:', cont
-    print 'nukex:', nukex
-    print 'verbose:', verbose
-    print 'disk_cache_path:', disk_cache_path
-    print 'smks_studio_import_path:', smks_studio_import_path
+    print('Rendering Nuke:')
+    print('nuke_exe [NOT USED]:', nuke_exe)
+    print('script_path:', script_path)
+    print('supa_write_node:', supa_write_node)
+    print('out_sequence', out_sequence)
+    print('out_file_config_name', out_file_config_name)
+    print('first_frame:', first_frame)
+    print('last_frame:', last_frame)
+    print('cont:', cont)
+    print('nukex:', nukex)
+    print('verbose:', verbose)
+    print('disk_cache_path:', disk_cache_path)
+    print('smks_studio_import_path:', smks_studio_import_path)
 
     # use smks_studio_import_path to access the official nuke env and reversion3:
     import sys
@@ -83,15 +83,15 @@ def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config
             client.set_path(script_path)
             revision = client.get_version_revision(version)
             revision_script_path = '%s/%s/%s' % (client.revs_path, revision, client.base)
-            print 30*'='
-            print 'Resolving revision file for versionned path (fuck nuke an = in script path :/)'
-            print 'Script path:', script_path
-            print 'Client dir:', client.dir
-            print 'Client base:', client.base
-            print 'Version:', version
-            print 'Revision:', revision
-            print 'Revision Script path:', revision_script_path
-            print 30*'='
+            print(30*'=')
+            print('Resolving revision file for versionned path (fuck nuke an = in script path :/)')
+            print('Script path:', script_path)
+            print('Client dir:', client.dir)
+            print('Client base:', client.base)
+            print('Version:', version)
+            print('Revision:', revision)
+            print('Revision Script path:', revision_script_path)
+            print(30*'=')
             script_path = revision_script_path
 
     args = []
@@ -111,29 +111,28 @@ def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config
     
     envset = NukeEnv(os.environ.copy())
     nuke_exe = envset.find_nuke_exe()
-    print 1
-    print 20*'#'
-    print '\n# Nuke Render:\n', nuke_exe, args, '\n'
-    print 20*'#'
-    print
-
+    print(1)
+    print(20*'#')
+    print('\n# Nuke Render:\n', nuke_exe, args, '\n')
+    print(20*'#')
+    print()
     env = envset.get_env()
     # this will be used by the beforeRender script of the supa_render_node
     # to configure itself (it call prepare_write_node()):
     env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = out_sequence
     env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = out_file_config_name
 
-    print 2
-    print 20*'#'
-    print '\n# Nuke Render:\n', nuke_exe, args, '\n'
-    print 20*'#'
-    print
+    print(2)
+    print(20*'#')
+    print('\n# Nuke Render:\n', nuke_exe, args, '\n')
+    print(20*'#')
+    print()
 
     _run(nuke_exe, args, env)
 
 
 def prepare_write_node(write_node):
-    print 'Organ preparing Write Node', write_node.name()
+    print('Organ preparing Write Node', write_node.name())
     
     out_sequence = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE')
     out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
@@ -141,7 +140,7 @@ def prepare_write_node(write_node):
         raise Exception('Could not configure the write node %r to render, no sequence path found in env :/' % (write_node.name(),))
     
     out_sequence = out_sequence.replace('#', '%04d')
-    print 'Organ setting output path:', out_sequence
+    print('Organ setting output path:', out_sequence)
     # Set the 'file' knob before applying the config so that the fucked up 
     # dynamic knob list of the write node is updated.
     if 0:
@@ -156,7 +155,7 @@ def prepare_write_node(write_node):
     from .out_config import OutConfig
     out_config_name = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
     config = OutConfig.get_config(out_config_name)
-    print 'Organ applying out config:', config.name
+    print('Organ applying out config:', config.name)
     config.apply(write_node)
 
 def get_main_script():
@@ -174,7 +173,7 @@ if __name__ == '__main__':
         argv.pop(0)
     
     if len(argv) != 12:
-        print 'Smedge Nuke Render Error: wrong numbers of argument.'
+        print('Smedge Nuke Render Error: wrong numbers of argument.')
 
     # NOTE: check if *argv run well
     render(*argv)

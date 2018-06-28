@@ -323,14 +323,14 @@ class ShadAnim(AssetTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.on_validate_options.update_for_anim.get():
-                self.log.log('Validate Scene', 'Updating For Anim scene.')
+                self.log.add_entry('Validate Scene', 'Updating For Anim scene.')
                 self.update_for_anim.submit.submit_from_shad_anim()
             else:
-                self.log.log('Validate Scene', 'Configured to not update For Anim scene...')
+                self.log.add_entry('Validate Scene', 'Configured to not update For Anim scene...')
         
         elif rvs_file == self.for_anim_scene:
-            self.log.log('Validate For Anim Scene', 'Well done Jolly Jumper !')
+            self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
 
         else:
-            self.log.log('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
+            self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())

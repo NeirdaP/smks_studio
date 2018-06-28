@@ -691,23 +691,23 @@ class Lighting(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.stage.can_publish():
-                self.log.log('Validate Scene', 'Auto Publish+Validate Stage')
+                self.log.add_entry('Validate Scene', 'Auto Publish+Validate Stage')
                 #NB: this do_publish does not triggers on_validate() for the stage (and this one is used intentionally) 
                 self.stage.do_publish('Auto publish after scene validation', also_validate=True)
             else:
-                self.log.log('Validate Scene', 'Cannot publish (no work or locked)')
+                self.log.add_entry('Validate Scene', 'Cannot publish (no work or locked)')
                 
             if self.on_validate_options.submit_render.get():
-                self.log.log('Validate Scene', 'Submitting Render on new version')
+                self.log.add_entry('Validate Scene', 'Submitting Render on new version')
                 #self.shot.render.smedge.submit.submit_from_lighting_validate()
                 self.render.do_submit()
                 
         elif rvs_file == self.casting_stage:
-            self.log.log('Validate Casting Vrak Stage', 'Nothing to do...')
+            self.log.add_entry('Validate Casting Vrak Stage', 'Nothing to do...')
             
         elif rvs_file == self.stage:
-            self.log.log('Validate Vrak Stage', 'Nothing to do...')
+            self.log.add_entry('Validate Vrak Stage', 'Nothing to do...')
 
         else:
-            self.log.log('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
+            self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())

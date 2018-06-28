@@ -525,8 +525,8 @@ class Comp(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.script:
             if self.on_validate_options.submit_render.get():
-                self.log.log('Validate Comp Script', 'Submitting Render')
+                self.log.add_entry('Validate Comp Script', 'Submitting Render')
             else:
-                self.log.log('Validate Comp Script', 'Submit not requested in on_validate_options, nothing to do...')
+                self.log.add_entry('Validate Comp Script', 'Submit not requested in on_validate_options, nothing to do...')
                 return
             self.muster_render_jobs.do_submit()

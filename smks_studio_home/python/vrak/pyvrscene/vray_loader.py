@@ -43,13 +43,13 @@ def load_plugin(vray, scene, plugin):
     param_names = plugin.params(getValues=False, onlyExisting=False)
     for name in param_names:
         if name in []:#('hue_types', 'saturation_types', 'value_types'):
-            print '--> %s.%s'%(plugin.name(), name)
-            print '!!!!!!!!!!!!!!!!!!!!! GET VALUE SKIPED TO AVOID CRASH !!!!!!!!!!!!!!!!!!!!!'
+            print('--> %s.%s'%(plugin.name(), name))
+            print('!!!!!!!!!!!!!!!!!!!!! GET VALUE SKIPED TO AVOID CRASH !!!!!!!!!!!!!!!!!!!!!')
             continue
         if name == 'positions':
-            print '\n\n\n\n\n'
-            print plugin.name(), 'positions:', plugin.get(name)
-            print plugin.name(), 'raw', vray.pluginmodifier._getParam(plugin._name, 'positions')
+            print('\n\n\n\n\n')
+            print(plugin.name(), 'positions:', plugin.get(name))
+            print(plugin.name(), 'raw', vray.pluginmodifier._getParam(plugin._name, 'positions'))
             
         pyplugin.set(name, translate_param(pyplugin, name, plugin.get(name)))
 

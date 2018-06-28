@@ -44,7 +44,7 @@ class Import(Block):
             )
         else:
             header.append(
-                'import %s' % (self.name)
+                'import %s' % self.name
             )
 
 class DocString(Block):

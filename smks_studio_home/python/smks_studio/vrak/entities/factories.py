@@ -32,7 +32,7 @@ class ProjectVrakEntityFactory(_BaseFactory):
                 module_name, do_reload=True, raise_on_fail=True
             )
         except ImportError:
-            print 'Warning: smks.vrak: could not import %r module' % (module_name,)
+            print('Warning: smks.vrak: could not import %r module' % (module_name,))
         else:
             # This function should call my register() method with entity classes to support
             project_vrak_entity_factories.load_factories(self)
