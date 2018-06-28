@@ -28,6 +28,7 @@ class ToggleHistoryShowRevisionsAction(flow.Action):
 
     def run(self, button):
         self._history._show_revisions.set(not self._history._show_revisions.get())
+        self._history.touch()
 
 
 class _AbstractPublishAction(flow.Action):

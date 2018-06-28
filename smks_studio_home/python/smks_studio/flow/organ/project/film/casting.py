@@ -309,6 +309,7 @@ class ToggleMoreInfosAction(flow.Action):
     
     def run(self, button):
         self._casting.do_toggle_more_infos()
+        self._casting.touch()
 
 class InitializeAllHairAction(flow.Action):
 
