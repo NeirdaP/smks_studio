@@ -285,4 +285,7 @@ class AnimBake(ShotTask):
                 self.shot.lighting.initialize.submit.submit_from_bake_scene_validation()
             else:
                 self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
+
+    def get_maya_context(self):
+        return self
         

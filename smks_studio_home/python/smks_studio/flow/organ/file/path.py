@@ -43,7 +43,7 @@ class PathMixin(object):
             return 'NO_ROOT_PATH'
         if not isinstance(folder, PathMixin):
             logging.getLogger('kabaret.smks_studio.file').warning(' '.join((
-                '!!!! NOT PathMixin', folder, folder.__class__.__mro__
+                '!!!! NOT PathMixin', str(folder), str(folder.__class__.__mro__)
             )))
             return 'NO_PARENT_PATH'
         else:
