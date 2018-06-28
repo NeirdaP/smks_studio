@@ -14,7 +14,7 @@ from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, DockWidget
 from qtpy import QtWidgets, QtGui, QtCore
 
 from smks_studio._gui import flow_view
-from smks_studio._gui.palette_dialog import PaletteDialog
+
 
 class MyStyle(Style):
     '''
@@ -33,6 +33,10 @@ class MyStyle(Style):
         widget = widget or QtWidgets.QApplication.instance()
 
         settings = QtCore.QSettings()
+
+        if settings.value('style', ''):
+            QtWidgets.QApplication.setStyle(QtWidgets.QStyleFactory.create(settings.value('style')))
+
         settings.beginGroup('colors')
 
         # setup the palette
@@ -42,7 +46,6 @@ class MyStyle(Style):
         palette.setColor(QtGui.QPalette.HighlightedText, settings.value('highlighted_text', QtGui.QColor(12, 20, 20)))
         palette.setColor(QtGui.QPalette.WindowText, settings.value('window_text', QtGui.QColor(12, 20, 20)))
         palette.setColor(QtGui.QPalette.Window, settings.value('window', QtGui.QColor(240, 240, 240)))
-        palette.setColor(QtGui.QPalette.AlternateBase, settings.value('alternate_base', QtGui.QColor(240, 230, 230)))
         palette.setColor(QtGui.QPalette.Text, settings.value('text', QtGui.QColor(12, 20, 20)))
         palette.setColor(QtGui.QPalette.Base, settings.value('base', QtGui.QColor(250, 250, 250)))
         palette.setColor(QtGui.QPalette.Dark, settings.value('dark', QtGui.QColor(158, 147, 150)))
@@ -56,7 +59,8 @@ class MyStyle(Style):
 
         widget.setPalette(palette)
 
-        self.apply_css(widget, self.get_css())
+        if widget is QtWidgets.QApplication.instance():
+            self.apply_css(widget, self.get_css())
 
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'exo-2-0'))
@@ -78,7 +82,38 @@ class MyStyle(Style):
         css_file = settings.value('css_file', os.path.join(this_folder, 'default.css'))
         with open(css_file, 'r') as r:
             css = r.read()
+        global_css = os.path.join(this_folder, 'global.css')
+        with open(global_css, 'r') as r:
+            css = '\n'.join((r.read(), css))
         return css
+
+
+class StyleDialog(QtWidgets.QDialog):
+
+    def __init__(self, parent):
+        super(StyleDialog, self).__init__(parent)
+        layout = QtWidgets.QFormLayout()
+        self.setLayout(QtWidgets.QVBoxLayout())
+        self.layout().addLayout(layout)
+        self.choices = QtWidgets.QComboBox(self)
+        for key in QtWidgets.QStyleFactory.keys():
+            self.choices.addItem(key)
+        layout.addRow("Style", self.choices)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel |
+                                             QtWidgets.QDialogButtonBox.Apply)
+        buttons.clicked.connect(lambda button: button == buttons.button(QtWidgets.QDialogButtonBox.Apply)
+                                               and self.apply())
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        self.layout().addWidget(buttons)
+        self.apply_callback = []
+
+    def add_apply_callback(self, callback):
+        self.apply_callback.append(callback)
+
+    def apply(self):
+        for callback in self.apply_callback:
+            callback()
 
 
 class Banner(QtWidgets.QToolBar):
@@ -88,7 +123,7 @@ class Banner(QtWidgets.QToolBar):
         return 'Banner'
 
     def __init__(self, session, parent=None):
-        super(Banner, self).__init__(parent, QtCore.Qt.Widget)
+        super(Banner, self).__init__(parent)
         self.session = session
 
         self.setObjectName("banner")
@@ -97,6 +132,7 @@ class Banner(QtWidgets.QToolBar):
 
         self.icon_lbl = QtWidgets.QLabel(self)
         self.icon_lbl.setMinimumHeight(55)
+        self.icon_lbl.setProperty("image", True)
         self.update_user_picture()
         self.addWidget(self.icon_lbl)
 
@@ -119,6 +155,9 @@ class Banner(QtWidgets.QToolBar):
         self.change_profile_action = QtWidgets.QAction(self)
         self.change_profile_action.setText("Change Picture...")
 
+        self.change_style_action = QtWidgets.QAction(self)
+        self.change_style_action.setText("Change Style...")
+
         self.change_css_action = QtWidgets.QAction(self)
         self.change_css_action.setText("Change CSS...")
 
@@ -137,15 +176,16 @@ class Banner(QtWidgets.QToolBar):
         self.reset_settings_action = QtWidgets.QAction(self)
         self.reset_settings_action.setText("Reset Settings")
 
-
         self.menu = QtWidgets.QMenu(self)
         self.menu.addAction(self.show_color_dialog_action)
         self.menu.addAction(self.change_profile_action)
+        self.menu.addAction(self.change_style_action)
         self.menu.addAction(self.change_css_action)
         self.menu.addAction(self.change_font_action)
         self.menu.addAction(self.save_settings_action)
         self.menu.addAction(self.load_settings_action)
         self.menu.addAction(self.reset_settings_action)
+
 
         self.show_color_dialog_action.triggered.connect(self.show_color_dialog)
         self.change_profile_action.triggered.connect(self.change_profile)
@@ -154,6 +194,7 @@ class Banner(QtWidgets.QToolBar):
         self.load_settings_action.triggered.connect(self.load_settings)
         self.reset_settings_action.triggered.connect(self.reset_settings)
         self.change_font_action.triggered.connect(self.change_font)
+        self.change_style_action.triggered.connect(self.change_style)
 
     def update_user_picture(self):
         username = self.session.session_uid().split(':')[0]
@@ -166,24 +207,28 @@ class Banner(QtWidgets.QToolBar):
             icon = QtGui.QIcon(icon_path)
         else:
             icon = resources.get_icon(('icons.flow', 'default_profile'))
-        pix = QtGui.QPixmap(100, 100)
-        pix.fill(QtGui.QColor(255,255,255,0))
+
         painter = QtGui.QPainter()
-        painter.begin(pix)
-        painter.setPen(QtGui.QPen(QtWidgets.QApplication.palette().color(QtGui.QPalette.Highlight), 5))
-        painter.setBrush(QtGui.QColor(255,255,255))
-        painter.drawEllipse(10,10,80,80)
+
+        mask = QtGui.QPixmap(200, 200)
+        mask.fill(QtGui.QColor(255,255,255))
+        painter.begin(mask)
+        painter.setBrush(QtGui.QColor(0,0,0))
+        painter.drawEllipse(20,20,160,160)
         painter.end()
 
-        mask = pix.createMaskFromColor(QtGui.QColor(255,255,255), QtCore.Qt.MaskOutColor)
-        image = icon.pixmap(100,100)
+        mask = mask.createMaskFromColor(QtGui.QColor(0,0,0), QtCore.Qt.MaskOutColor)
+        image = icon.pixmap(225,225)
 
+        pix = QtGui.QPixmap(200, 200)
+        pix.fill(QtGui.QColor(255,255,255,0))
         painter.begin(pix)
         painter.setClipRegion(QtGui.QRegion(mask))
-        painter.drawPixmap(QtCore.QPoint(50 - image.width() * 0.5, 50 - image.height() * 0.5), image)
+        painter.drawPixmap(QtCore.QPoint(pix.width() * 0.5 - image.width() * 0.5,
+                                         pix.height() * 0.5 - image.height() * 0.5), image)
         painter.end()
 
-        self.icon_lbl.setPixmap(pix.scaled(50,50))
+        self.icon_lbl.setPixmap(pix.scaled(50, 50, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation))
 
     def contextMenuEvent(self, event):
         self.menu.exec_(self.mapToGlobal(event.pos()))
@@ -216,13 +261,30 @@ class Banner(QtWidgets.QToolBar):
         settings.setValue('window_text', color)
         settings.endGroup()
         StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+        self.update_user_picture()
+
+    def handle_style_dialog(self, dialog):
+        settings = QtCore.QSettings()
+        settings.setValue('style', dialog.choices.currentText())
+        StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
+        self.update_user_picture()
 
     def show_color_dialog(self):
-        dialog = PaletteDialog(self)
+        # NOTE: Hack because palette_dialog module disapear i don't know why --'
+        import importlib
+        from smks_studio._gui import palette_dialog
+        importlib.reload(palette_dialog)
+        dialog = palette_dialog.PaletteDialog(self)
+        dialog.setPalette(self.palette())
         dialog.add_apply_callback(lambda: self.handle_color_dialog(dialog))
         if dialog.exec_() == QtWidgets.QDialog.Accepted:
             self.handle_color_dialog(dialog)
 
+    def change_style(self):
+        dialog = StyleDialog(self)
+        dialog.add_apply_callback(lambda: self.handle_style_dialog(dialog))
+        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+            self.handle_style_dialog(dialog)
 
     def change_profile(self):
         username = self.session.session_uid().split(':')[0]
@@ -281,6 +343,7 @@ class Banner(QtWidgets.QToolBar):
         settings.clear()
         StylesManager.get().get_style(MyStyle.STYLE_NAME).update()
 
+
 class CustomTitleBar(DockTitleBar):
 
     def __init__(self, main_window_manager, dock, view):
@@ -294,22 +357,26 @@ class CustomTitleBar(DockTitleBar):
                 layout = self.layout()
             else:
                 layout = QtWidgets.QHBoxLayout(self)
+                self.setLayout(layout)
 
-            self.setLayout(layout)
             self.title_lbl = QtWidgets.QLabel(self)
-            self.title_lbl.setText(self.parent().windowTitle())
+            self.title_lbl.setText(self.dock.windowTitle())
             layout.addWidget(self.title_lbl, alignment=QtCore.Qt.AlignBottom)
-            layout.addSpacerItem(QtWidgets.QSpacerItem(35, 35, QtWidgets.QSizePolicy.MinimumExpanding))
-            duplicate_btn = QtWidgets.QPushButton()
+
+            layout.addStretch()
+
+            duplicate_btn = QtWidgets.QPushButton(self)
             duplicate_btn.clicked.connect(self.duplicate_view)
             duplicate_btn.setIcon(resources.get_icon(('icons.gui', 'duplicate')))
             layout.addWidget(duplicate_btn, alignment=QtCore.Qt.AlignBottom)
-            self.maximize_butt = QtWidgets.QPushButton()
+
+            self.maximize_butt = QtWidgets.QPushButton(self)
             self.maximize_butt.clicked.connect(self.toggle_maximized)
             self.maximize_butt.setIcon(resources.get_icon(('icons.gui', 'maximize')))
             layout.addWidget(self.maximize_butt, alignment=QtCore.Qt.AlignBottom)
-            close_btn = QtWidgets.QPushButton()
-            close_btn.clicked.connect(self.parent().close)
+
+            close_btn = QtWidgets.QPushButton(self)
+            close_btn.clicked.connect(self.dock.close)
             close_btn.setIcon(resources.get_icon(('icons.gui', 'remove-button')))
             layout.addWidget(close_btn, alignment=QtCore.Qt.AlignBottom)
 
@@ -321,7 +388,7 @@ class CustomTitleBar(DockTitleBar):
     def on_view_title_change(self):
         super(CustomTitleBar, self).on_view_title_change()
         if self.title_lbl:
-            self.title_lbl.setText(self.parent().windowTitle())
+            self.title_lbl.setText(self.dock.windowTitle())
 
     def uninstall_tools(self):
         if self.installed:
@@ -331,8 +398,12 @@ class CustomTitleBar(DockTitleBar):
                 layout = QtWidgets.QHBoxLayout(self)
             child = layout.takeAt(0)
             while child:
-                layout.removeWidget(child.widget())
+                if child.widget():
+                    child.widget().deleteLater()
+                layout.removeItem(child)
                 child = layout.takeAt(0)
+            self.maximize_butt = None
+            self.title_lbl = None
             self.installed = False
 
     def sizeHint(self):
@@ -341,9 +412,11 @@ class CustomTitleBar(DockTitleBar):
     def on_floating(self, b):
         if b:
             self.uninstall_tools()
+            self.setParent(None)
             self.dock.setTitleBarWidget(None)
         else:
             self.dock.setTitleBarWidget(self)
+            self.setParent(self.dock)
             self.install_tools()
 
     def duplicate_view(self):
@@ -373,8 +446,8 @@ class CustomWindowManager(MainWindowManager):
 
 class MyStudioGUISession(gui.KabaretStandaloneGUISession):
 
-    def __init__(self, session_name='Standalone', tick_every_ms=10):
-        super(MyStudioGUISession, self).__init__(session_name, tick_every_ms)
+    def __init__(self, session_name='Standalone', tick_every_ms=10, debug=False):
+        super(MyStudioGUISession, self).__init__(session_name, tick_every_ms, debug)
 
     def create_window_manager(self):
         return CustomWindowManager.create_window(self)
@@ -395,10 +468,9 @@ class MyStudioGUISession(gui.KabaretStandaloneGUISession):
 
 if __name__ == '__main__':
     argv = sys.argv[1:]  # get ride of first args wich is script filename
-    session_name, host, port, cluster_name, db, password, remaining_args = MyStudioGUISession.parse_command_line_args(
-        argv
-    )
-    session = MyStudioGUISession(session_name=session_name)
+    session_name, host, port, cluster_name, db, password, debug, remaining_args\
+        = MyStudioGUISession.parse_command_line_args(argv)
+    session = MyStudioGUISession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
     session.close()

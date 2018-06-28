@@ -1,0 +1,141 @@
+/********** Banner **************/
+
+QToolBar QLabel {
+    margin: 6px 3px;
+}
+
+QToolBar QLabel[image="true"] {
+    padding: -2px;
+    background-clip: border;
+    border-style: solid;
+    border-width: 3px;
+    border-color: palette(highlight);
+    border-radius: 25px;
+    background-color: palette(base);
+}
+
+QToolBar {
+    background-color: palette(mid);
+    border-style: solid;
+    border-bottom-width: 5px;
+    border-color: palette(highlight);
+    padding: 5px;
+}
+
+/********** Dialog **************/
+
+
+/********** SubWindow **************/
+
+View > QWidget {
+    background-color: palette(window);
+    padding: 0;
+    margin: 0px 12px;
+}
+
+View > QMenuBar {
+    margin: 1px 12px;
+    padding: 0;
+}
+
+FlowPage {
+    margin-bottom: 8px;
+    border-style: solid;
+    border-width: 12px;
+    border-top-width: 0px;
+    border-color: transparent;
+}
+
+FlowPage NavigationBar {
+    background-color: palette(window);
+    margin: 0px 12px;
+    border-style: solid;
+    border-bottom-width: 1px;
+}
+
+FlowPage NavigationBar QToolButton {
+    margin: 4px;
+    padding: 0;
+}
+
+FlowPage NavigationBar NavigationOIDControls QToolButton {
+    margin: 4px 1px;
+}
+
+/********** SubWindow Form/Field **************/
+
+View FormTree {
+    padding: 4px;
+    margin: 0px 12px;
+    margin-bottom: 8px;
+    border-style: solid;
+    border-top-width: 1px;
+}
+
+View FormTree::item {
+    padding: 0px;
+    margin: 0px;
+    color: palette(red);
+}
+
+View FormTree::item:hover {
+    color: palette(highlight);
+}
+
+/********** SubWindow Title **************/
+
+DockTitleBar {
+    background-color: palette(mid);
+    border-style: solid;
+    border-color: transparent;
+    border-width: 10px;
+    margin: 0 6px;
+    border-bottom-width: 0;
+    border-top-right-radius: 14px;
+    border-top-left-radius: 14px;
+}
+
+DockTitleBar QLabel {
+    margin-left: 16px;
+}
+
+DockTitleBar QPushButton {
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    margin-right: 16px;
+    background-color: transparent;
+}
+
+/********** Button **************/
+
+View QToolButton[square="true"] {
+    border-radius: 0px;
+}
+
+View QToolButton[circle="true"] {
+    border-radius: 15px;
+}
+
+View QToolButton[no_border="true"]{
+    border-width: 1px;
+    border-color: transparent;
+}
+
+View QToolButton[no_border="true"]:hover {
+    border-width: 1px;
+    border-color: palette(highlight);
+}
+
+QToolButton[hide_arrow="true"]::menu-indicator {
+    image: none;
+}
+
+QToolButton {
+    padding: 1px;
+    height: 22px;
+    border-style: solid;
+    border-width: 1px;
+    border-color: palette(button-text);
+    color: palette(button-text);
+}

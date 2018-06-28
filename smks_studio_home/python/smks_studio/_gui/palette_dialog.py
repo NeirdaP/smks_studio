@@ -2,6 +2,7 @@ from qtpy import QtWidgets, QtGui, QtCore
 
 from kabaret.app import resources
 
+
 class ColorPicker(QtWidgets.QDialog):
 
     def __init__(self):
@@ -109,7 +110,7 @@ class PaletteDialog(QtWidgets.QDialog):
         self.highlighted_text_btn = self.make_btn(QtGui.QPalette.HighlightedText)
         layout.addRow('Highlighted Text', self.highlighted_text_btn)
         self.window_btn = self.make_btn(QtGui.QPalette.Window)
-        layout.addRow('Window', self.window_btn)
+        layout.addRow('Window, Background', self.window_btn)
         self.window_text_btn = self.make_btn(QtGui.QPalette.WindowText)
         layout.addRow('Window Text', self.window_text_btn)
         self.base_btn = self.make_btn(QtGui.QPalette.Base)
@@ -117,9 +118,9 @@ class PaletteDialog(QtWidgets.QDialog):
         self.text_btn = self.make_btn(QtGui.QPalette.Text)
         layout.addRow('Text', self.text_btn)
         self.light_btn = self.make_btn(QtGui.QPalette.Light)
-        layout.addRow('Hover HighLight and Title color', self.light_btn)
+        layout.addRow('Hover HighLight', self.light_btn)
         self.midlight_btn = self.make_btn(QtGui.QPalette.Midlight)
-        layout.addRow('Dialog', self.midlight_btn)
+        layout.addRow('Medium Light', self.midlight_btn)
         self.mid_btn = self.make_btn(QtGui.QPalette.Mid)
         layout.addRow('Banner', self.mid_btn)
         self.dark_btn = self.make_btn(QtGui.QPalette.Dark)
