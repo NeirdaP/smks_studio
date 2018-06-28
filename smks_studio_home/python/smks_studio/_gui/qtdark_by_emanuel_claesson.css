@@ -337,3 +337,9 @@ QMenu::item:selected
 {
     color: palette(highlighted-text);
 }
+
+QMenu::separator {
+    height: 2px;
+    background: palette(light);
+    margin: 5px;
+}

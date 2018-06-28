@@ -1,3 +1,18 @@
+* {
+ border-color: palette(dark);
+ color: palette(window-text);
+}
+
+QAbstractButton {
+    color: palette(button-text);
+}
+
+QLineEdit, QAbstractViewItem, QAbstractScrollArea
+{
+    background-color: palette(base);
+    color: palette(text);
+}
+
 /********** Banner **************/
 
 QToolBar QLabel {
@@ -17,6 +32,7 @@ QToolBar QLabel[image="true"] {
 QToolBar {
     background-color: palette(mid);
     border-style: solid;
+    border-width: 0;
     border-bottom-width: 5px;
     border-color: palette(highlight);
     padding: 5px;
@@ -24,6 +40,11 @@ QToolBar {
 
 /********** Dialog **************/
 
+QDialog, QWidget[dialog='true']
+{
+    background-color: palette(window);
+    color: palette(window-text);
+}
 
 /********** SubWindow **************/
 
@@ -48,6 +69,7 @@ FlowPage {
 
 FlowPage NavigationBar {
     background-color: palette(window);
+    color: palette(window-text);
     margin: 0px 12px;
     border-style: solid;
     border-bottom-width: 1px;
@@ -56,6 +78,7 @@ FlowPage NavigationBar {
 FlowPage NavigationBar QToolButton {
     margin: 4px;
     padding: 0;
+    color: palette(window-text);
 }
 
 FlowPage NavigationBar NavigationOIDControls QToolButton {
@@ -65,6 +88,7 @@ FlowPage NavigationBar NavigationOIDControls QToolButton {
 /********** SubWindow Form/Field **************/
 
 View FormTree {
+    color: palette(window-text);
     padding: 4px;
     margin: 0px 12px;
     margin-bottom: 8px;
@@ -138,4 +162,8 @@ QToolButton {
     border-width: 1px;
     border-color: palette(button-text);
     color: palette(button-text);
+}
+
+QHeaderView::section {
+    color: palette(window-text);
 }

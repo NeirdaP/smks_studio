@@ -55,6 +55,7 @@ class SmksColorDialog(QtWidgets.QColorDialog):
     @staticmethod
     def getColor(initial, parent):
         color_dialog = SmksColorDialog(parent)
+        color_dialog.setCurrentColor(initial)
         if color_dialog.exec_() == QtWidgets.QDialog.Accepted:
             return color_dialog.currentColor()
         return QtGui.QColor()

@@ -271,9 +271,13 @@ class Banner(QtWidgets.QToolBar):
 
     def show_color_dialog(self):
         # NOTE: Hack because palette_dialog module disapear i don't know why --'
-        import importlib
+        import platform
         from smks_studio._gui import palette_dialog
-        importlib.reload(palette_dialog)
+        if platform.python_version().startswith('3'):
+            import importlib.reload
+            importlib.reload(palette_dialog)
+        else:
+            reload(palette_dialog)
         dialog = palette_dialog.PaletteDialog(self)
         dialog.setPalette(self.palette())
         dialog.add_apply_callback(lambda: self.handle_color_dialog(dialog))
