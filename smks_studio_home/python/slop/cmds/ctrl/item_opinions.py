@@ -382,7 +382,7 @@ class SaveStages(_ItemOpinionsCmd):
             stages = [stage]
         
         for stage in stages:
-            print 'Saving Stage', stage.filename()
+            print('Saving Stage', stage.filename())
             stage.save(allow_overwrite)
             
 class ItemOpinionsCmds(CmdCollection):

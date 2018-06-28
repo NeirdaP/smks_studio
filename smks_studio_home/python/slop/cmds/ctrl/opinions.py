@@ -215,7 +215,7 @@ class DropOnOpinion(_OpinionCmd):
         for dropped_opinion_id in dropped_opinion_ids:
             dropped_opinion = self._get_opinion(dropped_opinion_id)
             if dropped_opinion is None:
-                print 'WARNING: Unknown opinion id dropped: %r'%(dropped_opinion_id,)
+                print('WARNING: Unknown opinion id dropped: %r'%(dropped_opinion_id,))
                 continue
             dropped_opinions.append(dropped_opinion)
         

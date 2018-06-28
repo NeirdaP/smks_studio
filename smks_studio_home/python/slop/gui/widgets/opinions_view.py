@@ -204,10 +204,10 @@ class OpinionView(_tree_view.TreeView):
         self._do_cmd(cmd, item.item_id)
 
     def _on_current_changed(self, current, previous):
-        print 'OPINION CURRENT CHANGED'
+        print('OPINION CURRENT CHANGED')
     
     def _on_selection_changed(self, selected, deselected):
-        print 'OPINION SELECTION CHANGED'
+        print('OPINION SELECTION CHANGED')
 
     def showEvent(self, event):
         self.update_all()

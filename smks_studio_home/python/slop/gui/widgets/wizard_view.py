@@ -118,7 +118,7 @@ class WizardView(QtGui.QWidget, ViewMixin):
     def receive_event(self, event):
         if not self.isVisible():
             return
-        print '### WIZARD VIEW RECEIVES EVENT', event.event_type, event.data_id, event.data, 'FROM', event.source
+        print('### WIZARD VIEW RECEIVES EVENT', event.event_type, event.data_id, event.data, 'FROM', event.source)
 
         if event.event_type == 'RESET' and event.data_id in ('stage', 'Scene'):
             # Reset occurs when the whole content is invalidated

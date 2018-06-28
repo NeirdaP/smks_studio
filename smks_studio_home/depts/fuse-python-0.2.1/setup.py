@@ -57,12 +57,12 @@ if os.system('pkg-config --exists fuse 2> /dev/null') == 0:
 
 else:
     if os.system('pkg-config --usage 2> /dev/null') == 0:
-        print """pkg-config could not find fuse:
+        print("""pkg-config could not find fuse:
 you might need to adjust PKG_CONFIG_PATH or your 
-FUSE installation is very old (older than 2.1-pre1)"""
+FUSE installation is very old (older than 2.1-pre1)""")
 
     else:
-        print "pkg-config unavailable, build terminated"
+        print("pkg-config unavailable, build terminated")
         sys.exit(1)
 
 # there must be an easier way to set up these flags!

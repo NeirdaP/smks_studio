@@ -190,7 +190,7 @@ class Item(object):
             try:
                 column = self._column_labels.index(col_name)
             except IndexError:
-                print 'WARNING: column_features for unknown column:', col_name, features, self.item_id
+                print('WARNING: column_features for unknown column:', col_name, features, self.item_id)
                 continue
 
             try:
@@ -392,7 +392,7 @@ class Item(object):
     
     def receive_event(self, event):
         if event.data_id == self.item_id:
-            print '#-- RESET TREE ITEM', self.item_id
+            print('#-- RESET TREE ITEM', self.item_id)
             self.reset()
             return False # stop propagating event
 

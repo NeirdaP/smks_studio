@@ -66,7 +66,7 @@ class AbstractApp(object):
         if self._message is not None:
             self._message(msg)
         else:
-            print self._app_title+' Message:', msg
+            print(self._app_title+' Message:', msg)
             
     def set_progress(self, f):
         self._progress = f

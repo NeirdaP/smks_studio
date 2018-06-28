@@ -83,7 +83,7 @@ class CmdCollection(object):
                 raise RuntimeError('Cannot instantiate a CmdCollection (%r) more than once per app.'%(self.__class__.__name__,))
             else:
                 # This is ugly and we could fix it but we will more SLOP and VRAK to Kabaret.core framework and it handles it better anyway:
-                print 'WARNING: A new instance of CmdCollection (%r) is create for a new app, the old app cannot be used anymore!!!'%(self.__class__.__name__,) 
+                print('WARNING: A new instance of CmdCollection (%r) is create for a new app, the old app cannot be used anymore!!!'%(self.__class__.__name__,) )
         super(CmdCollection, self).__init__()
         self._app = app
         self.__class__._INSTANCE = self

@@ -158,7 +158,7 @@ class Save(Cmd):
             err_inputs.add_text('Ok :/', 0)
             self.get_inputs(err_inputs)
             return
-        except Exception, err:
+        except Exception as err:
             err_inputs = Input('Save Stage')
             err_inputs.add_text('There was an error saving the file %r'%(stage.filename(),))
             err_inputs.add_text(str(err))

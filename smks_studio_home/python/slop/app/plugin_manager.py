@@ -55,7 +55,7 @@ class PluginManager(object):
         return self.session().stage().scene()
     
     def load_plugin(self, slop_plugin_init_filename):
-        print "#--- Loading Slop plugins from", slop_plugin_init_filename
+        print("#--- Loading Slop plugins from", slop_plugin_init_filename)
         context = {'__file__': slop_plugin_init_filename, 'plugins': self}
         execfile(slop_plugin_init_filename, context)
 
@@ -83,7 +83,7 @@ class PluginManager(object):
             else:
                 try:
                     self.load_plugin(path)
-                except Exception, err:
+                except Exception as err:
                     traceback.print_exc()
                     print 'WARNING: Could not load path from env var SLOP_PLUGIN_PATH: %r'%(path,)
                  
@@ -196,9 +196,9 @@ class PluginManager(object):
         '''
         Will install all the gui plugin not yet installed. 
         '''
-        print 'INSTALL GUI'
+        print('INSTALL GUI')
         for gui_plugin, installed in self._gui_plugins.items():
-            print gui_plugin, installed
+            print(gui_plugin, installed)
             if not installed:
                 self._gui_plugins[gui_plugin] = True
                 gui_plugin.install(self._app, self._gui_main_window)

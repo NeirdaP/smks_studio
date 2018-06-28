@@ -128,7 +128,7 @@ def do_quarantine(repo_path, quarantine_path, sub_path, dry_run=False):
                 do_path_quarantine(repo_dir, dry=dry_run)
             except KeyboardInterrupt:
                 pass
-            except Exception, err:
+            except Exception as err:
                 warn_err('in path %r:\n%s' % (repo_dir.path, err))
     except KeyboardInterrupt:
         err_and_exit('Operation Stopped.')

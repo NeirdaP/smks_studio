@@ -24,11 +24,11 @@ class RefValueEditor(PythonValueEditor):
         inputs = dialog.get_inputs()
         dialog.deleteLater()
         if not inputs.get_result():
-            print 'NO RESULT' 
+            print('NO RESULT' )
             return
         
         selected = inputs.get_value('Item')
-        print 'SELECTED', selected
+        print('SELECTED', selected)
         
         self._set_value('@'+selected)
 

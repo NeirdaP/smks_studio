@@ -556,7 +556,7 @@ class InputDialog(QtGui.QDialog):
             try:
                 w.die()
             except (AttributeError, TypeError):
-                print '!!!!!!!!!  DIE FAILED', w
+                print('!!!!!!!!!  DIE FAILED', w)
             else:
                 pass #print 'DIED', w
         super(InputDialog, self).deleteLater()

@@ -26,11 +26,11 @@ class Cmd(object):
     def doit(self):
         try:
             self.run(*self._args, **self._kwargs)
-        except Exception, err:
+        except Exception as err:
             import traceback
-            print '--------------------->> CMD ERROR TRACE >>'
+            print('--------------------->> CMD ERROR TRACE >>')
             traceback.print_exc()
-            print '---------------------<< CMD ERROR TRACE <<'
+            print('---------------------<< CMD ERROR TRACE <<')
             args = [ repr(i) for i in self._args ]
             args += [ '%s=%r'%(k,v) for k, v in self._kwargs.items() ]
             args = ', '.join(args)
@@ -47,7 +47,7 @@ class Cmd(object):
         '''
         Subclasses must override this method and sign it as required.
         '''
-        print 'Calling Abstract Cmd %r in app %r'%(self, self.app)
+        print('Calling Abstract Cmd %r in app %r'%(self, self.app))
     
     def result(self):
         return self._result

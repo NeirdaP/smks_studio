@@ -332,7 +332,7 @@ class Scene(object):
         
         v = visitors.GetPathsOpinions(self)
         v.run()                
-        print 'Scene refresh time:', time.time()-t
+        print('Scene refresh time:', time.time()-t)
 
     def create_entity_for(self, item):
         #print '###--- CREATE ENT FOR', item.path(), item.kind(), item.path(), item.properties()
@@ -352,10 +352,10 @@ class Scene(object):
         return ret
     
     def pprint(self):
-        print "Scene Content:"
+        print("Scene Content:")
         for path in sorted(self._items.keys()):
             item = self._items[path]
-            print path, item.properties(), item.metadata()
+            print(path, item.properties(), item.metadata())
 
     def forget_all_entities(self):
         for item in self._items.itervalues():

@@ -19,7 +19,7 @@ class TreeViewEventFilter(QtCore.QObject):
     def eventFilter(self, tree_view, event):
         if event.type() == event.KeyPress:
             key = event.text()
-            print 'Key:', key
+            print('Key:', key)
             if key == 'f':
                 self.view.ensure_current_visible(also_expand=True)
                 return True

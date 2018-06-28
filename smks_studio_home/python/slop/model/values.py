@@ -193,7 +193,7 @@ class Expression(Value):
             context = self.__class__._CONTEXT_GETTER and self.__class__._CONTEXT_GETTER() or {}
             try:
                 self._result = eval(self._args[0], context)
-            except Exception, err:
+            except Exception as err:
                 self._error = err
             self._dirty = False
         return self._result
@@ -260,7 +260,7 @@ class Expression(Value):
 #            else:
 #                try:
 #                    item = scene.get(self._args[0], auto_create=False)
-#                except Exception, err:
+#                except Exception as err:
 #                    self._item = None
 #                    self._error = err
 #                    result = None

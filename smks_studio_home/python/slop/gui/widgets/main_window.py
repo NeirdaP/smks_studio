@@ -197,7 +197,7 @@ class MainWindow(QtGui.QMainWindow):
         plugin_manager.install_gui()
     
     def _app_message(self, msg):
-        print 'SLOP Message:', msg
+        print('SLOP Message:', msg)
         self.status_bar.showMessage(msg)
 
     def _app_progress(self, title, step, nb_step):

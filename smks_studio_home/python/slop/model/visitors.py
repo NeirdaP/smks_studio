@@ -17,7 +17,7 @@ class _Visitor(object):
         
     def _(self, *args):
         if self.verbose:
-            print ' '.join([ str(i) for i in args ])
+            print(' '.join([ str(i) for i in args ]))
 
     def reset(self):
         pass

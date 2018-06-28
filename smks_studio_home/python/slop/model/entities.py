@@ -176,7 +176,7 @@ class Entity(object):
                 self._log_indent_len -= 1
                     
         def log(self, text, *format):
-            print (self._log_indent_len*self._log_indent_str)+(text%format)
+            print((self._log_indent_len*self._log_indent_str)+(text%format))
         
         def debug_log(self, text, *format):
             if not self.verbose():

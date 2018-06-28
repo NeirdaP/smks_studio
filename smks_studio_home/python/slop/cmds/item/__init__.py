@@ -94,11 +94,11 @@ class Rename(_ItemCmd):
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print 'WARNING: an opinion does not have a path starting with the renamed item path.' 
+                print('WARNING: an opinion does not have a path starting with the renamed item path.' )
                 continue
             end = path[old_len:]
-            print 'move', path
-            print '  to', new_item_id+end
+            print('move', path)
+            print('  to', new_item_id+end)
             opinion.set_path(new_item_id+end)
 
         self._notify_update(item_id)
@@ -123,11 +123,11 @@ class Duplicate(_ItemCmd):
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print 'WARNING: an opinion does not have a path starting with the renamed item path.' 
+                print('WARNING: an opinion does not have a path starting with the renamed item path.' )
                 continue
             end = path[old_len:]
-            print 'duplicate', path
-            print '  to', new_item_id+end
+            print('duplicate', path)
+            print('  to', new_item_id+end)
             opinion.copy(new_item_id+end)
 
         self._notify_update(new_item_id)
@@ -155,9 +155,9 @@ class Delete(_ItemCmd):
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print 'WARNING: an opinion does not have a path starting with the deleted item path.' 
+                print('WARNING: an opinion does not have a path starting with the deleted item path.' )
                 continue
-            print 'delete opinion', path
+            print('delete opinion', path)
             opinion.drop()
 
         item.scene().refresh()
@@ -208,7 +208,7 @@ class GetExecutableIds(_ItemCmd):
         import time
         start_t = time.time()
 
-        print 'Querying Entities for %r execution'%(exec_name,)
+        print('Querying Entities for %r execution'%(exec_name,))
         scene = self.app.session().stage().scene(refreshed=True)
         
         self._result = []
@@ -216,12 +216,12 @@ class GetExecutableIds(_ItemCmd):
             if item.can_exec(exec_name):
                 self._result.append(item_id)
 
-        print 'Executable Entities queried in %s seconds'%(time.time()-start_t,)
+        print('Executable Entities queried in %s seconds'%(time.time()-start_t,))
         
 class Execute(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, exec_name=None):
-        print 'Executing Entity', item_id, exec_label, exec_name
+        print('Executing Entity', item_id, exec_label, exec_name)
         
         item = self._get_item(item_id)
         entity = item.entity()
@@ -238,7 +238,7 @@ class Execute(_ItemCmd):
 class ApplyPreset(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, preset_name=None):
-        print 'Applying Preset on Entity', item_id, preset_name
+        print('Applying Preset on Entity', item_id, preset_name)
         
         item = self._get_item(item_id)
         entity = item.entity()

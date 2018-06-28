@@ -39,12 +39,12 @@ class Input(object):
         return self.result
     
     def pprint(self):
-        print '---------'
-        print self.title
+        print('---------')
+        print(self.title)
         for n, t in self.entries:
-            print '  %s: %r (%s)'%(n, self.values.get(n), t)
-        print '|'.join([ '%s:%r'%b for b in self.buttons ])
-        print 'Result:', self.result
-        print '---------'
+            print('  %s: %r (%s)'%(n, self.values.get(n), t))
+        print('|'.join([ '%s:%r'%b for b in self.buttons ]))
+        print('Result:', self.result)
+        print('---------')
         
         
