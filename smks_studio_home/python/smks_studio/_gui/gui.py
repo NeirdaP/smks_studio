@@ -64,6 +64,7 @@ class MyStyle(Style):
 
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'exo-2-0'))
+        QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'neris'))
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'inconsolata'))
         id = QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'ropa-sans'))
         font = QtGui.QFont(QtGui.QFontDatabase.applicationFontFamilies(id)[0], 14)
@@ -274,7 +275,7 @@ class Banner(QtWidgets.QToolBar):
         import platform
         from smks_studio._gui import palette_dialog
         if platform.python_version().startswith('3'):
-            import importlib.reload
+            import importlib
             importlib.reload(palette_dialog)
         else:
             reload(palette_dialog)
