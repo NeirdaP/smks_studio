@@ -471,3 +471,22 @@ QCheckBox::indicator:disabled, QRadioButton::indicator:disabled
 {
     border: 1px solid #444;
 }
+
+QWidget[edited="true"] {
+    font-weight: bold;
+}
+
+QWidget[error="true"],
+QTextEdit[error="true"],
+QDateTimeEdit[error="true"] {
+    border-color: red;
+    border-width: 1px;
+}
+
+QWidget[error="true"] QToolTip,
+QTextEdit[error="true"] QToolTip,
+QDateTimeEdit[error="true"] QToolTip{
+    border-color: red;
+    border-width: 1px;
+    background-color: #FFAAAA;
+}

@@ -281,3 +281,19 @@ QSlider::sub-page:horizontal{
 QSlider::sub-page:horizontal:disabled{
   background:rgb(80,80,80);
 }
+QWidget[edited="true"] {
+    font-weight: bold;
+}
+QWidget[error="true"],
+QTextEdit[error="true"],
+QDateTimeEdit[error="true"] {
+    border-color: red;
+    border-width: 1px;
+}
+QWidget[error="true"] QToolTip,
+QTextEdit[error="true"] QToolTip,
+QDateTimeEdit[error="true"] QToolTip{
+    border-color: red;
+    border-width: 1px;
+    background-color: #FFAAAA;
+}
