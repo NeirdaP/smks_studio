@@ -353,6 +353,9 @@ class CustomTitleBar(DockTitleBar):
 
     def __init__(self, main_window_manager, dock, view):
         self.title_lbl = None
+        self.maximize_butt = None
+        self.duplicate_btn = None
+        self.close_btn = None
         super(CustomTitleBar, self).__init__(main_window_manager, dock, view)
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
 
@@ -365,25 +368,27 @@ class CustomTitleBar(DockTitleBar):
                 self.setLayout(layout)
 
             self.title_lbl = QtWidgets.QLabel(self)
-            self.title_lbl.setText(self.dock.windowTitle())
+            self.title_lbl.setText(self.parentWidget().windowTitle())
             layout.addWidget(self.title_lbl, alignment=QtCore.Qt.AlignBottom)
 
             layout.addStretch()
 
-            duplicate_btn = QtWidgets.QPushButton(self)
-            duplicate_btn.clicked.connect(self.duplicate_view)
-            duplicate_btn.setIcon(resources.get_icon(('icons.gui', 'duplicate')))
-            layout.addWidget(duplicate_btn, alignment=QtCore.Qt.AlignBottom)
+            if not self.duplicate_btn:
+                self.duplicate_btn = QtWidgets.QPushButton(self)
+                self.duplicate_btn.clicked.connect(self.duplicate_view)
+                self.duplicate_btn.setIcon(resources.get_icon(('icons.gui', 'duplicate')))
 
-            self.maximize_butt = QtWidgets.QPushButton(self)
-            self.maximize_butt.clicked.connect(self.toggle_maximized)
-            self.maximize_butt.setIcon(resources.get_icon(('icons.gui', 'maximize')))
+                self.maximize_butt = QtWidgets.QPushButton(self)
+                self.maximize_butt.clicked.connect(self.toggle_maximized)
+                self.maximize_butt.setIcon(resources.get_icon(('icons.gui', 'maximize')))
+
+                self.close_btn = QtWidgets.QPushButton(self)
+                self.close_btn.clicked.connect(self.parentWidget().close)
+                self.close_btn.setIcon(resources.get_icon(('icons.gui', 'remove-button')))
+
             layout.addWidget(self.maximize_butt, alignment=QtCore.Qt.AlignBottom)
-
-            close_btn = QtWidgets.QPushButton(self)
-            close_btn.clicked.connect(self.dock.close)
-            close_btn.setIcon(resources.get_icon(('icons.gui', 'remove-button')))
-            layout.addWidget(close_btn, alignment=QtCore.Qt.AlignBottom)
+            layout.addWidget(self.duplicate_btn, alignment=QtCore.Qt.AlignBottom)
+            layout.addWidget(self.close_btn, alignment=QtCore.Qt.AlignBottom)
 
             layout.setContentsMargins(4, 0, 4, 4)
             layout.setSpacing(0)
@@ -393,7 +398,7 @@ class CustomTitleBar(DockTitleBar):
     def on_view_title_change(self):
         super(CustomTitleBar, self).on_view_title_change()
         if self.title_lbl:
-            self.title_lbl.setText(self.dock.windowTitle())
+            self.title_lbl.setText(self.parentWidget().windowTitle())
 
     def uninstall_tools(self):
         if self.installed:
@@ -407,8 +412,7 @@ class CustomTitleBar(DockTitleBar):
                     child.widget().deleteLater()
                 layout.removeItem(child)
                 child = layout.takeAt(0)
-            self.maximize_butt = None
-            self.title_lbl = None
+            layout.addWidget(self.title_lbl)
             self.installed = False
 
     def sizeHint(self):
@@ -417,11 +421,7 @@ class CustomTitleBar(DockTitleBar):
     def on_floating(self, b):
         if b:
             self.uninstall_tools()
-            self.setParent(None)
-            self.dock.setTitleBarWidget(None)
         else:
-            self.dock.setTitleBarWidget(self)
-            self.setParent(self.dock)
             self.install_tools()
 
     def duplicate_view(self):
