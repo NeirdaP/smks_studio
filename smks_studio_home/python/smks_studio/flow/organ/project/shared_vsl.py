@@ -35,6 +35,9 @@ class CreateExtraVSLAction(flow.Action):
         self.message.set('Please enter the name of the extra vsl file.')
         return ['Create Exta VSL File']
 
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         name = self.extra_vsl_name.get()
         if '_' in name or ' ' in name:
@@ -72,6 +75,6 @@ class SharedVSL(flow.Object, FolderMixin):
 
     def get_all_vsl_paths(self):
         return [self.bank_vsl.filename.get()] + [
-            vsl.filename.get() 
-            for _name, vsl in self.extra.iteritems()
+            self.extra.get_mapped(_name).filename.get()
+            for _name in self.extra.mapped_names()
         ]

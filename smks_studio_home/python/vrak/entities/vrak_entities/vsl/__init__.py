@@ -37,10 +37,10 @@ class VSL_Export(Render):
             pass
         
         if installed:
-            print 'VSL Export: Node Editor Tools already installed...'
+            print('VSL Export: Node Editor Tools already installed...')
             return
 
-        print 'VSL Export: Installing Node Editor Tools...'
+        print('VSL Export: Installing Node Editor Tools...')
         def VSL_addCustomNodeItemMenus(ned, node):
             from . import maya_node_editor_tools
             reload(maya_node_editor_tools)
@@ -50,7 +50,7 @@ class VSL_Export(Render):
         VSL_addCustomNodeItemMenus._hacked_VSL_Export_orig_menu = orig_menu
         nem._addCustomNodeItemMenus = VSL_addCustomNodeItemMenus
 
-        print 'VSL Export: Node Editor Tools installed.'
+        print('VSL Export: Node Editor Tools installed.')
     
     def get_report(self, app):
         report = super(VSL_Export, self).get_report(app)
@@ -67,7 +67,7 @@ class VSL_Export(Render):
         inputs.add_button('Yes', 1)
         inputs.add_button('No', 0)
         inputs = exec_context.get_inputs(inputs)
-        print '---->', inputs.result
+        print('---->', inputs.result)
         return inputs.result == 1
 
     def _kill_render(self, exec_context):
@@ -254,7 +254,7 @@ class VSL_Load(Util):
             try:
                 with open(vsl_path, 'r') as fh:
                     script = fh.read()
-            except Exception, err:
+            except Exception as err:
                 raise Exception('Could not read vsl file: %s'%(err,))
             
             vray = exec_context.get_vray()
@@ -450,7 +450,7 @@ class VSL_PluginParam(Util):
                     continue
                 try:
                     plugin.set(n, v)
-                except Exception, err:
+                except Exception as err:
                     exec_context.log('Error setting param %s=%r (%s)'%(n, v, err))
                 else:
                     exec_context.log('%s=%r'%(n, v))
@@ -475,8 +475,8 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             bitmap_connection = connected_plugin.get('bitmap')
         except:
             # cant handle this :/
-            print '===FOLLOW EXPO PARAM FAIL===', plugin.plugin_name(), param, '->', connected_plugin.plugin_name()
-            print '(only place2DTexture allowed here...)'
+            print('===FOLLOW EXPO PARAM FAIL===', plugin.plugin_name(), param, '->', connected_plugin.plugin_name())
+            print('(only place2DTexture allowed here...)')
             #import traceback
             #traceback.print_exc()
             return None, None, None
@@ -499,17 +499,17 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             try:
                 exec('%s=None'%(expo_name,))
             except:
-                print '! WARNING !<'
-                print '! WARNING ! Param with invalid exposition name %r (skipped)'%(expo_name,)
-                print '! WARNING !>'
-                print 'TRACE:'
+                print('! WARNING !<')
+                print('! WARNING ! Param with invalid exposition name %r (skipped)'%(expo_name,))
+                print('! WARNING !>')
+                print('TRACE:')
                 import traceback
                 traceback.print_exc()
                 continue
             if expo_name in params:
-                print '! WARNING !<'
-                print '! WARNING ! Several Param with exposition name %r'%(expo_name,)
-                print '! WARNING !>'
+                print('! WARNING !<')
+                print('! WARNING ! Several Param with exposition name %r'%(expo_name,))
+                print('! WARNING !>')
             plugin, exposed_param_name, value = self._follow_exposed_param(plugin, exposed_param_name, value)
             if plugin is not None:
                 params[expo_name] = (plugin, exposed_param_name, value)
@@ -539,7 +539,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         app = exec_context.app
         for param_name in param_names:
             _plugin, pname, value = params.get(param_name)
-            print 'EXPOSING PARAM', self.eid, param_name, value
+            print('EXPOSING PARAM', self.eid, param_name, value)
             value = self._pyvrscene_value_to_vrak_value(value)
             app.cmds.item.set_properties(self.eid, [], **{param_name:value})
 
@@ -585,7 +585,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         app = exec_context.app
         for param_name in param_names:
             value = plugin.get(param_name)
-            print 'EXPOSING EXTRA PARAM', self.eid, plugin.plugin_name(), param_name, value
+            print('EXPOSING EXTRA PARAM', self.eid, plugin.plugin_name(), param_name, value)
             value = self._pyvrscene_value_to_vrak_value(value)
             eid = self.eid+'/'+plugin.plugin_name().split('@')[0]
             app.cmds.item.change_kind(eid, [], None, 'VSL_PluginParam')
@@ -622,7 +622,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 exec_context.log('Not a float (%r), trying to_vray() conversion'%(value,))
                 try:
                     value = value.to_vray()
-                except Exception, err:
+                except Exception as err:
                     exec_context.log('error converting to_vray() (%s), using straight value.'%(err,))
                     if 0:
                         import traceback
@@ -647,7 +647,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             self._material = self.create_plugin(cook_context)
         elif self._material:
             get_material = cook_context.get_vray().utils.findByName(self._material.name())
-            print get_material
+            print(get_material)
             if len(get_material) == 0:
                 self._material = self.create_plugin(cook_context)
         return self._material
@@ -682,9 +682,9 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             self.create_and_assign_displacement(exec_context, node_plugin, displacement_so, smoothed_mesh_params)
         
     def create_and_assign_displacement(self, exec_context, node_plugin, displacement_so, smooth_mesh_params):
-        print '--------!!!'
-        print '--------!!!', displacement_so._created_plugins
-        print '--------!!!'
+        print('--------!!!')
+        print('--------!!!', displacement_so._created_plugins)
+        print('--------!!!')
         prefix = self._get_plugin_prefix()
         exec_context.log('Creating Displacement Network (%s)'%(prefix,))
         vray = exec_context.get_vray()

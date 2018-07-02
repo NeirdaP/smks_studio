@@ -96,7 +96,7 @@ def run_mayapy(worker, log_filename, maya_settings, script_path):
     worker.message('Applying Maya Settings')
     assets_module.maya.apply_maya_settings(maya_settings, worker.message)
     
-    worker.message('Executing script %r' % (script_path))
+    worker.message('Executing script %r' % script_path)
     if not os.path.exists(script_path):
         worker.message('Script file does not exists :/ Aborting.')
         raise Exception('Script file %r not found' % (script_path,))
@@ -303,7 +303,7 @@ class RemoveFx(flow.Action):
     
     _fxs = flow.Parent()
 
-    confirm = flow.Param(False).editor('bool')
+    confirm = flow.Param(False).ui(editor='bool')
     
     def get_buttons(self):
         return self._fxs.mapped_names()
@@ -364,7 +364,7 @@ class FxScenes(flow.Map, FolderMixin):
         
     def rows(self):
         ret = []
-        for name, child in self.iteritems():
+        for name, child in self.mapped_items():
             ret.append((child.oid(), self._get_row_data(name, child)))
         return ret
     

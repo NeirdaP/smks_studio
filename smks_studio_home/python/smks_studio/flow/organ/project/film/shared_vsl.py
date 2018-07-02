@@ -26,10 +26,8 @@ class CreateExtraVSLAction(flow.Action):
         super(CreateExtraVSLAction, self).__init__(*args, **kwargs)
 
     def get_buttons(self):
-        return ['Create Exta VSL File']
-
-    def get_buttons(self):
         self.message.set('Please enter the name of the extra vsl file.')
+        return ['Create Exta VSL File']
 
     def run(self, button):
         name = self.extra_vsl_name.get()
@@ -68,6 +66,6 @@ class SharedVSL(flow.Object, FolderMixin):
 
     def get_all_vsl_paths(self):
         return [self.bank_vsl.filename.get()] + [
-            vsl.filename.get() 
-            for _name, vsl in self.extra.iteritems()
+            self.extra.get_mapped(_name).filename.get()
+            for _name in self.extra.mapped_names()
         ]

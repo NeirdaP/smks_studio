@@ -44,7 +44,7 @@ class Import(Block):
             )
         else:
             header.append(
-                'import %s' % (self.name)
+                'import %s' % self.name
             )
 
 class DocString(Block):
@@ -276,8 +276,6 @@ class Builder(object):
             '\n'.join(body),
             '\n'.join(footer),
         ))
-        
-        
 
 
 def test():
@@ -285,7 +283,7 @@ def test():
     builder = Builder('''
     This is a test 
     for the pyhong code Builder...
-''')
+    ''')
 
     builder.add_import('os')
     
@@ -324,4 +322,3 @@ def test():
 
 if __name__ == '__main__':
     test()
-    

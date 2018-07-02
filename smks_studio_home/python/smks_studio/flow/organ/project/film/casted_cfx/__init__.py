@@ -17,7 +17,7 @@ class OnValidateCfxSceneParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    export_cfx = flow.Param(True).editor('bool')
+    export_cfx = flow.Param(True).ui(editor='bool')
     
 class CastedAssetCFXTask(CastedTask):
 
@@ -25,14 +25,14 @@ class CastedAssetCFXTask(CastedTask):
     
     preroll = flow.Param(50)
     
-    for_cfx_label = flow.Param(None).ui(label='').editor('label',
-        label='<hr><h3>For CFX (filtering Anim Bake)</h3>'
+    for_cfx_label = flow.Param(None).ui(label='').ui(editor='label',
+        text='<hr><h3>For CFX (filtering Anim Bake)</h3>'
     )
     init_for_cfx = flow.Child(InitForCFXSceneGroup)
     for_cfx = flow.Child(ForCFXScene)
     
-    cfx_label = flow.Param(None).ui(label='').editor('label',
-        label='<hr><h3>CFX Scene (Where you work)</h3>'
+    cfx_label = flow.Param(None).ui(label='').ui(editor='label',
+        text='<hr><h3>CFX Scene (Where you work)</h3>'
     )
     init_cfx = flow.Child(InitCFXSCeneGroup)
     cfx = flow.Child(CFXScene)
@@ -40,8 +40,8 @@ class CastedAssetCFXTask(CastedTask):
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
     on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
 
-    export_label = flow.Param(None).ui(label='').editor('label',
-        label='<hr><h3>Export (Will be used in anim cook)</h3>'
+    export_label = flow.Param(None).ui(label='').ui(editor='label',
+        text='<hr><h3>Export (Will be used in anim cook)</h3>'
     )
     export_cfx = flow.Child(ExportCFXGroup)
     cfx_export = flow.Child(CFXExportCache)
@@ -95,15 +95,15 @@ class CastedAssetCFXTask(CastedTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.for_cfx:
             if not self.cfx.exists.get():
-                self.log.log('Validate For CFX Scene', 'CFX Scene does not exists, submitting initialization...')
+                self.log.add_entry('Validate For CFX Scene', 'CFX Scene does not exists, submitting initialization...')
                 self.init_cfx.submit.run_after_for_cfx_validation()
             else:
-                self.log.log('Validate For CFX Scene', 'CFX Scene already exists, nothing to do...')
+                self.log.add_entry('Validate For CFX Scene', 'CFX Scene already exists, nothing to do...')
         
         elif rvs_file == self.cfx:
             if self.on_validate_cfx_options.export_cfx.get():
-                self.log.log('Validate Cfx Scene', 'Submitting CFX Export')
+                self.log.add_entry('Validate Cfx Scene', 'Submitting CFX Export')
             else:
-                self.log.log('Validate Cfx Scene', 'CFX Export not requested in on_validate_cfx_options, nothing to do...')
+                self.log.add_entry('Validate Cfx Scene', 'CFX Export not requested in on_validate_cfx_options, nothing to do...')
                 return
             self.export_cfx.submit.submit_from_cfx_scene_validation()

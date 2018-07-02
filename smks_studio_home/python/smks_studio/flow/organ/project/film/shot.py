@@ -147,7 +147,7 @@ class CreateManyShots(flow.Action):
     
     shot_names = flow.Computed([])
     
-    def child_value_changed(self, child_value, old_value, new_value):
+    def child_value_changed(self, child_value):
         if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
             self.update_shot_names()
             
@@ -208,8 +208,8 @@ class Shots(flow.Map, FolderMixin):
     def mapped_type(cls):
         return Shot
 
-    def add(self, shot_name):
-        shot = super(Shots, self).add(shot_name)
+    def add(self, shot_name, object_type=Shot):
+        shot = super(Shots, self).add(shot_name, object_type)
         shot.montage.index.set(len(self))
         return shot
 

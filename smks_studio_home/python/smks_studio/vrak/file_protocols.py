@@ -60,14 +60,14 @@ class NamedFileProtocol(FileProtocol):
             get_config = lambda **kwargs: kwargs
             try:
                 input_config = eval(url.strip(), {'config':get_config}, {})
-            except Exception, err:
-                print '-----------TRYED EVAL, failed', err
+            except Exception as err:
+                print('-----------TRYED EVAL, failed', err)
                 input_config = None
             if input_config is None:
                 try:
                     input_config = dict([ v.split(':') for v in url.split('/') ])
-                except Exception, err:
-                    print '----------TRYED DICT, failed', err, url, [ v.split(':') for v in url.split('/') ]
+                except Exception as err:
+                    print('----------TRYED DICT, failed', err, url, [ v.split(':') for v in url.split('/') ])
                     raise ValueError('NamedFileProtocol error, bad named config syntaxe: %r' % (url.strip(),))
         else:
             try:

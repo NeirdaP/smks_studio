@@ -13,7 +13,6 @@ from ...file.browsing.browser import Browser
 from ...file.nuke import NukeScript
 from ...file.reversion_file import ReversionFolder
 from ...muster import submit as muster_submit
-from ...organ_procs import utils
 from ...smedge.nuke_render import NukeRenderSettings, ReadOnlyNukeRenderSettings
 # smks_studio.flow.organ imports
 from ...utils.python import get_call_script
@@ -107,6 +106,7 @@ class NukeSubmitJob(LocalJob):
 
     def _prepare_render_folders(self, submitter):
         import sys
+        from smks_studio.flow.organ.organ_procs import utils as utils
 
         def messager(x):
             sys.stderr.write('%s\n' % (' '.join([str(i) for i in x]),))
@@ -229,7 +229,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    submit_render = flow.Param(True).editor('bool')
+    submit_render = flow.Param(True).ui(editor='bool')
 
 
 class CompRenderedSequences(Browser):
@@ -299,19 +299,16 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         with open(script, 'r') as fh:
             lines = fh.readlines()
         names = []
-        def on_name(name, store):
-            if not store:
-                return False
-            names.append(name)
-            return False
         store = False
         for line in lines:
-            l = line.strip()
-            if l.startswith('Write {'):
+            stripped = line.strip()
+            if stripped.startswith('Write {'):
                 store = True
                 continue
-            if l.startswith('name '):
-                store = on_name(l.split(' ', 1)[-1].strip(), store)
+            if stripped.startswith('name '):
+                if store:
+                    names.append(stripped.split(' ', 1)[-1].strip())
+                store = False
         self._choices = names
         self.touch()
 
@@ -321,7 +318,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
     render_node_names = flow.Param(
         NukeRenderNodeNamesSettingsValue.get_default(), 
         NukeRenderNodeNamesSettingsValue
-    ).editor('multi_choices', allow_add=True)
+    ).ui(editor='multi_choices', allow_add=True)
     
     def reset(self):
         self.render_node_names.set('OUT')
@@ -340,7 +337,7 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    paused = flow.Param(True, muster_submit.PausedValue).editor('bool')
+    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
     
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
@@ -528,8 +525,8 @@ class Comp(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.script:
             if self.on_validate_options.submit_render.get():
-                self.log.log('Validate Comp Script', 'Submitting Render')
+                self.log.add_entry('Validate Comp Script', 'Submitting Render')
             else:
-                self.log.log('Validate Comp Script', 'Submit not requested in on_validate_options, nothing to do...')
+                self.log.add_entry('Validate Comp Script', 'Submit not requested in on_validate_options, nothing to do...')
                 return
             self.muster_render_jobs.do_submit()

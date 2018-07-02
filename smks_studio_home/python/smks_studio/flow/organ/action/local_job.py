@@ -78,6 +78,7 @@ class MyGroup(flow.Object):
 # lib imports
 
 import os
+import logging
 import subprocess
 
 import kabaret.flow2 as flow
@@ -121,11 +122,11 @@ class LocalJob(flow.Action):
     '''
     ICON = 'job'
 
-    timestamp = flow.Param(0).editor('datetime').ui(editable=False)
+    timestamp = flow.Param(0).ui(editor='datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
-    status = flow.Computed('Waiting')
-    progress = flow.Computed(0).editor('percent')
-    message = flow.Computed('').editor('textarea', wrap=False)
+    status = flow.Param('Waiting').ui(editable=False)
+    progress = flow.Param(0).ui(editor='percent').ui(editable=False)
+    message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
 
     log_filename = flow.Computed()
 
@@ -133,7 +134,7 @@ class LocalJob(flow.Action):
 
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
 
-    show_console = flow.Param(True).editor('bool')
+    show_console = flow.Param(True).ui(editor='bool')
 
     def compute_child_value(self, child_value):
         if child_value == self.log_filename:
@@ -207,18 +208,17 @@ class MayaLocalJob(LocalJob):
         env = MayaEnv2015(os.environ.copy())
     
         #mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
-        command_args = [env.get_mayapy(), '-m', 'smks_studio.mayapy_client', self.oid()]
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
         env_dict = env.get_env()
 
         creationflags = 0  # <- NOT USED, replaced by 'start cmd...' and shell=True
         shell = False
         if self.show_console.get():
             command_args = ['start', 'cmd', '/C'] + command_args # use /K instead of /C to keep shell open ?
-            #command_args = ['start', 'explorer']
-            #creationflags = 16 # win32con.CREATE_NO_WINDOW == 16, force new shell window
             shell = True
-            
-        print('### MayaLocalJob Command Line ###\n', subprocess.list2cmdline(command_args))
+
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
+                                                                subprocess.list2cmdline(command_args))
         subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
         
 
@@ -320,7 +320,7 @@ class RunJobAction(flow.Action):
 
     _parent = flow.Parent()
 
-    show_console = flow.Param(True).editor('bool')
+    show_console = flow.Param(True).ui(editor='bool')
 
     def _configure_job(self, job, button):
         '''

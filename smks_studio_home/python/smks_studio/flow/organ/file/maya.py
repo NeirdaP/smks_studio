@@ -1,5 +1,5 @@
 from __future__ import absolute_import
-
+import logging
 # lib imports
 
 import kabaret.flow2 as flow
@@ -38,14 +38,15 @@ class MayaSceneMayaProcs(flow.Object):
           maya_project_path=<str>
           user_away_path=<str>
         '''
-        print('Minus Applying Maya Settings.')
         import maya.cmds #@UnresolvedImport outside maya
         
-        from smks_studio.organ import utils
-        
+        from smks_studio.flow.organ.organ_procs import utils
+
+        logging.getLogger('kabaret.smks_studio.resolve').info('Apply settings:')
         frame_rate = settings.get('frame_rate') or 25
-        print('   FrameRate: %r'%frame_rate)
-        def set_frame_rate(frame_rate):
+        logging.getLogger('kabaret.smks_studio.resolve').info('   FrameRate: %r'%frame_rate)
+
+        def set_frame_rate(rate):
             to_unit = {
                 15:    'game',
                 24:    'film',
@@ -55,45 +56,46 @@ class MayaSceneMayaProcs(flow.Object):
                 50:    'palf',
                 60:    'ntscf',
             }
-            units = to_unit.get(frame_rate, '%sfps'%frame_rate)
+            units = to_unit.get(frame_rate, '%sfps' % rate)
             maya.cmds.currentUnit(time=units)
             maya.cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
+
         set_frame_rate(frame_rate)
         
         w = settings.get('width', 10)
         h = settings.get('height', 10)
-        print('   Width: %r'%w)
-        print('   Height: %r'%h)
+        logging.getLogger('kabaret.smks_studio.maya').debug('   Width: %r'%w)
+        logging.getLogger('kabaret.smks_studio.maya').debug('   Height: %r'%h)
         if w != -1:
             maya.cmds.setAttr("defaultResolution.width", w)
         if h != -1:
             maya.cmds.setAttr("defaultResolution.height", h)
     
         padding = settings.get('padding', 4)
-        print('   Padding: %r'%padding)
+        logging.getLogger('kabaret.smks_studio.maya').info('   Padding: %r'%padding)
         maya.cmds.setAttr("defaultRenderGlobals.extensionPadding", padding)
     
         calculated_dar = w/(h*1.0)
-        print('   DeviceAspectRatio (calculated): %r'%calculated_dar)
+        logging.getLogger('kabaret.smks_studio.maya').info('   DeviceAspectRatio (calculated): %r'%calculated_dar)
         maya.cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar) 
     
         par = settings.get('pixel_aspect_ratio', 1.0)
-        print('   PixelAspectRatio: %r'%par)
+        logging.getLogger('kabaret.smks_studio.maya').info('   PixelAspectRatio: %r'%par)
         maya.cmds.setAttr("defaultResolution.pixelAspect", par)
     
         proj_path = settings.get('maya_project_path')
         if proj_path is None:
-            print('   Warning: Maya Project Path not found in settings.')
+            logging.getLogger('kabaret.smks_studio.maya').info('   Warning: Maya Project Path not found in settings.')
         else:
-            print('   Maya Project Path:', proj_path)
+            logging.getLogger('kabaret.smks_studio.maya').info('   Maya Project Path:' + proj_path)
             utils.ensure_dir_exists(proj_path, add_to_reversion=False, messager=messager)
             maya.mel.eval('setProject("%s")'%proj_path)
         
         user_away_path = settings.get('user_away_path')
         if user_away_path is None:
-            print('   Warning: User Away Path not found in settings.')
+            logging.getLogger('kabaret.smks_studio.maya').info('   Warning: User Away Path not found in settings.')
         else:
-            print('   User Away Path:', user_away_path)
+            logging.getLogger('kabaret.smks_studio.maya').info('   User Away Path:' + user_away_path)
             utils.ensure_dir_exists(user_away_path, add_to_reversion=False, messager=messager)
 
     @staticmethod
@@ -108,10 +110,13 @@ class MayaSceneMayaProcs(flow.Object):
             try:
                 import maya.standalone; maya.standalone.initialize() #@UnresolvedImport
             except:
-                print('--------- ERROR Initializing MAYA ---------')
                 import traceback
-                traceback.print_exc()
-                print('-------------------------------------------')
+
+                logging.getLogger('kabaret.smks_studio.maya').error('\n'.join((
+                    '--------- Initializing MAYA ---------',
+                    traceback.format_exc(),
+                    '-------------------------------------------'
+                )))
                 raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
             
     def open_new_scene(self, job):
@@ -173,4 +178,3 @@ class MayaEdits(ReversionFile):
     
     def path_extension(self):
         return 'editMA'
-    

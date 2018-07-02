@@ -14,10 +14,10 @@ import kabaret.flow2 as flow
 
 class LogEntry(flow.Object):
     
-    timestamp = flow.Param().ui(editable=False).editor('timestamp')
+    timestamp = flow.Param().ui(editable=False).ui(editor='timestamp')
     date = flow.Computed()
     event = flow.Param().ui(editable=False)
-    details = flow.Param().ui(editable=False).editor('textarea')
+    details = flow.Param().ui(editable=False).ui(editor='textarea')
     
     def compute_child_value(self, child_value):
         if child_value == self.date:
@@ -30,7 +30,7 @@ class PageData(flow.Object):
     
     page_size = flow.Param(10)
     current_page = flow.Param(0)
-    show_all = flow.Param(False).editor('bool')
+    show_all = flow.Param(False).ui(editor='bool')
     
     @classmethod
     def _create_value_store(cls, parent, name):
@@ -143,10 +143,9 @@ class EventLog(flow.Map):
     
     @classmethod
     def mapped_type(cls):
-        #return Film
         return LogEntry
     
-    def log(self, event_name, details):
+    def add_entry(self, event_name, details):
         ts = time.time()
         index = len(self)+1
         name = 'e%04d_%i' % (index, ts)

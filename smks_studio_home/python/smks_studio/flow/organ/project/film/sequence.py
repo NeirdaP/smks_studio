@@ -73,6 +73,7 @@ class CreateSequenceAction(flow.Action):
         self.message.set('Sequence %r created.' % (seq_name,))
         return self.get_result(goto=new_seq.oid())
 
+
 class Sequences(flow.Map, FolderMixin):
 
     film = flow.Parent()
@@ -83,8 +84,8 @@ class Sequences(flow.Map, FolderMixin):
     def mapped_type(cls):
         return Sequence
 
-    def add(self, seq_name):
-        sequence = super(Sequences, self).add(seq_name)
+    def add(self, seq_name, object_type=Sequence):
+        sequence = super(Sequences, self).add(seq_name, object_type)
         sequence.index.set(len(self))
         return sequence
 

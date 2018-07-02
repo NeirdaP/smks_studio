@@ -1,11 +1,15 @@
+from __future__ import absolute_import
+
+
 # lib imports
+import traceback
 
 import kabaret.flow2 as flow
 
 # smks_studio.flow.organ imports
 
 from ..utils.python import get_call_script
-from PySide import QtGui
+from qtpy import QtGui, QtWidgets
 
 class MayaToolActionScript(flow.Action):
 
@@ -22,9 +26,10 @@ def supa_save(publish_action, publish_message_value, also_validate):
     try:
         import maya.cmds  # @UnresolvedImport
     except ImportError:
-        QtGui.QMessageBox.critical(
+        QtWidgets.QMessageBox.critical(
             None, 'Supa Save',
-            'Please run this in Maya'
+            'Please run this in Maya\nError:\n' +
+            traceback.format_exc()
         )
         return
 
@@ -48,8 +53,8 @@ class SupaSaveClientAction(MayaToolActionScript):
 
     _scene_parent = flow.Parent(2)
 
-    publish_message = flow.Param('').editor('textarea', wrap=True, editable=True)
-    validate = flow.Param(True).editor('bool')
+    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
+    validate = flow.Param(True).ui(editor='bool')
 
     def get_buttons(self):
         self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
@@ -60,10 +65,9 @@ class SupaSaveClientAction(MayaToolActionScript):
 
     def run(self, button):
         if button == 'Close':
-            print('CLOSE BUTTON, msg=%r, validate=%r ' % (self.publish_message.get(), self.validate.get()))
             return self.get_result(close=True)
 
         if button == 'Run':
             publish_action = self._get_publish_action()
-            supa_save(publish_action.oid(), self.publish_message.get(), self.validate.get())
+            supa_save(publish_action, self.publish_message.get(), self.validate.get())
             return self.get_result(close=True)

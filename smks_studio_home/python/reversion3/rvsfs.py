@@ -920,7 +920,7 @@ class RvsFs(Operations):
         except OSError:
             self._logger.exception("can't enter repo path %r for underlying filesystem", self.repo)
             sys.exit(1)
-        except Exception, err:
+        except Exception as err:
             self._logger.exception("can't enter repo path %r for underlying filesystem (%s)", self.repo, err)
             sys.exit(2)
 
@@ -1373,7 +1373,7 @@ class RvsFs(Operations):
                     # the file.
                     try:
                         report = cmd.execute()
-                    except Exception, err:
+                    except Exception as err:
                         trace = traceback.format_exc()
                         report = '\n# %r by %r failed: %s\n%s' % (cmd.name, cmd.user, err, trace)
                         logger.exception(report)

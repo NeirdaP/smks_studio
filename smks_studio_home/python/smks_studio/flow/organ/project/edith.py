@@ -59,7 +59,10 @@ class CreateCutAction(flow.Action):
     def get_buttons(self):
         self.message.set('Enter Cut name and click "Create".\n(NB: it usually is "Delivery")')
         return ['Create']
-        
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         cut_name = str(self.cut_name.get()) # cannot use unicode in **kwargs :/
         self._edit.add(cut_name)
@@ -94,6 +97,9 @@ class CreateEditAction(flow.Action):
     def get_buttons(self):
         self.message.set('Enter Edit name and click "Create".\n(NB: it usually is the same name as a Film)')
         return ['Create']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         edit_name = str(self.edit_name.get()) # cannot use unicode in **kwargs :/

@@ -206,7 +206,7 @@ class UpdatePoolsAction(flow.Action):
     _pool_value = flow.Parent()
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self._pool_value.update_pool_list()
@@ -288,6 +288,9 @@ class SaveDefaultChoicesAction(flow.Action):
     def get_buttons(self):
         self.message.set('Save current selected items as permanent choices ?\n(Unchecked items will be lost!)')
         return ['Yes']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         value = self._value.get()
@@ -403,7 +406,7 @@ class VrakRenderSettingsGroup(SettingsGroup):
     cam_names = flow.Param('', CamNamesValue)
     vrak_render_eids = flow.Param(
         VrakRenderEidsValue.get_default(), VrakRenderEidsValue
-    ).editor('multi_choices', allow_add=True)
+    ).ui(editor='multi_choices', allow_add=True)
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
     
     def reset(self):
@@ -450,7 +453,10 @@ class ResetAllSettingsAction(flow.Action):
     def get_buttons(self):
         self.message.set('Confirm ???\nNO UNDO !!!')
         return ['Confirm reset all to default']
-    
+
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         if button != 'Confirm reset all to default':
             return
@@ -496,7 +502,10 @@ class SubmitMusterAction(flow.Action):
         summary = html_table(sorted(settings_dict.items()), titled_keys=False)
         self.message.set(setting_summary+'\n'+summary)
         return ['Goto Settings', 'Submit']
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button == 'Goto Settings':
             return self.get_result(goto=self._muster_group.settings.oid())
@@ -516,7 +525,7 @@ class MusterJob(flow.Object):
     ICON = 'muster8'
 
     job_id = flow.Param().ui(editable=False)
-    timestamp = flow.Param().editor('datetime').ui(editable=False)
+    timestamp = flow.Param().ui(editor='datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
     settings = flow.Param().ui(editable=False)
 
@@ -564,23 +573,19 @@ class MusterJobs(flow.Map):
     
     def columns(self):
         return ['Created', 'By', ]+[ self.nice_setting_name(i) for i in self._muster_group.get_setting_names_for_job_row() ]
-    
-    def rows(self):
-        ret = []
+
+    def _fill_row_cells(self, row, item):
         setting_cols = self._muster_group.get_setting_names_for_job_row()
-        for _name, job in self.iteritems():
-            ts = job.timestamp.get()
-            row = dict(
-                Created=time.ctime(ts),
-                By=job.user.get(),
-            )
-            if setting_cols:
-                settings = job.settings.get() or {}
-                for setting_col in setting_cols:
-                    row[self.nice_setting_name(setting_col)] = settings.get(setting_col)
-            ret.append((ts, (job.oid(), row)))
-        
-        return sorted([ r for ts, r in ret ], reverse=True)
+        ts = item.timestamp.get()
+        row.update(dict(
+            Created=time.ctime(ts),
+            By=item.user.get(),
+        ))
+        if setting_cols:
+            settings = item.settings.get() or {}
+            for setting_col in setting_cols:
+                row[self.nice_setting_name(setting_col)] = settings.get(setting_col)
+
     
 class MusterSubmitGroup(flow.Object):
     

@@ -18,7 +18,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    do_split = flow.Param(False).editor('bool')
+    do_split = flow.Param(False).ui(editor='bool')
 
 class LayoutScene(MayaScene):
     
@@ -54,7 +54,7 @@ class EditShotsMayaClientAction(MayaToolActionScript):
     _layout = flow.Parent(2)
     
     def needs_dialog(self):
-        return True
+        return False
         
     def run(self, button):
         import smks_studio
@@ -120,13 +120,6 @@ class Layout(Task):
         Used by some clients with client.cmds.Projects.call()
         '''
         return self.get_casting().get_anim_casting_infos(usable_only=False)
-#        ret = []
-#        for name, casting_item in self.get_casting().iteritems():
-#            d = {}
-#            d['namespace'] = casting_item.namespace.get()
-#            d['asset_type'] = casting_item.asset.get().asset_type_name()
-#            ret.append(d)
-#        return ret
     
     def get_shot_infos(self):
         '''
@@ -157,7 +150,8 @@ class Layout(Task):
         else:
             shots = self.sequence.shots
             ret = []
-            for name, shot in shots.iteritems():
+            for name in shots.mapped_names():
+                shot = shots.get_mapped(name)
                 ret.append(
                     {
                         'name': name,
@@ -243,9 +237,9 @@ class Layout(Task):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.on_validate_options.do_split.get():
-                self.log.log('Validate Scene', 'Submitting split job [NOT YET IMPLEMENTED]')
+                self.log.add_entry('Validate Scene', 'Submitting split job [NOT YET IMPLEMENTED]')
                 self.split.submit.submit_from_layout_validation()
             else:
-                self.log.log('Validate Scene', 'Configured to not submit split...')
+                self.log.add_entry('Validate Scene', 'Configured to not submit split...')
 
     

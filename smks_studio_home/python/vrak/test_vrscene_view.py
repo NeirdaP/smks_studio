@@ -8,7 +8,7 @@ import vrak.vrsceneview as vrsceneview
 import vrak.pyvrscene.vrscene_loader as vrscene_loader
 
 
-print ''
+print('')
 scene_path = r'L:\__TEMP__\VRAK\lightlinking_VRAK_fixed.vrscene'
 scene_path = r'L:\__TEMP__\VRAK\matID.vrscene'
 scene_path = r'L:\__TEMP__\VRAK\toto_dee.vrscene'

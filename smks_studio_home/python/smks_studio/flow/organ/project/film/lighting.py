@@ -16,15 +16,17 @@ from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAc
 
 from .render import RenderLayers, LightingMusterSubmit
 
-from ...organ_procs.maya import vrak_embedded as maya_vrak_embedded
-from ...organ_procs import assets as assets_module
-from ...organ_procs import utils
+
+def messager(message):
+    print(message)
 
 
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
                   do_scene_init, force_scene_init, cooked_path, cooked_namespace,
                   vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init):
     import os
+    from smks_studio.flow.organ.organ_procs import assets as assets_module
+    from smks_studio.flow.organ.organ_procs import utils as utils
 
     worker.set_log_filename(log_filename)
     
@@ -271,10 +273,11 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    submit_render = flow.Param(True).editor('bool')
+    submit_render = flow.Param(True).ui(editor='bool')
 
 
 def do_show_vrak(proj_name, project_python_path, stage_path):
+    from smks_studio.flow.organ.organ_procs.maya import vrak_embedded as maya_vrak_embedded
     maya_vrak_embedded.show(proj_name, project_python_path, stage_path)
 
 
@@ -283,7 +286,7 @@ class OpenVrak(MayaToolActionScript):
     _lighting = flow.Parent(3)
         
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         project = self.root().project()
@@ -296,13 +299,14 @@ class OpenVrak(MayaToolActionScript):
 
 
 def do_reboot_vrak():
+    from smks_studio.flow.organ.organ_procs.maya import vrak_embedded as maya_vrak_embedded
     maya_vrak_embedded.reboot()
 
 
 class RebootVrak(MayaToolActionScript):
 
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         do_reboot_vrak()
@@ -332,12 +336,16 @@ class NotImplementedAction(flow.Action):
 class HairToolAction(MayaToolActionScript):
 
     _tools = flow.Parent()
+
+    def needs_dialog(self):
+        return False
     
     def get_asset(self):
         shot = self._tools._lighting.shot
         casting = shot.casting
-        for name, cast_item in casting.iteritems():
-            asset = cast_item.asset.get()
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
             if asset.name() == shot.name():
                 return asset
         raise Exception('Could not find asset of Work Case :/')
@@ -346,8 +354,8 @@ class HairToolAction(MayaToolActionScript):
         shot = self._tools._lighting.shot
         return '%s_HAIR' % (shot.name(),), '%s_SCALP' % (shot.name(),)
 
+
 class CreateHairSetsAction(HairToolAction):
-    
     
     def needs_dialog(self):
         return True
@@ -358,6 +366,8 @@ class CreateHairSetsAction(HairToolAction):
             import maya.cmds
         except ImportError:
             raise
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        maya_utils._ensure_vray_loaded(messager)
         scalp_set = scalp_set_name
         if not maya.cmds.objExists(scalp_set):
             maya.cmds.sets(n=scalp_set)
@@ -368,6 +378,7 @@ class CreateHairSetsAction(HairToolAction):
         hair_set = hair_set_name
         if not maya.cmds.objExists(hair_set):
             maya.cmds.sets('HAIR', scalp_set, n=hair_set)
+        print("Done")
         
     def run(self, button):
         hair_set_name, scalp_set_name = self._get_hair_set_names()
@@ -393,6 +404,9 @@ class ExportHairToAssetAction(HairToolAction):
         self.message.set('Confirm export Hair to asset?')
         return ['Confirm']
 
+    def needs_dialog(self):
+        return True
+
     @classmethod
     def export_hair_to_asset(cls, hair_set_name, scene, vrak, wcase_name):
         try:
@@ -400,19 +414,20 @@ class ExportHairToAssetAction(HairToolAction):
         except ImportError:
             raise
         import os, sys
+        from smks_studio.flow.organ.organ_procs import utils as utils
 
         if not os.path.exists(os.path.dirname(scene)):
             os.makedirs(os.path.dirname(scene))
 
-            maya.cmds.select(hair_set_name, r=True, ne=True)
-            maya.cmds.file(scene, force=True, options="v=0;", typ="mayaAscii", es=True)
+        maya.cmds.select(hair_set_name, r=True, ne=True)
+        maya.cmds.file(scene, force=True, options="v=0;", typ="mayaAscii", es=True)
 
-            def messager(x):
-                sys.stderr.write(str(x) + '\\n')
+        def messager(x):
+            sys.stderr.write(str(x) + '\\n')
 
-            publish_msg = "Validated after export from work case %s" % wcase_name
-            utils.publish_file(scene, publish_msg, True, messager)
-            utils.publish_file(vrak, publish_msg, True, messager)
+        publish_msg = "Validated after export from work case %s" % wcase_name
+        utils.publish_file(scene, publish_msg, True, messager)
+        utils.publish_file(vrak, publish_msg, True, messager)
         
     def run(self, button):
         if button != 'Confirm':
@@ -424,6 +439,7 @@ class ExportHairToAssetAction(HairToolAction):
         hair_set_name, _scalp_set_name = self._get_hair_set_names()
         ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
                                                      asset_vrak_hair_stage, self._tools._lighting.oid())
+        asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
 
     def summary(self):
@@ -443,10 +459,10 @@ class MayaWorkCaseContextTools(MayaContextTools):
     
     _lighting = flow.Parent()
     
-    shading_sep = flow.Param(None).editor('label', label='<h2>Shading WCase Tools</h2>').ui(label='')
+    shading_sep = flow.Param(None).ui(editor='label', text='<h2>Shading WCase Tools</h2>').ui(label='')
     send_vrak_to_bank = flow.Child(NotImplementedAction)
     
-    hair_sep = flow.Param(None).editor('label', label='<h2>Hair WCase Tools</h2>').ui(label='')
+    hair_sep = flow.Param(None).ui(editor='label', text='<h2>Hair WCase Tools</h2>').ui(label='')
     create_hair_sets = flow.Child(CreateHairSetsAction)
     export_to_asset = flow.Child(ExportHairToAssetAction)
 
@@ -461,6 +477,9 @@ class InitCastingVrakStageAction(flow.Action):
         else:
             self.message.set('The stage does not exists yet.')
             return ['Initialize the stage.']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         self._casting_stage.do_initialize(messager=self.message.set)
@@ -524,6 +543,9 @@ class InitVrakStageAction(flow.Action):
         else:
             self.message.set('The stage does not exists yet.')
             return ['Initialize the stage.']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         self._stage.do_initialize(messager=self.message.set)
@@ -565,25 +587,22 @@ class LightingVrakStage(VrakStage):
         if asset is None:
             # not a case ?!?
             return
-        
-        values = dict(
+
+        content += ['''
+set_kind(%(vsl_export_eid)r, 'VSL_Export')
+set('WCase/VSL_Export', material_shape_pattern='@./sel', settings_pattern='_NONE_', vsl_path=%(vsl_path)r)
+
+set_kind(' %(vsl_export_eid)s/sel', 'Selector_V2')
+set(' %(vsl_export_eid)s/sel', patterns='$%(asset_name)s')
+
+set_kind(' %(vsl_load_eid)s', 'VSL_Load')
+set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)
+        ''' % dict(
             vsl_path=asset.shad_render.vsl.filename.get(),
             vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset.asset_type_name(), asset.name()),
             vsl_export_eid='WCase/VSL_Export',
             asset_name=asset.name(),
-        )
-        content += ['''
-
-set_kind(%(vsl_export_eid)r, 'VSL_Export')
-set('WCase/VSL_Export', material_shape_pattern='@./sel', settings_pattern='_NONE_', vsl_path=%(vsl_path)r)
-
-set_kind(' % (vsl_export_eid)s/sel', 'Selector_V2')
-set(' % (vsl_export_eid)s/sel', patterns='$%(asset_name)s')
-
-set_kind(' % (vsl_load_eid)s', 'VSL_Load')
-set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)
-
-'''%values]
+        )]
     
 class RenderGroupRenderLayers(RenderLayers):
     
@@ -601,6 +620,9 @@ class InitializeFromAnimAction(flow.Action):
     def get_buttons(self):
         self.message.set('Will init Lighting Scene by copying Anim scene.')
         return ['Ok, go.']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         lighting = self._lighting
@@ -614,7 +636,13 @@ class InitializeFromAnimAction(flow.Action):
             return self.get_result(close=False)
         
         dst = lighting.scene.filename.get()
-        shutil.copy(src, dst)
+        if not os.path.exists(os.path.dirname(dst)):
+            os.mkdir(os.path.dirname(dst))
+        try:
+            shutil.copy(src, dst)
+        except OSError:
+            import traceback
+            self.message.set(traceback.format_exc())
         
 class Lighting(ShotTask):
 
@@ -647,8 +675,9 @@ class Lighting(ShotTask):
         
         shot = self.shot
         casting = shot.casting
-        for name, cast_item in casting.iteritems():
-            asset = cast_item.asset.get()
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
             if asset.name() == shot.name():
                 return asset
         raise Exception('Could not find asset of Work Case :/')
@@ -662,23 +691,23 @@ class Lighting(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.stage.can_publish():
-                self.log.log('Validate Scene', 'Auto Publish+Validate Stage')
+                self.log.add_entry('Validate Scene', 'Auto Publish+Validate Stage')
                 #NB: this do_publish does not triggers on_validate() for the stage (and this one is used intentionally) 
                 self.stage.do_publish('Auto publish after scene validation', also_validate=True)
             else:
-                self.log.log('Validate Scene', 'Cannot publish (no work or locked)')
+                self.log.add_entry('Validate Scene', 'Cannot publish (no work or locked)')
                 
             if self.on_validate_options.submit_render.get():
-                self.log.log('Validate Scene', 'Submitting Render on new version')
+                self.log.add_entry('Validate Scene', 'Submitting Render on new version')
                 #self.shot.render.smedge.submit.submit_from_lighting_validate()
                 self.render.do_submit()
                 
         elif rvs_file == self.casting_stage:
-            self.log.log('Validate Casting Vrak Stage', 'Nothing to do...')
+            self.log.add_entry('Validate Casting Vrak Stage', 'Nothing to do...')
             
         elif rvs_file == self.stage:
-            self.log.log('Validate Vrak Stage', 'Nothing to do...')
+            self.log.add_entry('Validate Vrak Stage', 'Nothing to do...')
 
         else:
-            self.log.log('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
+            self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())

@@ -1,5 +1,6 @@
 # lib imports
 import os
+import logging
 
 class PathMixin(object):
     '''
@@ -25,7 +26,7 @@ class PathMixin(object):
         Subclasses may override this to return the extension to use for this path.
         The default is to retun None which discards the extension.
         '''
-        return None
+        return ''
     
     def path_basename(self):
         '''
@@ -41,7 +42,9 @@ class PathMixin(object):
         if folder is None:
             return 'NO_ROOT_PATH'
         if not isinstance(folder, PathMixin):
-            print('!!!! NOT PathMixin'), folder, folder.__class__.__mro__
+            logging.getLogger('kabaret.smks_studio.file').warning(' '.join((
+                '!!!! NOT PathMixin', str(folder), str(folder.__class__.__mro__)
+            )))
             return 'NO_PARENT_PATH'
         else:
             return folder.path()

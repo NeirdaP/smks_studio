@@ -1,8 +1,9 @@
 # lib imports
 import sys
 import os
-import subprocess 
+import subprocess
 import getpass
+import logging
 
 import kabaret.flow2 as flow
 
@@ -11,7 +12,7 @@ from smks_studio.flow.organ.action.maya import MayaEnv2015
 
 from ..organ_procs import utils
 
-from ..event_log import EventLog 
+from ..event_log import EventLog
 
 
 class TestConnectAction(flow.Action):
@@ -25,6 +26,9 @@ class TestConnectAction(flow.Action):
     def get_buttons(self):
         self.message.set('')
         return ['Test']
+
+    def needs_dialog(self):
+        return True
         
     def run(self, button):
         if button != 'Test':
@@ -46,7 +50,10 @@ class OverridPasswordAction(flow.Action):
     def get_buttons(self):
         self.message.set('Enter the password you want to use.')
         return ['Use Password']
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         password = self.new_password.get().strip()
         self._v.set_use_overridden(password)
@@ -59,6 +66,9 @@ class UseDefaultPasswordAction(flow.Action):
     def get_buttons(self):
         self.message.set('Remove any overridden password ?')
         return ['Confirm ?']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         if button != 'Confirm ?':
@@ -131,6 +141,9 @@ class OpenMusterConsoleAction(flow.Action):
     def __init__(self, *args, **kwargs):
         super(OpenMusterConsoleAction, self).__init__(*args, **kwargs)
 
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         config = self._muster.config
         username, password = config.get_user_and_password()
@@ -164,7 +177,7 @@ class Muster(flow.Object):
         self._MTemplateAPI = None
         
     def _log(self, event_name, details):
-        self.log.log(event_name, details)
+        self.log.add_entry(event_name, details)
     
     def fetch_pools(self):
         self._log('Fetching Pools', 'not yet implemented, returning static list')
@@ -180,19 +193,21 @@ class Muster(flow.Object):
         #print('>>>> CONFIGURE')
         self._log('Configure', 'Configuring MUSTER environment.')
         
-        install_path = self.config.install_path.get()
+        install_path = str(self.config.install_path.get())
         os.environ['MUSTER'] = install_path
+        os.environ['MUSTER9'] = install_path
         
         PATH = os.environ.get('PATH', '').split(';')
-        sdk_path = self.config.sdk_path.get()
-        if sdk_path not in PATH:
-            PATH.append(sdk_path)
+        sdk_path = str(self.config.sdk_path.get())
         if install_path not in PATH:
             PATH.append(install_path)
+        if sdk_path not in PATH:
+            PATH.append(sdk_path)
         os.environ['PATH'] = ';'.join(PATH)
-        
+
         if sdk_path not in sys.path:
             sys.path.append(sdk_path)
+
 
         #print('>>>> CLIENT API')
         import MClientAPI #@UnresolvedImport
@@ -247,24 +262,24 @@ class Muster(flow.Object):
 
     def test(self):
         session = self.get_session()
-        print ("Retrieving jobs...")
+        logging.getLogger('kabaret.smks_studio.muster').info("Retrieving jobs...")
         jobs = self._MClientAPI.MJobs()
         err = self._MClientAPI.GetJobs(session,0,jobs, False)
         if err.getErrorCode() != 0:
-            print('ABORT'), err.getDescription()
+            logging.getLogger('kabaret.smks_studio.muster').error('ABORT: ' + err.getDescription())
             return
         
-        print (len(jobs) , "jobs retrieved")
+        logging.getLogger('kabaret.smks_studio.muster').info(str(len(jobs)) + " jobs retrieved")
         for job in jobs:
             if job.getJobType() == job.kJobTypeFolder:
                 parentId = job.getParentId()
-                print(parentId)
+                logging.getLogger('kabaret.smks_studio.muster').debug(str(parentId))
                 parentJob = self._MClientAPI.MJob()
                 err = self._MClientAPI.GetJob(session, parentJob, parentId)
                 if err.getErrorCode() != 0:
-                    print(job.getName())
+                    logging.getLogger('kabaret.smks_studio.muster').info(job.getName())
                 else:
-                    print(parentJob.getName(), '->', job.getName())
+                    logging.getLogger('kabaret.smks_studio.muster').info(parentJob.getName() + ' -> ' + job.getName())
     
     def _get_folder_path(self, session, folder_job):
         path = [folder_job.getName()]
@@ -312,7 +327,7 @@ class Muster(flow.Object):
             self._MClientAPI.Disconnect(session)
             raise Exception(err.getDescription())
         
-        print('-> NEW FOLDER CREATED'), name, newJob.getJobId()
+        logging.getLogger('kabaret.smks_studio.muster').info('-> NEW FOLDER CREATED ' + name + ' ' + str(newJob.getJobId()))
         return self._create_folders(session, path[1:], newJob.getJobId())
 
     def _get_or_create_job_folder(self, session, filename_object, dept):        
@@ -349,7 +364,7 @@ class Muster(flow.Object):
         '''
         from . import maya_render_vrak_hooker
 
-        import smks_studio.organ.utils
+        from smks_studio.flow.organ.organ_procs import utils
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
 
         session = self.get_session()
@@ -387,26 +402,26 @@ class Muster(flow.Object):
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
 
-        print('-------------- VRay Job --------')
-        print('dept        : %r')%(dept,)
-        print('scene_path  : %r')%(scene_path,)
-        print('vrak_path   : %r')%(vrak_path,)
-        print('output_path : %r')%(output_path,)
-        print('version     : %r')%(version,)
-        print('maya_project_path: %r')%(maya_project_path,)
-        print('cam names   : %r')%(cam_names,)
-        print('vrak render layer: %r')%(vrak_render_layer,)
-        print('render eids : %r')%(render_eids,)
-        print('range       : %r, %r, %r')%(first, last, step,)
-        print('extension   : %r')%(image_extension,)
-        print('width       : %r')%(image_width,)
-        print('height      : %r')%(image_height,)
-        print('env         : %r keys')%(len(env),)
-        print('pools       : %r')%(pools,)
-        print('priority    : %r')%(priority,)
-        print('packet_size : %r')%(packet_size,)
-        print('paused      : %r')%(paused,)
-        print('--------------------------------')
+        logging.getLogger('kabaret.smks_studio.muster').info('-------------- VRay Job --------')
+        logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % dept)
+        logging.getLogger('kabaret.smks_studio.muster').info('scene_path  : %r' % scene_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('vrak_path   : %r' % vrak_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('output_path : %r' % output_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('version     : %r' % version)
+        logging.getLogger('kabaret.smks_studio.muster').info('maya_project_path: %r' % maya_project_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('cam names   : %r' % cam_names)
+        logging.getLogger('kabaret.smks_studio.muster').info('vrak render layer: %r' % vrak_render_layer)
+        logging.getLogger('kabaret.smks_studio.muster').info('render eids : %r' % render_eids)
+        logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
+        logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
+        logging.getLogger('kabaret.smks_studio.muster').info('width       : %r' % image_width)
+        logging.getLogger('kabaret.smks_studio.muster').info('height      : %r' % image_height)
+        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % len(env))
+        logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
+        logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % priority)
+        logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % packet_size)
+        logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % paused)
+        logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
 
 #        for k in (
 #                'HOMEDRIVE', 'HOMEPATH', 
@@ -431,7 +446,7 @@ class Muster(flow.Object):
                 destination_folder = utils.get_in_repo(destination_folder, messager)
                 
                 job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_name)
-                print(' ->'), job_name
+                logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
                 newJob = self._MClientAPI.MJob()
                 newJob.setName(str(job_name))
                 
@@ -495,7 +510,7 @@ class Muster(flow.Object):
                     self.submit_error(scene_oid, err.getDescription())
                 else:
                     job_id = newJob.getJobId()
-                    print('  ->'), job_id
+                    logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + job_id)
                     self._log('Job Submitted', 'ID=%r (%s)' % (job_id, scene_oid))
                     job_ids.append(job_id)
                 
@@ -546,20 +561,20 @@ class Muster(flow.Object):
 
         render_node_names = [ str(n) for n in render_node_names ]
         
-        print('-------------- VRay Job --------')
-        print('dept        : %r' % (dept,))
-        print('script_path : %r' % (script_path,))
-        print('output_path : %r' % (output_path,))
-        print('version     : %r' % (version,))
-        print('render nodes: %r' % (render_node_names,))
-        print('range       : %r, %r, %r' % (first, last, step,))
-        print('extension   : %r' % (image_extension,))
-        print('env         : %r keys' % (len(env),))
-        print('pools       : %r' % (pools,))
-        print('priority    : %r' % (priority,))
-        print('packet_size : %r' % (packet_size,))
-        print('paused      : %r' % (paused,))
-        print('--------------------------------')
+        logging.getLogger('kabaret.smks_studio.muster').info('-------------- VRay Job --------')
+        logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % dept)
+        logging.getLogger('kabaret.smks_studio.muster').info('script_path : %r' % script_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('output_path : %r' % output_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('version     : %r' % version)
+        logging.getLogger('kabaret.smks_studio.muster').info('render nodes: %r' % render_node_names)
+        logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
+        logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
+        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % str(len(env)))
+        logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
+        logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % priority)
+        logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % packet_size)
+        logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % paused)
+        logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
 
         render_folder = utils.ensure_folder_version_exists(output_path, version, messager)
         render_folder = utils.get_in_repo(render_folder, messager)
@@ -577,7 +592,7 @@ class Muster(flow.Object):
                 version, 
                 render_node_name
             )
-            print(' ->'), job_name
+            logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
             newJob = self._MClientAPI.MJob()
             newJob.setName(str(job_name))
             
@@ -627,7 +642,7 @@ class Muster(flow.Object):
                 self.submit_error(script_oid, err.getDescription())
             else:
                 job_id = newJob.getJobId()
-                print('  ->'), job_id
+                logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + job_id)
                 self._log('Job Submitted', 'ID=%r (%s)' % (job_id, script_oid))
                 job_ids.append(job_id)
                 
@@ -654,20 +669,20 @@ class Muster(flow.Object):
         
         project_name = str(self.root().project().name())
         
-        print('-------------- Kabaret MayaPy Job --------')
-        print('dept        : %r' % (dept,))
-        print('env         : %r keys' % (len(env),))
-        print('pools       : %r' % (pools,))
-        print('priority    : %r' % (priority,))
-        print('packet_size : %r' % (packet_size,))
-        print('paused      : %r' % (paused,))
-        print('--------------------------------')
+        logging.getLogger('kabaret.smks_studio.muster').info('-------------- Kabaret MayaPy Job --------')
+        logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % (dept,))
+        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % (len(env),))
+        logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % (pools,))
+        logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % (priority,))
+        logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % (packet_size,))
+        logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % (paused,))
+        logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
 
         job_ids = []
             
         job_name = '%s %s' % (project_name, job_oid)
 
-        print(' ->'), job_name
+        logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
         newJob = self._MClientAPI.MJob()
         newJob.setName(str(job_name))
         
@@ -689,7 +704,7 @@ class Muster(flow.Object):
         env_dict = envset.get_env()
 
         ''' Template specific attributes '''
-        maya_py_path = envset.get_mayapy()
+        envset.get_mayapy()
         if 1:  # 'SUPA_ALL' in pools:
             # SUPA_ALL pool has only OMAR stations and OMAR does not have maya on the usual path so...
             # also, muster does not support space in exe path so this fucks up:
@@ -733,7 +748,7 @@ class Muster(flow.Object):
             self.submit_error(job_oid, err.getDescription())
         else:
             job_id = newJob.getJobId()
-            print('  ->'), job_id
+            logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + job_id)
             self._log('Job Submitted', 'ID=%r (%s)' % (job_id, job_oid))
             job_ids.append(job_id)
                 

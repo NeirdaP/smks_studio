@@ -109,7 +109,7 @@ class MayaSubmitJob(LocalJob):
         return seqs
 
     def _prepare_render_folders(self, submitter):
-        import smks_studio.organ.utils
+        import smks_studio.flow.organ.organ_procs.utils as utils
         
         import sys
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
@@ -117,10 +117,10 @@ class MayaSubmitJob(LocalJob):
         version = submitter.version
         
         scene_path = submitter.get_scene_path_no_version()
-        smks_studio.organ.utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
+        utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
         
         vrak_path = submitter.get_vrak_path_no_version()
-        smks_studio.organ.utils.set_version_on_version(vrak_path, to_set=version, on_version='VALID', messager=messager)
+        utils.set_version_on_version(vrak_path, to_set=version, on_version='VALID', messager=messager)
         
         output_sequences = submitter.get_output_sequences()
         for render_eid, output_sequence in output_sequences:
@@ -136,7 +136,7 @@ class MayaSubmitJob(LocalJob):
             rvs_output = rvs_output.replace('/SYSTEM/RVS/REPO/', '/WORK/')
             print('----PREPARING RENDER FOLDER--->', version)
             print(' ', rvs_output)
-            smks_studio.organ.utils.ensure_folder_version_exists(rvs_output, version, messager)
+            utils.ensure_folder_version_exists(rvs_output, version, messager)
     
     def submit(self):
         self.set_progress(1, 4, 'Computing Submit Commands')
@@ -267,7 +267,7 @@ class RenderLayer(ReversionFolder):
         return cls.get_layer_folder_prefix_for_shot(shot)
     
     @classmethod
-    def get_layer_folder_prefix_for_shot(self, shot):
+    def get_layer_folder_prefix_for_shot(cls, shot):
         seq = shot.sequence
         film = seq.film
         
@@ -295,9 +295,9 @@ class RefreshRenderLayersAction(flow.Action):
     #SHOW_IN_PARENT_INLINE = False
 
     _render_layers = flow.Parent()
-    
-    def get_buttons(self):
-        return self.oid(), [] # no buttons => no dialog, direct exec
+
+    def needs_dialog(self):
+        return True
 
     def run(self, button):
         self.message.set('Refreshing')
@@ -307,7 +307,7 @@ class RefreshRenderLayersAction(flow.Action):
     def _progress(self, nb_step, curr_step, msg):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))
 
-class RenderLayers(flow.Map, FolderMixin):
+class RenderLayers(flow.DynamicMap, FolderMixin):
     
     render = flow.Parent()
     
@@ -351,7 +351,7 @@ class RenderLayers(flow.Map, FolderMixin):
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
     
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    paused = flow.Param(True, muster_submit.PausedValue).editor('bool')
+    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
     
     job_settings = flow.Child(muster_submit.JobSettingsGroup)
     render_settings = flow.Child(muster_submit.VrakRenderSettingsGroup)

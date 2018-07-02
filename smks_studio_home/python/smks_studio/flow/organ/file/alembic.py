@@ -27,7 +27,7 @@ class LoadAlembicAction(flow.Action):
         maya.cmds.AbcImport(path, mode="import", fitTimeRange=True, setToStartFrame=True)
 
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         path = self._archive.get_direct_read_path()
@@ -64,7 +64,6 @@ class AlembicArchive(ReversionFile):
     def get_direct_write_path(self):
         # ensure exists and is reversionned:
         self.do_add_to_reversion()
-        print('------------ -> WAIT ONE FUKCING SECOND FOR THE SERVER TO AKNOWLEDGE !!!')
         import time
         time.sleep(1)
 

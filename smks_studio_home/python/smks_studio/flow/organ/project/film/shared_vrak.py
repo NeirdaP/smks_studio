@@ -32,10 +32,8 @@ class CreateExtraVrakAction(flow.Action):
         super(CreateExtraVrakAction, self).__init__(*args, **kwargs)
 
     def get_buttons(self):
-        return ['Create Exta Vrak Stage']
-
-    def get_buttons(self):
         self.message.set('Please enter the name of the extra vrak stage.')
+        return ['Create Exta Vrak Stage']
 
     def run(self, button):
         name = self.extra_stage_name.get()
@@ -69,7 +67,6 @@ class SharedVraks(flow.Object, FolderMixin):
 
     def get_all_stage_paths(self):
         return [self.film_vrak.filename.get()] + [
-            vrak.filename.get() 
-            for _name, vrak in self.extra.iteritems()
+            self.extra.get_mapped(_name).filename.get()
+            for _name in self.extra.mapped_names()
         ]
-        

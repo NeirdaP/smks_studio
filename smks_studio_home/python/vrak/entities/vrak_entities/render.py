@@ -323,13 +323,13 @@ class VRSceneInspect(_Render):
                 cook_context.log('Inspecting after upstream cook %r', self.inspect_after_cook)
                 try:
                     render = self.get_entity_from_path(cook_context.app, self.inspect_after_cook)
-                except Exception, err:
+                except Exception as err:
                     data['ERROR'] = 'Could not find Render %r'%(self.inspect_after_cook,)
                     cook_context.log('Error finding upstream cook %r: %s', self.inspect_after_cook, err)
                     return
                 try:
                     render.cook(cook_context)
-                except Exception, err:
+                except Exception as err:
                     data['ERROR'] = 'There was an error while cooking %r: %s'%(self.inspect_after_cook, err)
                     cook_context.log('Error in upstream cook %r: %s', self.inspect_after_cook, err)
                     

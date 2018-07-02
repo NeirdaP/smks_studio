@@ -214,7 +214,7 @@ def render(slop, inputs=None):
             #if control( "vrayPostTranslatePythonCallbackControl", query=True, ex = True):
             #    scrollField("vrayPostTranslatePythonCallbackControl", edit = True, text = toAdd)
             
-        except Exception, err:
+        except Exception as err:
             inputs = Input('Render')
             inputs.add_text('Error while setting render entity:\n%s\n\nDid you Setup VRAK Render?'%(err,))
             inputs.add_button('Ok', 0)
@@ -235,17 +235,17 @@ def render(slop, inputs=None):
     
 def postTranslatePython(render_eid=None):
     try:
-        print scenes.current().cook(render_eid)
+        print(scenes.current().cook(render_eid))
     except:
         import traceback
-        print 80*'#'
-        print '\tVRAK Cook Error:'
+        print(80*'#')
+        print('\tVRAK Cook Error:')
         traceback.print_exc()
-        print 80*'#'
+        print(80*'#')
         raise
     
 def XX_postTranslatePython(render_eid=None):
-    print 'VRAK Debug Render Starts'
+    print('VRAK Debug Render Starts')
     
     import vray #@UnresolvedImport from maya python
     import vray.utils #@UnresolvedImport from maya python
@@ -253,5 +253,5 @@ def XX_postTranslatePython(render_eid=None):
     from .vray_utils import print_scene
     #print_scene(vray, settings=True)#, name_filters=['light'])
 
-    print 'VRAK Debug Render Done'
+    print('VRAK Debug Render Done')
     

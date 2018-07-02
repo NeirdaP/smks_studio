@@ -15,7 +15,7 @@ class XX_Execute(_base.VrakCmd):
     def run(self, eid):
         entity = self.scene().get_entity(eid)
 
-        print 'Executing VRAK Entity', eid
+        print('Executing VRAK Entity', eid)
         self.build_all_entities()
         entity.execute(self.app)
 
@@ -25,9 +25,9 @@ class XX_GetExecutableIds(_base.VrakCmd):
         import time
         start_t = time.time()
 
-        print 'Building All SLOP Entities'
+        print('Building All SLOP Entities')
         self.app.session().stage().scene().build_all_entities()
-        print 'SLOP Entities built in %s seconds'%(time.time()-start_t,)
+        print('SLOP Entities built in %s seconds'%(time.time()-start_t,))
 
         self._result = (
             sorted(self.scene()._entities[_base_entities.Executable].keys())

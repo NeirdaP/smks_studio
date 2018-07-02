@@ -2,6 +2,7 @@
 
 import os
 import sys
+import logging
 
 import kabaret.flow2 as flow
 
@@ -18,15 +19,15 @@ class MayaEnv2015(object):
 
     @classmethod
     def find_install_path(cls):
-        print('Looking for Maya2015 Installation.')
+        logging.getLogger('kabaret.smks_studio.maya').debug('Looking for Maya2015 Installation.')
         install_path = None
         for path in cls._INSTALL_PATHS:
-            print('   ', path)
+            logging.getLogger('kabaret.smks_studio.maya').debug('   ' + path)
             if os.path.isdir(path):
-                print('    Found!')
+                logging.getLogger('kabaret.smks_studio.maya').debug('    Found!')
                 install_path = path
                 break
-            print('    Missing.')
+            logging.getLogger('kabaret.smks_studio.maya').debug('    Missing.')
         if install_path is None:
             raise Exception('Could not find Maya2015 Installation')
         return install_path
@@ -51,7 +52,7 @@ class MayaEnv2015(object):
     def install_path(self):
         if self._install_path is None:
             self._install_path = self.find_install_path()
-        return self._install_path
+        return self._install_path         
 
     def get_maya_exe(self):
         return os.path.join(self.install_path(), 'bin', 'maya.exe')
@@ -99,7 +100,7 @@ class MayaEnv2015(object):
         ) 
 
     def setup(self):
-        print('Setting Up %s Environment...' % (self.__class__.__name__))
+        logging.getLogger('kabaret.smks_studio.maya').info('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
         self.setup_context_oid()
@@ -112,7 +113,7 @@ class MayaEnv2015(object):
             # conflicts with maya's internal python (which is a
             # damn old version)
             python_dir = os.path.dirname(sys.executable)
-            print("  Removing System Python Path:", python_dir)
+            logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
             PYTHONPATH = PYTHONPATH.split(';')
             PYTHONPATH = [
                 path for path in PYTHONPATH
@@ -149,6 +150,9 @@ class MayaEnv2015(object):
         # --- BUILD THE PYTHON PATH ---
         PYTHONPATH = self._env.get('PYTHONPATH', '').split(';')
 
+        # TODO:
+        # print("WARNING: maya env work in progress")
+
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
         import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
         userSetup_path = os.path.dirname(maya_startup.__file__)
@@ -179,14 +183,13 @@ class MayaEnv2015(object):
         
         # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.script_root_path
-        
-        if 1:
-            print('---------- MAYA 2015 ENV')
-            for k, v in sorted(self._env.items()):
-                print('%30s %r' % (k, v))
-            print('---------- MAYA 2015 PYTHONPATH')
-            for p in self._env['PYTHONPATH'].split(';'):
-                print('\t', p)
+
+        logging.getLogger('kabaret.smks_studio.maya').debug('---------- MAYA 2015 ENV')
+        for k, v in sorted(self._env.items()):
+            logging.getLogger('kabaret.smks_studio.maya').debug('%30s %r' % (k, v))
+        logging.getLogger('kabaret.smks_studio.maya').debug('---------- MAYA 2015 PYTHONPATH')
+        for p in self._env['PYTHONPATH'].split(';'):
+            logging.getLogger('kabaret.smks_studio.maya').debug('\t' + p)
 
 class MayaEdit(EditAction):
 
@@ -208,11 +211,14 @@ class MayaEdit(EditAction):
         try:
             context_node = scene_parent.get_maya_context()
         except:
-            print('---!--- WARNING: No _maya_context node found, using the scene parent...')
             import traceback
-            print('<<<<<-------')
-            traceback.print_exc()
-            print('>>>>>-------')
+
+            logging.getLogger('kabaret.smks_studio.maya').warning('No _maya_context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.maya').warning('\n'.join((
+                '<<<<<-------',
+                traceback.format_exc(),
+                '>>>>>-------'
+            )))
             context_node = scene_parent
         return context_node
     
@@ -268,10 +274,13 @@ class MayaEditor(AbstractEditor):
             context_node = parent.get_maya_context()
         except:
             import traceback
-            print('---!--- WARNING: Error getting maya context Object, using the scene parent...')
-            print('<<<<<-------')
-            traceback.print_exc()
-            print('>>>>>-------')
+
+            logging.getLogger('kabaret.smks_studio.maya').warning('No _maya_context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.maya').warning('\n'.join((
+                '<<<<<-------',
+                traceback.format_exc(),
+                '>>>>>-------'
+            )))
             context_node = parent
         return context_node
     

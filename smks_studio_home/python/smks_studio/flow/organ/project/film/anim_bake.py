@@ -157,7 +157,7 @@ class OnValidateArchiveParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    cook = flow.Param(True).editor('bool')
+    cook = flow.Param(True).ui(editor='bool')
 
 
 def cook_archive(worker, log_filename, maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene):
@@ -258,7 +258,7 @@ class OnValidateCookParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    ensure_lighting_exists = flow.Param(True).editor('bool')
+    ensure_lighting_exists = flow.Param(True).ui(editor='bool')
 
 class AnimBake(ShotTask):
 
@@ -275,14 +275,17 @@ class AnimBake(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.archive:
             if self.on_validate_archive_options.cook.get():
-                self.log.log('Validate Archive', 'Submitting Cook job.')
+                self.log.add_entry('Validate Archive', 'Submitting Cook job.')
                 self.update_scene.submit.submit_from_archive_validation()
             else:
-                self.log.log('Validate Archive', 'Configured to not initialize lighting...')
+                self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
         if rvs_file == self.scene:
             if self.on_validate_cook_options.ensure_lighting_exists.get():
-                self.log.log('Validate Archive', 'Ensuring Lighting scene exists.')
+                self.log.add_entry('Validate Archive', 'Ensuring Lighting scene exists.')
                 self.shot.lighting.initialize.submit.submit_from_bake_scene_validation()
             else:
-                self.log.log('Validate Archive', 'Configured to not initialize lighting...')
+                self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
+
+    def get_maya_context(self):
+        return self
         

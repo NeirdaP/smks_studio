@@ -14,22 +14,31 @@ from ...event_log import EventLog
 class InitializeModAction(flow.Action):
     
     SHOW_IN_PARENT_INLINE = False
+    CANCEL_BTN = 'Cancel'
 
     _mod = flow.Parent()
     _publish_message = flow.Param('Initialization.')
     
     def get_buttons(self):
         self.message.set('')
-        scene = self._mod.scene
-        if scene.exists.get():
+        if self._mod.scene.exists.get():
             self.message.set('Mod Scene exists! Reset?')
-            return ['Reset the Mod scene']
+            return ['Reset the Mod scene', InitializeModAction.CANCEL_BTN]
         else:
             return ['Create the Mod scene']
+
+    def needs_dialog(self):
+        if self._mod.scene.exists.get():
+            self.message.set('Mod Scene exists! Reset?')
+            return True
+        else:
+            return False
         
     def run(self, button):
-        self._mod.log.log('Initialize', 'Running Mod scene initialization.')
-        assets_module.init_maya_scene(self._mod.scene.filename.get(), button, self.message.set)
+        if button != InitializeModAction.CANCEL_BTN:
+            self._mod.log.log('Initialize', 'Running Mod scene initialization.')
+            assets_module.init_maya_scene(self._mod.scene.filename.get(), button, self.message.set)
+            self._mod.touch()
         
 #class UpdateSetupAction(flow.Action):
 #    
@@ -60,7 +69,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    initialize_missing_setup = flow.Param(True).editor('bool').ui(label='Init Setup if it does not exists')
+    initialize_missing_setup = flow.Param(True).ui(editor='bool').ui(label='Init Setup if it does not exists')
 
 class Mod(AssetTask):
 
@@ -82,12 +91,12 @@ class Mod(AssetTask):
         
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
         if not do_init_setup:
-            self.log.log('Validate', 'Configured to not init setup.')
+            self.log.add_entry('Validate', 'Configured to not init setup.')
             return 
         
         setup = self.asset.setup
         if setup.scene.exists.get():
-            self.log.log('Validate', 'Setup already exists, nothing to do.')
+            self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
-            self.log.log('Validate', 'Running Setup Initialization.')
+            self.log.add_entry('Validate', 'Running Setup Initialization.')
             setup.initialize.do_init_from_mod()

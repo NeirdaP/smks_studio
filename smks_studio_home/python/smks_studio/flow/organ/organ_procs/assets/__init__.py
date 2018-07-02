@@ -7,7 +7,7 @@ from .. import utils
 
 
 def print_message(text):
-    print __name__+': '+text
+    print(__name__+': '+text)
 
 def init_file(filename, publish_message, file_content=None, messager=None):
     messager = messager or print_message
@@ -67,7 +67,7 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     
     try:
         maya.assert_selection_set_exists('Setup:'+bksn_set_name, messager)
-    except Exception, error:
+    except Exception as error:
         messager('[WARNING] while checking bksn selection set: %s' % (error,))
         
     maya.save_scene(messager)
@@ -168,6 +168,7 @@ def update_for_anim(maya_settings, shad_anim_scene, bksn_set_name, for_anim_scen
     
     utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
 
+
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene, messager):
     messager = messager or print_message
     messager('Ensuring is casted: %r' % (asset_name,))
@@ -180,55 +181,59 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index, ref_namespace
         ref_namespace, for_anim_scene, messager
     )
 
+
+def get_namespace(casting_info):
+    # Last time I checked, layout_casting and each anim_casting where a list of:
+    # bank, asset_type, name, index, namespace, for_anim
+    # so:
+    return casting_info[4]
+
+
+def str_change_in_file(src_path, replace_map, dst_path):
+    '''
+    Reads src_path content, apply replace_map, save to dst_path
+    replace_map must be a 2D list of (regexp, new_value_with_capture_tokens)
+    '''
+
+    import re
+
+    with open(src_path, 'rb') as r:
+        content = r.read()
+
+    for (pattern, repl) in replace_map:
+        print('   replace:', pattern)
+        print('   by     :', repl)
+        print('')
+        content = re.sub(pattern, repl, content)
+    # time.sleep(0.5) # We has issue that come from the rvs file-system (But I think this is useless.)
+
+    dst_dir = os.path.dirname(dst_path)
+    if not os.path.exists(dst_dir):
+        os.makedirs(dst_dir)
+    with open(dst_path, 'wb') as w:
+        w.write(content)
+
+
 def split_layout(layout_scene, anim_scene, first, last, layout_casting, anim_casting, messager):
     
     messager = messager or print_message
     
     messager('Spliting %s for %r [%s->%s]' % (layout_scene, anim_scene, first, last))
 
-    def get_namespace(casting_info):
-        # Last time I checked, layout_casting and each anim_casting where a list of:
-        # bank, asset_type, name, index, namespace, for_anim
-        # so:
-        return casting_info[4]
-    
     layout_namespaces = set()
     for casting_info in layout_casting:
         layout_namespaces.add(get_namespace(casting_info))
-    messager(' namespaces in layout: %r' % (layout_namespaces))
+    messager(' namespaces in layout: %r' % layout_namespaces)
         
     anim_namespaces = set()
     for casting_info in anim_casting:
         anim_namespaces.add(get_namespace(casting_info))
-    messager(' namespaces in anim: %r' % (anim_namespaces))
+    messager(' namespaces in anim: %r' % anim_namespaces)
     
     namespaces_to_uncheck = layout_namespaces - anim_namespaces
-    messager(' namespaces to unload: %r' % (namespaces_to_uncheck))
-        
-    import re
-    def str_change_in_file(src_path, replace_map, dst_path):
-        '''
-        Reads src_path content, apply replace_map, save to dst_path
-        replace_map must be a 2D list of (regexp, new_value_with_capture_tokens)
-        '''
-        with open(src_path, 'rb') as r:
-            content = r.read()
-    
-        for (pattern, repl) in replace_map:
-            print '   replace:', pattern
-            print '   by     :', repl
-            print ''
-            content = re.sub(pattern, repl, content)
-        #time.sleep(0.5) # We has issue that come from the rvs file-system (But I think this is useless.)
+    messager(' namespaces to unload: %r' % namespaces_to_uncheck)
 
-        dst_dir = os.path.dirname(dst_path)
-        if not os.path.exists(dst_dir):
-            os.makedirs(dst_dir)
-        with open(dst_path, 'wb') as w:
-            w.write(content)
-
-    #---- Create Map
-    #- playback option:
+    # ---- Create Map
     replace_map = [
         (
             r'playbackOptions -min \d+ -max \d+ -ast \d+ -aet \d+', 
@@ -236,41 +241,37 @@ def split_layout(layout_scene, anim_scene, first, last, layout_casting, anim_cas
         ),
     ]
     
-    #- Unload refs
+    # - Unload refs
     for namespace in namespaces_to_uncheck:
         replace_map += [
             (
-                r'file -rdi 1 -ns "%s" -rfn ' % (namespace),
-                r'file -rdi 1 -ns "%s" -deferReference 1 -rfn ' % (namespace),
+                r'file -rdi 1 -ns "%s" -rfn ' % namespace,
+                r'file -rdi 1 -ns "%s" -deferReference 1 -rfn ' % namespace,
             ),
         ]
         
     str_change_in_file(layout_scene, replace_map, anim_scene)
     utils.publish_file(anim_scene, 'Initialized by Layout split', True, messager)
 
-def bake_anim(
-        maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns, 
-        attr_sets_to_bake, attr_values_to_store, attr_bake_name,
-        messager):
+
+def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
+              attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager):
+
     messager = messager or print_message
     
     from . import maya
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.bake_anim()' % (__name__,))
 
-    if 0:
-        # we can't do that, the path is a repor-direct-write-access path...
-        utils.ensure_file_exists(alembic_write_path, add_to_reversion=False, messager=messager)
-    else:
-        if not os.path.isdir(os.path.dirname(alembic_write_path)):
-            raise ValueError('The folder for alembic archive does not exists: %r' % (alembic_path,))
+    if not os.path.isdir(os.path.dirname(alembic_write_path)):
+        raise ValueError('The folder for alembic archive does not exists: %r' % (alembic_path,))
 
-            
     maya.open_scene(anim_scene, maya_settings, messager)
     maya.bake_sets_to_shape_transforms(attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager)
     maya.bake(alembic_write_path, bksn_set_patterns, with_cams=True, messager=messager)
     
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
+
 
 def cook_archive(maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene, messager):
     messager = messager or print_message
@@ -289,6 +290,7 @@ def cook_archive(maya_settings, alembic_read_path, namespace_to_alembic_override
         maya.replace_shapes_with_override_cache(alembic_override_cache, namespace, hide_only=True, messager=messager)
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
+
 
 def cook_hair_scene(maya_settings, hair_scene, anim_scene, asset_hair_scene, scalp_set_name, asset_name, asset_id, playback_range, messager):
     messager = messager or print_message
@@ -312,7 +314,8 @@ def cook_hair_scene(maya_settings, hair_scene, anim_scene, asset_hair_scene, sca
     
     maya.save_scene(messager)
     utils.publish_file(hair_scene, message='Initialized.', also_validate=True, messager=messager)
-    
+
+
 def bake_hair(asset_type, asset_name, asset_namespace, maya_settings, hair_scene, export_path, vrak_basename, messager):
     messager = messager or print_message
 
@@ -339,17 +342,7 @@ def bake_hair(asset_type, asset_name, asset_namespace, maya_settings, hair_scene
     
     utils.publish_file(export_path, '(Re)Bake Hair', True, messager)
     
-#def cook_hair_caches(maya_settings, hair_cache_infos, cook_scene, messager):
-#    messager = messager or print_message
-#
-#    from . import maya
-#    if not maya.is_mayapy(messager):
-#        raise Exception('You must be in maya to execute %s.cook_hair_caches()' % (__name__,))
-#    
-#    messager('====> cook_hair'+repr((hair_cache_infos, cook_scene)))
-#    messager('NOT YET IMPLEMENTED')
-#    raise NotImplementedError('NOT YET IMPLEMENTED')
-    
+
 def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_namespace, first, last, messager):
     messager = messager or print_message
     
@@ -364,6 +357,7 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     maya.apply_maya_settings(maya_settings, messager)
     maya.set_range(first, last, messager)
     maya.save_scene(messager)
+
 
 def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
     messager = messager or print_message
@@ -395,6 +389,7 @@ def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
     utils.save_to_file(vrak_stage, stage_script, messager)
     utils.publish_file(vrak_stage, message='Initialized.', also_validate=True, messager=messager)
 
+
 def init_for_cfx_scene(maya_settings, for_cfx_scene, anim_archive_read_path, filter_attr_name, filter_attr_values, messager):
     messager = messager or print_message
     
@@ -413,6 +408,7 @@ def init_for_cfx_scene(maya_settings, for_cfx_scene, anim_archive_read_path, fil
     maya.filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others=True, messager=messager)
     maya.save_scene(messager)
     utils.publish_file(for_cfx_scene, '(Re)Init from Anim Archive', True, messager)
+
 
 def init_cfx_scene(maya_settings, for_cfx_scene, cfx_scene, first, last, messager):
     messager = messager or print_message
@@ -433,8 +429,9 @@ def init_cfx_scene(maya_settings, for_cfx_scene, cfx_scene, first, last, message
     maya.add_reference(for_cfx_scene, 'For_Cfx', messager)
     maya.set_range(first, last, messager)
     maya.save_scene(messager)
-    also_validate = False # WE DONT VALIDATE, THIS SCENE NEEDS TO BE WORKED !
+    also_validate = False  # WE DONT VALIDATE, THIS SCENE NEEDS TO BE WORKED !
     utils.publish_file(cfx_scene, '(Re)Init', also_validate, messager)
+
 
 def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns, messager):
 

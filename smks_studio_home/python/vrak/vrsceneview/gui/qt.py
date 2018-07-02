@@ -4,4 +4,4 @@
 '''
 
 
-from PySide import QtGui, QtCore
+from qtpy import QtGui, QtCore

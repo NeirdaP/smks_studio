@@ -16,7 +16,7 @@ import os, sys
 #
 try:
 
-    print 'Initializing smks_studio Maya Organ Pipe'
+    print('Initializing smks_studio Maya Organ Pipe')
 
     try:
         smks_studio_home = os.environ['SMKS_STUDIO_HOME']
@@ -29,17 +29,17 @@ try:
                 ' path %r does not exists.' % (smks_studio_home,)
             )
         if smks_studio_home not in sys.path:
-            print 'Using SMKS_STUDIO_HOME:', smks_studio_home
+            print('Using SMKS_STUDIO_HOME:', smks_studio_home)
             sys.path.append(smks_studio_home)
             import smks_studio
             
     import smks_studio.flow.organ.organ_procs.maya.startup
     smks_studio.flow.organ.organ_procs.maya.startup.generic_init()
 
-except Exception, err:
-    print 'Error execution smks_studio.flow.organ.organ_procs.maya.userSetup file'
-    print '----------------------------'
+except Exception as err:
+    print('Error execution smks_studio.flow.organ.organ_procs.maya.userSetup file')
+    print('----------------------------')
     import traceback
     traceback.print_exc()
-    print '----------------------------'
-    print 'Organ Pipe not installed correctly!'
+    print('----------------------------')
+    print('Organ Pipe not installed correctly!')

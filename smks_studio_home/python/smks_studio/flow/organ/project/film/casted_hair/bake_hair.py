@@ -55,7 +55,7 @@ class BakeHairJob(MayaLocalJob):
         return log_path
 
     def _prepare_versions_stuff(self):
-        import smks_studio.organ.utils # O.o ?!?
+        from smks_studio.flow.organ.organ_procs import utils
         import sys
         messager = lambda *x: sys.stderr.write('%s\n' % (' '.join([ str(i) for i in x ]),))
 
@@ -64,11 +64,11 @@ class BakeHairJob(MayaLocalJob):
         # set the requested version on the scene VALID
         scene = self._jobs.hair_task.scene
         scene_path = scene.filename.get()
-        smks_studio.organ.utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
+        utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
 
         # create a new empty folder and set the requested version on it:
         hair_cache = self._jobs.hair_task.hair_cache
-        smks_studio.organ.utils.ensure_folder_version_exists(hair_cache.dirname.get(), version, messager)
+        utils.ensure_folder_version_exists(hair_cache.dirname.get(), version, messager)
 
     def _build_script(self):
         casting_item = self._jobs.hair_task._casting_item
@@ -197,9 +197,11 @@ class HairCacheFolder(CastedTaskFolder):
     
     hair_task = flow.Parent()
 
+    def _get_path_folder_object(self):
+        return self.hair_task
+
     def get_vrak_basename(self):
         return self.path_basename().rsplit('.', 1)[0]+'.vrak'
     
     def get_VALID_vrak_filename(self):
         return self.get_version_folder(version='VALID', in_repo=False)+'/'+self.get_vrak_basename()
-    

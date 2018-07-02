@@ -18,7 +18,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    create_new_render_version = flow.Param(True).editor('bool')
+    create_new_render_version = flow.Param(True).ui(editor='bool')
 
 class PolishRenderedSequences(Browser):
     
@@ -123,7 +123,7 @@ class CreateNewRenderVersionAction(flow.Action):
         )
             
     def run(self, button):
-        import smks_studio.organ.utils
+        import smks_studio.flow.organ.organ_procs.utils as utils
         
         import sys
         messager = lambda *x: sys.stderr.write('%s\n' % (' '.join([ str(i) for i in x ]),))
@@ -134,7 +134,7 @@ class CreateNewRenderVersionAction(flow.Action):
         version = self.version_to_create.resolve_version()
         
         script_path = self.get_script_path_no_version()
-        smks_studio.organ.utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
+        utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
 
         output_sequence = self.get_output_sequence()
         print(output_sequence)
@@ -146,7 +146,7 @@ class CreateNewRenderVersionAction(flow.Action):
             base = base
         rvs_output = os.path.join(dir, base)
         print('----PREPARING RENDER FOLDER--->', version)
-        path = smks_studio.organ.utils.ensure_folder_version_exists(rvs_output, version, messager)
+        path = utils.ensure_folder_version_exists(rvs_output, version, messager)
         first_frame = os.path.join(path, os.path.basename(output_sequence))
         with open(first_frame, 'w') as fh:
             fh.write('#\n# Template file name done by Kabaret\n#\n\n')
@@ -160,10 +160,12 @@ class PolishTaskScript(ReversionFile):
 
     polish = flow.Parent()
     edit = flow.Child(AfterFXEdit)
+
+    def path_extension(self):
+        return '.aep'
     
     def path_basename(self):
         ext = self.path_extension()
-        ext = '.aep'
         
         shot = self.polish.shot
         seq = shot.sequence
@@ -189,9 +191,9 @@ class Polish(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.script:
             if self.on_validate_options.create_new_render_version.get():
-                self.log.log('Validate Polish Script', 'Creating New Render Version')
+                self.log.add_entry('Validate Polish Script', 'Creating New Render Version')
             else:
-                self.log.log('Validate Polish Script', 'New Render Version not requested in on_validate_options, nothing to do...')
+                self.log.add_entry('Validate Polish Script', 'New Render Version not requested in on_validate_options, nothing to do...')
                 return
             self.create_new_render_version.run_after_script_validation()
         

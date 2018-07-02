@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import logging
 import subprocess
 
 import kabaret.flow2 as flow
@@ -68,13 +69,11 @@ class EditAction(flow.Action):
             return
         env = self._get_child_env(button)
 
-        print('-------------------')
-        print('-------------------')
-        print('-------------------')
-        print(command_args)
-        print('-------------------')
-        print('-------------------')
-        print('-------------------')
+        logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
+            '-------------------',
+            str(command_args),
+            '-------------------'
+        )))
         popen = subprocess.Popen(command_args, env=env)
         if self.TRACK_PROCESS:
             self.popen = popen
@@ -110,6 +109,7 @@ class DefaultEditor(AbstractEditor):
 
 
 class ExtensionBasedEditAction(EditAction):
+
     _DEFAULT_EDITORS = [DefaultEditor]
     _EDITORS = []
 
@@ -170,6 +170,9 @@ class ExtensionBasedEditAction(EditAction):
             self.message.set('Choose an editor for %s' % (os.path.basename(path),))
             return [editor.LABEL for editor in self._get_editor_types(path)]
 
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button in self._cancel_buttons:
             return
@@ -202,7 +205,7 @@ class TextEditorsAction(ExtensionBasedEditAction):
 
     reset_default_editor = flow.Child(ResetDefaultTextEditorAction)
 
-    set_default = flow.Param().editor('bool')
+    set_default = flow.Param().ui(editor='bool')
 
     @classmethod
     def _create_value_store(cls, parent, name):
@@ -214,7 +217,7 @@ class TextEditorsAction(ExtensionBasedEditAction):
     def get_buttons(self):
         if self._PREFERENCE_DEFAULT is not None:
             return []
-        return super(TextEditorsAction, self).prepare()
+        return super(TextEditorsAction, self).get_buttons()
 
     def run(self, button):
         if self.set_default.get():

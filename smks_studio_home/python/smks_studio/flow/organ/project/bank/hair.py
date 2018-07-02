@@ -73,7 +73,10 @@ class InitializeHairAction(flow.Action):
         elif exists == (False, True):
             self.message.set('Scene is missing?')
             return ['Create Scene', 'Reset Stage', 'Create Scene and Reset Stage']
-                
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button == 'Goto Asset Config':
             return self.get_result(goto=self._hair.asset.asset_config.oid())
@@ -117,7 +120,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    do_nothing = flow.Param(True).editor('bool')
+    do_nothing = flow.Param(True).ui(editor='bool')
 
 class Hair(AssetTask):
 
@@ -143,5 +146,5 @@ class Hair(AssetTask):
         
         do_nothing = self.on_validate_options.do_nothing.get()
         if not do_nothing:
-            self.log.log('Validate', 'Nothing to do. Nothing Done.')
+            self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
             return

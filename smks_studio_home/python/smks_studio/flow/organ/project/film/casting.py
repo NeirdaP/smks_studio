@@ -35,6 +35,7 @@ class AddAssetToCasting(flow.ConnectAction):
                     asset = o
                 if asset:
                     self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
 
 
 class RemoveAssetFromCasting(flow.ConnectAction):
@@ -52,6 +53,7 @@ class RemoveAssetFromCasting(flow.ConnectAction):
         for o in objects:
             if isinstance(o, Asset) and self._casting.has_asset(o):
                 self._casting.remove_asset(o)
+        self._casting.touch()
 
 
 class AddCastingToCasting(flow.ConnectAction):
@@ -69,6 +71,7 @@ class AddCastingToCasting(flow.ConnectAction):
         for o in objects:
             if isinstance(object, Casting):
                 self._casting.add_casting(o)
+        self._casting.touch()
         
 class DuplicateCastingItemAction(flow.Action):
 
@@ -306,6 +309,7 @@ class ToggleMoreInfosAction(flow.Action):
     
     def run(self, button):
         self._casting.do_toggle_more_infos()
+        self._casting.touch()
 
 class InitializeAllHairAction(flow.Action):
 
@@ -321,7 +325,8 @@ class InitializeAllHairAction(flow.Action):
         if button != 'Confirm':
             return
 
-        for name, casted_item in self._casting.iteritems():
+        for name in self._casting.mapped_names():
+            casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
                 print('Problem with asset')
@@ -343,7 +348,8 @@ class BakeAllHairAction(flow.Action):
         if button != 'Confirm':
             return
 
-        for name, casted_item in self._casting.iteritems():
+        for name in self._casting.mapped_names():
+            casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
                 print('Problem with asset')
@@ -368,7 +374,8 @@ class InitializeAllForCFXAction(flow.Action):
             return
         
         err_msgs = []
-        for name, casted_item in self._casting.iteritems():
+        for name in self._casting.mapped_names():
+            casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
                 err_msgs.append('Problem with asset in %r' % (name,))
@@ -400,7 +407,7 @@ class Casting(flow.Map):
     initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
     
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
-    force_usable = flow.Param(False).editor('bool')
+    force_usable = flow.Param(False).ui(editor='bool')
 
     @classmethod
     def mapped_type(cls):
@@ -418,7 +425,7 @@ class Casting(flow.Map):
 
     def _fill_row_cells(self, row, item):
         extended_infos = self._extended_infos
-        force_usable = self.force_usable.get()
+        # force_usable = self.force_usable.get()
         asset = item.asset.get()
 
         if asset is not None:
@@ -522,7 +529,7 @@ class Casting(flow.Map):
         force_usable = self.force_usable.get()
         ret = [ 
             casting_item.get_anim_casting_infos() 
-            for _name, casting_item in self.iteritems() 
+            for casting_item in self.mapped_items()
             if force_usable or (not usable_only or casting_item.get_usable()) 
         ]
         return ret
@@ -533,7 +540,7 @@ class Casting(flow.Map):
         '''
         force_usable = self.force_usable.get()
         ret = []
-        for _name, casting_item in self.iteritems():
+        for casting_item in self.mapped_items():
             if force_usable or (not usable_only or casting_item.get_usable()):
                 stage = casting_item.get_shad_render_stage()
                 if stage not in ret:
@@ -548,14 +555,14 @@ class Casting(flow.Map):
         '''
         Returns a list of (namespaced) camera names usable for render.
         '''
-        ret = [ casting_item.get_render_cam_name() for _name, casting_item in self.iteritems() ]
+        ret = [casting_item.get_render_cam_name() for casting_item in self.mapped_items()]
         return [ i for i in ret if i is not None ]
     
     def get_cfx_asset_namespaces(self):
         '''
         Returns a list of namespace (asset_idX) that requires a CFX scene.
         '''
-        ret = [ casting_item.namespace.get() for _name, casting_item in self.iteritems() if casting_item.get_needs_cfx() ]
+        ret = [casting_item.namespace.get() for casting_item in self.mapped_items() if casting_item.get_needs_cfx()]
         return ret
     
     def get_namespaced_anim_override_caches(self):
@@ -564,5 +571,5 @@ class Casting(flow.Map):
         (Path is VALID and in the repo)
         '''
         ret = {}
-        [ ret.update(casting_item.get_namespaced_anim_override_caches()) for _name, casting_item in self.iteritems() ]
+        [ret.update(casting_item.get_namespaced_anim_override_caches()) for casting_item in self.mapped_items()]
         return ret

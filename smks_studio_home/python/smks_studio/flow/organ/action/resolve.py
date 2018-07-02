@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import logging
 
 # smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
@@ -21,12 +22,11 @@ class ResolveEnv(object):
         return self._env
     
     def setup(self):
-        print('Setting Up %s Environment...' % (self.__class__.__name__))
-        
-        if 0:
-            print('---------- Resolve ENV')
-            for k, v in sorted(self._env.items()):
-                print('%30s %r' % (k, v))
+        logging.getLogger('kabaret.smks_studio.resolve').info('Setting Up %s Environment...' % self.__class__.__name__)
+
+        logging.getLogger('kabaret.smks_studio.resolve').debug('---------- Resolve ENV')
+        for k, v in sorted(self._env.items()):
+            logging.getLogger('kabaret.smks_studio.resolve').debug('%30s %r' % (k, v))
 
 class ResolveEdit(EditAction):
 

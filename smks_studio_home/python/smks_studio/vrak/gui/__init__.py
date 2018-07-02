@@ -12,10 +12,10 @@ class SmksVrakGuiPlugin(GuiPlugin):
         super(SmksVrakGuiPlugin, self).__init__()
         self._main_window = None
         self._slop = None
-        print '~~~~~~~~~~~~~~SmksVrakGuiPlugin INIT' 
+        print('~~~~~~~~~~~~~~SmksVrakGuiPlugin INIT' )
         
     def install(self, slop, main_window):
-        print '~~~~~~~~~~~~~~SmksVrakGuiPlugin' 
+        print('~~~~~~~~~~~~~~SmksVrakGuiPlugin' )
 
 # this is not needed: (use self.app and self.main_window
 #        self._main_window = main_window

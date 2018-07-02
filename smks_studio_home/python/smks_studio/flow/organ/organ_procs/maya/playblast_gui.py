@@ -12,8 +12,8 @@ reload(smks_studio.flow.organ.organ_procs.maya.playblast_gui)
 import time
 import traceback
 
-from PySide import QtCore
-from PySide import QtGui
+from qtpy import QtCore
+from qtpy import QtGui, QtWidgets
 
 # from . import cmds
 from ..assets.maya import playblast_manager
@@ -60,7 +60,7 @@ from ..assets.maya import playblast_manager
 
 
 
-class CtrlWidget(QtGui.QWidget):
+class CtrlWidget(QtWidgets.QWidget):
     '''
     This widget can create a variety of control
     widget on itself (or, sometimes another widget).
@@ -460,17 +460,17 @@ class PlayBlastParams(CtrlWidget):
         return True
     
     def on_set_size_from_montage_range(self):
-        print 'on_set_size_from_montage_range'
+        print('on_set_size_from_montage_range')
         try:
             first, last = self.playblast_panel.manager.get_montage_range()
-        except Exception, err:
-            print 'Error getting range from Montage:\n'+str(err)
+        except Exception as err:
+            print('Error getting range from Montage:\n'+str(err))
             return False
         self.set_range(first, last)
         return True
     
     def on_set_size_from_render_setting(self):
-        print 'on_set_size_from_render_setting'
+        print('on_set_size_from_render_setting')
         try:
             import maya.cmds
         except ImportError:
@@ -566,7 +566,6 @@ class PlayBlastHistory(QtGui.QListWidget):
 
         self.setSelectionMode(QtGui.QAbstractItemView.ExtendedSelection)
 
-        layout = QtGui.QHBoxLayout()
         self.setFont(QtGui.QFont('Courier', 9))
         
         self.setContextMenuPolicy( QtCore.Qt.CustomContextMenu)
@@ -590,39 +589,39 @@ class PlayBlastHistory(QtGui.QListWidget):
             if blast.has_mov:
                 menu.addAction(
                     'Play Movie',
-                    lambda blast=blast: self.on_play_movie(blast)
+                    lambda _blast=blast: self.on_play_movie(_blast)
                 )
             if blast.has_seq:
                 menu.addAction(
                     'View Sequence',
-                    lambda blast=blast: self.on_view_sequence(blast)
+                    lambda _blast=blast: self.on_view_sequence(_blast)
                 )
             menu.addAction(
                 'BAB',
-                lambda blast=blast: self.on_view_bab(blast)
+                lambda _blast=blast: self.on_view_bab(_blast)
             )
             menu.addSeparator()
             
             menu.addAction(
                 'Explore',
-                lambda path=blast: self.on_explore(blast)
+                lambda _blast=blast: self.on_explore(_blast)
             )
             menu.addSeparator()
             
-            range = (blast.start, blast.end)
+            blast_range = (blast.start, blast.end)
             menu.addAction(
-                'Use Range %s->%s'%range,
-                lambda range=range: self.playblast_panel.param_panel.set_range(*range)
+                'Use Range %s->%s' % blast_range,
+                lambda _range=blast_range: self.playblast_panel.param_panel.set_range(*_range)
             )
 
             size = (blast.width, blast.height)
             menu.addAction(
-                'Use Size %sx%s'%size,
-                lambda size=size: self.playblast_panel.param_panel.set_size(*size)
+                'Use Size %sx%s' % size,
+                lambda _size=size: self.playblast_panel.param_panel.set_size(*_size)
             )
             
             menu.addAction(
-                'Use Scale %.2f'%blast.scale,
+                'Use Scale %.2f' % blast.scale,
                 lambda scale=blast.scale: self.playblast_panel.param_panel.set_scale(scale)
             )
 
@@ -630,17 +629,17 @@ class PlayBlastHistory(QtGui.QListWidget):
             more_menu = QtGui.QMenu('Actions', menu)
             action = more_menu.addAction(
                 'Extract images', 
-                lambda blast=blast: self.on_extract_blast_images(blast)
+                lambda _blast=blast: self.on_extract_blast_images(_blast)
             )
             action.setEnabled(blast.has_mov)
             action = more_menu.addAction(
                 'Blast missing range', 
-                lambda blast=blast: self.on_blast_missing_range(blast)
+                lambda _blast=blast: self.on_blast_missing_range(_blast)
             )
             action.setEnabled(blast.can_publish)
             action = more_menu.addAction(
                 'Make movie', 
-                lambda blast=blast: self.on_make_blast_movie(blast)
+                lambda _blast=blast: self.on_make_blast_movie(_blast)
             )
             action.setEnabled(blast.has_seq)
             menu.addMenu(more_menu)
@@ -650,13 +649,13 @@ class PlayBlastHistory(QtGui.QListWidget):
             menu.addSeparator()
             
             if blast.can_publish:
-                action = menu.addAction(
+                menu.addAction(
                     'Publish (This will publish the scene too)',
-                    lambda blast=blast: self.on_publish(blast)
+                    lambda _blast=blast: self.on_publish(_blast)
                 )
             elif blast.published_version:
                 action = menu.addAction(
-                    'Cannot Publish (Already published in %s)'%blast.published_version,
+                    'Cannot Publish (Already published in %s)' % blast.published_version,
                 )
                 action.setEnabled(False)
             elif not blast.has_seq:
@@ -668,12 +667,11 @@ class PlayBlastHistory(QtGui.QListWidget):
             
         menu.addAction('Refresh', self.on_refresh)
         
-        globalPos = self.mapToGlobal(pos)
-        menu.exec_(globalPos)
+        global_pos = self.mapToGlobal(pos)
+        menu.exec_(global_pos)
 
     def on_load_selected_range(self):
-        item = self.currentItem()
-        infos = self._infos_from_item(item)
+        self._infos_from_item(self.currentItem())
     
     def on_delete_selected(self):
         for item in self.selectedItems():
@@ -687,16 +685,16 @@ class PlayBlastHistory(QtGui.QListWidget):
         return item._blast
     
     def add_entry(self, blast):
-        type = '['
-        type +=  blast.has_mov and playblast_manager.MOV or '   '
-        type += '|'
-        type +=  blast.has_seq and playblast_manager.SEQ or '   '
-        type += ']: '
+        blast_type = '['
+        blast_type += blast.has_mov and playblast_manager.MOV or '   '
+        blast_type += '|'
+        blast_type += blast.has_seq and playblast_manager.SEQ or '   '
+        blast_type += ']:'
         display = '%s by %s %4s->%-4s (%sx%s)*%.2f on %s' % (
-            type, blast.user,
+            blast_type, blast.user,
             blast.start, blast.end,
             blast.width, blast.height, blast.scale,
-            time.ctime(blast.timestamp).rsplit(' ',1)[0],
+            time.ctime(blast.timestamp).rsplit(' ', 1)[0],
         )
         if blast.published_version:
             display += ' (=> %s)'%blast.published_version
@@ -711,35 +709,36 @@ class PlayBlastHistory(QtGui.QListWidget):
             QtGui.QMessageBox.critical(
                 self, 'Supa Blast Error', str(err)
             )
+            return
         
         self.clear()
         for blast in history:
             self.add_entry(blast)
     
     def on_play_movie(self, blast):
-#        context = PathActionContext(blast.movie_path().path)
-#        try:
-#            self.media_player_action(context)
-#        except Exception, err:
-#            raise Exception('Could not launch MediaPlayerClassic to read blast movie :/ (%s)', err)
+        # context = PathActionContext(blast.movie_path().path)
+        # try:
+        #    self.media_player_action(context)
+        # except Exception as err:
+        #    raise Exception('Could not launch MediaPlayerClassic to read blast movie :/ (%s)', err)
         self.playblast_panel.manager.view_blast_movie(blast)
             
     def on_view_sequence(self, blast):
-#        context = PathActionContext(
-#            '%s/%s' % (
-#                blast.seq_path().path, 
-#                blast.seq_pattern().replace('*', str(blast.start).zfill(4))
-#                )
-#            )
-#        self.pd_player_action(context)
+        # context = PathActionContext(
+        #    '%s/%s' % (
+        #        blast.seq_path().path,
+        #        blast.seq_pattern().replace('*', str(blast.start).zfill(4))
+        #        )
+        #    )
+        # self.pd_player_action(context)
         self.playblast_panel.manager.view_blast_seq(blast)
 
     def on_view_bab(self, blast):
         self.playblast_panel.manager.view_bab(blast)
         
     def on_explore(self, blast):
-#        context = PathActionContext(path)
-#        self.explore_action(context)
+        # context = PathActionContext(path)
+        # self.explore_action(context)
         self.playblast_panel.manager.explore_blast(blast)
     
     def on_extract_blast_images(self, blast):
@@ -804,7 +803,7 @@ class PlayBlastHistory(QtGui.QListWidget):
         self.on_refresh()
 
 
-class PlayBlastPanel(QtGui.QWidget):
+class PlayBlastPanel(QtWidgets.QWidget):
 
     def __init__(self, parent, montage_range_value,
                  play_seq_action, play_movie_action, play_bab_action,
@@ -852,7 +851,7 @@ class PlayBlastPanel(QtGui.QWidget):
                 self, 'Supa Blast Error', str(err)
             )
             raise
-        except Exception, err:
+        except Exception as err:
             QtGui.QMessageBox.critical(
                 self, 'Error???', str(err)
             )
@@ -862,7 +861,7 @@ class PlayBlastPanel(QtGui.QWidget):
     def on_blast_mov(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.MOV
-        print 'Supa Blast Movie:', params
+        print('Supa Blast Movie:', params)
         blast = self.manager.blast(**params)
         self.history_panel.on_refresh()
         self.history_panel.on_play_movie(blast)
@@ -871,7 +870,7 @@ class PlayBlastPanel(QtGui.QWidget):
     def on_blast_seq(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.SEQ
-        print 'Supa Blast Sequence:', params
+        print('Supa Blast Sequence:', params)
         blast = self.manager.blast(**params)
         self.history_panel.on_refresh()
         self.history_panel.on_view_sequence(blast)

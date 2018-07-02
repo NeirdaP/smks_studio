@@ -23,7 +23,10 @@ class CreateMountScriptAction(flow.Action):
         else:
             self.message.set('This will create the mount script.')
         return ['Ok']
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button != 'Ok':
             self.message.set('Unknow button %r'%(button,))
@@ -53,9 +56,9 @@ class ReversionAdmin(flow.Object):
     work_path = flow.Computed()
     work_exists = flow.Computed()
     is_up = flow.Computed()
-    no_threads = flow.Param(False).editor('bool')
+    no_threads = flow.Param(False).ui(editor='bool')
     
-    mount_command = flow.Computed().editor('textarea', wrap=False)
+    mount_command = flow.Computed().ui(editor='textarea', wrap=False)
     create_mount_script = flow.Child(CreateMountScriptAction)
     
     def child_value_changed(self, child_value):
@@ -168,10 +171,13 @@ class CreateFoldersAction(flow.Action):
             self.message.set('Everything Already Exists.')
             _buttons = [self._CANCEL]
         else:
-            self.message.set('Select the folders to create, or click %r'%(self._CREATE_ALL))
+            self.message.set('Select the folders to create, or click %r'% self._CREATE_ALL)
             _buttons.append(self._CREATE_ALL)
         return _buttons
-    
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button == self._CANCEL:
             return
@@ -192,10 +198,13 @@ class ReloadOrganAction(flow.Action):
     
     def get_buttons(self):
         return ['Confirm']
+
+    def needs_dialog(self):
+        return True
     
     def run(self, button):
         import sys
-        import smks_studio.organ
+        import smks_studio.flow.organ
         module_name = smks_studio.flow.organ.__name__
         unloaded = []
         for k in sorted(sys.modules.keys()):
@@ -204,14 +213,14 @@ class ReloadOrganAction(flow.Action):
                 continue
             n = m.__name__
             if n.startswith(module_name):
-                print 'Unloading Module', n
+                print('Unloading Module', n)
                 unloaded.append(n)
                 del sys.modules[k]
             else:
                 pass
         
         for name in unloaded:
-            print 'Loading', name
+            print('Loading', name)
             __import__(name)
 
 
@@ -235,10 +244,10 @@ class ProjectMonkeyPatch(File):
     def apply(self):
         script_filename = self.filename.get()
         if not os.path.isfile(script_filename):
-            print '### Monkey Patch does not exists:', script_filename
+            print('### Monkey Patch does not exists:', script_filename)
             return
         
-        print '### Monkey Patching project with', script_filename
+        print('### Monkey Patching project with', script_filename)
         namespace = dict(
             __file__=script_filename,
             project=self._admin.project
@@ -246,12 +255,12 @@ class ProjectMonkeyPatch(File):
         try:
             execfile(script_filename, namespace, namespace)
         except:
-            print '!!! Error applying Project Monkey Patch:'
+            print('!!! Error applying Project Monkey Patch:')
             import traceback
             traceback.print_exc()
-            print '!!! Project Monkey Patch Failed.'
+            print('!!! Project Monkey Patch Failed.')
         else:
-            print '>>> Project Monkey Patch Done.'
+            print('>>> Project Monkey Patch Done.')
             
         
 class Admin(flow.Object):

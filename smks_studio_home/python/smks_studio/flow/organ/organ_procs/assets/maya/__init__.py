@@ -30,12 +30,13 @@ FETCHED MAYA SETTINGS
 ---------------------
 ---------------------
     '''
-    print 'Organ Applying Maya Settings.'
+    print('Organ Applying Maya Settings.')
     import maya.cmds #@UnresolvedImport outside maya
 
     frame_rate = settings.get('frame_rate') or 25
-    print '   FrameRate: %r'%frame_rate
-    def set_frame_rate(frame_rate):
+    print('   FrameRate: %r' % frame_rate)
+
+    def set_frame_rate(rate):
         to_unit = {
             15:    'game',
             24:    'film',
@@ -45,45 +46,46 @@ FETCHED MAYA SETTINGS
             50:    'palf',
             60:    'ntscf',
         }
-        units = to_unit.get(frame_rate, '%sfps'%frame_rate)
+        units = to_unit.get(rate, '%sfps' % rate)
         maya.cmds.currentUnit(time=units)
         maya.cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
+
     set_frame_rate(frame_rate)
     
     w = settings.get('width', 10)
     h = settings.get('height', 10)
-    print '   Width: %r'%w
-    print '   Height: %r'%h
+    print('   Width: %r'%w)
+    print('   Height: %r'%h)
     if w != -1:
         maya.cmds.setAttr("defaultResolution.width", w)
     if h != -1:
         maya.cmds.setAttr("defaultResolution.height", h)
 
     padding = settings.get('padding', 4)
-    print '   Padding: %r'%padding
+    print('   Padding: %r'%padding)
     maya.cmds.setAttr("defaultRenderGlobals.extensionPadding", padding)
 
     calculated_dar = w/(h*1.0)
-    print '   DeviceAspectRatio (calculated): %r'%calculated_dar
+    print('   DeviceAspectRatio (calculated): %r'%calculated_dar)
     maya.cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar) 
 
     par = settings.get('pixel_aspect_ratio', 1.0)
-    print '   PixelAspectRatio: %r'%par
+    print('   PixelAspectRatio: %r'%par)
     maya.cmds.setAttr("defaultResolution.pixelAspect", par)
 
     proj_path = settings.get('maya_project_path')
     if proj_path is None:
-        print '   Warning: Maya Project Path not found in settings.'
+        print('   Warning: Maya Project Path not found in settings.')
     else:
-        print '   Maya Project Path:', proj_path
+        print('   Maya Project Path:', proj_path)
         utils.ensure_dir_exists(proj_path, add_to_reversion=False, messager=messager)
         maya.mel.eval('setProject("%s")'%proj_path)
     
     user_away_path = settings.get('user_away_path')
     if user_away_path is None:
-        print '   Warning: User Away Path not found in settings.'
+        print('   Warning: User Away Path not found in settings.')
     else:
-        print '   User Away Path:', user_away_path
+        print('   User Away Path:', user_away_path)
         utils.ensure_dir_exists(user_away_path, add_to_reversion=False, messager=messager)
             
 
@@ -183,11 +185,11 @@ def ensure_group_exists(group_path, messager):
             if not root.exists():
                 maya.cmds.group(name=root, world=True, empty=True)
             parent = root
+            path = parent
             for name in group[2:]:
                 path = parent | name
                 if not path.exists():
                     maya.cmds.group(name=path[-1], parent=parent, empty=True)
-                    
                 parent = path
             while path:
                 for attr in ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'):
@@ -369,7 +371,7 @@ def create_cfx_export_set(messager):
         assert_selection_set_exists(set_name, messager)
     except:
         messager('Creating set %r' % (set_name,))
-        set = maya.cmds.sets(name=set_name)    
+        maya.cmds.sets(name=set_name)
     else:
         messager('Set %r already exists...' % (set_name,))
     
@@ -394,7 +396,7 @@ def create_cfx_export_sets(cfx_asset_namespaces, messager):
             asset_name, index = namespace.rsplit('_', 1)
             messager('Creating set %r for %s %s' % (set_name, asset_name, index))
             maya.cmds.select("*|%s|%s"%(asset_name, index))
-            set = maya.cmds.sets(name=set_name)    
+            maya.cmds.sets(name=set_name)
         else:
             messager('Set %r already exists, skipping...' % (set_name,))
             
@@ -452,7 +454,7 @@ def get_bake_range(messager):
     return start, end, step, nb_frames
 
 def bake_progress(start_frame, current_frame, nb_frames):
-    print 'Bake progress: %.2f%%' % ( ((current_frame-start_frame)*100)/nb_frames*1.0, )
+    print('Bake progress: %.2f%%' % ( ((current_frame-start_frame)*100)/nb_frames*1.0, ))
 
 def _ensure_alembic_loaded(messager):
     messager('Ensuring Alembic plugins are loaded.')
@@ -523,11 +525,11 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
         maya.cmds.select(maya.cmds.ls(type='camera'), add=True)
     
     if 0:
-        print '---BAKING---'
-        print 'Selected:'
+        print('---BAKING---')
+        print('Selected:')
         for s in maya.cmds.ls(sl=True):
-            print '   ', s
-        print 'maya.cmds.AbcExport(jobArg=%r, file=%r)' % (' '.join(jobArgs), alembic_path)
+            print('   ', s)
+        print('maya.cmds.AbcExport(jobArg=%r, file=%r)' % (' '.join(jobArgs), alembic_path))
     maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
     
     messager('Bake done in %s' % (alembic_path,))
@@ -562,7 +564,7 @@ def import_alembic_cache(cache_path, cache_namespace, messager):
         root = cache_namespace+':_ASSETS_' # FIXME: this should be a parameter with default value
         
     with context_generator(cache_namespace):
-        r = maya.cmds.AbcImport(
+        maya.cmds.AbcImport(
             cache_path,
             fitTimeRange=True,
             setToStartFrame=True,
@@ -649,7 +651,7 @@ def add_vray_user_attrs(dag, messager, *attrs_values):
     _ensure_vray_loaded(messager)
 
     if 'vrayUserAttributes' in maya.cmds.listAttr(dag):
-        to_set = ';'.join([maya.cmds.getAttr(dag+'.vrayUserAttributes')]+attrs_values)
+        to_set = ';'.join((maya.cmds.getAttr(dag+'.vrayUserAttributes'),)+attrs_values)
     else:
         maya.cmds.vray("addAttributesFromGroup", dag, "vray_user_attributes", 1)
         to_set = ';'.join(attrs_values)
@@ -797,7 +799,7 @@ def bake_hair(export_path, messager):
             )
             messager('    (%s)' % (cmd,))
             maya.mel.eval(cmd)
-        except Exception, e:
+        except Exception as e:
             messager('  !!! WARNING !!! Error baking yeti node %s: %s' % (yeti_node, e))
     
     messager('Hair Cache export done.')
@@ -824,7 +826,7 @@ def activate_vray(messager):
             maya.cmds.setAttr ('defaultRenderGlobals.currentRenderer', "vray", type = "string" )
             maya.mel.eval('vrayCreateVRaySettingsNode();')
             messager('VRay loaded')
-        except Exception, err:
+        except Exception as err:
             import traceback
             traceback.print_exc()
             messager('Error Loading VRay: %s' % (err,))

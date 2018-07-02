@@ -34,7 +34,7 @@ def get_imath():
 def get_shape_names(abc_path, print_func=None):
     if print_func is None:
         def print_func(*args):
-            print ' '.join([ str(i) for i in args ])
+            print(' '.join([ str(i) for i in args ]))
     
     alembic = get_alembic()
     if alembic is None:
@@ -45,7 +45,7 @@ def get_shape_names(abc_path, print_func=None):
     
     try:
         iarch = alembic.Abc.IArchive(str(abc_path)) # unicode not accepted :/
-    except Exception, err:
+    except Exception as err:
         import traceback
         traceback.print_exc()
         print_func('Error while loading the alembic archive %r: %s'%(abc_path, err))

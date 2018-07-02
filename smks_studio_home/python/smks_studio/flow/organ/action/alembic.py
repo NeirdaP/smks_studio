@@ -1,4 +1,5 @@
 import os
+import logging
 
 import kabaret.flow2 as flow
 
@@ -28,17 +29,18 @@ class AlembitchEnv(object):
         ) 
 
     def setup(self):
-        print('Setting Up %s Environment...' % (self.__class__.__name__))
+        logging.getLogger('kabaret.smks_studio.organ').info('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
         
         if 1:
-            print('---------- VRAK ENV')
+            logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK ENV')
             for k, v in sorted(self._env.items()):
-                print('%30s %r' % (k, v))
-            print('---------- VRAK PYTHONPATH')
+                logging.getLogger('kabaret.smks_studio.organ').debug('%30s %r' % (k, v))
+            logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK PYTHONPATH')
             for p in self._env['PYTHONPATH'].split(';'):
-                print('\t', p)
+                logging.getLogger('kabaret.smks_studio.organ').debug('\t' + p)
+
 
 class AlembitchEdit(EditAction):
 
@@ -66,7 +68,7 @@ class AlembitchEditor(AbstractEditor):
 
     @classmethod
     def accepts_extension(cls, extension):
-        return extension in ('abc')
+        return extension == 'abc'
 
     def get_executable(self):
         return 'I:/bin/SMKS_BIN/AlembicPlayer-1.0/AlembicPlayer-1.0.bat'

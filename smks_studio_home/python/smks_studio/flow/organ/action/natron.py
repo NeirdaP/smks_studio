@@ -1,6 +1,7 @@
 # lib imports
 import os
 import sys
+import logging
 
 import kabaret.flow2 as flow
 
@@ -13,19 +14,19 @@ class NatronEnv(object):
 
     _INSTALL_PATHS = (
             'I:/bin/NATRON/Natron-2.3.2',
-        )
+    )
 
     @classmethod
     def find_install_path(cls):
-        print('Looking for Natron Installation.')
+        logging.getLogger('kabaret.smks_studio.natron').debug('Looking for Natron Installation.')
         install_path = None
         for path in cls._INSTALL_PATHS:
-            print('   ', path)
+            logging.getLogger('kabaret.smks_studio.natron').debug('   ' + path)
             if os.path.isdir(path):
-                print('    Found!')
+                logging.getLogger('kabaret.smks_studio.natron').debug('    Found!')
                 install_path = path
                 break
-            print('    Missing.')
+            logging.getLogger('kabaret.smks_studio.natron').debug('    Missing.')
         if install_path is None:
             raise Exception('Could not find Natron Installation')
         return install_path
@@ -77,7 +78,7 @@ class NatronEnv(object):
         self._env['SMKS_STUDIO_HOME'] = self.get_smks_studio_home()
 
     def setup(self):
-        print('Setting Up %s Environment...' % (self.__class__.__name__))
+        logging.getLogger('kabaret.smks_studio.natron').info('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
         self.setup_context_oid()
@@ -90,7 +91,7 @@ class NatronEnv(object):
             # conflicts with maya's internal python (which is a
             # damn old version)
             python_dir = os.path.dirname(sys.executable)
-            print("  Removing System Python Path:", python_dir)
+            logging.getLogger('kabaret.smks_studio.natron').info("  Removing System Python Path:" + python_dir)
             PYTHONPATH = PYTHONPATH.split(';')
             PYTHONPATH = [
                 path for path in PYTHONPATH
@@ -121,13 +122,12 @@ class NatronEnv(object):
 
         self._env['NATRON_PATH'] = ':'.join(NATRON_PATH)
 
-        if 1:
-            print('---------- NATRON ENV')
-            for k, v in sorted(self._env.items()):
-                print('%30s %r' % (k, v))
-            print('---------- NATGON ENV PYTHONPATH')
-            for p in self._env['PYTHONPATH'].split(';'):
-                print('\t', p)
+        logging.getLogger('kabaret.smks_studio.natron').debug('---------- NATRON ENV')
+        for k, v in sorted(self._env.items()):
+            logging.getLogger('kabaret.smks_studio.natron').debug('%30s %r' % (k, v))
+        logging.getLogger('kabaret.smks_studio.natron').debug('---------- NATGON ENV PYTHONPATH')
+        for p in self._env['PYTHONPATH'].split(';'):
+            logging.getLogger('kabaret.smks_studio.natron').debug('\t' + p)
 
 class NatronEdit(EditAction):
 
@@ -142,11 +142,13 @@ class NatronEdit(EditAction):
         try:
             context_node = script_parent.get_natron_context()
         except:
-            print('---!--- WARNING: No natron context node found, using the scene parent...')
             import traceback
-            print('<<<<<-------')
-            traceback.print_exc()
-            print('>>>>>-------')
+            logging.getLogger('kabaret.smks_studio.natron').warning('No natron context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.natron').warning('\n'.join((
+                '<<<<<-------',
+                traceback.format_exc(),
+                '>>>>>-------'
+            )))
             context_node = script_parent
         return context_node
     
@@ -174,7 +176,7 @@ class NatronEdit(EditAction):
     def get_render_env(self):
         env = NatronEnv({})
 
-        context_node = self._get_nuke_context_node()
+        context_node = self._get_natron_context_node()
         env.set_context_oid(context_node.oid())
         
         project_tools_path = self._get_project_tools_path()
@@ -202,10 +204,14 @@ class NatronEditor(AbstractEditor):
             context_node = parent.get_natron_context()
         except:
             import traceback
-            print('---!--- WARNING: Error getting natron context Object, using the scene parent...')
-            print('<<<<<-------')
-            traceback.print_exc()
-            print('>>>>>-------')
+
+            logging.getLogger('kabaret.smks_studio.natron').warning(
+                'No natron context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.natron').warning('\n'.join((
+                '<<<<<-------',
+                traceback.format_exc(),
+                '>>>>>-------'
+            )))
             context_node = parent
         return context_node
 

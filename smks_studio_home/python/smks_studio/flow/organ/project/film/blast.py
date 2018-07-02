@@ -86,7 +86,7 @@ class PublishBlastAction(flow.Action):
         print('Creating folder version', next_version, ':', blast_folder.dirname.get() )
         def printer(text):
             print('[PUBLISH BLAST]:', text)
-        import smks_studio.flow.organ.utils as utils
+        import smks_studio.flow.organ.organ_procs.utils as utils
         utils.ensure_folder_version_exists(
             blast_folder.dirname.get(), 
             publish_message_with_version+(validate and '\nVALIDATE' or ''), 

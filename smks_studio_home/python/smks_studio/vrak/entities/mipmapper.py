@@ -24,7 +24,7 @@ class MipMapper(Util):
     
     local = BoolParam(False)
     
-    force_gamma = flow.Param(0)
+    force_gamma = Param(0)
     
     def find_img2tiledexr(self):
         self.IMG2TILEDEXR = None
@@ -100,7 +100,7 @@ class MipMapper(Util):
                 self.log('Executing cmd: %s', cmd)
                 try:
                     result = os.system(cmd)
-                except Exception, err:
+                except Exception as err:
                     self.warn('error while generating the mipmap %r from %s (%s)', mipmap_path, original_map_path, err)
                     return None
                 else:
@@ -174,9 +174,3 @@ class MipMapper(Util):
                         bitmap_buffer.set('color_space', 1)
                         bitmap_buffer.set('gamma', float(self.force_gamma))
         self._ctx = None
-
-#        textureAlpha = vray.utils.findByType('TexBitmap')
-#        for texture_alpha in textureAlpha:
-#            texture_alpha.set('alpha_from_intensity', 1)
-
-        

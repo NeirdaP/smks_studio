@@ -8,10 +8,10 @@ class Summaries(flow.Object):
     
     ICON = 'asset'
     
-    bake_status = flow.Computed(cached=False).editor('textarea')
-    asset_for_anim = flow.Computed(cached=False).editor('textarea')
-    hair_status = flow.Computed(cached=False).editor('textarea')
-    cfx_status = flow.Computed(cached=False).editor('textarea')
+    bake_status = flow.Computed(cached=False).ui(editor='textarea')
+    asset_for_anim = flow.Computed(cached=False).ui(editor='textarea')
+    hair_status = flow.Computed(cached=False).ui(editor='textarea')
+    cfx_status = flow.Computed(cached=False).ui(editor='textarea')
     
     def compute_child_value(self, child_value):
         if child_value == self.asset_for_anim:
@@ -35,11 +35,13 @@ class Summaries(flow.Object):
         anim_bake = self.shot.bake.scene
         infos = []
         seen_assets = set()
-        for name, casting_item in casting.iteritems():
+        for name in casting.mapped_names():
+            casting_item = casting.get_mapped(name)
             try:
                 asset = casting_item.asset.get()
             except:
                 print('error getting asset for', name)
+                continue
             if asset in seen_assets:
                 continue
             seen_assets.add(asset)
@@ -65,7 +67,8 @@ class Summaries(flow.Object):
         casting = self.shot.casting
         
         infos = []
-        for name, casting_item in casting.iteritems():
+        for name in casting.mapped_names():
+            casting_item = casting.get_mapped(name)
             infos.append(name+casting_item.cfx.summary())
             
         self.cfx_status.set('<br><br>'.join(infos))
@@ -79,4 +82,3 @@ class Summaries(flow.Object):
             infos.append(name+casting_item.hair.summary())
             
         self.hair_status.set('<br><br>'.join(infos))
-        

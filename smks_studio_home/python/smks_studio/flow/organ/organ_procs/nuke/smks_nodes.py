@@ -7,8 +7,8 @@
 _ORIGINAL_CREATE_NODES = None
 
 def install():
-    print ''
-    print 'Installing Organ Custom Nodes'
+    print('')
+    print('Installing Organ Custom Nodes')
     global _ORIGINAL_CREATE_NODES
     if _ORIGINAL_CREATE_NODES is not None:
         return
@@ -25,4 +25,4 @@ def SmksCreateNode(node_class, knobs="", inpanel=True):
         
 
 def configure_write_node(node):
-    node['beforeRender'].setValue('import smks_studio.organ.nuke.py_render as R; R.prepare_write_node(nuke.thisNode())')
+    node['beforeRender'].setValue('import smks_studio.flow.organ.organ_procs.nuke.py_render as R; R.prepare_write_node(nuke.thisNode())')

@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import logging
 
 import kabaret.flow2 as flow
 
@@ -23,7 +24,7 @@ class AfterFXEnv(object):
         return self._env
     
     def setup(self):
-        print('Setting Up %s Environment...' % (self.__class__.__name__))
+        logging.getLogger('kabaret.smks_studio.organ').info('Setting Up %s Environment...' % self.__class__.__name__)
 
 class AfterFXEdit(EditAction):
 
@@ -60,7 +61,7 @@ class AfterFXEditor(AbstractEditor):
 
     @classmethod
     def accepts_extension(cls, extension):
-        return extension in ('aep')
+        return extension == 'aep'
 
     def get_executable(self):
         return AfterFXEdit.find_executable()

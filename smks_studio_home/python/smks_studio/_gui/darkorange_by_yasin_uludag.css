@@ -1,0 +1,492 @@
+/**
+ author: Yasin Uludag
+ site: http://www.yasinuludag.com/blog/
+**/
+
+QMainWindow {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                stop:0 palette(dark), stop: 0.4 palette(base), stop:1 palette(dark));
+}
+
+QToolTip
+{
+     border: 1px solid palette(dark);
+     background-color: palette(highlight);
+     padding: 1px;
+     border-radius: 3px;
+     opacity: 100;
+}
+
+QWidget:item:hover
+{
+    border: palette(midlight);
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop: 0.05 palette(base), stop: 0.2 palette(highlight),
+                                                    stop: 0.8 palette(highlight), stop: 0.95 palette(base));
+    color: palette(highlighted-text);
+}
+
+QWidget:item:selected
+{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop: 0.05 palette(base), stop: 0.2 palette(highlight),
+                                                    stop: 0.8 palette(highlight), stop: 0.95 palette(base));
+    color: palette(highlighted-text);
+}
+
+QMenu:item:selected
+{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop: 0.05 palette(window), stop: 0.2 palette(highlight),
+                                                    stop: 0.8 palette(highlight), stop: 0.95 palette(window));
+    color: palette(highlighted-text);
+}
+
+QMenuBar::item
+{
+    background: transparent;
+}
+
+QMenuBar::item:selected
+{
+    background: transparent;
+    border: 1px solid palette(light);
+}
+
+QMenuBar::item:pressed
+{
+    background: #444;
+    border: 1px solid #000;
+    background-color: qlineargradient(
+        x1:0, y1:0,
+        x2:0, y2:1,
+        stop:1 #212121,
+        stop:0.4 #343434
+    );
+    margin-bottom:-1px;
+    padding-bottom:1px;
+}
+
+QMenu
+{
+    border: 1px solid #000;
+}
+
+QMenu::item
+{
+    padding: 2px 20px 2px 20px;
+}
+
+QMenu::item:selected
+{
+    color: palette(highlighted-text);
+}
+
+QWidget:disabled
+{
+    color: #404040;
+}
+
+QWidget:focus
+{
+    /*border: 2px solid qlineargradient( x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 palette(highlight), stop: 1 palette(mid));*/
+}
+
+QLineEdit
+{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 palette(base), stop:1 palette(alternate-base));
+    padding: 1px;
+    border-style: solid;
+    border: 1px solid #1e1e1e;
+    border-radius: 5;
+}
+
+QPushButton
+{
+    color: palette(button-text);
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #565656, stop:0.1 #525252, stop:0.5 #4e4e4e,
+                                stop:0.9 #4a4a4a, stop:1 #464646);
+    border-width: 1px;
+    border-color: palette(dark);
+    border-style: solid;
+    border-radius: 6;
+    padding: 3px;
+    padding-left: 5px;
+    padding-right: 5px;
+}
+
+QPushButton:pressed
+{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2d2d2d, stop:0.1 #2b2b2b,
+                                stop:0.5 #292929, stop:0.9 #282828, stop:1 #252525);
+}
+
+QComboBox
+{
+    selection-background-color: palette(light);
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #565656, stop:0.1 #525252,
+                                stop:0.5 #4e4e4e, stop:0.9 #4a4a4a, stop:1 #464646);
+    border-style: solid;
+    border: 1px solid #1e1e1e;
+    border-radius: 5;
+}
+
+QComboBox:hover,QPushButton:hover
+{
+    border: 2px solid palette(highlight);
+}
+
+
+QComboBox:on
+{
+    padding-top: 3px;
+    padding-left: 4px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop: 0 #2d2d2d, stop: 0.1 #2b2b2b, stop: 0.5 #292929, stop: 0.9 #282828, stop: 1 #252525);
+    selection-background-color: palette(light);
+}
+
+QComboBox QAbstractItemView
+{
+    border: 2px solid darkgray;
+    selection-background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 palette(highlight), stop:1 palette(mid));
+}
+
+QComboBox::drop-down
+{
+     subcontrol-origin: padding;
+     subcontrol-position: top right;
+     width: 15px;
+
+     border-left-width: 0px;
+     border-left-color: darkgray;
+     border-left-style: solid; /* just a single line */
+     border-top-right-radius: 3px; /* same radius as the QComboBox */
+     border-bottom-right-radius: 3px;
+ }
+
+QComboBox::down-arrow
+{
+     image: url(:/down_arrow.png);
+}
+
+QGroupBox:focus
+{
+    border: 2px solid palette(highlight);
+}
+
+QTextEdit:focus
+{
+    border: 2px solid palette(highlight);
+}
+
+QScrollBar:horizontal {
+     border: 1px solid #222222;
+     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0.0 palette(light), stop:0.2 palette(mid), stop:1 palette(midlight));
+     height: 7px;
+     margin: 0px 8px 0 8px;
+}
+
+QScrollBar::handle:horizontal
+{
+      background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop: 0 palette(dark), stop: 0.5 palette(mid), stop: 1 palette(dark));
+      min-height: 20px;
+      border-radius: 2px;
+}
+
+QScrollBar::add-line:horizontal {
+      border: 1px solid #1b1b19;
+      border-radius: 2px;
+      background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop: 0 palette(dark), stop: 1 palette(mid));
+      width: 14px;
+      subcontrol-position: right;
+      subcontrol-origin: margin;
+}
+
+QScrollBar::sub-line:horizontal {
+      border: 1px solid #1b1b19;
+      border-radius: 2px;
+      background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop: 0 palette(dark), stop: 1 palette(mid));
+      width: 14px;
+     subcontrol-position: left;
+     subcontrol-origin: margin;
+}
+
+QScrollBar::right-arrow:horizontal, QScrollBar::left-arrow:horizontal
+{
+      border: 1px solid palette(dark);
+      width: 1px;
+      height: 1px;
+      background: white;
+}
+
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal
+{
+      background: none;
+}
+
+QScrollBar:vertical
+{
+      background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.0 palette(light), stop:0.2 palette(mid), stop:1 palette(midlight));
+      width: 7px;
+      margin: 2px 0 2px 0;
+      border: 1px solid #222222;
+}
+
+QScrollBar::handle:vertical
+{
+      background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop: 0 palette(dark), stop: 0.5 palette(mid), stop: 1 palette(dark));
+      min-height: 20px;
+      border-radius: 2px;
+}
+
+QScrollBar::add-line:vertical
+{
+      border: 1px solid #1b1b19;
+      border-radius: 2px;
+      background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop: 0 palette(dark), stop: 1 palette(mid));
+      height: 14px;
+      subcontrol-position: bottom;
+      subcontrol-origin: margin;
+}
+
+QScrollBar::sub-line:vertical
+{
+      border: 1px solid #1b1b19;
+      border-radius: 2px;
+      background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop: 0 palette(mid), stop: 1 palette(dark));
+      height: 14px;
+      subcontrol-position: top;
+      subcontrol-origin: margin;
+}
+
+QScrollBar::up-arrow:vertical, QScrollBar::down-arrow:vertical
+{
+      border: 1px solid palette(dark);
+      width: 1px;
+      height: 1px;
+      background: white;
+}
+
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical
+{
+      background: none;
+}
+
+QTextEdit
+{
+    background-color: palette(base);
+}
+
+QPlainTextEdit
+{
+    background-color: palette(base);
+}
+
+QHeaderView {
+	border: none;
+	border-bottom-width: 0;
+	padding: 0;
+}
+
+QHeaderView::section {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 palette(window), stop: 0.5 palette(dark), stop:1 palette(window));
+    color: white;
+    padding-left: 4px;
+    border: 1px solid #6c6c6c;
+    border: none;
+    border-right: 1px solid palette(mid);
+    border-bottom: none;
+    height: 22px;
+}
+
+QCheckBox:disabled
+{
+color: #414141;
+}
+
+DockTitleBar
+{
+    border-style: solid;
+    border-color: transparent;
+    border-width: 10px;
+    text-align: center;
+    spacing: 3px; /* spacing between items in the tool bar */
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 palette(window), stop: 0.5 palette(dark), stop:1 palette(window));
+}
+
+DockTitleBar QToolButton
+{
+    text-align: center;
+    spacing: 1px; /* spacing between items in the tool bar */
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 palette(window), stop: 0.5 palette(dark), stop:1 palette(window));
+}
+
+QDockWidget::close-button:hover, QDockWidget::float-button:hover
+{
+    background: #242424;
+}
+
+QDockWidget::close-button:pressed, QDockWidget::float-button:pressed
+{
+    padding: 1px -1px -1px 1px;
+}
+
+QMainWindow::separator
+{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #161616, stop: 0.5 #151515, stop: 0.6 #212121, stop:1 #343434);
+    color: white;
+    padding-left: 4px;
+    border: 1px solid #4c4c4c;
+    spacing: 3px; /* spacing between items in the tool bar */
+}
+
+QMainWindow::separator:hover
+{
+
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 palette(mid), stop:0.5 #b56c17 stop:1 palette(highlight));
+    color: palette(highlighted-text);
+    padding-left: 4px;
+    border: 1px solid #6c6c6c;
+    spacing: 3px; /* spacing between items in the tool bar */
+}
+
+QToolBar::handle
+{
+     spacing: 3px; /* spacing between items in the tool bar */
+     background: url(:/images/handle.png);
+}
+
+QMenu::separator
+{
+    height: 2px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #161616, stop: 0.5 #151515, stop: 0.6 #212121, stop:1 #343434);
+    color: white;
+    padding-left: 4px;
+    margin-left: 10px;
+    margin-right: 5px;
+}
+
+QProgressBar
+{
+    border: 2px solid grey;
+    border-radius: 5px;
+    text-align: center;
+}
+
+QProgressBar::chunk
+{
+    background-color: palette(highlight);
+    width: 2.15px;
+    margin: 0.5px;
+}
+
+QTabBar::tab {
+    color: palette(window-text);
+    border: 1px solid #444;
+    border-bottom-style: none;
+    background-color: palette(window);
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 3px;
+    padding-bottom: 2px;
+    margin-right: -1px;
+}
+
+QTabWidget::pane {
+    border: 1px solid #444;
+    top: 1px;
+}
+
+QTabBar::tab:last
+{
+    margin-right: 0; /* the last selected tab has nothing to overlap with on the right */
+    border-top-right-radius: 3px;
+}
+
+QTabBar::tab:first:!selected
+{
+ margin-left: 0px; /* the last selected tab has nothing to overlap with on the right */
+
+
+    border-top-left-radius: 3px;
+}
+
+QTabBar::tab:!selected
+{
+    color: palette(window-text);
+    border-bottom-style: solid;
+    margin-top: 3px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:1 #212121, stop:.4 #343434);
+}
+
+QTabBar::tab:selected
+{
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    margin-bottom: 0px;
+}
+
+QTabBar::tab:!selected:hover
+{
+    /*border-top: 2px solid palette(light);
+    padding-bottom: 3px;*/
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:1 #212121, stop:0.4 #343434, stop:0.2 #343434, stop:0.1 palette(light));
+}
+
+QRadioButton::indicator:checked, QRadioButton::indicator:unchecked{
+    background-color: palette(window);
+    border: 1px solid palette(text);
+    border-radius: 6px;
+}
+
+QRadioButton::indicator:checked
+{
+    background-color: qradialgradient(cx:0.5, cy:0.5, radius:1.0, fx:0.5, fy:0.5,
+                                        stop:0.25 palette(light), stop:0.3 palette(window));
+}
+
+QCheckBox::indicator{
+    background-color: palette(window);
+    border: 1px solid palette(text);
+    width: 9px;
+    height: 9px;
+}
+
+QRadioButton::indicator
+{
+    border-radius: 6px;
+}
+
+QRadioButton::indicator:hover, QCheckBox::indicator:hover
+{
+    border: 1px solid palette(light);
+}
+
+QCheckBox::indicator:checked
+{
+    image:url(:/images/checkbox.png);
+}
+
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled
+{
+    border: 1px solid #444;
+}
+
+QWidget[edited="true"] {
+    font-weight: bold;
+}
+
+QWidget[error="true"],
+QTextEdit[error="true"],
+QDateTimeEdit[error="true"] {
+    border-color: red;
+    border-width: 1px;
+}
+
+QWidget[error="true"] QToolTip,
+QTextEdit[error="true"] QToolTip,
+QDateTimeEdit[error="true"] QToolTip{
+    border-color: red;
+    border-width: 1px;
+    background-color: #FFAAAA;
+}

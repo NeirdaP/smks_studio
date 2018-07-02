@@ -10,12 +10,12 @@ from ...utils.python import get_call_script
 from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 
 def split_layout(worker, log_filename, layout_scene, layout_casting, shot_infos):
-    import smks_studio.organ.assets
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
     
-    NB_STEPS = len(shot_infos)+1
+    nb_steps = len(shot_infos)+1
     
     worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Split Layout.')
+    worker.set_progress(1, nb_steps, 'Split Layout.')
     
     for i, shot_info in enumerate(shot_infos):
         shot_name = shot_info['name']
@@ -24,8 +24,8 @@ def split_layout(worker, log_filename, layout_scene, layout_casting, shot_infos)
         anim_casting = shot_info['casting']
         anim_scene = shot_info['anim_scene']
         
-        worker.set_progress(i+1, NB_STEPS, 'Split to %s' % (shot_name,))
-        smks_studio.organ.assets.split_layout(
+        worker.set_progress(i+1, nb_steps, 'Split to %s' % (shot_name,))
+        assets_module.split_layout(
             layout_scene, anim_scene, first, last, layout_casting, anim_casting, worker.message
         )
     

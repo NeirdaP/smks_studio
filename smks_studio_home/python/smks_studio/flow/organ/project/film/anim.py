@@ -13,15 +13,15 @@ from ...utils.python import get_call_script
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
-from ...organ_procs import assets as assets_module
-from ...organ_procs.assets import maya as maya_assets_module
-from ...organ_procs.maya import playblast_gui as maya_playblast_gui
-from ...organ_procs import utils
 
 from .blast import PlayBlastGroup
 
 
 def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.organ.organ_procs import utils
+
     worker.set_log_filename(log_filename)
     
     nb_steps = len(asset_infos)+1+2
@@ -111,7 +111,7 @@ class InitAnimJob(MayaLocalJob):
 
 class SubmitInitializeAction(RunJobAction):
 
-    validate_after_init = flow.Param(False).editor('bool')
+    validate_after_init = flow.Param(False).ui(editor='bool')
     
     INIT_FROM_LAYOUT = 'Init From Layout (Split this shot)'
     INIT_NO_ANIM = 'Init without Animation'
@@ -169,7 +169,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    do_bake = flow.Param(True).editor('bool')
+    do_bake = flow.Param(True).ui(editor='bool')
 
 
 def apply_casting(message, status, asset_infos):
@@ -212,37 +212,15 @@ def apply_casting(message, status, asset_infos):
         else:
             set_success()
 
-def _do_show_casting_views(banks_oid, casting_oid):
-    from kabaret.app.ui.gui.widgets.main_window import MainWindow, QtCore
-    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowObjectView
-
-    # TODO: manage client
-    main_window = MainWindow(None, None, with_styling=False)
-
-    main_window.register_view_type(FlowObjectView)
-
-    left = main_window.add_view(
-        FlowObjectView.view_type_name(),
-        area=QtCore.Qt.LeftDockWidgetArea,
-    )
-    left.form_widget.goto(banks_oid)
-
-    right = main_window.add_view(
-        FlowObjectView.view_type_name(),
-        area=QtCore.Qt.RightDockWidgetArea,
-    )
-    right.form_widget.goto(casting_oid)
-
-    main_window.setWindowTitle('Edit Casting')
-    main_window.show()
-
-
 class EditCastingAction(MayaToolActionScript):
     
     _anim = flow.Parent(2)
     
     def __init__(self, *args, **kwargs):
         super(EditCastingAction, self).__init__(*args, **kwargs)
+
+    def needs_dialog(self):
+        return False
 
     def run(self, button):
         self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
@@ -279,6 +257,7 @@ class ApplyCastingAction(MayaToolActionScript):
 
 def _do_update_range(first, last):
     import sys
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
@@ -299,6 +278,7 @@ class UpdateRangeClientAction(MayaToolActionScript):
 
 def _do_save_range(first, last):
     import sys
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     first_value, last_value = maya_assets_module.get_range(lambda x: sys.stderr.write('%s\n' % (x,)))
 
     first.set(first_value)
@@ -324,6 +304,7 @@ class SaveRangeClientAction(MayaToolActionScript):
     
 def _do_create_additional_bksn():
     import sys
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     maya_assets_module.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
 
 class CreateAdditionalBksnClientAction(MayaToolActionScript):
@@ -340,7 +321,8 @@ class CreateAdditionalBksnClientAction(MayaToolActionScript):
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
                            play_bab_action, explore_action, publish_blast_action,
                            local_path, scene_path):
-    # TODO: manage client
+    from smks_studio.flow.organ.organ_procs.maya import playblast_gui as maya_playblast_gui
+
     maya_playblast_gui.show_panel(
         montage_range_value,
         play_seq_action, play_movie_action, play_bab_action,
@@ -433,7 +415,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
         return self._anim.blast._publish_blast
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self.message.set("<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
@@ -459,6 +441,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
 
 def _do_create_cfx_export_sets(cfx_asset_namespaces):
     import sys
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     maya_assets_module.create_cfx_export_sets(cfx_asset_namespaces, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 class CreateCFXExportSetsAction(MayaToolActionScript):
@@ -530,7 +513,7 @@ class Anim(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.on_validate_options.do_bake.get():
-                self.log.log('Validate Scene', 'Submitting bake job.')
+                self.log.add_entry('Validate Scene', 'Submitting bake job.')
                 self.shot.bake.update_archive.submit.submit_from_anim_validation()
             else:
-                self.log.log('Validate Scene', 'Configured to not submit bake...')
+                self.log.add_entry('Validate Scene', 'Configured to not submit bake...')

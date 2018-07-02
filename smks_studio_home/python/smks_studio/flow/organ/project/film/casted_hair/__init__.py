@@ -13,13 +13,13 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    bake_hair = flow.Param(False).editor('bool')
+    bake_hair = flow.Param(False).ui(editor='bool')
          
 class OnValidateCacheParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    cook = flow.Param(False).editor('bool')
+    cook = flow.Param(False).ui(editor='bool')
          
 class CastedAssetHairTask(CastedTask):
     
@@ -72,16 +72,16 @@ class CastedAssetHairTask(CastedTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.on_validate_options.bake_hair.get():
-                self.log.log('Validate Hair Scene', 'Submitting Hair Bake')
+                self.log.add_entry('Validate Hair Scene', 'Submitting Hair Bake')
             else:
-                self.log.log('Validate Hair Scene', 'Submit Hair Bake not requested in on_validate_options, nothing to do...')
+                self.log.add_entry('Validate Hair Scene', 'Submit Hair Bake not requested in on_validate_options, nothing to do...')
                 return
             self.bake_hair.submit.run_after_hair_scene_validation()
         
         elif rvs_file == self.hair_cache:
             if self.on_validate_cache_options.cook.get():
-                self.log.log('Validate Hair Cache', 'Submitting Hair Cook')
+                self.log.add_entry('Validate Hair Cache', 'Submitting Hair Cook')
             else:
-                self.log.log('Validate Hair Cache', 'Submit Hair Cook not requested in on_validate_cache_options, nothing to do...')
+                self.log.add_entry('Validate Hair Cache', 'Submit Hair Cook not requested in on_validate_cache_options, nothing to do...')
                 return
             self.shot.hair_cache.cook_hair.submit.submit_from_casted_hair_cache_validation()

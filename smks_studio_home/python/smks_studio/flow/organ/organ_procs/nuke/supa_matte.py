@@ -7,7 +7,7 @@
 
 '''
 
-import smks_studio.organ.nuke.supa_matte as supa_matte
+import smks_studio.flow.organ.organ_procs.nuke.supa_matte as supa_matte
 
 supa_matte.remove_supa_mattes_knobs(nuke.selectedNode())
 reload(supa_matte)
@@ -21,7 +21,7 @@ import contextlib
 import json
 
 import nuke
-from PySide import QtGui, QtCore
+from qtpy import QtGui, QtCore
 
 
 class SupaMattesData(object):
@@ -35,17 +35,9 @@ class SupaMattesData(object):
     def __init__(self):    
         super(SupaMattesData, self).__init__()
         
-        self.names = {} # id: name
-        self.names[self.SHAPE] = {}
-        self.names[self.MATERIAL] = {}
-        self.names[self.SELECTION] = {}
-        
-        self.ids = {}   # name: id
-        self.ids[self.SHAPE] = {}
-        self.ids[self.MATERIAL] = {}
-        self.ids[self.SELECTION] = {}
-                
-        self._selected = [] # list of (type, name)
+        self.names = {self.SHAPE: {}, self.MATERIAL: {}, self.SELECTION: {}} # name: id
+        self.ids = {self.SHAPE: {}, self.MATERIAL: {}, self.SELECTION: {}}  # name: id
+        self._selected = []  # list of (type, name)
         
     @classmethod 
     def from_str(cls, str_value):
@@ -56,7 +48,7 @@ class SupaMattesData(object):
         
         try:
             data = eval(str_value.replace('\\[', '['))
-        except Exception, err:
+        except Exception as err:
             import traceback
             traceback.print_exc()
             raise Exception('Supa Mattes Data Corrupted: '+str(err))
@@ -118,8 +110,8 @@ class SupaMattesData(object):
     
     def get_name(self, matte_type, matte_id):
         #matte_id = str(int(matte_id))
-        print '?????', matte_type, matte_id
-        print '>>>>>', self.names[matte_type]
+        print('?????', matte_type, matte_id)
+        print('>>>>>', self.names[matte_type])
         try:
             return self.names[matte_type][matte_id]
         except KeyError:
@@ -145,7 +137,7 @@ class SupaMattesData(object):
         
         return int(node.metadata().get(metaname, 0))
     
-class SupaMattesWidget(QtGui.QWidget):
+class SupaMattesWidget(QtWidgets.QWidget):
         
     _PROGRESS_TASK = None
 
@@ -221,7 +213,7 @@ class SupaMattesWidget(QtGui.QWidget):
         self.rebuild_button.clicked.connect(self.on_rebuild)
         self.layout().addWidget(self.rebuild_button)
         
-        self.picker_frame = QtGui.QWidget(self)
+        self.picker_frame = QtWidgets.QWidget(self)
         self.picker_frame.setLayout(QtGui.QVBoxLayout())
         b = QtGui.QPushButton('Move the picker, then click here.', self.picker_frame)
         b.clicked.connect(self.do_pick_id)
@@ -282,7 +274,7 @@ class SupaMattesWidget(QtGui.QWidget):
                     matte_type, i
                 )
                 value = nuke.sample(input, layer_name, x, y)
-                print '#############', layer_name, value
+                print('#############', layer_name, value)
                 if value:
                     picked.append((matte_type, value))
         
@@ -356,7 +348,7 @@ class SupaMattesWidget(QtGui.QWidget):
 
     def set_err_status(self, txt):
         self.status_lb.setStyleSheet('QLabel { border: 2px solid red; }')
-        print 'Supa Read %r Error: %s' % (self.node.name(), txt)
+        print('Supa Read %r Error: %s' % (self.node.name(), txt))
         self.status_lb.setText(txt)
 
     def clear_status(self):
@@ -368,7 +360,7 @@ class SupaMattesWidget(QtGui.QWidget):
             self.set_status(message)
         try:
             yield
-        except Exception, err:
+        except Exception as err:
             self.stop_progress()
             if self._verbose:
                 import traceback
@@ -387,7 +379,7 @@ class SupaMattesWidget(QtGui.QWidget):
         self.set_node(node)
         
     def set_node(self, node):
-        print 'Loading node', node.name()
+        print('Loading node', node.name())
         self.node = node
         try:
             str_value = node['data'].value()
@@ -395,14 +387,14 @@ class SupaMattesWidget(QtGui.QWidget):
             self.data = SupaMattesData()
             import traceback
             traceback.print_exc()
-            print '(ERROR While reading node data)'
+            print('(ERROR While reading node data)')
         else:
             try:
                 self.data = SupaMattesData.from_str(str_value)
             except:
                 import traceback
                 traceback.print_exc()
-                print '(ERROR While loading node data to SupaMattesData)'
+                print('(ERROR While loading node data to SupaMattesData)')
                 self.data = SupaMattesData()
         
         self.update()
@@ -419,7 +411,8 @@ class SupaMattesWidget(QtGui.QWidget):
             a.setCheckable(True)
             checked = (matte_type, matte_name) in selected
             a.setChecked(checked)
-            a.toggled.connect(lambda checked, matte_name=matte_name: self.on_toggle_matte(checked, matte_type, matte_name))
+            a.toggled.connect(lambda _checked, _matte_name=matte_name:
+                                self.on_toggle_matte(_checked, matte_type, _matte_name))
             
     def update(self):
         self._update_names_menus()
@@ -541,14 +534,20 @@ class SupaMattesWidget(QtGui.QWidget):
             else:
                 # connect the merge so that the input pass thru 
                 merge.setInput(0, input)
-                
+
+
 class SupaMattesKnob(object):
+    def __init__(self):
+        self.widget = None
+
     def makeUI(self):
         self.widget = SupaMattesWidget()
         return self.widget
 
+
 def is_supa_mattes(node):
     return 'SUPA_MATTES_KNOB' in node.knobs()
+
 
 def convert_to_supa_mattes(node):
     if not node.__class__.__name__ == 'Group':
@@ -567,13 +566,10 @@ def convert_to_supa_mattes(node):
     data_knob = nuke.EvalString_Knob('data', 'data', '')
     data_knob.setVisible(False)
     node.addKnob(data_knob)
-    
+
+
 def remove_supa_mattes_knobs(node):
-    for name in (
-            'data', 
-            'SUPA_MATTES_KNOB',
-            'picker',
-        ):
+    for name in ('data', 'SUPA_MATTES_KNOB', 'picker'):
         try:
             k = node[name]
         except NameError:

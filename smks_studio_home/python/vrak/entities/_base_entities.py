@@ -70,9 +70,9 @@ class VRAKEntity(_Entity):
             import time
             start_t = time.time()
     
-            print 'Building All SLOP Entities'
+            print('Building All SLOP Entities')
             self.app.session().stage().scene().build_all_entities()
-            print 'SLOP Entities built in %s seconds'%(time.time()-start_t,)
+            print('SLOP Entities built in %s seconds'%(time.time()-start_t,))
             
             
     def __init__(self, eid, **param_values):
@@ -194,7 +194,7 @@ class Render(Executable):
         h = maya.cmds.getAttr("defaultResolution.height")
         w = maya.cmds.getAttr("defaultResolution.width")
 
-        print "--> CONFIGURE VRAY"
+        print("--> CONFIGURE VRAY")
         try:
             vray_settings_nodes = maya.cmds.ls(type='VRaySettingsNode')
             if vray_settings_nodes:
@@ -215,32 +215,32 @@ class Render(Executable):
             #if control( "vrayPostTranslatePythonCallbackControl", query=True, ex = True):
             #    scrollField("vrayPostTranslatePythonCallbackControl", edit = True, text = toAdd)
 
-        except Exception, err:
+        except Exception as err:
             raise Exception('Error while configuring maya for entity execution:\n%s\n\n(Did you set VRAY as Renderer?)'%(err,))
 
         else:
             render_params = self.get_user_params()
-            print "--> CONFIGURE RENDER"; render_params
+            print ("--> CONFIGURE RENDER", render_params)
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
-                print 'USING VRAY FRAME BUFFER'
+                print ('USING VRAY FRAME BUFFER')
                 maya.cmds.setAttr(name+'.vfbOn', 1)
             if render_params.get('CONVERT_TO_SRGB', False):
-                print 'USING sRGB ON'
+                print('USING sRGB ON')
                 maya.cmds.setAttr(name+'.sRGBOn', 1)
             if render_params.get('USE_YETI', False):
-                print 'Using Yeti'
+                print('Using Yeti')
                 try:
                     maya.cmds.loadPlugin('pgYetiMaya.mll')
                     maya.cmds.loadPlugin('pgYetiVRayMaya.mll')
                     maya.mel.eval('source pgYeti;')
-                except Exception, e:
+                except Exception as e:
                     print e
                 maya.mel.eval('pgYetiVRayPreRender')
                 #maya.mel.eval('pgYetiMentalRayPreRender')
 
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
-                print 'USING DEFAULT_LIGHTING:', default_lighting
+                print('USING DEFAULT_LIGHTING:', default_lighting)
                 maya.cmds.setAttr(name+'.globopt_light_doDefaultLights', default_lighting and 1 or 0)
         
         if run_render:

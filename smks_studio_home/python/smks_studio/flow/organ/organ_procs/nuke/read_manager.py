@@ -1,7 +1,7 @@
 '''
 
-import smks_studio.organ.nuke.read_manager
-reload(smks_studio.organ.nuke.read_manager)
+import smks_studio.flow.organ.organ_procs.nuke.read_manager
+reload(smks_studio.flow.organ.organ_procs.nuke.read_manager)
 
 
 ''' 
@@ -9,7 +9,7 @@ import os
 import re
 
 import nuke  # @UnresolvedImport
-from PySide import QtGui, QtCore
+from qtpy import QtGui, QtCore
 
 from . import read_check
 
@@ -106,9 +106,9 @@ class ReadItem(QtGui.QTreeWidgetItem):
         a, b = path.split('=')
         a = a.rsplit('/', 1)[0]
         new_path = a+'/'+version+'='+b
-        print '--->'
-        print path
-        print new_path
+        print('--->')
+        print(path)
+        print(new_path)
         self.set_path(new_path)
         
     def select_node(self, clear_selection=True, fit_view=True, show_properties=True):
@@ -129,7 +129,7 @@ class ReadItem(QtGui.QTreeWidgetItem):
         return self.node.name()
     
     def shorten_name(self, remove_prefix):
-        print 'shorten', self.node.name(), remove_prefix
+        print('shorten', self.node.name(), remove_prefix)
         self.node.setName(self.node.name()[len(remove_prefix):])
         self.refresh()
     
@@ -149,15 +149,15 @@ class ReadItem(QtGui.QTreeWidgetItem):
     def fix(self):
         path = self.path()
         if '/WORK/' in path:
-            print 'Fixing /WORK/ path for '+self.node.name()
+            print('Fixing /WORK/ path for '+self.node.name())
             path = path.replace('/WORK/', '/SYSTEM/RVS/REPO/')
             self.set_path(path)
         elif '/_WORK_/' in path:
-            print 'Fixing /_WORK_/ path for '+self.node.name()
+            print('Fixing /_WORK_/ path for '+self.node.name())
             path = path.replace('/_WORK_/', '/System/Admin/Repository/')
             self.set_path(path)
             
-class ReadManagerPanel(QtGui.QWidget):
+class ReadManagerPanel(QtWidgets.QWidget):
     
     def __init__(self, parent, client):
         super(ReadManagerPanel, self).__init__()
@@ -198,7 +198,6 @@ class ReadManagerPanel(QtGui.QWidget):
             item.select_node()
     
     def _on_item_context_menu(self, pos):
-        column = self.tree.columnAt(pos.x())
         items = self.tree.selectedItems()
         m = QtGui.QMenu(self)
         if len(items)>1:
@@ -301,7 +300,7 @@ class ReadManagerPanel(QtGui.QWidget):
         
         m = QtGui.QMenu(self)
         for v in versions:
-            m.addAction(v, lambda v=v, il=items: self._set_items_version(il, v))
+            m.addAction(v, lambda _v=v, il=items: self._set_items_version(il, _v))
         
         m.popup(QtGui.QCursor.pos())
     
@@ -372,7 +371,7 @@ class ReadManagerPanel(QtGui.QWidget):
             item.set_range(first, last)
             
 def _create_panel(parent, client):
-    print 'Creating Read Manager Panel'
+    print('Creating Read Manager Panel')
     
     w = ReadManagerPanel(parent, client)
     return w

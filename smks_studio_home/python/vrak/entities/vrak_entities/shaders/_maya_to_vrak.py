@@ -79,10 +79,10 @@ class VRScene(object):
         try:
             exec(script, context, context)
         except:
-            print '############ Exception in VRScene.from_script (BEGIN)' 
+            print('############ Exception in VRScene.from_script (BEGIN)' )
             import traceback
             traceback.print_exc()
-            print '############ (END)' 
+            print('############ (END)' )
             raise
         try:
             scene = context['scene']
@@ -168,16 +168,16 @@ class VRScene(object):
 class Exporter(Render):
     
     def _print_vray_plugin(self, vray, plugin, indent=0):
-        print indent*'----'+'>'+plugin.name()+'('+plugin.type()+')'
+        print(indent*'----'+'>'+plugin.name()+'('+plugin.type()+')')
         for k, v in plugin.params(getValues=True).items():
             if isinstance(v, vray.plugin.Plugin):
-                print indent*'    '+'  '+k+': ---->'+v.name()
+                print(indent*'    '+'  '+k+': ---->'+v.name())
                 self._print_vray_plugin(vray, v, indent+1)
             elif isinstance(v, vray.pluginoutput.PluginOutput):
-                print indent*'    '+'  '+k+': ---->'+v.plugin.name()+'::'+v.param
+                print(indent*'    '+'  '+k+': ---->'+v.plugin.name()+'::'+v.param)
                 self._print_vray_plugin(vray, v.plugin, indent+1)
             else:
-                print indent*'    '+'  '+k+':'+repr(v)
+                print(indent*'    '+'  '+k+':'+repr(v))
 
 @VRAKRenderFactory.register
 class ExportMaterial(Exporter):

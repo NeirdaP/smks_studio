@@ -38,13 +38,13 @@ if plugins.has_gui():
 try:
     project_vrak_gui = import_from_project('project_vrak_gui', do_reload=True, raise_on_fail=True)
 except:
-    print 'Warning: smks_studio.vrak: could not import "project_vrak_gui" module'
+    print('Warning: smks_studio.vrak: could not import "project_vrak_gui" module')
 else:
     project_vrak_gui.install_to(plugins.has_gui(), plugins)
 
 try:
     project_vrak_wizard = import_from_project('project_vrak_wizard', do_reload=True, raise_on_fail=True)
-except Exception, err:
-    print 'Warning: smks_studio.vrak: could not import "project_vrak_wizard" module (%s)' % (err,)
+except Exception as err:
+    print('Warning: smks_studio.vrak: could not import "project_vrak_wizard" module (%s)' % (err,))
 else:
     project_vrak_wizard.install_to(plugins)

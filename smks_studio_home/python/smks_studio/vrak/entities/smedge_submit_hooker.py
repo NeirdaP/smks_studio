@@ -24,8 +24,8 @@
 
 
 def smedge_pre_render_cmd(stage_path, render_eid, smks_admin_path, smks_proj):
-    print 50*'#\n'
-    print '-----> HOOKING VRAK IN MAYA\'S ASS'
+    print(50*'#\n')
+    print('-----> HOOKING VRAK IN MAYA\'S ASS')
 
     import os
     os.environ['SMKS_PROJ'] = smks_proj
@@ -33,7 +33,7 @@ def smedge_pre_render_cmd(stage_path, render_eid, smks_admin_path, smks_proj):
     sys.path.insert(0, smks_admin_path)
     import auto_activate
 
-    print 50*'#\n'
+    print(50*'#\n')
 
     'import slop.app.script_app as SA; '
     'app = SA.ScriptApp(\'VrakRender\', %r); '

@@ -71,7 +71,7 @@ class SN_BaseMaterial(Shader):
                 self._build_scene(self._vrscene)
             except:
                 import traceback
-                print traceback.print_exc()
+                print(traceback.print_exc())
                 raise
             
     def get_material_plugin(self, cook_context):

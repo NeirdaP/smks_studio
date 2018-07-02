@@ -12,15 +12,15 @@ from .factories import SmksVrakEntityFactory
 
 #---- DESACTIVATED: we are using the neopipe to submit... @SmksVrakEntityFactory.register
 class SmedgeSubmit(Executable):
-    render_entity = flow.Param('RENDERS/All')
-    scene_path = flow.Param('_AUTO_')
-    job_name = flow.Param('_AUTO_')
-    start = flow.Param('_AUTO_')
-    end = flow.Param('_AUTO_')
-    packed_size = flow.Param(5)
-    pool = flow.Param('SUPA_ALL')
+    render_entity = Param('RENDERS/All')
+    scene_path = Param('_AUTO_')
+    job_name = Param('_AUTO_')
+    start = Param('_AUTO_')
+    end = Param('_AUTO_')
+    packed_size = Param(5)
+    pool = Param('SUPA_ALL')
     paused = BoolParam(True)
-    priority = flow.Param(10)
+    priority = Param(10)
     
     def get_stage_path(self, app):
         stage_path = app.session().stage().filename()
@@ -77,7 +77,7 @@ class SmedgeSubmit(Executable):
             
         try:
             render = self.get_entity_from_path(app, path)
-        except Exception, err:
+        except Exception as err:
             raise Exception('Could not find an entity from path %r. (%r)' % (render_path, err))
 
         if render.etype != Render:
@@ -105,8 +105,8 @@ class SmedgeSubmit(Executable):
     
         import smks.named
         named_scene_path = smks.named.Store.from_path(scene_path)
-        print '---->', scene_path, '->', named_scene_path
-        print '-->', named_scene_path.path
+        print('---->', scene_path, '->', named_scene_path)
+        print('-->', named_scene_path.path)
         return named_scene_path
     
     def get_render_dir(self, named_scene_path):
@@ -118,7 +118,7 @@ class SmedgeSubmit(Executable):
             scene_path = self.get_scene_path(app)
             render = self.get_render_entity(app)
             camera_name = self.get_camera_name(render)
-        except Exception, err:
+        except Exception as err:
             raise Exception('Could not build submit command (%s)' % (err,))
 
         submit_exe = r'I:\bin\Smedge3\submit.exe'
@@ -192,14 +192,14 @@ class SmedgeSubmit(Executable):
         render = None
         try:
             render = self.get_render_entity(app)
-        except Exception, err:
+        except Exception as err:
             render_infos = '<B><font color=#FF0000>%s</font>' % (err,)
             camera_name = 'Render Entity not found, cannot lookup camera name'
         else:
             render_infos = 'Found: %s (%s)' % (render.eid, render.__class__.__name__)
             try:
                 camera_name = self.get_camera_name(render)
-            except Exception, err:
+            except Exception as err:
                 camera_name = '<B><font color=#FF0000>%s</font>' % (err,)
         
         ret += (
@@ -226,7 +226,7 @@ class SmedgeSubmit(Executable):
          
         try:
             cmd = self.get_submit_cmd(app)
-        except Exception, err:
+        except Exception as err:
             cmd = '<B><font color=#FF0000>%s</font>' % (err,)
         else:
             cmd = cmd.replace('<', '&lt;').replace('>', '&gt;')
@@ -237,6 +237,6 @@ class SmedgeSubmit(Executable):
     @Executable.exec_name
     def submit(self, exec_context):
         cmd = self.get_submit_cmd(exec_context.app)
-        print 'Executing cmd:\n', cmd
+        print('Executing cmd:\n', cmd)
         exit_status = os.system(cmd)
 

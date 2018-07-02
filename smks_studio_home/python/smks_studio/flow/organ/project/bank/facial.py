@@ -37,7 +37,10 @@ class InitializeFacialAction(flow.Action):
                 return [self.RESET_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
             else:
                 return [self.INIT_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
-        
+
+    def needs_dialog(self):
+        return True
+
     def run(self, button):
         if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):
             self.do_empty(button==self.RESET_EMPTY_TXT)
@@ -91,7 +94,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    bakake = flow.Param(True).editor('bool')
+    bakake = flow.Param(True).ui(editor='bool')
 
 class Facial(AssetTask):
 
@@ -113,6 +116,6 @@ class Facial(AssetTask):
         
         bakake = self.on_validate_options.bakake.get()
         if bakake:
-            self.log.log('Validate', 'BAKAKEEEEEE !!!')
+            self.log.add_entry('Validate', 'BAKAKEEEEEE !!!')
         else:
-            self.log.log('Validate', 'Nothing to do. Nothing Done.')
+            self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
