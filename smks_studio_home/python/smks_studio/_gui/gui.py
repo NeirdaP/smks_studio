@@ -1,5 +1,6 @@
 
 import sys, os
+import logging
 
 from kabaret.app.ui import gui
 from kabaret.app import resources
@@ -476,6 +477,7 @@ if __name__ == '__main__':
     session_name, host, port, cluster_name, db, password, debug, remaining_args\
         = MyStudioGUISession.parse_command_line_args(argv)
     session = MyStudioGUISession(session_name=session_name, debug=debug)
+    session.add_log_file("Debug.log", logging.DEBUG)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
     session.close()
