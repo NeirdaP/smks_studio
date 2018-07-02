@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .anim import PlayBlastGroup, BaseMayaContextTools, InitializeGroup
 from .casting import Casting
 from .layout_split import SplitGroup

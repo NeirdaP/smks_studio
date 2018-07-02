@@ -1,7 +1,7 @@
 # lib imports
 import subprocess
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 
 class BaseSmedgeSubmitter(object):

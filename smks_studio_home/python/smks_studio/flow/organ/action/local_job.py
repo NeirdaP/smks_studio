@@ -81,7 +81,7 @@ import os
 import logging
 import subprocess
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 from .edit_action import TextEditorsAction

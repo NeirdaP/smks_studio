@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 # smks_studio.flow.organ imports
 from .asset_task import AssetTask, MayaTaskScene

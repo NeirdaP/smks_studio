@@ -1,6 +1,6 @@
 # import lib
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.file import Folder

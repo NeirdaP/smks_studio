@@ -2,7 +2,7 @@
 
 # kabaret.flow imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .cfx_export import ExportCFXGroup, CFXExportCache
 from .cfx_scene import InitCFXSCeneGroup, CFXScene, CFXPlayBlastGroup, CFXSceneTools
 from .doc import CFXDoc

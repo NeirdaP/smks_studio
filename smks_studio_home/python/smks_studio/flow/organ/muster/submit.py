@@ -19,7 +19,7 @@
 import time 
 import getpass
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ..utils.html import html_table

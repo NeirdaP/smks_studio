@@ -1,4 +1,4 @@
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from ..action.afterfx import AfterFXEdit
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExploreEditAction

@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .path import FileMixin, FolderMixin
 from ..action.edit_action import ExploreEditAction
 from ..utils.html import HtmlInfoLine

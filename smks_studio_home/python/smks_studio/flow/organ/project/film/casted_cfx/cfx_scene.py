@@ -2,7 +2,7 @@
 
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from ..blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
 from ....action.edit_action import ExploreEditAction

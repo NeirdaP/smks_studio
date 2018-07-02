@@ -1,7 +1,7 @@
 # lib imports
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 from .asset_task import AssetTask
 from ...event_log import EventLog

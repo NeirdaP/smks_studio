@@ -5,7 +5,7 @@
 import os
 import subprocess
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .shot_task import ShotTask
 from ...action.local_job import LocalJob, Jobs, RunJobAction
 from ...event_log import EventLog

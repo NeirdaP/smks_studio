@@ -5,7 +5,7 @@ import subprocess
 import getpass
 import logging
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.action.maya import MayaEnv2015

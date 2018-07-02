@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .bake_hair import HairCacheFolder, BakeHairGroup
 from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
 from ..casted_task import CastedTask
