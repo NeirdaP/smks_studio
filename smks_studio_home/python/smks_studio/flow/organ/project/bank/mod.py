@@ -36,7 +36,7 @@ class InitializeModAction(flow.Action):
         
     def run(self, button):
         if button != InitializeModAction.CANCEL_BTN:
-            self._mod.log.log('Initialize', 'Running Mod scene initialization.')
+            self._mod.log.add_entry('Initialize', 'Running Mod scene initialization.')
             assets_module.init_maya_scene(self._mod.scene.filename.get(), button, self.message.set)
             self._mod.touch()
         

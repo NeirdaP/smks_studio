@@ -84,7 +84,7 @@ class InitializeHairAction(flow.Action):
         if 'Scene' in button:
             scene = self._hair.scene
             if not scene.exists.get() or 'Reset Scene' in button:
-                self._hair.log.log('Initialize', 'Hair Scene Initialization.')
+                self._hair.log.add_entry('Initialize', 'Hair Scene Initialization.')
                 assets_module.init_maya_scene(
                     scene.filename.get(), 
                     publish_message=button, 
@@ -94,7 +94,7 @@ class InitializeHairAction(flow.Action):
         if 'Stage' in button:
             stage = self._hair.stage
             if not stage.exists.get() or 'Reset Stage' in button:
-                self._hair.log.log('Initialize', 'Hair Stage Initialization.')
+                self._hair.log.add_entry('Initialize', 'Hair Stage Initialization.')
                 assets_module.init_file(
                     filename=stage.filename.get(), 
                     publish_message=button, 

@@ -345,7 +345,7 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         return [ self.get_mapped(name) for name in self.mapped_names() ]
     
     def on_validate(self, render_layer_folder):
-        self.render.log.log('Validated Layer', render_layer_folder.name())
+        self.render.log.add_entry('Validated Layer', render_layer_folder.name())
 
 
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
