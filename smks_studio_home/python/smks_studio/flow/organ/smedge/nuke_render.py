@@ -185,12 +185,36 @@ class UpdateRenderNodeNamesAction(flow.Action):
         self._render_node_name_value.update_name_list()
         return self.get_result(close=False, refresh=False)
 
+
+class AddNukeNodeName(flow.Action):
+    node_names = flow.Parent()
+    node_name = flow.SessionParam()
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self.node_names.add(v)
+                self.node_names.touch()
+        return self.get_result()
+
+
 class NukeRenderNodeName(flow.values.ChoiceValue):
 
     STRICT_CHOICES = False
 
     _settings = flow.Parent()
 
+    add_node_name = flow.Child(AddNukeNodeName)
     update = flow.Child(UpdateRenderNodeNamesAction)
 
     @classmethod
@@ -209,7 +233,8 @@ class NukeRenderNodeName(flow.values.ChoiceValue):
         #TODO: inspect the script file to list the names...
         self._choices = ['Out', 'Out_1', 'Out_2']
         self.touch()
-        
+
+
 class ResetAction(flow.Action):
 
     _settings = flow.Parent()
@@ -337,7 +362,7 @@ class NukeRenderSettings(Abstract_NukeRenderSettings):
     extension = flow.Param('png')
     render_node_name = flow.Param(
         NukeRenderNodeName.get_default(), NukeRenderNodeName
-    ).ui(editor='choices', allow_add=True)
+    ).ui(editor='choices')
     pool = flow.Param(NukeSmedgeSubmit.get_default_pool(), PoolValue)
     priority = flow.Param(10)
     packet_size = flow.Param(5)

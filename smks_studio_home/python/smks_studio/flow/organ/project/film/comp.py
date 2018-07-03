@@ -264,10 +264,33 @@ class UpdateNukeRenderNodeNamesAction(flow.Action):
     _nrnnsv = flow.Parent()
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self._nrnnsv.update_choices()
+
+
+class AddNukeRenderNodeNameAction(flow.Action):
+
+    _nrnnsv = flow.Parent()
+    node_name = flow.SessionParam()
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self._nrnnsv.add(v)
+                self._nrnnsv.touch()
+        return self.get_result()
 
 
 class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
@@ -277,7 +300,8 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     _comp_task = flow.Parent(4)
     
     update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
-    
+    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+
     @classmethod
     def get_default(cls):
         return ['Out']
@@ -285,15 +309,15 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
         self._choices = None
-        
+
     def reset(self):
         self.set(self.get_default())
-        
+
     def choices(self):
         if self._choices is None:
             self.update_choices()
         return self._choices
-    
+
     def update_choices(self):
         script = self._comp_task.script.filename.get()
         with open(script, 'r') as fh:
@@ -316,9 +340,9 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 
     render_node_names = flow.Param(
-        NukeRenderNodeNamesSettingsValue.get_default(), 
+        NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
-    ).ui(editor='multi_choices', allow_add=True)
+    ).ui(editor='multi_choices')
     
     def reset(self):
         self.render_node_names.set('OUT')

@@ -249,11 +249,34 @@ class SaveDefaultChoicesAction(flow.Action):
         self.message.set('List saved !')
 
 
+class AddEidAction(flow.Action):
+    eids = flow.Parent()
+    node_name = flow.SessionParam()
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self.eids.add(v)
+                self.eids.touch()
+        return self.get_result()
+
+
 class VrakRenderEids(flow.values.MultiChoiceValue):
 
     STRICT_CHOICES = False
 
     defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    add_eid = flow.Child(AddEidAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
     
     @classmethod
@@ -475,7 +498,7 @@ class MayaRenderSettings(Abstract_MayaRenderSettings):
     extension = flow.Param('exr')
     vrak_render_eids = flow.Param(
         VrakRenderEids.get_default(), VrakRenderEids
-    ).ui(editor='multi_choices', allow_add=True)
+    ).ui(editor='multi_choices')
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(10)
     packet_size = flow.Param(5)
