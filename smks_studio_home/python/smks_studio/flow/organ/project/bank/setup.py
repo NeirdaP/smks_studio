@@ -65,10 +65,10 @@ class InitializeSetupAction(flow.Action):
     def do_empty(self, force=False):
         if not force:
             if self._setup.scene.exists.get():
-                self._setup.log.log('Initialize', 'Init Aborted: scene exists!')
+                self._setup.log.add_entry('Initialize', 'Init Aborted: scene exists!')
         publish_message = 'Setup Init to empty scene'
         assets_module.init_maya_scene(self._setup.scene.filename.get(), publish_message)
-        self._setup.log.log('Initialize', 'Init with empty scene.')
+        self._setup.log.add_entry('Initialize', 'Init with empty scene.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._setup.scene.trigger_on_validate()
@@ -76,7 +76,7 @@ class InitializeSetupAction(flow.Action):
     def do_init_from_mod(self, force=False):
         if not force:
             if self._setup.scene.exists.get():
-                self._setup.log.log('Initialize', 'Init Aborted: scene exists!')
+                self._setup.log.add_entry('Initialize', 'Init Aborted: scene exists!')
         mod_filename = self._setup.asset.mod.scene.filename.get()
         setup_filename = self._setup.scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._setup.asset.mod.scene.oid(),)
@@ -92,7 +92,7 @@ class InitializeSetupAction(flow.Action):
             print(trace)
             msg = ('ERROR %s:\n' % (error,))+trace
             print('####################################')
-        self._setup.log.log('Initialize', msg)
+        self._setup.log.add_entry('Initialize', msg)
         
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._setup.scene.trigger_on_validate()

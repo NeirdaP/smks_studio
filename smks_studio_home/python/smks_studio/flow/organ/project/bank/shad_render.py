@@ -99,7 +99,7 @@ class InitializeShadRenderAction(flow.Action):
         self.init_vsl(force)
         if not force:
             if self._shad_render.stage.exists.get():
-                self._shad_render.log.log('Initialize', 'Stage Init Aborted: vrak stage exists!')
+                self._shad_render.log.add_entry('Initialize', 'Stage Init Aborted: vrak stage exists!')
                 return
         
         publish_message = 'Shad Render Init to default Vrak Stage.'
@@ -108,7 +108,7 @@ class InitializeShadRenderAction(flow.Action):
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
         utils.ensure_reversionned(filename, messager)
-        self._shad_render.log.log('Initialize', 'Initialized with empty vrak stage.')
+        self._shad_render.log.add_entry('Initialize', 'Initialized with empty vrak stage.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._shad_render.stage.trigger_on_validate()
@@ -117,7 +117,7 @@ class InitializeShadRenderAction(flow.Action):
         from smks_studio.flow.organ.organ_procs import utils as utils
         if not force:
             if self._shad_render.vsl.exists.get():
-                self._shad_render.log.log('Initialize', 'VSL Init Aborted: vsl exists!')
+                self._shad_render.log.add_entry('Initialize', 'VSL Init Aborted: vsl exists!')
                 return
         
         publish_message = 'Shad Render Init to default VSL.'
@@ -126,7 +126,7 @@ class InitializeShadRenderAction(flow.Action):
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
         utils.ensure_reversionned(filename, messager)
-        self._shad_render.log.log('Initialize', 'Initialized with empty VSL.')
+        self._shad_render.log.add_entry('Initialize', 'Initialized with empty VSL.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._shad_render.vsl.trigger_on_validate()

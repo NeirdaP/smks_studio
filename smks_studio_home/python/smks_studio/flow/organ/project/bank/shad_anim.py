@@ -99,7 +99,7 @@ class SubmitInitializeAction(RunJobAction):
         return ['Confirm']
 
     def do_init_from_setup(self):
-        self._parent.shad_anim.log.log('Initialize', 'Setup was updated and requested an Initialization.')
+        self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
         self.run('any button')
         
 class InitializeJobs(Jobs):
