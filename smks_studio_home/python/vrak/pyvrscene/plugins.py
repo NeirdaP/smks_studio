@@ -167,6 +167,7 @@ class UVWGenMayaPlace2dTexture(_VrayPluginWrapper):
             'offset_v',
             'noise_u',
             'noise_v',
+            'rotate_uv',
         )
         skipped = [ i+'_tex' for i in auto_tex ]
         done = set()
@@ -487,6 +488,15 @@ class Baka_with_both_eyelids(_VrayPluginWrapper): pass
 class MayaMultiplyDivide(_VrayPluginWrapper): pass
 class TexGrid(_VrayPluginWrapper): pass
 class TexHairSampler(_VrayPluginWrapper): pass
+class TexLuminance(_VrayPluginWrapper): pass
+class MtlRoundEdges(_VrayPluginWrapper): pass
+class ColorCorrection(_VrayPluginWrapper): pass
+class TexBulge(_VrayPluginWrapper): pass
+class UVWGenProjection(_VrayPluginWrapper): pass
+class MayaProjectionTex(_VrayPluginWrapper): pass
+class TexRaySwitch(_VrayPluginWrapper): pass
+class TexChecker(_VrayPluginWrapper): pass
+class TexSurfaceLuminance(_VrayPluginWrapper): pass
 
 
 def _create_plugin_class(plugin_class_name):
