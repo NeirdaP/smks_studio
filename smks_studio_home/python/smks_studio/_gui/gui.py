@@ -413,7 +413,6 @@ class CustomTitleBar(DockTitleBar):
                     child.widget().deleteLater()
                 layout.removeItem(child)
                 child = layout.takeAt(0)
-            layout.addWidget(self.title_lbl)
             self.installed = False
 
     def sizeHint(self):
