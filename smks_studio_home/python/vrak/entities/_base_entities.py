@@ -237,6 +237,14 @@ class Render(Executable):
                     print e
                 maya.mel.eval('pgYetiVRayPreRender')
                 #maya.mel.eval('pgYetiMentalRayPreRender')
+            #Max add glm prerender
+            if render_params.get('USE_GLM', False):
+                print 'Using Golaem'
+                try:
+                    maya.cmds.loadPlugin('glmCrowd.mll')
+                except Exception, e:
+                    print e
+                maya.mel.eval('glmRenderCallback("PreRender")')
 
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
