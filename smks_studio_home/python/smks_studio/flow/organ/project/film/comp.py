@@ -342,7 +342,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
     render_node_names = flow.Param(
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
-    ).ui(editor='multi_choices')
+    ).ui(editor='multichoice')
     
     def reset(self):
         self.render_node_names.set('OUT')
@@ -358,6 +358,12 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
 
 
+class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
+    """
+    override default extension
+    """
+    extension = flow.Param('png', muster_submit.ExtensionValue)
+
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
@@ -365,7 +371,7 @@ class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
-    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+    sequence_settings = flow.Child(SequenceSettingsGroup)
 
     def reset(self):
         self.version.reset()
@@ -472,7 +478,7 @@ class NukeToolActionScript(flow.Action):
     _comp = flow.Parent(2)
 
     def needs_dialog(self):
-        return True
+        return False
 
     def get_pyscript(self, func, *args, **kwargs):
         def_script, call_script = get_call_script(
@@ -495,6 +501,9 @@ def update_range(first, last):
 
 class UpdateRangeAction(NukeToolActionScript):
 
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         montage = self._comp.shot.montage
         try:
@@ -511,11 +520,14 @@ def show_read_manager():
 
 
 class ShowReadManagerAction(NukeToolActionScript):
-            
+
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
-       self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
-       return self.get_result(close=False)
-       # return self.get_result(close=True)
+        self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
+        return self.get_result(close=False)
+        # return self.get_result(close=True)
 
 
 class SupaSaveAction(NukeToolActionScript):

@@ -521,6 +521,7 @@ class AddToReVersionAction(flow.Action):
         if button == self.CANCEL_BUTTON:
             return
         self._file.do_add_to_reversion()
+        self._file.touch()
         
 class StealWorkAction(flow.Action):
     
