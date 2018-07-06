@@ -29,7 +29,7 @@ class NukeSmedgeSubmit(BaseSmedgeSubmitter):
         self.pool_name = 'DefaultPool'
         self.priority = 10
         self.single_cpu = 0 # 0=one per engine 1= one per cpu
-        self.packet_size = 5
+        self.packet_size = 30
 
         self.repo_write_path = None # must have the correct version in the path!
         self.image_extension = 'png'

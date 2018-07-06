@@ -29,7 +29,7 @@ class VrakSmedgeSubmit(BaseSmedgeSubmitter):
         self.pool_name = 'DefaultPool'
         self.priority = 10
         self.single_cpu = 0 # 0=one per engine 1= one per cpu
-        self.packet_size = 5
+        self.packet_size = 1
 
         self.repo_write_path = None # must have the correct version in the path!
         self.image_extension = 'exr'
@@ -498,7 +498,7 @@ class MayaRenderSettings(Abstract_MayaRenderSettings):
     extension = flow.Param('exr')
     vrak_render_eids = flow.Param(
         VrakRenderEids.get_default(), VrakRenderEids
-    ).ui(editor='multi_choices')
+    ).ui(editor='multichoice')
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(10)
     packet_size = flow.Param(5)
