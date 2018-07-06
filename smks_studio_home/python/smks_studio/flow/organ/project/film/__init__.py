@@ -53,6 +53,7 @@ class CreateFilmAction(flow.Action):
         film_name = str(self.film_name.get()) # cannot use unicode in **kwargs :/
         self._films.add(film_name)
         self.message.set('Film %r created.' % (film_name,))
+        self._films.touch()
 
 class RemoveFilmAction(flow.Action):
     

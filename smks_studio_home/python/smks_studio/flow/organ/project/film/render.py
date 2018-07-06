@@ -303,6 +303,7 @@ class RefreshRenderLayersAction(flow.Action):
         self.message.set('Refreshing')
         self._render_layers._refresh(self._progress)
         self.message.set('')
+        return self.get_result()
     
     def _progress(self, nb_step, curr_step, msg):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))

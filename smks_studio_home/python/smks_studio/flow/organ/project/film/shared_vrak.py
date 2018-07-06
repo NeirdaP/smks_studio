@@ -42,6 +42,7 @@ class CreateExtraVrakAction(flow.Action):
             return self.get_result(close=False)
 
         self._stages.do_create_stage(name)
+        self._stages.touch()
 
 class ExtraVrakStages(flow.Map, FolderMixin):
 

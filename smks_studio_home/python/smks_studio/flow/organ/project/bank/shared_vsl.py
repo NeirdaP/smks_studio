@@ -41,6 +41,8 @@ class CreateExtraVSLAction(flow.Action):
             return self.get_result(close=False)
 
         self._vsls.do_create_vsl(name)
+        self._vsls.touch()
+        return self.get_result()
 
 class ExtraVSLFiles(flow.Map, FolderMixin):
 

@@ -195,6 +195,7 @@ class RemoveBankAction(flow.Action):
         self._banks.remove(bank_name)
         action.message.set('Bank %r Removed.' % (bank_name,))
         self._banks.touch()
+        return self.get_result()
 
 
 class Banks(flow.Map, FolderMixin):
