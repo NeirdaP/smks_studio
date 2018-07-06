@@ -68,6 +68,7 @@ class CreateCutAction(flow.Action):
         self._edit.add(cut_name)
         self._edit.touch()
         self.message.set('Cut %s/%s created.' % (self._edit.name(), cut_name,))
+        return self.get_result()
 
 class Cuts(flow.Map, FolderMixin):
 
@@ -106,6 +107,7 @@ class CreateEditAction(flow.Action):
         self._edits.add(edit_name)
         self._edits.touch()
         self.message.set('Edit %r created.' % (edit_name,))
+        return self.get_result()
 
 class Edith(flow.Map, FolderMixin):
     

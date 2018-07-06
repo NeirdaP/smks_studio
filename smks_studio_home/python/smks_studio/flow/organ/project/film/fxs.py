@@ -318,6 +318,7 @@ class RemoveFx(flow.Action):
         self._fxs.remove(button)
         self.message.set('Fx removed: '+button)
         self.confirm.set(False)
+        self._fxs.touch()
         self.get_result(close=False, refresh=True)
         
 class FxScenes(flow.Map, FolderMixin):

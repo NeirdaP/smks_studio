@@ -296,6 +296,7 @@ class ClearCastingAction(flow.Action):
         if button != 'Confirm':
             return
         self._casting.clear()
+        self._casting.touch()
 
 class ToggleMoreInfosAction(flow.Action):
     

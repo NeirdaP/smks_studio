@@ -424,14 +424,14 @@ class SequenceSettingsGroup(SettingsGroup):
             step=self.step.resolved(),
             extension=self.extension.resolved(),
         ))
-        
+
 
 class VrakRenderSettingsGroup(SettingsGroup):
     
     cam_names = flow.Param('', CamNamesValue)
     vrak_render_eids = flow.Param(
         VrakRenderEidsValue.get_default(), VrakRenderEidsValue
-    ).ui(editor='multi_choices')
+    ).ui(editor='multichoice')
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
     
     def reset(self):
