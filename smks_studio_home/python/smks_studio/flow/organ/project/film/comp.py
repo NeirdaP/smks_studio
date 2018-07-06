@@ -472,7 +472,7 @@ class NukeToolActionScript(flow.Action):
     _comp = flow.Parent(2)
 
     def needs_dialog(self):
-        return True
+        return False
 
     def get_pyscript(self, func, *args, **kwargs):
         def_script, call_script = get_call_script(
@@ -495,6 +495,9 @@ def update_range(first, last):
 
 class UpdateRangeAction(NukeToolActionScript):
 
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         montage = self._comp.shot.montage
         try:
@@ -511,11 +514,14 @@ def show_read_manager():
 
 
 class ShowReadManagerAction(NukeToolActionScript):
-            
+
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
-       self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
-       return self.get_result(close=False)
-       # return self.get_result(close=True)
+        self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
+        return self.get_result(close=False)
+        # return self.get_result(close=True)
 
 
 class SupaSaveAction(NukeToolActionScript):
