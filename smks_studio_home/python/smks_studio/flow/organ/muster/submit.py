@@ -538,6 +538,7 @@ class SubmitMusterAction(flow.Action):
         if button != 'Submit':
             return
         self._muster_group.do_submit()
+        self._muster_group.jobs.touch()
 
 
 #
