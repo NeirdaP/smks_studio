@@ -64,7 +64,7 @@ class SharedVraks(flow.Object, FolderMixin):
 
     film_vrak = flow.Child(FilmVrak)
 
-    extra = flow.Child(ExtraVrakStages)
+    extra = flow.Child(ExtraVrakStages).ui(sort_by="name")
 
     def get_all_stage_paths(self):
         return [self.film_vrak.filename.get()] + [

@@ -35,7 +35,7 @@ class Film(flow.Object, FolderMixin):
     
     bank = flow.Child(FilmBank)
     shared_vrak = flow.Child(SharedVraks)
-    sequences = flow.Child(Sequences)
+    sequences = flow.Child(Sequences).ui(sort_by="name")
     create_edit_cut = flow.Child(CreateEditCutAction)
 
     
