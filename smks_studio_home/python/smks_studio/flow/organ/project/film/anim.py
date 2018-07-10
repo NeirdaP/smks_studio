@@ -513,15 +513,7 @@ class Anim(ShotTask):
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.on_validate_options.do_bake.get():
-                project = self.root().project()
-                bake_anim_to_alembic = project.settings.maya.bake_anim_to_alembic.get()
-                if bake_anim_to_alembic:
-                    self.log.add_entry('Validate Scene', 'Submitting bake job.')
-                    self.shot.bake.update_archive.submit.submit_from_anim_validation()
-                else:
-                    self.log.add_entry('Validate Scene', 'Submitting direct-cook job.')
-                    self.shot.bake.update_scene.submit.submit_from_anim_validation()
-                self.shot.touch()
+                self.log.add_entry('Validate Scene', 'Submitting bake job.')
+                self.shot.bake.update_archive.submit.submit_from_anim_validation()
             else:
-                self.log.log('Validate Scene', 'Configured to not submit bake...')
-            self.touch()
+                self.log.add_entry('Validate Scene', 'Configured to not submit bake...')
