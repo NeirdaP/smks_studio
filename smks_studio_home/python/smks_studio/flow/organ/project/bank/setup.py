@@ -127,7 +127,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    update_shad_anim = flow.Param(True).ui(editor='bool')
+    # update_shad_anim = flow.Param(True).ui(editor='bool')
     force_update_for_anim = flow.Param(True).ui(editor='bool')
     update_shad_render = flow.Param(True).ui(editor='bool')
     init_hair = flow.Param(True).ui(editor='bool')
@@ -152,17 +152,11 @@ class Setup(AssetTask):
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
         
-        if self.on_validate_options.update_shad_anim.get():
-            shad_anim = self.asset .shad_anim
-            if not shad_anim.scene.exists.get():
-                self.log.add_entry('Validate', 'Shad Anim scene does not exists, submitting initialization.')
-                shad_anim.initialize.submit.do_init_from_setup()
-            else:
-                if self.on_validate_options.force_update_for_anim.get():
-                    self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
-                    shad_anim.update_for_anim.submit.submit_from_setup()
-                else:
-                    self.log.add_entry('Validate', 'Shad Anim scene already exists, foce for-anim update not requested: nothing to do.')
+        if self.on_validate_options.force_update_for_anim.get():
+            self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
+            self.asset.shad_anim.update_for_anim.submit.submit_from_setup()
+        else:
+            self.log.add_entry('Validate', 'Shad Anim scene already exists, foce for-anim update not requested: nothing to do.')
         
         if self.on_validate_options.update_shad_render.get():
             shad_render = self.asset.shad_render
