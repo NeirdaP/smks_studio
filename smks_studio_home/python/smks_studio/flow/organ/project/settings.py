@@ -19,6 +19,7 @@ class MayaSettings(flow.Object):
 
     project_path = flow.Computed()
     user_away_path = flow.Computed()
+    bake_anim_to_alembic = flow.Param(True).ui(editor='bool')
 
     def compute_child_value(self, child_value):
         if child_value is self.project_path:
