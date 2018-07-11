@@ -198,14 +198,6 @@ class CastingItem(flow.Object):
     def get_shad_render_stage(self):
         asset = self.asset.get()
         return asset.shad_render.stage.filename.get()
-    
-    def get_shad_hair_stages(self):
-        asset = self.asset.get()
-        if not asset.asset_config.has_hair.get():
-            return []
-        hair_shad_stage = asset.hair.stage.filename.get()
-        hair_cache_stage = self.hair.hair_cache.get_VALID_vrak_filename()
-        return [hair_shad_stage, hair_cache_stage]
         
     def get_render_cam_name(self):
         asset = self.asset.get()
@@ -546,10 +538,6 @@ class Casting(flow.Map):
                 stage = casting_item.get_shad_render_stage()
                 if stage not in ret:
                     ret.append(stage)
-                hair_stages = casting_item.get_shad_hair_stages()
-                for stage in hair_stages:
-                    if stage not in ret:
-                        ret.append(stage) 
         return ret
 
     def get_render_camera_names(self):
