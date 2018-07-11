@@ -267,17 +267,18 @@ def reap_for_anim(bksn_set_name, messager):
             maya.cmds.file(path, importReference=True)
         ref_paths = maya.cmds.file(query=True, reference=True)
 
-    messager('Getting rid of the Setup namespace.')
-    try:
-        maya.cmds.namespace(moveNamespace=(':Setup', ':'), force=True)
-    except:
-        traceback.print_exc()
-        raise Exception("Error while transferring 'Setup' namespace content to root namespace (name clash?)")
-    try:
-        maya.cmds.namespace(removeNamespace=':Setup')
-    except:
-        traceback.print_exc()
-        raise Exception("Error while removing 'Setup' namespace (namespace not empty?)")
+    if 0:
+        messager('Getting rid of the Setup namespace.')
+        try:
+            maya.cmds.namespace(moveNamespace=(':Setup', ':'), force=True)
+        except:
+            traceback.print_exc()
+            raise Exception("Error while transferring 'Setup' namespace content to root namespace (name clash?)")
+        try:
+            maya.cmds.namespace(removeNamespace=':Setup')
+        except:
+            traceback.print_exc()
+            raise Exception("Error while removing 'Setup' namespace (namespace not empty?)")
 
     assert_selection_set_exists(bksn_set_name, messager)
     
