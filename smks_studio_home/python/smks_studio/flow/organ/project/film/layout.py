@@ -88,7 +88,7 @@ class Layout(Task):
         
     log = flow.Child(EventLog).ui(hidden=True)
 
-    casting = flow.Child(Casting)
+    casting = flow.Child(Casting).ui(sort_by="name")
     montage = flow.Child(Montage)
     
     split = flow.Child(SplitGroup)
