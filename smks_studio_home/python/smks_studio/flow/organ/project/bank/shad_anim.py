@@ -308,12 +308,12 @@ class MayaContextTools(flow.Object):
     
 class ShadAnim(AssetTask):
 
-    scene = flow.Child(MayaTaskScene)
+    scene = flow.Child(MayaTaskScene).ui(hidden=True)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-    
-    initialize = flow.Child(InitializeGroup)
-    on_validate_options = flow.Child(OnValidateParams)
+
+    initialize = flow.Child(InitializeGroup).ui(hidden=True)
+    on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     
     for_anim_scene = flow.Child(ForAnimScene)
     update_for_anim = flow.Child(UpdateForAnimGroup)

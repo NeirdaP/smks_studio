@@ -67,8 +67,8 @@ class Asset(flow.Object, FolderMixin):
     facial = flow.Child(Facial)
     setup = flow.Child(Setup)
     hair = flow.Child(Hair)
-    shad_anim = flow.Child(ShadAnim).ui(hidden=True)
     shad_render = flow.Child(ShadRender)
+    shad_anim = flow.Child(ShadAnim).ui(label='Actor')
 
     sources = flow.Child(AssetSourcesFolder)
         
