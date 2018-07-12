@@ -131,7 +131,12 @@ class SubmitInitializeAction(RunJobAction):
             self.message.set('This will create the Anim scene.')
         else:
             self.message.set('This will reset the Anim scene and validate it if requested')
-        return [self.INIT_FROM_LAYOUT, self.INIT_NO_ANIM]
+
+        film, seq, shot, dept = self._group.anim.get_film_seq_shot_dept()
+        if shot is not None:
+            return [self.INIT_FROM_LAYOUT, self.INIT_NO_ANIM]
+        else:
+            return ['Init Scene']
 
     def run(self, button):
         if button == self.INIT_FROM_LAYOUT:

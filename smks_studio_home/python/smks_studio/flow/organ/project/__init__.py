@@ -29,7 +29,7 @@ class OrganProject(flow.Object, FolderMixin):
 
     edith = flow.Child(Edith).ui(sort_by="name")
 
-    store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False)
+    store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
     muster = flow.Child(Muster)
 
     settings = flow.Child(Settings)
