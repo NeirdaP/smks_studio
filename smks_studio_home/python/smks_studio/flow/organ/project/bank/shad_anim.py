@@ -122,7 +122,7 @@ class InitializeGroup(flow.Object):
 
 
  
-def update_for_anim(worker, log_filename, maya_settings, shad_anim_scene, bksn_set_name, for_anim_scene):
+def update_for_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_name, for_anim_scene):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
     NB_STEPS = 3
@@ -130,7 +130,7 @@ def update_for_anim(worker, log_filename, maya_settings, shad_anim_scene, bksn_s
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
     assets_module.update_for_anim(
-        maya_settings, shad_anim_scene, bksn_set_name, for_anim_scene, worker.message
+        maya_settings, setup_scene, bksn_set_name, for_anim_scene, worker.message
     )
     
     # This must be called to trigger next jobs in the pipeline:
@@ -148,7 +148,7 @@ class UpdateForAnimJob(MayaLocalJob):
         return log_path
 
     def _build_script(self):
-        shad_anim_scene = self.get_shad_anim_scene()
+        setup_scene = self.get_setup_scene()
         for_anim_scene = self.get_for_anim_scene()
         bksn_set_name = self.get_bksn_set_name()
         
@@ -161,7 +161,7 @@ class UpdateForAnimJob(MayaLocalJob):
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
-            shad_anim_scene=shad_anim_scene,
+            setup_scene=setup_scene,
             bksn_set_name=bksn_set_name,
             for_anim_scene=for_anim_scene,
         )
@@ -175,6 +175,9 @@ class UpdateForAnimJob(MayaLocalJob):
     
     def get_bksn_set_name(self):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
+
+    def get_setup_scene(self):
+        return self._task_group.shad_anim.asset.setup.scene.filename.get()
     
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not

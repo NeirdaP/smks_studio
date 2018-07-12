@@ -152,7 +152,7 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
 #    
 #    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
     
-def update_for_anim(maya_settings, shad_anim_scene, bksn_set_name, for_anim_scene, messager):
+def update_for_anim(maya_settings, setup_scene, bksn_set_name, for_anim_scene, messager):
     messager = messager or print_message
     
     from . import maya
@@ -162,7 +162,7 @@ def update_for_anim(maya_settings, shad_anim_scene, bksn_set_name, for_anim_scen
     # init a reversionned file if it does not exists yet:
     utils.ensure_file_exists(for_anim_scene, add_to_reversion=True, messager=messager)
 
-    maya.open_scene(shad_anim_scene, maya_settings, messager)
+    maya.open_scene(setup_scene, maya_settings, messager)
     maya.reap_for_anim(bksn_set_name, messager)
     maya.save_scene_as(for_anim_scene, messager)
     
