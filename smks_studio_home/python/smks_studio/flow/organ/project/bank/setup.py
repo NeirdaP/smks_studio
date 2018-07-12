@@ -127,6 +127,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
+    update_shad_anim = flow.Param(True).ui(editor='bool')
     force_update_for_anim = flow.Param(True).ui(editor='bool')
     update_shad_render = flow.Param(True).ui(editor='bool')
     init_hair = flow.Param(True).ui(editor='bool')
