@@ -270,4 +270,6 @@ class Admin(flow.Object):
     create_folders = flow.Child(CreateFoldersAction)
     reversion = flow.Child(ReversionAdmin)
     organ = flow.Child(OrganActions)
-    project_monkey_patch = flow.Child(ProjectMonkeyPatch)
+    # We start kabaret2.0 without MonkeyPatch support
+    # We'll re-activate them or get ride of them for good after a testing period...
+    project_monkey_patch = flow.Child(ProjectMonkeyPatch).ui(hidden=True)
