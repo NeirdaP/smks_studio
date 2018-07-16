@@ -237,6 +237,21 @@ def add_reference(ref_scene_path, namespace, messager):
     )
     return new_nodes
 
+
+def add_alembic_reference(ref_scene_path, namespace, messager):
+    messager('Adding Reference to Alembic (%s:)%s' % (namespace, ref_scene_path,))
+
+    import maya.cmds  # @UnresolvedImport
+
+    new_nodes = maya.cmds.file(
+        ref_scene_path,
+        reference=True,
+        type="Alembic",
+        namespace=namespace,
+        returnNewNodes=True,
+    )
+    return new_nodes
+
 #def reap_setup_for_anim(to_bake_set_name, messager):
 #    messager('Reaping Setup for Anim')
 #    

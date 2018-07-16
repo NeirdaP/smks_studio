@@ -282,7 +282,12 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
 
-def cook_archive(maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene, messager):
+def cook_archive(
+    maya_settings, alembic_read_path,
+    namespace_to_alembic_override_cache,
+    namespace_to_alembic_static_cache,
+    cooked_scene, messager
+    ):
     messager = messager or print_message
     
     from . import maya
@@ -295,8 +300,13 @@ def cook_archive(maya_settings, alembic_read_path, namespace_to_alembic_override
     
     maya.open_new_scene(cooked_scene, maya_settings, messager)
     maya.import_alembic_cache(alembic_read_path, None, messager)
+
     for namespace, alembic_override_cache in namespace_to_alembic_override_cache.items():
         maya.replace_shapes_with_override_cache(alembic_override_cache, namespace, hide_only=True, messager=messager)
+
+    for namespace, cache in namespace_to_alembic_static_cache.items():
+        maya.add_alembic_reference(cache, namespace, messager)
+
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
 
