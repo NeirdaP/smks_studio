@@ -139,10 +139,13 @@ class AssetConfig(flow.Object):
 class BakableAssetConfig(AssetConfig):
 
     bksn_set_name = flow.Computed().ui(label='BKSN Set Name')
+    bksn_static_set_name = flow.Computed().ui(label='BKSN Static Set Name')
 
     def compute_child_value(self, child_value):
         if child_value == self.bksn_set_name:
             self._update_bksn_set_name()
+        elif child_value == self.bksn_static_set_name:
+            self._update_bksn_static_set_name()
         else:
             return super(BakableAssetConfig, self).compute_child_value(child_value)
     
@@ -151,8 +154,16 @@ class BakableAssetConfig(AssetConfig):
             '%s_BKSN' % (self.asset.name(),)
         )
 
+    def _update_bksn_static_set_name(self):
+        self.bksn_static_set_name.set(
+            '%s_BKSN_STATIC' % (self.asset.name(),)
+        )
+
     def get_bksn_set_name(self):
         return self.bksn_set_name.get()
+
+    def get_bksn_static_set_name(self):
+        return self.bksn_static_set_name.get()
 
 class CharAssetConfig(BakableAssetConfig):
 
