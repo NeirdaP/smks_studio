@@ -1,7 +1,7 @@
 # lib imports
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .base_submit import BaseSmedgeSubmitter, PoolValue
@@ -29,7 +29,7 @@ class VrakSmedgeSubmit(BaseSmedgeSubmitter):
         self.pool_name = 'DefaultPool'
         self.priority = 10
         self.single_cpu = 0 # 0=one per engine 1= one per cpu
-        self.packet_size = 5
+        self.packet_size = 1
 
         self.repo_write_path = None # must have the correct version in the path!
         self.image_extension = 'exr'
@@ -249,11 +249,34 @@ class SaveDefaultChoicesAction(flow.Action):
         self.message.set('List saved !')
 
 
+class AddEidAction(flow.Action):
+    eids = flow.Parent()
+    node_name = flow.SessionParam()
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self.eids.add(v)
+                self.eids.touch()
+        return self.get_result()
+
+
 class VrakRenderEids(flow.values.MultiChoiceValue):
 
     STRICT_CHOICES = False
 
     defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    add_eid = flow.Child(AddEidAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
     
     @classmethod
@@ -475,7 +498,7 @@ class MayaRenderSettings(Abstract_MayaRenderSettings):
     extension = flow.Param('exr')
     vrak_render_eids = flow.Param(
         VrakRenderEids.get_default(), VrakRenderEids
-    ).ui(editor='multi_choices', allow_add=True)
+    ).ui(editor='multichoice')
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(10)
     packet_size = flow.Param(5)

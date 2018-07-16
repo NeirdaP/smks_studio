@@ -7,47 +7,120 @@
 
 '''
 
-import os
+import os, logging
+
+from qtpy import QtCore, QtWidgets
 
 import nuke  # @UnresolvedImport
 import nukescripts.panels  # @UnresolvedImport
 
-print("WARNING: Not implemented !")
+from kabaret.app.ui.gui.embedded import KabaretEmbeddedGUISession
+from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowContextView
 
-_CLIENT = None
+_SESSION = None
 _CONTEXT_OID = None
 _TICK_TIMER = None
 
-def get_client():
-    global _CLIENT
-    return _CLIENT
 
-def on_client_ready():
-    print('Kabaret Client Connected!')
-    
-def init_client():
-    global _CLIENT
+class FlowContextPanel(FlowContextView):
+    '''
+    Overrides the FlowContextView to allow existing w/o a main_window and using the
+    global client.
+    '''
+
+    def __init__(self):
+        session = get_session()
+        super(FlowContextPanel, self).__init__(session, session.main_window_manager, None)
+
+    def delete_on_close(self):
+        return True
+
+    def duplicate_view(self, *extra_args, **extra_kwargs):
+        raise NotImplementedError('yet...')
+
+class FlowObjectPanel(FlowView):
+    '''
+    Overrides the FlowObjectView to allow existing w/o a main_window and using the
+    global client.
+    '''
+
+    def __init__(self):
+        session = get_session()
+        super(FlowObjectPanel, self).__init__(session, session.main_window_manager, None)
+
+    def delete_on_close(self):
+        return True
+
+    def duplicate_view(self, *extra_args, **extra_kwargs):
+        raise NotImplementedError('yet...')
+
+
+class SmksNukeSession(KabaretEmbeddedGUISession):
+
+    def register_view_types(self):
+        type_name = self.main_window_manager.register_view_type(FlowContextPanel)
+        self.main_window_manager.add_view(type_name)
+        type_name = self.main_window_manager.register_view_type(FlowObjectPanel)
+        self.main_window_manager.add_view(type_name)
+
+    def find_main_window(self):
+        # NOTE: experimental
+        app = QtWidgets.QApplication.instance()
+        for widget in app.topLevelWidgets():
+            if widget.metaObject().className() == 'Foundry::UI::DockMainWindow':
+                return widget
+
+    def start(self):
+        menubar = nuke.menu("Nuke")
+        k_menu = menubar.addMenu("-[ K ]-")
+
+        widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
+        name = 'Kabaret Context Tools'
+        id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
+        flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
+
+        def addFlowContextPanel(widget=widget, name=name, id=id):
+            pane = nuke.getPaneFor('Properties.1')
+            flow_context_panel_type(widget, name, id).addToPane(pane)
+
+        k_menu.addCommand(name, addFlowContextPanel)
+
+        widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel"
+        name = 'Kabaret Browser'
+        id = 'com.supamonks.kabaret.nuke.FlowObjectPanel'
+        flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
+
+        def addFlowObjectPanel(widget=widget, name=name, id=id):
+            pane = nuke.getPaneFor('Viewer.1')
+            flow_object_panel_type(widget, name, id).addToPane(pane)
+
+        k_menu.addCommand(name, addFlowObjectPanel)
+
+
+def get_session():
+    return _SESSION
+
+def init_session():
+    global _SESSION
     global _TICK_TIMER
 
-    # TODO: remplace client
-    print("WARNING: Not implemented !")
+    _SESSION = SmksNukeSession(session_name="SmksNuke")
+    print('Installing Kabaret Embedded Session')
+    _SESSION.cmds.Cluster.connect_from_env()
+    logging.getLogger('kabaret.smks_studio.client').info('Session Start')
+    timer = QtCore.QTimer()
+    timer.timeout.connect(_SESSION.tick)
+    timer.start(100)
+    _SESSION.start()
 
-    # from kabaret.app.ui.gui import embedded
-    # _CLIENT = embedded.create_client()
-    # _CLIENT.add_ready_handler(on_client_ready)
-    #
-    # _TICK_TIMER = QtCore.QTimer()
-    # _TICK_TIMER.timeout.connect(_CLIENT.tick)
-    # _TICK_TIMER.start(100)
-    #
-    # nuke.addOnScriptClose(uninit_client)
+    nuke.addOnScriptClose(uninit_session)
 
-    return _CLIENT
+    return _SESSION
 
-def uninit_client():
-    client = get_client()
-    client.stop()
-    
+def uninit_session():
+    session = get_session()
+    session.close()
+
 def get_context_oid():
     return _CONTEXT_OID
 
@@ -85,34 +158,16 @@ def first_root_creation_callback(to_call):
     nuke.removeOnCreate(first_root_creation_callback)
     
 def install_kabaret():
-    set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
-    init_client()
+    try:
+        set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
+        init_session()
+    except:
+        import traceback
+        print(traceback.format_exc())
+        traceback.print_exc()
+        raise
 
-    menubar=nuke.menu("Nuke")
-    k_menu=menubar.addMenu("-[ K ]-")
-    
-    widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
-    name = 'Kabaret Context Tools'
-    id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
-    flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
 
-    def addFlowContextPanel(widget=widget, name=name, id=id):
-        pane = nuke.getPaneFor('Properties.1')
-        flow_context_panel_type(widget, name, id).addToPane(pane)
-    k_menu.addCommand(name, addFlowContextPanel)
-
-    widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel"
-    name = 'Kabaret Browser' 
-    id = 'com.supamonks.kabaret.nuke.FlowObjectPanel' 
-    flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
-    
-    def addFlowObjectPanel(widget=widget, name=name, id=id):
-        pane = nuke.getPaneFor('Viewer.1')
-        flow_object_panel_type(widget, name, id).addToPane(pane)
-    k_menu.addCommand(name, addFlowObjectPanel)
-
-    nuke.addOnCreate(first_root_creation_callback, args=addFlowContextPanel, nodeClass='Root')
-    
 def generic_init():
     print('Installing Organ Nuke GUI.')
 
@@ -123,7 +178,7 @@ def generic_init():
     smks_nodes_menu.addCommand('Supa Mattes', '__import__("smks_nuke.supa_matte", fromlist=["smks_nuke"]).create_supa_mattes()')
     #smks_nodes_menu.addCommand('Out', 'nuke.createNode("SMKS_Out")')
     #smks_nodes_menu.addCommand('ReadCheck', 'nuke.createNode("SMKS_ReadCheck")')
-    
+
     print('Branding UI Colors')
     nuke.toNode("preferences")['DAGBackColor'].setValue(824123903)
 

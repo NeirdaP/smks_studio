@@ -5,7 +5,7 @@ import os
 import shutil
 import logging
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .entry import Entry
 from ..path import FolderMixin
 

@@ -5,7 +5,7 @@ import subprocess
 import getpass
 import logging
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.action.maya import MayaEnv2015
@@ -330,16 +330,27 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('-> NEW FOLDER CREATED ' + name + ' ' + str(newJob.getJobId()))
         return self._create_folders(session, path[1:], newJob.getJobId())
 
-    def _get_or_create_job_folder(self, session, filename_object, dept):        
+    def ensure_folder_exists(self, session, job_path):
+        folders = self._get_folders(session)
+        parent_id = None
+        i = 0
+        for i, name in enumerate(job_path):
+            _parent_id = folders.get(job_path[0:i + 1])
+            if _parent_id is None:
+                break
+            parent_id = _parent_id
+        return self._create_folders(session, job_path[i:], parent_id)
+
+    def _get_or_create_job_folder(self, session, filename_object, dept):
         folders = self._get_folders(session)
         
         project_name = str(self.root().project().name())
         film_seq_shot = filename_object.path_basename().split('-',1)[0]
-        path = (project_name, dept, film_seq_shot)
+        job_path = tuple([project_name] + film_seq_shot.split('_') + [dept])
         
-        folder_id = folders.get(path)
+        folder_id = folders.get(job_path)
         if folder_id is None:
-            return self._create_folders(session, path)
+            return self.ensure_folder_exists(session, job_path)
         return folder_id
     
     def get_vray_job_name(self, project_name, scene_path, version, cam_name, render_name):         
@@ -370,9 +381,8 @@ class Muster(flow.Object):
         session = self.get_session()
         if session is None:
             self.submit_error(scene_object.oid(), 'Could not connect to muster')
-            
-        #TMPparent_id = self._get_or_create_job_folder(session, scene_object, dept)
-        parent_id = None
+
+        parent_id = self._get_or_create_job_folder(session, scene_object, dept)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -470,8 +480,10 @@ class Muster(flow.Object):
                 newJob.attributeSetString('job_file', scene_path)
                 newJob.attributeSetString('job_project', maya_project_path)
                 newJob.attributeSetString('output_folder', destination_folder)
-                newJob.attributeSetFloat('start_frame', first)
-                newJob.attributeSetFloat('end_frame', last)
+                # Muster parameters for Maya VRay template have changed from start/end_frame to frames_range
+                # newJob.attributeSetFloat('start_frame', first)
+                # newJob.attributeSetFloat('end_frame', last)
+                newJob.attributeSetString('frames_range', '%r-%r' % (first, last))
                 newJob.attributeSetFloat('by_frame', step)
                 newJob.attributeSetInt('step_by', step)
                 newJob.attributeSetInt('MAYADIGITS', 1)
@@ -510,7 +522,7 @@ class Muster(flow.Object):
                     self.submit_error(scene_oid, err.getDescription())
                 else:
                     job_id = newJob.getJobId()
-                    logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + job_id)
+                    logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + str(job_id))
                     self._log('Job Submitted', 'ID=%r (%s)' % (job_id, scene_oid))
                     job_ids.append(job_id)
                 
@@ -523,7 +535,7 @@ class Muster(flow.Object):
             script_object, output_path, version,
             render_node_names,
             first, last, step, image_extension, env,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]
         ):
         '''
         NB: output_path must be in WORK and a versionned folder, each revision will contain sub folder per write node.
@@ -534,8 +546,7 @@ class Muster(flow.Object):
         if session is None:
             self.submit_error(script_object.oid(), 'Could not connect to muster')
 
-        #TMP parent_id = self._get_or_create_job_folder(session, script_object, dept)
-        parent_id = None
+        parent_id = self._get_or_create_job_folder(session, script_object, dept)
         
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -615,8 +626,10 @@ class Muster(flow.Object):
                 newJob.attributeSetString('memo', notes)
             newJob.attributeSetString('job_file', script_path)
             newJob.attributeSetString('output_folder', output_folder)
-            newJob.attributeSetFloat('start_frame', first)
-            newJob.attributeSetFloat('end_frame', last)
+            # Muster parameters for Maya VRay template have changed from start/end_frame to frames_range
+            # newJob.attributeSetFloat('start_frame', first)
+            # newJob.attributeSetFloat('end_frame', last)
+            newJob.attributeSetString('frames_range', '%r-%r' % (first, last))
             newJob.attributeSetFloat('by_frame', step)
             newJob.attributeSetInt('step_by', step)
             newJob.attributeSetInt('MAYADIGITS', 1)
@@ -650,16 +663,15 @@ class Muster(flow.Object):
         return job_ids
 
     def submit_kabaret_mayapy_job(self, dept, project_tools_path, job_object, env=dict(),
-                                  pools='SUPA_ALL', priority=1, packet_size=5, paused=True):
+                                  pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]):
         #FIXME: many things here duplicate from flow.minus.jobs, it should be built from arguments
 
         session = self.get_session()
         if session is None:
             self.submit_error(job_object.oid(), 'Could not connect to muster')
 
-        # TMP parent_id = self._get_or_create_job_folder(session, script_object, dept)
-        parent_id = None
-        
+        parent_id = self._get_or_create_job_folder(session, job_object, dept)
+
         # Muster API in no unicode compatible :/
         dept = str(dept)
         pools = str(pools)

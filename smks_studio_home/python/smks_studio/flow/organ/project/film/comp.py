@@ -5,7 +5,7 @@
 import os
 import subprocess
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .shot_task import ShotTask
 from ...action.local_job import LocalJob, Jobs, RunJobAction
 from ...event_log import EventLog
@@ -264,10 +264,33 @@ class UpdateNukeRenderNodeNamesAction(flow.Action):
     _nrnnsv = flow.Parent()
     
     def needs_dialog(self):
-        return True
+        return False
     
     def run(self, button):
         self._nrnnsv.update_choices()
+
+
+class AddNukeRenderNodeNameAction(flow.Action):
+
+    _nrnnsv = flow.Parent()
+    node_name = flow.SessionParam()
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self._nrnnsv.add(v)
+                self._nrnnsv.touch()
+        return self.get_result()
 
 
 class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
@@ -277,7 +300,8 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     _comp_task = flow.Parent(4)
     
     update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
-    
+    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+
     @classmethod
     def get_default(cls):
         return ['Out']
@@ -285,15 +309,15 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
         self._choices = None
-        
+
     def reset(self):
         self.set(self.get_default())
-        
+
     def choices(self):
         if self._choices is None:
             self.update_choices()
         return self._choices
-    
+
     def update_choices(self):
         script = self._comp_task.script.filename.get()
         with open(script, 'r') as fh:
@@ -316,9 +340,9 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 
     render_node_names = flow.Param(
-        NukeRenderNodeNamesSettingsValue.get_default(), 
+        NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
-    ).ui(editor='multi_choices', allow_add=True)
+    ).ui(editor='multichoice')
     
     def reset(self):
         self.render_node_names.set('OUT')
@@ -334,6 +358,12 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
 
 
+class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
+    """
+    override default extension
+    """
+    extension = flow.Param('png', muster_submit.ExtensionValue)
+
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
@@ -341,7 +371,7 @@ class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
-    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+    sequence_settings = flow.Child(SequenceSettingsGroup)
 
     def reset(self):
         self.version.reset()
@@ -448,7 +478,7 @@ class NukeToolActionScript(flow.Action):
     _comp = flow.Parent(2)
 
     def needs_dialog(self):
-        return True
+        return False
 
     def get_pyscript(self, func, *args, **kwargs):
         def_script, call_script = get_call_script(
@@ -471,6 +501,9 @@ def update_range(first, last):
 
 class UpdateRangeAction(NukeToolActionScript):
 
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         montage = self._comp.shot.montage
         try:
@@ -487,11 +520,14 @@ def show_read_manager():
 
 
 class ShowReadManagerAction(NukeToolActionScript):
-            
+
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
-       self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
-       return self.get_result(close=False)
-       # return self.get_result(close=True)
+        self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
+        return self.get_result(close=False)
+        # return self.get_result(close=True)
 
 
 class SupaSaveAction(NukeToolActionScript):

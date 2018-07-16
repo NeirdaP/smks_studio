@@ -120,7 +120,7 @@ Repo creation:
 		in project settings (File > settings > Project) set smks_studio dependant to kabaret
 		for each project define the "python" folder as source root
 		Add run configuration (Run > edit configuration), add python run
-			Script path: kabaret\python\dev_studio\gui.py
+			Script path: smks_studio/smks_studio_home/python/smks_studio/gui.py 
 			Parameters: --host 192.168.1.215 --port 6379 --cluster SMKS_DEV --session Supamonks
 			Project: smks_studio
 			

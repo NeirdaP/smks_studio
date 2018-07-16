@@ -1,6 +1,6 @@
 # import lib
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
@@ -42,6 +42,7 @@ class CreateExtraVrakAction(flow.Action):
             return self.get_result(close=False)
 
         self._stages.do_create_stage(name)
+        self._stages.touch()
 
 class ExtraVrakStages(flow.Map, FolderMixin):
 
@@ -63,7 +64,7 @@ class SharedVraks(flow.Object, FolderMixin):
 
     film_vrak = flow.Child(FilmVrak)
 
-    extra = flow.Child(ExtraVrakStages)
+    extra = flow.Child(ExtraVrakStages).ui(sort_by="name")
 
     def get_all_stage_paths(self):
         return [self.film_vrak.filename.get()] + [

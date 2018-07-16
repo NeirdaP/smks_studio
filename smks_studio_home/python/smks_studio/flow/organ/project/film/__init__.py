@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
@@ -35,7 +35,7 @@ class Film(flow.Object, FolderMixin):
     
     bank = flow.Child(FilmBank)
     shared_vrak = flow.Child(SharedVraks)
-    sequences = flow.Child(Sequences)
+    sequences = flow.Child(Sequences).ui(sort_by="name")
     create_edit_cut = flow.Child(CreateEditCutAction)
 
     
@@ -53,6 +53,7 @@ class CreateFilmAction(flow.Action):
         film_name = str(self.film_name.get()) # cannot use unicode in **kwargs :/
         self._films.add(film_name)
         self.message.set('Film %r created.' % (film_name,))
+        self._films.touch()
 
 class RemoveFilmAction(flow.Action):
     

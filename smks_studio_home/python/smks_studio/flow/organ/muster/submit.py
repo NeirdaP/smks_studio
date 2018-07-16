@@ -19,7 +19,7 @@
 import time 
 import getpass
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ..utils.html import html_table
@@ -298,11 +298,36 @@ class SaveDefaultChoicesAction(flow.Action):
         self._value.defaults.set(saved)
         self.message.set('List saved !')
 
+
+class AddEidsValueAction(flow.Action):
+
+    eids_value = flow.Parent()
+    node_name = flow.SessionParam()
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self.eids_value.add(v)
+                self.eids_value.touch()
+        return self.get_result()
+
+
 class VrakRenderEidsValue(flow.values.MultiChoiceValue):
 
     STRICT_CHOICES = False
     
     defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    add_eid = flow.Child(AddEidsValueAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
     
     @classmethod
@@ -399,14 +424,14 @@ class SequenceSettingsGroup(SettingsGroup):
             step=self.step.resolved(),
             extension=self.extension.resolved(),
         ))
-        
+
 
 class VrakRenderSettingsGroup(SettingsGroup):
     
     cam_names = flow.Param('', CamNamesValue)
     vrak_render_eids = flow.Param(
         VrakRenderEidsValue.get_default(), VrakRenderEidsValue
-    ).ui(editor='multi_choices', allow_add=True)
+    ).ui(editor='multichoice')
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
     
     def reset(self):
@@ -513,6 +538,7 @@ class SubmitMusterAction(flow.Action):
         if button != 'Submit':
             return
         self._muster_group.do_submit()
+        self._muster_group.jobs.touch()
 
 
 #

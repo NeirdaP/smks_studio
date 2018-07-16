@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
@@ -105,7 +105,7 @@ class Shot(GenericShot):#, NamedConfigProvider):
     fx = flow.Child(Fxs)
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)
-    casting = flow.Child(Casting)
+    casting = flow.Child(Casting).ui(sort_by="name")
     
     src = flow.Child(ShotSources).ui(label='Sources Images')
     

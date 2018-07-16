@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 
@@ -31,7 +31,7 @@ class GotoCaseAction(flow.Action):
     def _log(self, event, message):
         log = self._get_log()
         if log is not None:
-            log.log(event, message)
+            log.add_entry(event, message)
             
     def _case_category(self):
         return self.CASE_CATEGORY or self._get_asset().asset_type_name()

@@ -48,6 +48,7 @@ from ...value_types import AColor, Color, Transform, Matrix, Vector
 
 @VRAKEnvironmentFactory.register
 class EnvironmentVolume(Environment):
+    #Add params by Max ;) <3
     
     ENABLED = Param(True)
 
@@ -72,12 +73,12 @@ class EnvironmentVolume(Environment):
     #->tex_samples=4;
     #->cutoff_threshold=0.001;
     #->light_mode=1;
-    #->affect_background=1;
-    #->affect_reflections=1;
-    #->affect_refractions=1;
-    #->affect_shadows=1;
-    #->affect_gi=1;
-    #->affect_camera=1;
+    affect_background = Param(1)
+    affect_reflections = Param(1)
+    affect_refractions = Param(1)
+    affect_shadows = Param(1)
+    affect_gi = Param(1)
+    affect_camera = Param(1)
 
     def create_env_volume(self, exec_context, env_plugin):
         vray = exec_context.get_vray()
@@ -117,12 +118,12 @@ class EnvironmentVolume(Environment):
         volume_plugin.set('tex_samples', 4)
         volume_plugin.set('cutoff_threshold', 0.001)
         volume_plugin.set('light_mode', 1)
-        volume_plugin.set('affect_background', 1)
-        volume_plugin.set('affect_reflections', 1)
-        volume_plugin.set('affect_refractions', 1)
-        volume_plugin.set('affect_shadows', 1)
-        volume_plugin.set('affect_gi', 1)
-        volume_plugin.set('affect_camera', 1)
+        volume_plugin.set('affect_background', self.affect_background)
+        volume_plugin.set('affect_reflections', self.affect_reflections)
+        volume_plugin.set('affect_refractions', self.affect_refractions)
+        volume_plugin.set('affect_shadows', self.affect_shadows)
+        volume_plugin.set('affect_gi', self.affect_gi)
+        volume_plugin.set('affect_camera', self.affect_camera)
 
         
     def cook(self, exec_context):

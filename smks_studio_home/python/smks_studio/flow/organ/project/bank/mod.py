@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 # smks_studio.flow.organ imports
 from .asset_task import AssetTask, MayaTaskScene
@@ -36,9 +36,9 @@ class InitializeModAction(flow.Action):
         
     def run(self, button):
         if button != InitializeModAction.CANCEL_BTN:
-            self._mod.log.log('Initialize', 'Running Mod scene initialization.')
-            assets_module.init_maya_scene(self._mod.scene.filename.get(), button, self.message.set)
-            self._mod.touch()
+            self._mod.log.add_entry('Initialize', 'Running Mod scene initialization.')
+            assets_module.init_maya_scene(self._mod.scene.filename.get(), self._publish_message.get(), self.message.set)
+            self._mod.scene.touch()
         
 #class UpdateSetupAction(flow.Action):
 #    

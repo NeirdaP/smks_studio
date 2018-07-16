@@ -2,7 +2,7 @@ from __future__ import absolute_import
 import logging
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 

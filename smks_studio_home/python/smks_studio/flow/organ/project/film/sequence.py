@@ -1,6 +1,6 @@
 # lib import
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
@@ -48,7 +48,7 @@ class Sequence(flow.Object, FolderMixin):
     film = flow.Parent(2)
 
     layout = flow.Child(Layout)
-    shots = flow.Child(Shots)
+    shots = flow.Child(Shots).ui(sort_by="name")
 
     index = flow.Param(0)
     override_stage = flow.Child(SeqVrakStage)

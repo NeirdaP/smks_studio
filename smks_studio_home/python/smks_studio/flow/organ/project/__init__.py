@@ -1,7 +1,7 @@
 # lib imports
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .bank import Banks
 from .edith import Edith
 from .film import Films
@@ -23,13 +23,13 @@ class OrganProject(flow.Object, FolderMixin):
 
     vraks = flow.Child(ProjVraks)
 
-    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
+    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False).ui(sort_by="name")
 
-    films = flow.Child(Films)
+    films = flow.Child(Films).ui(sort_by='name')
 
-    edith = flow.Child(Edith)
+    edith = flow.Child(Edith).ui(sort_by="name")
 
-    store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False)
+    store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
     muster = flow.Child(Muster)
 
     settings = flow.Child(Settings)

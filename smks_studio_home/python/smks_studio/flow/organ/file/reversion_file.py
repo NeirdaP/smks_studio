@@ -7,7 +7,7 @@ import time
 import getpass
 import logging
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
@@ -521,6 +521,7 @@ class AddToReVersionAction(flow.Action):
         if button == self.CANCEL_BUTTON:
             return
         self._file.do_add_to_reversion()
+        self._file.touch()
         
 class StealWorkAction(flow.Action):
     

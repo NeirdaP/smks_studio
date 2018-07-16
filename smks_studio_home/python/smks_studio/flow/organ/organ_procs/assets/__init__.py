@@ -152,7 +152,9 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
 #    
 #    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
     
-def update_for_anim(maya_settings, shad_anim_scene, bksn_set_name, for_anim_scene, messager):
+def update_for_anim(maya_settings, setup_scene,
+                    bksn_set_name, for_anim_scene,
+                    bksn_static_set_name, static_cache, static_cache_write_path, messager):
     messager = messager or print_message
     
     from . import maya
@@ -162,11 +164,18 @@ def update_for_anim(maya_settings, shad_anim_scene, bksn_set_name, for_anim_scen
     # init a reversionned file if it does not exists yet:
     utils.ensure_file_exists(for_anim_scene, add_to_reversion=True, messager=messager)
 
-    maya.open_scene(shad_anim_scene, maya_settings, messager)
+    maya.open_scene(setup_scene, maya_settings, messager)
     maya.reap_for_anim(bksn_set_name, messager)
     maya.save_scene_as(for_anim_scene, messager)
-    
+    got_some_static_stuff = False
+    if bksn_static_set_name is not None:
+        got_some_static_stuff = maya.bake_static_cache(bksn_static_set_name, static_cache_write_path, messager)
+
     utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
+    if bksn_static_set_name is not None:
+        utils.publish_file(static_cache, '(Re)Baked', True, messager)
+
+    return got_some_static_stuff
 
 
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene, messager):
@@ -273,7 +282,12 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
 
-def cook_archive(maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene, messager):
+def cook_archive(
+    maya_settings, alembic_read_path,
+    namespace_to_alembic_override_cache,
+    namespace_to_alembic_static_cache,
+    cooked_scene, messager
+    ):
     messager = messager or print_message
     
     from . import maya
@@ -286,8 +300,13 @@ def cook_archive(maya_settings, alembic_read_path, namespace_to_alembic_override
     
     maya.open_new_scene(cooked_scene, maya_settings, messager)
     maya.import_alembic_cache(alembic_read_path, None, messager)
+
     for namespace, alembic_override_cache in namespace_to_alembic_override_cache.items():
         maya.replace_shapes_with_override_cache(alembic_override_cache, namespace, hide_only=True, messager=messager)
+
+    for namespace, cache in namespace_to_alembic_static_cache.items():
+        maya.add_alembic_reference(cache, namespace, messager)
+
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
 

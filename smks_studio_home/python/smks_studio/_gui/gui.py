@@ -368,13 +368,8 @@ class CustomTitleBar(DockTitleBar):
                 layout = QtWidgets.QHBoxLayout(self)
                 self.setLayout(layout)
 
-            self.title_lbl = QtWidgets.QLabel(self)
-            self.title_lbl.setText(self.parentWidget().windowTitle())
-            layout.addWidget(self.title_lbl, alignment=QtCore.Qt.AlignBottom)
-
-            layout.addStretch()
-
-            if not self.duplicate_btn:
+            if not self.title_lbl:
+                self.title_lbl = QtWidgets.QLabel(self)
                 self.duplicate_btn = QtWidgets.QPushButton(self)
                 self.duplicate_btn.clicked.connect(self.duplicate_view)
                 self.duplicate_btn.setIcon(resources.get_icon(('icons.gui', 'duplicate')))
@@ -387,6 +382,10 @@ class CustomTitleBar(DockTitleBar):
                 self.close_btn.clicked.connect(self.parentWidget().close)
                 self.close_btn.setIcon(resources.get_icon(('icons.gui', 'remove-button')))
 
+            self.title_lbl.setText(self.parentWidget().windowTitle())
+
+            layout.addWidget(self.title_lbl, alignment=QtCore.Qt.AlignBottom)
+            layout.addStretch()
             layout.addWidget(self.maximize_butt, alignment=QtCore.Qt.AlignBottom)
             layout.addWidget(self.duplicate_btn, alignment=QtCore.Qt.AlignBottom)
             layout.addWidget(self.close_btn, alignment=QtCore.Qt.AlignBottom)
@@ -409,11 +408,8 @@ class CustomTitleBar(DockTitleBar):
                 layout = QtWidgets.QHBoxLayout(self)
             child = layout.takeAt(0)
             while child:
-                if child.widget():
-                    child.widget().deleteLater()
                 layout.removeItem(child)
                 child = layout.takeAt(0)
-            layout.addWidget(self.title_lbl)
             self.installed = False
 
     def sizeHint(self):
