@@ -10,23 +10,6 @@ import logging
 
 _MWW = None
 
-
-def _on_connect_action():
-    if _MWW is None:
-        raise Exception('No Main Window Manager, cannot connect or disconnect.')
-
-    if _MWW.client.is_running():
-        _MWW.client.stop()
-        _MWW._connect_action.setText('Connect')
-    else:
-        _MWW.client.start()
-        _MWW._connect_action.setText('Connecting')
-
-def _about_to_show_admin_menu():
-    if _MWW.client.is_running():
-        _MWW._connect_action.setText('Disconnect')
-    else:
-        _MWW._connect_action.setText('Connect')
         
 def install_kabaret_client():
     from kabaret.app.ui.gui.embedded import MayaEmbeddedSession

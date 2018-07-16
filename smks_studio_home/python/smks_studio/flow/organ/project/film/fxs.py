@@ -2,7 +2,7 @@
 
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
@@ -318,6 +318,7 @@ class RemoveFx(flow.Action):
         self._fxs.remove(button)
         self.message.set('Fx removed: '+button)
         self.confirm.set(False)
+        self._fxs.touch()
         self.get_result(close=False, refresh=True)
         
 class FxScenes(flow.Map, FolderMixin):
@@ -374,6 +375,6 @@ class FxScenes(flow.Map, FolderMixin):
 class Fxs(flow.Object, FolderMixin):
 
     in_files = flow.Child(FolderBrowser)
-    scenes = flow.Child(FxScenes)
+    scenes = flow.Child(FxScenes).ui(sort_by="name")
     out_files = flow.Child(FolderBrowser)
 

@@ -8,8 +8,9 @@
 # lib imports
 
 import os
+import logging
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 
@@ -18,6 +19,7 @@ from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAc
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
+from ...file.alembic import AlembicArchive
 from ...event_log import EventLog
 from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
@@ -99,7 +101,7 @@ class SubmitInitializeAction(RunJobAction):
         return ['Confirm']
 
     def do_init_from_setup(self):
-        self._parent.shad_anim.log.log('Initialize', 'Setup was updated and requested an Initialization.')
+        self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
         self.run('any button')
         
 class InitializeJobs(Jobs):
@@ -122,7 +124,9 @@ class InitializeGroup(flow.Object):
 
 
  
-def update_for_anim(worker, log_filename, maya_settings, shad_anim_scene, bksn_set_name, for_anim_scene):
+def update_for_anim(worker, log_filename, maya_settings, setup_scene,
+                    bksn_set_name, for_anim_scene,
+                    bksn_static_set_name,  static_cache, static_cache_write_path):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
     NB_STEPS = 3
@@ -130,7 +134,8 @@ def update_for_anim(worker, log_filename, maya_settings, shad_anim_scene, bksn_s
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
     assets_module.update_for_anim(
-        maya_settings, shad_anim_scene, bksn_set_name, for_anim_scene, worker.message
+        maya_settings, setup_scene, bksn_set_name, for_anim_scene,
+        bksn_static_set_name, static_cache, static_cache_write_path, worker.message
     )
     
     # This must be called to trigger next jobs in the pipeline:
@@ -148,10 +153,12 @@ class UpdateForAnimJob(MayaLocalJob):
         return log_path
 
     def _build_script(self):
-        shad_anim_scene = self.get_shad_anim_scene()
+        setup_scene = self.get_setup_scene()
         for_anim_scene = self.get_for_anim_scene()
         bksn_set_name = self.get_bksn_set_name()
-        
+        static_cache, static_cache_write_path = self.get_static_cache_paths()
+        bksn_static_set_name = self.get_bksn_static_set_name()
+
         project = self.root().project()
         maya_settings = project.settings.maya.get_maya_settings()
         
@@ -161,9 +168,12 @@ class UpdateForAnimJob(MayaLocalJob):
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
-            shad_anim_scene=shad_anim_scene,
+            setup_scene=setup_scene,
             bksn_set_name=bksn_set_name,
             for_anim_scene=for_anim_scene,
+            bksn_static_set_name=bksn_static_set_name,
+            static_cache = static_cache,
+            static_cache_write_path = static_cache_write_path,
         )
         return def_script+'\n'+call_script
     
@@ -175,6 +185,25 @@ class UpdateForAnimJob(MayaLocalJob):
     
     def get_bksn_set_name(self):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
+
+    def get_setup_scene(self):
+        return self._task_group.shad_anim.asset.setup.scene.filename.get()
+
+    def get_static_cache_paths(self):
+        return (
+            self._task_group.shad_anim.static_cache.filename.get(),
+            self._task_group.shad_anim.static_cache.get_direct_write_path()
+        )
+
+    def get_bksn_static_set_name(self):
+        """
+        :return: The name of the selection set which should contain static asset (which doesn't change in shot)
+        """
+        try:
+            return self._task_group.shad_anim.asset.asset_config.bksn_static_set_name.get()
+        except RuntimeError:
+            logging.getLogger('kabaret.smks_studio.organ').info('No BKSN Static set in %r' % self.oid())
+            return None
     
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
@@ -302,17 +331,26 @@ class MayaContextTools(flow.Object):
 
     supa_save = flow.Child(SupaSaveClientAction)
     check_scene = flow.Child(CheckSceneClientAction)
+
+
+class ActorStaticCache(AlembicArchive):
+
+    _actor_parent = flow.Parent()
+
+    def path_basename(self):
+        return self._actor_parent.asset.name() + '-Static_Cache.abc'
     
 class ShadAnim(AssetTask):
 
-    scene = flow.Child(MayaTaskScene)
+    scene = flow.Child(MayaTaskScene).ui(hidden=True)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-    
-    initialize = flow.Child(InitializeGroup)
-    on_validate_options = flow.Child(OnValidateParams)
+
+    initialize = flow.Child(InitializeGroup).ui(hidden=True)
+    on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     
     for_anim_scene = flow.Child(ForAnimScene)
+    static_cache = flow.Child(ActorStaticCache)
     update_for_anim = flow.Child(UpdateForAnimGroup)
     
     log = flow.Child(EventLog).ui(hidden=True)

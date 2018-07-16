@@ -3,7 +3,7 @@
 import os
 import shutil
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
@@ -408,7 +408,7 @@ class ExportHairToAssetAction(HairToolAction):
         return True
 
     @classmethod
-    def export_hair_to_asset(cls, hair_set_name, scene, vrak, wcase_name):
+    def export_hair_to_asset(cls, hair_set_name, scene, wcase_name):
         try:
             import maya.cmds
         except ImportError:
@@ -427,18 +427,15 @@ class ExportHairToAssetAction(HairToolAction):
 
         publish_msg = "Validated after export from work case %s" % wcase_name
         utils.publish_file(scene, publish_msg, True, messager)
-        utils.publish_file(vrak, publish_msg, True, messager)
-        
+
     def run(self, button):
         if button != 'Confirm':
             return
         
         asset = self.get_asset()
         asset_hair_scene = asset.hair.scene.filename.get()
-        asset_vrak_hair_stage = asset.hair.stage.filename.get()
         hair_set_name, _scalp_set_name = self._get_hair_set_names()
-        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
-                                                     asset_vrak_hair_stage, self._tools._lighting.oid())
+        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene, self._tools._lighting.oid())
         asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
 

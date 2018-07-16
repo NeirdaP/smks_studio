@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
@@ -55,53 +55,40 @@ class InitializeHairAction(flow.Action):
             return ['Goto Asset Config']
 
         scene = self._hair.scene
-        stage = self._hair.stage
-        exists = (scene.exists.get(), stage.exists.get())
-        
-        if exists == (True, True):
-            self.message.set('Scene and Stage exist.')
-            return ['Reset Scene and Reset Stage', 'Reset Scene', 'Reset Stage']
 
-        elif exists == (True, False):
-            self.message.set('Stage is missing?')
-            return ['Reset Scene', 'Create Stage', 'Reset Scene and Create Stage']
-        
-        elif exists == (False, False):
-            self.message.set('Scene and Stage are missing?')
-            return ['Create Scene', 'Create Stage', 'Create Scene and Create Stage']
-        
-        elif exists == (False, True):
-            self.message.set('Scene is missing?')
-            return ['Create Scene', 'Reset Stage', 'Create Scene and Reset Stage']
+        if scene.exists.get():
+            self.message.set('Scene already exists...')
+            return ['Reset Scene', 'Cancel']
+        return super(InitializeHairAction, self).get_buttons()
 
     def needs_dialog(self):
-        return True
+        config = self._hair.asset.asset_config
+        if not config.has_hair.get():
+            return True
+
+        scene = self._hair.scene
+
+        if scene.exists.get():
+            return True
+        return False
 
     def run(self, button):
         if button == 'Goto Asset Config':
             return self.get_result(goto=self._hair.asset.asset_config.oid())
         
-        if 'Scene' in button:
-            scene = self._hair.scene
-            if not scene.exists.get() or 'Reset Scene' in button:
-                self._hair.log.log('Initialize', 'Hair Scene Initialization.')
-                assets_module.init_maya_scene(
-                    scene.filename.get(), 
-                    publish_message=button, 
-                    messager=self.message.set
-                )
+        if button == 'Cancel':
+            return self.get_result()
 
-        if 'Stage' in button:
-            stage = self._hair.stage
-            if not stage.exists.get() or 'Reset Stage' in button:
-                self._hair.log.log('Initialize', 'Hair Stage Initialization.')
-                assets_module.init_file(
-                    filename=stage.filename.get(), 
-                    publish_message=button, 
-                    file_content='# Stage initialized...', 
-                    messager=self.message.set
-                )
-    
+        scene = self._hair.scene
+        if not scene.exists.get() or 'Reset Scene' in button:
+            self._hair.log.add_entry('Initialize', 'Hair Scene Initialization.')
+            assets_module.init_maya_scene(
+                scene.filename.get(),
+                publish_message='Hair Scene Initialization.',
+                messager=self.message.set
+            )
+            scene.touch()
+
         return self.get_result(goto=self._hair.oid())
     
     def submit_from_setup_validation(self):
@@ -125,8 +112,7 @@ class OnValidateParams(flow.Object):
 class Hair(AssetTask):
 
     scene = flow.Child(MayaTaskScene)
-    stage = flow.Child(VrakTaskStage)
-    
+
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     initialize = flow.Child(InitializeHairAction)

@@ -3,7 +3,7 @@
 import os
 import subprocess
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
@@ -303,6 +303,7 @@ class RefreshRenderLayersAction(flow.Action):
         self.message.set('Refreshing')
         self._render_layers._refresh(self._progress)
         self.message.set('')
+        return self.get_result()
     
     def _progress(self, nb_step, curr_step, msg):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))
@@ -345,7 +346,7 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         return [ self.get_mapped(name) for name in self.mapped_names() ]
     
     def on_validate(self, render_layer_folder):
-        self.render.log.log('Validated Layer', render_layer_folder.name())
+        self.render.log.add_entry('Validated Layer', render_layer_folder.name())
 
 
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):

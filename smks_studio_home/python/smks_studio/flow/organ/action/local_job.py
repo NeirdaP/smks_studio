@@ -81,7 +81,7 @@ import os
 import logging
 import subprocess
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 from .edit_action import TextEditorsAction
@@ -349,4 +349,5 @@ class RunJobAction(flow.Action):
         job.show_console.set(self.show_console.get() and True or False)
         self._configure_job(job, button)
         job.submit()
+        self._parent.jobs.touch()
 

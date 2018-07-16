@@ -3,7 +3,7 @@
 
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from ..casted_task import CastedTaskFolder
 from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....utils.python import get_call_script

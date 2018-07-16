@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from .anim import PlayBlastGroup, BaseMayaContextTools, InitializeGroup
 from .casting import Casting
 from .layout_split import SplitGroup
@@ -88,7 +88,7 @@ class Layout(Task):
         
     log = flow.Child(EventLog).ui(hidden=True)
 
-    casting = flow.Child(Casting)
+    casting = flow.Child(Casting).ui(sort_by="name")
     montage = flow.Child(Montage)
     
     split = flow.Child(SplitGroup)

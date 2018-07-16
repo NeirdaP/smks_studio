@@ -3,7 +3,7 @@
 
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ..bank.asset import Asset
@@ -198,14 +198,6 @@ class CastingItem(flow.Object):
     def get_shad_render_stage(self):
         asset = self.asset.get()
         return asset.shad_render.stage.filename.get()
-    
-    def get_shad_hair_stages(self):
-        asset = self.asset.get()
-        if not asset.asset_config.has_hair.get():
-            return []
-        hair_shad_stage = asset.hair.stage.filename.get()
-        hair_cache_stage = self.hair.hair_cache.get_VALID_vrak_filename()
-        return [hair_shad_stage, hair_cache_stage]
         
     def get_render_cam_name(self):
         asset = self.asset.get()
@@ -276,8 +268,30 @@ class CastingItem(flow.Object):
             if os.path.exists(path):
                 ret[base_namespace+namespace_suffix] = path
             
-        return ret 
-    
+        return ret
+
+    def get_namespaced_static_caches(self):
+        try:
+            asset = self.asset.get()
+        except:
+            return []
+
+        ret = {}
+
+        if not asset.shad_anim.use_static_cache.get():
+            return ret
+
+        base_namespace = self.namespace.get()
+
+        namespace_suffix = '_STATIC'
+        path = asset.shad_anim.static_cache.get_direct_read_path()
+        # only feed path that are ready to use:
+        if os.path.exists(path):
+            ret[base_namespace + namespace_suffix] = path
+
+        return ret
+
+
 class ClearCastingAction(flow.Action):
 
     ICON = 'delete'
@@ -296,6 +310,7 @@ class ClearCastingAction(flow.Action):
         if button != 'Confirm':
             return
         self._casting.clear()
+        self._casting.touch()
 
 class ToggleMoreInfosAction(flow.Action):
     
@@ -545,10 +560,6 @@ class Casting(flow.Map):
                 stage = casting_item.get_shad_render_stage()
                 if stage not in ret:
                     ret.append(stage)
-                hair_stages = casting_item.get_shad_hair_stages()
-                for stage in hair_stages:
-                    if stage not in ret:
-                        ret.append(stage) 
         return ret
 
     def get_render_camera_names(self):
@@ -572,4 +583,12 @@ class Casting(flow.Map):
         '''
         ret = {}
         [ret.update(casting_item.get_namespaced_anim_override_caches()) for casting_item in self.mapped_items()]
+        return ret
+
+    def get_namespaced_static_caches(self):
+        '''
+        Returns a dict of namespace->alembic_files with static content to use in the cook scene.
+        '''
+        ret = {}
+        [ ret.update(casting_item.get_namespaced_static_caches()) for _, casting_item in self.iteritems() ]
         return ret

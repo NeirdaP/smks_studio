@@ -1,6 +1,6 @@
 import os
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
@@ -160,7 +160,11 @@ class OnValidateArchiveParams(flow.Object):
     cook = flow.Param(True).ui(editor='bool')
 
 
-def cook_archive(worker, log_filename, maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene):
+def cook_archive(
+    worker, log_filename, maya_settings, alembic_read_path,
+    namespace_to_alembic_override_cache,
+    namespace_to_alembic_static_cache,
+    cooked_scene):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
     NB_STEPS = 2
@@ -168,7 +172,10 @@ def cook_archive(worker, log_filename, maya_settings, alembic_read_path, namespa
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Cooking Scene.')
     assets_module.cook_archive(
-        maya_settings, alembic_read_path, namespace_to_alembic_override_cache, cooked_scene, worker.message
+        maya_settings, alembic_read_path,
+        namespace_to_alembic_override_cache,
+        namespace_to_alembic_static_cache,
+        cooked_scene, worker.message
     )
     
     # This must be called to trigger next jobs in the pipeline:
@@ -188,6 +195,7 @@ class CookJob(MayaLocalJob):
         alembic_read_path = self.get_alembic_read_path()
         cooked_scene = self.get_cooked_scene()
         namespace_to_alembic_override_cache = self.get_namespace_to_alembic_override_cache()
+        namespace_to_alembic_static_cache = self.get_namespace_to_alembic_static_cache()
         
         project = self.root().project()
         maya_settings = project.settings.maya.get_maya_settings()
@@ -200,6 +208,7 @@ class CookJob(MayaLocalJob):
             maya_settings=maya_settings,
             alembic_read_path=alembic_read_path,
             namespace_to_alembic_override_cache=namespace_to_alembic_override_cache,
+            namespace_to_alembic_static_cache=namespace_to_alembic_static_cache,
             cooked_scene=cooked_scene,
         )
         return def_script+'\n'+call_script
@@ -216,6 +225,14 @@ class CookJob(MayaLocalJob):
         '''
         casting = self._cook_group.bake_task.shot.casting
         return casting.get_namespaced_anim_override_caches()
+
+    def get_namespace_to_alembic_static_cache(self):
+        '''
+        Returns a dict of namespace -> alembic file containing the static cache of each asset
+        in the casting having one.
+        '''
+        casting = self._cook_group.bake_task.shot.casting
+        return casting.get_namespaced_static_caches()
     
     def get_cooked_scene(self):
         return self._cook_group.bake_task.scene.filename.get()

@@ -1,4 +1,4 @@
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 from ..action.afterfx import AfterFXEdit
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExploreEditAction
@@ -68,6 +68,7 @@ class CreateCutAction(flow.Action):
         self._edit.add(cut_name)
         self._edit.touch()
         self.message.set('Cut %s/%s created.' % (self._edit.name(), cut_name,))
+        return self.get_result()
 
 class Cuts(flow.Map, FolderMixin):
 
@@ -83,7 +84,7 @@ class Cuts(flow.Map, FolderMixin):
 class Edit(flow.Object, FolderMixin):
     
     edith = flow.Parent(2)
-    cuts = flow.Child(Cuts)
+    cuts = flow.Child(Cuts).ui(sort_by="name")
     
 #    def _get_path_folder_object(self):
 #        return self.edith
@@ -106,6 +107,7 @@ class CreateEditAction(flow.Action):
         self._edits.add(edit_name)
         self._edits.touch()
         self.message.set('Edit %r created.' % (edit_name,))
+        return self.get_result()
 
 class Edith(flow.Map, FolderMixin):
     

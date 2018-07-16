@@ -1,6 +1,6 @@
 # lib imports
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
@@ -52,10 +52,10 @@ class InitializeFacialAction(flow.Action):
     def do_empty(self, force=False):
         if not force:
             if self._facial.scene.exists.get():
-                self._facial.log.log('Initialize', 'Init Aborted: scene exists!')
+                self._facial.log.add_entry('Initialize', 'Init Aborted: scene exists!')
         publish_message = 'Facial Init to empty scene'
         assets_module.init_maya_scene(self._facial.scene.filename.get(), publish_message)
-        self._facial.log.log('Initialize', 'Init with empty scene.')
+        self._facial.log.add_entry('Initialize', 'Init with empty scene.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._facial.scene.trigger_on_validate()
@@ -63,7 +63,7 @@ class InitializeFacialAction(flow.Action):
     def do_init_from_mod(self, force=False):
         if not force:
             if self._facial.scene.exists.get():
-                self._facial.log.log('Initialize', 'Init Aborted: scene exists!')
+                self._facial.log.add_entry('Initialize', 'Init Aborted: scene exists!')
         mod_filename = self._facial.asset.mod.scene.filename.get()
         facial_filename = self._facial.scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._facial.asset.mod.scene.oid(),)
@@ -79,7 +79,7 @@ class InitializeFacialAction(flow.Action):
             print(trace)
             msg = ('ERROR %s:\n' % (error,))+trace
             print('####################################')
-        self._facial.log.log('Initialize', msg)
+        self._facial.log.add_entry('Initialize', msg)
         
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._facial.scene.trigger_on_validate()

@@ -1,6 +1,6 @@
 # import lib
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.file import Folder
@@ -41,6 +41,8 @@ class CreateExtraVSLAction(flow.Action):
             return self.get_result(close=False)
 
         self._vsls.do_create_vsl(name)
+        self._vsls.touch()
+        return self.get_result()
 
 class ExtraVSLFiles(flow.Map, FolderMixin):
 
@@ -67,7 +69,7 @@ class SharedVSL(flow.Object, FolderMixin):
     bank_vsl = flow.Child(BankVSL)
     bank_folder = flow.Child(BankVSLFolder)
 
-    extra = flow.Child(ExtraVSLFiles)
+    extra = flow.Child(ExtraVSLFiles).ui(sort_by="name")
 
     def get_all_vsl_paths(self):
         return [self.bank_vsl.filename.get()] + [

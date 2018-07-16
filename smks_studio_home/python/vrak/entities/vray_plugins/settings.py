@@ -161,16 +161,17 @@ class SettingsCameraDof(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsMotionBlur(_VraySettingEntity):
-    # on = Param(0)
-    # geom_samples = Param(2)
-    # low_samples = Param(1)
+    #Max modif : add moblur
+    on = Param(0)
+    geom_samples = Param(2)
+    low_samples = Param(1)
 
-    # duration = Param(1)
-    # subdivs = Param(8)
-    bias = Param(5)
+    duration = Param(1)
+    subdivs = Param(8)
+    bias = Param(0)
     shutter_efficiency = Param(1)
-    # interval_center = Param(-0.5)
-    # camera_motion_blur = Param(1)
+    interval_center = Param(0.5)
+    camera_motion_blur = Param(1)
     
 @VrayPluginFactory.register
 class SettingsCaustics(_VraySettingEntity):

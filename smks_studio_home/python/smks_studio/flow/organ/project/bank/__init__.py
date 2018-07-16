@@ -1,5 +1,5 @@
 # lib imports
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
@@ -195,6 +195,7 @@ class RemoveBankAction(flow.Action):
         self._banks.remove(bank_name)
         action.message.set('Bank %r Removed.' % (bank_name,))
         self._banks.touch()
+        return self.get_result()
 
 
 class Banks(flow.Map, FolderMixin):

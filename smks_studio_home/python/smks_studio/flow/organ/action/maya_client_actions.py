@@ -4,7 +4,7 @@ from __future__ import absolute_import
 # lib imports
 import traceback
 
-import kabaret.flow2 as flow
+import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
