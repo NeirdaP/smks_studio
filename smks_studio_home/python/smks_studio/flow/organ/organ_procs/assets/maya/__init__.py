@@ -237,6 +237,21 @@ def add_reference(ref_scene_path, namespace, messager):
     )
     return new_nodes
 
+
+def add_alembic_reference(ref_scene_path, namespace, messager):
+    messager('Adding Reference to Alembic (%s:)%s' % (namespace, ref_scene_path,))
+
+    import maya.cmds  # @UnresolvedImport
+
+    new_nodes = maya.cmds.file(
+        ref_scene_path,
+        reference=True,
+        type="Alembic",
+        namespace=namespace,
+        returnNewNodes=True,
+    )
+    return new_nodes
+
 #def reap_setup_for_anim(to_bake_set_name, messager):
 #    messager('Reaping Setup for Anim')
 #    
@@ -283,6 +298,50 @@ def reap_for_anim(bksn_set_name, messager):
     assert_selection_set_exists(bksn_set_name, messager)
     
     messager('Reaping for Anim Done.')
+
+
+def bake_static_cache(bksn_static_set_name, static_cache, messager):
+    '''
+    This bakes the static part of an asset to lighten up the shot bake.
+    /!\ Returns True if there some shapes were found to bake.
+    '''
+    messager('Baking Scene.')
+
+    import maya.cmds  # @UnresolvedImport
+
+    alembic_path = static_cache.replace('//', '/')
+
+    _ensure_alembic_loaded(messager)
+
+    start, end, step = 1, 1, 1
+
+    messager('Generating Static Cache %r (@ Frame 1)' % (alembic_path,))
+    shapes = get_selection_set_shapes([bksn_static_set_name], skip_layout=True, messager=messager)
+    if shapes:
+        messager('Using %i shapes' % len(shapes))
+    else:
+        messager('No shape candidat for static bake. Cancel...')
+        return False
+
+    jobArgs = [
+        '-file %s' % alembic_path,
+        '-frameRange %i %i -step %f' % (start, end, step),
+        '-selection',
+        '-writeVisibility',
+        '-uv',
+        '-attr vrayUserAttributes',
+        '-attrPrefix smks_',
+        # '-wfs',
+    ]
+
+    maya.cmds.select(shapes, replace=True)
+
+    maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
+
+    messager('Static Bake done in %s' % (alembic_path,))
+
+    return True
+
 
 def _add_asset_to_anim(
         bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene, 

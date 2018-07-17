@@ -114,9 +114,9 @@ class MusterConfig(flow.Object):
     
     password_mode = flow.Param('Using Default', PasswordInfoValue).ui(editable=False)
     server_address = flow.Param('supafarm01').ui(editable=False)
-    server_port = flow.Param(9781).ui(editable=False)
-    install_path = flow.Param(r'I:\bin\MUSTER8\Muster8.6.7').ui(editable=False)
-    sdk_path = flow.Param(r'I:\bin\MUSTER8\Muster-8.6.7-sdk-x64\libs\win64\python27').ui(editable=False)
+    server_port = flow.Param(9881).ui(editable=False)
+    install_path = flow.Param(r'I:\bin\MUSTER9\Muster9.0.4.3').ui(editable=False)
+    sdk_path = flow.Param(r'I:\bin\MUSTER9\Muster-9.0.4.3-sdk-x64\libs\win64\python27').ui(editable=False)
 
     test_connection = flow.Child(TestConnectAction)
     
