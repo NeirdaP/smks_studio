@@ -140,6 +140,7 @@ def update_for_anim(worker, log_filename, maya_settings, setup_scene,
     
     # This must be called to trigger next jobs in the pipeline:
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+    worker.action.set_use_static_cache(got_some_static_stuff)
     worker.action.on_validated_for_anim()
 
 
@@ -209,6 +210,9 @@ class UpdateForAnimJob(MayaLocalJob):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._task_group.shad_anim.for_anim_scene.trigger_on_validate()
+
+    def set_use_static_cache(self, b):
+        self._task_group.shad_anim.use_static_cache.set(bool(b))
 
 
 class SubmitUpdateForAnimAction(RunJobAction):
@@ -351,6 +355,7 @@ class ShadAnim(AssetTask):
     
     for_anim_scene = flow.Child(ForAnimScene)
     static_cache = flow.Child(ActorStaticCache)
+    use_static_cache = flow.Param(False).ui(editable=False, editor='bool')
     update_for_anim = flow.Child(UpdateForAnimGroup)
     
     log = flow.Child(EventLog).ui(hidden=True)
