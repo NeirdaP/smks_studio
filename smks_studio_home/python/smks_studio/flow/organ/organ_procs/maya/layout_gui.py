@@ -77,6 +77,11 @@ class Shot(object):
         super(Shot, self).__init__()
         self._save_callback = save_callback
         self.shot_infos = None
+        self._edited_infos = {}
+        self.casting = None
+        self.first = self.last = self.nb_frames = 0
+        self.shot_name = self.label = ''
+
         self.set_infos(shot_infos)
         
         self.status = self.STATUS.STEADY
@@ -109,10 +114,6 @@ class Shot(object):
         self.right_handle = ShotHandle()
         
         self.update_colors()
-        self._edited_infos = {}
-        self.casting = None
-        self.first = self.last = self.nb_frames = 0
-        self.shot_name = self.label = ''
 
     def set_infos(self, shot_infos):
         self.shot_infos = shot_infos
