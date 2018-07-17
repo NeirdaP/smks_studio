@@ -133,7 +133,7 @@ def update_for_anim(worker, log_filename, maya_settings, setup_scene,
     
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
-    assets_module.update_for_anim(
+    got_some_static_stuff = assets_module.update_for_anim(
         maya_settings, setup_scene, bksn_set_name, for_anim_scene,
         bksn_static_set_name, static_cache, static_cache_write_path, worker.message
     )
