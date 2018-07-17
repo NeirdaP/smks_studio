@@ -14,7 +14,7 @@ from qtpy import QtCore, QtWidgets
 import nuke  # @UnresolvedImport
 import nukescripts.panels  # @UnresolvedImport
 
-from kabaret.app.ui.gui.embedded import KabaretEmbeddedGUISession
+from kabaret.app.ui.gui.embedded import KabaretSession
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowContextView
 
 _SESSION = None
@@ -30,7 +30,7 @@ class FlowContextPanel(FlowContextView):
 
     def __init__(self):
         session = get_session()
-        super(FlowContextPanel, self).__init__(session, session.main_window_manager, None)
+        super(FlowContextPanel, self).__init__(session, None, None)
 
     def delete_on_close(self):
         return True
@@ -46,7 +46,7 @@ class FlowObjectPanel(FlowView):
 
     def __init__(self):
         session = get_session()
-        super(FlowObjectPanel, self).__init__(session, session.main_window_manager, None)
+        super(FlowObjectPanel, self).__init__(session, None, None)
 
     def delete_on_close(self):
         return True
@@ -55,57 +55,55 @@ class FlowObjectPanel(FlowView):
         raise NotImplementedError('yet...')
 
 
-class SmksNukeSession(KabaretEmbeddedGUISession):
+class SmksNukeSession(KabaretSession):
 
     def __init__(self, session_name='Kabaret', tick_every_ms=100):
         super(SmksNukeSession, self).__init__(session_name, tick_every_ms)
         self.flow_context_panel_type = None
         self.flow_object_panel_type = None
-
-    def register_view_types(self):
-        type_name = self.main_window_manager.register_view_type(FlowContextPanel)
-        self.main_window_manager.add_view(type_name)
-        type_name = self.main_window_manager.register_view_type(FlowObjectPanel)
-        self.main_window_manager.add_view(type_name)
-
-    def find_main_window(self):
-        # NOTE: experimental
-        app = QtWidgets.QApplication.instance()
-        for widget in app.topLevelWidgets():
-            if widget.metaObject().className() == 'Foundry::UI::DockMainWindow':
-                return widget
-
-    def start(self):
         menubar = nuke.menu("Nuke")
-        k_menu = menubar.addMenu("-[ K ]-")
+        self.k_menu = menubar.addMenu("-[ K ]-")
+        self._view_types = [FlowContextPanel.view_type_name(), FlowObjectPanel.view_type_name()]
+
+    def dispatch_event(self, event_type, **data):
+        super(SmksNukeSession, self).dispatch_event(event_type, **data)
+        for T in self._view_types:
+            for view in T._VIEWS:
+                view.receive_event(event_type, data)
+
+    def installFlowContextView(self):
 
         widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
         name = 'Kabaret Context Tools'
         id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
-        self.flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
+        flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
 
         def addFlowContextPanel(widget=widget, name=name, id=id):
             pane = nuke.getPaneFor('Properties.1')
-            self.flow_context_panel_type(widget, name, id).addToPane(pane)
+            flow_context_panel_type(widget, name, id).addToPane(pane)
 
-        k_menu.addCommand(name, addFlowContextPanel)
+        self.k_menu.addCommand(name, addFlowContextPanel)
 
+    def installFlowObjectView(self):
         widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel"
         name = 'Kabaret Browser'
         id = 'com.supamonks.kabaret.nuke.FlowObjectPanel'
-        self.flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
+        flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
 
         def addFlowObjectPanel(widget=widget, name=name, id=id):
             pane = nuke.getPaneFor('Viewer.1')
-            self.flow_object_panel_type(widget, name, id).addToPane(pane)
+            flow_object_panel_type(widget, name, id).addToPane(pane)
 
-        k_menu.addCommand(name, addFlowObjectPanel)
+        self.k_menu.addCommand(name, addFlowObjectPanel)
 
 
 def get_session():
+    global _SESSION
+    if _SESSION is None:
+        _init_session()
     return _SESSION
 
-def init_session():
+def _init_session():
     global _SESSION
     global _TICK_TIMER
 
@@ -116,8 +114,6 @@ def init_session():
     timer = QtCore.QTimer()
     timer.timeout.connect(_SESSION.tick)
     timer.start(100)
-    _SESSION.start()
-
     nuke.addOnScriptClose(uninit_session)
 
     return _SESSION
@@ -170,7 +166,9 @@ def first_root_creation_callback(to_call):
 def install_kabaret():
     try:
         set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
-        init_session()
+        session = get_session()
+        session.installFlowObjectView()
+        session.installFlowContextView()
     except:
         import traceback
         print(traceback.format_exc())
