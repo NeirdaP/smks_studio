@@ -655,7 +655,7 @@ class Muster(flow.Object):
                 self.submit_error(script_oid, err.getDescription())
             else:
                 job_id = newJob.getJobId()
-                logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + job_id)
+                logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + str(job_id))
                 self._log('Job Submitted', 'ID=%r (%s)' % (job_id, script_oid))
                 job_ids.append(job_id)
                 
@@ -760,7 +760,7 @@ class Muster(flow.Object):
             self.submit_error(job_oid, err.getDescription())
         else:
             job_id = newJob.getJobId()
-            logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + job_id)
+            logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + str(job_id))
             self._log('Job Submitted', 'ID=%r (%s)' % (job_id, job_oid))
             job_ids.append(job_id)
                 
