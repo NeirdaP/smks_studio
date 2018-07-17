@@ -15,8 +15,11 @@ def install():
     import nuke
     _ORIGINAL_CREATE_NODES = nuke.createNode
     nuke.createNode = SmksCreateNode
+    print ("Organ Custom Nodes installed")
   
 def SmksCreateNode(node_class, knobs="", inpanel=True):
+    global _ORIGINAL_CREATE_NODES
+
     node = _ORIGINAL_CREATE_NODES(node_class, knobs, inpanel)
     if node_class == "Write":
         configure_write_node(node)
