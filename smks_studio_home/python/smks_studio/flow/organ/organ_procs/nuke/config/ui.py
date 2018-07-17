@@ -63,7 +63,18 @@ class SmksNukeSession(KabaretSession):
         self.flow_object_panel_type = None
         menubar = nuke.menu("Nuke")
         self.k_menu = menubar.addMenu("-[ K ]-")
-        self._view_types = [FlowContextPanel.view_type_name(), FlowObjectPanel.view_type_name()]
+        self._view_types = [FlowContextPanel, FlowObjectPanel]
+        self._timer = None
+
+    def _on_cluster_connected(self):
+        '''
+        Overridden to also dispatch a 'cluster_connection' event to GUI.
+        '''
+        super(SmksNukeSession, self)._on_cluster_connected()
+        self.dispatch_event(
+            'cluster_connection',
+            cluter_name=self._cluster_actor.get_cluster_name()
+        )
 
     def dispatch_event(self, event_type, **data):
         super(SmksNukeSession, self).dispatch_event(event_type, **data)
@@ -96,6 +107,10 @@ class SmksNukeSession(KabaretSession):
 
         self.k_menu.addCommand(name, addFlowObjectPanel)
 
+    def start(self):
+        self._timer = QtCore.QTimer()
+        self._timer.timeout.connect(_SESSION.tick)
+        self._timer.start(100)
 
 def get_session():
     global _SESSION
@@ -111,9 +126,7 @@ def _init_session():
     print('Installing Kabaret Embedded Session')
     _SESSION.cmds.Cluster.connect_from_env()
     logging.getLogger('kabaret.smks_studio.client').info('Session Start')
-    timer = QtCore.QTimer()
-    timer.timeout.connect(_SESSION.tick)
-    timer.start(100)
+
     nuke.addOnScriptClose(uninit_session)
 
     return _SESSION
@@ -169,6 +182,7 @@ def install_kabaret():
         session = get_session()
         session.installFlowObjectView()
         session.installFlowContextView()
+        session.start()
     except:
         import traceback
         print(traceback.format_exc())
