@@ -362,6 +362,21 @@ class Muster(flow.Object):
             render_name
         )
 
+    def dict_to_env_str(self, env):
+        IS_MUSTER9 = True #getpass.getuser() in ('zwib', 'dee')
+        if not IS_MUSTER9:
+            # MUSTER8:
+            env_str = ','.join(['%s=%s'%(k,v) for k,v in sorted(env.items()) ])
+        else:
+            # MUSTER9:
+            def nice(v):
+                r = v
+                for c in '\\;=':
+                    r = r.replace(c, '\\'+c)
+                return r#.replace('/', '\\')
+            env_str = ';'.join(['%s=%s'%(k,nice(v)) for k,v in sorted(env.items()) ])
+        return env_str
+
     def submit_vray_job(
             self,  
             dept, project_tools_path,
@@ -444,7 +459,8 @@ class Muster(flow.Object):
 #                del env[k]
 #            except KeyError:
 #                pass
-        env_str = ','.join(['%s=%s' % (k,v) for k,v in sorted(env.items()) ])
+        #env_str = ','.join(['%s=%s' % (k,v) for k,v in sorted(env.items()) ])
+        env_str = self.dict_to_env_str(env)
 
         job_ids = []
         for cam_name in cam_names:
@@ -639,7 +655,7 @@ class Muster(flow.Object):
             this_env = env.copy()            
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
-            env_str = ','.join(['%s=%s' % (k,v) for k,v in sorted(this_env.items()) ])
+            env_str = self.dict_to_env_str(this_env)
             newJob.attributeSetString('environmental_variables', env_str)
             
             extra = '-X '+render_node_name
@@ -738,7 +754,7 @@ class Muster(flow.Object):
                 del env_dict[k]
                 
         env_dict['SMKS_WORKER_LOG'] = job_object.get_log_filename()
-        env_str = ','.join(['%s=%s' % (k,v) for k,v in sorted(env_dict.items()) ])
+        env_str = self.dict_to_env_str(this_env)
         newJob.attributeSetString('environmental_variables', str(env_str))
         
         worker_module_name = 'smks_studio.mayapy_worker.__init__'
