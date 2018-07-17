@@ -57,6 +57,11 @@ class FlowObjectPanel(FlowView):
 
 class SmksNukeSession(KabaretEmbeddedGUISession):
 
+    def __init__(self, session_name='Kabaret', tick_every_ms=100):
+        super(SmksNukeSession, self).__init__(session_name, tick_every_ms)
+        self.flow_context_panel_type = None
+        self.flow_object_panel_type = None
+
     def register_view_types(self):
         type_name = self.main_window_manager.register_view_type(FlowContextPanel)
         self.main_window_manager.add_view(type_name)
@@ -77,22 +82,22 @@ class SmksNukeSession(KabaretEmbeddedGUISession):
         widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
         name = 'Kabaret Context Tools'
         id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
-        flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
+        self.flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
 
         def addFlowContextPanel(widget=widget, name=name, id=id):
             pane = nuke.getPaneFor('Properties.1')
-            flow_context_panel_type(widget, name, id).addToPane(pane)
+            self.flow_context_panel_type(widget, name, id).addToPane(pane)
 
         k_menu.addCommand(name, addFlowContextPanel)
 
         widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel"
         name = 'Kabaret Browser'
         id = 'com.supamonks.kabaret.nuke.FlowObjectPanel'
-        flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
+        self.flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
 
         def addFlowObjectPanel(widget=widget, name=name, id=id):
             pane = nuke.getPaneFor('Viewer.1')
-            flow_object_panel_type(widget, name, id).addToPane(pane)
+            self.flow_object_panel_type(widget, name, id).addToPane(pane)
 
         k_menu.addCommand(name, addFlowObjectPanel)
 
@@ -145,7 +150,12 @@ def my_registerWidgetAsPanel(widget, name, id):
             self.addKnob( self.customKnob  )
 
     def addPanel():
-        return Panel(widget, name, id).addToPane()
+        if get_session():
+            return Panel(widget, name, id).addToPane()
+        else:
+            logging.getLogger('kabaret.smks_studio.client').info("Trying to installing panel while session is not yet "
+                                                                 "initialized")
+            return None
 
     menu = nuke.menu('Pane')
     menu.addCommand( name, addPanel)
