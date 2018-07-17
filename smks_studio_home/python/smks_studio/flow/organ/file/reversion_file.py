@@ -665,6 +665,7 @@ class _Reversion_MIXIN(object):
             return
         rvs.add_to_reversion()
         self.history.touch()
+        self.touch()
             
     def get_valid_filename(self):
         d, b = os.path.split(self.filename.get())
