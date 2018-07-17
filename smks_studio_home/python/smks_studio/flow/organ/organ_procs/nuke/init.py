@@ -7,9 +7,8 @@
 
 '''
 
-print("Not implemented !")
-# import smks_studio.flow.organ.organ_procs.nuke.config.batch as batch_config
-# batch_config.generic_init()
+import smks_studio.flow.organ.organ_procs.nuke.config.batch as batch_config
+batch_config.generic_init()
 
 #import os, sys
 #
