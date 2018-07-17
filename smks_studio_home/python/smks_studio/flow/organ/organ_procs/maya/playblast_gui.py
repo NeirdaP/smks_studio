@@ -76,37 +76,37 @@ class CtrlWidget(QtWidgets.QWidget):
         
     def _add_buttons(self, parent, *labels):
         bl = []
-        lo = QtGui.QHBoxLayout()
+        lo = QtWidgets.QHBoxLayout()
         for label in labels:
             if label is None:
                 lo.addStretch()
                 continue
-            b = QtGui.QPushButton(label, parent)
+            b = QtWidgets.QPushButton(label, parent)
             lo.addWidget(b)
             bl.append(b)
         parent.layout().addLayout(lo)
         return bl
     
     def _add_group(self, name, in_layout=None):
-        group = QtGui.QGroupBox(name, self)
+        group = QtWidgets.QGroupBox(name, self)
         if in_layout is None:
             in_layout = self.layout()
         in_layout.addWidget(group)
-        lo = QtGui.QVBoxLayout()
+        lo = QtWidgets.QVBoxLayout()
         group.setLayout(lo)
         return group
     
     def _make_field_lb(self, label, parent):
-        lb = QtGui.QLabel(label, parent)
+        lb = QtWidgets.QLabel(label, parent)
         lb.setAlignment(QtCore.Qt.AlignCenter|QtCore.Qt.AlignRight)
         lb.setMinimumWidth(self._LABEL_W)
         return lb
     
     def _add_le(self, parent, label, value=''):
-        layout = QtGui.QHBoxLayout()
+        layout = QtWidgets.QHBoxLayout()
         lb = self._make_field_lb(label, parent)
         layout.addWidget(lb)
-        le = QtGui.QLineEdit(value, parent)
+        le = QtWidgets.QLineEdit(value, parent)
         layout.addWidget(le)
         parent.layout().addLayout(layout)
         return le
@@ -114,26 +114,26 @@ class CtrlWidget(QtWidgets.QWidget):
     def _add_tools(self, parent, layout, *tools):
         if not tools:
             return None
-        tool_butt = QtGui.QToolButton(parent)
+        tool_butt = QtWidgets.QToolButton(parent)
         tool_butt.setPopupMode(tool_butt.InstantPopup)
         layout.addWidget(tool_butt)
         tool_butt._actions = {}
         for tool in tools:
             if tool is None:
-                a = QtGui.QAction(tool_butt)
+                a = QtWidgets.QAction(tool_butt)
                 a.setSeparator(True)
                 tool_butt.addAction(a)
                 continue
-            a = QtGui.QAction(tool, tool_butt)
+            a = QtWidgets.QAction(tool, tool_butt)
             tool_butt.addAction(a)
             tool_butt._actions[tool] = a
         return tool_butt
     
     def _add_combo(self, parent, label, *tools):
-        layout = QtGui.QHBoxLayout()
+        layout = QtWidgets.QHBoxLayout()
         lb = self._make_field_lb(label, parent)
         layout.addWidget(lb)
-        cb = QtGui.QComboBox(parent)
+        cb = QtWidgets.QComboBox(parent)
         cb.setMinimumWidth(self._CTRL_W)
         layout.addWidget(cb)
         tool_butt = self._add_tools(parent, layout, *tools)
@@ -144,38 +144,38 @@ class CtrlWidget(QtWidgets.QWidget):
         return cb
     
     def _add_check(self, parent, label):
-        layout = QtGui.QHBoxLayout()
+        layout = QtWidgets.QHBoxLayout()
         lb = self._make_field_lb(label, parent)
         layout.addWidget(lb)
-        cb = QtGui.QCheckBox('', parent)
+        cb = QtWidgets.QCheckBox('', parent)
         layout.addWidget(cb)
         layout.addStretch(10)
         parent.layout().addLayout(layout)
         return cb
     
     def _add_combo_check(self, parent, label, check_label):
-        layout = QtGui.QHBoxLayout()
+        layout = QtWidgets.QHBoxLayout()
         lb = self._make_field_lb(label, parent)
         layout.addWidget(lb)
-        cb = QtGui.QComboBox(parent)
+        cb = QtWidgets.QComboBox(parent)
         cb.setMinimumWidth(self._CTRL_W)
         layout.addWidget(cb)
-        check = QtGui.QCheckBox(check_label, parent)
+        check = QtWidgets.QCheckBox(check_label, parent)
         layout.addWidget(check)
         layout.addStretch(10)
         parent.layout().addLayout(layout)
         return cb, check
     
     def _add_int_slider(self, parent, label, min_value, max_value):
-        layout = QtGui.QHBoxLayout()
+        layout = QtWidgets.QHBoxLayout()
         lb = self._make_field_lb(label, parent)
         layout.addWidget(lb)
-        le = QtGui.QLineEdit(str(min_value), parent)
+        le = QtWidgets.QLineEdit(str(min_value), parent)
         le.setValidator(QtGui.QIntValidator(min_value, max_value, parent))
         le.setMinimumWidth(self._CTRL_W)
         le.setMaximumWidth(self._CTRL_W)
         layout.addWidget(le)
-        sl = QtGui.QSlider(QtCore.Qt.Horizontal, parent)
+        sl = QtWidgets.QSlider(QtCore.Qt.Horizontal, parent)
         sl.setMinimum(min_value)
         sl.setMaximum(max_value)
         sl.wheelEvent = lambda e: None # disable wheel event
@@ -191,10 +191,10 @@ class CtrlWidget(QtWidgets.QWidget):
         return le, sl
     
     def _add_int(self, parent, label, *tools):
-        layout = QtGui.QHBoxLayout()
+        layout = QtWidgets.QHBoxLayout()
         lb = self._make_field_lb(label, parent)
         layout.addWidget(lb)
-        le = QtGui.QLineEdit(parent)
+        le = QtWidgets.QLineEdit(parent)
         le.setValidator(QtGui.QIntValidator(parent))
         le.setMinimumWidth(self._CTRL_W)
         le.setMaximumWidth(self._CTRL_W)
@@ -207,10 +207,10 @@ class CtrlWidget(QtWidgets.QWidget):
         return le
     
     def _add_bool(self, parent, label, *tools):
-        layout = QtGui.QHBoxLayout()
+        layout = QtWidgets.QHBoxLayout()
         lb = self._make_field_lb(label, parent)
         layout.addWidget(lb)
-        cb = QtGui.QCheckBox(parent)
+        cb = QtWidgets.QCheckBox(parent)
         cb.setMinimumWidth(self._CTRL_W)
         cb.setMaximumWidth(self._CTRL_W)
         layout.addWidget(cb)
@@ -222,8 +222,8 @@ class CtrlWidget(QtWidgets.QWidget):
         return cb
     
     def _add_listbox(self, parent):
-        layout = QtGui.QHBoxLayout()
-        lb = QtGui.QListWidget(parent)
+        layout = QtWidgets.QHBoxLayout()
+        lb = QtWidgets.QListWidget(parent)
         lb.setFont(QtGui.QFont('Courier', 9))
         lb.setMinimumHeight(300)
         lb.setMinimumWidth(self._LABEL_W+parent.layout().spacing()+self._CTRL_W)
@@ -325,7 +325,7 @@ class PlayBlastParams(CtrlWidget):
         self.set_defaults()
 
     def _build_controls(self):
-        self.setLayout(QtGui.QVBoxLayout())
+        self.setLayout(QtWidgets.QVBoxLayout())
         
         group = self._add_group('Range')
         self.start, self.range_tools = self._add_int(
@@ -536,7 +536,6 @@ class PlayBlastParams(CtrlWidget):
         try:
             ret['scale'] = self.scale_options[self.scale_combo.currentIndex()][1]
         except:
-            raise
             raise self.ParamError('Scale')
         
         try:
@@ -556,7 +555,7 @@ class PlayBlastParams(CtrlWidget):
 
         return ret
 
-class PlayBlastHistory(QtGui.QListWidget):
+class PlayBlastHistory(QtWidgets.QListWidget):
     class Error(Exception):
         pass
     
@@ -564,7 +563,7 @@ class PlayBlastHistory(QtGui.QListWidget):
         super(PlayBlastHistory, self).__init__(playblastpanel)
         self.playblast_panel = playblastpanel
 
-        self.setSelectionMode(QtGui.QAbstractItemView.ExtendedSelection)
+        self.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
 
         self.setFont(QtGui.QFont('Courier', 9))
         
@@ -581,7 +580,7 @@ class PlayBlastHistory(QtGui.QListWidget):
     #@AntiSlotCrash
     def on_popup(self, pos):
         item = self.itemAt(pos)
-        menu = QtGui.QMenu(self)
+        menu = QtWidgets.QMenu(self)
 
         if item is not None:
             blast = self._blast_from_item(item)
@@ -626,7 +625,7 @@ class PlayBlastHistory(QtGui.QListWidget):
             )
 
             menu.addSeparator()
-            more_menu = QtGui.QMenu('Actions', menu)
+            more_menu = QtWidgets.QMenu('Actions', menu)
             action = more_menu.addAction(
                 'Extract images', 
                 lambda _blast=blast: self.on_extract_blast_images(_blast)
@@ -699,14 +698,14 @@ class PlayBlastHistory(QtGui.QListWidget):
         if blast.published_version:
             display += ' (=> %s)'%blast.published_version
             
-        item = QtGui.QListWidgetItem(display, self)
+        item = QtWidgets.QListWidgetItem(display, self)
         item._blast = blast
 
     def on_refresh(self):
         try:
             history = self.playblast_panel.manager.get_history()
         except playblast_manager.Error, err:
-            QtGui.QMessageBox.critical(
+            QtWidgets.QMessageBox.critical(
                 self, 'Supa Blast Error', str(err)
             )
             return
@@ -746,7 +745,7 @@ class PlayBlastHistory(QtGui.QListWidget):
             self.playblast_panel.manager.extract_blast_images(blast)
         except playblast_manager.Error, err:
             traceback.print_exc()
-            QtGui.QMessageBox.information(
+            QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Extract Images',
                 str(err)
             )
@@ -756,7 +755,7 @@ class PlayBlastHistory(QtGui.QListWidget):
             self.playblast_panel.manager.make_blast_movie(blast)
         except playblast_manager.Error, err:
             traceback.print_exc()
-            QtGui.QMessageBox.information(
+            QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Make Movie',
                 str(err)
             )
@@ -766,37 +765,37 @@ class PlayBlastHistory(QtGui.QListWidget):
             self.playblast_panel.manager.blast_missing_range(blast)
         except playblast_manager.Error, err:
             traceback.print_exc()
-            QtGui.QMessageBox.information(
+            QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Blast Missing Ranges',
                 str(err)
             )
 
     def on_publish(self, blast):
-        publish_message, ok = QtGui.QInputDialog.getText(
+        publish_message, ok = QtWidgets.QInputDialog.getText(
             self, 'Supa Blast - Publish', 'Publish Message'
         )
         if not ok:
             return
         publish_message = str(publish_message).strip()
         if not publish_message:
-            QtGui.QMessageBox.critical(
+            QtWidgets.QMessageBox.critical(
                 self, 'Supa Blast - Publish', 'You must give a publish message!', 
             )
             return
         
-        b = QtGui.QMessageBox.question(
+        b = QtWidgets.QMessageBox.question(
             self, 'Supa Blast - Publish', 'Validate and Trigger Pipeline?', 
-            buttons=QtGui.QMessageBox.Yes|QtGui.QMessageBox.No, 
-            defaultButton=QtGui.QMessageBox.No
+            buttons=QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No,
+            defaultButton=QtWidgets.QMessageBox.No
         )
-        validate = (b == QtGui.QMessageBox.Yes and True or False)
+        validate = (b == QtWidgets.QMessageBox.Yes and True or False)
     
 
         try:
             self.playblast_panel.manager.publish_blast(blast, publish_message, validate)
         except playblast_manager.Error, err:
             traceback.print_exc()
-            QtGui.QMessageBox.information(
+            QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Publish',
                 str(err)
             )
@@ -817,8 +816,8 @@ class PlayBlastPanel(QtWidgets.QWidget):
         )
         
         self.setWindowTitle('Supa Blast')
-        self.setLayout(QtGui.QVBoxLayout())
-        splitter = QtGui.QSplitter(self)
+        self.setLayout(QtWidgets.QVBoxLayout())
+        splitter = QtWidgets.QSplitter(self)
         self.layout().addWidget(splitter)
         
         self.param_panel = PlayBlastParams(self)
@@ -847,12 +846,12 @@ class PlayBlastPanel(QtWidgets.QWidget):
         try:
             return self.param_panel.get_blast_options()
         except self.param_panel.ParamError, err:
-            QtGui.QMessageBox.critical(
+            QtWidgets.QMessageBox.critical(
                 self, 'Supa Blast Error', str(err)
             )
             raise
         except Exception as err:
-            QtGui.QMessageBox.critical(
+            QtWidgets.QMessageBox.critical(
                 self, 'Error???', str(err)
             )
             raise 
@@ -880,7 +879,7 @@ def show_panel(montage_range_value, play_seq_action,
                play_movie_action, play_bab_action, explore_action,
                publish_blast_action, local_path, scene_path):
 
-    tll = QtGui.QApplication.instance().topLevelWidgets()
+    tll = QtWidgets.QApplication.instance().topLevelWidgets()
     mwl = [tl for tl in tll if tl.__class__.__name__ == 'QMainWindow']
     if not mwl:
         raise Exception('Could not find the Main Window. PlayBlast Panel creation aborted.')
