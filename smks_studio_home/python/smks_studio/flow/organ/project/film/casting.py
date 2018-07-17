@@ -590,5 +590,5 @@ class Casting(flow.Map):
         Returns a dict of namespace->alembic_files with static content to use in the cook scene.
         '''
         ret = {}
-        [ ret.update(casting_item.get_namespaced_static_caches()) for _, casting_item in self.iteritems() ]
+        [ ret.update(casting_item.get_namespaced_static_caches()) for casting_item in self.mapped_items() ]
         return ret

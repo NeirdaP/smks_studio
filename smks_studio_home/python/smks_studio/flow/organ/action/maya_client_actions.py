@@ -36,7 +36,7 @@ def supa_save(publish_action, publish_message_value, also_validate):
     try:
         maya.cmds.file(save=True)
     except Exception as err:
-        QtGui.QMessageBox.critical(
+        QtWidgets.QMessageBox.critical(
             None, 'Supa Save',
             'Something went wrong while saving:\n   %s\n\nPublish aborted. ' %err
         )
