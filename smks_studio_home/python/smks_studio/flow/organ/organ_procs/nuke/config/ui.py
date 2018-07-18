@@ -77,7 +77,6 @@ class SmksNukeSession(KabaretSession):
         )
 
     def dispatch_event(self, event_type, **data):
-        super(SmksNukeSession, self).dispatch_event(event_type, **data)
         for T in self._view_types:
             for view in T._VIEWS:
                 view.receive_event(event_type, data)
