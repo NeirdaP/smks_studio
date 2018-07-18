@@ -1,3 +1,6 @@
+
+from __future__ import absolute_import
+
 # lib imports
 import os
 import sys
