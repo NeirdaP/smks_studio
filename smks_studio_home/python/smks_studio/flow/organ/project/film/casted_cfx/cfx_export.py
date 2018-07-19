@@ -110,7 +110,7 @@ class ExportCFXGroup(flow.Object):
     cfx_task = flow.Parent()
     
     submit = flow.Child(SubmitExportCFXAction)
-    jobs = flow.Child(ExportCFXJobs)
+    jobs = flow.Child(ExportCFXJobs).ui(sort_by="Date", sort_order="desc")
         
 class CFXExportCache(CastedTaskAlembicArchive):
     pass

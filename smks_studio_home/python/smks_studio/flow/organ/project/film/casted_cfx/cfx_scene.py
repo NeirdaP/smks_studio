@@ -129,7 +129,7 @@ class InitCFXSCeneGroup(flow.Object):
     cfx_task = flow.Parent()
     
     submit = flow.Child(SubmitInitCFXSceneAction)
-    jobs = flow.Child(InitCFXSceneJobs)
+    jobs = flow.Child(InitCFXSceneJobs).ui(sort_by="Date", sort_order="desc")
 
 
 class CFXScene(CastedTaskMayaScene):

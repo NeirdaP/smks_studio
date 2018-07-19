@@ -267,7 +267,7 @@ class InitializeGroup(flow.Object):
     anim = flow.Parent()
     
     submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs)
+    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 class OnValidateParams(flow.Object):
 

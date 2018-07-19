@@ -222,7 +222,7 @@ class RenderJobsGroup(flow.Object):
     comp = flow.Parent()
 
     submit = flow.Child(SubmitRenderAction)
-    jobs = flow.Child(RenderJobs)
+    jobs = flow.Child(RenderJobs).ui(sort_by="Date", sort_order="desc")
 
 
 class OnValidateParams(flow.Object):

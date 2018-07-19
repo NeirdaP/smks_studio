@@ -154,7 +154,7 @@ class InitHairSceneGroup(flow.Object):
     hair_task = flow.Parent()
 
     submit = flow.Child(SubmitInitHairSceneAction)
-    jobs = flow.Child(InitHairSceneJobs)
+    jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc")
     
 class HairScene(CastedTaskMayaScene):
     pass

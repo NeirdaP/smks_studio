@@ -71,7 +71,7 @@ class MyGroup(flow.Object):
     my_parent = flow.Parent()
 
     run = flow.Child(RunMyJobAction)
-    jobs = flow.Child(MyJobs)
+    jobs = flow.Child(MyJobs).ui(sort_by="Date", sort_order="desc")
 
 '''
 
