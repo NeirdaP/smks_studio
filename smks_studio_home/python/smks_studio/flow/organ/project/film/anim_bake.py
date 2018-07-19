@@ -151,7 +151,7 @@ class BakeGroup(flow.Object):
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeAction)
-    jobs = flow.Child(BakeJobs)
+    jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc")
 
 class OnValidateArchiveParams(flow.Object):
 
@@ -269,7 +269,7 @@ class CookGroup(flow.Object):
     bake_task = flow.Parent()
     
     submit = flow.Child(SubmitCookAction)
-    jobs = flow.Child(CookJobs)
+    jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc")
     
 class OnValidateCookParams(flow.Object):
 

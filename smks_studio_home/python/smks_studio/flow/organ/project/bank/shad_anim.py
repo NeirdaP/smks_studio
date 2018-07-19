@@ -120,7 +120,7 @@ class InitializeGroup(flow.Object):
     shad_anim = flow.Parent()
     
     submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs)
+    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 
  
@@ -248,7 +248,7 @@ class UpdateForAnimGroup(flow.Object):
     shad_anim = flow.Parent()
 
     submit = flow.Child(SubmitUpdateForAnimAction)
-    jobs = flow.Child(UpdateForAnimJobs)
+    jobs = flow.Child(UpdateForAnimJobs).ui(sort_by="Date", sort_order="desc")
 
 
 class OnValidateParams(flow.Object):
