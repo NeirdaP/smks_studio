@@ -541,6 +541,29 @@ class NukeContextTools(flow.Object):
     supa_save = flow.Child(SupaSaveAction)
 
 
+class InitializeCompAction(flow.Action):
+    SHOW_IN_PARENT_INLINE = False
+    CANCEL_BTN = 'Cancel'
+
+    _comp = flow.Parent()
+
+    def get_buttons(self):
+        return ['Sorry Dee...']
+
+    def needs_dialog(self):
+        if self._comp.script.exists.get():
+            self.message.set('Compo Scene Already exists...\ndummy...')
+            return True
+        else:
+            return False
+
+    def run(self, button):
+        if not self._comp.script.exists.get():
+            self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
+            self._comp.script.add_to_reversion.run("")
+            self._comp.scene.touch()
+
+
 class OpenNukeScriptAction(flow.Action):
 
     ICON = "nuke"
@@ -560,6 +583,7 @@ class Comp(ShotTask):
     open_comp = flow.Child(OpenNukeScriptAction).ui(default=True)
 
     script = flow.Child(NukeShotTaskScript)
+    initialize = flow.Child(InitializeCompAction)
     on_validate_options = flow.Child(OnValidateParams)
     
     render = flow.Child(CompRenderFolder).ui(label='Render Folder')
