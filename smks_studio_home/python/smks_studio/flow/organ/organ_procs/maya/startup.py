@@ -6,7 +6,7 @@
 
 import os
 import logging
-
+import utils
 
 _MWW = None
 
@@ -18,9 +18,25 @@ def install_kabaret_client():
 
     class SmksMayaSession(MayaEmbeddedSession):
 
+        def __init__(self, session_name='Embedded Kabaret', tick_every_ms=100):
+            super(SmksMayaSession, self).__init__(session_name, tick_every_ms)
+            self.show_view_action = None
+
+        def show_kabaret_context(self):
+            if FlowContextView._VIEWS:
+                FlowContextView._VIEWS[0].parent().show()
+                FlowContextView._VIEWS[0].show()
+
         def register_view_types(self):
             type_name = self.main_window_manager.register_view_type(FlowContextView)
             self.main_window_manager.add_view(type_name)
+
+            try:
+                main_window = utils.get_main_window("Installing kabaret menu failed")
+                menu = main_window.menuBar().addMenu("-[ K ]-")
+                self.show_view_action = menu.addAction("Show Kabaret Context", self.show_kabaret_context)
+            except RuntimeError:
+                pass
 
     logging.getLogger('kabaret.smks_studio.client').info('Installing Kabaret Embedded Session')
 
