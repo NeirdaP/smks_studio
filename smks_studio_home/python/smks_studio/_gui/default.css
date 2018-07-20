@@ -27,6 +27,13 @@ QToolButton {
     color: palette(button-text);
 }
 
+QToolButton::menu-button {
+    padding: 2px;
+    width: 22px;
+    border: solid palette(button-text) 1px;
+    color: palette(button-text);
+}
+
 ThumbnailWidget {
     height: none;
 }

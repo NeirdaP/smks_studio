@@ -132,7 +132,22 @@ class OnValidateParams(flow.Object):
     update_shad_render = flow.Param(True).ui(editor='bool')
     init_hair = flow.Param(True).ui(editor='bool')
 
+
+class OpenSceneAction(flow.Action):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _setup_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._setup_parent.scene.maya_edit.run(button)
+
+
 class Setup(AssetTask):
+    open_setup = flow.Child(OpenSceneAction).ui(default=True)
 
     scene = flow.Child(MayaTaskScene)
 
@@ -170,3 +185,6 @@ class Setup(AssetTask):
             hair_task = self.asset.hair
             self.log.add_entry('Validate', 'Submitting Hair Scene and Stage creation.')
             hair_task.initialize.submit_from_setup_validation()
+
+    def summary(self):
+        return self.scene.summary()

@@ -343,8 +343,38 @@ class ActorStaticCache(AlembicArchive):
 
     def path_basename(self):
         return self._actor_parent.asset.name() + '-Static_Cache.abc'
-    
+
+
+class OpenSceneAction(flow.Action):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _shad_anim_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._shad_anim_parent.scene.maya_edit.run(button)
+
+
+class OpenArchiveAction(flow.Action):
+    ICON = "alembic"
+    SHOW_IN_PARENT_INLINE = True
+
+    _shad_anim_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._shad_anim_parent.static_cache.alembitch.run(button)
+
+
 class ShadAnim(AssetTask):
+
+    open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
+    open_cache = flow.Child(OpenArchiveAction)
 
     scene = flow.Child(MayaTaskScene).ui(hidden=True)
 
@@ -377,3 +407,6 @@ class ShadAnim(AssetTask):
         else:
             self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+
+    def summary(self):
+        return self.scene.summary()
