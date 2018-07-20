@@ -175,9 +175,26 @@ class PolishTaskScript(ReversionFile):
         seq_name = seq.name()
         film_name = film.name()
         
-        return film_name+'_'+seq_name+'_'+shot_name+'-Polish'+ext 
+        return film_name+'_'+seq_name+'_'+shot_name+'-Polish'+ext
+
+
+class OpenAEScriptAction(flow.Action):
+
+    ICON = "afterfx"
+    SHOW_IN_PARENT_INLINE = True
+
+    _polish_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._polish_parent.script.edit.run(button)
+
 
 class Polish(ShotTask):
+
+    open_polish = flow.Child(OpenAEScriptAction).ui(default="True")
 
     script = flow.Child(PolishTaskScript)
     on_validate_options = flow.Child(OnValidateParams)
@@ -196,4 +213,6 @@ class Polish(ShotTask):
                 self.log.add_entry('Validate Polish Script', 'New Render Version not requested in on_validate_options, nothing to do...')
                 return
             self.create_new_render_version.run_after_script_validation()
-        
+
+    def summary(self):
+        return self.script.summary()

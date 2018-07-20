@@ -109,7 +109,23 @@ class OnValidateParams(flow.Object):
 
     do_nothing = flow.Param(True).ui(editor='bool')
 
+
+class OpenSceneAction(flow.Action):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _hair_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._hair_parent.scene.maya_edit.run(button)
+
+
 class Hair(AssetTask):
+
+    open_hair = flow.Child(OpenSceneAction).ui(default=True)
 
     scene = flow.Child(MayaTaskScene)
 
@@ -134,3 +150,6 @@ class Hair(AssetTask):
         if not do_nothing:
             self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
             return
+
+    def summary(self):
+        return self.scene.summary()

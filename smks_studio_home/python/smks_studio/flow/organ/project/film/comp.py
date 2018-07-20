@@ -222,7 +222,7 @@ class RenderJobsGroup(flow.Object):
     comp = flow.Parent()
 
     submit = flow.Child(SubmitRenderAction)
-    jobs = flow.Child(RenderJobs)
+    jobs = flow.Child(RenderJobs).ui(sort_by="Date", sort_order="desc")
 
 
 class OnValidateParams(flow.Object):
@@ -563,7 +563,24 @@ class InitializeCompAction(flow.Action):
             self._comp.script.add_to_reversion.run("")
             self._comp.scene.touch()
 
+
+class OpenNukeScriptAction(flow.Action):
+
+    ICON = "nuke"
+    SHOW_IN_PARENT_INLINE = True
+
+    _comp_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._comp_parent.script.nuke_edit.run(button)
+
+
 class Comp(ShotTask):
+
+    open_comp = flow.Child(OpenNukeScriptAction).ui(default=True)
 
     script = flow.Child(NukeShotTaskScript)
     initialize = flow.Child(InitializeCompAction)
@@ -589,3 +606,6 @@ class Comp(ShotTask):
                 self.log.add_entry('Validate Comp Script', 'Submit not requested in on_validate_options, nothing to do...')
                 return
             self.muster_render_jobs.do_submit()
+
+    def summary(self):
+        return self.script.summary()

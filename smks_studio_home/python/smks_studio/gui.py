@@ -2,14 +2,18 @@
 import sys
 
 from kabaret.app.ui import gui
+from kabaret.script_view import ScriptView
 
 from dev_studio.icons import gui as _ # register our icons.gui resourses
 from dev_studio.icons import flow as _  # register our icons.flow resourses
 
 
 class MyStudioGUISession(gui.KabaretStandaloneGUISession):
-    
-    pass
+
+    def register_view_types(self):
+        super(MyStudioGUISession, self).register_view_types()
+        type_name = self.main_window_manager.register_view_type(ScriptView)
+        self.main_window_manager.add_view(type_name, visible=False)
 
 
 if __name__ == '__main__':

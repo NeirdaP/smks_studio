@@ -229,7 +229,7 @@ class RenderJobsGroup(flow.Object):
     render = flow.Parent()
 
     submit = flow.Child(SubmitRenderAction)
-    jobs = flow.Child(RenderJobs)
+    jobs = flow.Child(RenderJobs).ui(sort_by="Date", sort_order="desc")
 
 #class RenderedSequences(DiskFileSequences):
 #    

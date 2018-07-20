@@ -15,7 +15,7 @@ from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, DockWidget
 from qtpy import QtWidgets, QtGui, QtCore
 
 from smks_studio._gui import flow_view
-
+from kabaret.script_view import ScriptView
 
 class MyStyle(Style):
     '''
@@ -466,6 +466,8 @@ class MyStudioGUISession(gui.KabaretStandaloneGUISession):
 
         type_name = self.main_window_manager.register_view_type(flow_view.SmksFlowView)
         self.main_window_manager.add_view(type_name)
+        type_name = self.main_window_manager.register_view_type(ScriptView)
+        self.main_window_manager.add_view(type_name, visible=False)
 
 
 if __name__ == '__main__':

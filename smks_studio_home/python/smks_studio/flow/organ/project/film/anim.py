@@ -168,7 +168,7 @@ class InitializeGroup(flow.Object):
     anim = flow.Parent()
     
     submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs)
+    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 class OnValidateParams(flow.Object):
 
@@ -477,12 +477,44 @@ class BaseMayaContextTools(flow.Object):
 
 class CFXContextTools(flow.Object):
     create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction)
-    
+
+
 class MayaContextTools(BaseMayaContextTools):
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     cfx = flow.Child(CFXContextTools)
-        
+
+
+class OpenSceneAction(flow.Action):
+
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _anim_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._anim_parent.scene.maya_edit.run(button)
+
+
+class OpenBlastAction(flow.Action):
+
+    ICON = "mrviewer"
+    SHOW_IN_PARENT_INLINE = True
+
+    _anim_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._anim_parent.blast.bab.run(button)
+
+
 class Anim(ShotTask):
+    open_anim = flow.Child(OpenSceneAction).ui(default=True)
+    open_blast = flow.Child(OpenBlastAction)
 
     scene = flow.Child(MayaShotTaskScene)
     blast = flow.Child(PlayBlastGroup)
@@ -494,6 +526,7 @@ class Anim(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
         
     log = flow.Child(EventLog).ui(hidden=True)
+
 
     def get_film_seq_shot_dept(self):
         shot = self.shot
@@ -522,3 +555,6 @@ class Anim(ShotTask):
                 self.shot.bake.update_archive.submit.submit_from_anim_validation()
             else:
                 self.log.add_entry('Validate Scene', 'Configured to not submit bake...')
+
+    def summary(self):
+        return self.scene.summary()
