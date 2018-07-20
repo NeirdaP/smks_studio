@@ -96,7 +96,23 @@ class OnValidateParams(flow.Object):
 
     bakake = flow.Param(True).ui(editor='bool')
 
+
+class OpenSceneAction(flow.Action):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _facial_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._facial_parent.scene.maya_edit.run(button)
+
+
 class Facial(AssetTask):
+
+    open_facial = flow.Child(OpenSceneAction).ui(default=True)
 
     scene = flow.Child(MayaTaskScene)
 
@@ -119,3 +135,6 @@ class Facial(AssetTask):
             self.log.add_entry('Validate', 'BAKAKEEEEEE !!!')
         else:
             self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
+
+    def summary(self):
+        return self.scene.summary()

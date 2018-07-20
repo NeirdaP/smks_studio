@@ -71,7 +71,24 @@ class OnValidateParams(flow.Object):
 
     initialize_missing_setup = flow.Param(True).ui(editor='bool').ui(label='Init Setup if it does not exists')
 
+
+class OpenSceneAction(flow.Action):
+
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _mod_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._mod_parent.scene.maya_edit.run(button)
+
+
 class Mod(AssetTask):
+
+    open_mod = flow.Child(OpenSceneAction).ui(default=True)
 
     scene = flow.Child(MayaTaskScene)
 
@@ -100,3 +117,6 @@ class Mod(AssetTask):
         else:
             self.log.add_entry('Validate', 'Running Setup Initialization.')
             setup.initialize.do_init_from_mod()
+
+    def summary(self):
+        return self.scene.summary()

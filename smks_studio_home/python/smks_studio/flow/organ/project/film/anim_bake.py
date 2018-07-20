@@ -277,7 +277,37 @@ class OnValidateCookParams(flow.Object):
 
     ensure_lighting_exists = flow.Param(True).ui(editor='bool')
 
+class OpenSceneAction(flow.Action):
+
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _anim_bake_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._anim_bake_parent.scene.maya_edit.run(button)
+
+class OpenCacheAction(flow.Action):
+
+    ICON = "alembic"
+    SHOW_IN_PARENT_INLINE = True
+
+    _anim_bake_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._anim_bake_parent.archive.alembitch.run(button)
+
+
 class AnimBake(ShotTask):
+
+    open_archive = flow.Child(OpenCacheAction)
+    open_bake = flow.Child(OpenSceneAction).ui(default=True)
 
     
     archive = flow.Child(AnimCacheArchive)
@@ -306,3 +336,5 @@ class AnimBake(ShotTask):
     def get_maya_context(self):
         return self
         
+    def summary(self):
+        return self.scene.summary()

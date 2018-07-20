@@ -640,8 +640,25 @@ class InitializeFromAnimAction(flow.Action):
         except OSError:
             import traceback
             self.message.set(traceback.format_exc())
-        
+
+
+class OpenSceneAction(flow.Action):
+
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _lighting_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._lighting_parent.scene.maya_edit.run(button)
+
+
 class Lighting(ShotTask):
+
+    open_lighting = flow.Child(OpenSceneAction).ui(default=True)
 
     scene = flow.Child(MayaShotTaskScene)
     casting_stage = flow.Child(CastingVrakStage)
