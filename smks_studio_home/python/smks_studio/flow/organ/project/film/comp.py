@@ -561,7 +561,7 @@ class InitializeCompAction(flow.Action):
         if not self._comp.script.exists.get():
             self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
             self._comp.script.add_to_reversion.run("")
-            self._comp.scene.touch()
+            self._comp.script.touch()
 
 
 class OpenNukeScriptAction(flow.Action):
