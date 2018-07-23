@@ -37,9 +37,46 @@ class RemoveThisSequenceAction(flow.Action):
             seqs.remove(self._sequence.name())
             seqs.touch()
 
+
 class SeqVrakStage(VrakStage):
-    
     pass
+
+
+class SplitFromSheetAction(flow.Action):
+
+    _sequence = flow.Parent()
+    shots_splitting = flow.SessionParam().ui(editor="textarea")
+
+    OK_BTN, CANCEL_BTN = "Split", "Cancel"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Copy the splitting data from the Sheet\nex:\n'P001\t\t10\t100\nP002\t\t101\t200'\n")
+        return [self.CANCEL_BTN, self.OK_BTN]
+
+    def split(self, input):
+        lines = input.split('\n')
+        for line in [l.split('\t') for l in lines]:
+            line.remove('')
+            shot_name, start, end = line
+            try:
+                shot = self._sequence.shots.get_mapped(shot_name)
+                shot.montage.first.set(start)
+                shot.montage.last.set(end)
+            except flow.MissingChildError:
+                print "WARNING: No shot for name: %r" % shot_name
+
+    def run(self, button):
+        if button == self.OK_BTN:
+            if self.shots_splitting.get():
+                self.split(self.shots_splitting.get())
+                return self.get_result()
+            else:
+                self.message.set("<font color='red'>Please enter the splitting data</font>")
+                return self.get_result(close=False)
+
 
 class Sequence(flow.Object, FolderMixin):
 
@@ -48,6 +85,7 @@ class Sequence(flow.Object, FolderMixin):
     film = flow.Parent(2)
 
     layout = flow.Child(Layout)
+    split_from_sheet = flow.Child(SplitFromSheetAction)
     shots = flow.Child(Shots).ui(sort_by="name")
 
     index = flow.Param(0)
