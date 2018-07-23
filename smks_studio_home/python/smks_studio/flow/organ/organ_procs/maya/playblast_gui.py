@@ -878,16 +878,15 @@ class PlayBlastPanel(QtWidgets.QWidget):
 def show_panel(montage_range_value, play_seq_action,
                play_movie_action, play_bab_action, explore_action,
                publish_blast_action, local_path, scene_path):
+    import utils
+    try:
+        mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 
-    tll = QtWidgets.QApplication.instance().topLevelWidgets()
-    mwl = [tl for tl in tll if tl.__class__.__name__ == 'QMainWindow']
-    if not mwl:
-        raise Exception('Could not find the Main Window. PlayBlast Panel creation aborted.')
-    mw = mwl[0]
-
-    panel = PlayBlastPanel(
-        mw,
-        montage_range_value, play_seq_action, play_movie_action, play_bab_action,
-        explore_action, publish_blast_action, local_path, scene_path
-    )
-    panel.show()
+        panel = PlayBlastPanel(
+            mw,
+            montage_range_value, play_seq_action, play_movie_action, play_bab_action,
+            explore_action, publish_blast_action, local_path, scene_path
+        )
+        panel.show()
+    except RuntimeError as e:
+        raise e
