@@ -265,14 +265,14 @@ class ReVersionHistoryEntry(flow.Object):
 
     _history = flow.Parent()
     
-    _revision = flow.Param('').ui(editable=False)
-    owner = flow.Param('Unknown').ui(editable=False)
-    time = flow.Param(0).ui(editable=False)
-    rev_type = flow.Param('').ui(editable=False)
-    versions = flow.Param(list).ui(editable=False)
-    message = flow.Param('').ui(editable=False)
-    file_exists = flow.Param(True).ui(editable=False).ui(editor='bool')
-    infos = flow.Param(dict()).ui(editable=False)
+    _revision = flow.SessionParam('').ui(editable=False)
+    owner = flow.SessionParam('Unknown').ui(editable=False)
+    time = flow.SessionParam(0).ui(editable=False)
+    rev_type = flow.SessionParam('').ui(editable=False)
+    versions = flow.SessionParam(list).ui(editable=False)
+    message = flow.SessionParam('').ui(editable=False)
+    file_exists = flow.SessionParam(True).ui(editable=False).ui(editor='bool')
+    infos = flow.SessionParam(dict()).ui(editable=False)
     
     validate = flow.Child(ValidateAction).ui(group='rvs_top_action')
     
@@ -348,7 +348,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def __init__(self, parent, name):
         super(ReversionFileHistory, self).__init__(parent, name)
-        self._entries_cache = {}
+        self._entries_cache = None
 
     def _configure_child(self, child):
         entry = self._entries_cache[child.name()][0]
@@ -364,23 +364,25 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Exists', 'Message', 'Infos']
 
-    def clear(self):
+    def clear_cache(self):
         '''
         Remove all Objects from the Map.
         '''
-        item_names = self._entries_cache.keys()
-        self._entries_cache.clear()
+        if self._entries_cache:
+            item_names = self._entries_cache.keys()
+            self._entries_cache = None
 
-        for name in item_names:
-            try:
-                self._mng.children[name]
-            except KeyError:
-                pass
-            else:
-                del self._mng.children[name]
+            for name in item_names:
+                try:
+                    self._mng.children[name]
+                except KeyError:
+                    pass
+                else:
+                    del self._mng.children[name]
 
-    def mapped_names(self, page_num=0, page_size=None):
-        self.clear()
+    def refresh_cache(self):
+        self.clear_cache()
+        self._entries_cache = {}
         show_revisions = self._show_revisions.get() and True or False
         rvs = self._file.get_client()
         if not rvs.is_reversioned:
@@ -411,10 +413,21 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
             entry_name = 'Entry_%04d' % (index,)
             self._entries_cache[entry_name] = (row, T)
 
+    def ensure_cache_is_updated(self):
+        if self._entries_cache is None:
+            self.refresh_cache()
+
+    def has_mapped_name(self, name):
+        self.ensure_cache_is_updated()
+        return name in self._entries_cache.keys()
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self.refresh_cache()
         return sorted(self._entries_cache.keys())
 
     def _get_mapped_item_type(self, mapped_name):
         try:
+            self.ensure_cache_is_updated()
             return self._entries_cache[mapped_name][1]
         except KeyError:
             pass
