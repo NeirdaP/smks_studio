@@ -6,18 +6,9 @@
 
 import os
 import logging
-import utils
 
 _MWW = None
 
-
-def show_kabaret_context():
-    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
-
-    if FlowContextView._VIEWS:
-        FlowContextView._VIEWS[0].parent().show()
-        FlowContextView._VIEWS[0].show()
-        
 def install_kabaret_client():
     from kabaret.app.ui.gui.embedded import MayaEmbeddedSession
 
@@ -30,24 +21,31 @@ def install_kabaret_client():
             super(SmksMayaSession, self).__init__(session_name, tick_every_ms)
             self.show_view_action = None
 
-        def register_view_types(self):
+        def show_kabaret_context(self):
+            from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
+            view = self.main_window_manager.find_view(FlowContextView.view_type_name())
+            view.parent().show()
+            view.show()
 
-            import maya.mel as mel  # UnresolvedImport
-            import maya.cmds as cmds  # UnresolvedImport
-
-            type_name = self.main_window_manager.register_view_type(FlowContextView)
-            self.main_window_manager.add_view(type_name)
-
+        def install_kabaret_menu(self):
             try:
+                import maya.mel as mel  # UnresolvedImport
+                import maya.cmds as cmds  # UnresolvedImport
+
                 gMainWindow = mel.eval('$_=$gMainWindow')
-                def_script, call_script = get_call_script(show_kabaret_context)
+                def_script, call_script = get_call_script(SmksMayaSession.show_kabaret_context, self=self)
                 kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
                               label="Show Kabaret Context", command=def_script+'\n'+call_script)
             except RuntimeError:
-                import traceback
                 print "Error occured when installing Kabaret Menu:"
-                print traceback.format_exc()
+                raise
+
+        def register_view_types(self):
+            type_name = self.main_window_manager.register_view_type(FlowContextView)
+            self.main_window_manager.add_view(type_name)
+
+            self.install_kabaret_menu()
 
     logging.getLogger('kabaret.smks_studio.client').info('Installing Kabaret Embedded Session')
 
