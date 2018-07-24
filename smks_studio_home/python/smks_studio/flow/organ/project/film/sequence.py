@@ -63,8 +63,8 @@ class SplitFromSheetAction(flow.Action):
             shot_name, start, end = line
             try:
                 shot = self._sequence.shots.get_mapped(shot_name)
-                shot.montage.first.set(start)
-                shot.montage.last.set(end)
+                shot.montage.first.set(int(start))
+                shot.montage.last.set(int(end))
             except flow.MissingChildError:
                 print "WARNING: No shot for name: %r" % shot_name
 
