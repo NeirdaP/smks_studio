@@ -84,7 +84,7 @@ class Cuts(flow.Map, FolderMixin):
 class Edit(flow.Object, FolderMixin):
     
     edith = flow.Parent(2)
-    cuts = flow.Child(Cuts).ui(sort_by="name")
+    cuts = flow.Child(Cuts)
     
 #    def _get_path_folder_object(self):
 #        return self.edith
