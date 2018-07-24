@@ -1,6 +1,8 @@
 
 import sys
 
+from qtpy import QtCore
+
 from kabaret.app.ui import gui
 from kabaret.script_view import ScriptView
 
@@ -13,7 +15,7 @@ class MyStudioGUISession(gui.KabaretStandaloneGUISession):
     def register_view_types(self):
         super(MyStudioGUISession, self).register_view_types()
         type_name = self.main_window_manager.register_view_type(ScriptView)
-        self.main_window_manager.add_view(type_name, visible=False)
+        self.main_window_manager.add_view(type_name, visible=False, area=QtCore.Qt.RightDockWidgetArea)
 
 
 if __name__ == '__main__':
