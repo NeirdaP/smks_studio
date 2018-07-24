@@ -86,7 +86,7 @@ class Sequence(flow.Object, FolderMixin):
 
     layout = flow.Child(Layout)
     split_from_sheet = flow.Child(SplitFromSheetAction)
-    shots = flow.Child(Shots).ui(sort_by="name")
+    shots = flow.Child(Shots)
 
     index = flow.Param(0)
     override_stage = flow.Child(SeqVrakStage)

@@ -73,7 +73,7 @@ class SharedVSL(flow.Object, FolderMixin):
     bank_vsl = flow.Child(BankVSL)
     bank_folder = flow.Child(BankVSLFolder)
 
-    extra = flow.Child(ExtraVSLFiles).ui(sort_by="name")
+    extra = flow.Child(ExtraVSLFiles)
 
     def get_all_vsl_paths(self):
         return [self.bank_vsl.filename.get()] + [
