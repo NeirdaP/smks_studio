@@ -6,15 +6,14 @@
 
 import os
 import logging
-import utils
 
 _MWW = None
 
-        
 def install_kabaret_client():
     from kabaret.app.ui.gui.embedded import MayaEmbeddedSession
 
-    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowContextView
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
+    from smks_studio.flow.organ.utils.python import get_call_script
 
     class SmksMayaSession(MayaEmbeddedSession):
 
@@ -23,20 +22,30 @@ def install_kabaret_client():
             self.show_view_action = None
 
         def show_kabaret_context(self):
-            if FlowContextView._VIEWS:
-                FlowContextView._VIEWS[0].parent().show()
-                FlowContextView._VIEWS[0].show()
+            from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
+            view = self.main_window_manager.find_view(FlowContextView.view_type_name())
+            view.parent().show()
+            view.show()
+
+        def install_kabaret_menu(self):
+            try:
+                import maya.mel as mel  # UnresolvedImport
+                import maya.cmds as cmds  # UnresolvedImport
+
+                gMainWindow = mel.eval('$_=$gMainWindow')
+                def_script, call_script = get_call_script(SmksMayaSession.show_kabaret_context, self=self)
+                kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
+                cmds.menuItem("ShowKabaretAction", parent=kMenu,
+                              label="Show Kabaret Context", command=def_script+'\n'+call_script)
+            except RuntimeError:
+                print "Error occured when installing Kabaret Menu:"
+                raise
 
         def register_view_types(self):
             type_name = self.main_window_manager.register_view_type(FlowContextView)
             self.main_window_manager.add_view(type_name)
 
-            try:
-                main_window = utils.get_main_window("Installing kabaret menu failed")
-                menu = main_window.menuBar().addMenu("-[ K ]-")
-                self.show_view_action = menu.addAction("Show Kabaret Context", self.show_kabaret_context)
-            except RuntimeError:
-                pass
+            self.install_kabaret_menu()
 
     logging.getLogger('kabaret.smks_studio.client').info('Installing Kabaret Embedded Session')
 
