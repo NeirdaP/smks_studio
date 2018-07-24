@@ -94,7 +94,7 @@ class Bank(flow.Object, FolderMixin):
     _banks = flow.Parent()
     
     shared_vsl = flow.Child(SharedVSL)
-    assets = flow.Child(Assets).ui(sort_by="Name", show_filter=True, columns_width=(60, 40), auto_fit=False)
+    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False)
     
     def get_asset_count(self):
         return len(self.assets)
