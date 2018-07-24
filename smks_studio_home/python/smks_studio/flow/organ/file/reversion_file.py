@@ -86,7 +86,9 @@ class _AbstractPublishAction(flow.Action):
         
         if also_validate:
             file_object.trigger_on_validate()
-            
+        file_object.locked_by.touch()
+        file_object.touch()
+
             
 class PublishEntryAction(_AbstractPublishAction):
 
