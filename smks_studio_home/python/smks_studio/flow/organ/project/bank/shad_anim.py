@@ -355,7 +355,7 @@ class OpenSceneAction(flow.Action):
         return False
 
     def run(self, button):
-        self._shad_anim_parent.scene.maya_edit.run(button)
+        self._shad_anim_parent.for_anim_scene.maya_edit.run(button)
 
 
 class OpenArchiveAction(flow.Action):
