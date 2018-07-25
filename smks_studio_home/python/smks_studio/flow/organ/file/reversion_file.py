@@ -739,6 +739,8 @@ class _Reversion_MIXIN(object):
             msg, ok = rvs.publish(message)
             if not ok:
                 raise Exception(msg)
+            self.history.touch()
+            self.touch()
 
     def do_validate_version(self, version):
         rvs = self.get_client()
