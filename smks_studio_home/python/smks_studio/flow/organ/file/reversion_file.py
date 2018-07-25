@@ -690,6 +690,8 @@ class _Reversion_MIXIN(object):
             return
         rvs.add_to_reversion()
         self.history.touch()
+        self.is_reversioned.touch()
+        self.exists.touch()
         self.touch()
             
     def get_valid_filename(self):
