@@ -530,8 +530,55 @@ class ShowReadManagerAction(NukeToolActionScript):
         # return self.get_result(close=True)
 
 
+def nuke_supa_save(publish_action, publish_message_value, also_validate):
+    try:
+        import nuke  # @UnresolvedImport
+    except ImportError:
+        import traceback
+        print 'Please run this in Maya\nError:\n'
+        traceback.print_exc()
+        return
+
+    try:
+       nuke.scriptSave()
+    except Exception as err:
+        nuke.critical(
+            'Something went wrong while saving:\n   %s\n\nPublish aborted. ' %err
+        )
+        return
+
+    publish_message = publish_action.publish_message
+    validate = publish_action.validate
+    publish_message.set(publish_message_value)
+    validate.set(also_validate)
+
+    publish_action.run('Publish')
+
+
 class SupaSaveAction(NukeToolActionScript):
-    pass
+    _comp_parent = flow.Parent(2)
+
+    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
+    validate = flow.Param(False).ui(editor='bool', editable=False)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
+        return ['Run', 'Close']
+
+    def _get_publish_action(self, ):
+        return self._comp_parent.script.publish
+
+    def run(self, button):
+        if button == 'Close':
+            return self.get_result(close=True)
+
+        if button == 'Run':
+            publish_action = self._get_publish_action()
+            nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
+            return self.get_result(close=True)
 
 
 class NukeContextTools(flow.Object):
