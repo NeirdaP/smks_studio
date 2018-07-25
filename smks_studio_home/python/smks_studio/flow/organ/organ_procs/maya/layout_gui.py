@@ -791,7 +791,7 @@ class LayoutPanel(QtWidgets.QWidget):
             self.shot_line.add_shot(shot_infos)
     
     def save_shot(self, shot_infos, result_cb):
-        result_cb(self.layout_task.set_shot_infos(shot_infos))
+        result_cb(self.layout_task.set_shot_infos([shot_infos]))
             
     def _on_shot_selection_changed(self, selected_shots, clear_casting_selection=True):
         casting = set()

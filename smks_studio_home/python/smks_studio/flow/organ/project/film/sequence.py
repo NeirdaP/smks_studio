@@ -42,7 +42,7 @@ class SeqVrakStage(VrakStage):
     pass
 
 
-class SplitFromSheetAction(flow.Action):
+class SetRangeFromSheetAction(flow.Action):
 
     _sequence = flow.Parent()
     shots_splitting = flow.SessionParam().ui(editor="textarea")
@@ -85,7 +85,7 @@ class Sequence(flow.Object, FolderMixin):
     film = flow.Parent(2)
 
     layout = flow.Child(Layout)
-    split_from_sheet = flow.Child(SplitFromSheetAction)
+    set_range = flow.Child(SetRangeFromSheetAction)
     shots = flow.Child(Shots)
 
     index = flow.Param(0)
