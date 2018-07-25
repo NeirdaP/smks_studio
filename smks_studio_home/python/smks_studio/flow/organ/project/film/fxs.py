@@ -190,10 +190,10 @@ class MayaPyScript(FxFile):
         return 'py'
      
 class AddHoudiniFxAction(flow.Action):
-    
+
     _fxs = flow.Parent()
     scene_name = flow.Param('')
-    
+
     def get_buttons(self):
         return ['Create']
 
@@ -202,7 +202,7 @@ class AddHoudiniFxAction(flow.Action):
         if not scene_name:
             self.message.set('Please enter a scene name.')
             return self.get_result(close=False)
-        
+
         scene_name = str(scene_name)
         self._fxs.add(scene_name, HouScene)
         self._fxs.touch()
@@ -365,8 +365,8 @@ class FxScenes(flow.Map, FolderMixin):
         
     def rows(self):
         ret = []
-        for name, child in self.mapped_items():
-            ret.append((child.oid(), self._get_row_data(name, child)))
+        for child in self.mapped_items():
+            ret.append((child.oid(), self._get_row_data(child.name(), child)))
         return ret
     
     def on_validate(self, file):
