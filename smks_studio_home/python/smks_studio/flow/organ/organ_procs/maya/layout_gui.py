@@ -378,15 +378,13 @@ class ShotLine(QtWidgets.QWidget):
     
     def _save_shot(self, shot):
         shot_infos = shot.shot_infos
-        self.layout_panel.save_shot(shot_infos, lambda result, err, _shot=shot: self._on_shot_saved(_shot, result, err))
+        self.layout_panel.save_shot(shot_infos)
+        self._on_shot_saved(shot)
         self.dirty = True
         self.update()
         
-    def _on_shot_saved(self, shot, result, err):
-        if err is not None:
-            raise Exception('Error saving Shot: '+err)
-        else:
-            shot.on_saved()
+    def _on_shot_saved(self, shot):
+        shot.on_saved()
         self.dirty = True
         self.update()
         
@@ -790,8 +788,8 @@ class LayoutPanel(QtWidgets.QWidget):
         for shot_infos in result:
             self.shot_line.add_shot(shot_infos)
     
-    def save_shot(self, shot_infos, result_cb):
-        result_cb(self.layout_task.set_shot_infos([shot_infos]))
+    def save_shot(self, shot_infos):
+        self.layout_task.set_shot_infos([shot_infos])
             
     def _on_shot_selection_changed(self, selected_shots, clear_casting_selection=True):
         casting = set()
