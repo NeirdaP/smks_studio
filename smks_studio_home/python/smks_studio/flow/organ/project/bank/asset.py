@@ -129,6 +129,9 @@ class AssetConfig(flow.Object):
 
     def get_bksn_set_name(self):
         return None
+
+    def get_static_bksn_set_name(self):
+        return None
     
     def get_hair_set_name(self):
         return self.hair_set_name.get()
@@ -162,7 +165,7 @@ class BakableAssetConfig(AssetConfig):
     def get_bksn_set_name(self):
         return self.bksn_set_name.get()
 
-    def get_bksn_static_set_name(self):
+    def get_static_bksn_set_name(self):
         return self.bksn_static_set_name.get()
 
 class CharAssetConfig(BakableAssetConfig):

@@ -14,6 +14,18 @@ from ...objectslib import cases
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
+def _do_add_selection_to_set(name):
+    import sys
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    maya_assets_module.add_selection_to_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
+
+
+def _do_remove_selection_from_set(name):
+    import sys
+    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
+
+
 class GotoUseCaseAction(cases.GotoUseCaseAction):
     
     CASE_CATEGORY = 'GYM'
@@ -98,30 +110,88 @@ class InitializeSetupAction(flow.Action):
         self._setup.scene.trigger_on_validate()
         
 
-class AddToBKSNClientAction(MayaToolActionScript):
+class AddToBKSNAction(MayaToolActionScript):
     
     _setup = flow.Parent(2)
 
-    def get_buttons(self):
-        set_name = self.get_bksn_set_name()
-        self.message.set(
-            'Sorry, not yet implemented.\n'
-            'Please Create a %s selection set and fill it with bakable shapes.' % (set_name,)
-        )
-        return ['Close']
+    def needs_dialog(self):
+        return False
     
     def run(self, button):
+        if self.get_bksn_set_name():
+            _do_add_selection_to_set(self.get_bksn_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
         return self.get_result(close=True)
     
     def get_bksn_set_name(self):
-        return self._setup.asset.asset_config.bksn_set_name.get()
+        return self._setup.asset.asset_config.get_bksn_set_name()
+
+
+class RemoveFromBKSNAction(MayaToolActionScript):
+    _setup = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_bksn_set_name():
+            _do_remove_selection_from_set(self.get_bksn_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_bksn_set_name(self):
+        return self._setup.asset.asset_config.get_bksn_set_name()
+
+class AddToStaticBKSNAction(MayaToolActionScript):
+    _setup = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_static_bksn_set_name():
+            _do_add_selection_to_set(self.get_static_bksn_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_static_bksn_set_name(self):
+        return self._setup.asset.asset_config.get_static_bksn_set_name()
+
+
+class RemoveFromStaticBKSNAction(MayaToolActionScript):
+    _setup = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_static_bksn_set_name():
+            _do_remove_selection_from_set(self.get_static_bksn_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_static_bksn_set_name(self):
+        return self._setup.asset.asset_config.get_static_bksn_set_name()
+
 
 class MayaContextTools(flow.Object):
 
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
-    add_to_BKSN = flow.Child(AddToBKSNClientAction)
+    add_to_BKSN = flow.Child(AddToBKSNAction)
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
+    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
+
 
 class OnValidateParams(flow.Object):
 

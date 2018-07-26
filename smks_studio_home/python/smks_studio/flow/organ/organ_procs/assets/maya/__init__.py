@@ -221,8 +221,43 @@ def create_additional_bksn(messager):
     except:
 
         import maya.cmds #@UnresolvedImport
-        maya.cmds.sets(name='ADDITIONAL_BKSN')    
-        
+        maya.cmds.sets(name='ADDITIONAL_BKSN')
+
+
+def create_set(name, messager):
+    messager('Ensuring the %r set exists.' % name)
+    try:
+        assert_selection_set_exists(name, messager)
+    except:
+        import maya.cmds  # @UnresolvedImport
+        maya.cmds.sets(name=name)
+
+def add_selection_to_set(name, messager):
+    import maya.cmds  # @UnresolvedImport
+
+    messager('Ensuring the %r set exists.' % name)
+    try:
+        selected = maya.cmds.ls(sl=True, long=True) or []
+        assert_selection_set_exists(name, messager)
+        print name, selected
+        maya.cmds.sets(selected, addElement=name)
+    except:
+        maya.cmds.sets(name=name)
+
+def remove_selection_from_set(name, messager):
+    import maya.cmds  # @UnresolvedImport
+
+    messager('Ensuring the %r set exists.' % name)
+    try:
+        selected = maya.cmds.ls(sl=True, long=True) or []
+        assert_selection_set_exists(name, messager)
+        print name, selected
+        maya.cmds.sets(selected, remove=name)
+    except:
+        maya.cmds.sets(name=name)
+
+
+
 def add_reference(ref_scene_path, namespace, messager):
     messager('Adding Reference to (%s:)%s' % (namespace, ref_scene_path,))
 
