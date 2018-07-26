@@ -237,7 +237,7 @@ def add_selection_to_set(name, messager):
 
     messager('Ensuring the %r set exists.' % name)
     try:
-        selected = maya.cmds.ls(sl=True, long=True) or []
+        selected = maya.cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
         print name, selected
         maya.cmds.sets(selected, addElement=name)
@@ -249,7 +249,7 @@ def remove_selection_from_set(name, messager):
 
     messager('Ensuring the %r set exists.' % name)
     try:
-        selected = maya.cmds.ls(sl=True, long=True) or []
+        selected = maya.cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
         print name, selected
         maya.cmds.sets(selected, remove=name)
