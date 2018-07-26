@@ -78,16 +78,29 @@ class DuplicateCastingItemAction(flow.Action):
     ICON = 'add'
 
     _casting_item = flow.Parent()
+    count = flow.Param(1)
+
+    _CANCEL, _OK = "Cancel", "Duplicate"
 
     def __init__(self, parent, name):
         super(DuplicateCastingItemAction, self).__init__(parent, name)
 
     def needs_dialog(self):
-        return False
+        return True
+
+    def get_buttons(self):
+        self.message.set("Duplicate %r:" % self._casting_item.name())
+        return [self._CANCEL, self._OK]
 
     def run(self, button):
+        try:
+            count = int(self.count.get())
+        except:
+            self.message.set("Please set a number")
+            return self.get_result(close=False)
+
         casting = self._casting_item._casting
-        casting.add_asset(self._casting_item.asset.get())
+        casting.add_assets(self._casting_item.asset.get(), count)
         casting.touch()
         
 class RemoveCastingItemAction(flow.Action):
@@ -479,6 +492,13 @@ class Casting(flow.Map):
 
         return casting_item
 
+    def multi_add(self, asset_name, count):
+        cast_id = self.get_next_id(asset_name)
+        casting_items = []
+        for i in range(count):
+            casting_items.append(self.add(asset_name, cast_id+i))
+        return casting_items
+
     def accepts_asset(self, asset):
         # TMP FOR MAX (use cases needed for film's bank assets...)
         return True
@@ -493,6 +513,13 @@ class Casting(flow.Map):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
         casting_item = self.add(asset.name(), cast_id)
         casting_item.asset.set(asset)
+
+    def add_assets(self, asset, count):
+        if not self.accepts_asset(asset):
+            raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
+        casting_items = self.multi_add(asset.name(), count)
+        for item in casting_items:
+            item.asset.set(asset)
 
     def remove_asset(self, asset):
         next_id = self.get_next_id(asset.name())
