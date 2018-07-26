@@ -35,11 +35,22 @@ class CardStatusValue(flow.values.ChoiceValue):
 
 class CardWeightValue(flow.values.ChoiceValue):
 
-    CHOICES = ['Unknown', 'Light', 'Classic', 'Eavy', 'Whale']
+    CHOICES = ['Unknown', 'Light', 'Classic', 'Eavy', 'Whale', 'MotherShip']
+    EFFORTS = {
+        'Unknown': .5,
+        'Light': .2,
+        'Classic': .5,
+        'Eavy': 2,
+        'Whale': 5,
+        'MotherShip': 10,
+    }
 
     @classmethod
     def default(cls):
         return cls.CHOICES[0]
+
+    def to_effort(self):
+        return self.EFFORTS.get(self.get(), .5)
 
 class CardEpicValue(flow.values.ChoiceValue):
 
@@ -163,8 +174,6 @@ class Card(flow.Object):
         creation_date = flow.Param().ui(editor='datetime', editable=False)
         begun_date = flow.Param(None).ui(editor='datetime')
         finished_date = flow.Param(None).ui(editor='datetime')
-        due_date = flow.Param().ui(editor='date').watched()
-        time_to_due = flow.Computed()
 
     with flow.group('Actions'):
         vote_up = flow.Child(VoteUpCardAction)
@@ -175,26 +184,11 @@ class Card(flow.Object):
     #     add_task = flow.Child(CreateTaskAction)
     tasks = flow.Child(Tasks)
 
-    def compute_child_value(self, child_value):
-        if child_value is self.time_to_due:
-            ddts = self.due_date.get()
-            if ddts is None:
-                self.time_to_due.set(None)
-            else:
-                dd = datetime.date.fromtimestamp(ddts)
-                today = datetime.date.today()
-                delta = dd-today
-                self.time_to_due.set(delta.days)
-
     def child_value_changed(self, child_value):
-        # time_to_due depends on due_date:
-        if child_value == self.due_date:
-            self.time_to_due.touch()
-
         # I Touch myself when param changeable by actions change
         # so that maps showing me will update my row:
         if child_value in (
-            self.followers, self.score, self.status, self.time_to_due,
+            self.followers, self.score, self.status,
             self.epic,
             ):
             self.touch()
@@ -209,6 +203,9 @@ class Card(flow.Object):
 
     def get_follower_names(self):
         return self.followers.get()
+
+    def get_effort(self):
+        return self.weight.to_effort()
 
     def get_task_count(self):
         return len(self.tasks)
@@ -230,25 +227,6 @@ class Card(flow.Object):
 
     def is_done(self):
         return self.status.get() in ('Done', 'Cancelled')
-
-    def is_late(self):
-        ttd = self.time_to_due.get()
-        return ttd is not None and ttd < 0
-
-    def get_due_summary(self):
-        days = self.time_to_due.get()
-
-        if days is None:
-            return ''
-
-        if self.is_done():
-            return '\\o/'
-
-        if days < 7:
-            return '!! %i Day(s) !!' % (days,)
-        if days < 0:
-            return ':\'('
-        return 'in %i Days' % (days,)
 
     def editing_done(self):
         '''
@@ -274,24 +252,19 @@ class AllCards(flow.Map):
         return Card
 
     def columns(self):
-        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'Due', 'By', 'With', '#Tasks', 'Title']
+        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title']
 
     def _item_cmp(self, name_a, name_b):
         return cmp(int(name_a[1:]), int(name_b[1:]))
 
     def _fill_row_cells(self, row, item):
-        epic = item.epic.get()
-        if epic is None:
-            epic = '!!! ??? !!!'
-
         row.update(dict(
             Score=item.score.get(),
             Weight=item.weight.get(),
-            Epic=epic,
+            Epic=item.epic.get() or '',
             Type=item.card_type.get(),
             Status=item.status.get(),
             Title=item.title.get(),
-            Due=item.get_due_summary(),
             By=item.creator.get(),
             With=', '.join(item.get_follower_names()),
         ))
@@ -300,8 +273,6 @@ class AllCards(flow.Map):
     def _fill_row_style(self, style, item, row):
         if item.is_done():
             style['icon'] = ('icons.status', 'DONE')
-        elif item.is_late():
-            style['icon'] = ('icons.status', 'WARN')
         elif item.is_alive():
             style['icon'] = ('icons.status', 'WIP')
         elif item.is_ready():
@@ -389,7 +360,6 @@ class OpenCardsView(flow.DynamicMap):
             Type=item.card_type.get(),
             Status=item.status.get(),
             Title=item.title.get(),
-            Due=item.get_due_summary(),
             By=item.creator.get(),
             With=', '.join(item.get_follower_names()),
         ))
@@ -398,8 +368,6 @@ class OpenCardsView(flow.DynamicMap):
     def _fill_row_style(self, style, item, row):
         if item.is_done():
             style['icon'] = ('icons.status', 'DONE')
-        elif item.is_late():
-            style['icon'] = ('icons.status', 'WARN')
         elif item.is_alive():
             style['icon'] = ('icons.status', 'WIP')
         elif item.is_ready():
@@ -440,8 +408,7 @@ class _CreateTypedCardAction(flow.Action):
         new_card = self.create_card()
         try:
             self.configure_card(new_card)
-
-        except Exception, err:
+        except Exception as err:
             stack = traceback.format_exc()
             new_card.comments.set('ERROR CONFIGURING CARD:\n'+stack)
             self.message.set(

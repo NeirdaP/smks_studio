@@ -9,7 +9,7 @@
     TO IMPLEMENT:
         Automate begun_date and finished_date on status change
 
-        Replace "Open Cards" view with "Current Period" stats ?
+        Replace "Open Cards" view with "Current Sprint"
 
         Drop action of a Card on a Card -> mark as duplicate and set Cancelled:
             -> add a ref in the Card comments like "Duplicate of @/path/to/other/card
@@ -21,10 +21,16 @@
         Task Status affects Cards progress:
             -> Task watches its status and update Card progress (% done)
 
-        Period/Goal management in Admin:
-            -> declare a current period (start+end dates) with per Epic percentage goal
-            -> Show a report of current period somewhere with actual vs goals bar graphs (replace "Open Cards"?)
-            -> use Card's start/end date in a timeline (export timeline as report ?)
+        Sprint Management in Admin:
+            -> sprint list + current sprint
+            -> a sprint contains SprintItem with ref to a card.
+
+
+        CANCELLED:
+        # Period/Goal management in Admin:
+        #     -> declare a current period (start+end dates) with per Epic percentage goal
+        #     -> Show a report of current period somewhere with actual vs goals bar graphs (replace "Open Cards"?)
+        #     -> use Card's start/end date in a timeline (export timeline as report ?)
 
         Activity Log with mailling:
             -> watch cards values, add to global activity log
@@ -40,7 +46,8 @@ from kabaret import flow
 
 from .team import Team
 from .epic import Epics
-from .card import AllCardsGroup, MyCardsGroup, OpenCardsView, CreateCardAction
+from .sprint import SprintsGroup
+from .card import AllCardsGroup, MyCardsGroup, CreateCardAction
 
 
 class Admin(flow.Object):
@@ -48,6 +55,7 @@ class Admin(flow.Object):
     ICON = ('icons.gui', 'settings')
 
     epics = flow.Child(Epics)
+    sprint = flow.Child(SprintsGroup)
     team = flow.Child(Team)
 
     def get_current_user_login(self):
@@ -100,8 +108,8 @@ from . report import test_report
 class Supagile(flow.Object):
 
     create_new_card = flow.Child(CreateCardAction)
-    open_cards = flow.Child(OpenCardsView)
-    # report = flow.Param(test_report).ui(editor='textarea', html=True)
+    #open_cards = flow.Child(OpenCardsView)
+    report = flow.Param(test_report).ui(editor='textarea', html=True, default_height=200)
     all_cards = flow.Child(AllCardsGroup).ui(hidden=True)
     browse_all_cards = flow.Child(BrowseAllCardsAction)
     my_cards = flow.Child(MyCardsGroup).ui(hidden=True)
