@@ -273,7 +273,7 @@ class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    submit_render = flow.Param(True).ui(editor='bool')
+    submit_render = flow.Param(False).ui(editor='bool')
 
 
 def do_show_vrak(proj_name, project_python_path, stage_path):
