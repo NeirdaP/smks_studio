@@ -1,4 +1,5 @@
 
+import getpass
 
 from kabaret import flow
 
@@ -20,7 +21,7 @@ class User(flow.Object):
 
     # NB: we can't use anything else than 0 as the default to voting_points or going back to
     # the default value will remove the entry in db and decr will fuck up :/
-    voting_points = flow.IntParam(0)
+    voting_points = flow.IntParam(0).ui(editable=False)
     cards = flow.Child(UserCards)
 
     with flow.group('Config'):
@@ -69,7 +70,7 @@ class Team(flow.Map):
         return User
 
     def columns(self):
-        return ['Login', 'Group', 'Active', 'EMail']
+        return ['Login', 'Group', 'Active', 'EMail', 'Voting Points Left']
 
     def _fill_row_cells(self, row, item):
         row.update(dict(
@@ -78,6 +79,7 @@ class Team(flow.Map):
             Active='',
             EMail=item.email.get(),
         ))
+        row['Voting Points Left'] = str(item.voting_points.get())
 
     def _fill_row_style(self, style, item, row):
         group = item.group.get()
@@ -92,3 +94,56 @@ class Team(flow.Map):
 
         style['icon'] = ('icons.gui', icon)
         style['Active_icon'] = ('icons.gui', active_icon)
+
+class DistributeVotingPointsAction(flow.Action):
+
+    _team = flow.Parent()
+
+    nb_points_per_user = flow.IntParam(10)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Distribute']
+
+    def run(self, button):
+        self._team.do_distribute_voting_points(self.nb_points_per_user.get())
+
+class TeamGroup(flow.Object):
+
+    ICON = ('icons.gui', 'folder-closed-black-shape')
+
+    distribute_voting_points = flow.Child(DistributeVotingPointsAction)
+    users = flow.Child(Team)
+
+    def get_current_user_login(self):
+        login = getpass.getuser()
+        if not self.users.has_mapped_name(login):
+            raise Exception('!!! CURRENT USER (%r) IS NOT IN THE TEAM !!!' % (login,))
+
+        user = self.users.get_mapped(login)
+        if not user.active.get():
+            raise Exception('!!! USER %r IS DESACTIVATED !!!' % (login,))
+
+        return login
+
+    def get_current_user(self):
+        login = self.get_current_user_login()
+        return self.users.get_mapped(login)
+
+    def get_current_user_voting_points(self):
+        return self.get_current_user().voting_points.get()
+
+    def consume_current_user_voting_point(self):
+        user = self.get_current_user()
+        if user.voting_points.get() > 0:
+            user.voting_points.decr()
+            return True
+        else:
+            return False
+
+    def do_distribute_voting_points(self, nb_points_per_user):
+        for user in self.users.mapped_items():
+            user.voting_points.incr(nb_points_per_user)
+            user.touch()

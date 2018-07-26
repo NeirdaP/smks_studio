@@ -2,180 +2,47 @@
 
 
 test_report = '''
-<!DOCTYPE html>
-<html>
-<head>
-<title>Page Title</title>
-<style>
+<html><body>
 
-.bar-graph {
-  padding: 0;
-  width: 100%;
-  display: -webkit-flex;
-  display: -ms-flexbox;
-  display: flex;
-  -webkit-align-items: flex-end;
-      -ms-flex-align: end;
-          align-items: flex-end;
-  height: 425px;
-  margin: 0;
-}
+<h3>Current Sprint: 2018/07/01 to 2018/07/31</h3>
 
-.bar-graph li {
-  display: block;
-  padding: 1.5625rem 0;
-  position: relative;
-  text-align: center;
-  vertical-align: bottom;
-  border-radius: 4px 4px 0 0;
-  max-width: 20%;
-  height: 100%;
-  margin: 0 1.8% 0 0;
-  -webkit-flex: 1 1 15%;
-      -ms-flex: 1 1 15%;
-          flex: 1 1 15%;
-}
+<table width=100% style="margin-left:20px">
+<tr>
+    <td width=50% style="background-color:steelblue;padding:3px;margin:1px;color:tan;">
+        Dev
+    </td>
+    <td width=50% style="background-color:#444444;padding:3px;margin:1px;color:tan;">
+        50% Done.
+    </td>
+</tr>
+</table>
 
-.bar-graph .bar-graph-axis {
-  -webkit-flex: 1 1 8%;
-      -ms-flex: 1 1 8%;
-          flex: 1 1 8%;
-  display: -webkit-flex;
-  display: -ms-flexbox;
-  display: flex;
-  -webkit-flex-direction: column;
-      -ms-flex-direction: column;
-          flex-direction: column;
-  -webkit-justify-content: space-between;
-      -ms-flex-pack: justify;
-          justify-content: space-between;
-}
+<table width=100% style="margin-left:20px">
+<tr>
+    <td width=10% style="background-color:#884400;padding:3px;margin:1px;color:tan;">
+        Support
+    </td>
+    <td width=90% style="background-color:#444444;padding:3px;margin:1px;color:tan;">
+        10% Done.
+    </td>
+</tr>
+</table>
 
-.bar-graph .bar-graph-label {
-  margin: 0;
-  background-color: none;
-  color: #8a8a8a;
-  position: relative;
-}
-
-@media print, screen and (min-width: 40em) {
-  .bar-graph .bar-graph-label:before, .bar-graph .bar-graph-label:after {
-    content: "";
-    position: absolute;
-    border-bottom: 1px dashed #8a8a8a;
-    top: 0;
-    left: 0;
-    height: 50%;
-    width: 20%;
-  }
-}
-
-@media print, screen and (min-width: 40em) and (min-width: 64em) {
-  .bar-graph .bar-graph-label:before, .bar-graph .bar-graph-label:after {
-    width: 30%;
-  }
-}
-
-@media print, screen and (min-width: 40em) {
-  .bar-graph .bar-graph-label:after {
-    left: auto;
-    right: 0;
-  }
-}
-
-.bar-graph .percent {
-  letter-spacing: -3px;
-  opacity: 0.4;
-  width: 100%;
-  font-size: 1.875rem;
-  position: absolute;
-}
-
-@media print, screen and (min-width: 40em) {
-  .bar-graph .percent {
-    font-size: 3.875rem;
-  }
-}
-
-.bar-graph .percent span {
-  font-size: 1.875rem;
-}
-
-.bar-graph .description {
-  font-weight: 800;
-  opacity: 0.5;
-  text-transform: uppercase;
-  width: 100%;
-  font-size: 14px;
-  bottom: 20px;
-  position: absolute;
-  font-size: 1rem;
-  overflow: hidden;
-}
-
-.bar-graph .bar.primary {
-  border: 1px solid #1779ba;
-  background: linear-gradient(#2196e3, #1779ba 70%);
-}
-
-.bar-graph .bar.secondary {
-  border: 1px solid #767676;
-  background: linear-gradient(#909090, #767676 70%);
-}
-
-.bar-graph .bar.success {
-  border: 1px solid #3adb76;
-  background: linear-gradient(#65e394, #3adb76 70%);
-}
-
-.bar-graph .bar.warning {
-  border: 1px solid #ffae00;
-  background: linear-gradient(#ffbe33, #ffae00 70%);
-}
-
-.bar-graph .bar.alert {
-  border: 1px solid #cc4b37;
-  background: linear-gradient(#d67060, #cc4b37 70%);
-}
+<table width=100% style="margin-left:20px">
+<tr>
+    <td width=40% style="background-color:#440088;padding:3px;margin:1px;color:tan;">
+        Setup
+    </td>
+    <td width=60% style="background-color:#444444;padding:3px;margin:1px;color:tan;">
+        40% Done.
+    </td>
+</tr>
+</table>
 
 
-</style>
-</head>
-<body>
+<p>
+XX Days left (90%), Total Completion is 80%
+</p>
 
-<ul class="bar-graph">
-  <li class="bar-graph-axis">
-    <div class="bar-graph-label">100%</div>
-    <div class="bar-graph-label">80%</div>
-    <div class="bar-graph-label">60%</div>
-    <div class="bar-graph-label">40%</div>
-    <div class="bar-graph-label">20%</div>
-    <div class="bar-graph-label">0%</div>
-  </li>
-  <li class="bar primary" style="height: 95%;" title="95">
-    <div class="percent">95<span>%</span></div>
-    <div class="description">Yetis</div>
-  </li>
-  <li class="bar secondary" style="height: 90%;" title="90">
-    <div class="percent">90<span>%</span></div>
-    <div class="description">ZURBians</div>
-  </li>
-  <li class="bar success" style="height: 80%;" title="80">
-    <div class="percent">80<span>%</span></div>
-    <div class="description">Cows</div>
-  </li>
-  <li class="bar warning" style="height: 75%;" title="75">
-    <div class="percent">75<span>%</span></div>
-    <div class="description">Cows that think they're Yetis</div>
-  </li>
-  <li class="bar alert" style="height: 40%;" title="40">
-    <div class="percent">40<span>%</span></div>
-    <div class="description">Who knows</div>
-  </li>
-</ul>
-
-
-</body>
-</html>
-
+</body></html>
 '''

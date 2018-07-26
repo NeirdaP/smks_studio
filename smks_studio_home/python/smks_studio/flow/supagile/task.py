@@ -173,7 +173,7 @@ class Tasks(flow.Map):
 
         task.title.set(title)
 
-        creator = self.root().project().admin.get_current_user_login()
+        creator = self.root().project().admin.team.get_current_user_login()
         task.creator.set(creator)
 
         return task

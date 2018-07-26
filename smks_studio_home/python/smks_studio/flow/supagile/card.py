@@ -97,7 +97,7 @@ class VoteUpCardAction(flow.Action):
     _card = flow.Parent()
 
     def current_user_has_points(self):
-        return self.root().project().admin.get_current_user_voting_points() > 0
+        return self.root().project().admin.team.get_current_user_voting_points() > 0
 
     def needs_dialog(self):
         return not self.current_user_has_points()
@@ -107,15 +107,15 @@ class VoteUpCardAction(flow.Action):
         return ['Ok', 'Show me !']
 
     def run(self, button):
-        admin = self.root().project().admin
+        team = self.root().project().admin.team
         if button == 'Show me !':
-            user = admin.get_current_user()
+            user = team.get_current_user()
             return self.get_result(goto=user.oid())
         elif button is not None:
             return
 
         try:
-            can_vote = admin.consume_current_user_voting_point()
+            can_vote = team.consume_current_user_voting_point()
         except:
             self.message.set('Error while voting:\n'+traceback.format_exc())
             return self.get_result(close=False)  # does not make any sens in a dialog-less action -____-"
@@ -127,7 +127,7 @@ class VoteUpCardAction(flow.Action):
         # This was going somehow well for action inside context menu
         # but would not refresh in gui (parent detail page) until page reload :/
         # So let's just not...
-        # nb_left = admin.get_current_user_voting_points()
+        # nb_left = team.get_current_user_voting_points()
         # relation = self._card.__class__.vote_up
         # relation.ui(label='Vote up [%i Point(s) left]'%(nb_left,))
 
@@ -169,6 +169,7 @@ class Card(flow.Object):
         weight = flow.Param(CardWeightValue.default(), CardWeightValue).ui(editable=False)
         epic = flow.Param(CardEpicValue.default(), CardEpicValue).ui(editable=False).watched(True)
         followers = flow.OrderedStringSetParam().ui(editable=False).watched(True)
+        sprints_info = flow.Param().ui(hidden=True)
 
     with flow.group('Dates'):
         creation_date = flow.Param().ui(editor='datetime', editable=False)
@@ -194,11 +195,11 @@ class Card(flow.Object):
             self.touch()
 
     def current_user_follow(self):
-        user = self.root().project().admin.get_current_user_login()
+        user = self.root().project().admin.team.get_current_user_login()
         self.followers.add(user, 0)
 
     def current_user_unfollow(self):
-        user = self.root().project().admin.get_current_user_login()
+        user = self.root().project().admin.team.get_current_user_login()
         self.followers.remove(user)
 
     def get_follower_names(self):
@@ -236,6 +237,29 @@ class Card(flow.Object):
         '''
         self.status.set('To Weight')
 
+    def add_to_sprint(self, sprint_name, timestamp):
+        info = self.sprints_info.get() or {}
+        if sprint_name in info:
+            return
+        info[sprint_name] = {'added':timestamp}
+        self.sprints_info.set(info)
+        self.touch() # update me in card views
+
+    def remove_from_sprint(self, sprint_name):
+        info = self.sprints_info.get() or {}
+        if sprint_name not in info:
+            return
+        del info[sprint_name]
+        self.sprints_info.set(info)
+        self.touch() # update me in card views
+
+    def has_sprint(self, sprint_name):
+        return sprint_name in (self.sprints_info.get() or {})
+
+    def get_sprint_names(self):
+        info = self.sprints_info.get() or {}
+        return sorted(info.keys())
+
     def task_started(self):
         if self.begun_date.get() is None:
             self.begun_date.set(time.time())
@@ -252,7 +276,7 @@ class AllCards(flow.Map):
         return Card
 
     def columns(self):
-        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title']
+        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title', 'Sprints']
 
     def _item_cmp(self, name_a, name_b):
         return cmp(int(name_a[1:]), int(name_b[1:]))
@@ -267,6 +291,7 @@ class AllCards(flow.Map):
             Title=item.title.get(),
             By=item.creator.get(),
             With=', '.join(item.get_follower_names()),
+            Sprints=', '.join(item.get_sprint_names()),
         ))
         row['#Tasks'] = item.get_task_summary()
 
@@ -295,7 +320,7 @@ class AllCards(flow.Map):
         card.creation_date.set(time.time())
         card.card_type.set(card_type)
 
-        creator = self.root().project().admin.get_current_user_login()
+        creator = self.root().project().admin.team.get_current_user_login()
         card.creator.set(creator)
 
         return card
@@ -317,10 +342,6 @@ class MyCardsView(flow.DynamicMap):
 
     def columns(self):
         return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title']
-
-class MyCardsGroup(flow.Object):
-
-    cards = flow.Child(MyCardsView).ui(default_height=600)
 
 
 class OpenCardsView(flow.DynamicMap):

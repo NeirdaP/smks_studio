@@ -9,117 +9,160 @@ from .card import Card
 
 
 
-class GotoCardAction(flow.Action):
 
-    _sprint_card = flow.Parent()
-
-    def needs_dialog(self):
-        return self._sprint_card.card.get() is None
-
-    def get_buttons(self):
-        return ['Looks like there is not Card set here :/']
-
-    def run(self, button):
-        card = self._sprint_card.card.get()
-        if card is None:
-            return
-        return self.get_result(goto=card.oid())
-
-
-class SprintCard(flow.Object):
-
-    goto_card = flow.Child(GotoCardAction)
-    card = flow.Connection(Card)# TODO: FIX KABARET SO THIS WORKS: .watched()
-    effort = flow.Computed(0)
-    comments = flow.Param('').ui(editor='textarea')
-
-    with flow.group('Infos'):
-        added_to_sprint = flow.Param(0).ui(editor='datetime', editable=False)
-
-    def init(self):
-        self.added_to_sprint.set(time.time())
-
-    def child_value_changed(self, child_value):
-        # TODO: FIX KABARET SO THIS WORKS !
-        if child_value is self.card:
-            self.effort.touch()
-
-    def compute_child_value(self, child_value):
-        if child_value is self.effort:
-            effort = 0
-            card = self.card.get()
-            if card is not None:
-                effort = card.get_effort()
-            self.effort.set(effort)
 
 class AddCardToSprintAction(flow.ConnectAction):
+
+    ICON = ('icons.gui', 'plus-sign-in-a-black-circle')
 
     _sprint_cards = flow.Parent()
 
     def accept_label(self, objects, urls):
         if urls:
             return None
-        is_cards = [ isinstance(o, Card) for o in objects ]
-        if False in is_cards:
+
+        sprint_name = self._sprint_cards.sprint.name()
+
+        needs_add = 0
+        for card in objects:
+            if not isinstance(card, Card):
+                return None
+            if not card.has_sprint(sprint_name):
+                needs_add += 1
+
+        if not needs_add:
             return None
 
         nb = len(objects)
         if nb == 1:
             return 'Add this Card here ?'
         else:
-            return 'Add %i Cards here ?' % (nb,)
+            return 'Add %i Cards here ?' % (needs_add,)
 
     def run(self, objects, urls):
         self._sprint_cards.add_cards(objects)
 
-class SprintCards(flow.Map):
+class WarnDropAction(flow.ConnectAction):
+
+    ICON = ('icons.status', 'WARN')
+
+    _sprint_cards = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        if self._sprint_cards.sprint.is_started():
+            return '! WARNING ! You are about to edit Cards in an already started Sprint !'
+
+    def run(self, objects, urls):
+        return
+
+class CancelDropAction(flow.ConnectAction):
+
+    ICON = ('icons.gui', 'circle-shape-outline')
+
+    _sprint_cards = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        if urls:
+            return None
+
+        # multi drop always require a confirmation:
+        if len(objects) > 1:
+            return 'Cancel'
+
+        # removing always require a confirmation:
+        sprint_name = self._sprint_cards.sprint.name()
+        for card in objects:
+            if not isinstance(card, Card):
+                return None
+            if card.has_sprint(sprint_name):
+                return 'Cancel'
+
+        return None
+
+    def run(self, objects, urls):
+        return
+
+class RemoveCardFromSprintAction(flow.ConnectAction):
+
+    ICON = ('icons.gui', 'remove-button')
+
+    _sprint_cards = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        if urls:
+            return None
+
+        sprint_name = self._sprint_cards.sprint.name()
+        needs_remove = 0
+        for card in objects:
+            if not isinstance(card, Card):
+                return None
+            if card.has_sprint(sprint_name):
+                needs_remove += 1
+        if not needs_remove:
+            return None
+
+        is_cards = [isinstance(o, Card) for o in objects]
+        if False in is_cards:
+            return None
+
+        nb = len(objects)
+        if nb == 1:
+            return 'Remove Card from here ?'
+        else:
+            return 'Remove %i Cards from here ?' % (needs_remove,)
+
+    def run(self, objects, urls):
+        self._sprint_cards.remove_cards(objects)
+
+
+
+
+class SprintCards(flow.DynamicMap):
 
     sprint = flow.Parent()
 
     _add_card_to_sprint = flow.Child(AddCardToSprintAction)
+    _remove_card = flow.Child(RemoveCardFromSprintAction)
+    _cancel_drop = flow.Child(CancelDropAction)
+    _warn_drop = flow.Child(WarnDropAction)
 
     @classmethod
     def mapped_type(cls):
-        return SprintCard
+        return Card
+
+    def _all_cards(self):
+        return self.root().project().all_cards.cards
+
+    def mapped_names(self, page_num=0, page_size=None):
+        sprint_name = self.sprint.name()
+        all_cards = self._all_cards()
+        return [
+            i.name()
+            for i in all_cards.mapped_items(page_num, page_size)
+            if i.has_sprint(sprint_name)
+        ]
+
+    def get_mapped(self, name):
+        return self._all_cards().get_mapped(name)
 
     def columns(self):
         return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title']
 
-    def _fill_row_cells(self, row, item):
-        card = item.card.get()
-        if item is None:
-            row.update(dict(
-                Score='-',
-                Weight='-',
-                Epic='-',
-                Type='-',
-                Status='No Card Connected !',
-                Title='-',
-                By='-',
-                With='-',
-            ))
-            row['#Tasks'] = '-'
-        else:
-            epic = card.epic.get()
-            if epic is None:
-                epic = ''
-            row.update(dict(
-                Score=card.score.get(),
-                Weight=card.weight.get(),
-                Epic=epic,
-                Type=card.card_type.get(),
-                Status=card.status.get(),
-                Title=card.title.get(),
-                By=card.creator.get(),
-                With=', '.join(card.get_follower_names()),
-            ))
-            row['#Tasks'] = card.get_task_summary()
+    def _fill_row_cells(self, row, card):
+        row.update(dict(
+            Score=card.score.get(),
+            Weight=card.weight.get(),
+            Epic=card.epic.get() or '',
+            Type=card.card_type.get(),
+            Status=card.status.get(),
+            Title=card.title.get(),
+            By=card.creator.get(),
+            With=', '.join(card.get_follower_names()),
+        ))
+        row['#Tasks'] = card.get_task_summary()
 
     def _fill_row_style(self, style, item, row):
-        card = item.card.get()
-        if card is None:
-            return
-        item = card
         if item.is_done():
             style['icon'] = ('icons.status', 'DONE')
         elif item.is_alive():
@@ -130,14 +173,17 @@ class SprintCards(flow.Map):
             style['icon'] = ('icons.status', 'NYS')
 
     def add_cards(self, cards):
+        sprint_name = self.sprint.name()
+        timestamp = time.time()
         for card in cards:
-            card_name = card.name()
-            if self.has_mapped_name(card_name):
-                continue
-            sprint_card = self.add(card.name())
-            sprint_card.init()
-            sprint_card.card.set(card)
+            card.add_to_sprint(sprint_name, timestamp)
+        self.touch()
+        self.sprint.load.touch()
 
+    def remove_cards(self, cards):
+        sprint_name = self.sprint.name()
+        for card in cards:
+            card.remove_from_sprint(sprint_name)
         self.touch()
         self.sprint.load.touch()
 
@@ -195,8 +241,11 @@ class Sprint(flow.Object):
     def get_total_cards_effort(self):
         effort = 0
         for card in self.cards.mapped_items():
-            effort += card.effort.get()
+            effort += card.get_effort()
         return effort
+
+    def is_started(self):
+        return self.start_date.get() < time.time()
 
 class _SetDateAction(flow.Action):
 
@@ -318,6 +367,8 @@ class Sprints(flow.Map):
         return sprint
 
 class SprintsGroup(flow.Object):
+
+    ICON = ('icons.gui', 'folder-closed-black-shape')
 
     current = flow.Connection(Sprint)
     sprints = flow.Child(Sprints).ui(sort_by='Start', sort_order='desc')
