@@ -9,6 +9,7 @@ from ...action.maya_client_actions import MayaToolActionScript
 from ...event_log import EventLog
 from ...file.maya import MayaScene
 from ...organ_procs.maya import layout_gui as maya_layout_gui
+from ...organ_procs.maya.utils import visible_assets_in_cameras
 from ...task import Task
 
 
@@ -48,6 +49,26 @@ def edit_shots(layout, smks_studio_import_path):
         
     print('')
     maya_layout_gui.show_panel(layout)
+
+
+def find_shots_casting(layout):
+    render_cameras = [item.name() for item in layout.casting.mapped_items() if item.get_render_cam_name()]
+    for shot in layout.get_shot_infos():
+        visible_assets =  visible_assets_in_cameras(render_cameras, shot.get('first'))
+        for asset_name in visible_assets:
+            casted_item = layout.casting.get_mapped(asset_name)
+            shot.get('casting').append(casted_item.get_anim_casting_infos())
+        layout.set_shot_infos([shot])
+
+class FindShotsCastingAction(MayaToolActionScript):
+
+    _layout = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        find_shots_casting(self._layout)
     
 class EditShotsMayaClientAction(MayaToolActionScript):
     
@@ -68,6 +89,7 @@ class EditShotsStandaloneAction(EditShotsMayaClientAction):
     _layout = flow.Parent()
     
 class MayaContextTools(BaseMayaContextTools):
+    find_shots_casting = flow.Child(FindShotsCastingAction)
     edit_shots = flow.Child(EditShotsMayaClientAction)
     #check_scene = flow.Child(CheckSceneClientAction)
 
