@@ -449,6 +449,8 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             env=env,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
+        self.comp.render.history.touch()
+        self.comp.render.touch()
         return job_ids
 
 
