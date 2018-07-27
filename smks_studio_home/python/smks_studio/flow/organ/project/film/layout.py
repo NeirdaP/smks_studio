@@ -55,9 +55,11 @@ def find_shots_casting(layout):
     render_cameras = [item.name() for item in layout.casting.mapped_items() if item.get_render_cam_name()]
     for shot in layout.get_shot_infos():
         visible_assets =  visible_assets_in_cameras(render_cameras, shot.get('first'))
+        casting = []
         for asset_name in visible_assets:
             casted_item = layout.casting.get_mapped(asset_name)
-            shot.get('casting').append(casted_item.get_anim_casting_infos())
+            casting.append(casted_item.get_anim_casting_infos())
+        shot.set('casting', casting)
         layout.set_shot_infos([shot])
 
 class FindShotsCastingAction(MayaToolActionScript):
@@ -84,10 +86,12 @@ class EditShotsMayaClientAction(MayaToolActionScript):
         edit_shots(self._layout, smks_studio_import_path)
         return self.get_result(close=True)
 
+
 class EditShotsStandaloneAction(EditShotsMayaClientAction):
     
     _layout = flow.Parent()
-    
+
+
 class MayaContextTools(BaseMayaContextTools):
     find_shots_casting = flow.Child(FindShotsCastingAction)
     edit_shots = flow.Child(EditShotsMayaClientAction)
