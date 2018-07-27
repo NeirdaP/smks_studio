@@ -168,8 +168,10 @@ class Shot(object):
     def edited_casting(self):
         casting = (self.casting or []) + self._edited_infos.get('added_casting', [])
         for i in self._edited_infos.get('removed_casting', []):
-            if i in casting:
-                casting.remove(i)
+            for index, casted_item in enumerate(casting):
+                if i[4] == casted_item[4]:
+                    casting.pop(index)
+                    break
         return casting
      
     def has_edits(self):
