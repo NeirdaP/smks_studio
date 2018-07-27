@@ -17,6 +17,58 @@ except ImportError:
 _THE_PANEL = None
 
 
+def visible_assets_in_cameras(maya, camera, frame):
+    om = maya.OpenMaya
+    mui = maya.OpenMayaUI
+    cmds = maya.cmds
+
+    if cmds.window("Kabaret_Casting_Finder", exists=True):
+        cmds.deleteUI("Kabaret_Casting_Finder", window=True)
+    window = cmds.window("Kabaret_Casting_Finder", widthHeight=(500, 500))
+    cmds.paneLayout()
+    pan = cmds.modelPanel()
+    cmds.showWindow(window)
+
+
+    cmds.currentTime(frame)
+
+    cmds.modelPanel(pan, e=True, camera=camera)
+    cmds.modelEditor(pan, e=True, activeView=True)
+    activeView = mui.M3dView.active3dView()
+
+    om.MGlobal.selectFromScreen(0, 0, activeView.portWidth(), activeView.portHeight(), om.MGlobal.kReplaceList)
+    assets = cmds.listRelatives('_ASSETS_|Bank', fullPath=True, allDescendents=True)
+    items = cmds.ls(assets, sl=True, objectsOnly=True, long=True)
+
+    return items
+
+
+def select_visible_assets(maya, frame, layout):
+    render_cameras = [item.name() for item in layout.casting.mapped_items() if item.get_render_cam_name()]
+    maya_cameras = maya.cmds.ls(long=True, cameras=True)
+    cameras = []
+    for render_cam in render_cameras:
+        cameras = cameras + [cam_name for cam_name in maya_cameras if render_cam in cam_name]
+
+    if cameras:
+        print "Use camera: %r" % cameras[0]
+        visible_assets_in_cameras(maya, cameras[0], frame)
+    else:
+        raise RuntimeError("No valid cameras !")
+
+def set_selected_as_shot_casting(maya, shot, layout):
+    assets = maya.cmds.listRelatives('_ASSETS_|Bank', fullPath=True, allDescendents=True)
+    items = maya.cmds.ls(assets, sl=True, objectsOnly=True)
+    shot_infos = shot.shot_infos
+    casting = []
+    for asset_name in items:
+        asset_namespace = asset_name.split(':')[0]
+        casted_item = layout.casting.get_mapped(asset_namespace)
+        casting.append(casted_item.get_anim_casting_infos())
+    shot_infos['casting'] = casting
+    shot.set_infos(shot_infos)
+    shot.apply_edits()
+
 class ShotHandle(object):
     
     def __init__(self):
@@ -329,8 +381,8 @@ class ShotLine(QtWidgets.QWidget):
         self._edit_mode = self.LOCKED
         
         self.setMouseTracking(True)
-        
-        self.resize(100, 100)
+
+        self.setSizePolicy(QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding))
 
         self._on_selection_changed_cb = lambda shots: None
         
@@ -349,6 +401,8 @@ class ShotLine(QtWidgets.QWidget):
         else:
             self._shot_actions = (
                 ('Set playback range', self._set_playback_range),
+                ('Select visibles assets', self._select_visible_assets),
+                ('Define selected as casting', self._set_selected_as_shot_casting),
             )
             
     def set_edit_mode(self, mode):
@@ -406,7 +460,7 @@ class ShotLine(QtWidgets.QWidget):
     def _do_popup(self, shot, pos):
         menu = QtWidgets.QMenu(self)
         for label, callback in self._shot_actions:
-            menu.addAction(label, lambda _shot=shot: callback(_shot))
+            menu.addAction(label, lambda _shot=shot, _cb=callback: _cb(_shot))
 
         menu.popup(self.mapToGlobal(pos))
         
@@ -616,6 +670,15 @@ class ShotLine(QtWidgets.QWidget):
         
     def _set_playback_range(self, shot):
         self._maya.cmds.playbackOptions(min=shot.first, max=shot.last)
+        self._maya.cmds.currentTime(shot.first)
+
+    def _select_visible_assets(self, shot):
+        self._set_playback_range(shot)
+        select_visible_assets(self._maya, shot.first, self.layout_panel.layout_task)
+
+    def _set_selected_as_shot_casting(self, shot):
+        set_selected_as_shot_casting(self._maya, shot, self.layout_panel.layout_task)
+
 
 class ShotLineCtrls(QtWidgets.QToolBar):
     
@@ -716,14 +779,16 @@ class LayoutPanel(QtWidgets.QWidget):
         shot_line_ctrls = ShotLineCtrls(self, self.shot_line, self)
         
         layout = self.layout()
-        layout.addWidget(self.title_lb)
-        layout.addWidget(self.casting_tree)
-        layout.addWidget(shot_line_ctrls)
-        layout.addWidget(self.shot_line, 100)
-        
+        layout.addWidget(self.title_lb, 10)
+
+        layout.addWidget(self.casting_tree, 30)
+        layout.addWidget(shot_line_ctrls, 10)
+        layout.addWidget(self.shot_line, 50)
+
         self.set_title(os.path.basename(self.get_layout_scene()))
         self.update_casting_tree()
         self.update_shots()
+        self.resize(500, 500)
     
     def closeEvent(self, event):
         global _THE_PANEL 
