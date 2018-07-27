@@ -275,13 +275,13 @@ class MayaEditor(AbstractEditor):
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.maya').warning('No _maya_context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.maya').warning('No _maya_context node found')
             logging.getLogger('kabaret.smks_studio.maya').warning('\n'.join((
                 '<<<<<-------',
                 traceback.format_exc(),
                 '>>>>>-------'
             )))
-            context_node = parent
+            context_node = self._action._no_context
         return context_node
     
     def get_child_env(self):
