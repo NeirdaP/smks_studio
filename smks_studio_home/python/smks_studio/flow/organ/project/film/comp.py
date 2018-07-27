@@ -215,6 +215,39 @@ class SubmitRenderAction(RunJobAction):
         self.run('Script Validated')
 
 
+class OpenRender(flow.Action):
+
+    _comp = flow.Parent()
+
+    CANCEL_BTN = 'Cancel'
+
+    def __init__(self, parent, name):
+        super(OpenRender, self).__init__(parent, name)
+        self.folder_to_open = None
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        renders = self._comp.render.history.mapped_names()
+        if renders:
+            first_render = self._comp.render.history.get_mapped(renders[0])
+            content = first_render.content.mapped_names()
+            if content:
+                self.folder_to_open = first_render.content.get_mapped(content[0])
+        if not self.folder_to_open:
+            self.message.set("No folder to open :(...")
+            return [self.CANCEL_BTN]
+        return [self.CANCEL_BTN, 'PDPlayer']
+
+    def run(self, button):
+        if button == self.CANCEL_BTN:
+            return self.get_result()
+        try:
+            self.folder_to_open.pd_player.run("")
+        except RuntimeError:
+            pass
+
 class RenderJobsGroup(flow.Object):
     
     ICON = 'smedge'
@@ -634,7 +667,8 @@ class Comp(ShotTask):
     script = flow.Child(NukeShotTaskScript)
     initialize = flow.Child(InitializeCompAction)
     on_validate_options = flow.Child(OnValidateParams)
-    
+
+    open_render = flow.Child(OpenRender)
     render = flow.Child(CompRenderFolder).ui(label='Render Folder')
     images = flow.Child(CompRenderedSequences)
     render_jobs = flow.Child(RenderJobsGroup).ui(hidden=True)
