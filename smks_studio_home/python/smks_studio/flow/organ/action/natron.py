@@ -206,13 +206,13 @@ class NatronEditor(AbstractEditor):
             import traceback
 
             logging.getLogger('kabaret.smks_studio.natron').warning(
-                'No natron context node found, using the scene parent...')
+                'No natron context node found')
             logging.getLogger('kabaret.smks_studio.natron').warning('\n'.join((
                 '<<<<<-------',
                 traceback.format_exc(),
                 '>>>>>-------'
             )))
-            context_node = parent
+            context_node = self._action._no_context
         return context_node
 
     def _get_project_tools_path(self, edited_object):

@@ -108,12 +108,18 @@ class DefaultEditor(AbstractEditor):
         return 'explorer.exe'
 
 
+class NoContextView(flow.Object):
+
+    warn_label = flow.Label("No Kabaret Context found :( ...")
+
+
 class ExtensionBasedEditAction(EditAction):
 
     _DEFAULT_EDITORS = [DefaultEditor]
     _EDITORS = []
 
     _file = flow.Parent()
+    _no_context = flow.Child(NoContextView)
 
     @classmethod
     def add_editor(cls, editor_type):

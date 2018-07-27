@@ -333,12 +333,6 @@ class ReVersionHistoryEntry_REV(ReVersionHistoryEntry):
     ICON = 'rvs_rev'
 
 
-class NoContextView(flow.Object):
-
-    warn_label = flow.Label("You are editing a previous version of this work."
-                            "You can't have access to kabaret tools.")
-
-
 class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, might by ugly :p
 
     _file = flow.Parent()
@@ -346,7 +340,6 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 #   _items = flow.Computed(dict)
 
     _show_revisions = flow.Param(False).ui(editor='bool')
-    _no_context = flow.Child(NoContextView)
 
 #   refresh_history = flow.Child(RefreshHistoryAction)
     toggle_revisions = flow.Child(ToggleHistoryShowRevisionsAction)
@@ -358,9 +351,6 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
     def __init__(self, parent, name):
         super(ReversionFileHistory, self).__init__(parent, name)
         self._entries_cache = None
-
-    def get_maya_context(self):
-        return self._no_context
 
     def _configure_child(self, child):
         entry = self._entries_cache[child.name()][0]

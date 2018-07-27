@@ -70,6 +70,7 @@ class NukeEdit(EditAction):
         ret['_SMKS_FOR_RENDER_ENV_'] = 'TRUE' # not used by nuke render but anyway...
         return ret
 
+
 @ExtensionBasedEditAction.add_editor
 class NukeEditor(AbstractEditor):
     
@@ -97,7 +98,7 @@ class NukeEditor(AbstractEditor):
                 traceback.format_exc(),
                 '>>>>>-------'
             )))
-        return None
+        return self._action._no_context
 
     def _get_project_tools_path(self, edited_object):
         project = edited_object.root().project()
