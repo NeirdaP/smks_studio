@@ -215,38 +215,57 @@ class SubmitRenderAction(RunJobAction):
         self.run('Script Validated')
 
 
+class RenderChoices(flow.values.ChoiceValue):
+
+    _comp = flow.Parent(2)
+
+    def __init__(self, name, parent):
+        super(RenderChoices, self).__init__(name, parent)
+        self.folders = {}
+
+    def choices(self):
+        self.folders.clear()
+        renders = self._comp.render.history.mapped_names()
+        if renders:
+            first_render = self._comp.render.history.get_mapped(renders[0])
+            content = first_render.content.mapped_names()
+            for entry in content:
+                self.folders[first_render.content.get_mapped(entry).basename.get()] = entry
+        return self.folders.keys()
+
+    def get_render_item(self):
+        return self.folders[self.get()]
+
 class OpenRender(flow.Action):
 
     _comp = flow.Parent()
+    render_name = flow.Param("", RenderChoices)
 
     CANCEL_BTN = 'Cancel'
-
-    def __init__(self, parent, name):
-        super(OpenRender, self).__init__(parent, name)
-        self.folder_to_open = None
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        renders = self._comp.render.history.mapped_names()
-        if renders:
-            first_render = self._comp.render.history.get_mapped(renders[0])
-            content = first_render.content.mapped_names()
-            if content:
-                self.folder_to_open = first_render.content.get_mapped(content[0])
-        if not self.folder_to_open:
-            self.message.set("No folder to open :(...")
-            return [self.CANCEL_BTN]
-        return [self.CANCEL_BTN, 'PDPlayer']
+        content = self.render_name.choices()
+        if content:
+            self.message.set("Choose a folder:")
+            return [self.CANCEL_BTN, 'PDPlayer']
+        self.message.set("No folder to open :(...")
+        return [self.CANCEL_BTN]
 
     def run(self, button):
         if button == self.CANCEL_BTN:
             return self.get_result()
-        try:
-            self.folder_to_open.pd_player.run("")
-        except RuntimeError:
-            pass
+        first_render = self._comp.render.history.mapped_items()[0]
+        render_item = self.render_name.get_render_item()
+        if render_item:
+            folder_to_open = first_render.content.get_mapped(render_item)
+            folder_to_open.pd_player.run("")
+            self.get_result()
+        else:
+            self.message.set("Please choose a folder")
+            return self.get_result(close=False)
 
 class RenderJobsGroup(flow.Object):
     
