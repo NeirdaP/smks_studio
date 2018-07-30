@@ -1,6 +1,3 @@
-
-
-
 def get_main_window(on_fail_message):
 
     from qtpy import QtWidgets

@@ -63,10 +63,12 @@ class EditShotsMayaClientAction(MayaToolActionScript):
         edit_shots(self._layout, smks_studio_import_path)
         return self.get_result(close=True)
 
+
 class EditShotsStandaloneAction(EditShotsMayaClientAction):
     
     _layout = flow.Parent()
-    
+
+
 class MayaContextTools(BaseMayaContextTools):
     edit_shots = flow.Child(EditShotsMayaClientAction)
     #check_scene = flow.Child(CheckSceneClientAction)
