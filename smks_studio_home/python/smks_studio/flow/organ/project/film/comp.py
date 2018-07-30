@@ -215,6 +215,60 @@ class SubmitRenderAction(RunJobAction):
         self.run('Script Validated')
 
 
+class RenderChoices(flow.values.ChoiceValue):
+
+    _comp = flow.Parent(2)
+
+    def __init__(self, name, parent):
+        super(RenderChoices, self).__init__(name, parent)
+        self.folders = {}
+
+    def choices(self):
+        if not self.folders:
+            self.folders.clear()
+            renders = self._comp.render.history.mapped_names()
+            if renders:
+                first_render = self._comp.render.history.get_mapped(renders[0])
+                content = first_render.content.mapped_names()
+                for entry in content:
+                    self.folders[first_render.content.get_mapped(entry).basename.get()] \
+                        = first_render.content.get_mapped(entry)
+        return self.folders.keys()
+
+    def get_folder_to_open(self):
+        try:
+            return self.folders[self.get()]
+        except KeyError:
+            return None
+
+class OpenRender(flow.Action):
+
+    _comp = flow.Parent()
+    folder = flow.Param("", RenderChoices)
+
+    CANCEL_BTN = 'Cancel'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        content = self.folder.choices()
+        if content:
+            self.message.set("Choose a folder:")
+            return [self.CANCEL_BTN, 'PDPlayer']
+        self.message.set("No folder to open :(...")
+        return [self.CANCEL_BTN]
+
+    def run(self, button):
+        if button == self.CANCEL_BTN:
+            return self.get_result()
+        folder_to_open = self.folder.get_folder_to_open()
+        if folder_to_open:
+            return folder_to_open.pd_player.run("")
+        else:
+            self.message.set("Please choose a folder")
+            return self.get_result(close=False)
+
 class RenderJobsGroup(flow.Object):
     
     ICON = 'smedge'
@@ -634,7 +688,8 @@ class Comp(ShotTask):
     script = flow.Child(NukeShotTaskScript)
     initialize = flow.Child(InitializeCompAction)
     on_validate_options = flow.Child(OnValidateParams)
-    
+
+    open_render = flow.Child(OpenRender)
     render = flow.Child(CompRenderFolder).ui(label='Render Folder')
     images = flow.Child(CompRenderedSequences)
     render_jobs = flow.Child(RenderJobsGroup).ui(hidden=True)
