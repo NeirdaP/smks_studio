@@ -26,24 +26,56 @@ class CardStatusValue(flow.values.ChoiceValue):
     CHOICES = [
         'Editing', 'To Weight',
         'Planned', 'In Progress', 'To Validate', 'Done',
-        'Cancelled'
+        'Duplicate', 'Cancelled'
     ]
 
     @classmethod
     def default(cls):
         return cls.CHOICES[0]
 
+class _RestrictedChoiceEditAction(flow.ChoiceValueSelectAction):
+
+    SHOW_IN_PARENT_INLINE = True
+    NOT_ALLOWED_MESSAGE = 'Sorry, you are not allowed to edit this'
+
+    def allowed(self):
+        raise NotImplementedError()
+
+    def get_buttons(self):
+        if not self.allowed():
+            self.message.set(self.NOT_ALLOWED_MESSAGE)
+            return ['Alright']
+        else:
+            return super(_RestrictedChoiceEditAction, self).get_buttons()
+
+    def run(self, button):
+        if not self.allowed():
+            return self.get_result(close=False)
+        else:
+            return super(_RestrictedChoiceEditAction, self).run(button)
+
+
+class EditWeightAction(_RestrictedChoiceEditAction):
+
+    NOT_ALLOWED_MESSAGE = 'Sorry, you are not allowed to edit Cards Weight'
+
+    def allowed(self):
+        return self.root().project().admin.team.current_user_can_edit_weight()
+
+
 class CardWeightValue(flow.values.ChoiceValue):
 
-    CHOICES = ['Unknown', 'Light', 'Classic', 'Eavy', 'Whale', 'MotherShip']
+    CHOICES = ['Unknown', 'Light', 'Classic', 'Heavy', 'Whale', 'MotherShip']
     EFFORTS = {
-        'Unknown': .5,
+        'Unknown': 0,
         'Light': .2,
         'Classic': .5,
-        'Eavy': 2,
+        'Heavy': 2,
         'Whale': 5,
         'MotherShip': 10,
     }
+
+    edit = flow.Child(EditWeightAction)
 
     @classmethod
     def default(cls):
@@ -52,9 +84,18 @@ class CardWeightValue(flow.values.ChoiceValue):
     def to_effort(self):
         return self.EFFORTS.get(self.get(), .5)
 
+class EditEpicAction(_RestrictedChoiceEditAction):
+
+    NOT_ALLOWED_MESSAGE = 'Sorry, you are not allowed to edit Cards Epic'
+
+    def allowed(self):
+        return self.root().project().admin.team.current_user_can_edit_epic()
+
 class CardEpicValue(flow.values.ChoiceValue):
 
     _card = flow.Parent()
+
+    edit = flow.Child(EditWeightAction)
 
     @classmethod
     def default(cls):
@@ -159,16 +200,15 @@ class Card(flow.Object):
 
     title = flow.Param()
     description = flow.Param().ui(editor='textarea')
-    comments = flow.Param('', CardCommentsValue).ui(editor='textarea')
 
     with flow.group('Infos'):
         card_type = flow.Param(CardTypeValue.default(), CardTypeValue)
-        status = flow.Param(CardStatusValue.default(), CardStatusValue).ui(editable=False).watched(True)
+        status = flow.Param(CardStatusValue.default(), CardStatusValue).ui(editable=False).watched()
         creator = flow.Param().ui(editable=False)
-        score = flow.IntParam(0).ui(editable=False).watched(True)
-        weight = flow.Param(CardWeightValue.default(), CardWeightValue).ui(editable=False)
-        epic = flow.Param(CardEpicValue.default(), CardEpicValue).ui(editable=False).watched(True)
-        followers = flow.OrderedStringSetParam().ui(editable=False).watched(True)
+        score = flow.IntParam(0).ui(editable=False).watched()
+        weight = flow.Param(CardWeightValue.default(), CardWeightValue).ui(editable=False).watched()
+        epic = flow.Param(CardEpicValue.default(), CardEpicValue).ui(editable=False).watched()
+        followers = flow.OrderedStringSetParam().ui(editable=False).watched()
         sprints_info = flow.Param().ui(hidden=True)
 
     with flow.group('Dates'):
@@ -185,13 +225,28 @@ class Card(flow.Object):
     #     add_task = flow.Child(CreateTaskAction)
     tasks = flow.Child(Tasks)
 
+    comments = flow.Param('', CardCommentsValue).ui(editor='textarea')
+
     def child_value_changed(self, child_value):
+        # Auto Status To Weight <-> Planned
+        if child_value is self.weight:
+            if not self.get_effort():
+                self.status.set('To Weight')
+            elif self.epic.get():
+                self.status.set('Planned')
+
+        elif child_value is self.epic:
+            if not self.epic.get():
+                self.status.set('To Weight')
+            elif self.get_effort():
+                self.status.set('Planned')
+
         # I Touch myself when param changeable by actions change
         # so that maps showing me will update my row:
         if child_value in (
             self.followers, self.score, self.status,
-            self.epic,
-            ):
+            self.weight, self.epic,
+        ):
             self.touch()
 
     def current_user_follow(self):
@@ -220,6 +275,9 @@ class Card(flow.Object):
             return '-'
         return '%i/%i' % (self.get_task_done(), count)
 
+    def needs_grooming(self):
+        return self.status.get() in ('To Weight',)
+
     def is_ready(self):
         return self.status.get() in ('Planned',)
 
@@ -227,7 +285,7 @@ class Card(flow.Object):
         return self.status.get() in ('In Progress', 'To Validate')
 
     def is_done(self):
-        return self.status.get() in ('Done', 'Cancelled')
+        return self.status.get() in ('Done', 'Duplicate', 'Cancelled')
 
     def editing_done(self):
         '''
@@ -284,7 +342,7 @@ class AllCards(flow.Map):
     def _fill_row_cells(self, row, item):
         row.update(dict(
             Score=item.score.get(),
-            Weight=item.weight.get(),
+            Weight='[%.1f] %s' % (item.get_effort(), item.weight.get()),
             Epic=item.epic.get() or '',
             Type=item.card_type.get(),
             Status=item.status.get(),
@@ -344,23 +402,29 @@ class MyCardsView(flow.DynamicMap):
         return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title']
 
 
-class OpenCardsView(flow.DynamicMap):
+class CardsView(flow.DynamicMap):
 
     ICON = ('icons.gui', 'folder-white-shape')
+
+    parent = flow.Parent()
 
     @classmethod
     def mapped_type(cls):
         return Card
+
+    def filter_source(self):
+        return self.parent
 
     def _all_cards(self):
         return self.root().project().all_cards.cards
 
     def mapped_names(self, page_num=0, page_size=None):
         all_cards = self._all_cards()
+        filter = self.filter_source().get_filter()
         return [
             i.name()
             for i in all_cards.mapped_items(page_num, page_size)
-            if i.is_alive()
+            if filter(i)
         ]
 
     def get_mapped(self, name):
@@ -395,6 +459,39 @@ class OpenCardsView(flow.DynamicMap):
             style['icon'] = ('icons.status', 'INV')
         else:
             style['icon'] = ('icons.status', 'NYS')
+
+class RefreshViewCardsAction(flow.Action):
+
+    _view = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._view.cards.touch()
+
+class CardsGroomingGroup(flow.Object):
+
+    show_missing_epic = flow.Param(False).ui(editor='bool').watched()
+    show_missing_weight = flow.Param(False).ui(editor='bool').watched()
+    refresh_list = flow.Child(RefreshViewCardsAction)
+
+    cards = flow.Child(CardsView)
+
+    def child_value_changed(self, child_value):
+        self.cards.touch()
+
+    def get_filter(self):
+        lambdas = []
+        if self.show_missing_epic.get():
+            lambdas.append(lambda c: not c.epic.get())
+        if self.show_missing_weight.get():
+            lambdas.append(lambda c: c.weight.get() == 'Unknown')
+
+        if not lambdas:
+            return lambda c: False
+
+        return lambda c, lambdas=lambdas: True in [ l(c) for l in lambdas ]
 
 
 class _CreateTypedCardAction(flow.Action):

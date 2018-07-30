@@ -9,19 +9,17 @@
     TO IMPLEMENT:
         Automate begun_date and finished_date on Card status change
 
-        Add weighting action on Card, warn it user is not Dev.
-        
-        Add a read only dev to Task, and an action to set current user as dev (confirme if already set)
-
         Drop action of a Card on a Card -> mark as duplicate and set Cancelled:
+            -> set card status to "Duplicate"
             -> add a ref in the Card comments like "Duplicate of @/path/to/other/card
+
+        Create Needed Card from Card
 
         Voting System Management in admin:
             -> set points to everyone
 
         Task Status affects Cards progress:
             -> Task watches its status and update Card progress (% done)
-
 
         Activity Log with mailling:
             -> watch cards values, add to global activity log
@@ -42,7 +40,7 @@ from kabaret import flow
 from .team import TeamGroup
 from .epic import Epics
 from .sprint import SprintsGroup
-from .card import AllCardsGroup, OpenCardsView, CreateCardAction
+from .card import AllCardsGroup, CardsGroomingGroup, CreateCardAction
 
 
 class Admin(flow.Object):
@@ -81,7 +79,7 @@ class ShowCurrentSprintAction(flow.Action):
             raise Exception('No current Sprint set :/')
         return self.get_result(goto=sprint.oid())
 
-class BrowseOpenCardsAction(flow.Action):
+class GotoCardGroomingAction(flow.Action):
 
     ICON = ('icons.gui', 'home')
 
@@ -91,7 +89,7 @@ class BrowseOpenCardsAction(flow.Action):
         return False
 
     def run(self, button):
-        return self.get_result(goto=self._parent.open_cards.oid())
+        return self.get_result(goto=self._parent.card_grooming.oid())
 
 
 from . report import test_report
@@ -109,8 +107,8 @@ class Supagile(flow.Object):
     #with flow.group('Cards'):
     all_cards = flow.Child(AllCardsGroup).ui(hidden=True)
     browse_all_cards = flow.Child(BrowseAllCardsAction)
-    open_cards = flow.Child(OpenCardsView).ui(hidden=True)
-    browse_open_cards = flow.Child(BrowseOpenCardsAction)
+    card_grooming = flow.Child(CardsGroomingGroup).ui(hidden=True)
+    groom_cards = flow.Child(GotoCardGroomingAction)
 
     #sep4 = flow.Separator()
     admin = flow.Child(Admin)

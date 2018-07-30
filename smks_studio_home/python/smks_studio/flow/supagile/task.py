@@ -1,6 +1,7 @@
 
 
 from kabaret import flow
+from . import activity
 
 class _CreateTaskSetTitlePresetAction(flow.Action):
 
@@ -51,6 +52,7 @@ class CreateTaskAction(flow.Action):
     _tasks = flow.Parent()
 
     title = flow.Param('', CreateTaskTitleValue)
+    you_are_the_dev = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
@@ -60,7 +62,7 @@ class CreateTaskAction(flow.Action):
 
     def run(self, button):
         title = self.title.get().strip()
-        task = self._tasks.create_task(title)
+        task = self._tasks.create_task(title, self.you_are_the_dev.get())
         task.card.touch() # update the card in cards map (#Tasks columns)
 
         if button.endswith('more...'):
@@ -111,15 +113,48 @@ class TaskStatusValue(flow.values.ChoiceValue):
     def default(cls):
         return cls.CHOICES[0]
 
+class TakeTaskAction(flow.Action):
+
+    _task = flow.Parent()
+
+    def needs_dialog(self):
+        return self._task.dev.get() and True or False
+
+    def get_buttons(self):
+        self.message.set('Take task from %s ?'%(self._task.dev.get()))
+        return ['Yes, I\'m better !']
+
+    def run(self, button):
+        login = self.root().project().admin.team.get_current_user_login()
+        self._task.dev.set(login)
+        self._task.touch()
 
 class Task(flow.Object):
 
     card = flow.Parent(2)
 
-    title = flow.Param()
-    status = flow.Param(TaskStatusValue.default(), TaskStatusValue)
-    creator = flow.Param().ui(editable=False)
-    comments = flow.Param().ui(editor='textarea')
+    title = flow.Param().watched()
+    status = flow.Param(TaskStatusValue.default(), TaskStatusValue).watched()
+    creator = flow.Param().ui(editable=False).watched()
+    dev = flow.Param().ui(editable=False).watched()
+    comments = flow.Param().ui(editor='textarea').watched()
+
+    take_task = flow.Child(TakeTaskAction).ui(group='Manage')
+
+    activity = flow.Child(activity.ActivityLog).ui(hidden=True)
+
+    def child_value_changed(self, child_value):
+        source = self
+        event_type = 'Edit'
+        current_login = self.root().project().admin.team.get_current_user_login()
+        description = 'The %s of the task %r was changed to %r by %s'%(
+            child_value.name(),
+            source.oid()+' (%s)'%self.title.get(),
+            child_value.get(),
+            current_login,
+        )
+        users_to_mail = []
+        self.activity.log_event(source, event_type, description, users_to_mail)
 
     def is_done(self):
         return self.status.get() in ('Done', 'Cancelled')
@@ -148,12 +183,13 @@ class Tasks(flow.Map):
         return Task
 
     def columns(self):
-        return ['Title', 'Status']
+        return ['Title', 'Status', 'Dev']
 
     def _fill_row_cells(self, row, item):
         row.update(dict(
             Title=item.title.get(),
             Status=item.status.get(),
+            Dev=item.dev.get() or '',
         ))
 
     def _fill_row_style(self, style, item, row):
@@ -167,14 +203,16 @@ class Tasks(flow.Map):
             return self.make_unique_task_id()
         return next_id
 
-    def create_task(self, title):
+    def create_task(self, title, current_user_is_dev):
         task_id = self.make_unique_task_id()
         task = self.add('T%i'%(task_id,))
 
         task.title.set(title)
-
         creator = self.root().project().admin.team.get_current_user_login()
         task.creator.set(creator)
+
+        if current_user_is_dev:
+            task.dev.set(creator)
 
         return task
 

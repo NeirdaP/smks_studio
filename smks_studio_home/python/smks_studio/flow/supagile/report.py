@@ -4,9 +4,10 @@
 test_report = '''
 <html><body>
 
-<h3>Current Sprint: 2018/07/01 to 2018/07/31</h3>
+Current Sprint <b>S2</b> - 2018/07/01 to 2018/07/31 - <b>XX</b> Days Left (10%) - Total Completion <b>80%</b> 
+<br>
 
-<table width=100% style="margin-left:20px">
+<table width=100% style="margin-left:2px">
 <tr>
     <td width=50% style="background-color:steelblue;padding:3px;margin:1px;color:tan;">
         Dev
@@ -17,7 +18,7 @@ test_report = '''
 </tr>
 </table>
 
-<table width=100% style="margin-left:20px">
+<table width=100% style="margin-left:2px">
 <tr>
     <td width=10% style="background-color:#884400;padding:3px;margin:1px;color:tan;">
         Support
@@ -28,7 +29,7 @@ test_report = '''
 </tr>
 </table>
 
-<table width=100% style="margin-left:20px">
+<table width=100% style="margin-left:2px">
 <tr>
     <td width=40% style="background-color:#440088;padding:3px;margin:1px;color:tan;">
         Setup
@@ -39,10 +40,6 @@ test_report = '''
 </tr>
 </table>
 
-
-<p>
-XX Days left (90%), Total Completion is 80%
-</p>
 
 </body></html>
 '''

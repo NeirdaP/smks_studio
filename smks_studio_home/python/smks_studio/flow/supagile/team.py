@@ -110,21 +110,46 @@ class DistributeVotingPointsAction(flow.Action):
     def run(self, button):
         self._team.do_distribute_voting_points(self.nb_points_per_user.get())
 
+class SetVotingPointsAction(flow.Action):
+
+    _team = flow.Parent()
+
+    nb_point_to_set = flow.IntParam(10)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set(
+            'This will RESET the number of available voting points for EVERYBODY.\n'
+            'Confirm ?'
+        )
+        return ['Set Points for Everybody']
+
+    def run(self, button):
+        self._team.do_set_voting_points_for_all(self.nb_point_to_set.get())
+
 class TeamGroup(flow.Object):
 
     ICON = ('icons.gui', 'folder-closed-black-shape')
 
     distribute_voting_points = flow.Child(DistributeVotingPointsAction)
+    set_voting_points_for_all = flow.Child(SetVotingPointsAction)
+
     users = flow.Child(Team)
 
-    def get_current_user_login(self):
+    def get_current_user_login(self, allow_foreign=False):
         login = getpass.getuser()
         if not self.users.has_mapped_name(login):
-            raise Exception('!!! CURRENT USER (%r) IS NOT IN THE TEAM !!!' % (login,))
+            if allow_foreign:
+                return '!'+login
+            else:
+                raise Exception('!!! CURRENT USER (%r) IS NOT IN THE TEAM !!!' % (login,))
 
-        user = self.users.get_mapped(login)
-        if not user.active.get():
-            raise Exception('!!! USER %r IS DESACTIVATED !!!' % (login,))
+        if not allow_foreign:
+            user = self.users.get_mapped(login)
+            if not user.active.get():
+                raise Exception('!!! USER %r IS DESACTIVATED !!!' % (login,))
 
         return login
 
@@ -147,3 +172,16 @@ class TeamGroup(flow.Object):
         for user in self.users.mapped_items():
             user.voting_points.incr(nb_points_per_user)
             user.touch()
+
+    def do_set_voting_points_for_all(self, nb_points_to_set):
+        for user in self.users.mapped_items():
+            user.voting_points.set(nb_points_to_set)
+            user.touch()
+
+    def current_user_can_edit_weight(self):
+        user = self.get_current_user()
+        return user.group.get() in ('Dev',)
+
+    def current_user_can_edit_epic(self):
+        user = self.get_current_user()
+        return user.group.get() in ('Dev', 'Manager')
