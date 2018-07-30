@@ -438,7 +438,7 @@ class MrViewerBABs(MrViewer):
         prev_seq_name = seq_names[max(0, seq_index-1)]
         prev_seq = seqs.get_mapped(prev_seq_name)
 
-        next_seq_name = seq_names[max(0, seq_index+1)]
+        next_seq_name = seq_names[min(len(seq_names)-1, seq_index+1)]
         next_seq = seqs.get_mapped(next_seq_name)
 
         all_shots = [
