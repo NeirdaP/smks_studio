@@ -702,6 +702,9 @@ class Lighting(ShotTask):
         else:
             return self.tools
 
+    def summary(self):
+        return self.scene.summary()
+    
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.stage.can_publish():
