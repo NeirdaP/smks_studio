@@ -224,22 +224,27 @@ class RenderChoices(flow.values.ChoiceValue):
         self.folders = {}
 
     def choices(self):
-        self.folders.clear()
-        renders = self._comp.render.history.mapped_names()
-        if renders:
-            first_render = self._comp.render.history.get_mapped(renders[0])
-            content = first_render.content.mapped_names()
-            for entry in content:
-                self.folders[first_render.content.get_mapped(entry).basename.get()] = entry
+        if not self.folders:
+            self.folders.clear()
+            renders = self._comp.render.history.mapped_names()
+            if renders:
+                first_render = self._comp.render.history.get_mapped(renders[0])
+                content = first_render.content.mapped_names()
+                for entry in content:
+                    self.folders[first_render.content.get_mapped(entry).basename.get()] \
+                        = first_render.content.get_mapped(entry)
         return self.folders.keys()
 
-    def get_render_item(self):
-        return self.folders[self.get()]
+    def get_folder_to_open(self):
+        try:
+            return self.folders[self.get()]
+        except KeyError:
+            return None
 
 class OpenRender(flow.Action):
 
     _comp = flow.Parent()
-    render_name = flow.Param("", RenderChoices)
+    folder = flow.Param("", RenderChoices)
 
     CANCEL_BTN = 'Cancel'
 
@@ -247,7 +252,7 @@ class OpenRender(flow.Action):
         return True
 
     def get_buttons(self):
-        content = self.render_name.choices()
+        content = self.folder.choices()
         if content:
             self.message.set("Choose a folder:")
             return [self.CANCEL_BTN, 'PDPlayer']
@@ -257,12 +262,9 @@ class OpenRender(flow.Action):
     def run(self, button):
         if button == self.CANCEL_BTN:
             return self.get_result()
-        first_render = self._comp.render.history.mapped_items()[0]
-        render_item = self.render_name.get_render_item()
-        if render_item:
-            folder_to_open = first_render.content.get_mapped(render_item)
-            folder_to_open.pd_player.run("")
-            self.get_result()
+        folder_to_open = self.folder.get_folder_to_open()
+        if folder_to_open:
+            return folder_to_open.pd_player.run("")
         else:
             self.message.set("Please choose a folder")
             return self.get_result(close=False)

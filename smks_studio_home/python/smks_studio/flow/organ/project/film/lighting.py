@@ -642,6 +642,64 @@ class InitializeFromAnimAction(flow.Action):
             self.message.set(traceback.format_exc())
 
 
+class RenderChoices(flow.values.ChoiceValue):
+
+    _lighting = flow.Parent(2)
+
+    def __init__(self, name, parent):
+        super(RenderChoices, self).__init__(name, parent)
+        self.folders = {}
+
+    def choices(self):
+        if not self.folders:
+            self.folders.clear()
+            renders = self._lighting.layers.mapped_names()
+            if renders:
+                for render_name in renders:
+                    render = self._lighting.layers.get_mapped(render_name)
+                    history = render.history.mapped_names()
+                    if history:
+                        entry = render.history.get_mapped(history[0])
+                        content = entry.content.mapped_names()
+                        if content:
+                            self.folders[render_name] = entry.content.get_mapped(content[0])
+        return self.folders.keys()
+
+    def get_folder_to_open(self):
+        try:
+            return self.folders[self.get()]
+        except KeyError:
+            return None
+
+class OpenRender(flow.Action):
+
+    _lighting = flow.Parent()
+    folder = flow.Param("", RenderChoices)
+
+    CANCEL_BTN = 'Cancel'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        content = self.folder.choices()
+        if content:
+            self.message.set("Choose a folder:")
+            return [self.CANCEL_BTN, 'PDPlayer']
+        self.message.set("No folder to open :(...")
+        return [self.CANCEL_BTN]
+
+    def run(self, button):
+        if button == self.CANCEL_BTN:
+            return self.get_result()
+        folder_to_open = self.folder.get_folder_to_open()
+        if folder_to_open:
+            return folder_to_open.pd_player.run("")
+        else:
+            self.message.set("Please choose a folder")
+            return self.get_result(close=False)
+
+
 class OpenSceneAction(flow.Action):
 
     ICON = "maya"
@@ -672,7 +730,9 @@ class Lighting(ShotTask):
     
     on_validate_options = flow.Child(OnValidateParams)
 
+    open_render = flow.Child(OpenRender)
     layers = flow.Child(RenderGroupRenderLayers).ui(hidden=False)
+
     render = flow.Child(LightingMusterSubmit).ui(hidden=False)
 
     log = flow.Child(EventLog).ui(hidden=True)
