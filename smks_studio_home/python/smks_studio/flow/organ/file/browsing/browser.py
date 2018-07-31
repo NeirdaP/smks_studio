@@ -134,7 +134,7 @@ class Browser(flow.DynamicMap):
             super(Browser, self).compute_child_value(child_value)
 
     def mapped_names(self, page_num=0, page_size=None):
-        self._entry_cache.clear()
+        self.clear()
         path = self.path.get()
         entry = Entry.from_path(path, path, '')
         content = entry.content(show_sequences=self._show_sequences.get())
@@ -179,6 +179,17 @@ class Browser(flow.DynamicMap):
         if not os.path.exists(dst):
             os.makedirs(dst)
         shutil.move(path, dst)
+
+    def clear(self):
+        item_names = self._entry_cache.keys()
+        self._entry_cache.clear()
+
+        for name in item_names:
+            try:
+                self._mng.destroy_child(name)
+            except flow.MissingChildError:
+                # was not yet instantiated, nothing to destroy
+                pass
 
         
 class OpenAction(ExtensionBasedEditAction):
