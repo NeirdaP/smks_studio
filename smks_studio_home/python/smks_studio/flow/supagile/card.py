@@ -1,4 +1,6 @@
 
+import os
+import json
 import traceback
 import re
 import datetime, time
@@ -6,6 +8,7 @@ import datetime, time
 from kabaret import flow
 
 from .task import Tasks
+from . import activity
 
 class CardTypeValue(flow.values.ChoiceValue):
 
@@ -109,10 +112,13 @@ class GotoReferencesAction(flow.Action):
 
     SHOW_IN_PARENT_INLINE = True
 
-
     _text = flow.Parent()
 
-    PATTERN = re.compile('@(\S+)')
+    PATTERN = re.compile('@([^:\s]+):([^:\s]+):(\S+)')
+
+    def __init__(self, *args, **kwargs):
+        super(GotoReferencesAction, self).__init__(*args, **kwargs)
+        self._button_to_ref = {}
 
     def needs_dialog(self):
         return True
@@ -122,12 +128,51 @@ class GotoReferencesAction(flow.Action):
         refs = self.PATTERN.findall(text)
         if not refs:
             return ['No Reference found, Sorry...']
-        return refs
+        self._button_to_ref.clear()
+        self._button_to_ref.update(
+            [ ('%s:%s'%(t, n), (T,t,n)) for T, t, n in refs ]
+        )
+        return sorted(self._button_to_ref.keys())
 
     def run(self, button):
         if button.endswith('...'):
             return
-        return self.get_result(goto=button)
+
+        try:
+            ref_type, ref_tag, ref_name = self._button_to_ref[button]
+        except KeyError:
+            self.message.set('<font color=blue>Ooops... :/ try again :/</font>')
+            return self.get_result(refresh=True)
+
+        if ref_type == 'Card':
+            target = self._get_card(ref_name)
+
+        elif ref_type == 'Sprint':
+            target = self._get_sprint(ref_name)
+
+        else:
+            self.message.set('<font color=red>Unknown Type %r :/</font>'%(ref_type,))
+            return self.get_result(close=False)
+
+        if target is None:
+            # something went wrong and should have updated self.message to explain what so:
+            return self.get_result(close=False)
+
+        return self.get_result(goto=target.oid())
+
+    def _get_card(self, name):
+        try:
+            return self.root().project().all_cards.cards.get_mapped(name)
+        except:
+            self.message.set('<font color=red><pre>%s</pre></font>'%(traceback.format_exc()))
+
+
+    def _get_sprint(self, name):
+        try:
+            return self.root().project().admin.sprints.sprints.get_mapped(name)
+        except:
+            self.message.set('<font color=red><pre>%s</pre></font>' % (traceback.format_exc()))
+
 
 class CardCommentsValue(flow.values.Value):
 
@@ -194,12 +239,85 @@ class UnfollowCardAction(flow.Action):
         self._card.current_user_unfollow()
 
 
+class SetDuplicateConnectAction(flow.ConnectAction):
+    '''
+    When user drops a card onto another one, it marks the dropped card as a duplicate of
+    the other one.
+    Only one card can be dropped at a time.
+    '''
+
+    _card = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        if urls:
+            # Cards drop only
+            return None
+
+        try:
+            objects[1]
+        except IndexError:
+            pass
+        else:
+            # single drop only !
+            return None
+
+        card = objects[0]
+        if not isinstance(card, Card):
+            # Card drops only !
+            return None
+
+        return 'Mark %r as duplicate of %r' % (card.title.get(), self._card.title.get())
+
+    def run(self, objects, urls):
+        # This is ensured by self.accept_label():
+        card = objects[0]
+
+        card.set_duplicate(of=self._card)
+
+class SetNeededConnectAction(flow.ConnectAction):
+    '''
+    When user drops a card onto another one, it marks the dropped card as needed for
+    the other one to be completed.
+    Only one card can be dropped at a time.
+    '''
+
+    _card = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        if urls:
+            # Cards drop only
+            return None
+
+        try:
+            objects[1]
+        except IndexError:
+            pass
+        else:
+            # single drop only !
+            return None
+
+        card = objects[0]
+        if not isinstance(card, Card):
+            # Card drops only !
+            return None
+
+        return 'Mark %r needed by %r' % (self._card.title.get(), card.title.get(),)
+
+    def run(self, objects, urls):
+        # This is ensured by self.accept_label():
+        card = objects[0]
+
+        self._card.set_needed_by(of=card)
+
 class Card(flow.Object):
 
     _project = flow.Parent(3)
 
     title = flow.Param()
     description = flow.Param().ui(editor='textarea')
+
+    _set_duplicate = flow.Child(SetDuplicateConnectAction)
+    _set_needed = flow.Child(SetNeededConnectAction)
 
     with flow.group('Infos'):
         card_type = flow.Param(CardTypeValue.default(), CardTypeValue)
@@ -209,7 +327,8 @@ class Card(flow.Object):
         weight = flow.Param(CardWeightValue.default(), CardWeightValue).ui(editable=False).watched()
         epic = flow.Param(CardEpicValue.default(), CardEpicValue).ui(editable=False).watched()
         followers = flow.OrderedStringSetParam().ui(editable=False).watched()
-        sprints_info = flow.Param().ui(hidden=True)
+        sprints_info = flow.Param().ui(hidden=True).watched()
+        sprints = flow.Computed()
 
     with flow.group('Dates'):
         creation_date = flow.Param().ui(editor='datetime', editable=False)
@@ -227,6 +346,35 @@ class Card(flow.Object):
 
     comments = flow.Param('', CardCommentsValue).ui(editor='textarea')
 
+    activity = flow.Child(activity.ActivityLog).ui(hidden=True)
+
+    def to_dict(self):
+        return dict(
+            title=self.title.get(),
+            description=self.description.get(),
+            comments=self.comments.get(),
+            # Infos
+            card_type=self.card_type.get(),
+            status=self.status.get(),
+            creator=self.creator.get(),
+            score=self.score.get(),
+            weight=self.weight.get(),
+            epic=self.epic.get(),
+            followers=self.followers.get(),
+            sprints_infos=self.sprints_info.get(),
+            # Dates
+            creation_date=self.creation_date.get(),
+            begun_date = self.begun_date.get(),
+            finished_date = self.finished_date.get(),
+            # Tasks
+            tasks=self.tasks.to_list(),
+            # Activity
+            activity=self.activity.to_list(),
+        )
+
+    def as_text_ref(self, ref_tag):
+        return '@Card:%s:%s'%(self.name(), ref_tag)
+
     def child_value_changed(self, child_value):
         # Auto Status To Weight <-> Planned
         if child_value is self.weight:
@@ -241,6 +389,10 @@ class Card(flow.Object):
             elif self.get_effort():
                 self.status.set('Planned')
 
+        # Cool display for the sprint containing this Card:
+        elif child_value is self.sprints_info:
+            self.sprints.touch()
+
         # I Touch myself when param changeable by actions change
         # so that maps showing me will update my row:
         if child_value in (
@@ -248,6 +400,10 @@ class Card(flow.Object):
             self.weight, self.epic,
         ):
             self.touch()
+
+    def compute_child_value(self, child_value):
+        if child_value is self.sprints:
+            self.sprints.set(', '.join(self.get_sprint_names() or []))
 
     def current_user_follow(self):
         user = self.root().project().admin.team.get_current_user_login()
@@ -324,6 +480,79 @@ class Card(flow.Object):
 
     def all_task_done(self):
         self.finished_date.set(time.time())
+
+    def set_duplicate(self, other_card):
+        '''
+        Marks this Card as a duplicate of other_card
+        '''
+        self.status.set('Duplicate')
+
+        comm_ref = '\nIs a duplicated of %s'%(other_card.as_text_ref('Dup'),)
+        comm = self.comments.get()
+        if comm_ref not in comm:
+            comm += comm_ref
+            self.comments.set(comm)
+
+        comm_ref = '\nThe Card %s is a duplicate of this one.'%(self.as_text_ref('Dup'),)
+        comm =  other_card.comments.get()
+        if comm_ref not in comm:
+            comm += comm_ref
+            other_card.comments.set(comm)
+
+    def set_needed_by(self, other_card):
+        '''
+        Marks this Card as needed by other_card (should be closed before)
+        '''
+        comm_ref = '\nIs needed by %s'%(other_card.as_text_ref('Need'),)
+        comm = self.comments.get()
+        if comm_ref not in comm:
+            comm += comm_ref
+            self.comments.set(comm)
+
+        comm_ref = '\nThe Card %s is a needed to complete this one.'%(self.as_text_ref('Needed'),)
+        comm =  other_card.comments.get()
+        if comm_ref not in comm:
+            comm += comm_ref
+            other_card.comments.set(comm)
+
+class ExportCardsAction(flow.Action):
+
+    filename = flow.Param().ui(editor='file_save')
+    overwrite = flow.BoolParam()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.overwrite.set(False)
+        self.message.set('Enter the file to save.')
+        return ['Save JSON file']
+
+    def _get_all_cards(self):
+        return self.root().project().all_cards.cards
+
+    def run(self, button):
+        all_cards = self._get_all_cards()
+        card_dicts = []
+        for card in all_cards.mapped_items():
+            card_dicts.append(card.to_dict())
+
+        filename = self.filename.get()
+        if not filename.endswith('.json'):
+            filename += '.json'
+
+        if not self.overwrite.get() and os.path.exists(filename):
+            self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
+            return self.get_result(close=False)
+        else:
+            dir = os.path.dirname(filename)
+            if not os.path.isdir(dir):
+                os.makedirs(dir)
+
+        with open(filename, 'w') as fh:
+            json.dump(card_dicts, fh)
+
+        print "Cards Export Done: ", filename
 
 class AllCards(flow.Map):
 
@@ -462,6 +691,8 @@ class CardsView(flow.DynamicMap):
 
 class RefreshViewCardsAction(flow.Action):
 
+    SHOW_IN_PARENT_INLINE = False
+    
     _view = flow.Parent()
 
     def needs_dialog(self):

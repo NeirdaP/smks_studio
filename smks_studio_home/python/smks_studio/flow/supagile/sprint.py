@@ -1,5 +1,6 @@
 
-
+import os
+import json
 import datetime
 import time
 
@@ -207,6 +208,17 @@ class Sprint(flow.Object):
         start_date = flow.Param(0).ui(editor='date')
         end_date = flow.Param(0).ui(editor='date')
 
+    def to_dict(self, is_current=False):
+        card_names = self.cards.mapped_names()
+        return dict(
+            max_effort=self.max_effort.get(),
+            support_effort=self.support_effort.get(),
+            prod_effort=self.prod_effort.get(),
+            research_effort=self.research_effort.get(),
+            cards=card_names,
+            is_current=is_current,
+        )
+
     def child_value_changed(self, child_value):
         if child_value in (
                 self.max_effort,
@@ -317,6 +329,50 @@ class CreateSprintAction(flow.Action):
         start = self.start_date.get()
         end = self.end_date.get()
         self._sprints.do_create_sprint(start, end)
+
+class ExportSprintsAction(flow.Action):
+
+    filename = flow.Param().ui(editor='file_save')
+    overwrite = flow.BoolParam()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.overwrite.set(False)
+        self.message.set('Enter the file to save.')
+        return ['Save JSON file']
+
+    def _get_all_sprints(self):
+        return self.root().project().admin.sprints.sprints
+
+    def _get_current_sprint(self):
+        return self.root().project().admin.sprints.current.get()
+
+    def run(self, button):
+        all_sprints = self._get_all_sprints()
+        current_sprint = self._get_current_sprint()
+        sprints_dicts = []
+        for sprint in all_sprints.mapped_items():
+            is_current = sprint == current_sprint
+            sprints_dicts.append(sprint.to_dict(is_current))
+
+        filename = self.filename.get()
+        if not filename.endswith('.json'):
+            filename += '.json'
+
+        if not self.overwrite.get() and os.path.exists(filename):
+            self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
+            return self.get_result(close=False)
+        else:
+            dir = os.path.dirname(filename)
+            if not os.path.isdir(dir):
+                os.makedirs(dir)
+
+        with open(filename, 'w') as fh:
+            json.dump(sprints_dicts, fh)
+
+        print "Sprints Export Done: ", filename
 
 class Sprints(flow.Map):
 

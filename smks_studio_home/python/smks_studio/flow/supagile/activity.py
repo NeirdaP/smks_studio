@@ -80,6 +80,21 @@ class Event(flow.Object):
     mailed_to = flow.Param([]).ui(editable=False)
     status = flow.Param('Creating').ui(editable=False)
 
+    def to_dict(self):
+        src = self.source.get()
+        if src is not None:
+            src = src.oid()
+
+        return dict(
+            event=self.event.get(),
+            source=src,
+            description=self.description.get(),
+            by=self.by.get(),
+            on=self.on.get(),
+            mailed_to = self.mailed_to.get(),
+            status=self.status.get(),
+        )
+
     def init(self, source, event_type, description, users_to_mail):
         self.status.set('Initializing')
         self.source.set(source)
@@ -131,6 +146,12 @@ class ActivityLog(flow.Map):
     @classmethod
     def mapped_type(cls):
         return Event
+
+    def to_list(self):
+        l = []
+        for event in self.mapped_items():
+            l.append(event.to_dict())
+        return l
 
     def make_unique_id(self):
         last_id = self._last_created_id.get()

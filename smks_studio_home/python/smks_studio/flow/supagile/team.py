@@ -1,5 +1,7 @@
 
 import getpass
+import os
+import json
 
 from kabaret import flow
 
@@ -28,6 +30,14 @@ class User(flow.Object):
         group = flow.Param(UserGroupValue.default(), UserGroupValue)
         active = flow.Param(True).ui(editor='bool')
         email = flow.Param()
+
+    def to_dict(self):
+        return dict(
+            voting_points=self.voting_points.get(),
+            group=self.group.get(),
+            active=self.active.get(),
+            email=self.email.get()
+        )
 
 class AddUserAction(flow.Action):
 
@@ -95,6 +105,12 @@ class Team(flow.Map):
         style['icon'] = ('icons.gui', icon)
         style['Active_icon'] = ('icons.gui', active_icon)
 
+    def to_dict(self):
+        users = {}
+        for user in self.users.mapped_items():
+            users[user.name()] = user.to_dict()
+        return users
+
 class DistributeVotingPointsAction(flow.Action):
 
     _team = flow.Parent()
@@ -137,6 +153,9 @@ class TeamGroup(flow.Object):
     set_voting_points_for_all = flow.Child(SetVotingPointsAction)
 
     users = flow.Child(Team)
+
+    def to_dict(self):
+        return dict(users=self.users.to_dict())
 
     def get_current_user_login(self, allow_foreign=False):
         login = getpass.getuser()
@@ -185,3 +204,41 @@ class TeamGroup(flow.Object):
     def current_user_can_edit_epic(self):
         user = self.get_current_user()
         return user.group.get() in ('Dev', 'Manager')
+
+
+class ExportTeamAction(flow.Action):
+
+    filename = flow.Param().ui(editor='file_save')
+    overwrite = flow.BoolParam()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.overwrite.set(False)
+        self.message.set('Enter the file to save.')
+        return ['Save JSON file']
+
+    def _get_team(self):
+        return self.root().project().admin.team
+
+    def run(self, button):
+        team = self._get_team()
+        team_dict = team.to_dict()
+
+        filename = self.filename.get()
+        if not filename.endswith('.json'):
+            filename += '.json'
+
+        if not self.overwrite.get() and os.path.exists(filename):
+            self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
+            return self.get_result(close=False)
+        else:
+            dir = os.path.dirname(filename)
+            if not os.path.isdir(dir):
+                os.makedirs(dir)
+
+        with open(filename, 'w') as fh:
+            json.dump(team_dict, fh)
+
+        print "Team Export Done: ", filename

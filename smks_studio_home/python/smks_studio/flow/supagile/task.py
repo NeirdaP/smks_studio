@@ -143,6 +143,16 @@ class Task(flow.Object):
 
     activity = flow.Child(activity.ActivityLog).ui(hidden=True)
 
+    def to_dict(self):
+        return dict(
+            title=self.title.get(),
+            status=self.status.get(),
+            creator=self.creator.get(),
+            dev=self.dev.get(),
+            comments = self.comments.get(),
+            activity=self.activity.to_list(),
+        )
+
     def child_value_changed(self, child_value):
         source = self
         event_type = 'Edit'
@@ -224,3 +234,9 @@ class Tasks(flow.Map):
         if not count:
             return 'No task yet...'
         return 'Done %i/%i' % (self.get_done_count(), count)
+
+    def to_list(self):
+        l = []
+        for task in self.mapped_items():
+            l.append(task.to_dict())
+        return l

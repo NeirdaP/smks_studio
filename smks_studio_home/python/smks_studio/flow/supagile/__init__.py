@@ -9,14 +9,9 @@
     TO IMPLEMENT:
         Automate begun_date and finished_date on Card status change
 
-        Drop action of a Card on a Card -> mark as duplicate and set Cancelled:
-            -> set card status to "Duplicate"
-            -> add a ref in the Card comments like "Duplicate of @/path/to/other/card
+        Cards drop: set_needed/set_duplicate (done, but needs Kabaret ConnectAction support :/ )
 
         Create Needed Card from Card
-
-        Voting System Management in admin:
-            -> set points to everyone
 
         Task Status affects Cards progress:
             -> Task watches its status and update Card progress (% done)
@@ -27,8 +22,11 @@
 
         Add a "User Cards" view in each user
 
+        Revamp Sprint "Effort" params with something similar but per Epic
+
         Add Sprint Actions:
             add all unfinished Cards from current Sprint
+            create Sprint Task (given an epic, like Support, for epic with task but no cards)
 
         Add Export group in admin, + actions to export cvs and json.
 
@@ -39,9 +37,16 @@ from kabaret import flow
 
 from .team import TeamGroup
 from .epic import Epics
-from .sprint import SprintsGroup
-from .card import AllCardsGroup, CardsGroomingGroup, CreateCardAction
+from .sprint import SprintsGroup, ExportSprintsAction
+from .card import AllCardsGroup, CardsGroomingGroup, CreateCardAction, ExportCardsAction
 
+
+class ExportGroup(flow.Object):
+
+    ICON = ('icons.gui', 'share-symbol')
+
+    export_cards = flow.Child(ExportCardsAction)
+    export_spints = flow.Child(ExportSprintsAction)
 
 class Admin(flow.Object):
 
@@ -50,7 +55,7 @@ class Admin(flow.Object):
     sprints = flow.Child(SprintsGroup)
     epics = flow.Child(Epics)
     team = flow.Child(TeamGroup)
-
+    export = flow.Child(ExportGroup)
 
 class BrowseAllCardsAction(flow.Action):
 
