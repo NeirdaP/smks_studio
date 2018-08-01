@@ -655,7 +655,7 @@ class _Reversion_MIXIN(object):
     def compute_child_value(self, child_value):
         if child_value == self.is_reversioned:
             self._compute_is_reversioned()
-        
+
         elif child_value == self.locked_by:
             self._compute_locked_by()
 
@@ -683,6 +683,7 @@ class _Reversion_MIXIN(object):
         self.is_reversioned.touch()
         self.exists.touch()
         self.touch()
+        self._mng.parent.touch()
             
     def get_valid_filename(self):
         d, b = os.path.split(self.filename.get())
@@ -731,6 +732,7 @@ class _Reversion_MIXIN(object):
                 raise Exception(msg)
             self.history.touch()
             self.touch()
+            self._mng.parent.touch()
 
     def do_validate_version(self, version):
         rvs = self.get_client()
