@@ -7,6 +7,7 @@ import datetime, time
 
 from kabaret import flow
 
+from . import utils
 from .task import Tasks
 from . import activity
 
@@ -23,18 +24,6 @@ class CardTypeValue(flow.values.ChoiceValue):
     @classmethod
     def default(cls):
         return cls.CHOICES[-1]
-
-class CardStatusValue(flow.values.ChoiceValue):
-
-    CHOICES = [
-        'Editing', 'To Weight',
-        'Planned', 'In Progress', 'To Validate', 'Done',
-        'Duplicate', 'Cancelled'
-    ]
-
-    @classmethod
-    def default(cls):
-        return cls.CHOICES[0]
 
 class _RestrictedChoiceEditAction(flow.ChoiceValueSelectAction):
 
@@ -56,6 +45,27 @@ class _RestrictedChoiceEditAction(flow.ChoiceValueSelectAction):
             return self.get_result(close=False)
         else:
             return super(_RestrictedChoiceEditAction, self).run(button)
+
+class EditStatusAction(_RestrictedChoiceEditAction):
+
+    NOT_ALLOWED_MESSAGE = 'Sorry, you are not allowed to edit Cards Epic'
+
+    def allowed(self):
+        return self.root().project().admin.team.current_user_can_edit_status()
+
+class CardStatusValue(flow.values.ChoiceValue):
+
+    CHOICES = [
+        'Editing', 'To Weight',
+        'Planned', 'In Progress', 'To Validate', 'Done',
+        'Duplicate', 'Cancelled'
+    ]
+
+    edit = flow.Child(EditStatusAction)
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES[0]
 
 
 class EditWeightAction(_RestrictedChoiceEditAction):
@@ -93,6 +103,7 @@ class EditEpicAction(_RestrictedChoiceEditAction):
 
     def allowed(self):
         return self.root().project().admin.team.current_user_can_edit_epic()
+
 
 class CardEpicValue(flow.values.ChoiceValue):
 
@@ -238,6 +249,50 @@ class UnfollowCardAction(flow.Action):
     def run(self, button):
         self._card.current_user_unfollow()
 
+class TakeCardAction(flow.Action):
+
+    _card = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._card.current_user_take_card()
+
+class DeleteCardAction(flow.Action):
+
+    SHOW_IN_PARENT_INLINE = False
+    _card = flow.Parent()
+
+    confirm = flow.BoolParam().ui(true_text='I KNOW WHAT I\'M DOING !!!')
+
+    def _get_all_cards(self):
+        return self.root().project().all_cards.cards
+
+    def _get_goto(self):
+        return self.root().project().all_cards.oid()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.confirm.set(False)
+        self.message.set('<h1><font color=red>!!! WARNING !!!</font></h1><br> NO UNDO !<br>Please confirm !')
+        return ['Delete this Card for ever without Undo']
+
+    def run(self, button):
+        if not self.confirm.get():
+            m = self.message.get()
+            self.message.set(m+'<br>Please confirm !')
+            return self.get_result(close=False)
+
+
+        all_cards = self._get_all_cards()
+        goto = self._get_goto()     # !!! get it before the card is removed from its map or its root() is itself !
+        all_cards.remove(self._card.name())
+        all_cards.touch()
+        return self.get_result(goto=goto)
+
 
 class SetDuplicateConnectAction(flow.ConnectAction):
     '''
@@ -321,11 +376,12 @@ class Card(flow.Object):
 
     with flow.group('Infos'):
         card_type = flow.Param(CardTypeValue.default(), CardTypeValue)
-        status = flow.Param(CardStatusValue.default(), CardStatusValue).ui(editable=False).watched()
-        creator = flow.Param().ui(editable=False)
         score = flow.IntParam(0).ui(editable=False).watched()
         weight = flow.Param(CardWeightValue.default(), CardWeightValue).ui(editable=False).watched()
         epic = flow.Param(CardEpicValue.default(), CardEpicValue).ui(editable=False).watched()
+        status = flow.Param(CardStatusValue.default(), CardStatusValue).ui(editable=False).watched()
+        creator = flow.Param().ui(editable=False)
+        client = flow.Param().watched()
         followers = flow.OrderedStringSetParam().ui(editable=False).watched()
         sprints_info = flow.Param().ui(hidden=True).watched()
         sprints = flow.Computed()
@@ -339,6 +395,8 @@ class Card(flow.Object):
         vote_up = flow.Child(VoteUpCardAction)
         follow = flow.Child(FollowCardAction)
         unfollow = flow.Child(UnfollowCardAction)
+        take_card = flow.Child(TakeCardAction)
+        delete_card = flow.Child(DeleteCardAction)
 
     # with flow.group('Tasks'):
     #     add_task = flow.Child(CreateTaskAction)
@@ -357,6 +415,7 @@ class Card(flow.Object):
             card_type=self.card_type.get(),
             status=self.status.get(),
             creator=self.creator.get(),
+            client=self.client.get(),
             score=self.score.get(),
             weight=self.weight.get(),
             epic=self.epic.get(),
@@ -374,6 +433,19 @@ class Card(flow.Object):
 
     def as_text_ref(self, ref_tag):
         return '@Card:%s:%s'%(self.name(), ref_tag)
+
+    def get_activity_followers(self):
+        client = self.client.get()
+        if not client:
+            client = self.creator.get()
+        logins = [client]
+        logins.extend((self.followers.get() or []))
+
+        return [ l for l in logins if l ]
+
+    def log_activity(self, event_type, description):
+        users_to_mail = self.get_activity_followers()
+        self.activity.log_event(self, event_type, description, users_to_mail)
 
     def child_value_changed(self, child_value):
         # Auto Status To Weight <-> Planned
@@ -397,8 +469,19 @@ class Card(flow.Object):
         # so that maps showing me will update my row:
         if child_value in (
             self.followers, self.score, self.status,
-            self.weight, self.epic,
+            self.weight, self.epic, self.client,
         ):
+            # log activity
+            event_type = 'Edit'
+            current_login = self.root().project().admin.team.get_current_user_login()
+            description = 'The %s of the Card %r was changed to %r by %s' % (
+                child_value.name(),
+                self.oid() + ' (%s)' % self.title.get(),
+                child_value.get(),
+                current_login,
+            )
+            self.log_activity(event_type, description)
+            # touch myself for updates
             self.touch()
 
     def compute_child_value(self, child_value):
@@ -412,6 +495,10 @@ class Card(flow.Object):
     def current_user_unfollow(self):
         user = self.root().project().admin.team.get_current_user_login()
         self.followers.remove(user)
+
+    def current_user_take_card(self):
+        user = self.root().project().admin.team.get_current_user_login()
+        self.client.set(user)
 
     def get_follower_names(self):
         return self.followers.get()
@@ -515,44 +602,60 @@ class Card(flow.Object):
             comm += comm_ref
             other_card.comments.set(comm)
 
-class ExportCardsAction(flow.Action):
+class ExportCardsAction(utils.ExportAction):
 
-    filename = flow.Param().ui(editor='file_save')
-    overwrite = flow.BoolParam()
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.overwrite.set(False)
-        self.message.set('Enter the file to save.')
-        return ['Save JSON file']
+    def _get_export_type(self):
+        return 'Cards'
 
     def _get_all_cards(self):
         return self.root().project().all_cards.cards
 
-    def run(self, button):
+    def _get_data_to_save(self):
         all_cards = self._get_all_cards()
         card_dicts = []
         for card in all_cards.mapped_items():
             card_dicts.append(card.to_dict())
 
-        filename = self.filename.get()
-        if not filename.endswith('.json'):
-            filename += '.json'
+        return card_dicts
 
-        if not self.overwrite.get() and os.path.exists(filename):
-            self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
-            return self.get_result(close=False)
-        else:
-            dir = os.path.dirname(filename)
-            if not os.path.isdir(dir):
-                os.makedirs(dir)
-
-        with open(filename, 'w') as fh:
-            json.dump(card_dicts, fh)
-
-        print "Cards Export Done: ", filename
+# class ExportCardsAction(flow.Action):
+#
+#     filename = flow.Param().ui(editor='file_save')
+#     overwrite = flow.BoolParam()
+#
+#     def needs_dialog(self):
+#         return True
+#
+#     def get_buttons(self):
+#         self.overwrite.set(False)
+#         self.message.set('Enter the file to save.')
+#         return ['Save JSON file']
+#
+#     def _get_all_cards(self):
+#         return self.root().project().all_cards.cards
+#
+#     def run(self, button):
+#         all_cards = self._get_all_cards()
+#         card_dicts = []
+#         for card in all_cards.mapped_items():
+#             card_dicts.append(card.to_dict())
+#
+#         filename = self.filename.get()
+#         if not filename.endswith('.json'):
+#             filename += '.json'
+#
+#         if not self.overwrite.get() and os.path.exists(filename):
+#             self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
+#             return self.get_result(close=False)
+#         else:
+#             dir = os.path.dirname(filename)
+#             if not os.path.isdir(dir):
+#                 os.makedirs(dir)
+#
+#         with open(filename, 'w') as fh:
+#             json.dump(card_dicts, fh)
+#
+#         print "Cards Export Done: ", filename
 
 class AllCards(flow.Map):
 
@@ -563,7 +666,7 @@ class AllCards(flow.Map):
         return Card
 
     def columns(self):
-        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title', 'Sprints']
+        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'Client', 'With', '#Tasks', 'Title', 'Sprints']
 
     def _item_cmp(self, name_a, name_b):
         return cmp(int(name_a[1:]), int(name_b[1:]))
@@ -575,8 +678,8 @@ class AllCards(flow.Map):
             Epic=item.epic.get() or '',
             Type=item.card_type.get(),
             Status=item.status.get(),
-            Title=item.title.get(),
-            By=item.creator.get(),
+            Title=item.title.get() or '',
+            Client=(item.client.get() or '').strip(),
             With=', '.join(item.get_follower_names()),
             Sprints=', '.join(item.get_sprint_names()),
         ))
@@ -628,7 +731,7 @@ class MyCardsView(flow.DynamicMap):
         return []
 
     def columns(self):
-        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title']
+        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'Client', 'With', '#Tasks', 'Title']
 
 
 class CardsView(flow.DynamicMap):
@@ -660,21 +763,17 @@ class CardsView(flow.DynamicMap):
         return self._all_cards().get_mapped(name)
 
     def columns(self):
-        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'By', 'With', '#Tasks', 'Title']
+        return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'Client', 'With', '#Tasks', 'Title']
 
     def _fill_row_cells(self, row, item):
-        epic = item.epic.get()
-        if epic is None:
-            epic = '!!! ??? !!!'
-
         row.update(dict(
             Score=item.score.get(),
             Weight=item.weight.get(),
-            Epic=epic,
+            Epic=item.epic.get() or '',
             Type=item.card_type.get(),
             Status=item.status.get(),
             Title=item.title.get(),
-            By=item.creator.get(),
+            Client=(item.client.get() or '').strip(),
             With=', '.join(item.get_follower_names()),
         ))
         row['#Tasks'] = item.get_task_summary()
@@ -703,21 +802,28 @@ class RefreshViewCardsAction(flow.Action):
 
 class CardsGroomingGroup(flow.Object):
 
-    show_missing_epic = flow.Param(False).ui(editor='bool').watched()
-    show_missing_weight = flow.Param(False).ui(editor='bool').watched()
+    show_missing_epic = flow.BoolParam(False).watched()
+    show_missing_weight = flow.BoolParam(False).watched()
+    show_missing_client = flow.BoolParam(False).watched()
+
     refresh_list = flow.Child(RefreshViewCardsAction)
 
-    cards = flow.Child(CardsView)
+    cards = flow.Child(CardsView).ui(default_height=600, show_filter=True)
 
     def child_value_changed(self, child_value):
         self.cards.touch()
 
     def get_filter(self):
         lambdas = []
+
         if self.show_missing_epic.get():
             lambdas.append(lambda c: not c.epic.get())
+
         if self.show_missing_weight.get():
             lambdas.append(lambda c: c.weight.get() == 'Unknown')
+
+        if self.show_missing_client.get():
+            lambdas.append(lambda c: not (c.client.get() or '').strip())
 
         if not lambdas:
             return lambda c: False

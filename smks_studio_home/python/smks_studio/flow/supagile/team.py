@@ -5,6 +5,8 @@ import json
 
 from kabaret import flow
 
+from . import utils
+
 
 class UserCards(flow.Map):
 
@@ -107,7 +109,7 @@ class Team(flow.Map):
 
     def to_dict(self):
         users = {}
-        for user in self.users.mapped_items():
+        for user in self.mapped_items():
             users[user.name()] = user.to_dict()
         return users
 
@@ -205,40 +207,74 @@ class TeamGroup(flow.Object):
         user = self.get_current_user()
         return user.group.get() in ('Dev', 'Manager')
 
+    def current_user_can_edit_status(self):
+        user = self.get_current_user()
+        return user.group.get() in ('Dev', 'Manager')
 
-class ExportTeamAction(flow.Action):
+    def get_emails(self, logins, skip_unknown=False):
+        emails = []
+        for login in logins:
+            try:
+                user = self.users.get_mapped(login)
+            except:
+                if skip_unknown:
+                    continue
+                else:
+                    raise
+            emails.append(user.email.get())
 
-    filename = flow.Param().ui(editor='file_save')
-    overwrite = flow.BoolParam()
+        return sorted(set(emails))
 
-    def needs_dialog(self):
-        return True
 
-    def get_buttons(self):
-        self.overwrite.set(False)
-        self.message.set('Enter the file to save.')
-        return ['Save JSON file']
+class ExportTeamAction(utils.ExportAction):
+
+    def _get_export_type(self):
+        return 'Team'
 
     def _get_team(self):
         return self.root().project().admin.team
 
-    def run(self, button):
+    def _get_data_to_save(self):
         team = self._get_team()
         team_dict = team.to_dict()
+        return team_dict
 
-        filename = self.filename.get()
-        if not filename.endswith('.json'):
-            filename += '.json'
-
-        if not self.overwrite.get() and os.path.exists(filename):
-            self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
-            return self.get_result(close=False)
-        else:
-            dir = os.path.dirname(filename)
-            if not os.path.isdir(dir):
-                os.makedirs(dir)
-
-        with open(filename, 'w') as fh:
-            json.dump(team_dict, fh)
-
-        print "Team Export Done: ", filename
+# class ExportTeamAction(flow.Action):
+#
+#     filename = flow.Param().ui(editor='file_save')
+#     overwrite = flow.BoolParam()
+#
+#     def needs_dialog(self):
+#         return True
+#
+#     def get_buttons(self):
+#         self.overwrite.set(False)
+#         self.message.set('Enter the file to save.')
+#         return ['Save JSON file']
+#
+#     def _get_team(self):
+#         return self.root().project().admin.team
+#
+#     def run(self, button):
+#         team = self._get_team()
+#         team_dict = team.to_dict()
+#
+#         filename = self.filename.get()
+#         if not filename.endswith('.json'):
+#             filename += '.json'
+#
+#         today = datetime.date.today().strftime('%Y%m%d')
+#         filename = filename.replace('$today', today)
+#
+#         if not self.overwrite.get() and os.path.exists(filename):
+#             self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
+#             return self.get_result(close=False)
+#         else:
+#             dir = os.path.dirname(filename)
+#             if not os.path.isdir(dir):
+#                 os.makedirs(dir)
+#
+#         with open(filename, 'w') as fh:
+#             json.dump(team_dict, fh)
+#
+#         print "Team Export Done: ", filename
