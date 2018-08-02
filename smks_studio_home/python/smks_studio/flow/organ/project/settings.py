@@ -55,6 +55,11 @@ class MayaSettings(flow.Object):
         return os.path.join(self._settings.project.get_away_path(), 'Users', os.environ['USERNAME']).replace('\\', '/') # \->/ for python from mel from command line :/ 
 
 
+class HookSettings(flow.Object):
+
+    for_anim_script = flow.Param("")
+
+
 class AnimationQuotaValue(flow.values.Value):
     
     def summary(self):
@@ -73,3 +78,4 @@ class Settings(flow.Object):
     image = flow.Child(ImageSettings)
     maya = flow.Child(MayaSettings)
     hr = flow.Child(HRSettings).ui(label='H.R.')
+    hook = flow.Child(HookSettings)

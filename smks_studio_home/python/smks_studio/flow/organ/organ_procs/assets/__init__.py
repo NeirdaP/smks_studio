@@ -154,7 +154,7 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
     
 def update_for_anim(maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene,
-                    bksn_static_set_name, static_cache, static_cache_write_path, messager):
+                    bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script, messager):
     messager = messager or print_message
     
     from . import maya
@@ -166,13 +166,14 @@ def update_for_anim(maya_settings, setup_scene,
 
     maya.open_scene(setup_scene, maya_settings, messager)
     maya.reap_for_anim(bksn_set_name, messager)
+    if after_reap_script:
+        exec (after_reap_script, locals(), globals())
     maya.save_scene_as(for_anim_scene, messager)
+    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
+
     got_some_static_stuff = False
     if bksn_static_set_name is not None:
         got_some_static_stuff = maya.bake_static_cache(bksn_static_set_name, static_cache_write_path, messager)
-
-    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
-    if bksn_static_set_name is not None:
         utils.publish_file(static_cache, '(Re)Baked', True, messager)
 
     return got_some_static_stuff
