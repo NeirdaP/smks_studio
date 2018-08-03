@@ -116,6 +116,9 @@ class Event(flow.Object):
         else:
             self.status.set('Done')
 
+    def get_emails(self, logins):
+        return self.root().project().admin.team.get_emails(logins, skip_unknown=True)
+
     def mail_to_users(self, users_to_mail):
         self.mailed_to.set(users_to_mail)
 
@@ -133,8 +136,8 @@ Description:
 ''' % (source, self.event.get(), self.by.get(), self.description.get())
 
         thread = BGSendMail(
-            '[SupAgile] Activity on '+source,
-            ['dee@supamonks.com', 'quentin@supamonks.com'],
+            '[SMKS][SupAgile] Activity on '+source,
+            self.get_emails(users_to_mail),
             body=body
         )
         thread.start()

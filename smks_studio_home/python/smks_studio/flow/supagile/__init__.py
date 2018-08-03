@@ -30,12 +30,13 @@
 
         Add Export group in admin, + actions to export cvs and json.
 
+        Add filter on Grooming page
 '''
 
 
 from kabaret import flow
 
-from .team import TeamGroup
+from .team import TeamGroup, ExportTeamAction
 from .epic import Epics
 from .sprint import SprintsGroup, ExportSprintsAction
 from .card import AllCardsGroup, CardsGroomingGroup, CreateCardAction, ExportCardsAction
@@ -47,6 +48,7 @@ class ExportGroup(flow.Object):
 
     export_cards = flow.Child(ExportCardsAction)
     export_spints = flow.Child(ExportSprintsAction)
+    export_team = flow.Child(ExportTeamAction)
 
 class Admin(flow.Object):
 

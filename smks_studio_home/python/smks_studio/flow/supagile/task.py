@@ -153,18 +153,24 @@ class Task(flow.Object):
             activity=self.activity.to_list(),
         )
 
+    def get_activity_followers(self):
+        logins = [self.dev.get()]+self.card.get_activity_followers()
+        return [ l for l in logins if l ]
+
+    def log_activity(self, event_type, description):
+        users_to_mail = self.get_activity_followers()
+        self.activity.log_event(self, event_type, description, users_to_mail)
+
     def child_value_changed(self, child_value):
-        source = self
         event_type = 'Edit'
         current_login = self.root().project().admin.team.get_current_user_login()
         description = 'The %s of the task %r was changed to %r by %s'%(
             child_value.name(),
-            source.oid()+' (%s)'%self.title.get(),
+            self.oid()+' (%s)'%self.title.get(),
             child_value.get(),
             current_login,
         )
-        users_to_mail = []
-        self.activity.log_event(source, event_type, description, users_to_mail)
+        self.log_activity(event_type, description)
 
     def is_done(self):
         return self.status.get() in ('Done', 'Cancelled')

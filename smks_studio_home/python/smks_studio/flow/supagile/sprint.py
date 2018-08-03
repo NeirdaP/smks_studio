@@ -6,6 +6,7 @@ import time
 
 from kabaret import flow
 
+from . import utils
 from .card import Card
 
 
@@ -330,18 +331,10 @@ class CreateSprintAction(flow.Action):
         end = self.end_date.get()
         self._sprints.do_create_sprint(start, end)
 
-class ExportSprintsAction(flow.Action):
+class ExportSprintsAction(utils.ExportAction):
 
-    filename = flow.Param().ui(editor='file_save')
-    overwrite = flow.BoolParam()
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.overwrite.set(False)
-        self.message.set('Enter the file to save.')
-        return ['Save JSON file']
+    def _get_export_type(self):
+        return 'Sprints'
 
     def _get_all_sprints(self):
         return self.root().project().admin.sprints.sprints
@@ -349,7 +342,7 @@ class ExportSprintsAction(flow.Action):
     def _get_current_sprint(self):
         return self.root().project().admin.sprints.current.get()
 
-    def run(self, button):
+    def _get_data_to_save(self):
         all_sprints = self._get_all_sprints()
         current_sprint = self._get_current_sprint()
         sprints_dicts = []
@@ -357,22 +350,51 @@ class ExportSprintsAction(flow.Action):
             is_current = sprint == current_sprint
             sprints_dicts.append(sprint.to_dict(is_current))
 
-        filename = self.filename.get()
-        if not filename.endswith('.json'):
-            filename += '.json'
+        return sprints_dicts
 
-        if not self.overwrite.get() and os.path.exists(filename):
-            self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
-            return self.get_result(close=False)
-        else:
-            dir = os.path.dirname(filename)
-            if not os.path.isdir(dir):
-                os.makedirs(dir)
-
-        with open(filename, 'w') as fh:
-            json.dump(sprints_dicts, fh)
-
-        print "Sprints Export Done: ", filename
+# class ExportSprintsAction(flow.Action):
+#
+#     filename = flow.Param().ui(editor='file_save')
+#     overwrite = flow.BoolParam()
+#
+#     def needs_dialog(self):
+#         return True
+#
+#     def get_buttons(self):
+#         self.overwrite.set(False)
+#         self.message.set('Enter the file to save.')
+#         return ['Save JSON file']
+#
+#     def _get_all_sprints(self):
+#         return self.root().project().admin.sprints.sprints
+#
+#     def _get_current_sprint(self):
+#         return self.root().project().admin.sprints.current.get()
+#
+#     def run(self, button):
+#         all_sprints = self._get_all_sprints()
+#         current_sprint = self._get_current_sprint()
+#         sprints_dicts = []
+#         for sprint in all_sprints.mapped_items():
+#             is_current = sprint == current_sprint
+#             sprints_dicts.append(sprint.to_dict(is_current))
+#
+#         filename = self.filename.get()
+#         if not filename.endswith('.json'):
+#             filename += '.json'
+#
+#         if not self.overwrite.get() and os.path.exists(filename):
+#             self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
+#             return self.get_result(close=False)
+#         else:
+#             dir = os.path.dirname(filename)
+#             if not os.path.isdir(dir):
+#                 os.makedirs(dir)
+#
+#         with open(filename, 'w') as fh:
+#             json.dump(sprints_dicts, fh)
+#
+#         print "Sprints Export Done: ", filename
 
 class Sprints(flow.Map):
 

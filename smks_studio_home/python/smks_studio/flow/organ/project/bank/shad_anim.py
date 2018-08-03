@@ -126,7 +126,8 @@ class InitializeGroup(flow.Object):
  
 def update_for_anim(worker, log_filename, maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene,
-                    bksn_static_set_name,  static_cache, static_cache_write_path):
+                    bksn_static_set_name,  static_cache, static_cache_write_path,
+                    after_reap_script):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
     NB_STEPS = 3
@@ -135,7 +136,8 @@ def update_for_anim(worker, log_filename, maya_settings, setup_scene,
     worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
     got_some_static_stuff = assets_module.update_for_anim(
         maya_settings, setup_scene, bksn_set_name, for_anim_scene,
-        bksn_static_set_name, static_cache, static_cache_write_path, worker.message
+        bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
+        worker.message
     )
     
     # This must be called to trigger next jobs in the pipeline:
@@ -159,6 +161,7 @@ class UpdateForAnimJob(MayaLocalJob):
         bksn_set_name = self.get_bksn_set_name()
         static_cache, static_cache_write_path = self.get_static_cache_paths()
         bksn_static_set_name = self.get_bksn_static_set_name()
+        after_reap_script = self.get_after_reap_script()
 
         project = self.root().project()
         maya_settings = project.settings.maya.get_maya_settings()
@@ -175,6 +178,7 @@ class UpdateForAnimJob(MayaLocalJob):
             bksn_static_set_name=bksn_static_set_name,
             static_cache = static_cache,
             static_cache_write_path = static_cache_write_path,
+            after_reap_script = after_reap_script
         )
         return def_script+'\n'+call_script
     
@@ -205,6 +209,17 @@ class UpdateForAnimJob(MayaLocalJob):
         except RuntimeError:
             logging.getLogger('kabaret.smks_studio.organ').info('No BKSN Static set in %r' % self.oid())
             return None
+
+    def get_after_reap_script(self):
+        project = self.root().project()
+        script = project.settings.hook.for_anim_script.get()
+        if script:
+            try:
+                with open(script):
+                    return script
+            except RuntimeError as e:
+                logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (e.message, script))
+        return None
     
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not

@@ -74,7 +74,7 @@ class WorkerSession(KabaretSession):
             traceback.print_exc()
             print('-------------------------------------------------')
             print('logging error in client action:', str(err))
-            self.job.on_error(str(err))
+            self.job.on_error(str(err) + '\n' + traceback.format_exc())
         else:
             self.job.finish()
 
