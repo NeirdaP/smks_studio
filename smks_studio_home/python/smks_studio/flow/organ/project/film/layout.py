@@ -73,13 +73,21 @@ class MayaContextTools(BaseMayaContextTools):
     edit_shots = flow.Child(EditShotsMayaClientAction)
     #check_scene = flow.Child(CheckSceneClientAction)
 
+
+class LayoutPlayBlastGroup(PlayBlastGroup):
+
+    _layout = flow.Parent()
+
+    def get_shot(self):
+        return self._layout
+
         
 class Layout(Task):
     
     sequence = flow.Parent()
     
     scene = flow.Child(LayoutScene)
-    blast = flow.Child(PlayBlastGroup)
+    blast = flow.Child(LayoutPlayBlastGroup)
     
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     edit_shots = flow.Child(EditShotsStandaloneAction)
