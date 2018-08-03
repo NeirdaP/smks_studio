@@ -215,11 +215,11 @@ class UpdateForAnimJob(MayaLocalJob):
         script = project.settings.hook.for_anim_script.get()
         if script:
             try:
-                with open(script) as script_content:
-                    return script_content.read()
+                with open(script):
+                    return script
             except RuntimeError as e:
                 logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (e.message, script))
-        return ""
+        return None
     
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
