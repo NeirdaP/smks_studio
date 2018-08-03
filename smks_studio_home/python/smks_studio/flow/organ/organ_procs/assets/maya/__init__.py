@@ -111,6 +111,13 @@ def open_scene(scene_path, maya_settings, messager):
 
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
+
+def rename_current_scene(scene_path, messager):
+    messager('Rename scene into %r' % (scene_path,))
+
+    import maya.cmds  # @UnresolvedImport
+
+    maya.cmds.file(rename=scene_path)
         
 def save_scene_as(scene_path, messager):
     messager('Saving scene as %r' % (scene_path,))

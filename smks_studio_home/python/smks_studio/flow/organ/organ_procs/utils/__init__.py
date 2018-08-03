@@ -291,4 +291,10 @@ def set_version_on_version(path, to_set, on_version, messager):
     if not ok:
         raise Exception(err_msg)
     return rvs.get_version_revision_path(to_set)
-    
+
+def exec_hook(script_path):
+    _globals = globals().copy()
+    _globals.update({"__file__": script_path})
+    _globals.update({"__path__": dir(script_path)})
+
+    execfile(script_path, locals(), _globals)
