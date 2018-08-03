@@ -54,31 +54,31 @@ def add_expose_file_menu_item(node):
 
 def do_expose_file(node):
     import maya.cmds #@UnresolvedImport
-    from qtpy import QtGui, QtCore
+    from qtpy import QtWidgets, QtCore
 
     # compute default expo_name
     connected_to = [ np for np in (maya.cmds.listConnections('%s.outColor'%node, plugs=True) or []) if not 'swatch' in np.lower() ]
     first_plug = connected_to[0].split('.', 1)[-1]
     expo_name = (first_plug.rsplit('.', 1)[-1])+'_file'
     
-    dialog = QtGui.QDialog(None)
-    dialog.setLayout(QtGui.QVBoxLayout())
+    dialog = QtWidgets.QDialog(None)
+    dialog.setLayout(QtWidgets.QVBoxLayout())
     
-    label = QtGui.QLabel('Expo Name', dialog)
-    input = QtGui.QLineEdit(dialog)
+    label = QtWidgets.QLabel('Expo Name', dialog)
+    input = QtWidgets.QLineEdit(dialog)
     input.setText(expo_name)
     
     dialog.layout().addWidget(label)
     dialog.layout().addWidget(input)
 
-    hlo = QtGui.QHBoxLayout()
+    hlo = QtWidgets.QHBoxLayout()
     dialog.layout().addLayout(hlo)
     
-    b = QtGui.QPushButton('Expose this file', dialog)
+    b = QtWidgets.QPushButton('Expose this file', dialog)
     b.clicked.connect(dialog.accept)
     hlo.addWidget(b)
     
-    b = QtGui.QPushButton('Cancel', dialog)
+    b = QtWidgets.QPushButton('Cancel', dialog)
     b.clicked.connect(dialog.reject)
     hlo.addWidget(b)
     
@@ -175,15 +175,15 @@ def do_expose_dialog(node):
     #attrs = maya.cmds.listAttr(node, write=True, visible=True, connectable=True, scalarAndArray=True)
     attrs = _get_node_attr_hierarchy(node)
     
-    from qtpy import QtGui, QtCore
+    from qtpy import QtWidgets, QtCore
     
-    dialog = QtGui.QDialog(None)
-    dialog.setLayout(QtGui.QVBoxLayout())
+    dialog = QtWidgets.QDialog(None)
+    dialog.setLayout(QtWidgets.QVBoxLayout())
     
-    le = QtGui.QLineEdit(dialog)
+    le = QtWidgets.QLineEdit(dialog)
     dialog.layout().addWidget(le)
     
-    tree = QtGui.QTreeWidget(dialog)
+    tree = QtWidgets.QTreeWidget(dialog)
     tree.setHeaderLabels(['Attribute', 'Expo Name'])
     tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
     def expose_default(item):
@@ -192,12 +192,12 @@ def do_expose_dialog(node):
         item = tree.itemAt(pos)
         if item is None:
             return
-        m = QtGui.QMenu(tree)
+        m = QtWidgets.QMenu(tree)
         m.addAction('Expose default', lambda item=item: expose_default(item))
         m.popup(tree.viewport().mapToGlobal(pos))
         
     tree.customContextMenuRequested.connect(item_menu)
-    class NoEditDelegate(QtGui.QStyledItemDelegate):
+    class NoEditDelegate(QtWidgets.QStyledItemDelegate):
         def createEditor(self, parent, option, index):
             return 0
     tree.setItemDelegateForColumn(0, NoEditDelegate(tree))
@@ -205,10 +205,10 @@ def do_expose_dialog(node):
     dialog.layout().addWidget(tree)
     for grp, subs in attrs:
         #print grp, subs
-        item = QtGui.QTreeWidgetItem(tree, [grp])
+        item = QtWidgets.QTreeWidgetItem(tree, [grp])
         item.setFlags(item.flags()|QtCore.Qt.ItemIsEditable)
         for sub in subs:
-            subitem = QtGui.QTreeWidgetItem(item, [sub])
+            subitem = QtWidgets.QTreeWidgetItem(item, [sub])
             subitem.setFlags(item.flags()|QtCore.Qt.ItemIsEditable)
     tree.resizeColumnToContents(0) 
 
@@ -226,14 +226,14 @@ def do_expose_dialog(node):
                 item.setHidden(False)
     le.textChanged.connect(update_tree_content)
 
-    hlo = QtGui.QHBoxLayout()
+    hlo = QtWidgets.QHBoxLayout()
     dialog.layout().addLayout(hlo)
     
-    b = QtGui.QPushButton('Go!', dialog)
+    b = QtWidgets.QPushButton('Go!', dialog)
     b.clicked.connect(dialog.accept)
     hlo.addWidget(b)
     
-    b = QtGui.QPushButton('Cancel', dialog)
+    b = QtWidgets.QPushButton('Cancel', dialog)
     b.clicked.connect(dialog.reject)
     hlo.addWidget(b)
     
@@ -244,7 +244,7 @@ def do_expose_dialog(node):
     
     # collect to expose
     to_expose = []
-    for it in QtGui.QTreeWidgetItemIterator(tree):
+    for it in QtWidgets.QTreeWidgetItemIterator(tree):
         item = it.value()
         if item.text(1).strip():
             to_expose.append((item.text(0), item.text(1).strip()))
