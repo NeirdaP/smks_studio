@@ -243,7 +243,10 @@ class PDPlayerVersions(PDPlayer):
     EDITOR_NAME = 'PDPlayer Versions'
     
     occ_multiply = flow.Param(False).ui(editor='bool')
-    
+
+    def needs_dialog(self):
+        return True
+
     def _get_versioned_folder(self):
         raise NotImplementedError()
     
