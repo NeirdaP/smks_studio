@@ -6,24 +6,15 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ...action.maya_client_actions import (
+    SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction
+)
 from ...objectslib import cases
 
 # smks_studio.organ imports
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
-
-
-def _do_add_selection_to_set(name):
-    import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-    maya_assets_module.add_selection_to_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
-
-
-def _do_remove_selection_from_set(name):
-    import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-    maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
 class GotoUseCaseAction(cases.GotoUseCaseAction):
@@ -109,78 +100,6 @@ class InitializeSetupAction(flow.Action):
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._setup.scene.trigger_on_validate()
         
-
-class AddToBKSNAction(MayaToolActionScript):
-    
-    _setup = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-    
-    def run(self, button):
-        if self.get_bksn_set_name():
-            _do_add_selection_to_set(self.get_bksn_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-    
-    def get_bksn_set_name(self):
-        return self._setup.asset.asset_config.get_bksn_set_name()
-
-
-class RemoveFromBKSNAction(MayaToolActionScript):
-    _setup = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_bksn_set_name():
-            _do_remove_selection_from_set(self.get_bksn_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
-    def get_bksn_set_name(self):
-        return self._setup.asset.asset_config.get_bksn_set_name()
-
-class AddToStaticBKSNAction(MayaToolActionScript):
-    _setup = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_static_bksn_set_name():
-            _do_add_selection_to_set(self.get_static_bksn_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
-    def get_static_bksn_set_name(self):
-        return self._setup.asset.asset_config.get_static_bksn_set_name()
-
-
-class RemoveFromStaticBKSNAction(MayaToolActionScript):
-    _setup = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_static_bksn_set_name():
-            _do_remove_selection_from_set(self.get_static_bksn_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
-    def get_static_bksn_set_name(self):
-        return self._setup.asset.asset_config.get_static_bksn_set_name()
-
 
 class MayaContextTools(flow.Object):
 
