@@ -4,7 +4,10 @@ import kabaret.flow as flow
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 # smks_studio.flow.organ imports
 from .asset_task import AssetTask, MayaTaskScene
-from ...action.maya_client_actions import SupaSaveClientAction
+from ...action.maya_client_actions import (
+    SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction
+)
 from ...event_log import EventLog
 
 
@@ -64,6 +67,11 @@ class MayaContextTools(flow.Object):
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
+    add_to_BKSN = flow.Child(AddToBKSNAction)
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
+    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
+
 
 class OnValidateParams(flow.Object):
 
