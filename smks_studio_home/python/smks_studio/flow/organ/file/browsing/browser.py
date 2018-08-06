@@ -133,7 +133,7 @@ class Browser(flow.DynamicMap):
         else:
             super(Browser, self).compute_child_value(child_value)
 
-    def mapped_names(self, page_num=0, page_size=None):
+    def refresh_cache(self):
         self.clear()
         path = self.path.get()
         entry = Entry.from_path(path, path, '')
@@ -144,6 +144,16 @@ class Browser(flow.DynamicMap):
             attr_name = 'C%04i' % (i,)
             self._entry_cache[attr_name] = e
 
+    def ensure_cache_is_updated(self):
+        if self._entry_cache is None:
+            self.refresh_cache()
+
+    def has_mapped_name(self, name):
+        self.ensure_cache_is_updated()
+        return name in self._entry_cache.keys()
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self.refresh_cache()
         return sorted(self._entry_cache.keys())
 
     def _configure_child(self, child):
