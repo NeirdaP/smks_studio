@@ -921,7 +921,18 @@ class LayoutPanel(QtWidgets.QWidget):
 
 def create_panel(layout):
     import utils
-    mw = utils.get_main_window("Panel creation aborted.")
+
+    try:
+        mw = utils.get_main_window("Maya Panel creation aborted.")
+    except Exception:
+        tll = QtWidgets.QApplication.instance().topLevelWidgets()
+        mwl = [tl for tl in tll if tl.__class__.__name__ == 'QMainWindow']
+        if not mwl:
+            # try standalone main window
+            mwl = [tl for tl in tll if isinstance(tl, QtWidgets.QMainWindow)]
+            if not mwl:
+                raise Exception('Could not find the Main Window. PlayBlast Panel creation aborted.')
+        mw = mwl[0]
     return LayoutPanel(mw, layout)
 
 
