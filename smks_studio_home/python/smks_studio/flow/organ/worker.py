@@ -1,3 +1,4 @@
+from __future__ import print_function
 
 #NB: this must be done before anything else:
 try:
@@ -56,17 +57,16 @@ class WorkerSession(KabaretSession):
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
 
-        script = self.job.get_script()
-        print('++++++++ SCRIPT:')
-        print(script)
-        print('++++++++++++++++')
-
-        self.job.start()
-
-        namespace = dict(worker=self)
-
         # execute the script
         try:
+            script = self.job.get_script()
+            print('++++++++ SCRIPT:')
+            print(script)
+            print('++++++++++++++++')
+
+            self.job.start()
+
+            namespace = dict(worker=self)
             exec(script, namespace, namespace)
         except Exception as err:
             import traceback
@@ -74,7 +74,8 @@ class WorkerSession(KabaretSession):
             traceback.print_exc()
             print('-------------------------------------------------')
             print('logging error in client action:', str(err))
-            self.job.on_error(str(err) + '\n' + traceback.format_exc())
+            self.job.on_error(str(err) + '\n' + '*'*10 + '\n\nInternal:\n' + traceback.format_exc())
+            input("Press Enter to continue...")
         else:
             self.job.finish()
 
