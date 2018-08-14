@@ -61,6 +61,50 @@ class CreateLightsetAction(_CreateAssetAction):
 class CreateCamAction(_CreateAssetAction):
     
     ASSET_TYPE = Cam
+
+
+class AssetTypeChoice(flow.values.ChoiceValue):
+
+    CHOICES = {
+        CreateCharAction.ASSET_TYPE.__name__: CreateCharAction.ASSET_TYPE,
+        CreatePropAction.ASSET_TYPE.__name__: CreatePropAction.ASSET_TYPE,
+        CreateSetAction.ASSET_TYPE.__name__: CreateSetAction.ASSET_TYPE,
+        CreateLightsetAction.ASSET_TYPE.__name__: CreateLightsetAction.ASSET_TYPE,
+        CreateCamAction.ASSET_TYPE.__name__: CreateCamAction.ASSET_TYPE,
+    }
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_asset_type(self):
+        return self.CHOICES[self.get()]
+
+class CreateMultiAction(_CreateAssetAction):
+
+    type = flow.Param(AssetTypeChoice.CHOICES.keys()[0], AssetTypeChoice)
+
+    def get_buttons(self):
+        self.message.set("Enter assets names separated by space")
+        return ['Cancel', 'Create']
+
+    def run(self, button):
+        if button == 'Create':
+            for name in self.asset_name.get().split(' '):
+                asset_name = str(name.strip())  # be sure to avoid unicodes!!
+                if not asset_name:
+                    continue
+
+                asset_names = self._assets.mapped_names()
+                if asset_name in asset_names:
+                    self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
+                    continue
+
+                self._assets.add(asset_name, self.ASSET_TYPE)
+                self._assets.touch()
+
+                self.message.set('Asset %r Created.' % (asset_name,))
+                self.asset_name.set('')
+        return self.get_result()
     
             
 class Assets(flow.Map, FolderMixin):
@@ -72,6 +116,7 @@ class Assets(flow.Map, FolderMixin):
     create_set = flow.Child(CreateSetAction)
     create_lightset = flow.Child(CreateLightsetAction)
     create_cam = flow.Child(CreateCamAction)
+    create_multi = flow.Child(CreateMultiAction)
         
     @classmethod
     def mapped_type(cls):
