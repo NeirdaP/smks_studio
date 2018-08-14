@@ -136,7 +136,9 @@ class ValidateAction(flow.Action):
             raise # <- I lost so many time because that was missing :/ Please don't silent exceptions!!!! :'/
         else:
             self.message.set('Revision Validated.')
-        
+            self._file.touch()  # update parent summary
+
+
 class AddVersionAction(flow.Action):
 
     ICON = 'add'
