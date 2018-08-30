@@ -161,7 +161,7 @@ class VrakSunLight(Light):
     def Apply_Gizmo(self, exec_context):
         self._gizmo.apply_from_maya(exec_context)
 
-    def pre_cook(self, cook_context):
+    def apply_gizmo_before_render(self, cook_context):
         self._gizmo.pre_cook(cook_context)
         
     def cook(self, cook_context):

@@ -46,7 +46,7 @@ class Render(_Render):
         etypes = (Settings, Gizmo, Geom, Light, Shader, Util)
         
         entities = scene.get_typed_entities(self.entities)
-        
+
         with cook_context.log_section('[Render %r: Pre-Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Pre-Cook %s', etype.__name__):
@@ -55,7 +55,7 @@ class Render(_Render):
                         entity = entities[etype][eid]
                         with cook_context.log_section('Pre-Cook %r', eid):
                             entity.pre_cook(cook_context)
-             
+
         with cook_context.log_section('[Render %r: Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Cook %s', etype.__name__):
@@ -64,7 +64,7 @@ class Render(_Render):
                         entity = entities[etype][eid]
                         with cook_context.log_section('Cook %r', eid):
                             entity.cook(cook_context)
-             
+
         with cook_context.log_section('[Render %r: Post-Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Post-Cook %s', etype.__name__):
