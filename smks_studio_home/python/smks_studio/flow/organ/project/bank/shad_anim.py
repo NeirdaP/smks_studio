@@ -424,4 +424,4 @@ class ShadAnim(AssetTask):
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
     def summary(self):
-        return self.scene.summary()
+        return self.for_anim_scene.summary()
