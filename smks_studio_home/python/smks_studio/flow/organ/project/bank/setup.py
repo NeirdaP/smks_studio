@@ -74,7 +74,8 @@ class InitializeSetupAction(flow.Action):
         self._setup.log.add_entry('Initialize', 'Init with empty scene.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
-        self._setup.scene.trigger_on_validate()
+        # Prevent pipeline process because the scene is empty
+        # self._facial.scene.trigger_on_validate()
         
     def do_init_from_mod(self, force=False):
         if not force:
