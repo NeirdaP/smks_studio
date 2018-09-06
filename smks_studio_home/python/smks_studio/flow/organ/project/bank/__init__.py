@@ -79,6 +79,7 @@ class AssetTypeChoice(flow.values.ChoiceValue):
     def get_asset_type(self):
         return self.CHOICES[self.get()]
 
+
 class CreateMultiAction(_CreateAssetAction):
 
     type = flow.Param(AssetTypeChoice.CHOICES.keys()[0], AssetTypeChoice)
@@ -99,7 +100,7 @@ class CreateMultiAction(_CreateAssetAction):
                     self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
                     continue
 
-                self._assets.add(asset_name, self.ASSET_TYPE)
+                self._assets.add(asset_name, self.type.get_asset_type())
                 self._assets.touch()
 
                 self.message.set('Asset %r Created.' % (asset_name,))
