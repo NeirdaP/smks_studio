@@ -164,6 +164,10 @@ class Geom(VRAKEntity):
 class Light(VRAKEntity):
 
     def apply_gizmo_before_render(self, cook_context):
+        try:
+            self._gizmo.pre_cook(cook_context)
+        except AttributeError:
+            pass
         raise NotImplementedError
 
 @etype
@@ -263,34 +267,14 @@ class Render(Executable):
             #print '----MEL EVAL:', cmd
             maya.mel.eval(cmd)
 
-    def check_modifications_before_render(self, exec_context):
-        exec_context.log('Installing VRAK Render for entity %r.', self.eid)
-
-        scene = exec_context.scene
-        if scene is None:
-            raise Exception('Render Entity without scene!?!')
-
-        entities = scene.get_typed_entities([], Light.__name__)
-        with exec_context.log_section('Applying Gizmos'):
-            eids = entities.get(Light, {}).keys()
-            for eid in eids:
-                entity = entities[Light][eid]
-                with exec_context.log_section('Applying Gizmo of %r', eid):
-                    try:
-                        entity.apply_gizmo_before_render(exec_context)
-                    except NotImplementedError:
-                        pass
-
     @Executable.exec_name
     def install(self, exec_context):
-        self.check_modifications_before_render(exec_context)
         exec_context.log('Installing VRAK Render for entity %r.', self.eid)
         exec_context.build_all_entities()
         self._configure_and_launch_maya_render(exec_context, run_render=False)
         
     @Executable.exec_name
     def render(self, exec_context):
-        self.check_modifications_before_render(exec_context)
         exec_context.log('Initializing Execution for entity %r.', self.eid)
         exec_context.build_all_entities()
         self._configure_and_launch_maya_render(exec_context)

@@ -497,7 +497,7 @@ class MayaProjectionTex(_VrayPluginWrapper): pass
 class TexRaySwitch(_VrayPluginWrapper): pass
 class TexChecker(_VrayPluginWrapper): pass
 class TexSurfaceLuminance(_VrayPluginWrapper): pass
-
+class TexRock(_VrayPluginWrapper): pass
 
 def _create_plugin_class(plugin_class_name):
     code = 'class %s(_VrayPluginWrapper): pass' % (plugin_class_name,)
