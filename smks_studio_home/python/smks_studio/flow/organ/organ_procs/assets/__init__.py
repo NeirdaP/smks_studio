@@ -178,10 +178,10 @@ def update_for_anim(maya_settings, setup_scene,
     ensure_file_exists(for_anim_scene, default_maya_content(for_anim_scene), messager)
 
     maya.open_scene(setup_scene, maya_settings, messager)
-    maya.reap_for_anim(bksn_set_name, messager)
     maya.rename_current_scene(for_anim_scene, messager)
     if after_reap_script:
         utils.exec_hook (after_reap_script)
+    maya.reap_for_anim(bksn_set_name, messager)
     maya.save_scene_as(for_anim_scene, messager)
     utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
 
