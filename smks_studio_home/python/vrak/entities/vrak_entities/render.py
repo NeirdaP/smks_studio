@@ -26,6 +26,24 @@ class Render(_Render):
     def _get_camera(self):
         return self.camera or '' # Empty string will use the default camera (which does not always work...)
 
+    def check_modifications_before_render(self, exec_context):
+        exec_context.log('Installing VRAK Render for entity %r.', self.eid)
+
+        scene = exec_context.scene
+        if scene is None:
+            raise Exception('Render Entity without scene!?!')
+
+        entities = scene.get_typed_entities([], Light.__name__)
+        with exec_context.log_section('Applying Gizmos'):
+            eids = entities.get(Light, {}).keys()
+            for eid in eids:
+                entity = entities[Light][eid]
+                with exec_context.log_section('Applying Gizmo of %r', eid):
+                    try:
+                        entity.apply_gizmo_before_render(exec_context)
+                    except NotImplementedError:
+                        pass
+
     def cook(self, cook_context):
         cook_context.set_verbose(self.verbose and True or False)
 
@@ -42,9 +60,10 @@ class Render(_Render):
         scene = cook_context.scene
         if scene is None:
             raise Exception('Render Entity without scene!?!')
-                
+
+        self.check_modifications_before_render(cook_context)
+
         etypes = (Settings, Gizmo, Geom, Light, Shader, Util)
-        
         entities = scene.get_typed_entities(self.entities)
 
         with cook_context.log_section('[Render %r: Pre-Cook]', self.eid):
