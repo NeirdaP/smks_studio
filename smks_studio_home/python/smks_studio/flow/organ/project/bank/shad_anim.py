@@ -192,7 +192,7 @@ class UpdateForAnimJob(MayaLocalJob):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
 
     def get_setup_scene(self):
-        return self._task_group.shad_anim.asset.setup.scene.filename.get()
+        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename().replace('\\', '/')
 
     def get_static_cache_paths(self):
         return (
