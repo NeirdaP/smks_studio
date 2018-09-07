@@ -581,6 +581,7 @@ class StealWorkAction(flow.Action):
             self.message.set('The file is now yours!')
         
         self._file.history.touch()
+        self._file.touch()
 
 
 class TrashWorkAction(flow.Action):
