@@ -78,7 +78,7 @@ class EditWeightAction(_RestrictedChoiceEditAction):
 
 class CardWeightValue(flow.values.ChoiceValue):
 
-    CHOICES = ['Unknown', 'Light', 'Classic', 'Heavy', 'Whale', 'MotherShip']
+    CHOICES = ['Unknown', 'Light', 'Classic', 'Heavy', 'Whale', 'MotherShip', 'Gigantic (15)', 'WTF (20)']
     EFFORTS = {
         'Unknown': 0,
         'Light': .2,
@@ -86,6 +86,8 @@ class CardWeightValue(flow.values.ChoiceValue):
         'Heavy': 2,
         'Whale': 5,
         'MotherShip': 10,
+        'Gigantic (15)': 15,
+        'WTF (20)': 20
     }
 
     edit = flow.Child(EditWeightAction)
