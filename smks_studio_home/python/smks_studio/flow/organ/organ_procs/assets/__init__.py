@@ -21,6 +21,8 @@ def ensure_file_exists(filename, default_file_content=None, messager=None):
 
 
 def init_file(filename, publish_message, file_content=None, messager=None):
+    messager = messager or print_message
+
     ensure_file_exists(filename,  file_content, messager)
     utils.publish_file(filename, publish_message, True, messager)
 
