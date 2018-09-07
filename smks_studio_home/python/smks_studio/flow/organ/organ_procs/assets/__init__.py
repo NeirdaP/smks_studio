@@ -29,13 +29,11 @@ def init_file(filename, publish_message, file_content=None, messager=None):
 
 def default_maya_content(scene_filename):
     file_content = \
-    '''
-//Maya ASCII 2015 scene
+    '''//Maya ASCII 2015 scene
 //Name: %s
 //Last modified: %s
 //Codeset: 1252
-requires maya "2015";
-    ''' % (
+requires maya "2015";''' % (
         scene_filename,
         datetime.datetime.now().isoformat().replace('T', ' ')
     )
