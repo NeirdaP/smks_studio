@@ -16,9 +16,11 @@ def install():
 
 def SmksCreateNode(node_class, knobs="", inpanel=True):
     import nuke
+    import smks_nodes
+
     node = nuke._ORIGINAL_CREATE_NODES(node_class, knobs, inpanel)
     if node_class == "Write":
-        configure_write_node(node)
+        smks_nodes.configure_write_node(node)
     return node
 
 
