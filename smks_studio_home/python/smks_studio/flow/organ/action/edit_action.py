@@ -30,6 +30,8 @@ class EditAction(flow.Action):
         '''
         filename = self._get_edited_path(button)
         executable = self._get_executable(button)
+#        if len(filename) > 256 and not filename.startswith('\\\\?\\'):
+#            filename = '\\\\?\\' + filename
         return [executable, filename]
 
     def _get_child_env(self, button):
@@ -70,6 +72,7 @@ class EditAction(flow.Action):
         env = self._get_child_env(button)
 
         logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
+            '',
             '-------------------',
             str(command_args),
             '-------------------'

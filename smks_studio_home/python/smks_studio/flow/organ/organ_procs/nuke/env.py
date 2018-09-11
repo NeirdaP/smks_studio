@@ -15,7 +15,7 @@ class NukeEnv(object):
         logging.getLogger('kabaret.smks_studio.nuke').debug('Looking for Nuke Installation.')
         install_path = None
         for path in cls._INSTALL_PATHS:
-            logging.getLogger('kabaret.smks_studio.nuke').debug('   ', path)
+            logging.getLogger('kabaret.smks_studio.nuke').debug('   ' + path)
             if os.path.isdir(path):
                 logging.getLogger('kabaret.smks_studio.nuke').debug('    Found!')
                 install_path = path
