@@ -425,7 +425,60 @@ class InitializeAllForCFXAction(flow.Action):
             return self.get_result(close=False)
         else:
             return self.get_result()
-            
+
+
+class CastingChoice(flow.values.MultiChoiceValue):
+
+    _casting = flow.Parent(2)
+
+    STRICT_CHOICES = True
+
+    def __init__(self, parent, name):
+        super(CastingChoice, self).__init__(parent, name)
+        self._choices = {}
+
+    def choices(self):
+        try:
+            self._choices = {i.namespace.get(): i.name() for i in self._casting.mapped_items()}
+        except:
+            return ['Error in choice list !']
+        return self._choices.keys()
+
+    def get_items_names(self):
+        return [self._choices[namespace] for namespace in self.get()]
+
+
+class RemoveAssetsAction(flow.Action):
+
+    ICON = 'delete'
+
+    _casting = flow.Parent()
+
+    assets_to_delete = flow.Param([], CastingChoice)
+
+    confirm_label = flow.Label("Are you sure ?")
+    confirm_param = flow.SessionParam(False).ui(editor='bool', label="I know what i'm doing !")
+
+    CANCEL, OK = 'Cancel', 'Remove Them Moda Fucka !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.assets_to_delete.set([])
+        self.confirm_param.set(False)
+        self.message.set("Select the assets to remove from casting:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.confirm_param.get():
+                self.message.set("<font color='orange'>Please confirm the removing.</font>")
+                return self.get_result(close=False)
+            self._casting.remove_assets(self.assets_to_delete.get_items_names())
+            return self.get_result()
+
+
 class Casting(flow.Map):
 
     ICON = 'casting'
@@ -440,7 +493,8 @@ class Casting(flow.Map):
     initialize_all_hair = flow.Child(InitializeAllHairAction).ui(group='batch_action')
     bake_all_hair = flow.Child(BakeAllHairAction).ui(group='batch_action')
     initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
-    
+
+    remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
     force_usable = flow.Param(False).ui(editor='bool')
 
@@ -457,6 +511,11 @@ class Casting(flow.Map):
         
     def columns(self):
         return ['Namespace', 'Bank']+(self._extended_infos and ['Usable', 'Hair', 'CFX', 'Comments'] or [])
+
+    def remove_assets(self, names):
+        for name in names:
+            self.remove(name)
+        self.touch()
 
     def _fill_row_cells(self, row, item):
         extended_infos = self._extended_infos
