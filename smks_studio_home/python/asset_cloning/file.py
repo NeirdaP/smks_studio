@@ -7,7 +7,7 @@ class SyncData:
 
     def __init__(self, filename=''):
         self.files = set()
-        self.replacement = dict()
+        self.replacement = set()
         if filename:
             if os.path.isfile(filename):
                 self.load(filename)
@@ -25,13 +25,13 @@ class SyncData:
         for filename in content.get('files', []):
             self.files.add(filename)
         for wildcard in content.get('wildcard', []):
-            self.replacement[wildcard['expression']] = wildcard['replace']
+            self.replacement.add((wildcard['expression'], wildcard['replace']))
 
     def save(self, filename):
         content = dict()
         content['files'] = list(self.files)
         content['wildcard'] = list()
-        for expression, replace in self.replacement.iteritems():
+        for expression, replace in self.replacement:
             content['wildcard'].append(
                 dict(
                     expression=expression,
