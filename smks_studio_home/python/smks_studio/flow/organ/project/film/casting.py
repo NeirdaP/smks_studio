@@ -459,12 +459,14 @@ class RemoveAssetsAction(flow.Action):
     confirm_label = flow.Label("Are you sure ?")
     confirm_param = flow.SessionParam(False).ui(editor='bool', label="I know what i'm doing !")
 
-    CANCEL, OK = 'Cancel', 'Remove Them Moda Fucker !'
+    CANCEL, OK = 'Cancel', 'Remove Them Moda Fucka !'
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
+        self.assets_to_delete.set([])
+        self.confirm_param.set(False)
         self.message.set("Select the assets to remove from casting:")
         return [self.CANCEL, self.OK]
 
@@ -473,7 +475,6 @@ class RemoveAssetsAction(flow.Action):
             if not self.confirm_param.get():
                 self.message.set("<font color='orange'>Please confirm the removing.</font>")
                 return self.get_result(close=False)
-            self.confirm_param.set(False)
             self._casting.remove_assets(self.assets_to_delete.get_items_names())
             return self.get_result()
 
