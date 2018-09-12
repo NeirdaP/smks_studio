@@ -38,6 +38,45 @@ class AddAssetToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class AddMissingAssetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = []
+        existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
+        for o in objects:
+            if not o.oid().startswith(self._casting.oid()):
+                asset = None
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                print asset.name(), existing_assets
+                if asset and not asset.name() in existing_assets:
+                    dropable_objects.append(o)
+
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add missing (%s) to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
+        for o in objects:
+            asset = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset and not asset.name() in existing_assets:
+                    self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
+
+
 class RemoveAssetFromCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -434,6 +473,7 @@ class Casting(flow.Map):
 
     _add_asset = flow.Child(AddAssetToCasting)
     _remove_asset = flow.Child(RemoveAssetFromCasting)
+    _add_missing = flow.Child(AddMissingAssetToCasting)
     _add_casting = flow.Child(AddCastingToCasting)
     
     toggle_more_infos = flow.Child(ToggleMoreInfosAction).ui(group='ui')
