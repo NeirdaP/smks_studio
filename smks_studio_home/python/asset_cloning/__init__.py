@@ -27,6 +27,7 @@ if __name__ == '__main__':
 
     window = Window()
     window.set_data(data)
+    window.resize(900, 700)
 
     window.show()
 
