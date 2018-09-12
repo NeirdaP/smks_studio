@@ -2,21 +2,30 @@ import re
 
 from qtpy import QtWidgets, QtGui, QtCore
 
+from file_tree import ReplaceState
+
 
 class FinderHighLighter(QtGui.QSyntaxHighlighter):
 
     def __init__(self, text_document=None):
         super(FinderHighLighter, self).__init__(text_document)
 
-        self.highlight_format = QtGui.QTextCharFormat()
-        self.highlight_format.setFont(QtGui.QFont("Calibri", 12, QtGui.QFont.Bold))
-        self.highlight_format.setForeground(QtGui.QColor(200, 180, 20))
-        self.highlight_format.setBackground(QtGui.QColor(70, 83, 70))
-
         self.default_format = QtGui.QTextCharFormat()
         self.default_format.setFont(QtGui.QFont("Calibri", 12))
         self.default_format.setForeground(QtGui.QColor(200, 200, 200))
         self.default_format.setBackground(QtGui.QColor(30, 30, 24))
+
+        self.original_word_format = QtGui.QTextCharFormat()
+        self.original_word_format.setForeground(QtGui.QColor(250, 250, 20))
+        self.original_word_format.setBackground(QtGui.QColor(150, 120, 20))
+
+        self.replacing_word_format = QtGui.QTextCharFormat()
+        self.replacing_word_format.setForeground(QtGui.QColor(250, 250, 20))
+        self.replacing_word_format.setBackground(QtGui.QColor(20, 150, 120))
+
+        self.disabled_format = QtGui.QTextCharFormat()
+        self.disabled_format.setFont(QtGui.QFont("Calibri", 11))
+        self.disabled_format.setForeground(QtGui.QColor(75, 75, 70))
 
         self.quotation_format = QtGui.QTextCharFormat()
         self.quotation_format.setForeground(QtGui.QColor(50, 200, 125))
@@ -27,121 +36,103 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
         self.number_expression = re.compile(r"\d*\.?\d+")
 
         self.comment_format = QtGui.QTextCharFormat()
+        self.comment_format.setFont(QtGui.QFont("Calibri", 11))
         self.comment_format.setForeground(QtGui.QColor(125, 125, 125))
-        self.comment_expression = re.compile(r"^\\\\.*\n")
+        self.comment_expression = re.compile(r"^(//|\\\\|#).*$", flags=re.MULTILINE)
 
-        self.formatted = []
+        self.disable = False
 
         self.native_formatter = [(self.number_expression, self.number_format),
                                (self.quotation_expression, self.quotation_format),
                                (self.comment_expression, self.comment_format)]
-        self.formatter_list = []
-        text_document.contentsChanged.connect(self._reset_formatted)
-
-    def _reset_formatted(self):
-        # self.formatted = []
-        pass
 
     def highlightBlock(self, text):
-        # self.setFormat(0, len(text), self.default_format)
-        for expression, format in self.native_formatter:
-            for match in expression.finditer(text):
-                self.setFormat(match.start(), len(match.group(0)), format)
-
-        for expression, format in self.formatter_list:
-            for match in expression.finditer(text):
-                self.formatted.append((match.start(), len(match.group(0))))
-                self.setFormat(match.start(), len(match.group(0)), format)
-
-    def add_formatter(self, expression, format):
-        if isinstance(expression, basestring):
-            expression = r"%s" % expression
-        self.formatter_list.append((expression, format))
-
-    def add_highlight(self, expression):
-        if isinstance(expression, basestring):
-            expression = r"%s" % expression
-        self.add_formatter(re.compile(expression), self.highlight_format)
-
-    def reset_formatter(self):
-        self.formatter_list = []
-
-
-class ReplacerHighlighter(FinderHighLighter):
-
-    def __init__(self, document_text, original_finder):
-        super(ReplacerHighlighter, self).__init__(document_text)
-        self.original_finder = original_finder
-
-    def highlightBlock(self, text):
-        if not self.original_finder.highlighter.formatted:
-            self.original_finder.highlighter.rehighlight()
-
-        # for expression, format in self.native_formatter:
-        #     for match in expression.finditer(text):
-        #         self.setFormat(match.start(), len(match.group(0)), format)
-
-        for pos, length in self.original_finder.highlighter.formatted:
-            for expression, format in self.formatter_list:
-                match = expression.match(text, pos)
-                if match and match.start() == pos:
-                    self.formatted.append((match.start(), len(match.group(0))))
+        self.setFormat(0, len(text), self.default_format)
+        if not self.disable:
+            for expression, format in self.native_formatter:
+                for match in expression.finditer(text):
                     self.setFormat(match.start(), len(match.group(0)), format)
+            user_data = self.currentBlockUserData()
+            if user_data:
+                for item in user_data.search_items:
+                    try:
+                        self.highlight_replace_item(item)
+                    except AttributeError:
+                        self.highlight_search_item(item)
+
+    def highlight_replace_item(self, item):
+        pos, length, replacing, original = item.position, item.length, \
+                                 item.replacing_text, item.original_text
+
+        text_format = self.original_word_format \
+            if item.state in (ReplaceState.KEEP_OLD, ReplaceState.UNRESOLVED) else self.disabled_format
+        self.setFormat(pos - self.currentBlock().position(), len(original), text_format)
+
+        pos = pos + len(item.original_text)
+        self.setFormat(pos - self.currentBlock().position(), len(replacing), self.disabled_format)
+
+        text_format = self.replacing_word_format \
+            if item.state in (ReplaceState.REPLACE, ReplaceState.UNRESOLVED) else self.disabled_format
+        pos = pos + 1
+        self.setFormat(pos - self.currentBlock().position(), len(replacing), text_format)
+
+    def highlight_search_item(self, item):
+        pos, length, replacing = item.position, item.length, item.replacing_text
+        self.setFormat(pos - self.currentBlock().position(), length, self.original_word_format)
 
 
-class FinderView(QtWidgets.QTextBrowser):
+class FinderView(QtWidgets.QPlainTextEdit):
+
+    class DynaLoad(object):
+        STEP = 100000
+
+        def __init__(self, view, text, i, ending_function=None):
+            super(FinderView.DynaLoad, self).__init__()
+            self.view = view
+            self.text = text
+            self.i = i
+            self._cancelled = False
+            self.child = None
+            self.ending_function = ending_function
+
+        def cancel(self):
+            self._cancelled = True
+            if self.child:
+                self.child.cancel()
+
+        def __call__(self, *args, **kwargs):
+            if not self._cancelled:
+                if self.i * FinderView.DynaLoad.STEP < len(self.text):
+                    cursor, _initial = self.view.textCursor(), self.view.textCursor()
+                    cursor.movePosition(QtGui.QTextCursor.End)
+                    self.view.setTextCursor(cursor)
+                    self.view.insertPlainText(self.text[self.i * FinderView.DynaLoad.STEP:(self.i + 1) * FinderView.DynaLoad.STEP])
+                    self.view.setTextCursor(_initial)
+                    self.child = FinderView.DynaLoad(self.view, self.text, self.i + 1, self.ending_function)
+                    QtCore.QTimer.singleShot(50, self.child)
+                elif self.ending_function:
+                    QtCore.QTimer.singleShot(20, self.ending_function)
 
     def __init__(self, parent=None):
         super(FinderView, self).__init__(parent)
+
+        self.dyna_load = None
+
         self.highlighter = FinderHighLighter(self.document())
         self.setReadOnly(True)
+        self.setTextInteractionFlags(self.textInteractionFlags() | QtCore.Qt.TextSelectableByKeyboard)
         p = self.palette()
         p.setColor(QtGui.QPalette.Base, self.highlighter.default_format.background().color())
         p.setColor(QtGui.QPalette.Text, self.highlighter.default_format.foreground().color())
         self.setPalette(p)
         self.setFont(self.highlighter.default_format.font())
 
-    def add_formatter(self, expression, format):
-        self.highlighter.add_formatter(expression, format)
+    def _load_ending(self):
+        self.dyna_load = None
 
-    def add_highlight(self, expression):
-        self.highlighter.add_highlight(expression)
-
-    def set_highlight_back(self, color):
-        self.highlighter.highlight_format.setBackground(color)
-
-
-class ReplacerView(QtWidgets.QTextBrowser):
-
-    def __init__(self, original_finder, parent=None):
-        super(ReplacerView, self).__init__(parent)
-        self.highlighter = ReplacerHighlighter(self.document(), original_finder)
-        self.original_finder = original_finder
-        self.setReadOnly(True)
-        p = self.palette()
-        p.setColor(QtGui.QPalette.Base, self.highlighter.default_format.background().color())
-        p.setColor(QtGui.QPalette.Text, self.highlighter.default_format.foreground().color())
-        self.setPalette(p)
-        self.setFont(self.highlighter.default_format.font())
-        self.textChanged.connect(self.do_replace)
-        self.replacement = dict()
-
-    def add_formatter(self, expression, format):
-        self.highlighter.add_formatter(expression, format)
-
-    def add_replacement(self, expression, replace):
-        if isinstance(expression, basestring):
-            expression = r"%s" % expression
-        self.replacement[expression] = replace
-        self.highlighter.add_highlight(replace)
-
-    def set_highlight_back(self, color):
-        self.highlighter.highlight_format.setBackground(color)
-
-    def do_replace(self):
-        self.blockSignals(True)
-        text = self.toPlainText()
-        for expression, replace in self.replacement.iteritems():
-            text = re.sub(expression, replace, text)
-        self.setPlainText(text)
-        self.blockSignals(False)
+    def load_text(self, text):
+        if self.dyna_load:
+            self.dyna_load.cancel()
+        self.setPlainText(text[0:FinderView.DynaLoad.STEP])
+        self.dyna_load = FinderView.DynaLoad(self, text, 1, self._load_ending)
+        QtCore.QTimer.singleShot(100, self.dyna_load)
