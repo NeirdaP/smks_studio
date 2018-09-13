@@ -150,10 +150,13 @@ class CreateNewRenderVersionAction(flow.Action):
         first_frame = os.path.join(path, os.path.basename(output_sequence))
         with open(first_frame, 'w') as fh:
             fh.write('#\n# Template file name done by Kabaret\n#\n\n')
+        self._polish.render.touch()
+        self._polish.render.history.touch()
         
     def run_after_script_validation(self):
         self.run('_force_new_version_')
-        
+
+
 class PolishTaskScript(ReversionFile):
 
     ICON = 'afterfx'

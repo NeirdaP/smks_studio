@@ -297,6 +297,7 @@ class SaveDefaultChoicesAction(flow.Action):
         saved = ' '.join(sorted(set(value)))
         self._value.defaults.set(saved)
         self.message.set('List saved !')
+        self._value.touch()
 
 
 class AddEidsValueAction(flow.Action):
