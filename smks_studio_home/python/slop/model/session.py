@@ -14,8 +14,8 @@ class Session(object):
     def __init__(self, app):
         self._app = app
         self._file_protocols = [file_protocol.FileProtocol]
-        
-        self.clear()
+        self._stages = []
+        self._stage = None
 
     def plugins(self):
         return self._app.plugins()

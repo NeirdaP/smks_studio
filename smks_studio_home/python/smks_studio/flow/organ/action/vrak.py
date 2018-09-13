@@ -1,10 +1,8 @@
-
-from __future__ import absolute_import
-
 # lib imports
 import os
 import sys
 import logging
+import importlib
 
 import kabaret.flow as flow
 
@@ -39,8 +37,7 @@ class VrakEnv(object):
 
         self.setup_smks_studio_home()
 
-        import vrak
-        vrak_path = os.path.dirname(vrak.__file__)
+        vrak_path = os.path.dirname(importlib.import_module('vrak').__file__)
         
         import smks_studio.vrak
         smks_studio_vrak_path = os.path.dirname(smks_studio.vrak.__file__)
@@ -54,12 +51,12 @@ class VrakEnv(object):
         self._env['SLOP_PLUGIN_PATH'] = ';'.join(plugin_paths)
         self._env['python_exe'] = ''
 
-        logging.getLogger('kabaret.smks_studio.resolve').debug('---------- VRAK ENV')
+        logging.getLogger('kabaret.smks_studio.vrak').debug('---------- VRAK ENV')
         for k, v in sorted(self._env.items()):
-            logging.getLogger('kabaret.smks_studio.resolve').debug('%30s %r' % (k, v))
-            logging.getLogger('kabaret.smks_studio.resolve').debug('---------- VRAK PYTHONPATH')
+            logging.getLogger('kabaret.smks_studio.vrak').debug('%30s %r' % (k, v))
+            logging.getLogger('kabaret.smks_studio.vrak').debug('---------- VRAK PYTHONPATH')
         for p in self._env['PYTHONPATH'].split(';'):
-            logging.getLogger('kabaret.smks_studio.resolve').debug('\t' + p)
+            logging.getLogger('kabaret.smks_studio.vrak').debug('\t' + p)
 
 class VrakEdit(EditAction):
 
