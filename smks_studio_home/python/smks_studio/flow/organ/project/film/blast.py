@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import logging
 
 import kabaret.flow as flow
 
@@ -51,6 +52,13 @@ class PublishBlastAction(flow.Action):
             version: the name of the version added to the new blast (and anim scene)
             published_path: the path of the published folder
         '''
+        log = logging.getLogger('kabaret.smks_studio.blast')
+        handler = logging.FileHandler(os.path.join(os.path.dirname(self._blast.get_scene().filename.get()), 'blast_log.txt'))
+        stream_formatter = logging.Formatter("%(asctime)s: %(name)s - %(levelname)s: %(message)s",
+                                             datefmt='%m/%d/%Y %I:%M:%S %p')
+        handler.setFormatter(stream_formatter)
+        log.addHandler(handler)
+
         publish_message = blast_infos['publish_message']
         validate = blast_infos['validate']
         src_path = blast_infos['blast_path']
@@ -60,21 +68,23 @@ class PublishBlastAction(flow.Action):
         versions = blast_folder.get_incremental_versions()
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
-        
+
+        log_info = ['%r=%r' % (key, value) for key, value in blast_infos.iteritems()]
+        log.info("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
+
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
         if not anim_scene.is_reversioned.get() or not anim_scene.can_publish():
             raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
-        
         try:
             anim_scene.do_publish(publish_message_with_version, validate)
         except:
             import traceback
-            print('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST:')
-            print('Anim Scene:', anim_scene.filename.get())
-            print('>>>TRACE:')
-            traceback.print_exc()
-            print('<<<TRACE.')
+            log.error('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST:')
+            log.error('Anim Scene:' + anim_scene.filename.get())
+            log.error('>>>TRACE:')
+            log.error(traceback.format_exc())
+            log.error('<<<TRACE.')
             raise
         else:
             anim_scene.history.touch()
@@ -82,19 +92,19 @@ class PublishBlastAction(flow.Action):
         # Create the blast folder revision and copy files to it:
         if not blast_folder.is_reversioned.get():
             blast_folder.do_add_to_reversion()
-        
-        print('Creating folder version', next_version, ':', blast_folder.dirname.get() )
+
+        log.info('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
         def printer(text):
-            print('[PUBLISH BLAST]:', text)
+            log.info(text)
         import smks_studio.flow.organ.organ_procs.utils as utils
         utils.ensure_folder_version_exists(
             blast_folder.dirname.get(), 
             publish_message_with_version+(validate and '\nVALIDATE' or ''), 
             messager=printer
         )
-        print('Listing Blast files to copy:')
-        print(src_path)
-        print(src_pattern)
+        log.info('Listing Blast files to copy:')
+        log.info(src_path)
+        log.info(src_pattern)
         
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         import glob, shutil
