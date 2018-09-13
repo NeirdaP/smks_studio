@@ -85,7 +85,7 @@ class AbstractApp(object):
 
     def push_cmd(self, cmd):
         # TODO: wrap cmds in bundle to have only one undo to trigger
-        # print cmd
+        #print cmd
         self._cmd_history.append(cmd)
         cmd.doit()
     

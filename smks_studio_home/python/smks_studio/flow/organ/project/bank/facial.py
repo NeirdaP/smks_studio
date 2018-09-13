@@ -60,8 +60,7 @@ class InitializeFacialAction(flow.Action):
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         # Prevent pipeline process because the scene is empty
         # self._facial.scene.trigger_on_validate()
-
-
+        
     def do_init_from_mod(self, force=False):
         if not force:
             if self._facial.scene.exists.get():

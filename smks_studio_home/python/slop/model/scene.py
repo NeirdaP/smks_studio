@@ -357,13 +357,6 @@ class Scene(object):
             item = self._items[path]
             print(path, item.properties(), item.metadata())
 
-    def forget_entity(self, path):
-        if path in self._items:
-            self._items[path].forget_entity()
-            print "Forgotten"
-        else:
-            print "NOPE!"
-
     def forget_all_entities(self):
         for item in self._items.itervalues():
             item.forget_entity()
@@ -407,7 +400,6 @@ class Scene(object):
         return ret    
             
     def build_all_entities(self):
-        print "ITEMS: %r" % self._items.keys()
         for item in self._items.itervalues():
             if not item.is_branch_active():
                 item.forget_entity()

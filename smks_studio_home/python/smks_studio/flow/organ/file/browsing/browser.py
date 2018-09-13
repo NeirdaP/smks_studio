@@ -238,7 +238,6 @@ class PDPlayer(EditAction):
         path = path.replace('/', '\\')
         return path
 
-
     @classmethod
     def get_default_executable(cls, button):
         return 'I:/bin/Pdplayer/pdplayer.exe'

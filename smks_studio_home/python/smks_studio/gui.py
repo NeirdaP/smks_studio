@@ -1,3 +1,4 @@
+
 import sys
 
 from qtpy import QtCore
@@ -5,8 +6,8 @@ from qtpy import QtCore
 from kabaret.app.ui import gui
 from kabaret.script_view import ScriptView
 
-from smks_studio.resources import gui as _ # register our icons.gui resourses
-from smks_studio.resources import flow as _  # register our icons.flow resourses
+from dev_studio.icons import gui as _ # register our icons.gui resourses
+from dev_studio.icons import flow as _  # register our icons.flow resourses
 
 
 class MyStudioGUISession(gui.KabaretStandaloneGUISession):

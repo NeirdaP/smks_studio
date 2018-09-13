@@ -26,7 +26,7 @@ class SetProperties(_ItemCmd):
     def run(self, item_id, selected_item_ids, **properties):
         item = self._get_item(item_id)
         item.set_properties(**properties)
-        # self.app.session().stage().scene().refresh()
+        self.app.session().stage().scene().refresh()
         
         self._notify_update(item_id)
 

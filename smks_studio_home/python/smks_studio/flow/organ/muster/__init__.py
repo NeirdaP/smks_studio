@@ -282,42 +282,32 @@ class Muster(flow.Object):
                     logging.getLogger('kabaret.smks_studio.muster').info(parentJob.getName() + ' -> ' + job.getName())
     
     def _get_folder_path(self, session, folder_job):
-        path = folder_job.getName()
+        path = [folder_job.getName()]
         parentId = folder_job.getParentId()
         if parentId == -1:
-            return [path]
+            return path
         parentJob = self._MClientAPI.MJob()
         err = self._MClientAPI.GetJob(session, parentJob, parentId)
         if err.getErrorCode() != 0:
             self.log_error('Getting folder_job path', err.getDescription())
             self._MClientAPI.Disconnect(session)
             raise Exception(err.getDescription())
-        return self._get_folder_path(session, parentJob) + [path]
+        return self._get_folder_path(session, parentJob)+path
 
     def _get_folders(self, session):
-        _jobs = self._MClientAPI.MJobs()
-        err = self._MClientAPI.GetJobs(session, 0, _jobs, False)
-
+        jobs = self._MClientAPI.MJobs()
+        err = self._MClientAPI.GetJobs(session,0,jobs, False)
         if err.getErrorCode() != 0:
             self.log_error('Listing Folders', err.getDescription())
             self._MClientAPI.Disconnect(session)
             raise Exception(err.getDescription())
-        jobs = []
-        for job in _jobs:
-            if job.getJobType() == job.kJobTypeFolder:
-                jobs.append(job)
-        return jobs
-
-    def _get_folder(self, session, path, jobs=None):
-        if not jobs:
-            jobs = self._get_folders(session)
-
+        
+        ret = {}
         for job in jobs:
-            if path[-1] == job.getName():
-                job_path = self._get_folder_path(session, job)
-                if path == job_path:
-                    return job.getJobId()
-        return None
+            if job.getJobType() == job.kJobTypeFolder:
+                path = self._get_folder_path(session, job)
+                ret[tuple(path)] = job.getJobId()
+        return ret
     
     def _create_folders(self, session, path, parent_id=None):
         if not path:
@@ -340,28 +330,27 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('-> NEW FOLDER CREATED ' + name + ' ' + str(newJob.getJobId()))
         return self._create_folders(session, path[1:], newJob.getJobId())
 
-    def create_folder(self, session, folder_path, jobs=None):
-        if not jobs:
-            jobs = self._get_folders(session)
+    def ensure_folder_exists(self, session, job_path):
+        folders = self._get_folders(session)
         parent_id = None
         i = 0
-        for i in range(1, len(folder_path)):
-            _parent_id = self._get_folder(session, folder_path[:i], jobs)
-            if not _parent_id:
+        for i, name in enumerate(job_path):
+            _parent_id = folders.get(job_path[0:i + 1])
+            if _parent_id is None:
                 break
             parent_id = _parent_id
-        return self._create_folders(session, folder_path[i-1:], parent_id)
+        return self._create_folders(session, job_path[i:], parent_id)
 
-    def ensure_folder_exists(self, session, filename_object, dept):
+    def _get_or_create_job_folder(self, session, filename_object, dept):
         folders = self._get_folders(session)
-
+        
         project_name = str(self.root().project().name())
         film_seq_shot = filename_object.path_basename().split('-',1)[0]
-        job_path = [project_name] + film_seq_shot.split('_') + [dept]
+        job_path = tuple([project_name] + film_seq_shot.split('_') + [dept])
         
-        folder_id = self._get_folder(session, job_path, folders)
+        folder_id = folders.get(job_path)
         if folder_id is None:
-            return self.create_folder(session, job_path, folders)
+            return self.ensure_folder_exists(session, job_path)
         return folder_id
     
     def get_vray_job_name(self, project_name, scene_path, version, cam_name, render_name):         
@@ -407,6 +396,8 @@ class Muster(flow.Object):
         session = self.get_session()
         if session is None:
             self.submit_error(scene_object.oid(), 'Could not connect to muster')
+
+        parent_id = self._get_or_create_job_folder(session, scene_object, dept)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -472,8 +463,6 @@ class Muster(flow.Object):
         env_str = self.dict_to_env_str(env)
 
         job_ids = []
-        parent_id = self.ensure_folder_exists(session, scene_object, dept)
-
         for cam_name in cam_names:
             for render_eid in render_eids:
                 render_name = render_eid.rsplit('/',1)[-1]
@@ -540,7 +529,7 @@ class Muster(flow.Object):
 #                    newJob.setPaused(True)
                 # this is:
                 newJob.attributeSetInt('overridestatus', paused and 2 or 1)
-
+                     
                 if parent_id is not None:
                     newJob.setParentId(parent_id)
 
@@ -567,15 +556,14 @@ class Muster(flow.Object):
         '''
         NB: output_path must be in WORK and a versionned folder, each revision will contain sub folder per write node.
         '''
-
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
-
-        print "----- Start profiling Muster Submit -----"
 
         session = self.get_session()
         if session is None:
             self.submit_error(script_object.oid(), 'Could not connect to muster')
 
+        parent_id = self._get_or_create_job_folder(session, script_object, dept)
+        
         # Muster API in no unicode compatible :/
         dept = str(dept)
         version = str(version)
@@ -599,7 +587,7 @@ class Muster(flow.Object):
         script_basename = os.path.split(script_path)[-1].split('.', 1)[0]
 
         render_node_names = [ str(n) for n in render_node_names ]
-
+        
         logging.getLogger('kabaret.smks_studio.muster').info('-------------- VRay Job --------')
         logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % dept)
         logging.getLogger('kabaret.smks_studio.muster').info('script_path : %r' % script_path)
@@ -619,8 +607,6 @@ class Muster(flow.Object):
         render_folder = utils.get_in_repo(render_folder, messager)
 
         job_ids = []
-        parent_id = self.ensure_folder_exists(session, script_object, dept)
-
         for render_node_name in render_node_names:
             img_basename = script_basename+'-Render_'+render_node_name
             output_folder = os.path.join(render_folder, render_node_name)
@@ -676,7 +662,7 @@ class Muster(flow.Object):
             newJob.attributeSetString('ADD_FLAGS', str(extra))
             
             newJob.attributeSetInt('overridestatus', paused and 2 or 1)
-
+                 
             if parent_id is not None:
                 newJob.setParentId(parent_id)
 
@@ -695,11 +681,12 @@ class Muster(flow.Object):
     def submit_kabaret_mayapy_job(self, dept, project_tools_path, job_object, env=dict(),
                                   pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]):
         #FIXME: many things here duplicate from flow.minus.jobs, it should be built from arguments
-        print "----- Start profiling Muster Submit -----"
 
         session = self.get_session()
         if session is None:
             self.submit_error(job_object.oid(), 'Could not connect to muster')
+
+        parent_id = self._get_or_create_job_folder(session, job_object, dept)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -740,7 +727,7 @@ class Muster(flow.Object):
         newJob.setIncludedPools(pools) # like "pool1,pool2"
         newJob.setProject(project_name)
         newJob.setDepartment(dept)
-
+        
         envset = MayaEnv2015(os.environ.copy())
         env_dict = envset.get_env()
 
@@ -780,8 +767,7 @@ class Muster(flow.Object):
         newJob.attributeSetString('ADD_FLAGS', str(extra))
         
         newJob.attributeSetInt('overridestatus', paused and 2 or 1)
-
-        parent_id = self.ensure_folder_exists(session, job_object, dept)
+             
         if parent_id is not None:
             newJob.setParentId(parent_id)
 
@@ -795,7 +781,6 @@ class Muster(flow.Object):
             job_ids.append(job_id)
                 
         self._log('Submited', '%i Kabaret MayaPy Job(s) for %s' % (len(job_ids), job_oid))
-
         return job_ids
     
     
