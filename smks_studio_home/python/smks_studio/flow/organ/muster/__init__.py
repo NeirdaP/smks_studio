@@ -345,12 +345,12 @@ class Muster(flow.Object):
             jobs = self._get_folders(session)
         parent_id = None
         i = 0
-        for i in range(1, len(folder_path)):
-            _parent_id = self._get_folder(session, folder_path[:i], jobs)
-            if not _parent_id:
+        for i, name in enumerate(folder_path):
+            _parent_id = self._get_folder(session, folder_path[0:i + 1], jobs)
+            if _parent_id is None:
                 break
             parent_id = _parent_id
-        return self._create_folders(session, folder_path[i-1:], parent_id)
+        return self._create_folders(session, folder_path[i:], parent_id)
 
     def ensure_folder_exists(self, session, filename_object, dept):
         folders = self._get_folders(session)
