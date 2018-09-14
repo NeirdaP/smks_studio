@@ -217,6 +217,8 @@ def ensure_folder_version_exists(path, version, messager):
     (NB: the version will be validated if you use "VALIDATE" in the publish message)
 
     '''
+    import time
+
     # the folder must exists before ensuring rvs:
     if not os.path.exists(path):
         messager('Creating Folder: %s' % (path,))
@@ -247,14 +249,18 @@ def ensure_folder_version_exists(path, version, messager):
     print("# To acknowledge...")
     print("# This new version !")
     print("# ...")
-    import time
-    time.sleep(3)
+    time.sleep(2)
     print("# Should be Ok by now (finger crossed!)")
 
     err_msg, ok = client.publish(rev_message)
     if not ok:
         raise Exception(err_msg)
-    
+    print("#" )
+    print("# Re-Waiting...")
+    print("# For the server..." )
+    print("#" )
+    time.sleep(2)
+
     return get_at_version(path, version, messager)
 
 def get_version_message(path, version, messager):
