@@ -2,7 +2,7 @@ import re
 
 from qtpy import QtWidgets, QtGui, QtCore
 
-from file_tree import ReplaceState
+from finder import ReplaceState
 
 
 class FinderHighLighter(QtGui.QSyntaxHighlighter):
@@ -17,15 +17,15 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
 
         self.original_word_format = QtGui.QTextCharFormat()
         self.original_word_format.setForeground(QtGui.QColor(250, 250, 20))
-        self.original_word_format.setBackground(QtGui.QColor(150, 120, 20))
+        self.original_word_format.setBackground(QtGui.QColor(170, 90, 80))
 
         self.replacing_word_format = QtGui.QTextCharFormat()
         self.replacing_word_format.setForeground(QtGui.QColor(250, 250, 20))
-        self.replacing_word_format.setBackground(QtGui.QColor(20, 150, 120))
+        self.replacing_word_format.setBackground(QtGui.QColor(80, 170, 90))
 
         self.disabled_format = QtGui.QTextCharFormat()
         self.disabled_format.setFont(QtGui.QFont("Calibri", 11))
-        self.disabled_format.setForeground(QtGui.QColor(75, 75, 70))
+        self.disabled_format.setForeground(QtGui.QColor(60, 60, 48))
 
         self.quotation_format = QtGui.QTextCharFormat()
         self.quotation_format.setForeground(QtGui.QColor(50, 200, 125))

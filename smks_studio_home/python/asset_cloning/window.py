@@ -1,19 +1,18 @@
-from threading import Lock
-
 from qtpy import QtWidgets, QtGui, QtCore
 
-from file_tree import FileTree
-from file import SyncData
+from file_tree_view import FileTreeWidget
+from descriptor import Descriptor
 from text_view import FinderView
 
 
-class _UserData(QtGui.QTextBlockUserData):
+class _SearchItemsData(QtGui.QTextBlockUserData):
+    """
+    Give to Highlighter the position and length of found text
+    """
 
-    def __init__(self, search_item=None):
-        super(_UserData, self).__init__()
+    def __init__(self):
+        super(_SearchItemsData, self).__init__()
         self.search_items = []
-        if search_item:
-            self.search_items.append(search_item)
 
     def append(self, search_item):
         self.search_items.append(search_item)
@@ -23,39 +22,41 @@ class Window(QtWidgets.QMainWindow):
 
     def __init__(self):
         super(Window, self).__init__()
-        self.data = SyncData()
-        self.current_file = None
-        self.current_replace_item = None
-        self.updated_blocks = set()
+
+        self.data = Descriptor()
+        self.file_nodes = []
+
+        self.current_source_node = None
+        self.current_search_item = None
+        self.updated_blocks = set()  # allow highlight only where it's needed
 
         central_widget = QtWidgets.QWidget(self)
         self.setCentralWidget(central_widget)
         central_widget.setLayout(QtWidgets.QVBoxLayout())
 
         self.find_button = QtWidgets.QPushButton("Find")
-        self.validate_button = QtWidgets.QPushButton("Validate")
-        self.invalidate_button = QtWidgets.QPushButton("Invalidate")
+        self.validate_button = QtWidgets.QPushButton("Take New")
+        self.invalidate_button = QtWidgets.QPushButton("Keep Old")
         self.loop_back = QtWidgets.QCheckBox("Loop")
+        self.only_unresolved = QtWidgets.QCheckBox("Only Unresolved")
         self.dialog_buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)
-        self.buttons = QtWidgets.QWidget(central_widget)
-        self.buttons.setLayout(QtWidgets.QHBoxLayout())
-        self.buttons.layout().addWidget(self.find_button)
-        self.buttons.layout().addWidget(self.validate_button)
-        self.buttons.layout().addWidget(self.invalidate_button)
-        self.buttons.layout().addWidget(self.loop_back)
-        self.buttons.layout().addWidget(self.dialog_buttons, stretch=50)
-        self.buttons.setMaximumSize(9999,50)
+
+        buttons = QtWidgets.QWidget(central_widget)
+        buttons.setLayout(QtWidgets.QHBoxLayout())
+        buttons.layout().addWidget(self.find_button)
+        buttons.layout().addWidget(self.validate_button)
+        buttons.layout().addWidget(self.invalidate_button)
+        buttons.layout().addWidget(self.loop_back)
+        buttons.layout().addWidget(self.only_unresolved)
+        buttons.layout().addWidget(self.dialog_buttons, stretch=50)
+        buttons.setMaximumSize(9999, 45)
 
         self.main_widget = QtWidgets.QSplitter(central_widget)
         self.centralWidget().layout().addWidget(self.main_widget)
-        self.centralWidget().layout().addWidget(self.buttons)
+        self.centralWidget().layout().addWidget(buttons)
 
-        # self.main_widget.setLayout(QtWidgets.QHBoxLayout())
-        self.file_tree = FileTree(self.main_widget)
-        self.main_widget.addWidget(self.file_tree)
+        self.source_tree = FileTreeWidget(self.main_widget)
         file_viewers = QtWidgets.QSplitter(self.main_widget)
-        self.main_widget.addWidget(file_viewers)
-        # file_viewers.setLayout(QtWidgets.QHBoxLayout())
         self.source_viewer = FinderView(file_viewers)
         self.destination_viewer = FinderView(self.source_viewer)
         arrow_lbl = QtWidgets.QLabel(file_viewers)
@@ -65,41 +66,92 @@ class Window(QtWidgets.QMainWindow):
         file_viewers.addWidget(self.source_viewer)
         file_viewers.addWidget(arrow_lbl)
         file_viewers.addWidget(self.destination_viewer)
-        self.file_tree.current_file_changed.connect(self._handle_selection)
+        self.destination_tree = FileTreeWidget(self.main_widget)
 
-        self.lock = Lock()
+        self.main_widget.addWidget(self.source_tree)
+        self.main_widget.addWidget(file_viewers)
+        self.main_widget.addWidget(self.destination_tree)
+
+        self.main_widget.setStretchFactor(0, 30)
+        self.main_widget.setStretchFactor(1, 40)
+        self.main_widget.setStretchFactor(2, 30)
+
+        self.source_tree.current_file_changed.connect(self._handle_source_selection)
+        self.destination_tree.current_file_changed.connect(self._handle_destination_selection)
 
         self._text_views = (self.source_viewer, self.destination_viewer)
         for view in self._text_views:
             view.verticalScrollBar().valueChanged.connect(self.set_scroll)
+        self.dialog_buttons.accepted.connect(self._handle_accept)
+        self.dialog_buttons.rejected.connect(self.close)
         self.find_button.clicked.connect(self.find)
         self.invalidate_button.clicked.connect(self.invalidate)
         self.validate_button.clicked.connect(self.validate)
 
-    def _handle_selection(self, current, _):
-        if current != self.current_file:
-            if self.current_file:
-                self.current_file.stop_search_process()
-                # self.current_file.remove_search_handler(self.update_result)
+    def process_cloning(self):
+        for source, destination in self.file_nodes:
+            with open(destination.path, 'w') as fs:
+                fs.write(source.finder.result())
+
+    def _handle_accept(self):
+        unresolved = False
+        for source_node, _ in self.file_nodes:
+            finder = source_node.finder
+            if not finder.processed():
+                finder.search()
+            if finder.unresolved_items():
+                unresolved = True
+                break
+        if unresolved:
+            button = QtWidgets.QMessageBox.warning(self, "Unresolved",
+                                                   "There is unresolved replacements. Are you sure to clone files now ?",
+                                                   QtWidgets.QMessageBox.Discard | QtWidgets.QMessageBox.Cancel |
+                                                   QtWidgets.QMessageBox.Save)
+            if button == QtWidgets.QMessageBox.Cancel:
+                self.select_unresolved()
+                return
+            if button == QtWidgets.QMessageBox.Discard:
+                self.close()
+                return
+        button = QtWidgets.QMessageBox.question(self, "Save", "Please confirm cloning of %s:" %
+                                                '\n - '.join([''] + ["%s -> %s" % (source.path, destination.path)
+                                                                    for source, destination in self.file_nodes]),
+                                                QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save)
+        if button == QtWidgets.QMessageBox.Cancel:
+            return
+        self.process_cloning()
+        self.close()
+
+    def _handle_source_selection(self, current, _):
+        if current is not self.current_source_node:
+            if self.current_source_node and self.current_source_node.finder:
+                self.current_source_node.finder.stop_search_process()
                 self.source_viewer.document().clear()
-            self.current_file = current
+            self.current_source_node = current
             self.update_source()
+        self.destination_tree.current_file_changed.block = True
+        self.destination_tree.select_file(self.data.get_destination_for_source(current.path if current else ''))
+        self.destination_tree.current_file_changed.block = False
+
+    def _handle_destination_selection(self, current, _):
+        if current:
+            current_source = self.data.get_source_for_destination(current.path)
+            self.source_tree.select_file(current_source)
 
     def update_source(self):
         self.source_viewer.clear()
-        self.destination_viewer.setPlainText('')
-        if self.current_file:
-            self.source_viewer.load_text(self.current_file.text())
-            # self.current_file.add_search_handler(self.update_result)
-            self.current_file.start_search_process(self.data.replacement)
+        self.destination_viewer.clear()
+        if self.current_source_node:
+            self.source_viewer.load_text(self.current_source_node.text())
+            if self.current_source_node.finder and not self.current_source_node.finder.processed():
+                self.current_source_node.finder.start_search_process()
 
     def _update_document_data(self, view, search_items):
-        self.updated_blocks = set()
         document = view.document()
         cursor = QtGui.QTextCursor(document)
         block = document.begin()
         while block != document.end():
-            block.setUserData((_UserData()))
+            block.setUserData((_SearchItemsData()))
             block = block.next()
 
         for item in search_items:
@@ -109,8 +161,9 @@ class Window(QtWidgets.QMainWindow):
                 self.updated_blocks.add(cursor.block().blockNumber())
 
     def _update_documents_data(self):
-        self._update_document_data(self.source_viewer, self.current_file.search_items.values())
-        self._update_document_data(self.destination_viewer, self.current_file.replace_items.values())
+        self.updated_blocks = set()
+        self._update_document_data(self.source_viewer, self.current_source_node.finder.search_items.values())
+        self._update_document_data(self.destination_viewer, self.current_source_node.finder.replace_items.values())
 
     def refresh_highlight(self):
         for block_id in self.updated_blocks:
@@ -120,21 +173,21 @@ class Window(QtWidgets.QMainWindow):
             self.destination_viewer.highlighter.rehighlightBlock(block)
 
     def ensure_destination_content(self):
-        if self.current_file:
-            if not len(self.destination_viewer.toPlainText()):
-                self.destination_viewer.setPlainText(self.current_file.preview())
+        if self.current_source_node:
+            if not len(self.destination_viewer.toPlainText()) and self.current_source_node.finder:
+                if not self.current_source_node.finder.processed():
+                    self.current_source_node.finder.search()
+                self.destination_viewer.setPlainText(self.current_source_node.finder.preview())
                 self._update_documents_data()
                 self.refresh_highlight()
 
     def find(self):
-        if self.current_file:
-            self.ensure_destination_content()
-            self.updated_blocks = list()
-            self.go_next_found()
+        self.updated_blocks = set()
+        self.go_next_found(self.only_unresolved.isChecked())
 
-    def go_next_found(self):
-        if self.current_file:
-            search_items = self.current_file.get_next_search_item(self.source_viewer.textCursor().position())
+    def go_next_found(self, only_unresolved=False):
+        if self.current_source_node and self.current_source_node.finder:
+            search_items = self.current_source_node.finder.get_next_search_item(self.source_viewer.textCursor().position(), only_unresolved)
             if search_items:
                 search_item, replace_item = search_items
                 self.handle_search_item(search_item, replace_item)
@@ -142,10 +195,39 @@ class Window(QtWidgets.QMainWindow):
                 cursor = self.source_viewer.textCursor()
                 cursor.setPosition(0)
                 self.source_viewer.setTextCursor(cursor)
-                self.loop_back.setChecked(False)
-                self.go_next_found()
+                self.go_next_found(only_unresolved)
             else:
-                self.loop_back.setChecked(True)
+                self.select_next_file()
+                self.go_next_found(only_unresolved)
+        else:
+            self.select_next_file()
+
+    def select_next_file(self):
+        if not self.current_source_node and self.file_nodes:
+            iterator = iter(self.source_tree.root)
+        else:
+            iterator = iter(self.current_source_node)
+        next_node = iterator.next()
+        while next_node:
+            if next_node.is_file():
+                self.source_tree.select_file(next_node.path)
+                return
+            next_node = iterator.next()
+        self.source_tree.select_file(self.source_tree.root.path)
+
+    def select_unresolved(self):
+        for file_node, _ in self.file_nodes:
+            if not file_node.replace_items:
+                file_node.search(self.data.replacement)
+            unresolved = file_node.unresolved_items()
+            if unresolved:
+                search_item = file_node.get_search_item(unresolved[0])
+                self.source_tree.select_file(file_node.path)
+                cursor = self.source_viewer.textCursor()
+                cursor.setPosition(search_item.position-1)
+                self.source_viewer.setTextCursor(cursor)
+                self.find()
+                return
 
     def handle_search_item(self, search_item, replace_item=None):
         cursor = self.source_viewer.textCursor()
@@ -155,32 +237,39 @@ class Window(QtWidgets.QMainWindow):
         if not replace_item:
             replace_item = search_item
         else:
-            self.current_replace_item = replace_item
+            self.current_search_item = replace_item
+        self.ensure_destination_content()
         cursor = self.destination_viewer.textCursor()
         cursor.setPosition(replace_item.position)
         self.destination_viewer.setTextCursor(cursor)
 
     def validate(self):
-        if self.current_file:
+        if self.current_source_node:
             self.ensure_destination_content()
-            if self.current_replace_item:
-                self.current_replace_item.replace()
-                block = self.destination_viewer.document().findBlock(self.current_replace_item.position)
+            if self.current_search_item:
+                self.current_search_item.replace()
+                block = self.destination_viewer.document().findBlock(self.current_search_item.position)
                 self.destination_viewer.highlighter.rehighlightBlock(block)
-            self.go_next_found()
+            self.go_next_found(self.only_unresolved.isChecked())
 
     def invalidate(self):
-        if self.current_file:
+        if self.current_source_node:
             self.ensure_destination_content()
-            if self.current_replace_item:
-                self.current_replace_item.keep_old()
-                block = self.destination_viewer.document().findBlock(self.current_replace_item.position)
+            if self.current_search_item:
+                self.current_search_item.keep_old()
+                block = self.destination_viewer.document().findBlock(self.current_search_item.position)
                 self.destination_viewer.highlighter.rehighlightBlock(block)
-            self.go_next_found()
+            self.go_next_found(self.only_unresolved.isChecked())
 
     def set_data(self, data):
         self.data = data
-        self.file_tree.set_files(data.files)
+        self.file_nodes = []
+        for source, destination in data.files:
+            source_node = self.source_tree.add_file(source)
+            destination_node = self.destination_tree.add_file(destination)
+            if source_node.is_file():
+                source_node.set_finder(self.data.replacement)
+            self.file_nodes.append((source_node, destination_node))
 
     def set_scroll(self, value):
         for view in self._text_views:
