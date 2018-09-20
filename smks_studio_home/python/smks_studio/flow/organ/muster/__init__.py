@@ -115,13 +115,21 @@ class MusterConfig(flow.Object):
     password_mode = flow.Param('Using Default', PasswordInfoValue).ui(editable=False)
     server_address = flow.Param('supafarm01').ui(editable=False)
     server_port = flow.Param(9881).ui(editable=False)
-    install_path = flow.Param(r'I:\bin\MUSTER9\Muster9.0.4.3').ui(editable=False)
-    sdk_path = flow.Param(r'I:\bin\MUSTER9\Muster-9.0.4.3-sdk-x64\libs\win64\python27').ui(editable=False)
+    install_path = flow.Computed()
+    sdk_path = flow.Computed()
 
     test_connection = flow.Child(TestConnectAction)
     
     def get_console_exe(self):
         return os.path.join(self.install_path.get(), 'Console.exe')
+    
+    def compute_child_value(self, child_value):
+        if child_value is self.install_path:
+            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.5')
+        elif child_value is self.sdk_path:
+            self.sdk_path.set(r'I:\bin\MUSTER9\Muster-9.0.5-sdk-x64\libs\win64\python27')
+        else:
+            super(MusterConfig, self).compute_child_value(child_value)
 
     def get_user_and_password(self):
         return str(getpass.getuser()), str(self.password_mode.get_password())
