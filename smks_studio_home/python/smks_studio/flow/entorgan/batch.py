@@ -34,7 +34,8 @@ def batch_items(worker, log_filename, maya_settings, script, destination_folder)
 
     for i, item in enumerate(items, start=1):
         worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.item.get().name())
-        module.run(worker, item.item.get(), destination_folder)
+        module.run(worker, item, destination_folder)
+        item.touch()
 
 
 
@@ -162,8 +163,24 @@ class BatchItem(flow.Object):
     batch = flow.Parent(2)
 
     item = flow.Connection(flow.Object)
+    status = flow.Param('To Do')
+    progress = flow.Param(0).ui(editor="percent", editable=False)
+    message = flow.Param('')
+
     remove = flow.Child(RemoveFromBatch).ui(hidden=True)
 
+    def get_icon_ref(self):
+        status_to_icon = {
+            'To Do' : 'INV',
+            'In Progress' : 'WIP',
+            'Done' : 'DONE',
+            'Cancelled' : 'OOP',
+            'Error': 'ERR'
+        }
+        icon = status_to_icon.get(self.status.get())
+        if icon is None:
+            return None
+        return ('icons.status', icon)
 
 class ItemsToBatch(flow.Map):
 
@@ -182,12 +199,21 @@ class ItemsToBatch(flow.Map):
         export.item.set(item)
         return export
 
+    def columns(self):
+        return ['Item', 'Status', 'Progress', 'Message']
+
     def _fill_row_cells(self, row, item):
         if item.item.get():
-            row["Name"] = item.item.get().oid()
+            row["Item"] = item.item.get().oid()
         else:
             super(ItemsToBatch, self)._fill_row_cells(row, item)
-            row["Name"] = row["Name"] + "(Item undefined)"
+            row["Item"] = row["Name"] + "(Item undefined)"
+        row['Status'] = item.status.get()
+        row['Progress'] = str(item.progress.get())
+        row['Message'] = item.message.get()
+
+    def _fill_row_style(self, style, item, row):
+        style['icon'] = item.get_icon_ref()
 
 class Batch(flow.Object):
 
