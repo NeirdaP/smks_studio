@@ -72,7 +72,7 @@ class SyncAction(flow.Action):
 
     def make_sync_descriptor(self, from_asset, to_asset):
         descriptor = Descriptor()
-        descriptor.add_replacement(from_asset.name(), to_asset.name())
+        descriptor.add_replacement("(?<![a-zA-Z])"+from_asset.name()+"(?![a-zA-Z])", to_asset.name())
         descriptor.add_entries(
             [
                 (from_asset.mod.scene.get_valid_filename(), to_asset.mod.scene.path()),
