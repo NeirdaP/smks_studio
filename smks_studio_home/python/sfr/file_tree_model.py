@@ -3,8 +3,15 @@ from finder import Finder
 
 
 class FileNode(object):
+    """
+    Object which construct a tree of files as they are represented in the File System
+    """
 
     class Iterator(object):
+        """
+        This iterator walk through the FileNode tree by going to the deepest level and then visiting sibling File or Folder
+        (FileNode with the same parent)
+        """
 
         def __init__(self, start_file_node):
             self.current = start_file_node
@@ -24,6 +31,10 @@ class FileNode(object):
             return self.current
 
     def __init__(self, filename, parent=None):
+        """
+        Make a FileNode tree from the path given by filename
+        :param parent: FileNode parent which will contain this FileNode
+        """
         super(FileNode, self).__init__()
         self.children = dict()
         self.first = None
@@ -46,9 +57,14 @@ class FileNode(object):
 
     def set_finder(self, replacement):
         """
-        :param replacement: tuple (str, str): wildcard -> replacing text
+        Make a finder from the list of replacement
+        :param replacement: list of tuple (str, str): wildcard -> replacing text
         """
         self.finder = Finder(self, replacement)
+        return self.finder
+
+    def remove_finder(self):
+        self.finder = None
 
     def set_parent(self, parent):
         self.parent = parent
@@ -56,6 +72,9 @@ class FileNode(object):
             self.path = '/'.join((parent.path, self.name))
 
     def add_child(self, file_node):
+        """
+        :param file_node: relative path or FileNode
+        """
         if not isinstance(file_node, FileNode):
             file_node = FileNode(file_node)
         if file_node.name in self.children:
@@ -86,6 +105,10 @@ class FileNode(object):
         self.cache = ''
 
     def text(self):
+        """
+        :return: if the FileNode represent a file in the file system then return its content, else if it's a Folder
+        return a list of contained files or folders. Return "No element" otherwise
+        """
         if not self.cache:
             if self.is_file():
                 try:

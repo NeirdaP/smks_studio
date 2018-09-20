@@ -5,6 +5,9 @@ import re
 
 
 class ReplaceState(object):
+    """
+    Enum for the replacement state. Say if we had to replace or keep the current text
+    """
     UNRESOLVED = 0
     REPLACE = 1
     KEEP_OLD = 2

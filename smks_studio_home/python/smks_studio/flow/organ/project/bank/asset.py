@@ -5,7 +5,7 @@ import tempfile
 
 import kabaret.flow as flow
 
-from asset_cloning.descriptor import Descriptor
+from sfr.descriptor import Descriptor
 
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
@@ -100,7 +100,7 @@ class SyncAction(flow.Action):
 
             descriptor_file = self.make_sync_descriptor(from_asset, to_asset)
 
-            subprocess.call([sys.executable, '-m', 'asset_cloning.gui', descriptor_file])
+            subprocess.call([sys.executable, '-m', 'sfr.gui', descriptor_file])
 
             os.remove(descriptor_file)
             return self.get_result()

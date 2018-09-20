@@ -1,9 +1,9 @@
 def _print_help():
     logging.info("CloDE UI:\n"
                  "usage:\n"
-                 "\tasset_cloning <data_file>\n\n"
+                 "\tsfr.gui <data_file>\n\n"
                  "\t<data_file>: File describing files to clone and expression to change before cloning, "
-                 "use asset_cloning.SyncData class for creating this file")
+                 "use sfr.Descriptor class for creating this file")
     exit(1)
 
 
