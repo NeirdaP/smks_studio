@@ -53,8 +53,8 @@ class SubmitBatchJob(RunJobAction):
         if not self._batches.destination_folder.get():
             self.message.set("<font color='orange'>Please set a destination folder.</font>")
             return [self.CANCEL]
-        if not self._batches.export_script.is_reversioned.get():
-            self.message.set("<font color='orange'>Please set the export script.</font>")
+        if not self._batches.batch_script.is_reversioned.get():
+            self.message.set("<font color='orange'>Please set the batch script.</font>")
             return [self.CANCEL]
         self.message.set("Execute script %r for destination %s" % (self._batches.script_file(),
                                                                    self._batches.destination_folder.get()))
@@ -158,12 +158,55 @@ class RemoveFromBatch(flow.Action):
         self._batch.remove(self._item.name())
         batch.touch()
 
+
+class SetStatusAction(flow.action.ChoiceValueSetAction):
+
+    _task = flow.Parent(2)
+
+    def run(self, button):
+        super(SetStatusAction, self).run(button)
+        self._task.touch() # ensure card's Tasks map show the change
+
+class SetTodoAction(SetStatusAction):
+    ICON = ('icons.status', 'INV')
+    VALUE_TO_SET = 'WAIT'
+
+
+class SetInProgressAction(SetStatusAction):
+    ICON = ('icons.status', 'WIP')
+    VALUE_TO_SET = 'WIP'
+
+
+class SetDoneAction(SetStatusAction):
+    ICON = ('icons.status', 'DONE')
+    VALUE_TO_SET = 'DONE'
+
+
+class SetCancelledAction(SetStatusAction):
+    ICON = ('icons.status', 'OOP')
+    VALUE_TO_SET = 'OOP'
+
+
+
+class BatchStatus(flow.values.ChoiceValue):
+
+    CHOICES = ['WAIT', 'WIP', 'OOP', 'DONE', 'ERR']
+
+    to_do = flow.Child(SetTodoAction)
+    # in_progress = flow.Child(SetInProgressAction)
+    # done = flow.Child(SetDoneAction)
+    cancelled = flow.Child(SetCancelledAction)
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES[0]
+
 class BatchItem(flow.Object):
 
     batch = flow.Parent(2)
 
     item = flow.Connection(flow.Object)
-    status = flow.Param('To Do')
+    status = flow.Param(BatchStatus.default(), BatchStatus)
     progress = flow.Param(0).ui(editor="percent", editable=False)
     message = flow.Param('')
 
@@ -171,11 +214,11 @@ class BatchItem(flow.Object):
 
     def get_icon_ref(self):
         status_to_icon = {
-            'To Do' : 'INV',
-            'In Progress' : 'WIP',
-            'Done' : 'DONE',
-            'Cancelled' : 'OOP',
-            'Error': 'ERR'
+            'WAIT' : 'INV',
+            'WIP' : 'WIP',
+            'DONE' : 'DONE',
+            'OOP' : 'OOP',
+            'ERR': 'ERR'
         }
         icon = status_to_icon.get(self.status.get())
         if icon is None:
@@ -194,10 +237,10 @@ class ItemsToBatch(flow.Map):
 
     def add_batch_item(self, item):
         self._count.incr()
-        name = 'Export%02i'% self._count.get()
-        export = self.add(name)
-        export.item.set(item)
-        return export
+        name = 'Batch%02i'% self._count.get()
+        batch = self.add(name)
+        batch.item.set(item)
+        return batch
 
     def columns(self):
         return ['Item', 'Status', 'Progress', 'Message']
@@ -288,11 +331,11 @@ class Batches(flow.Object, FolderMixin):
     _drop_file_action = flow.Child(DropFile)
 
     destination_folder = flow.Param('')
-    export_script = flow.Child(PythonScript)
+    batch_script = flow.Child(PythonScript)
     batches = flow.Child(BatchesMap)
 
     def accept_object(self, o):
         return isinstance(o, flow.Object)
 
     def script_file(self):
-        return self.export_script.get_valid_filename()
+        return self.batch_script.path()
