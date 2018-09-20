@@ -1,3 +1,5 @@
+import os
+
 from qtpy import QtWidgets, QtGui, QtCore
 
 from file_tree_view import FileTreeWidget
@@ -90,18 +92,24 @@ class Window(QtWidgets.QMainWindow):
 
     def process_cloning(self):
         for source, destination in self.file_nodes:
-            with open(destination.path, 'w') as fs:
-                fs.write(source.finder.result())
+            if source.finder:
+                try:
+                    os.makedirs(os.path.dirname(destination.path))
+                except OSError:
+                    pass
+                with open(destination.path, 'w') as fs:
+                    fs.write(source.finder.result())
 
     def _handle_accept(self):
         unresolved = False
         for source_node, _ in self.file_nodes:
             finder = source_node.finder
-            if not finder.processed():
-                finder.search()
-            if finder.unresolved_items():
-                unresolved = True
-                break
+            if finder:
+                if not finder.processed():
+                    finder.search()
+                if finder.unresolved_items():
+                    unresolved = True
+                    break
         if unresolved:
             button = QtWidgets.QMessageBox.warning(self, "Unresolved",
                                                    "There is unresolved replacements. Are you sure to clone files now ?",
