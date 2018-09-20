@@ -14,13 +14,14 @@ from .batch import Batches
 
 seq_module.OriginalSequence = seq_module.Sequence
 
+class OnValidateParams(anim_module.OnValidateParams):
+    do_bake = flow.Param(False).ui(editable=False, editor="bool")
+
 class PatchedAnim(anim_module.Anim):
-    on_validate_options = anim_module.Anim.on_validate_options.ui(hidden=True)
+    on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(PatchedAnim, self).__init__(parent, name)
-        self.on_validate_options.do_bake.set(False)
-
 
 class Shot(shot_module.Shot):
 
