@@ -4,14 +4,16 @@ import subprocess
 
 from kabaret import flow
 
-from smks_studio.flow.organ.action.maya import MayaEnv2015
+from smks_studio.flow.organ.file.file import FolderMixin
 from smks_studio.flow.organ.action.local_job import MayaLocalJob, RunJobAction, Jobs
 from smks_studio.flow.organ.utils.python import get_call_script
+
+from .script_file import PythonScript
 
 
 def batch_items(worker, log_filename, maya_settings, script, destination_folder):
     import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
-    import importlib
+    import imp
     import sys, os
 
     def print_message(message):
@@ -24,14 +26,14 @@ def batch_items(worker, log_filename, maya_settings, script, destination_folder)
     worker.set_log_filename(log_filename)
 
     module = os.path.dirname(script), os.path.basename(script).replace('.py', '')
-    print("Import script: %r" % (module, ))
+    print("Import script: %r" % script)
 
     sys.path.append(module[0])
-    module = importlib.import_module(module[1])
+    module = imp.load_source(module[1].replace("=",'_').replace('.','_'), script)
     maya_module.apply_maya_settings(maya_settings, print_message)
 
     for i, item in enumerate(items, start=1):
-        worker.set_progress(i, NB_STEPS, 'Initializing Shad Anim.')
+        worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.item.get().name())
         module.run(worker, item.item.get(), destination_folder)
 
 
@@ -50,10 +52,10 @@ class SubmitBatchJob(RunJobAction):
         if not self._batches.destination_folder.get():
             self.message.set("<font color='orange'>Please set a destination folder.</font>")
             return [self.CANCEL]
-        if not self._batches.export_script.get():
-            self.message.set("<font color='orange'>Please set an export script.</font>")
+        if not self._batches.export_script.is_reversioned.get():
+            self.message.set("<font color='orange'>Please set the export script.</font>")
             return [self.CANCEL]
-        self.message.set("Execute script %r for destination %s" % (self._batches.export_script.get(),
+        self.message.set("Execute script %r for destination %s" % (self._batches.script_file(),
                                                                    self._batches.destination_folder.get()))
         return [self.CANCEL, self.OK]
 
@@ -62,7 +64,7 @@ class SubmitBatchJob(RunJobAction):
             super(SubmitBatchJob, self).run(button)
 
     def _configure_job(self, job, button):
-        job.script.set(self._batches.export_script.get())
+        job.script.set(self._batches.script_file())
         job.destination.set(self._batches.destination_folder.get())
 
 class BatchJob(MayaLocalJob):
@@ -151,9 +153,9 @@ class RemoveFromBatch(flow.Action):
         return False
 
     def run(self, button):
+        batch = self._batch
         self._batch.remove(self._item.name())
-        self._batch.touch()
-
+        batch.touch()
 
 class BatchItem(flow.Object):
 
@@ -161,28 +163,6 @@ class BatchItem(flow.Object):
 
     item = flow.Connection(flow.Object)
     remove = flow.Child(RemoveFromBatch).ui(hidden=True)
-
-    def do_export(self, stdout=None, stderr=None):
-        if not self.item.get():
-            raise ValueError("No item set !")
-        try:
-            if os.path.isfile(self.item.get().path()):
-                print "Run %r %r %r!" % (self.batch.export_script.get(), self.item.get().path(),
-                                         self.batch.destination_folder.get())
-                env = MayaEnv2015(os.environ.copy())
-
-                command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.entorgan.runner',
-                                self.batch.export_script.get(), self.item.get().path(),
-                                self.batch.destination_folder.get()]
-                env_dict = env.get_env()
-                try:
-                    subprocess.check_call(command_args, env=env_dict, stdout=stdout, stderr=stderr)
-                except subprocess.CalledProcessError:
-                    raise RuntimeError("An error occurred when executing the script.\nPlease see the log.")
-                return
-        except AttributeError:
-            pass
-        raise ValueError("The item %r is not a file !" % self.item.get().name())
 
 
 class ItemsToBatch(flow.Map):
@@ -222,7 +202,7 @@ class Batch(flow.Object):
         return os.path.join(self._batches.destination_folder, self.name)
 
     def accept_object(self, o):
-        return isinstance(o, flow.Object)
+        return self._batches.accept_object(o)
 
 
 class AddNewBatchAction(flow.Action):
@@ -277,10 +257,16 @@ class DropFile(flow.ConnectAction):
         print urls
 
 
-class Batches(flow.Object):
+class Batches(flow.Object, FolderMixin):
 
     _drop_file_action = flow.Child(DropFile)
 
     destination_folder = flow.Param('')
-    export_script = flow.Param('')
+    export_script = flow.Child(PythonScript)
     batches = flow.Child(BatchesMap)
+
+    def accept_object(self, o):
+        return isinstance(o, flow.Object)
+
+    def script_file(self):
+        return self.export_script.get_valid_filename()
