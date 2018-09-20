@@ -1,8 +1,6 @@
 import time
 import os
-import getpass
 import subprocess
-import importlib
 
 from kabaret import flow
 
@@ -11,22 +9,30 @@ from smks_studio.flow.organ.action.local_job import MayaLocalJob, RunJobAction, 
 from smks_studio.flow.organ.utils.python import get_call_script
 
 
-def batch_items(worker, log_filename, maya_settings, items, script, destination_folder):
+def batch_items(worker, log_filename, maya_settings, script, destination_folder):
     import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
+    import importlib
+    import sys, os
 
     def print_message(message):
         print(message)
+
+    items = worker.job.get_batch_items()
 
     NB_STEPS = len(items)
 
     worker.set_log_filename(log_filename)
 
-    module = importlib.import_module(script)
+    module = os.path.dirname(script), os.path.basename(script).replace('.py', '')
+    print("Import script: %r" % (module, ))
+
+    sys.path.append(module[0])
+    module = importlib.import_module(module[1])
     maya_module.apply_maya_settings(maya_settings, print_message)
 
     for i, item in enumerate(items, start=1):
         worker.set_progress(i, NB_STEPS, 'Initializing Shad Anim.')
-        module.run(worker, item, destination_folder)
+        module.run(worker, item.item.get(), destination_folder)
 
 
 
@@ -64,6 +70,8 @@ class BatchJob(MayaLocalJob):
     batch = flow.Parent(2)
     batches = flow.Parent(5)
 
+    show_console = MayaLocalJob.show_console.ui(hidden=True)
+
     script = flow.Param('').ui(editable=False)
     destination = flow.Param('').ui(editable=False)
 
@@ -78,7 +86,6 @@ class BatchJob(MayaLocalJob):
         maya_settings = project.settings.maya.get_maya_settings()
         script = self.get_batch_script()
         destination = self.get_batch_folder()
-        items = self.get_batch_items()
 
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -86,7 +93,6 @@ class BatchJob(MayaLocalJob):
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
-            items=items,
             script=script,
             destination_folder=destination
         )
@@ -99,7 +105,7 @@ class BatchJob(MayaLocalJob):
         return self.script.get()
 
     def get_batch_items(self):
-        return self.batch.items.mapped_name()
+        return self.batch.items.mapped_items()
 
 
 class BatchJobs(Jobs):
