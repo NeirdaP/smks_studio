@@ -17,6 +17,13 @@ class Descriptor:
     def add_entry(self, source_file, destination_file):
         self.files.add((source_file, destination_file))
 
+    def add_entries(self, entries):
+        """
+        :param entries: list of tuple(str, str) -> source, destination
+        """
+        for entry in entries:
+            self.files.add(entry)
+
     def add_replacement(self, expression, replacing_text):
         self.replacement.add((expression, replacing_text))
 
