@@ -79,6 +79,8 @@ class SyncAction(flow.Action):
                 (from_asset.facial.scene.get_valid_filename(), to_asset.facial.scene.path()),
                 (from_asset.setup.scene.get_valid_filename(), to_asset.setup.scene.path()),
                 (from_asset.hair.scene.get_valid_filename(), to_asset.hair.scene.path()),
+                (from_asset.shad_render.stage.get_valid_filename(), to_asset.shad_render.stage.path()),
+                (from_asset.shad_render.vsl.get_valid_filename(), to_asset.shad_render.vsl.path()),
                 (from_asset.shad_anim.for_anim_scene.get_valid_filename(), to_asset.shad_anim.for_anim_scene.path()),
             ]
         )
