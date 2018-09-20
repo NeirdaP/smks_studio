@@ -7,7 +7,7 @@ import smks_studio.flow.organ.project.film as film_module
 import smks_studio.flow.organ.project.film.shot as shot_module
 import smks_studio.flow.organ.project.film.sequence as seq_module
 
-from .export_batch import ExportBatches
+from .batch import Batches
 
 seq_module.OriginalSequence = seq_module.Sequence
 
@@ -38,6 +38,7 @@ class Sequence(seq_module.OriginalSequence):
 class Film(film_module.Film):
 
     bank = film_module.Film.bank.ui(hidden=True)
+    export = flow.Child(Batches)
 
 
 class Films(film_module.Films):
@@ -49,7 +50,6 @@ class Films(film_module.Films):
 
 class EntorganProject(OrganProject):
     films = flow.Child(Films)
-    export_batches = flow.Child(ExportBatches)
     settings = OrganProject.settings
     admin = OrganProject.admin
     vraks = OrganProject.vraks.ui(hidden=True)
@@ -59,3 +59,4 @@ class EntorganProject(OrganProject):
     def __init__(self, *args, **kwargs):
         super(EntorganProject, self).__init__(*args, **kwargs)
         seq_module.Sequence = Sequence
+        film_module.Film = Film
