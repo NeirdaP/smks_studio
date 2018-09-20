@@ -13,6 +13,7 @@ import smks_studio.flow.organ.project.film.anim as anim_module
 from .batch import Batches
 
 seq_module.OriginalSequence = seq_module.Sequence
+shot_module.OriginalShot = shot_module.Shot
 
 class OnValidateParams(anim_module.OnValidateParams):
     do_bake = flow.Param(False).ui(editable=False, editor="bool")
@@ -25,7 +26,7 @@ class PatchedAnim(anim_module.Anim):
     on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
 
 
-class Shot(shot_module.Shot):
+class Shot(shot_module.OriginalShot):
 
     anim = flow.Child(PatchedAnim)
     fx = shot_module.Shot.fx
@@ -101,5 +102,6 @@ class EntorganProject(OrganProject):
     def __init__(self, *args, **kwargs):
         super(EntorganProject, self).__init__(*args, **kwargs)
         seq_module.Sequence = Sequence
+        shot_module.Shot = Shot
         film_module.Film = Film
         bank_module.Bank = Bank
