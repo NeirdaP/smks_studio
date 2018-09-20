@@ -56,7 +56,7 @@ class FilmBatches(Batches):
 class Film(film_module.Film):
 
     bank = film_module.Film.bank.ui(hidden=True)
-    export = flow.Child(FilmBatches)
+    batches = flow.Child(FilmBatches)
 
 
 class Films(film_module.Films):
