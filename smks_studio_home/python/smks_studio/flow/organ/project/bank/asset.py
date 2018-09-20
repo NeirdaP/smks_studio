@@ -1,12 +1,16 @@
 # lib imports
 
 import os
+import tempfile
 
 import kabaret.flow as flow
+
+from asset_cloning.descriptor import Descriptor
 
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
+from ...organ_procs import utils as reversion_utils
 
 from .mod import Mod
 from .facial import Facial
@@ -52,6 +56,107 @@ class AssetSourcesFolder(Browser):
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
 
+class SyncAction(flow.Action):
+
+    _asset = flow.Parent()
+    from_asset = flow.Connection()
+
+    CANCEL, OK = "Cancel", "Synchronize"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Synchronize:")
+        return [self.CANCEL, self.OK]
+
+    def make_sync_descriptor(self, from_asset, to_asset):
+        descriptor = Descriptor()
+        descriptor.add_replacement(from_asset.name(), to_asset.name())
+        descriptor.add_entries(
+            [
+                (from_asset.mod.scene.get_valid_filename(), to_asset.mod.scene.path()),
+                (from_asset.facial.scene.get_valid_filename(), to_asset.facial.scene.path()),
+                (from_asset.setup.scene.get_valid_filename(), to_asset.setup.scene.path()),
+                (from_asset.hair.scene.get_valid_filename(), to_asset.hair.scene.path()),
+                (from_asset.shad_anim.for_anim_scene.get_valid_filename(), to_asset.shad_anim.for_anim_scene.path()),
+            ]
+        )
+        tmp_file = tempfile.NamedTemporaryFile('w', delete=False)
+        tmp_file.close()
+        descriptor.save(tmp_file.name)
+        return tmp_file.name
+
+    def run(self, button):
+        if button == self.OK:
+            import subprocess
+            import sys
+
+            if not self.from_asset.get():
+                self.message.set("<font color='orange'>Please set a asset from which we should synchronize</font>")
+                return self.get_result(close=False)
+            from_asset = self.from_asset.get()
+            to_asset = self._asset
+
+            descriptor_file = self.make_sync_descriptor(from_asset, to_asset)
+
+            subprocess.call([sys.executable, '-m', 'asset_cloning.gui', descriptor_file])
+
+            os.remove(descriptor_file)
+            return self.get_result()
+
+
+class PublishAllAction(flow.Action):
+
+    _asset = flow.Parent()
+
+    publish_message = flow.Param('__ Publish All __')
+
+    CANCEL, OK = "Cancel", "Publish"
+
+    ICON = "rvs_publish"
+
+    def needs_dialog(self):
+        return True
+
+    def scenes_to_validate(self):
+        scenes = [
+            self._asset.mod.scene,
+            self._asset.facial.scene,
+            self._asset.setup.scene,
+            self._asset.hair.scene,
+            self._asset.shad_anim.for_anim_scene,
+        ]
+
+        return [
+            scene
+            for scene in scenes
+            if scene.exists.get() and (not scene.is_reversioned.get() or scene.locked_by.get())
+        ]
+
+    def get_buttons(self):
+        self.message.set("Publish:" + '\n- '.join( [''] + [
+            scene._mng.parent.name()
+            for scene in self.scenes_to_validate()
+        ]))
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        error = False
+        message = ''
+        def print_message(message):
+            print message
+        for scene in self.scenes_to_validate():
+            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, print_message)
+            if error:
+                error = True
+                message = message + '\n' + msg
+            scene.touch()
+            scene._mng.parent.touch()
+        if error:
+            self.message.set("Something went wrong:" + message)
+            return self.get_result(close=False)
+        return self.get_result()
 
 class Asset(flow.Object, FolderMixin):
     
@@ -71,7 +176,9 @@ class Asset(flow.Object, FolderMixin):
     shad_anim = flow.Child(ShadAnim).ui(label='Actor')
 
     sources = flow.Child(AssetSourcesFolder)
-        
+
+    synchronize_from_asset = flow.Child(SyncAction).ui(hidden=True)
+    publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
     def compute_child_value(self, child_value):
@@ -105,6 +212,7 @@ class Asset(flow.Object, FolderMixin):
 #    def get_render_camera_name(self):
 #        return None
 
+SyncAction.from_asset.related_type = Asset.ref_type()
 
 class AssetConfig(flow.Object):
 
