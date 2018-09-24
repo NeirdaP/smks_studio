@@ -92,12 +92,13 @@ class EntorganProject(OrganProject):
 
     banks = flow.Child(Banks)
     films = flow.Child(Films)
+    edith = OrganProject.edith
 
     settings = OrganProject.settings
     admin = OrganProject.admin
     vraks = OrganProject.vraks.ui(hidden=True)
-    edith = OrganProject.edith.ui(hidden=True)
     muster= OrganProject.muster.ui(hidden=True)
+
 
     def __init__(self, *args, **kwargs):
         super(EntorganProject, self).__init__(*args, **kwargs)
