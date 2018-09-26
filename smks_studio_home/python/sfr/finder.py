@@ -135,7 +135,7 @@ class Finder(object):
 
     def _search_process(self):
         text = self.document.text()
-        self.search_items.clear()
+        self.search_items = dict()
 
         new_items = set()
         for wildcard, replacing in self.replacement:
@@ -147,8 +147,9 @@ class Finder(object):
                     sleep(0.01)
                 if self.stop_thread:
                     break
+        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
 
-        self.replace_items.clear()
+        self.replace_items = dict()
         i = 0
         result = ''
         for search_item in self.search_items.values():
@@ -163,19 +164,22 @@ class Finder(object):
                 break
             else:
                 sleep(0.01)
+        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+
         self.thread = None
         self._processed = True
 
     def search(self):
         self.stop_search_process()
         text = self.document.text()
-        self.search_items.clear()
+        self.search_items = dict()
 
         for regex, replacing in self.replacement:
             for match in regex.finditer(text):
                 self._add_search_item(match, replacing)
+        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
 
-        self.replace_items.clear()
+        self.replace_items = dict()
         i = 0
         result = ''
         for item in self.search_items.values():
@@ -184,6 +188,8 @@ class Finder(object):
             self.replace_items[len(result)] = replace_item
             result = result + replace_item.preview_text()
             i = item.position + item.length
+        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+
         self.items_found(self.search_items.values(), self.search_items)
 
         self._processed = True
