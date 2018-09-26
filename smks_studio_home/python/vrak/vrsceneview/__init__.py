@@ -3,12 +3,12 @@
 
 '''
 
-from .gui.qt import QtGui
+from .gui.qt import QtWidgets
 
 from .gui.widgets.main_window import MainWindow
 
 def main(pyvrscene):
-    app = QtGui.QApplication([])
+    app = QtWidgets.QApplication([])
     mw = MainWindow()
     mw.show()
     

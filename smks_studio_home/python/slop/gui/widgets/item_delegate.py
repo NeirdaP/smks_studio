@@ -4,9 +4,9 @@
 
 '''
 
-from ..qt import QtCore, QtGui, _deal_with_pyqt_variant
+from ..qt import QtCore, QtWidgets, _deal_with_pyqt_variant
 
-class ItemDelegate(QtGui.QStyledItemDelegate):
+class ItemDelegate(QtWidgets.QStyledItemDelegate):
     
     def __init__(self, app, parent):
         super(ItemDelegate, self).__init__(parent)

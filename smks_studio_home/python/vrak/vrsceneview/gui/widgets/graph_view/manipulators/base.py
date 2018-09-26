@@ -4,7 +4,7 @@
 '''
 
 
-from ....qt import QtGui, QtCore
+from ....qt import QtWidgets, QtCore
 
 class ManipulatorStates(object):
 
@@ -43,7 +43,7 @@ class Manipulators(QtCore.QObject):
         self._states = ManipulatorStates()
         self._manipulators = manipulators # tuple of Manipulator
 
-        self._view = view       # QtGui.QGraphicsView
+        self._view = view       # QtWidgets.QGraphicsView
         self._viewport = view.viewport()
         self._view.setMouseTracking(True)
 
@@ -100,7 +100,7 @@ class Manipulators(QtCore.QObject):
                 self._states.track = True
 
         elif event.type() == QtCore.QEvent.MouseButtonRelease:
-            if not QtGui.QApplication.mouseButtons():
+            if not QtWidgets.QApplication.mouseButtons():
                 self._states.track = False
 
         elif event.type() ==  QtCore.QEvent.Wheel:
@@ -138,11 +138,11 @@ class Manipulator(object):
         return (
             (
                 self._modifiers is None 
-                or QtGui.QApplication.keyboardModifiers() == self._modifiers
+                or QtWidgets.QApplication.keyboardModifiers() == self._modifiers
             ) and (
                 self._mouse_buttons is None
                 or
-                QtGui.QApplication.mouseButtons() == self._mouse_buttons
+                QtWidgets.QApplication.mouseButtons() == self._mouse_buttons
             ) and (
                 event.type() in self._event_types
             )

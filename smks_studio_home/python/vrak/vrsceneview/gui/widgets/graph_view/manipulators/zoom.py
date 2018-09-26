@@ -3,7 +3,7 @@
 
 '''
 
-from ....qt import QtGui, QtCore
+from ....qt import QtCore
 
 from .base import Manipulator
 

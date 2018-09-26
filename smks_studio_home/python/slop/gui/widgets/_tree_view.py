@@ -5,7 +5,7 @@
 '''
 from ...app.view import ViewMixin
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets
 
 from . import item_delegate    
 from . import input_dialog
@@ -34,7 +34,7 @@ class TreeViewEventFilter(QtCore.QObject):
     def set_command(self, key, callback):
         self._keys[key] = callback
 
-class DNDTree(QtGui.QTreeView):
+class DNDTree(QtWidgets.QTreeView):
     
     def __init__(self, view):
         super(DNDTree, self).__init__(view)
@@ -61,26 +61,26 @@ class DNDTree(QtGui.QTreeView):
         self.setDragDropMode(self.NoDragDrop)
         return super(DNDTree, self).dropEvent(event)
 
-class TreeView(QtGui.QWidget, ViewMixin):
+class TreeView(QtWidgets.QWidget, ViewMixin):
     def __init__(self, app, parent):
-        QtGui.QWidget.__init__(self, parent)
+        QtWidgets.QWidget.__init__(self, parent)
         ViewMixin.__init__(self, app)
         
         
         # Menu
-        self.menubar = QtGui.QMenuBar(self)
+        self.menubar = QtWidgets.QMenuBar(self)
         self.view_menu = self.menubar.addMenu(self.view_title())
 
         # Tools
         self._header_tools = {}
-        self._header_tools_layout = QtGui.QHBoxLayout()
+        self._header_tools_layout = QtWidgets.QHBoxLayout()
                 
         # Tree
         self.tree = DNDTree(self)
         self.tree.setSelectionMode(self.tree.ExtendedSelection)
         self.tree.header().setStretchLastSection(False) # makes annoying horizontal scroll
         self.tree.setAutoScroll(False)
-        self.tree.header().setResizeMode(QtGui.QHeaderView.ResizeToContents)
+        self.tree.header().setResizeMode(QtWidgets.QHeaderView.ResizeToContents)
 
         self.tree.doubleClicked.connect(self._on_double_click)
         self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
@@ -89,7 +89,7 @@ class TreeView(QtGui.QWidget, ViewMixin):
         model = self._create_model()
         self.tree.setModel(model)
 
-        selection_model = QtGui.QItemSelectionModel(model)
+        selection_model = QtCore.QItemSelectionModel(model)
         selection_model.currentChanged.connect(self._on_current_changed)
         selection_model.selectionChanged.connect(self._on_selection_changed)
         self.tree.setSelectionModel(selection_model)
@@ -98,14 +98,14 @@ class TreeView(QtGui.QWidget, ViewMixin):
         self.tree.installEventFilter(self._event_filter)
 
         # Layout
-        lo = QtGui.QVBoxLayout()
+        lo = QtWidgets.QVBoxLayout()
         lo.setContentsMargins(0,0,0,0)
         lo.setSpacing(0)
         self.setLayout(lo)
-        hlo = QtGui.QHBoxLayout()
+        hlo = QtWidgets.QHBoxLayout()
         hlo.setContentsMargins(0,0,0,0)
         hlo.addWidget(self.menubar)
-        self._header_widget_layout = QtGui.QHBoxLayout()
+        self._header_widget_layout = QtWidgets.QHBoxLayout()
         hlo.addLayout(self._header_widget_layout, 100)
         hlo.addLayout(self._header_tools_layout)
         lo.addLayout(hlo)
@@ -128,7 +128,7 @@ class TreeView(QtGui.QWidget, ViewMixin):
     def add_header_tool(self, tool_id, label, tooltip, f):
         def pyside_and_pyqt_handler(checked=None, f=f):
             f()
-        b = QtGui.QToolButton(self)
+        b = QtWidgets.QToolButton(self)
         self._header_tools[tool_id] = b
         b.setText(label)
         b.clicked.connect(pyside_and_pyqt_handler)
@@ -232,7 +232,7 @@ class TreeView(QtGui.QWidget, ViewMixin):
         return (index, current_item, selected_items)
     
     def _build_menu(self, label_and_cmds, current_item_id, selected_item_ids, index=None):
-        menu = QtGui.QMenu(self)
+        menu = QtWidgets.QMenu(self)
         if index is not None and index.isValid() and index.column() == 0:
             if self.tree.model().hasChildren(index):
                 if self.tree.isExpanded(index):

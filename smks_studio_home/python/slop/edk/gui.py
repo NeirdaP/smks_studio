@@ -4,7 +4,7 @@
 
 '''
 
-from ..gui.qt import QtCore, QtGui
+from ..gui.qt import QtCore, QtWidgets
 from ..gui.widgets.value_editor import ValueEditor
 
 
