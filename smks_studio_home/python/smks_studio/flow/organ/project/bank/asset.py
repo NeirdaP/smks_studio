@@ -63,12 +63,29 @@ class SyncAction(flow.Action):
 
     CANCEL, OK = "Cancel", "Synchronize"
 
+    def __init__(self, parent, name):
+        super(SyncAction, self).__init__(parent, name)
+        self.warned = ''
+
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
+        self.warned = ''
         self.message.set("Synchronize:")
         return [self.CANCEL, self.OK]
+
+    def check_unvalidated(self, from_asset):
+        files = [
+            from_asset.mod.scene,
+            from_asset.facial.scene,
+            from_asset.setup.scene,
+            from_asset.hair.scene,
+            from_asset.shad_render.stage,
+            from_asset.shad_render.vsl,
+            from_asset.shad_anim.scene
+        ]
+        return [work for work in files if not work.is_validated() or work.locked_by.get()]
 
     def make_sync_descriptor(self, from_asset, to_asset):
         descriptor = Descriptor()
@@ -89,21 +106,33 @@ class SyncAction(flow.Action):
         descriptor.save(tmp_file.name)
         return tmp_file.name
 
+    def launch_sfr(self, descriptor_file):
+        import subprocess
+        import sys
+
+        subprocess.call([sys.executable, '-m', 'sfr.gui', descriptor_file])
+
     def run(self, button):
         if button == self.OK:
-            import subprocess
-            import sys
-
             if not self.from_asset.get():
                 self.message.set("<font color='orange'>Please set a asset from which we should synchronize</font>")
                 return self.get_result(close=False)
             from_asset = self.from_asset.get()
             to_asset = self._asset
 
+            if self.warned != self.from_asset.name():
+                unvalidated = self.check_unvalidated(from_asset)
+                if unvalidated:
+                    self.message.set(
+                        "<font color='orange'>WARNING: there are some unvalidated works<br></font color='orange'><br/>"
+                        + "Synchronize:"
+                    )
+                    # "\nPlease check:<br>\n-%s<br>\n" % '<br>\n-'.join([os.path.basename(work.filename.get()) for work in unvalidated])
+                    self.warned = self.from_asset.name()
+                    return self.get_result(close=False)
+
             descriptor_file = self.make_sync_descriptor(from_asset, to_asset)
-
-            subprocess.call([sys.executable, '-m', 'sfr.gui', descriptor_file])
-
+            self.launch_sfr(descriptor_file)
             os.remove(descriptor_file)
             return self.get_result()
 
