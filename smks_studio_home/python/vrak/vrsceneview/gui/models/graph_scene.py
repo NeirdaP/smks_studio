@@ -3,7 +3,7 @@
 
 '''
 
-from ..qt import QtWidgets, QtCore
+from ..qt import QtWidgets, QtCore, QtGui
 
 class Button(QtWidgets.QGraphicsRectItem):
 
