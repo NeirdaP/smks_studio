@@ -208,7 +208,8 @@ class ItemOpinionView(_tree_view.TreeView):
             return
         
         if event.event_type == 'UPDATE':
-            if event.data_id == 'item.current':
+
+            if event.data_id in ('item.current', 'stage', 'Scene'):
                 self.update_all()
                 return
                         
@@ -221,4 +222,5 @@ class ItemOpinionView(_tree_view.TreeView):
         
     def update_all(self):
         self.tree.model().reset()
-        self.tree.expandAll()
+        if self.app.cmds.item.current.get(): # don't show all if root -> request of Max
+            self.tree.expandAll()
