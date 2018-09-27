@@ -18,9 +18,9 @@ from slop.gui.widgets.main_window import MainWindow
 from slop.gui import resources
 
 def main(title='SLOP', argv=[]):
-    from slop.gui.qt import QtCore, QtGui
+    from slop.gui.qt import QtCore, QtWidgets
     
-    qt_app = QtGui.QApplication(argv)
+    qt_app = QtWidgets.QApplication(argv)
     slop_app = App(resources, title=title, argv=argv)
 
     w = MainWindow(slop_app, parent=None, title=title)

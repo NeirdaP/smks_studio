@@ -7,7 +7,7 @@ import os
 import fnmatch
 import time
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets
 
 from . import log_widget
 
@@ -18,7 +18,7 @@ def get_string(v):
     except AttributeError:
         return str(v)
 
-class ListWidget(QtGui.QWidget):
+class ListWidget(QtWidgets.QWidget):
     # NB: PLEASE SYNC THIS CODE WITH /SupaDevRepository/python/smks/appli/modules/rvs/dialogs.py -> _ComplexMultiSelect class
     def __init__(self, parent, single_selection=True):
         super(ListWidget, self).__init__(parent)
@@ -29,68 +29,68 @@ class ListWidget(QtGui.QWidget):
         self._single_selection = False
                 
         # left widgets
-        self.filter_le = QtGui.QLineEdit(self)
+        self.filter_le = QtWidgets.QLineEdit(self)
         self.filter_le.setToolTip('Filter list\nSeparate filters with a space, they are or\'ed filters together.\nYou can use straight strings or wildcard patterns.')
-        self.filter_case_cb = QtGui.QCheckBox(self)
+        self.filter_case_cb = QtWidgets.QCheckBox(self)
         self.filter_case_cb.setToolTip('Use case sensitive filter')
-        self.select_all_btn = QtGui.QToolButton(self)
+        self.select_all_btn = QtWidgets.QToolButton(self)
         self.select_all_btn.setText('*')
         self.select_all_btn.setToolTip('Select all')
         
-        self.lw = QtGui.QListWidget(self)
+        self.lw = QtWidgets.QListWidget(self)
         self.lw.setSelectionRectVisible(True)
         self.lw.setSelectionMode(self.lw.ExtendedSelection)
     
         # left to right controls
-        self._add_to_selected = QtGui.QToolButton(self)
+        self._add_to_selected = QtWidgets.QToolButton(self)
         self._add_to_selected.setText('>>')
         self._add_to_selected.setToolTip('Add to selected items')
         self._add_to_selected.clicked.connect(self._on_add_to_selected)
         
-        self._remove_from_selected = QtGui.QToolButton(self)
+        self._remove_from_selected = QtWidgets.QToolButton(self)
         self._remove_from_selected.setText('<<')
         self._remove_from_selected.setToolTip('Remove from selected items')
         self._remove_from_selected.clicked.connect(self._on_remove_from_selected)
         
         # right widgets
-        self.selected_panel = QtGui.QWidget(self)
-        self.selected_panel.setLayout(QtGui.QVBoxLayout())
+        self.selected_panel = QtWidgets.QWidget(self)
+        self.selected_panel.setLayout(QtWidgets.QVBoxLayout())
         self.selected_panel.layout().setContentsMargins(0,0,0,0) 
-        self.selected_lw = QtGui.QListWidget(self.selected_panel)
+        self.selected_lw = QtWidgets.QListWidget(self.selected_panel)
         self.selected_lw.setSelectionRectVisible(True)
         self.selected_lw.setSelectionMode(self.selected_lw.ExtendedSelection)
         self.selected_panel.layout().addWidget(self.selected_lw)
         
         # Layouts
-        filter_lo = QtGui.QHBoxLayout()
+        filter_lo = QtWidgets.QHBoxLayout()
         filter_lo.addWidget(self.filter_le)
         filter_lo.addWidget(self.filter_case_cb)
         filter_lo.addWidget(self.select_all_btn)
         
-        left_layout = QtGui.QVBoxLayout()
+        left_layout = QtWidgets.QVBoxLayout()
         left_layout.setContentsMargins(0,0,0,0) 
         left_layout.addLayout(filter_lo)
         left_layout.addWidget(self.lw)
         
-        left_to_right_lo = QtGui.QVBoxLayout()
+        left_to_right_lo = QtWidgets.QVBoxLayout()
         left_to_right_lo.setContentsMargins(0,0,0,0) 
         left_to_right_lo.addWidget(self._add_to_selected)
         left_to_right_lo.addWidget(self._remove_from_selected)
         
-        right_layout = QtGui.QHBoxLayout()
+        right_layout = QtWidgets.QHBoxLayout()
         right_layout.setContentsMargins(0,0,0,0) 
         right_layout.addWidget(self.selected_panel)
 
-        self.setLayout(QtGui.QHBoxLayout())
+        self.setLayout(QtWidgets.QHBoxLayout())
         self.layout().setContentsMargins(0,0,0,0) 
         self.layout().addLayout(left_layout)
         self.layout().addLayout(left_to_right_lo)
         self.layout().addLayout(right_layout)
         
         self.setSizePolicy(
-            QtGui.QSizePolicy(
-                QtGui.QSizePolicy.Expanding,
-                QtGui.QSizePolicy.Expanding,
+            QtWidgets.QSizePolicy(
+                QtWidgets.QSizePolicy.Expanding,
+                QtWidgets.QSizePolicy.Expanding,
             )
         )
         
@@ -199,7 +199,7 @@ class ListWidget(QtGui.QWidget):
             ret = ret and ret[0] or None
         return ret
 
-class FileSelectorWidget(QtGui.QWidget):
+class FileSelectorWidget(QtWidgets.QWidget):
     
     def __init__(self, parent, app, value, open_mode=True):
         super(FileSelectorWidget, self).__init__(parent)
@@ -207,20 +207,20 @@ class FileSelectorWidget(QtGui.QWidget):
         
         self.app = app
         
-        vlo = QtGui.QVBoxLayout()
+        vlo = QtWidgets.QVBoxLayout()
         #vlo.setContentsMargins(0,0,0,0)
         #vlo.setSpacing(0)
         
-        hlo = QtGui.QHBoxLayout()
+        hlo = QtWidgets.QHBoxLayout()
         hlo.setContentsMargins(0,0,0,0)
         hlo.setSpacing(0)
 
-        tb = QtGui.QToolButton(self)
+        tb = QtWidgets.QToolButton(self)
         tb.setText('?')
         tb.clicked.connect(self._on_show_infos)
         hlo.addWidget(tb)
 
-        self._le = QtGui.QLineEdit(self)
+        self._le = QtWidgets.QLineEdit(self)
         self._le.textChanged.connect(self._on_value_changed)
         
         if not isinstance(value, basestring):
@@ -230,9 +230,9 @@ class FileSelectorWidget(QtGui.QWidget):
                 value = repr(value)
         hlo.addWidget(self._le)
 
-        ptb = QtGui.QToolButton(self)
+        ptb = QtWidgets.QToolButton(self)
         ptb.setText('<')
-        m = QtGui.QMenu(ptb)
+        m = QtWidgets.QMenu(ptb)
         for protocol_name, presets in app.session().get_protocol_presets().items():
             if not presets:
                 continue
@@ -243,14 +243,14 @@ class FileSelectorWidget(QtGui.QWidget):
         ptb.setPopupMode(ptb.InstantPopup)
         hlo.addWidget(ptb)
 
-        tb = QtGui.QToolButton(self)
+        tb = QtWidgets.QToolButton(self)
         tb.setText('...')
         tb.clicked.connect(self._on_browse)
         hlo.addWidget(tb)
 
         vlo.addLayout(hlo)
         
-        self._info_lb = QtGui.QLabel(self)
+        self._info_lb = QtWidgets.QLabel(self)
         vlo.addWidget(self._info_lb)
         
         self.setLayout(vlo)
@@ -371,7 +371,7 @@ class FileSelectorWidget(QtGui.QWidget):
             return self._on_browse_save()
         
     def _on_browse_open(self):
-        returned = QtGui.QFileDialog.getOpenFileName(
+        returned = QtWidgets.QFileDialog.getOpenFileName(
             self, 'Select File To Open', self._default_browse_path,
         )
         if isinstance(returned, tuple):
@@ -383,7 +383,7 @@ class FileSelectorWidget(QtGui.QWidget):
             self.set_value(path)
 
     def _on_browse_save(self):
-        returned = QtGui.QFileDialog.getSaveFileName(
+        returned = QtWidgets.QFileDialog.getSaveFileName(
             self, 'Select File To Save', self._default_browse_path,
         )
         if isinstance(returned, tuple):
@@ -399,7 +399,7 @@ class FileSelectorWidget(QtGui.QWidget):
         if path:
             self.set_value(path)
 
-class InputDialog(QtGui.QDialog):
+class InputDialog(QtWidgets.QDialog):
     
     def __init__(self, app, parent, input_request):
         super(InputDialog, self).__init__(parent)
@@ -409,14 +409,14 @@ class InputDialog(QtGui.QDialog):
         
         self._w_to_field = {}
         
-        self.setLayout(QtGui.QGridLayout())
+        self.setLayout(QtWidgets.QGridLayout())
         
         for field_name, field_type in input_request.entries:
             if field_type == 'hidden':
                 continue
             
             elif field_type == 'text':
-                w = QtGui.QLabel(self)
+                w = QtWidgets.QLabel(self)
                 w.setText(field_name)
                 w.get_value = lambda w=w: get_string(w.text())
                 self._add_to_layout(w)
@@ -442,7 +442,7 @@ class InputDialog(QtGui.QDialog):
                 self._add_to_layout(w, field_name)
                             
             elif field_type == 'label':
-                w = QtGui.QLabel(self)
+                w = QtWidgets.QLabel(self)
                 value = input_request.values.get(field_name)
                 if not isinstance(value, basestring):
                     if value is None:
@@ -454,14 +454,14 @@ class InputDialog(QtGui.QDialog):
                 self._add_to_layout(w, field_name)
             
             elif field_type == 'bool':
-                w = QtGui.QCheckBox(self)
+                w = QtWidgets.QCheckBox(self)
                 value = input_request.values.get(field_name) and True or False
                 w.setChecked(value)
                 w.get_value = lambda w=w: w.isChecked()
                 self._add_to_layout(w, field_name)
                 
             elif field_type == 'multiline':
-                w = QtGui.QTextEdit(self)
+                w = QtWidgets.QTextEdit(self)
                 value = input_request.values.get(field_name)
                 if not isinstance(value, basestring):
                     if value is None:
@@ -494,7 +494,7 @@ class InputDialog(QtGui.QDialog):
                 self._add_to_layout(w, field_name)
 
             else:
-                w = QtGui.QLineEdit(self)
+                w = QtWidgets.QLineEdit(self)
                 value = input_request.values.get(field_name)
                 if not isinstance(value, basestring):
                     if value is None:
@@ -507,9 +507,9 @@ class InputDialog(QtGui.QDialog):
 
             self._w_to_field[w] = field_name
             
-        buttons_lo = QtGui.QHBoxLayout()
+        buttons_lo = QtWidgets.QHBoxLayout()
         for label, value in input_request.buttons:
-            b = QtGui.QPushButton(self)
+            b = QtWidgets.QPushButton(self)
             b.setText(label)
             b.clicked.connect(lambda checked=None, v=value: self._on_button(v))
             buttons_lo.addWidget(b)
@@ -519,7 +519,7 @@ class InputDialog(QtGui.QDialog):
         lo = self.layout()
         y = lo.rowCount()
         if label and not label.startswith('_'):
-            label = QtGui.QLabel(label)
+            label = QtWidgets.QLabel(label)
             label.setBuddy(widget)
             self.layout().addWidget(label, y, 0)
             self.layout().addWidget(widget, y, 1)

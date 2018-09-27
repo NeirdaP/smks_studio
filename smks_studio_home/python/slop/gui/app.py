@@ -5,7 +5,7 @@
 
 from .models import tree
 
-from ..gui.qt import QtCore, QtGui
+from ..gui.qt import QtCore, QtWidgets
 
 from ..app.abstract_app import AbstractApp
 

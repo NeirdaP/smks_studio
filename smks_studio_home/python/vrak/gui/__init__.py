@@ -1,6 +1,4 @@
 
-
-from slop.edk.gui import QtCore, QtGui
 from slop.edk.gui import GuiPlugin as _GuiPlugin
 
 from .get_selected_shapes import get_selected_shapes
@@ -15,7 +13,7 @@ class VRAKGuiPlugin(_GuiPlugin):
         toolbar = main_window.get_toolbar('VRAK Render')
         if toolbar is None:
             toolbar = main_window.add_toolbar('VRAK Render')
-        
+
         icon = self.app.plugins().resources().get_icon(('vrak.gui', 'execute'))
         toolbar.addAction(icon, 'Render', self.render)
                 

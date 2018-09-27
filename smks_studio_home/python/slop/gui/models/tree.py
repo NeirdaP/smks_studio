@@ -5,7 +5,7 @@
 '''
 from types import NoneType
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets, QtGui
 
 class Item(object):
     _DEFAULT_CHILDREN_TYPE = None
@@ -164,7 +164,6 @@ class Item(object):
         if changed:
             index = self.parent() and self._model.createIndex(self.row(), 1, self) or QtCore.QModelIndex()
             self._model.dataChanged.emit(index, index)
-
         self.drop_children()
         
     def _load(self):        
@@ -467,7 +466,7 @@ class TreeModel(QtCore.QAbstractItemModel):
     def data(self, index, role):
         if not index.isValid():
             return None
-    
+
         if role == QtCore.Qt.EditRole:
             return index.internalPointer().value(index.column())
         elif role == QtCore.Qt.DisplayRole:

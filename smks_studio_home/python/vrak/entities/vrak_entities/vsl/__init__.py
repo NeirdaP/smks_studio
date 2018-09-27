@@ -398,12 +398,12 @@ class VSL_Plugin_MIXIN(object):
             raise RuntimeError('No GUI for VSL_Material.show_scene')
         
         # PyQt4/PySide mess up here: gui = exec_context.app.plugins().get_gui()
-        from ....vrsceneview.gui.widgets.graph_view.graph_view import GraphView, QtGui, QtCore
+        from ....vrsceneview.gui.widgets.graph_view.graph_view import GraphView, QtWidgets
         from ....vrsceneview.gui.models.graph_vrscene import GraphVRScene
         scene = GraphVRScene(self._get_scene_object(exec_context).scene())
         
-        dialog = QtGui.QDialog(None)
-        dialog.setLayout(QtGui.QVBoxLayout())
+        dialog = QtWidgets.QDialog(None)
+        dialog.setLayout(QtWidgets.QVBoxLayout())
         graph_view = GraphView(dialog)
         dialog.layout().addWidget(graph_view)
         graph_view.setScene(scene)

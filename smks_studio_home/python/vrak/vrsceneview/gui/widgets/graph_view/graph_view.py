@@ -3,13 +3,13 @@
 
 '''
 
-from ...qt import QtGui, QtCore
+from ...qt import QtCore, QtWidgets
 
 from .manipulators import base
 from .manipulators import zoom
 from .manipulators import pan
 
-class GraphView(QtGui.QGraphicsView):
+class GraphView(QtWidgets.QGraphicsView):
     
     def __init__(self, parent):
         super(GraphView, self).__init__(parent)

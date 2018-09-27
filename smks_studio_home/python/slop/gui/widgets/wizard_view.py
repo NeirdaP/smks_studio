@@ -3,10 +3,10 @@
 
 from ...app.view import ViewMixin
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets
 
 
-class TreeItem(QtGui.QTreeWidgetItem):
+class TreeItem(QtWidgets.QTreeWidgetItem):
     
     def __init__(self, parent, list_name, item_id):
         super(TreeItem, self).__init__(parent)
@@ -15,17 +15,17 @@ class TreeItem(QtGui.QTreeWidgetItem):
         
         self.setText(0, item_id)
     
-class WizardPage(QtGui.QWidget):
+class WizardPage(QtWidgets.QWidget):
     
     def __init__(self, view):
         super(WizardPage, self).__init__(view)
-        self.setLayout(QtGui.QVBoxLayout())
+        self.setLayout(QtWidgets.QVBoxLayout())
         self.view = view
         self.wizard = None
         
-        self._title_label = QtGui.QLabel(self)
+        self._title_label = QtWidgets.QLabel(self)
         self.layout().addWidget(self._title_label)
-        self.splitter = QtGui.QSplitter(self)
+        self.splitter = QtWidgets.QSplitter(self)
         self.layout().addWidget(self.splitter)
         self.layout().addStretch()
 
@@ -43,16 +43,16 @@ class WizardPage(QtGui.QWidget):
     def load_actions(self, actions, cb=None):
         if actions is None:
             return
-        parent = QtGui.QWidget()
-        parent.setLayout(QtGui.QVBoxLayout())
+        parent = QtWidgets.QWidget()
+        parent.setLayout(QtWidgets.QVBoxLayout())
         self.splitter.addWidget(parent)
         
         cb = cb or self._on_page_action
         for name, label in actions:
             if name is None:
-                b = QtGui.QLabel(parent, label)
+                b = QtWidgets.QLabel(parent, label)
             else:
-                b = QtGui.QPushButton(parent)
+                b = QtWidgets.QPushButton(parent)
                 b.setText(label)
                 b.clicked.connect(lambda cb=cb, n=name: self._on_page_action(n))
             parent.layout().addWidget(b)
@@ -60,11 +60,11 @@ class WizardPage(QtGui.QWidget):
         parent.layout().addStretch()
 
     def load_list(self, list_name, list_items):
-        parent = QtGui.QWidget()
-        parent.setLayout(QtGui.QVBoxLayout())
+        parent = QtWidgets.QWidget()
+        parent.setLayout(QtWidgets.QVBoxLayout())
         self.splitter.addWidget(parent)
         
-        tree = QtGui.QTreeWidget(parent)
+        tree = QtWidgets.QTreeWidget(parent)
         tree.setHeaderLabel(list_name)
         tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         tree.customContextMenuRequested.connect(lambda pos, t=tree, ln=list_name:self._on_list_menu(tree, list_name, pos))
@@ -88,26 +88,26 @@ class WizardPage(QtGui.QWidget):
         self.view.reload()
     
     def show_item_menu(self, actions, list_name, item_id):
-        m = QtGui.QMenu()
+        m = QtWidgets.QMenu()
         for name, label in actions:
             a = m.addAction(label)
             a.triggered.connect(lambda ln=list_name, iid=item_id, an=name: self._on_list_item_action(ln, iid, an))
-        m.exec_(QtGui.QCursor.pos())
+        m.exec_(QtWidgets.QCursor.pos())
         
     def _on_list_item_action(self, list_name, item_id, action_name):
         self.wizard.do_page_item_action(list_name, item_id, action_name)
         
-class WizardView(QtGui.QWidget, ViewMixin):
+class WizardView(QtWidgets.QWidget, ViewMixin):
 
     def __init__(self, app, parent):
-        QtGui.QWidget.__init__(self, parent)
+        QtWidgets.QWidget.__init__(self, parent)
         ViewMixin.__init__(self, app)
         self.set_view_title('Wizard')
         
         self._wizard = None
         self._page = None
         
-        self.setLayout(QtGui.QVBoxLayout())
+        self.setLayout(QtWidgets.QVBoxLayout())
         self.layout().setContentsMargins(0,0,0,0)
         
         self.setMinimumSize(QtCore.QSize(100,100))

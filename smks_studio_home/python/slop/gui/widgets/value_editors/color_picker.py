@@ -4,7 +4,7 @@
 
 '''
 
-from ..value_editors.python_value import PythonValueEditor, QtGui, QtCore
+from ..value_editors.python_value import PythonValueEditor, QtWidgets, QtCore, QtGui
 
 class ColorPicker(PythonValueEditor):
     '''
@@ -14,16 +14,16 @@ class ColorPicker(PythonValueEditor):
     
     def _after_set(self):
         
-        options = QtGui.QColorDialog.DontUseNativeDialog
+        options = QtWidgets.QColorDialog.DontUseNativeDialog
         if self._SHOW_ALPHA:
-            options = QtGui.QColorDialog.ShowAlphaChannel
+            options = QtWidgets.QColorDialog.ShowAlphaChannel
         
         initial = self._to_qcolor(self._value)
         if 1:
-            dialog = QtGui.QColorDialog(self.parentWidget())
+            dialog = QtWidgets.QColorDialog(self.parentWidget())
             dialog.setCurrentColor(initial)
             dialog.setOptions(options)
-            extra_lo = QtGui.QHBoxLayout()
+            extra_lo = QtWidgets.QHBoxLayout()
             picker = ScreenColorPicker(dialog)
             extra_lo.addWidget(picker)
             hexcol = HexColorLineEdit(dialog, initial)
@@ -32,7 +32,7 @@ class ColorPicker(PythonValueEditor):
             dialog.exec_()
             color = dialog.currentColor()
         else:
-            color = QtGui.QColorDialog.getColor(
+            color = QtWidgets.QColorDialog.getColor(
                 initial, self.parentWidget(), 'Select Color', options
             )
         if color is None or not color.isValid():
@@ -68,7 +68,7 @@ class AColorPicker(ColorPicker):
     _SHOW_ALPHA = True
 
 
-class ScreenColorPicker(QtGui.QToolButton):
+class ScreenColorPicker(QtWidgets.QToolButton):
     
     def __init__(self, dialog):
         super(ScreenColorPicker, self).__init__(dialog)
@@ -96,8 +96,8 @@ class ScreenColorPicker(QtGui.QToolButton):
 
     def get_screen_color(self, point):
         try:
-            desktop = QtGui.QApplication.desktop()
-            screen_pix = QtGui.QPixmap.grabWindow(
+            desktop = QtWidgets.QApplication.desktop()
+            screen_pix = QtWidgets.QPixmap.grabWindow(
                 desktop.winId(), point.x(), point.y(), 1, 1
             )        
             return QtGui.QColor(screen_pix.toImage().pixel(0,0))
@@ -123,7 +123,7 @@ class ScreenColorPicker(QtGui.QToolButton):
             return
         super(ScreenColorPicker, self).keyPressEvent(e)    
         
-class HexColorLineEdit(QtGui.QLineEdit):
+class HexColorLineEdit(QtWidgets.QLineEdit):
     
     def __init__(self, dialog, color):
         super(HexColorLineEdit, self).__init__(dialog)
@@ -150,7 +150,7 @@ class HexColorLineEdit(QtGui.QLineEdit):
                 self._dialog.setCurrentColor(color)
         self._sync = True
         
-#class HueSatPicker(QtGui.QFrame):
+#class HueSatPicker(QtWidgets.QFrame):
 #    
 #    def __init__(self, parent):
 #        super(HueSatPicker, self).__init__(parent)
@@ -164,12 +164,12 @@ class HexColorLineEdit(QtGui.QLineEdit):
 #        self._v = 200
 #        self._pt = QtCore.QPoint(0, 0)
 #        
-#        self._px = QtGui.QPixmap()
+#        self._px = QtWidgets.QPixmap()
 #        self._pxs = QtCore.QSize()
 #        self._color = QtGui.QColor()
 #        
 #        self._buildPixmap()
-#        self.setSizePolicy(QtGui.QSizePolicy.Preferred, QtGui.QSizePolicy.Preferred)
+#        self.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
 #        
 #    def hueFromX(self, x):
 #        return self._maxH-x*(self._maxH-self._minH)/self.contentsRect().width()
