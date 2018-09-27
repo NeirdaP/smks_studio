@@ -1,4 +1,4 @@
-from qtpy import QtWidgets
+from qtpy import QtWidgets, QtCore
 
 from file_tree_model import FileNode
 
@@ -29,6 +29,15 @@ class FileTreeItem(QtWidgets.QTreeWidgetItem):
             leafs = [self]
         return leafs
 
+    def data(self, column, role):
+        if column == 0 and role == QtCore.Qt.DisplayRole:
+            path = self.file_node.name.split('/')
+            if len(path) > 4:
+                path = path[:3] + ['...'] + path[-2:]
+            return '/'.join(path)
+        else:
+            return super(FileTreeItem, self).data(column, role)
+
 
 class FileTreeWidget(QtWidgets.QTreeWidget):
 
@@ -54,6 +63,8 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         self.leafs = {}
         self.current_file_changed = self._FileChangedSignal()
         self.currentItemChanged.connect(self.current_file_changed)
+        self.setAutoScroll(False)
+        self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
 
     def add_files(self, files):
         _leafs = []
@@ -68,7 +79,6 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         file_node = FileNode(filename)
         _leaf = file_node.leafs()[0]
         self.root.add_child(file_node)
-        self.refresh()
         return _leaf
 
     def select_file(self, path):
@@ -76,7 +86,8 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
             self.setCurrentItem(None)
             return
         try:
-            self.setCurrentItem(self.leafs[path.replace('\\', '/')])
+            leaf = self.leafs[path.replace('\\', '/')]
+            self.setCurrentItem(leaf)
         except KeyError:
             pass
 
@@ -84,11 +95,27 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         while self.invisibleRootItem().childCount():
             self.invisibleRootItem().takeChild(0)
         self.leafs.clear()
+        first_leaf = None
+        self.root.flat()
         for child in self.root.children.values():
             new_item = FileTreeItem(self.invisibleRootItem(), child)
             for leaf in new_item.leafs():
+                if not first_leaf:
+                    first_leaf = leaf
                 self.leafs[leaf.file_node.path] = leaf
         self.expandAll()
+        self.adjustSize()
+        self.resizeColumnToContents(0)
+        self.setCurrentItem(first_leaf)
+        self.scrollTo(self.currentIndex())
+        if self.horizontalScrollBar():
+            self.horizontalScrollBar().setValue(self.visualRect(self.currentIndex()).x() - self.indentation())
+
+    def resizeEvent(self, event):
+        self.scrollTo(self.currentIndex())
+        if self.horizontalScrollBar():
+            self.horizontalScrollBar().setValue(self.visualRect(self.currentIndex()).x() - self.indentation())
+        super(FileTreeWidget, self).resizeEvent(event)
 
     def __iter__(self):
         return self.root.__iter__()

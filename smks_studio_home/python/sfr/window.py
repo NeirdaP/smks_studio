@@ -342,6 +342,8 @@ class Window(QtWidgets.QMainWindow):
             if source_node.is_file():
                 source_node.set_finder(self.replacement)
             self.file_nodes.append((source_node, destination_node))
+        self.source_tree.refresh()
+        self.destination_tree.refresh()
 
     def set_scroll(self, value):
         for view in self._text_views:

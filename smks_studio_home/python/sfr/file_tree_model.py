@@ -68,8 +68,17 @@ class FileNode(object):
 
     def set_parent(self, parent):
         self.parent = parent
-        if parent.path:
-            self.path = '/'.join((parent.path, self.name))
+        self.update_path()
+
+    def set_name(self, name):
+        self.name = name
+        self.update_path()
+
+    def update_path(self):
+        if self.parent.path:
+            self.path = '/'.join((self.parent.path, self.name))
+        else:
+            self.path = self.name
 
     def add_child(self, file_node):
         """
@@ -87,6 +96,18 @@ class FileNode(object):
             self.first = file_node
             if not self.last:
                 self.last = file_node
+
+    def flat(self):
+        if not self.is_root() and len(self.children) == 1:
+            child = self.children.values()[0]
+            if child.children:
+                self.set_name('/'.join((self.name, child.name)))
+                self.children = child.children
+                for new_child in self.children.values():
+                    new_child.set_parent(self)
+                self.flat()
+        for child in self.children.values():
+            child.flat()
 
     def leafs(self):
         if self.children:
@@ -121,6 +142,9 @@ class FileNode(object):
             else:
                 self.cache = 'No element at path %r' % self.path
         return self.cache
+
+    def is_root(self):
+        return self.parent is None
 
     def is_file(self):
         return os.path.isfile(self.path)
