@@ -234,6 +234,9 @@ class SceneView(_tree_view.TreeView):
     def update_all(self):
         #print 'RESET SCENE VIEW'
         self.tree.model().reset()
+        first_child = self.tree.model().index(0, 0, self.tree.rootIndex())
+        if first_child.isValid():
+            self.tree.setCurrentIndex(first_child)
     
         
         
