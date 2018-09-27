@@ -32,4 +32,4 @@ def main(title='SLOP', argv=[]):
 
 if __name__ == '__main__':
     import sys
-    main('SLOP', argv=sys.argv)
+    main(sys.argv[1] if len(sys.argv) > 1 else 'SLOP', argv=sys.argv)
