@@ -44,7 +44,8 @@ class SmksHome(Home):
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = Home.projects
-    news = flow.Computed().ui(editor="textarea", label='', html=True, editable=False, default_height=300)
+    _sep = flow.Separator()
+    news = flow.Computed().ui(editor="label", label='')
     edit_news = flow.Child(EditNewsAction).ui(hidden=True)
 
     def compute_child_value(self, child_value):
