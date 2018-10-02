@@ -317,7 +317,7 @@ class AddEidsValueAction(flow.Action):
     def run(self, button):
         if button == self.ADD:
             v = self.node_name.get().strip()
-            if v:
+            if v and v not in self.eids_value.get():
                 self.eids_value.add(v)
                 self.eids_value.touch()
         return self.get_result()
