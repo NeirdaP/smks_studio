@@ -5,7 +5,7 @@
 '''
 
 
-from ..qt import QtGui, QtCore
+from ..qt import QtWidgets, QtCore
 
 class NodeIdItem(object):
     
@@ -230,34 +230,34 @@ class GraphTree(QtWidgets.QWidget):
         super(GraphTree, self).__init__(parent)
         self._scene = None
     
-        self.setLayout(QtGui.QVBoxLayout())
+        self.setLayout(QtWidgets.QVBoxLayout())
         
-        filter_lo = QtGui.QHBoxLayout()
+        filter_lo = QtWidgets.QHBoxLayout()
         
-        self.filter_le = QtGui.QLineEdit(self)
+        self.filter_le = QtWidgets.QLineEdit(self)
         self.filter_le.returnPressed.connect(self._on_set_filter)
         filter_lo.addWidget(self.filter_le)
         
-        b = QtGui.QToolButton(self)
+        b = QtWidgets.QToolButton(self)
         b.setText('x')
         b.clicked.connect(self._on_clear_filter)
         filter_lo.addWidget(b)
                 
         self.layout().addLayout(filter_lo)
         
-        self.graphable_ids_tree = QtGui.QTreeView(self)
+        self.graphable_ids_tree = QtWidgets.QTreeView(self)
         self.graphable_ids_tree.header().setStretchLastSection(False)
-        self.graphable_ids_tree.header().setResizeMode(QtGui.QHeaderView.ResizeToContents)
+        self.graphable_ids_tree.header().setResizeMode(QtWidgets.QHeaderView.ResizeToContents)
         self.graphable_ids_tree.doubleClicked.connect(self._on_graphable_double_clicked)
         self.layout().addWidget(self.graphable_ids_tree)
         
-        self.focus_ids_tree = QtGui.QTreeView(self)
+        self.focus_ids_tree = QtWidgets.QTreeView(self)
         self.focus_ids_tree.header().setStretchLastSection(False)
-        self.focus_ids_tree.header().setResizeMode(QtGui.QHeaderView.ResizeToContents)
+        self.focus_ids_tree.header().setResizeMode(QtWidgets.QHeaderView.ResizeToContents)
         self.focus_ids_tree.doubleClicked.connect(self._on_graphed_double_clicked)
         self.layout().addWidget(self.focus_ids_tree)
         
-        self._toggle_use_focus_butt = QtGui.QPushButton('Toggle All Node / Focus Nodes Only', self)
+        self._toggle_use_focus_butt = QtWidgets.QPushButton('Toggle All Node / Focus Nodes Only', self)
         self._toggle_use_focus_butt.clicked.connect(self._on_toggle_use_focus_ids)
         self.layout().addWidget(self._toggle_use_focus_butt)
         

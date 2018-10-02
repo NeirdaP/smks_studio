@@ -8,7 +8,7 @@ import re
 from . import _tree_view
 from ..models.tree import TreeModel, Item
 
-from ..qt import QtGui, QtCore
+from ..qt import QtWidgets, QtCore
 
 from ..resources.icons import items # install item icons
 
@@ -90,31 +90,31 @@ class SceneView(_tree_view.TreeView):
         super(SceneView, self).__init__(app, parent)
         self.set_view_title('Scenes')
         
-        w = QtGui.QWidget(self)
-        w.setLayout(QtGui.QHBoxLayout())
+        w = QtWidgets.QWidget(self)
+        w.setLayout(QtWidgets.QHBoxLayout())
         w.layout().setContentsMargins(0,0,0,0)
         w.layout().setSpacing(0)
         
-        self._show_entity_params_cb = QtGui.QCheckBox(self)
+        self._show_entity_params_cb = QtWidgets.QCheckBox(self)
         if self.tree.model() is not None:
             self._show_entity_params_cb.setChecked(self.tree.model().show_entity_params())
         self._show_entity_params_cb.setToolTip('Show Entity Params when possible')
         self._show_entity_params_cb.stateChanged.connect(self._on_show_entity_params_toggle)
         w.layout().addWidget(self._show_entity_params_cb)
 
-        b = QtGui.QToolButton(w)
+        b = QtWidgets.QToolButton(w)
         b.setText('<')
         b.setToolTip('Previous')
         b.clicked.connect(self._on_prev_path)
         w.layout().addWidget(b)
         
-        b = QtGui.QToolButton(w)
+        b = QtWidgets.QToolButton(w)
         b.setText('>')
         b.setToolTip('Next')
         b.clicked.connect(self._on_next_path)
         w.layout().addWidget(b)
         
-        self._path_le = QtGui.QLineEdit(w)
+        self._path_le = QtWidgets.QLineEdit(w)
         self._path_le.returnPressed.connect(self._on_path_edited)
         w.layout().addWidget(self._path_le)
         
@@ -234,6 +234,9 @@ class SceneView(_tree_view.TreeView):
     def update_all(self):
         #print 'RESET SCENE VIEW'
         self.tree.model().reset()
+        first_child = self.tree.model().index(0, 0, self.tree.rootIndex())
+        if first_child.isValid():
+            self.tree.setCurrentIndex(first_child)
     
         
         

@@ -2,7 +2,7 @@
 import warnings
 import os, glob
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets, QtGui
 
 _PATHS = {}
 _CACHE = {}

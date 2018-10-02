@@ -1,9 +1,6 @@
 
 
-from slop.edk.gui import QtCore, QtGui
 from slop.edk.gui import GuiPlugin
-
-from slop.gui.widgets import input_dialog
 
 #from ..ctrl import shading
 

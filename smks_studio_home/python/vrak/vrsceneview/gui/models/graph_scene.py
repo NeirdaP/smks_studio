@@ -3,9 +3,9 @@
 
 '''
 
-from ..qt import QtGui, QtCore
+from ..qt import QtWidgets, QtCore, QtGui
 
-class Button(QtGui.QGraphicsRectItem):
+class Button(QtWidgets.QGraphicsRectItem):
 
     def __init__(self, x, y, parent=None, callback=None):
         w = h = 15
@@ -18,7 +18,7 @@ class Button(QtGui.QGraphicsRectItem):
             return #True
         return #False
 
-class ParamLabel(QtGui.QGraphicsItemGroup):
+class ParamLabel(QtWidgets.QGraphicsItemGroup):
     
     def __init__(self, param_name, param_data, x, y, parent):
         super(ParamLabel, self).__init__(parent)
@@ -27,23 +27,23 @@ class ParamLabel(QtGui.QGraphicsItemGroup):
         self._margin = 5
         
         self.data = param_data
-        self._label = QtGui.QGraphicsSimpleTextItem('%s = %r'%(param_name, self.data.get('value'))[:20], self)
+        self._label = QtWidgets.QGraphicsSimpleTextItem('%s = %r'%(param_name, self.data.get('value'))[:20], self)
         self.addToGroup(self._label)
         
-        #QtGui.QGraphicsRectItem(self.boundingRect(), self)
+        #QtWidgets.QGraphicsRectItem(self.boundingRect(), self)
         rect = self._label.boundingRect()
         h = rect.height()
         w = rect.width()
         
         self._label.setPos(h+self._margin, 0)
         
-        self._in_port = QtGui.QGraphicsEllipseItem(0, 0, h, h, self)
+        self._in_port = QtWidgets.QGraphicsEllipseItem(0, 0, h, h, self)
         self._in_port.setBrush(QtGui.QBrush())
         self.addToGroup(self._in_port)
         if self.data['has_input']:
             self._in_port.setBrush(QtGui.QColor('#FF00FF'))
             
-        self._out_port = QtGui.QGraphicsEllipseItem(h+w+2*self._margin, 0, h, h, self)
+        self._out_port = QtWidgets.QGraphicsEllipseItem(h+w+2*self._margin, 0, h, h, self)
         self._out_port.setBrush(QtGui.QBrush())
         self.addToGroup(self._out_port)
         if self.data['has_output']:
@@ -64,7 +64,7 @@ class ParamLabel(QtGui.QGraphicsItemGroup):
         return self._out_port
 
 
-class GraphNode(QtGui.QGraphicsItemGroup):
+class GraphNode(QtWidgets.QGraphicsItemGroup):
 
     def __init__(self, node_id, parent=None):
         super(GraphNode, self).__init__(parent)
@@ -72,7 +72,7 @@ class GraphNode(QtGui.QGraphicsItemGroup):
 
         self._origin = QtCore.QRectF(0, 0, 1, 1) # used to compute boundingRect
         
-        self._shape = QtGui.QGraphicsRectItem(0, 0, 50, 50, self)
+        self._shape = QtWidgets.QGraphicsRectItem(0, 0, 50, 50, self)
         self._shape.setFlags(self.ItemIsMovable)
         self._shape.installSceneEventFilter(self)
 
@@ -93,10 +93,10 @@ class GraphNode(QtGui.QGraphicsItemGroup):
         self._expanded = False
 
         self._b = Button(5, 5, self._shape, self.toggle)
-        self._label = QtGui.QGraphicsSimpleTextItem('TEST', self._shape)
+        self._label = QtWidgets.QGraphicsSimpleTextItem('TEST', self._shape)
         self._label.setPos(25, 5)
         
-        self._params_group = QtGui.QGraphicsItemGroup(self._shape)
+        self._params_group = QtWidgets.QGraphicsItemGroup(self._shape)
         self._param_name_to_label = {}
             
         self._layouting = False
@@ -304,7 +304,7 @@ class GraphNode(QtGui.QGraphicsItemGroup):
         '''
         return self._shape.boundingRect()
         
-class GraphConnection(QtGui.QGraphicsPathItem):
+class GraphConnection(QtWidgets.QGraphicsPathItem):
     
     def __init__(self, from_node_item, from_param_name, to_node_item, to_param_name, parent):
         super(GraphConnection, self).__init__(parent)
@@ -357,7 +357,7 @@ class GraphConnection(QtGui.QGraphicsPathItem):
     def branch_height(self):
         return self._to_node_item.branch_height()
 
-class DrawBoundingRect(QtGui.QGraphicsRectItem):
+class DrawBoundingRect(QtWidgets.QGraphicsRectItem):
     
     def __init__(self, pointed_item, parent):
         super(DrawBoundingRect, self).__init__(parent)
@@ -382,7 +382,7 @@ class DrawBoundingRect(QtGui.QGraphicsRectItem):
         self.update()
         return False
 
-class RootNode(QtGui.QGraphicsRectItem):
+class RootNode(QtWidgets.QGraphicsRectItem):
 
     def __init__(self, scene):
         super(RootNode, self).__init__(0, 0, 100, 100)
@@ -514,7 +514,7 @@ class RootNode(QtGui.QGraphicsRectItem):
             node_item.layout_pos(x, y)
             y += node_item.branch_height()
                             
-class GraphScene(QtGui.QGraphicsScene):
+class GraphScene(QtWidgets.QGraphicsScene):
 
     def __init__(self):
         super(GraphScene, self).__init__()

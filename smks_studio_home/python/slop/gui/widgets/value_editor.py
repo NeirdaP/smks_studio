@@ -4,7 +4,7 @@
 
 '''
 
-#from ..qt import QtCore, QtGui
+#from ..qt import QtCore, QtWidgets
 
         
 class ValueEditor(object):

@@ -4,7 +4,7 @@
 
 '''
 
-from ..qt import QtGui, QtCore
+from ..qt import QtCore, QtWidgets
 
 from .graph_view.graph_view import GraphView
 from ..models.graph_scene import TestGraphScene
@@ -12,7 +12,7 @@ from ..models.graph_vrscene import GraphVRScene
 
 from .graph_tree import GraphTree
 
-class MainWindow(QtGui.QMainWindow):
+class MainWindow(QtWidgets.QMainWindow):
 
     def __init__(self):
         super(MainWindow, self).__init__()
@@ -37,7 +37,7 @@ class MainWindow(QtGui.QMainWindow):
         self.graph_tree.setScene(scene)
         
     def add_docked_widget(self, widget):
-        dock = QtGui.QDockWidget(widget.windowTitle(), self)
+        dock = QtWidgets.QDockWidget(widget.windowTitle(), self)
         dock.setWidget(widget)
 
         dock.setObjectName('Dock_%s_%i'%(widget.__class__.__name__, len(self._docks),))

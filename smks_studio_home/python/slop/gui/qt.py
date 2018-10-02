@@ -24,10 +24,11 @@ def _deal_with_pyqt_variant(value):
 
 def import_qt():
     try:
-        from PySide import QtCore, QtGui
+        from qtpy import QtCore, QtWidgets, QtGui
     except ImportError:
-        from PyQt4 import QtCore, QtGui
+        print "----" * 3 + "WARNING: Deprecated PyQt" + "----" * 3
+        from PyQt4 import QtCore, QtWidgets, QtGui
 
-    return QtCore, QtGui
+    return QtCore, QtWidgets, QtGui
 
-QtCore, QtGui = import_qt()
+QtCore, QtWidgets, QtGui = import_qt()

@@ -5,7 +5,7 @@
 '''
 
 from . import _tree_view 
-from ..models.tree import TreeModel, Item, QtCore, QtGui
+from ..models.tree import TreeModel, Item, QtWidgets, QtGui
 
 from ..resources.icons import opinions # install opinion icons
 

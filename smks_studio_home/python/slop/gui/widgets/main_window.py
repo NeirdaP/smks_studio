@@ -5,7 +5,7 @@
 import sys
 import traceback
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets
 
 from . import input_dialog
 
@@ -17,7 +17,7 @@ from .event_log_view import EventLog
 from .wizard_view import WizardView
 
 
-class ErrorCatcher(QtGui.QLineEdit):
+class ErrorCatcher(QtWidgets.QLineEdit):
     def __init__(self, parent=None):
         super(ErrorCatcher, self).__init__(parent)
         self.setReadOnly(True)
@@ -42,7 +42,7 @@ class ErrorCatcher(QtGui.QLineEdit):
         self.stack = []
           
     def contextMenuEvent(self, event):
-        menu = QtGui.QMenu(self)
+        menu = QtWidgets.QMenu(self)
         menu.addAction('Clear', self.clear)
         
         for etype, evalue, etb in self.stack:
@@ -57,7 +57,7 @@ class ErrorCatcher(QtGui.QLineEdit):
         menu.exec_(event.globalPos())
         menu.deleteLater()
         
-class DockTitleBar(QtGui.QWidget):
+class DockTitleBar(QtWidgets.QWidget):
     def __init__(self, main_window, dock, view):
         super(DockTitleBar, self).__init__(dock)
         self.mw = main_window
@@ -127,7 +127,7 @@ class DockTitleBar(QtGui.QWidget):
     def hide_dock(self):
         self.dock.hide()
 
-class MainWindow(QtGui.QMainWindow):
+class MainWindow(QtWidgets.QMainWindow):
     def __init__(self, app, parent=None, title=None):
         super(MainWindow, self).__init__(parent)
 
@@ -140,7 +140,7 @@ class MainWindow(QtGui.QMainWindow):
             self.setWindowTitle(title)
         self.status_bar.showMessage("Welcome to %s"%(title,))
 
-        self._progress_bar = QtGui.QProgressBar()
+        self._progress_bar = QtWidgets.QProgressBar()
         self._progress_bar.setMinimum(0)
         self._progress_bar.setMaximum(100)
         self._progress_bar.reset()
@@ -157,7 +157,7 @@ class MainWindow(QtGui.QMainWindow):
         
         mb = self.menuBar()
         if not mb:
-            mb = QtGui.QMenuBar(None)
+            mb = QtWidgets.QMenuBar(None)
             self.setMenuBar(mb)
         
         # Scene Menu
@@ -215,7 +215,7 @@ class MainWindow(QtGui.QMainWindow):
     def add_view(self, Type=None, area=None, visible=True):        
         view = Type(self.app, self)
         
-        dock = QtGui.QDockWidget(view.view_title(), self)
+        dock = QtWidgets.QDockWidget(view.view_title(), self)
         dock.setObjectName('Dock_%s_%i'%(view.view_title(), len(self._docks),))
         self._docks.append(dock)
         

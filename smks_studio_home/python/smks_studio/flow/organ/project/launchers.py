@@ -9,8 +9,10 @@ from ..action.edit_action import EditAction, TextEditorsAction
 from ..action.maya import MayaEdit, MayaEnv2015
 from ..action.max import MaxEdit
 from ..action.resolve import ResolveEdit
+from ..action.afterfx import AfterFXEdit
 from ..action.nuke import NukeEdit
 from ..action.natron import NatronEdit
+from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import PDPlayer
 
 class OpenEmptyMayaAction(MayaEdit):
@@ -68,6 +70,13 @@ class OpenEmptyResolveAction(ResolveEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
+
+class OpenEmptyAEAction(AfterFXEdit):
+
+    def _get_command_args(self, button):
+        '''Overridden to not use any filename'''
+        executable = self._get_executable(button)
+        return [executable, '-m']
         
 class OpenTextEditorAction(TextEditorsAction):
 
@@ -82,13 +91,48 @@ class _NoArgExecution(EditAction):
 
     def _get_command_args(self, button):
         return [self._get_executable(button)]
+
+
+class _NullableNoArgExecution(_NoArgExecution):
+
+    EXES = ()
+    CANCEL = 'Cancel'
+
+    @classmethod
+    def find_exe(cls):
+        for p in cls.EXES:
+            if os.path.exists(p):
+                return p
+        return None
     
+    def needs_dialog(self):
+        if self.find_exe() is None:
+            return True
+        return super(_NullableNoArgExecution, self).needs_dialog()
+
+    def get_buttons(self):
+        if self.find_exe() is None:
+            self.message.set("Sorry this application is not available")
+            return [self.CANCEL]
+        return super(_NullableNoArgExecution, self).needs_dialog()
+
+    def _get_executable(self, button):
+        exe = self.find_exe()
+        if exe:
+            return exe
+        raise ValueError('Could not find any of %r to execute' % (self.EXES,))
+    
+    def run(self, button):
+        if button != self.CANCEL:
+            return super(_NullableNoArgExecution, self).run(button)
+
+
 class OpenSmedgeAction(_NoArgExecution):
     
     ICON = 'smedge'
     EXE = r'I:\bin\Smedge3\SmedgeGui.exe'
     
-class OpenPhotoshopAction(_NoArgExecution):
+class OpenPhotoshopAction(_NullableNoArgExecution):
     
     ICON = 'photoshop'
     EXES = (
@@ -96,38 +140,87 @@ class OpenPhotoshopAction(_NoArgExecution):
         r'D:\Adobe\Adobe Photoshop CS5 (64 Bit)\Photoshop.exe',
     )
 
-    def _get_executable(self, button):
-        for p in self.EXES:
-            if os.path.exists(p):
-                return p
-        raise ValueError('Could not find any of %r to execute' % (self.EXES,))
 
-class OpenGuerillaAction(_NoArgExecution):
+class OpenGuerillaAction(_NullableNoArgExecution):
     
     ICON = 'guerilla'
     EXES = (
         r'I:\bin\GuerillaRender\guerilla.exe',
     )
-    
-    def _get_executable(self, button):
-        for p in self.EXES:
-            if os.path.exists(p):
-                return p
-        raise ValueError('Could not find any of %r to execute' % (self.EXES,))
-    
+
+
+class OpenKritaAction(_NullableNoArgExecution):
+    ICON = 'krita'
+    EXES = (
+        r'I:\bin\krita\bin\krita.exe',
+        r'D:\krita\bin\krita.exe'
+    )
+
+
+class OpenBlenderAction(_NullableNoArgExecution):
+    ICON = 'blender'
+    EXES = (
+        r'I:\bin\Blender Foundation\Blender\blender.exe',
+    )
+
+
+class OpenZbrushAction(_NullableNoArgExecution):
+    ICON = 'zbrush'
+    EXES = (
+        r'D:\Pixologic\ZBrush 2018\ZBrush.exe',
+        r'D:\Pixologic\ZBrush 4R8\ZBrush.exe',
+        r'D:\Pixologic\ZBrush 4R7\ZBrush.exe',
+    )
+
+
+class OpenSubstanceAction(_NullableNoArgExecution):
+    ICON = 'substance'
+    EXES = (
+        r'D:\Allegorithmic\Substance Painter\Substance Painter.exe',
+        r'I:\bin\Allegorithmic\Substance Painter\Substance Painter.exe'
+    )
+
+class OpenMariAction(_NullableNoArgExecution):
+    ICON = 'mari'
+    EXES = (
+        r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe',
+    )
+
+class OpenToonzAction(_NullableNoArgExecution):
+    ICON = 'open_toonz'
+    EXES = (
+        r'I:\bin\OpenToonz\OpenToonz.exe',
+    )
+
+class OpenHoudiniAction(_NullableNoArgExecution):
+    ICON = 'houdini'
+    EXES = (
+        r'D:\Side Effects Software\Houdini 17.0.335\bin\houdinicore.exe',
+    )
+
+
 class Launchers(flow.Object):
     
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
-    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D')
+    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.find_exe() is None)
+    z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.find_exe() is None)
+    substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.find_exe() is None)
+    blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.find_exe() is None)
+    mari = flow.Child(OpenMariAction).ui(group='3D', hidden=OpenMariAction.find_exe() is None)
     
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
     pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
-    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D')
-    
+    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.find_exe() is None)
+    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.find_exe() is None)
+    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.find_exe() is None)
+
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
+    a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
     
     text_editor = flow.Child(OpenTextEditorAction).ui(group='Text')
     
     smedge = flow.Child(OpenSmedgeAction).ui(group='Others')
+    houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.find_exe() is None)
+    muster = flow.Child(OpenMusterConsoleAction).ui(group='Dispatcher')

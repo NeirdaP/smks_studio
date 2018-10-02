@@ -11,16 +11,16 @@ import re
 import sys
 import traceback
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets, QtGui
 
 from ...app.view import ViewMixin
 
-class ConsoleView(QtGui.QPlainTextEdit, ViewMixin):
+class ConsoleView(QtWidgets.QPlainTextEdit, ViewMixin):
     """
     Simple PyQt-based Python interpreter widget with predefined alembic contexts. 
     """
     def __init__(self, app, parent=None, prompt='>>> ', startup_message=''):
-        QtGui.QPlainTextEdit.__init__(self, parent)
+        QtWidgets.QPlainTextEdit.__init__(self, parent)
         ViewMixin.__init__(self, app)
         
         self.setObjectName('Console')
