@@ -10,7 +10,7 @@ from kabaret.app.actors.flow.actor import Flow
 from kabaret.app.ui import gui
 from kabaret.script_view import ScriptView
 
-from smks_studio.news_feed import News
+from smks_studio.news_feed import NewsUtils, can_edit
 
 from smks_studio.resources import gui as _ # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
@@ -23,7 +23,7 @@ class SmksHome(Home):
     sep = flow.Separator()
     news = flow.Computed().ui(editor="label", label='')
     sep2 = flow.Separator()
-    news_utils = flow.Child(News).ui(hidden=True)
+    news_utils = flow.Child(NewsUtils).ui(hidden=not can_edit())
 
     def compute_child_value(self, child_value):
         if child_value is self.news:

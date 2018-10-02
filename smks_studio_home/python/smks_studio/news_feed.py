@@ -1,8 +1,6 @@
-import os
-import fnmatch
 import getpass
 import time
-
+import os
 
 from kabaret import flow
 
@@ -10,48 +8,47 @@ from kabaret import flow
 from smks_studio.flow.organ.action.edit_action import EditAction, SublimeTextEditor, ExploreEditAction
 
 
-class _NEWS_:
-    NEWS_FOLDER = 'L:\\NEWS'
-    STYLE_FILE = 'L:\\NEWS\\style\\news.css'
-    NEWS_COUNT = 10
-
-
 def can_edit():
     return getpass.getuser() in ('firegreen', 'dee', 'safran', 'mranchon')
 
 
 class NewsChoice(flow.values.ChoiceValue):
+    _parent = flow.Parent()
 
     STRICT_CHOICES = False
 
     def __init__(self, parent, name):
         super(NewsChoice, self).__init__(parent, name)
-        self.only_shown = False
-        self.only_hidden = False
+        self.only_enable = False
+        self.only_disable = False
 
     @staticmethod
-    def _choices(only_shown, only_hidden):
+    def _choices(only_enable, only_disable):
+        import os
+        import fnmatch
+
         _return = []
-        for file in sorted(os.listdir(_NEWS_.NEWS_FOLDER), reverse=True):
+        for file in sorted(os.listdir(NewsUtils.NEWS_FOLDER), reverse=True):
             if fnmatch.fnmatch(file, "*.html") and\
-                    (not only_shown or not file.startswith('_')) and\
-                    (not only_hidden or file.startswith('_')):
+                    (not only_enable or not file.startswith('_')) and\
+                    (not only_disable or file.startswith('_')):
                 _return.append(file)
         return _return
 
     def choices(self):
-        return self._choices(self.only_shown, self.only_hidden)
+        return self._choices(self.only_enable, self.only_disable)
 
     @staticmethod
-    def get_default(only_shown=False, only_hidden=False):
+    def get_default(only_enable=False, only_disable=False):
         try:
-            return NewsChoice._choices(only_shown, only_hidden)[0]
+            return NewsChoice._choices(only_enable, only_disable)[0]
         except IndexError:
             return ''
 
 
 class EditNewsAction(EditAction):
-    at_date = flow.Param(NewsChoice.get_default(), NewsChoice)
+    _parent = flow.Parent()
+    at_date = flow.Param('', NewsChoice)
 
     OK, CANCEL = 'Ok', 'Cancel'
 
@@ -62,9 +59,10 @@ class EditNewsAction(EditAction):
         return SublimeTextEditor('', self).get_executable()
 
     def _get_edited_path(self, button):
-        return os.path.join(_NEWS_.NEWS_FOLDER, self.at_date.get())
+        return os.path.join(self._parent.NEWS_FOLDER, self.at_date.get())
 
     def get_buttons(self):
+        self.at_date.set(NewsChoice.get_default())
         if not can_edit():
             self.message.set("<font color='red'>You're not allow to edit this... Fucking dummy... !</font>")
             return [self.CANCEL]
@@ -75,20 +73,22 @@ class EditNewsAction(EditAction):
         if button != self.CANCEL:
             return super(EditNewsAction, self).run(button)
 
-class ShowNews(flow.Action):
-    at_date = flow.Param(NewsChoice.get_default(only_hidden=True), NewsChoice)
+class EnableNews(flow.Action):
+    _parent = flow.Parent()
+    at_date = flow.Param('', NewsChoice)
 
-    OK, CANCEL = 'Ok', 'Cancel'
+    OK, CANCEL = 'Enable', 'Cancel'
 
     def __init__(self, parent, name):
-        super(ShowNews, self).__init__( parent, name)
-        self.at_date.set(NewsChoice.get_default(only_hidden=True))
-        self.at_date.only_hidden=True
+        super(EnableNews, self).__init__( parent, name)
+        self.at_date.set(NewsChoice.get_default(only_disable=True))
+        self.at_date.only_disable=True
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
+        self.at_date.set(NewsChoice.get_default(only_disable=True))
         if not can_edit():
             self.message.set("<font color='red'>You're not allow to edit this... Fucking dummy... !</font>")
             return [self.CANCEL]
@@ -98,30 +98,40 @@ class ShowNews(flow.Action):
     def run(self, button):
         if button != self.CANCEL and self.at_date.get():
             if self.at_date.get().startswith('_'):
-                src_path = os.path.join(_NEWS_.NEWS_FOLDER, self.at_date.get())
-                dst_path = os.path.join(_NEWS_.NEWS_FOLDER, self.at_date.get()[1:])
+                src_path = os.path.join(self._parent.NEWS_FOLDER, self.at_date.get())
+                dst_path = os.path.join(self._parent.NEWS_FOLDER, self.at_date.get()[1:])
+                if os.path.exists(dst_path):
+                    self.message.set("%r already exists, cannot process this action :'(" % dst_path)
+                    return self.get_result(close=False)
                 os.rename(src_path, dst_path)
 
-class HideNews(ShowNews):
 
-    OK = 'Hide'
+class DisableNews(EnableNews):
+    _parent = flow.Parent()
+
+    OK = 'Disable'
 
     def __init__(self, parent, name):
-        super(HideNews, self).__init__( parent, name)
-        self.at_date.set(NewsChoice.get_default(only_shown=True))
-        self.at_date.only_hidden=False
-        self.at_date.only_shown=True
+        super(DisableNews, self).__init__( parent, name)
+        self.at_date.set(NewsChoice.get_default(only_enable=True))
+        self.at_date.only_disable=False
+        self.at_date.only_enable=True
 
     def run(self, button):
         if button != self.CANCEL and self.at_date.get():
             if not self.at_date.get().startswith('_'):
-                src_path = os.path.join(_NEWS_.NEWS_FOLDER, self.at_date.get())
-                dst_path = os.path.join(_NEWS_.NEWS_FOLDER, '_' + self.at_date.get())
+                src_path = os.path.join(self._parent.NEWS_FOLDER, self.at_date.get())
+                dst_path = os.path.join(self._parent.NEWS_FOLDER, '_' + self.at_date.get())
+                if os.path.exists(dst_path):
+                    self.message.set("%r already exists, cannot process this action :'(" % dst_path)
+                    return self.get_result(close=False)
                 os.rename(src_path, dst_path)
 
 
 
 class AddNewsAction(EditAction):
+    _parent = flow.Parent()
+
     at_date = flow.Param(time.time()).ui(editor="datetime")
 
     OK, CANCEL = 'Ok', 'Cancel'
@@ -133,7 +143,7 @@ class AddNewsAction(EditAction):
         return SublimeTextEditor('', self).get_executable()
 
     def _get_edited_path(self, button):
-        return os.path.join(_NEWS_.NEWS_FOLDER, time.strftime("%y_%m_%d.html", time.localtime(self.at_date.get())))
+        return os.path.join(self._parent.NEWS_FOLDER, time.strftime("%y_%m_%d.html", time.localtime(self.at_date.get())))
 
     def get_buttons(self):
         if not can_edit():
@@ -150,7 +160,7 @@ class AddNewsAction(EditAction):
                         """
 <!--
 README:
-This is a comment, everything between <!-- and -> are not evaluated (not showed)
+This is a comment, everything between <!-- and -> are not evaluated (not enabled)
 You have some utils here for adding your news 
 
 list element
@@ -193,6 +203,8 @@ title
 
 class OpenNewsAction(ExploreEditAction):
 
+    _parent = flow.Parent()
+
     OK, CANCEL = 'Ok', 'Cancel'
 
     def get_buttons(self):
@@ -203,31 +215,38 @@ class OpenNewsAction(ExploreEditAction):
         return ['Open']
 
     def _get_edited_path(self, button):
-        return _NEWS_.NEWS_FOLDER
+        return self._parent.NEWS_FOLDER
 
     def run(self, button):
         if button != self.CANCEL:
             return super(OpenNewsAction, self).run(button)
 
     
-class News(flow.Object):
+class NewsUtils(flow.Object):
     
     open_news = flow.Child(OpenNewsAction)
     add_news = flow.Child(AddNewsAction)
     edit_news = flow.Child(EditNewsAction)
-    show_news = flow.Child(ShowNews)
-    hide_news = flow.Child(HideNews)
+    enable_news = flow.Child(EnableNews)
+    disable_news = flow.Child(DisableNews)
+
+    NEWS_FOLDER = 'L:\\NEWS'
+    STYLE_FILE = 'L:\\NEWS\\style\\news.css'
+    NEWS_COUNT = 10
 
     def _read_news(self):
+        import os
+        import fnmatch
+
         content = ""
-        with open(_NEWS_.STYLE_FILE) as style_file:
+        with open(self.STYLE_FILE) as style_file:
             content = content + "<style>%s</style>" % style_file.read()
         content = content + "<h2 id='title'>News:</h2><div id='body'><ul id='feed'>"
-        for i, file in enumerate(sorted(os.listdir(_NEWS_.NEWS_FOLDER), reverse=True)):
-            if i > _NEWS_.NEWS_COUNT:
+        for i, file in enumerate(sorted(os.listdir(self.NEWS_FOLDER), reverse=True)):
+            if i > self.NEWS_COUNT:
                 break
             if not file.startswith('_') and fnmatch.fnmatch(file, "*.html"):
-                with open(os.path.join(_NEWS_.NEWS_FOLDER, file)) as fd:
+                with open(os.path.join(self.NEWS_FOLDER, file)) as fd:
                     content = content + \
                               "<li><h3>%s:</h3><ul>%s</ul></li>" % (file.split('.')[0].replace('_', '/'), fd.read())
         content = content + "</ul></div>"
