@@ -469,6 +469,7 @@ class BaseMayaContextTools(flow.Object):
 
     update_range = flow.Child(UpdateRangeClientAction)
     save_range = flow.Child(SaveRangeClientAction)
+    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     edit_casting = flow.Child(EditCastingAction)
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
@@ -480,7 +481,6 @@ class CFXContextTools(flow.Object):
 
 
 class MayaContextTools(BaseMayaContextTools):
-    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     cfx = flow.Child(CFXContextTools)
 
 
