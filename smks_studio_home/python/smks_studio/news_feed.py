@@ -143,7 +143,7 @@ class AddNewsAction(EditAction):
         return SublimeTextEditor('', self).get_executable()
 
     def _get_edited_path(self, button):
-        return os.path.join(self._parent.NEWS_FOLDER, time.strftime("%y_%m_%d.html", time.localtime(self.at_date.get())))
+        return os.path.join(self._parent.NEWS_FOLDER, time.strftime("_%y_%m_%d.html", time.localtime(self.at_date.get())))
 
     def get_buttons(self):
         if not can_edit():
