@@ -615,7 +615,7 @@ class SupaSaveAction(NukeToolActionScript):
     _comp_parent = flow.Parent(2)
 
     publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(False).ui(editor='bool', editable=False)
+    validate = flow.Param(False).ui(editor='bool', editable=True)
 
     def needs_dialog(self):
         return True
