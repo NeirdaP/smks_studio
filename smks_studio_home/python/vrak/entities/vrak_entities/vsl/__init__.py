@@ -609,6 +609,27 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         for name, value in self.get_user_params().iteritems():
             if name == '__vsl_scene':
                 continue
+
+            if isinstance(value, basestring) and '/' in value:
+                exec_context.log('trying path evaluation')
+                try:
+                    paths = value.rsplit('/', 1)
+                    param_name = name
+                    item = paths[1].rsplit('.', 1)
+                    path = '/'.join((paths[0], item[0]))
+
+                    if len(item) > 1:
+                        param_name = item[1]
+
+                    item = self.get_entity_from_path(exec_context.app, path)
+                    item_params = item.get_user_params()
+                    item_params.update(item.get_params())
+
+                    value = item_params[param_name]
+                    exec_context.log('%s.%s evaluation success', path, param_name)
+                except KeyError, e:
+                    exec_context.log('Not valid path %r: %r' % (value, e.message))
+                    pass
             
             exec_context.log('%s: %r'%(name, value))
             try:

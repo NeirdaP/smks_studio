@@ -587,7 +587,7 @@ class LightingVrakStage(VrakStage):
 
         content += ['''
 set_kind(%(vsl_export_eid)r, 'VSL_Export')
-set('WCase/VSL_Export', material_shape_pattern='@./sel', settings_pattern='_NONE_', vsl_path=%(vsl_path)r)
+set('WCase/VSL_Export', material_shape_pattern='@./sel*', settings_pattern='_NONE_', vsl_path=%(vsl_path)r)
 
 set_kind(' %(vsl_export_eid)s/sel', 'Selector_V2')
 set(' %(vsl_export_eid)s/sel', patterns='$%(asset_name)s')
