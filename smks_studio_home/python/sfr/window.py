@@ -219,9 +219,12 @@ class Window(QtWidgets.QMainWindow):
                 self.go_next_found(only_unresolved)
             else:
                 self.select_next_file()
-                self.go_next_found(only_unresolved)
+                if self.current_source_node:
+                    self.go_next_found(only_unresolved)
         else:
             self.select_next_file()
+            if self.current_source_node:
+                self.go_next_found(only_unresolved)
 
     def select_next_file(self):
         if not self.current_source_node and self.file_nodes:
@@ -288,7 +291,7 @@ class Window(QtWidgets.QMainWindow):
                                       "Are you sure to process all replacements of %r !?" % ", ".join([wildcard for wildcard, _ in self.replacement]),
                                       QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Yes)
         if button ==  QtWidgets.QMessageBox.Yes:
-            self.current_source_node = None
+            self.source_tree.setCurrentItem(None)
             self.select_next_file()
             if not self.current_search_item:
                 self.go_next_found(True)

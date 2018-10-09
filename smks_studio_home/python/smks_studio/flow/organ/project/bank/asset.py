@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+import time
 
 import kabaret.flow as flow
 
@@ -67,14 +68,18 @@ class SyncAction(flow.Action):
     def __init__(self, parent, name):
         super(SyncAction, self).__init__(parent, name)
         self.warned = ''
+        self.current_process = None
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
         self.warned = ''
-        self.message.set("Synchronize:")
         self.status.set('')
+        if self.current_process:
+            self.message.set("<!> SFR is already opened <!>")
+        else:
+            self.message.set("Synchronize:")
         return [self.CANCEL, self.OK]
 
     def check_unvalidated(self, from_asset):
@@ -112,7 +117,7 @@ class SyncAction(flow.Action):
         import subprocess
         import sys
 
-        subprocess.call([sys.executable, '-m', 'sfr.gui', descriptor_file])
+        self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file])
 
     def run(self, button):
         if button == self.OK:
@@ -136,7 +141,6 @@ class SyncAction(flow.Action):
 
             descriptor_file = self.make_sync_descriptor(from_asset, to_asset)
             self.launch_sfr(descriptor_file)
-            os.remove(descriptor_file)
             return self.get_result()
 
 
@@ -160,6 +164,8 @@ class PublishAllAction(flow.Action):
             self._asset.setup.scene,
             self._asset.hair.scene,
             self._asset.shad_anim.for_anim_scene,
+            self._asset.shad_render.stage,
+            self._asset.shad_render.vsl,
         ]
 
         return [
