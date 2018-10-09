@@ -61,6 +61,7 @@ class SyncAction(flow.Action):
     _asset = flow.Parent()
     from_asset = flow.Connection()
 
+    status = flow.Param('').ui(editor='textarea', editable=False, html=True)
     CANCEL, OK = "Cancel", "Synchronize"
 
     def __init__(self, parent, name):
@@ -73,6 +74,7 @@ class SyncAction(flow.Action):
     def get_buttons(self):
         self.warned = ''
         self.message.set("Synchronize:")
+        self.status.set('')
         return [self.CANCEL, self.OK]
 
     def check_unvalidated(self, from_asset):
@@ -85,7 +87,7 @@ class SyncAction(flow.Action):
             from_asset.shad_render.vsl,
             from_asset.shad_anim.scene
         ]
-        return [work for work in files if not work.is_validated() or work.locked_by.get()]
+        return [work for work in files if work.exists.get() and (not work.is_validated() or work.locked_by.get())]
 
     def make_sync_descriptor(self, from_asset, to_asset):
         descriptor = Descriptor()
@@ -123,11 +125,12 @@ class SyncAction(flow.Action):
             if self.warned != self.from_asset.name():
                 unvalidated = self.check_unvalidated(from_asset)
                 if unvalidated:
-                    self.message.set(
+                    self.status.set(
                         "<font color='orange'>WARNING: there are some unvalidated works<br></font color='orange'><br/>"
-                        + "Synchronize:"
+                        "\nPlease check:<br>\n-%s<br>\n" % '<br>\n-'.join(
+                            [os.path.basename(work.filename.get()) for work in unvalidated]
+                        )
                     )
-                    # "\nPlease check:<br>\n-%s<br>\n" % '<br>\n-'.join([os.path.basename(work.filename.get()) for work in unvalidated])
                     self.warned = self.from_asset.name()
                     return self.get_result(close=False)
 
