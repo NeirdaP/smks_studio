@@ -291,6 +291,8 @@ class Window(QtWidgets.QMainWindow):
                                       "Are you sure to process all replacements of %r !?" % ", ".join([wildcard for wildcard, _ in self.replacement]),
                                       QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Yes)
         if button ==  QtWidgets.QMessageBox.Yes:
+            loop_value = self.loop_back.isChecked()
+            self.loop_back.setChecked(False)
             self.source_tree.setCurrentItem(None)
             self.select_next_file()
             if not self.current_search_item:
@@ -299,12 +301,15 @@ class Window(QtWidgets.QMainWindow):
             while self.current_search_item:
                 self.current_search_item.replace()
                 self.go_next_found(True)
+            self.loop_back.setChecked(loop_value)
 
     def invalidate_all(self):
         button = QtWidgets.QMessageBox.warning(self, "Are you sure ?",
                                       "Are you sure to cancel all replacements of %r !?" % ", ".join([wildcard for wildcard, _ in self.replacement]),
                                       QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Yes)
         if button ==  QtWidgets.QMessageBox.Yes:
+            loop_value = self.loop_back.isChecked()
+            self.loop_back.setChecked(False)
             self.current_source_node = None
             self.select_next_file()
             if not self.current_search_item:
@@ -313,6 +318,8 @@ class Window(QtWidgets.QMainWindow):
             while self.current_search_item:
                 self.current_search_item.keep_old()
                 self.go_next_found(True)
+            self.loop_back.setChecked(loop_value)
+
 
     def handle_add_replacement_request(self):
         self.add_replacement("Foo", "Bar")
