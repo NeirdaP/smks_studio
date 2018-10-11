@@ -104,7 +104,7 @@ class Window(QtWidgets.QMainWindow):
 
     def process_cloning(self):
         for source, destination in self.file_nodes:
-            if source.finder:
+            if not source.skipped and not destination.skipped and source.finder:
                 try:
                     os.makedirs(os.path.dirname(destination.path))
                 except OSError:
@@ -116,7 +116,7 @@ class Window(QtWidgets.QMainWindow):
         unresolved = False
         for source_node, _ in self.file_nodes:
             finder = source_node.finder
-            if finder:
+            if not source_node.skipped and not _.skipped and finder:
                 if not finder.processed():
                     finder.search()
                 if finder.unresolved_items():
@@ -135,7 +135,7 @@ class Window(QtWidgets.QMainWindow):
                 return
         button = QtWidgets.QMessageBox.question(self, "Save", "Please confirm cloning of %s:" %
                                                 '\n - '.join([''] + ["%s -> %s" % (source.path, destination.path)
-                                                                    for source, destination in self.file_nodes]),
+                                                                    for source, destination in self.file_nodes if not source.skipped]),
                                                 QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save)
         if button == QtWidgets.QMessageBox.Cancel:
             return
@@ -233,7 +233,7 @@ class Window(QtWidgets.QMainWindow):
             iterator = iter(self.current_source_node)
         next_node = iterator.next()
         while next_node:
-            if next_node.is_file():
+            if not next_node.skipped and next_node.is_file():
                 self.source_tree.select_file(next_node.path)
                 return
             next_node = iterator.next()
@@ -241,7 +241,7 @@ class Window(QtWidgets.QMainWindow):
 
     def select_unresolved(self):
         for file_node, _ in self.file_nodes:
-            if file_node.finder:
+            if not file_node.skipped and file_node.finder:
                 if not file_node.finder.processed():
                     file_node.finder.search()
                 unresolved = file_node.finder.unresolved_items()
@@ -351,7 +351,7 @@ class Window(QtWidgets.QMainWindow):
             destination_node = self.destination_tree.add_file(destination)
             if source_node.is_file():
                 source_node.set_finder(self.replacement)
-            self.file_nodes.append((source_node, destination_node))
+                self.file_nodes.append((source_node, destination_node))
         self.source_tree.refresh()
         self.destination_tree.refresh()
 

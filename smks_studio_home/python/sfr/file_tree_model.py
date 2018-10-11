@@ -50,6 +50,8 @@ class FileNode(object):
 
         self.cache = ''
 
+        self.skipped = False
+
         if parent:
             self.set_parent(parent)
         if len(items) > 1:
@@ -121,6 +123,9 @@ class FileNode(object):
     def add_children(self, children):
         for child in children:
             self.add_child(child)
+
+    def skip_it(self, skip_it):
+        self.skipped = skip_it
 
     def refresh(self):
         self.cache = ''

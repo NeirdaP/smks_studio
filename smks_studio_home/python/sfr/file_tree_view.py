@@ -1,4 +1,4 @@
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 from file_tree_model import FileNode
 
@@ -34,9 +34,11 @@ class FileTreeItem(QtWidgets.QTreeWidgetItem):
             path = self.file_node.name.split('/')
             if len(path) > 4:
                 path = path[:3] + ['...'] + path[-2:]
-            return '/'.join(path)
-        else:
-            return super(FileTreeItem, self).data(column, role)
+            return '/'.join(path) + ('(Skipped)' if self.file_node.skipped else '')
+        elif column == 0 and role == QtCore.Qt.TextColorRole:
+            if self.file_node.skipped:
+                return QtGui.QColor(125,125,125)
+        return super(FileTreeItem, self).data(column, role)
 
 
 class FileTreeWidget(QtWidgets.QTreeWidget):
@@ -65,6 +67,8 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         self.currentItemChanged.connect(self.current_file_changed)
         self.setAutoScroll(False)
         self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self.open_context_menu)
 
     def add_files(self, files):
         _leafs = []
@@ -116,6 +120,20 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         if self.horizontalScrollBar():
             self.horizontalScrollBar().setValue(self.visualRect(self.currentIndex()).x() - self.indentation())
         super(FileTreeWidget, self).resizeEvent(event)
+
+
+    def open_context_menu(self, point):
+        index = self.indexAt(point)
+        if index.isValid():
+            item = self.itemFromIndex(index)
+            if item.file_node.is_file():
+                context_menu = QtWidgets.QMenu(self)
+                if item.file_node.skipped:
+                    context_menu.addAction('Process', lambda _item=item:_item.file_node.skip_it(False))
+                else:
+                    context_menu.addAction('Skip', lambda _item=item:_item.file_node.skip_it(True))
+                context_menu.exec_(self.viewport().mapToGlobal(point))
+
 
     def __iter__(self):
         return self.root.__iter__()
