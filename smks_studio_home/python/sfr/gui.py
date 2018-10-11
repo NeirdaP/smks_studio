@@ -40,6 +40,7 @@ if __name__ == '__main__':
     window = Window()
     window.set_data(data)
     window.resize(1000, 700)
+    window.setWindowTitle("SFR")
 
     window.show()
 
