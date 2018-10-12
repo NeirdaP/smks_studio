@@ -117,7 +117,7 @@ class CopyAction(flow.Action):
         import subprocess
         import sys
 
-        self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file])
+        self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', 'kabaret.app.ui.gui.styles.dark.DarkStyle'])
 
     def run(self, button):
         if button == self.OK:

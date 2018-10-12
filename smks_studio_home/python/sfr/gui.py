@@ -1,14 +1,24 @@
-def _print_help():
-    logging.info("CloDE UI:\n"
-                 "usage:\n"
-                 "\tsfr.gui <data_file>\n\n"
-                 "\t<data_file>: File describing files to clone and expression to change before cloning, "
-                 "use sfr.Descriptor class for creating this file")
-    exit(1)
+def get_args_parser():
+    import argparse
+    parser = argparse.ArgumentParser(
+        prog='SFR',
+        description="SFR UI:\n"
+                     "usage:\n"
+                     "\tsfr.gui <data_file>\n\n"
+                     "\t<data_file>: File describing files to clone and expression to change before cloning, "
+                     "use sfr.Descriptor class for creating this file"
+    )
+    parser.add_argument("descriptor", help='Path of the descriptor file')
 
+    parser.add_argument(
+        '-s', '--style', default='',
+        help='Path of the css file or Python class path (styles.dark.DarkStyle)'
+    )
+
+    return parser
 
 if __name__ == '__main__':
-    import sys
+    import sys, os
     import logging
 
     from qtpy import QtWidgets
@@ -21,26 +31,36 @@ if __name__ == '__main__':
 
     app = QtWidgets.QApplication(sys.argv)
 
-    file_to_read = ''
-    try:
-        file_to_read = sys.argv[1]
-    except IndexError:
-        logging.error("Please use this command with a file argument")
-        _print_help()
-
-    if file_to_read in ("-h", "--help"):
-        _print_help()
+    parser = get_args_parser()
+    args = parser.parse_args(sys.argv[1:])
+    print args
+    file_to_read = args.descriptor
 
     data = Descriptor(file_to_read)
 
     if not data.files:
         logging.error("The file %r is invalid" % file_to_read)
-        _print_help()
+        parser.print_help()
+        exit(1)
 
     window = Window()
     window.set_data(data)
     window.resize(1000, 700)
     window.setWindowTitle("SFR")
+    style_file = args.style
+    if os.path.isfile(style_file):
+        with open(style_file) as fs:
+            window.setStyleSheet(fs.read())
+    else:
+        try:
+            import importlib
+            style_class = style_file.rsplit('.', 1)
+            module = importlib.import_module(style_class[0])
+            getattr(module,style_class[1])().apply(app)
+            getattr(module, style_class[1])().apply(window)
+        except Exception, e:
+            print "Warning: Invalid style argument: %r" % e
+    
 
     window.show()
 
