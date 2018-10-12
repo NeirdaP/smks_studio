@@ -57,16 +57,16 @@ class AssetSourcesFolder(Browser):
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
 
-class SyncAction(flow.Action):
+class CopyAction(flow.Action):
 
     _asset = flow.Parent()
     from_asset = flow.Connection()
 
     status = flow.Param('').ui(editor='textarea', editable=False, html=True)
-    CANCEL, OK = "Cancel", "Synchronize"
+    CANCEL, OK = "Cancel", "Copy"
 
     def __init__(self, parent, name):
-        super(SyncAction, self).__init__(parent, name)
+        super(CopyAction, self).__init__(parent, name)
         self.warned = ''
         self.current_process = None
 
@@ -79,7 +79,7 @@ class SyncAction(flow.Action):
         if self.current_process:
             self.message.set("<!> SFR is already opened <!>")
         else:
-            self.message.set("Synchronize:")
+            self.message.set("Copy:")
         return [self.CANCEL, self.OK]
 
     def check_unvalidated(self, from_asset):
@@ -122,7 +122,7 @@ class SyncAction(flow.Action):
     def run(self, button):
         if button == self.OK:
             if not self.from_asset.get():
-                self.message.set("<font color='orange'>Please set a asset from which we should synchronize</font>")
+                self.message.set("<font color='orange'>Please set a asset from which we should copy</font>")
                 return self.get_result(close=False)
             from_asset = self.from_asset.get()
             to_asset = self._asset
@@ -132,7 +132,7 @@ class SyncAction(flow.Action):
                 if unvalidated:
                     self.status.set(
                         "<font color='orange'>WARNING: there are some unvalidated works<br></font color='orange'><br/>"
-                        "\nPlease check:<br>\n-%s<br>\n" % '<br>\n-'.join(
+                        "Please check:<br>\n-%s<br>\nReClick in \"Copy\" to confirm" % '<br>\n-'.join(
                             [os.path.basename(work.filename.get()) for work in unvalidated]
                         )
                     )
@@ -217,7 +217,7 @@ class Asset(flow.Object, FolderMixin):
 
     sources = flow.Child(AssetSourcesFolder)
 
-    synchronize_from_asset = flow.Child(SyncAction).ui(hidden=True)
+    copy_from_asset = flow.Child(CopyAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
@@ -252,7 +252,7 @@ class Asset(flow.Object, FolderMixin):
 #    def get_render_camera_name(self):
 #        return None
 
-SyncAction.from_asset.related_type = Asset.ref_type()
+CopyAction.from_asset.related_type = Asset.ref_type()
 
 class AssetConfig(flow.Object):
 

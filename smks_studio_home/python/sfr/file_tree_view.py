@@ -68,6 +68,7 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         self.setAutoScroll(False)
         self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.setSelectionMode(self.ExtendedSelection)
         self.customContextMenuRequested.connect(self.open_context_menu)
 
     def add_files(self, files):
@@ -121,18 +122,26 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
             self.horizontalScrollBar().setValue(self.visualRect(self.currentIndex()).x() - self.indentation())
         super(FileTreeWidget, self).resizeEvent(event)
 
-
     def open_context_menu(self, point):
         index = self.indexAt(point)
-        if index.isValid():
-            item = self.itemFromIndex(index)
+        if not index.isValid():
+            return
+        item = self.itemFromIndex(index)
+        if not item.isSelected():
+            self.setCurrentItem(item, QtCore.QItemSelectionModel.SelectCurrent)
+        file_nodes = []
+        for item in self.selectedItems():
+
             if item.file_node.is_file():
-                context_menu = QtWidgets.QMenu(self)
-                if item.file_node.skipped:
-                    context_menu.addAction('Process', lambda _item=item:_item.file_node.skip_it(False))
-                else:
-                    context_menu.addAction('Skip', lambda _item=item:_item.file_node.skip_it(True))
-                context_menu.exec_(self.viewport().mapToGlobal(point))
+                file_nodes.append(item.file_node)
+
+        if file_nodes:
+            context_menu = QtWidgets.QMenu(self)
+            if self.currentItem().file_node.skipped:
+                context_menu.addAction('Process', lambda _fns=file_nodes: [fn.skip_it(False) for fn in _fns])
+            else:
+                context_menu.addAction('Skip', lambda _fns=file_nodes: [fn.skip_it(True) for fn in _fns])
+            context_menu.exec_(self.viewport().mapToGlobal(point))
 
 
     def __iter__(self):
