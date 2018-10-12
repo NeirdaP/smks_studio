@@ -60,7 +60,7 @@ if __name__ == '__main__':
             getattr(module, style_class[1])().apply(window)
         except Exception, e:
             print "Warning: Invalid style argument: %r" % e
-    
+
 
     window.show()
 

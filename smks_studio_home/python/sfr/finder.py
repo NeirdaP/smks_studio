@@ -103,16 +103,19 @@ class Finder(object):
             return None
 
     def preview(self):
+        import time
         text = self.document.text()
         result = ''
         i = 0
         replace_items = self.replace_items.values()
+        start = time.time()
         for item_id, item in enumerate(self.search_items.values()):
             result = result + text[i:item.position]
             replacing = replace_items[item_id].preview_text()
             result = result + replacing
             i = item.position+item.length
         result = result + text[i:]
+        print "Preview processing in %rs" % (time.time() - start)
         return result
 
     def result(self):
@@ -177,17 +180,21 @@ class Finder(object):
         for regex, replacing in self.replacement:
             for match in regex.finditer(text):
                 self._add_search_item(match, replacing)
+                # print 0.5 * match.start() / len(text)
         self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
 
         self.replace_items = dict()
-        i = 0
+        values = self.search_items.values()
+        i, step, length = 0, 0, len(values)
         result = ''
-        for item in self.search_items.values():
+        for item in values:
             result = result + text[i:item.position]
             replace_item = ReplaceItem(len(result), text[item.position:item.position + item.length], item.replacing_text)
             self.replace_items[len(result)] = replace_item
             result = result + replace_item.preview_text()
             i = item.position + item.length
+            step = step + 1
+            # print 0.5 + 0.5 * step / length
         self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
 
         self.items_found(self.search_items.values(), self.search_items)

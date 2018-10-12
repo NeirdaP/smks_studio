@@ -40,6 +40,7 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
         self.comment_format.setForeground(QtGui.QColor(125, 125, 125))
         self.comment_expression = re.compile(r"^(//|\\\\|#).*$", flags=re.MULTILINE)
 
+        self.disable_native_highlight = False
         self.disable = False
 
         self.native_formatter = [(self.number_expression, self.number_format),
@@ -48,17 +49,19 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
 
     def highlightBlock(self, text):
         self.setFormat(0, len(text), self.default_format)
-        if not self.disable:
+        if self.disable:
+            return
+        if not self.disable_native_highlight:
             for expression, format in self.native_formatter:
                 for match in expression.finditer(text):
                     self.setFormat(match.start(), len(match.group(0)), format)
-            user_data = self.currentBlockUserData()
-            if user_data:
-                for item in user_data.search_items:
-                    try:
-                        self.highlight_replace_item(item)
-                    except AttributeError:
-                        self.highlight_search_item(item)
+        user_data = self.currentBlockUserData()
+        if user_data:
+            for item in user_data.search_items:
+                try:
+                    self.highlight_replace_item(item)
+                except AttributeError:
+                    self.highlight_search_item(item)
 
     def highlight_replace_item(self, item):
         pos, length, replacing, original = item.position, item.length, \
@@ -109,7 +112,7 @@ class FinderView(QtWidgets.QPlainTextEdit):
                     self.view.insertPlainText(self.text[self.i * FinderView.DynaLoad.STEP:(self.i + 1) * FinderView.DynaLoad.STEP])
                     self.view.setTextCursor(_initial)
                     self.child = FinderView.DynaLoad(self.view, self.text, self.i + 1, self.ending_function)
-                    QtCore.QTimer.singleShot(50, self.child)
+                    QtCore.QTimer.singleShot(20, self.child)
                 elif self.ending_function:
                     QtCore.QTimer.singleShot(20, self.ending_function)
 
@@ -135,4 +138,4 @@ class FinderView(QtWidgets.QPlainTextEdit):
             self.dyna_load.cancel()
         self.setPlainText(text[0:FinderView.DynaLoad.STEP])
         self.dyna_load = FinderView.DynaLoad(self, text, 1, self._load_ending)
-        QtCore.QTimer.singleShot(100, self.dyna_load)
+        QtCore.QTimer.singleShot(30, self.dyna_load)

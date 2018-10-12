@@ -69,6 +69,7 @@ class Window(QtWidgets.QMainWindow):
         file_viewers = QtWidgets.QSplitter(self.main_widget)
         self.source_viewer = FinderView(file_viewers)
         self.destination_viewer = FinderView(self.source_viewer)
+        self.destination_viewer.highlighter.disable_native_highlight = True
         arrow_lbl = QtWidgets.QLabel(file_viewers)
         arrow_lbl.setText(">")
         arrow_lbl.setMaximumSize(QtCore.QSize(20, 9999))
@@ -162,11 +163,13 @@ class Window(QtWidgets.QMainWindow):
         self.source_viewer.clear()
         self.destination_viewer.clear()
         if self.current_source_node:
+            self.source_viewer.highlighter.disable = len(self.current_source_node.text())> 50000
             self.source_viewer.load_text(self.current_source_node.text())
             if self.current_source_node.finder and not self.current_source_node.finder.processed():
                 self.current_source_node.finder.start_search_process()
 
     def _update_document_data(self, view, search_items):
+        import time
         document = view.document()
         cursor = QtGui.QTextCursor(document)
         block = document.begin()
@@ -174,14 +177,18 @@ class Window(QtWidgets.QMainWindow):
             block.setUserData((_SearchItemsData()))
             block = block.next()
 
+        start = time.time()
         for item in search_items:
             if item.position < len(document.toPlainText()):
                 cursor.setPosition(item.position)
-                cursor.block().userData().append(item)
+                # cursor.block().userData().append(item)
                 self.updated_blocks.add(cursor.block().blockNumber())
+        print "Update document %r: %rs for %r items" % (view, time.time() - start, len(search_items))
+
 
     def _update_documents_data(self):
         self.updated_blocks = set()
+        print self.source_viewer, self.destination_viewer
         self._update_document_data(self.source_viewer, self.current_source_node.finder.search_items.values())
         self._update_document_data(self.destination_viewer, self.current_source_node.finder.replace_items.values())
 

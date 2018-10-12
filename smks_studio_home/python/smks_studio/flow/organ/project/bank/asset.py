@@ -252,7 +252,12 @@ class Asset(flow.Object, FolderMixin):
 #    def get_render_camera_name(self):
 #        return None
 
-CopyAction.from_asset.related_type = Asset.ref_type()
+class MyAssetRef(Asset.ref_type()):
+
+    def _assert_source_compatible(self, object):
+        pass
+
+CopyAction.from_asset.related_type = MyAssetRef
 
 class AssetConfig(flow.Object):
 
