@@ -57,16 +57,16 @@ class AssetSourcesFolder(Browser):
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
 
-class CopyAction(flow.Action):
+class GrapAction(flow.Action):
 
     _asset = flow.Parent()
     from_asset = flow.Connection()
 
     status = flow.Param('').ui(editor='textarea', editable=False, html=True)
-    CANCEL, OK = "Cancel", "Copy"
+    CANCEL, OK = "Cancel", "Grap"
 
     def __init__(self, parent, name):
-        super(CopyAction, self).__init__(parent, name)
+        super(GrapAction, self).__init__(parent, name)
         self.warned = ''
         self.current_process = None
 
@@ -79,7 +79,7 @@ class CopyAction(flow.Action):
         if self.current_process:
             self.message.set("<!> SFR is already opened <!>")
         else:
-            self.message.set("Copy:")
+            self.message.set("Grap:")
         return [self.CANCEL, self.OK]
 
     def check_unvalidated(self, from_asset):
@@ -122,7 +122,7 @@ class CopyAction(flow.Action):
     def run(self, button):
         if button == self.OK:
             if not self.from_asset.get():
-                self.message.set("<font color='orange'>Please set a asset from which we should copy</font>")
+                self.message.set("<font color='orange'>Please set a asset from which we should grap</font>")
                 return self.get_result(close=False)
             from_asset = self.from_asset.get()
             to_asset = self._asset
@@ -132,7 +132,7 @@ class CopyAction(flow.Action):
                 if unvalidated:
                     self.status.set(
                         "<font color='orange'>WARNING: there are some unvalidated works<br></font color='orange'><br/>"
-                        "Please check:<br>\n-%s<br>\nReClick in \"Copy\" to confirm" % '<br>\n-'.join(
+                        "Please check:<br>\n-%s<br>\nReClick in \"Grap\" to confirm" % '<br>\n-'.join(
                             [os.path.basename(work.filename.get()) for work in unvalidated]
                         )
                     )
@@ -141,6 +141,7 @@ class CopyAction(flow.Action):
 
             descriptor_file = self.make_sync_descriptor(from_asset, to_asset)
             self.launch_sfr(descriptor_file)
+            self.status.set("Launch SFR...")
             return self.get_result()
 
 
@@ -217,7 +218,7 @@ class Asset(flow.Object, FolderMixin):
 
     sources = flow.Child(AssetSourcesFolder)
 
-    copy_from_asset = flow.Child(CopyAction).ui(hidden=True)
+    grap_from_asset = flow.Child(GrapAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
@@ -252,7 +253,7 @@ class Asset(flow.Object, FolderMixin):
 #    def get_render_camera_name(self):
 #        return None
 
-class MyAssetRef(Asset.ref_type()):
+class _CrossProjectAssetRef_(Asset.ref_type()):
 
     def _assert_source_compatible(self, object):
         pass
@@ -264,7 +265,7 @@ class MyAssetRef(Asset.ref_type()):
         raise flow.values.RefSourceTypeError(
             'This is not a %s' % (self.SOURCE_TYPE.__name__,))
 
-CopyAction.from_asset.related_type = MyAssetRef
+GrapAction.from_asset.related_type = _CrossProjectAssetRef_
 
 class AssetConfig(flow.Object):
 

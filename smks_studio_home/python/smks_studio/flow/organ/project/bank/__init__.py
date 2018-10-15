@@ -4,7 +4,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from ...file.path import FolderMixin
-from .asset import Asset, Char, Prop, Set, LightSet, Cam
+from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
 
 
@@ -12,28 +12,28 @@ class _CreateAssetAction(flow.Action):
 
     _assets = flow.Parent()
     asset_name = flow.Param()
-    
+
     ASSET_TYPE = None # must be set in subclasses
-    
+
     def get_buttons(self):
         return ['Create', 'Create and Open']
 
     def needs_dialog(self):
         return True
-        
+
     def run(self, button):
         asset_name = str(self.asset_name.get().strip()) # be sure to avoid unicodes!!
         if not asset_name:
             self.message.set('Please enter an Asset Name')
-            
+
         asset_names = self._assets.mapped_names()
         if asset_name in asset_names:
             self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
             return
-        
+
         asset = self._assets.add(asset_name, self.ASSET_TYPE)
         self._assets.touch()
-        
+
         self.message.set('Asset %r Created.' % (asset_name,))
         self.asset_name.set('')
 
@@ -41,25 +41,25 @@ class _CreateAssetAction(flow.Action):
             return self.get_result(close=False)
         else:
             return self.get_result(goto=asset.oid())
-        
+
 class CreateCharAction(_CreateAssetAction):
-    
+
     ASSET_TYPE = Char
-    
+
 class CreatePropAction(_CreateAssetAction):
-    
+
     ASSET_TYPE = Prop
-    
+
 class CreateSetAction(_CreateAssetAction):
-    
+
     ASSET_TYPE = Set
-    
+
 class CreateLightsetAction(_CreateAssetAction):
-    
+
     ASSET_TYPE = LightSet
 
 class CreateCamAction(_CreateAssetAction):
-    
+
     ASSET_TYPE = Cam
 
 
@@ -106,7 +106,38 @@ class CreateMultiAction(_CreateAssetAction):
                 self.message.set('Asset %r Created.' % (asset_name,))
                 self.asset_name.set('')
         return self.get_result()
-    
+
+class CreateFromAction(_CreateAssetAction):
+
+    from_asset = flow.Connection()
+
+    status = flow.Param('').ui(editor='textarea', editable=False, html=True)
+    CANCEL, OK = "Cancel", "Create"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if not self.from_asset.get():
+            self.status.set("<font color='red'>Please set a valid asset !</font>")
+            return self.get_result(close=False)
+
+        asset_name = str(self.asset_name.get().strip())
+        self.ASSET_TYPE = self.from_asset.get().__class__
+        super(CreateFromAction, self).run(button)
+        asset = self._assets.get_mapped(asset_name)
+        asset.grap_from_asset.from_asset.set(self.from_asset.get())
+        asset.grap_from_asset.run(asset.grap_from_asset.OK)
+        self.status.set(asset.grap_from_asset.status.get())
+        return self.get_result(close=False)
+        
+
+CreateFromAction.from_asset.related_type = _CrossProjectAssetRef_
             
 class Assets(flow.Map, FolderMixin):
     
@@ -118,6 +149,7 @@ class Assets(flow.Map, FolderMixin):
     create_lightset = flow.Child(CreateLightsetAction)
     create_cam = flow.Child(CreateCamAction)
     create_multi = flow.Child(CreateMultiAction)
+    create_from = flow.Child(CreateFromAction)
         
     @classmethod
     def mapped_type(cls):
