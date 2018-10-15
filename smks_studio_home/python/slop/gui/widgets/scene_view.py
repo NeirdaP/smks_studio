@@ -17,24 +17,24 @@ class SceneItem(Item):
     def _set_value(self, value):
         item_id, property_name = self.item_id.split('.',1)
         self._model.app.cmds.item.set_properties(item_id, [], **{property_name:value})
-        
+
     def _query_data(self):
         return self._model.app.cmds.ctrl.scenes.get_data(self.item_id, use_entity_params=self._model.show_entity_params())
-        
+
     def _query_column_labels(self):
         return self._model.app.cmds.ctrl.scenes.get_column_labels()
 
     def _query_children_ids(self):
         return self._model.app.cmds.ctrl.scenes.get_children_ids(self.item_id, use_entity_params=self._model.show_entity_params())
-    
+
     def pix_ref(self, column):
-        
+
         if column != 0:
             return super(SceneItem, self).pix_ref(column)
-        
+
         if self._data is None:
             self._load()
-        
+
         ent_factory_name = self._data.get('EntityFactoryName') or 'icons.items'
         kind = self._data.get('Kind')
         if kind is None:
@@ -45,14 +45,14 @@ class SceneItem(Item):
             if match is not None:
                 kind = match.group(1)
         return (ent_factory_name, kind)
-    
+
     def get_icon(self, column):
         if column != 0:
             return None
-        
+
         pix_ref = self.pix_ref(column)
         icon = self._model.get_icon(*pix_ref)
-        
+
         if icon is None:
             kind = pix_ref[1]
             if kind == 'Property':
@@ -63,8 +63,8 @@ class SceneItem(Item):
                 pix_ref = ('icons.items', 'item')
             else:
                 pix_ref = ('icons.items', 'entity')
-            icon = self._model.get_icon(*pix_ref) 
-                
+            icon = self._model.get_icon(*pix_ref)
+
         return icon
 
     def dropped(self, item_ids, on_row):
@@ -73,23 +73,23 @@ class SceneItem(Item):
         )
 
 class SceneModel(TreeModel):
-    
+
     def __init__(self, app):
         super(SceneModel, self).__init__(app, SceneItem)
         self._show_entity_params = True
-    
+
     def set_show_entity_params(self, b):
         self._show_entity_params = b
-    
+
     def show_entity_params(self):
         return self._show_entity_params
 
 class SceneView(_tree_view.TreeView):
-    
+
     def __init__(self, app, parent):
         super(SceneView, self).__init__(app, parent)
         self.set_view_title('Scenes')
-        
+
         w = QtWidgets.QWidget(self)
         w.setLayout(QtWidgets.QHBoxLayout())
         w.layout().setContentsMargins(0,0,0,0)
@@ -117,15 +117,15 @@ class SceneView(_tree_view.TreeView):
         self._path_le = QtWidgets.QLineEdit(w)
         self._path_le.returnPressed.connect(self._on_path_edited)
         w.layout().addWidget(self._path_le)
-        
+
         self._add_header_widget(w)
 
-    def _create_model(self):        
+    def _create_model(self):
         model = SceneModel(self.app)
         model.offer_font(self.font())
         model.set_resourses(self.app.plugins().resources())
         return model
-    
+
     def _update_menus(self):
         self.view_menu.clear()
 
@@ -138,14 +138,14 @@ class SceneView(_tree_view.TreeView):
         if self.tree.model() is None:
             return
         self.tree.model().set_show_entity_params(state == QtCore.Qt.Checked)
-        
+
         path = self.app.cmds.item.current.get()
         self.update_all()
         self._ensure_item_current(path)
         self.ensure_current_visible(also_expand=True)
 
         self.app.cmds.item.current.set(path)
-    
+
     def _on_prev_path(self):
         self.app.cmds.item.current.prev()
 
@@ -156,22 +156,22 @@ class SceneView(_tree_view.TreeView):
         item_id = str(self._path_le.text()).strip()
         changed = self.app.cmds.item.current.set(item_id)
         if not changed:
-            # if the path is the same, no update on item.current path 
-            # will be received. We need to ensure the current item 
+            # if the path is the same, no update on item.current path
+            # will be received. We need to ensure the current item
             # is in sync:
             self._ensure_item_current(item_id)
             self.ensure_current_visible(also_expand=changed)
-        
+
     def _on_current_changed(self, current, previous):
         if not current.isValid():
             return
         item = current.internalPointer()
         self.app.cmds.item.current.set(item.item_id)
-    
+
     def _on_selection_changed(self, selected, deselected):
         pass #print selected
         pass #print deselected
-        
+
     def _on_context_menu(self, point):
         current_index, current_item, selected_items = self._get_items(point)
         current_item_id = None
@@ -181,7 +181,7 @@ class SceneView(_tree_view.TreeView):
             selected_item_ids = [ i.item_id for i in selected_items ]
 
         label_and_cmds = self.app.cmds.ctrl.scenes.get_actions(current_item_id, selected_item_ids)
-        
+
         menu = self._build_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
         if menu is not None:
             self._show_contextual_menu(menu, point)
@@ -197,7 +197,7 @@ class SceneView(_tree_view.TreeView):
     def showEvent(self, event):
         self.update_all()
         return super(SceneView, self).showEvent(event)
-        
+
     def receive_event(self, event):
         if not self.isVisible():
             return
@@ -208,29 +208,33 @@ class SceneView(_tree_view.TreeView):
             # An update of item.current should follow soon.
             self.clear()
             return
-        
+
         if event.event_type == 'UPDATE':
             if event.data_id in ('stage', 'Scene'):
                 self.update_all()
+                path = self.app.cmds.item.current.get()
+                if path:
+                    changed = self._ensure_item_current(path)
+                    self.ensure_current_visible(also_expand=changed)
                 return
-            
+
             if event.data_id == 'item.current':
                 item_id = event.data['path']
                 self._path_le.setText(item_id)
-                
+
                 changed = self._ensure_item_current(item_id)
                 self.ensure_current_visible(also_expand=changed)
-            
-                # do not propagate event to items:    
+
+                # do not propagate event to items:
                 return
-            
+
             else:
                 # let each item decide if it wants to react:
                 self.tree.model().receive_event(event)
-    
+
     def clear(self):
         self.tree.model().clear()
-        
+
     def update_all(self):
         #print 'RESET SCENE VIEW'
         self.tree.model().reset()
