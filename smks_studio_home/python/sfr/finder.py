@@ -22,6 +22,9 @@ class FindItem(object):
         self.length = len(original_text)
         self.replacing_text = replacing_text
 
+    def text(self):
+        return self.original_text
+
 
 class ReplaceItem(FindItem):
 
@@ -125,16 +128,20 @@ class Finder(object):
 
     def result(self):
         text = self.document.text()
-        result = ''
+        result = []
         i = 0
-        replace_items = self.replace_items.values()
+        if len(self.replace_items) != len(self.search_items):
+            replace_items = self.search_items.values()
+        else:
+            replace_items = self.replace_items.values()
+
         for item_id, item in enumerate(self.search_items.values()):
-            result = result + text[i:item.position]
+            result.append(text[i:item.position])
             replacing = replace_items[item_id].text()
-            result = result + replacing
+            result.append(replacing)
             i = item.position+item.length
-        result = result + text[i:]
-        return result
+        result.append(text[i:])
+        return ''.join(result)
 
     def _add_search_item(self, match, replacing):
         search_item = FindItem(match.start(), match.group(0), replacing)
