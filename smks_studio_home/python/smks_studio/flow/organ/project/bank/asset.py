@@ -257,6 +257,13 @@ class MyAssetRef(Asset.ref_type()):
     def _assert_source_compatible(self, object):
         pass
 
+    def _validate_source_object(self, source_object):
+        import inspect
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
 CopyAction.from_asset.related_type = MyAssetRef
 
 class AssetConfig(flow.Object):
