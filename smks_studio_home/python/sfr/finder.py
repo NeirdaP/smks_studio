@@ -47,6 +47,10 @@ class ReplaceItem(FindItem):
         self.state = ReplaceState.REPLACE
 
 
+def _void_(progress):
+    return False
+
+
 class Finder(object):
 
     class _ItemsFoundSignal(object):
@@ -87,9 +91,13 @@ class Finder(object):
     def get_search_item(self, item_id):
         return self.search_items.values()[item_id]
 
-    def get_next_search_item(self, text_position=-1, only_unresolved=False):
+    def get_next_search_item(self, text_position=-1, only_unresolved=False, set_progress=_void_):
         if not self.processed():
-            self.search()
+            import time
+            start = time.time()
+            self.search(set_progress)
+            print "Total Find in %rs" % (time.time() - start)
+
         search_items = self.search_items.values()
         positions = self.search_items.keys()
         replace_items = self.replace_items.values()
@@ -103,20 +111,17 @@ class Finder(object):
             return None
 
     def preview(self):
-        import time
         text = self.document.text()
-        result = ''
+        result = []
         i = 0
         replace_items = self.replace_items.values()
-        start = time.time()
         for item_id, item in enumerate(self.search_items.values()):
-            result = result + text[i:item.position]
+            result.append(text[i:item.position])
             replacing = replace_items[item_id].preview_text()
-            result = result + replacing
+            result.append(replacing)
             i = item.position+item.length
-        result = result + text[i:]
-        print "Preview processing in %rs" % (time.time() - start)
-        return result
+        result.append(text[i:])
+        return ''.join(result)
 
     def result(self):
         text = self.document.text()
@@ -149,7 +154,7 @@ class Finder(object):
                     new_items.clear()
                     sleep(0.01)
                 if self.stop_thread:
-                    break
+                    return
         self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
 
         self.replace_items = dict()
@@ -164,7 +169,7 @@ class Finder(object):
             result = result + replace_item.preview_text()
             i = search_item.position + search_item.length
             if self.stop_thread:
-                break
+                return
             else:
                 sleep(0.01)
         self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
@@ -172,29 +177,34 @@ class Finder(object):
         self.thread = None
         self._processed = True
 
-    def search(self):
+    def search(self, set_progress=_void_):
         self.stop_search_process()
         text = self.document.text()
+        cancel = False
         self.search_items = dict()
 
         for regex, replacing in self.replacement:
+            if cancel:
+                break
             for match in regex.finditer(text):
                 self._add_search_item(match, replacing)
-                # print 0.5 * match.start() / len(text)
+                cancel = set_progress(0.5 * match.start() / len(text))
         self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
 
         self.replace_items = dict()
         values = self.search_items.values()
         i, step, length = 0, 0, len(values)
-        result = ''
+        result = 0
         for item in values:
-            result = result + text[i:item.position]
-            replace_item = ReplaceItem(len(result), text[item.position:item.position + item.length], item.replacing_text)
-            self.replace_items[len(result)] = replace_item
-            result = result + replace_item.preview_text()
+            if cancel:
+                break
+            result = result + (item.position - i)
+            replace_item = ReplaceItem(result, text[item.position:item.position + item.length], item.replacing_text)
+            self.replace_items[result] = replace_item
+            result = result + len(replace_item.preview_text())
             i = item.position + item.length
             step = step + 1
-            # print 0.5 + 0.5 * step / length
+            set_progress(0.5 + 0.5 * step / length)
         self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
 
         self.items_found(self.search_items.values(), self.search_items)

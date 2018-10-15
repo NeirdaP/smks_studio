@@ -87,7 +87,9 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
 class FinderView(QtWidgets.QPlainTextEdit):
 
     class DynaLoad(object):
-        STEP = 100000
+        STEP = 500000
+
+        INITIALIZED, RUNNING, DEAMON, FINISHED = 0,1,2,3
 
         def __init__(self, view, text, i, ending_function=None):
             super(FinderView.DynaLoad, self).__init__()
@@ -95,6 +97,7 @@ class FinderView(QtWidgets.QPlainTextEdit):
             self.text = text
             self.i = i
             self._cancelled = False
+            self.status = self.INITIALIZED
             self.child = None
             self.ending_function = ending_function
 
@@ -105,16 +108,35 @@ class FinderView(QtWidgets.QPlainTextEdit):
 
         def __call__(self, *args, **kwargs):
             if not self._cancelled:
-                if self.i * FinderView.DynaLoad.STEP < len(self.text):
-                    cursor, _initial = self.view.textCursor(), self.view.textCursor()
-                    cursor.movePosition(QtGui.QTextCursor.End)
-                    self.view.setTextCursor(cursor)
-                    self.view.insertPlainText(self.text[self.i * FinderView.DynaLoad.STEP:(self.i + 1) * FinderView.DynaLoad.STEP])
-                    self.view.setTextCursor(_initial)
-                    self.child = FinderView.DynaLoad(self.view, self.text, self.i + 1, self.ending_function)
-                    QtCore.QTimer.singleShot(20, self.child)
-                elif self.ending_function:
-                    QtCore.QTimer.singleShot(20, self.ending_function)
+                self.status = self.RUNNING
+                next_function = self.process()
+                if next_function:
+                    self.status = self.DEAMON
+                    QtCore.QTimer.singleShot(20, next_function)
+
+        def _end(self):
+            self.status = self.FINISHED
+            if self.ending_function:
+                 self.ending_function()
+
+        def current(self):
+            if self.status not in (self.DEAMON, self.FINISHED):
+                return self
+            if self.child:
+                return self.child.current()
+            return None
+
+        def process(self):
+            if self.i * FinderView.DynaLoad.STEP < len(self.text):
+                cursor = self.view.textCursor()
+                cursor.movePosition(QtGui.QTextCursor.End)
+                cursor.insertText(
+                    self.text[self.i * FinderView.DynaLoad.STEP:(self.i + 1) * FinderView.DynaLoad.STEP])
+                self.child = FinderView.DynaLoad(self.view, self.text, self.i + 1, self._end)
+                return self.child
+            self._end()
+            return None
+
 
     def __init__(self, parent=None):
         super(FinderView, self).__init__(parent)
@@ -129,6 +151,20 @@ class FinderView(QtWidgets.QPlainTextEdit):
         p.setColor(QtGui.QPalette.Text, self.highlighter.default_format.foreground().color())
         self.setPalette(p)
         self.setFont(self.highlighter.default_format.font())
+
+    def ensure_loaded(self):
+        current = self.dyna_load and self.dyna_load.current()
+        if current is not None:
+            current.cancel()
+
+            if self.document().isEmpty():
+                self.setPlainText(self.current.text)
+            else:
+                next_function = current.process()
+                while isinstance(next_function, self.DynaLoad):
+                    next_function = next_function.process()
+                if next_function:
+                    next_function()
 
     def _load_ending(self):
         self.dyna_load = None

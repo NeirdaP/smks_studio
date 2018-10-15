@@ -1,4 +1,4 @@
-import os
+import os, time
 
 from qtpy import QtWidgets, QtGui, QtCore
 
@@ -13,9 +13,11 @@ class _SearchItemsData(QtGui.QTextBlockUserData):
     Give to Highlighter the position and length of found text
     """
 
-    def __init__(self):
+    def __init__(self, *args):
         super(_SearchItemsData, self).__init__()
         self.search_items = []
+        for arg in args:
+            self.append(arg)
 
     def append(self, search_item):
         self.search_items.append(search_item)
@@ -92,6 +94,10 @@ class Window(QtWidgets.QMainWindow):
 
         self.replacement_widget.add_replacement_request.connect(self.handle_add_replacement_request)
 
+        self.progress_bar = QtWidgets.QProgressDialog("Process...", "Abort", 0, 100, self)
+        self.progress_bar.setWindowModality(QtCore.Qt.WindowModal)
+        self.progress_bar.setHidden(True)
+
         self._text_views = (self.source_viewer, self.destination_viewer)
         for view in self._text_views:
             view.verticalScrollBar().valueChanged.connect(self.set_scroll)
@@ -113,13 +119,23 @@ class Window(QtWidgets.QMainWindow):
                 with open(destination.path, 'w') as fs:
                     fs.write(source.finder.result())
 
+
+    def set_progress(self, progress):
+        if self.progress_bar.isHidden():
+            self.progress_bar.show()
+        self.progress_bar.setValue(progress*100)
+        if self.progress_bar.value() == self.progress_bar.maximum():
+            self.progress_bar.hide()
+        return self.progress_bar.wasCanceled()
+
+
     def _handle_accept(self):
         unresolved = False
         for source_node, _ in self.file_nodes:
             finder = source_node.finder
             if not source_node.skipped and not _.skipped and finder:
                 if not finder.processed():
-                    finder.search()
+                    finder.search(self.set_progress)
                 if finder.unresolved_items():
                     unresolved = True
                     break
@@ -169,21 +185,19 @@ class Window(QtWidgets.QMainWindow):
                 self.current_source_node.finder.start_search_process()
 
     def _update_document_data(self, view, search_items):
-        import time
         document = view.document()
         cursor = QtGui.QTextCursor(document)
-        block = document.begin()
-        while block != document.end():
-            block.setUserData((_SearchItemsData()))
-            block = block.next()
 
-        start = time.time()
+        last_block = document.end().previous()
+        end = last_block.position() + last_block.length()
         for item in search_items:
-            if item.position < len(document.toPlainText()):
+            if item.position < end:
                 cursor.setPosition(item.position)
-                # cursor.block().userData().append(item)
+                if cursor.block().userData():
+                    cursor.block().userData().append(item)
+                else:
+                    cursor.block().setUserData(_SearchItemsData(item))
                 self.updated_blocks.add(cursor.block().blockNumber())
-        print "Update document %r: %rs for %r items" % (view, time.time() - start, len(search_items))
 
 
     def _update_documents_data(self):
@@ -201,37 +215,47 @@ class Window(QtWidgets.QMainWindow):
 
     def ensure_destination_content(self):
         if self.current_source_node:
-            if not len(self.destination_viewer.toPlainText()) and self.current_source_node.finder:
+            if self.destination_viewer.document().isEmpty() and self.current_source_node.finder:
                 if not self.current_source_node.finder.processed():
-                    self.current_source_node.finder.search()
+                    self.progress_bar.setLabelText("Process %r ..." % self.current_source_node.name)
+                    self.current_source_node.finder.search(self.set_progress)
+                self.progress_bar.setLabelText("Load result...")
+                self.set_progress(0)
                 self.destination_viewer.setPlainText(self.current_source_node.finder.preview())
+                self.set_progress(0.3)
+                self.source_viewer.ensure_loaded()
+                self.set_progress(0.6)
                 self._update_documents_data()
+                self.set_progress(0.9)
                 self.refresh_highlight()
+                self.set_progress(1)
 
     def find(self):
         self.updated_blocks = set()
         self.go_next_found(self.only_unresolved.isChecked())
 
-    def go_next_found(self, only_unresolved=False):
+    def go_next_found(self, only_unresolved=False, see_result=True):
         self.current_search_item = None
         if self.current_source_node and self.current_source_node.finder:
-            search_items = self.current_source_node.finder.get_next_search_item(self.source_viewer.textCursor().position(), only_unresolved)
+            self.progress_bar.setLabelText("Process %r ..." % self.current_source_node.name)
+            search_items = self.current_source_node.finder.get_next_search_item(self.source_viewer.textCursor().position(),
+                                                                                only_unresolved, set_progress=self.set_progress)
             if search_items:
                 search_item, replace_item = search_items
-                self.handle_search_item(search_item, replace_item)
+                self.handle_search_item(search_item, replace_item, see_result)
             elif self.loop_back.isChecked():
                 cursor = self.source_viewer.textCursor()
                 cursor.setPosition(0)
                 self.source_viewer.setTextCursor(cursor)
-                self.go_next_found(only_unresolved)
+                self.go_next_found(only_unresolved, see_result)
             else:
                 self.select_next_file()
                 if self.current_source_node:
-                    self.go_next_found(only_unresolved)
+                    self.go_next_found(only_unresolved, see_result)
         else:
             self.select_next_file()
             if self.current_source_node:
-                self.go_next_found(only_unresolved)
+                self.go_next_found(only_unresolved, see_result)
 
     def select_next_file(self):
         if not self.current_source_node and self.file_nodes:
@@ -250,7 +274,7 @@ class Window(QtWidgets.QMainWindow):
         for file_node, _ in self.file_nodes:
             if not file_node.skipped and file_node.finder:
                 if not file_node.finder.processed():
-                    file_node.finder.search()
+                    file_node.finder.search(self.set_progress)
                 unresolved = file_node.finder.unresolved_items()
                 if unresolved:
                     search_item = file_node.finder.get_search_item(unresolved[0])
@@ -261,7 +285,7 @@ class Window(QtWidgets.QMainWindow):
                     self.find()
                     return
 
-    def handle_search_item(self, search_item, replace_item=None):
+    def handle_search_item(self, search_item, replace_item=None, see_result=True):
         cursor = self.source_viewer.textCursor()
         cursor.setPosition(search_item.position)
         cursor.movePosition(QtGui.QTextCursor.Right, QtGui.QTextCursor.KeepAnchor, search_item.length)
@@ -270,10 +294,11 @@ class Window(QtWidgets.QMainWindow):
             replace_item = search_item
         else:
             self.current_search_item = replace_item
-        self.ensure_destination_content()
-        cursor = self.destination_viewer.textCursor()
-        cursor.setPosition(replace_item.position)
-        self.destination_viewer.setTextCursor(cursor)
+        if see_result:
+            self.ensure_destination_content()
+            cursor = self.destination_viewer.textCursor()
+            cursor.setPosition(replace_item.position)
+            self.destination_viewer.setTextCursor(cursor)
 
     def validate(self):
         if self.current_source_node:
@@ -303,11 +328,11 @@ class Window(QtWidgets.QMainWindow):
             self.source_tree.setCurrentItem(None)
             self.select_next_file()
             if not self.current_search_item:
-                self.go_next_found(True)
+                self.go_next_found(True, False)
                 
             while self.current_search_item:
                 self.current_search_item.replace()
-                self.go_next_found(True)
+                self.go_next_found(True, False)
             self.loop_back.setChecked(loop_value)
 
     def invalidate_all(self):
@@ -320,11 +345,11 @@ class Window(QtWidgets.QMainWindow):
             self.current_source_node = None
             self.select_next_file()
             if not self.current_search_item:
-                self.go_next_found(True)
+                self.go_next_found(True, False)
 
             while self.current_search_item:
                 self.current_search_item.keep_old()
-                self.go_next_found(True)
+                self.go_next_found(True, False)
             self.loop_back.setChecked(loop_value)
 
 
