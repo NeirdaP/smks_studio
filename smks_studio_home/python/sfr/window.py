@@ -110,7 +110,13 @@ class Window(QtWidgets.QMainWindow):
         self.validate_all_button.clicked.connect(self.validate_all)
 
     def process_cloning(self):
+        import time
+        i = 0
+        self.progress_bar.setLabelText("Cloning...")
         for source, destination in self.file_nodes:
+            time.sleep(0.5)  # let the time to abort if wanted
+            if self.set_progress(i / float(len(self.file_nodes))):
+                return False
             if not source.skipped and not destination.skipped and source.finder:
                 try:
                     os.makedirs(os.path.dirname(destination.path))
@@ -118,7 +124,9 @@ class Window(QtWidgets.QMainWindow):
                     pass
                 with open(destination.path, 'w') as fs:
                     fs.write(source.finder.result())
-
+            i = i + 1
+        self.progress_bar.setLabelText("Saving Files...")
+        return True
 
     def set_progress(self, progress):
         if self.progress_bar.isHidden():
@@ -156,8 +164,8 @@ class Window(QtWidgets.QMainWindow):
                                                 QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save)
         if button == QtWidgets.QMessageBox.Cancel:
             return
-        self.process_cloning()
-        self.close()
+        if self.process_cloning():
+            self.close()
 
     def _handle_source_selection(self, current, _):
         if current is not self.current_source_node:
