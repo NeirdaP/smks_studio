@@ -609,6 +609,22 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         for name, value in self.get_user_params().iteritems():
             if name == '__vsl_scene':
                 continue
+
+            if isinstance(value, basestring) and value.startswith('@'):
+                exec_context.log('path evaluation')
+                entity_path, param_name = os.path.splitext(value[1:])
+
+                if not param_name:
+                    param_name = name
+                else:
+                    param_name = param_name[1:]
+
+                item = self.get_entity_from_path(exec_context.app, entity_path)
+                item_params = item.get_params()
+                item_params.update(item.get_user_params())
+
+                value = item_params[param_name]
+                exec_context.log('%s.%s evaluation success', entity_path, param_name)
             
             exec_context.log('%s: %r'%(name, value))
             try:
