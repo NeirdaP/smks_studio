@@ -61,8 +61,9 @@ class GrapAction(flow.Action):
 
     _asset = flow.Parent()
     from_asset = flow.Connection()
+    with_cases = flow.Param(False).ui(editor='bool')
 
-    status = flow.Param('').ui(editor='textarea', editable=False, html=True)
+    status = flow.SessionParam('Status...').ui(label='', editor='textarea', editable=False, html=True)
     CANCEL, OK = "Cancel", "Grap"
 
     def __init__(self, parent, name):
@@ -75,14 +76,14 @@ class GrapAction(flow.Action):
 
     def get_buttons(self):
         self.warned = ''
-        self.status.set('')
+        self.status.set('Status:')
         if self.current_process:
             self.message.set("<!> SFR is already opened <!>")
         else:
             self.message.set("Grap:")
         return [self.CANCEL, self.OK]
 
-    def check_unvalidated(self, from_asset):
+    def check_unvalidated(self, from_asset, with_cases):
         files = [
             from_asset.mod.scene,
             from_asset.facial.scene,
@@ -90,24 +91,46 @@ class GrapAction(flow.Action):
             from_asset.hair.scene,
             from_asset.shad_render.stage,
             from_asset.shad_render.vsl,
-            from_asset.shad_anim.scene
+            from_asset.shad_anim.scene,
         ]
+        if with_cases:
+            case = from_asset.shad_render.goto_work_case.get_existing_case()
+            if case:
+                files.append(case.lighting.scene)
+                files.append(case.lighting.stage)
+            case = from_asset.shad_render.goto_use_case.get_existing_case()
+            if case:
+                files.append(case.lighting.scene)
+                files.append(case.lighting.stage)
+
         return [work for work in files if work.exists.get() and (not work.is_validated() or work.locked_by.get())]
 
-    def make_sync_descriptor(self, from_asset, to_asset):
+    def make_sync_descriptor(self, from_asset, to_asset, with_cases):
         descriptor = Descriptor()
         descriptor.add_replacement("(?<![a-zA-Z])"+from_asset.name()+"(?![a-zA-Z])", to_asset.name())
-        descriptor.add_entries(
-            [
-                (from_asset.mod.scene.get_valid_filename(), to_asset.mod.scene.path()),
-                (from_asset.facial.scene.get_valid_filename(), to_asset.facial.scene.path()),
-                (from_asset.setup.scene.get_valid_filename(), to_asset.setup.scene.path()),
-                (from_asset.hair.scene.get_valid_filename(), to_asset.hair.scene.path()),
-                (from_asset.shad_render.stage.get_valid_filename(), to_asset.shad_render.stage.path()),
-                (from_asset.shad_render.vsl.get_valid_filename(), to_asset.shad_render.vsl.path()),
-                (from_asset.shad_anim.for_anim_scene.get_valid_filename(), to_asset.shad_anim.for_anim_scene.path()),
-            ]
-        )
+        entries = [
+            (from_asset.mod.scene.get_valid_filename(), to_asset.mod.scene.path()),
+            (from_asset.facial.scene.get_valid_filename(), to_asset.facial.scene.path()),
+            (from_asset.setup.scene.get_valid_filename(), to_asset.setup.scene.path()),
+            (from_asset.hair.scene.get_valid_filename(), to_asset.hair.scene.path()),
+            (from_asset.shad_render.stage.get_valid_filename(), to_asset.shad_render.stage.path()),
+            (from_asset.shad_render.vsl.get_valid_filename(), to_asset.shad_render.vsl.path()),
+            (from_asset.shad_anim.for_anim_scene.get_valid_filename(), to_asset.shad_anim.for_anim_scene.path()),
+        ]
+
+        if with_cases:
+            from_case = from_asset.shad_render.goto_work_case.get_existing_case()
+            to_case = to_asset.shad_render.goto_work_case.get_existing_case()
+            if from_case and to_case:
+                entries.append((from_case.lighting.stage.get_valid_filename(), to_case.lighting.stage.path(),))
+                entries.append((from_case.lighting.scene.get_valid_filename(), to_case.lighting.scene.path(),))
+            from_case = from_asset.shad_render.goto_use_case.get_existing_case()
+            to_case = to_asset.shad_render.goto_use_case.get_existing_case()
+            if from_case and to_case:
+                entries.append((from_case.lighting.stage.get_valid_filename(), to_case.lighting.stage.path(),))
+                entries.append((from_case.lighting.scene.get_valid_filename(), to_case.lighting.scene.path(),))
+
+        descriptor.add_entries(entries)
         tmp_file = tempfile.NamedTemporaryFile('w', delete=False)
         tmp_file.close()
         descriptor.save(tmp_file.name)
@@ -122,15 +145,20 @@ class GrapAction(flow.Action):
     def run(self, button):
         if button == self.OK:
             if not self.from_asset.get():
-                self.message.set("<font color='orange'>Please set a asset from which we should grap</font>")
+                self.message.set("Status:\n"+"<font color='orange'>Please set a asset from which we should grap</font>")
                 return self.get_result(close=False)
             from_asset = self.from_asset.get()
             to_asset = self._asset
 
+            if self.with_cases.get():
+                to_asset.shad_render.goto_work_case.create_case()
+                to_asset.shad_render.goto_use_case.create_case()
+
             if self.warned != self.from_asset.name():
-                unvalidated = self.check_unvalidated(from_asset)
+                unvalidated = self.check_unvalidated(from_asset, self.with_cases.get())
                 if unvalidated:
                     self.status.set(
+                        "Status:\n" +
                         "<font color='orange'>WARNING: there are some unvalidated works<br></font color='orange'><br/>"
                         "Please check:<br>\n-%s<br>\nReClick in \"Grap\" to confirm" % '<br>\n-'.join(
                             [os.path.basename(work.filename.get()) for work in unvalidated]
@@ -139,9 +167,10 @@ class GrapAction(flow.Action):
                     self.warned = self.from_asset.name()
                     return self.get_result(close=False)
 
-            descriptor_file = self.make_sync_descriptor(from_asset, to_asset)
+            descriptor_file = self.make_sync_descriptor(from_asset, to_asset, self.with_cases.get())
             self.launch_sfr(descriptor_file)
-            self.status.set("Launch SFR...")
+            self.status.set("Status:\n"+"Launch SFR...")
+            time.sleep(2)
             return self.get_result()
 
 
@@ -177,7 +206,7 @@ class PublishAllAction(flow.Action):
 
     def get_buttons(self):
         self.message.set("Publish:" + '\n- '.join( [''] + [
-            scene._mng.parent.name()
+            "%s: %s" % (scene._mng.parent.name(), scene.name())
             for scene in self.scenes_to_validate()
         ]))
         return [self.CANCEL, self.OK]
