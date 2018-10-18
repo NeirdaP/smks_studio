@@ -142,6 +142,14 @@ class GrapAction(flow.Action):
 
         self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', 'kabaret.app.ui.gui.styles.dark.DarkStyle'])
 
+    def ensure_cases_exists(self, asset):
+        cases = [asset.shad_render.goto_work_case, asset.shad_render.goto_use_case]
+        for case in cases:
+            case.create_case()
+            casting_stage = case.get_existing_case().lighting.casting_stage
+            if not casting_stage.exists.get():
+                casting_stage.initialize.run('')
+
     def run(self, button):
         if button == self.OK:
             if not self.from_asset.get():
@@ -151,8 +159,8 @@ class GrapAction(flow.Action):
             to_asset = self._asset
 
             if self.with_cases.get():
-                to_asset.shad_render.goto_work_case.create_case()
-                to_asset.shad_render.goto_use_case.create_case()
+                self.ensure_cases_exists(to_asset)
+
 
             if self.warned != self.from_asset.name():
                 unvalidated = self.check_unvalidated(from_asset, self.with_cases.get())
