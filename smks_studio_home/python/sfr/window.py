@@ -98,6 +98,10 @@ class Window(QtWidgets.QMainWindow):
         self.progress_bar.setWindowModality(QtCore.Qt.WindowModal)
         self.progress_bar.setHidden(True)
 
+        self.message_box = QtWidgets.QMessageBox(self)
+        self.message_box.setStandardButtons(QtWidgets.QMessageBox.NoButton)
+        self.message_box.setWindowTitle("Status")
+
         self._text_views = (self.source_viewer, self.destination_viewer)
         for view in self._text_views:
             view.verticalScrollBar().valueChanged.connect(self.set_scroll)
@@ -114,7 +118,6 @@ class Window(QtWidgets.QMainWindow):
         i = 0
         self.progress_bar.setLabelText("Cloning...")
         for source, destination in self.file_nodes:
-            time.sleep(0.5)  # let the time to abort if wanted
             if self.set_progress(i / float(len(self.file_nodes))):
                 return False
             if not source.skipped and not destination.skipped and source.finder:
@@ -124,17 +127,21 @@ class Window(QtWidgets.QMainWindow):
                     pass
                 with open(destination.path, 'w') as fs:
                     fs.write(source.finder.result())
+            time.sleep(0.3)  # let the time to abort if wanted
             i = i + 1
         self.progress_bar.setLabelText("Saving Files...")
+        self.set_progress(0.99)
+        QtWidgets.QMessageBox.information(self, "Success", "Success !")
         return True
 
     def set_progress(self, progress):
         if self.progress_bar.isHidden():
             self.progress_bar.show()
         self.progress_bar.setValue(progress*100)
-        if self.progress_bar.value() == self.progress_bar.maximum():
-            self.progress_bar.hide()
-        return self.progress_bar.wasCanceled()
+        if self.progress_bar.wasCanceled():
+            self.progress_bar.reset()
+            return True
+        return False
 
 
     def _handle_accept(self):
@@ -331,6 +338,9 @@ class Window(QtWidgets.QMainWindow):
                                       "Are you sure to process all replacements of %r !?" % ", ".join([wildcard for wildcard, _ in self.replacement]),
                                       QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Yes)
         if button ==  QtWidgets.QMessageBox.Yes:
+            self.message_box.setText("Processing...")
+            self.message_box.show()
+
             loop_value = self.loop_back.isChecked()
             self.loop_back.setChecked(False)
             self.source_tree.setCurrentItem(None)
@@ -342,6 +352,9 @@ class Window(QtWidgets.QMainWindow):
                 self.current_search_item.replace()
                 self.go_next_found(True, False)
             self.loop_back.setChecked(loop_value)
+            self.message_box.hide()
+            QtWidgets.QMessageBox.information(self, "Success", "Success !")
+            self.go_next_found()
 
     def invalidate_all(self):
         button = QtWidgets.QMessageBox.warning(self, "Are you sure ?",
@@ -359,7 +372,8 @@ class Window(QtWidgets.QMainWindow):
                 self.current_search_item.keep_old()
                 self.go_next_found(True, False)
             self.loop_back.setChecked(loop_value)
-
+            QtWidgets.QMessageBox.information(self, "Success", "Success !")
+            self.go_next_found()
 
     def handle_add_replacement_request(self):
         self.add_replacement("Foo", "Bar")
