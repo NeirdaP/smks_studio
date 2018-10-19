@@ -131,9 +131,9 @@ class CreateFromAction(_CreateAssetAction):
         self.ASSET_TYPE = self.from_asset.get().__class__
         super(CreateFromAction, self).run(button)
         asset = self._assets.get_mapped(asset_name)
-        asset.grap_from_asset.from_asset.set(self.from_asset.get())
-        asset.grap_from_asset.run(asset.grap_from_asset.OK)
-        self.status.set(asset.grap_from_asset.status.get())
+        asset.grab_from_asset.from_asset.set(self.from_asset.get())
+        asset.grab_from_asset.run(asset.grab_from_asset.OK)
+        self.status.set(asset.grab_from_asset.status.get())
         return self.get_result(close=False)
         
 
