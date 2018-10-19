@@ -40,7 +40,7 @@ class CloneAction(flow.Action):
 
     def get_buttons(self):
         self.warned = ''
-        self.status.set('Status:')
+        self.status.set('Status:<br>')
         if self.current_process:
             if self.current_process.poll() is not None:
                 self.current_process = None
@@ -88,9 +88,11 @@ class CloneAction(flow.Action):
                 unvalidated = self.check_unvalidated()
                 if unvalidated:
                     self.status.set(
-                        "Status:\n" +
-                        "<font color='orange'>WARNING: there are some unvalidated works<br></font color='orange'><br/>"
-                        "Please check:<br>\n-%s<br>\nReClick in \"Grab\" to confirm" % '<br>\n-'.join(
+                        "Status:<br>\n" +
+
+                        "<font color='orange'>WARNING: there are some unvalidated works</font color='orange'><br>"
+                        "<font color='orange'>Only VALIDATED works are used for cloning</font color='orange'><br>"
+                        "Please check:<br>\n-%s<br>\nReClick in \"Grab\" if you want to clone anyway" % '<br>\n-'.join(
                             [os.path.basename(work.filename.get()) for work in unvalidated]
                         )
                     )
@@ -99,6 +101,6 @@ class CloneAction(flow.Action):
 
             descriptor_file = self.make_sync_descriptor(self.replacements())
             self.launch_sfr(descriptor_file)
-            self.status.set("Status:\n"+"Launch SFR...")
+            self.status.set("Status:<br>\n"+"Launch SFR...")
             time.sleep(2)
             return self.get_result()

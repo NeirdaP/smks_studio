@@ -120,7 +120,7 @@ class Window(QtWidgets.QMainWindow):
         for source, destination in self.file_nodes:
             if self.set_progress(i / float(len(self.file_nodes))):
                 return False
-            if not source.skipped and not destination.skipped and source.finder:
+            if not source.skipped() and not destination.skipped() and source.finder:
                 try:
                     os.makedirs(os.path.dirname(destination.path))
                 except OSError:
@@ -148,7 +148,7 @@ class Window(QtWidgets.QMainWindow):
         unresolved = False
         for source_node, _ in self.file_nodes:
             finder = source_node.finder
-            if not source_node.skipped and not _.skipped and finder:
+            if not source_node.skipped() and not _.skipped() and finder:
                 if not finder.processed():
                     finder.search(self.set_progress)
                 if finder.unresolved_items():
@@ -169,7 +169,7 @@ class Window(QtWidgets.QMainWindow):
                 return
         button = QtWidgets.QMessageBox.question(self, "Save", "Please confirm cloning of %s:" %
                                                 '\n - '.join([''] + ["%s -> %s" % (source.path, destination.path)
-                                                                    for source, destination in self.file_nodes if not source.skipped]),
+                                                                    for source, destination in self.file_nodes if not source.skipped()]),
                                                 QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save)
         if button == QtWidgets.QMessageBox.Cancel:
             return
@@ -281,7 +281,7 @@ class Window(QtWidgets.QMainWindow):
             iterator = iter(self.current_source_node)
         next_node = iterator.next()
         while next_node:
-            if not next_node.skipped and next_node.is_file():
+            if not next_node.skipped() and next_node.is_file():
                 self.source_tree.select_file(next_node.path)
                 return
             next_node = iterator.next()
@@ -289,7 +289,7 @@ class Window(QtWidgets.QMainWindow):
 
     def select_unresolved(self):
         for file_node, _ in self.file_nodes:
-            if not file_node.skipped and file_node.finder:
+            if not file_node.skipped() and file_node.finder:
                 if not file_node.finder.processed():
                     file_node.finder.search(self.set_progress)
                 unresolved = file_node.finder.unresolved_items()

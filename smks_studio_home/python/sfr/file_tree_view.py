@@ -34,15 +34,19 @@ class FileTreeItem(QtWidgets.QTreeWidgetItem):
             path = self.file_node.name.split('/')
             if len(path) > 4:
                 path = path[:3] + ['...'] + path[-2:]
-            return '/'.join(path) + ('(Skipped)' if self.file_node.skipped else '')
+            return '/'.join(path) + ('(Skipped)' if self.file_node._skipped else '')
         elif column == 0 and role == QtCore.Qt.TextColorRole:
-            if self.file_node.skipped:
-                return QtGui.QColor(170,170,170)
+            if self.file_node.skipped():
+                # NOTE: Should be this statement below but no "Disabled" color is defined in DarkStyle
+                # return QtWidgets.QApplication.palette().color(QtGui.QPalette.Disabled, QtGui.QPalette.WindowText)
+                return QtGui.QColor(100,100,100)
         elif column == 0 and role == QtCore.Qt.FontRole:
-            if self.file_node.skipped:
+            if self.file_node.skipped():
                 font = super(FileTreeItem, self).data(column, role)
+                if not font:
+                    font = QtWidgets.QApplication.font()
                 font.setItalic(True)
-                return QtGui.QFont()
+                return font
         return super(FileTreeItem, self).data(column, role)
 
 
@@ -137,12 +141,12 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         file_nodes = []
         for item in self.selectedItems():
 
-            if item.file_node.is_file():
+            if item.file_node.is_file() or item.file_node.is_dir():
                 file_nodes.append(item.file_node)
 
         if file_nodes:
             context_menu = QtWidgets.QMenu(self)
-            if self.currentItem().file_node.skipped:
+            if self.currentItem().file_node._skipped:
                 context_menu.addAction('Process', lambda _fns=file_nodes: [fn.skip_it(False) for fn in _fns])
             else:
                 context_menu.addAction('Skip', lambda _fns=file_nodes: [fn.skip_it(True) for fn in _fns])

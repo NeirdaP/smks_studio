@@ -50,7 +50,7 @@ class FileNode(object):
 
         self.cache = ''
 
-        self.skipped = False
+        self._skipped = False
 
         if parent:
             self.set_parent(parent)
@@ -64,6 +64,13 @@ class FileNode(object):
         """
         self.finder = Finder(self, replacement)
         return self.finder
+
+    def skipped(self):
+        if self._skipped:
+            return True
+        if self.parent:
+            return self.parent.skipped()
+        return False
 
     def remove_finder(self):
         self.finder = None
@@ -125,7 +132,7 @@ class FileNode(object):
             self.add_child(child)
 
     def skip_it(self, skip_it):
-        self.skipped = skip_it
+        self._skipped = skip_it
 
     def refresh(self):
         self.cache = ''
