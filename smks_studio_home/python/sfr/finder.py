@@ -34,11 +34,11 @@ class ReplaceItem(FindItem):
 
     def text(self):
         if self.state == ReplaceState.UNRESOLVED:
-            return self.original_text
+            return self.replacing_text
         elif self.state == ReplaceState.REPLACE:
             return self.replacing_text
         else:
-            return self.replacing_text
+            return self.original_text
 
     def preview_text(self):
         return '%s|%s' % (self.original_text, self.replacing_text)
