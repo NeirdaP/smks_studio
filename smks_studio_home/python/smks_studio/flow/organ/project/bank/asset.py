@@ -148,7 +148,9 @@ class GrapAction(flow.Action):
             case.create_case()
             casting_stage = case.get_existing_case().lighting.casting_stage
             if not casting_stage.exists.get():
+                case.get_existing_case().lighting.scene.do_add_to_reversion()
                 casting_stage.initialize.run('')
+                time.sleep(2) # wait for creation
 
     def run(self, button):
         if button == self.OK:
