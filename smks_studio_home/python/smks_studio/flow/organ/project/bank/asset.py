@@ -1,17 +1,16 @@
 # lib imports
 
 import os
-import tempfile
-import time
 
 import kabaret.flow as flow
 
-from sfr.descriptor import Descriptor
 
 # smks_studio.flow.organ imports
+from ...file.reversion_file import PublishScenesAction
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
-from ...organ_procs import utils as reversion_utils
+
+from ..cloning import CloneAction
 
 from .mod import Mod
 from .facial import Facial
@@ -57,148 +56,12 @@ class AssetSourcesFolder(Browser):
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
 
-class GrapAction(flow.Action):
-
-    _asset = flow.Parent()
-    from_asset = flow.Connection()
-    with_cases = flow.Param(False).ui(editor='bool')
-
-    status = flow.SessionParam('Status...').ui(label='', editor='textarea', editable=False, html=True)
-    CANCEL, OK = "Cancel", "Grap"
-
-    def __init__(self, parent, name):
-        super(GrapAction, self).__init__(parent, name)
-        self.warned = ''
-        self.current_process = None
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.warned = ''
-        self.status.set('Status:')
-        if self.current_process:
-            self.message.set("<!> SFR is already opened <!>")
-        else:
-            self.message.set("Grap:")
-        return [self.CANCEL, self.OK]
-
-    def check_unvalidated(self, from_asset, with_cases):
-        files = [
-            from_asset.mod.scene,
-            from_asset.facial.scene,
-            from_asset.setup.scene,
-            from_asset.hair.scene,
-            from_asset.shad_render.stage,
-            from_asset.shad_render.vsl,
-            from_asset.shad_anim.scene,
-        ]
-        if with_cases:
-            case = from_asset.shad_render.goto_work_case.get_existing_case()
-            if case:
-                files.append(case.lighting.scene)
-                files.append(case.lighting.stage)
-            case = from_asset.shad_render.goto_use_case.get_existing_case()
-            if case:
-                files.append(case.lighting.scene)
-                files.append(case.lighting.stage)
-
-        return [work for work in files if work.exists.get() and (not work.is_validated() or work.locked_by.get())]
-
-    def make_sync_descriptor(self, from_asset, to_asset, with_cases):
-        descriptor = Descriptor()
-        descriptor.add_replacement("(?<![a-zA-Z])"+from_asset.name()+"(?![a-zA-Z])", to_asset.name())
-        entries = [
-            (from_asset.mod.scene.get_valid_filename(), to_asset.mod.scene.path()),
-            (from_asset.facial.scene.get_valid_filename(), to_asset.facial.scene.path()),
-            (from_asset.setup.scene.get_valid_filename(), to_asset.setup.scene.path()),
-            (from_asset.hair.scene.get_valid_filename(), to_asset.hair.scene.path()),
-            (from_asset.shad_render.stage.get_valid_filename(), to_asset.shad_render.stage.path()),
-            (from_asset.shad_render.vsl.get_valid_filename(), to_asset.shad_render.vsl.path()),
-            (from_asset.shad_anim.for_anim_scene.get_valid_filename(), to_asset.shad_anim.for_anim_scene.path()),
-        ]
-
-        if with_cases:
-            from_case = from_asset.shad_render.goto_work_case.get_existing_case()
-            to_case = to_asset.shad_render.goto_work_case.get_existing_case()
-            if from_case and to_case:
-                entries.append((from_case.lighting.stage.get_valid_filename(), to_case.lighting.stage.path(),))
-                entries.append((from_case.lighting.scene.get_valid_filename(), to_case.lighting.scene.path(),))
-            from_case = from_asset.shad_render.goto_use_case.get_existing_case()
-            to_case = to_asset.shad_render.goto_use_case.get_existing_case()
-            if from_case and to_case:
-                entries.append((from_case.lighting.stage.get_valid_filename(), to_case.lighting.stage.path(),))
-                entries.append((from_case.lighting.scene.get_valid_filename(), to_case.lighting.scene.path(),))
-
-        descriptor.add_entries(entries)
-        tmp_file = tempfile.NamedTemporaryFile('w', delete=False)
-        tmp_file.close()
-        descriptor.save(tmp_file.name)
-        return tmp_file.name
-
-    def launch_sfr(self, descriptor_file):
-        import subprocess
-        import sys
-
-        self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', 'kabaret.app.ui.gui.styles.dark.DarkStyle'])
-
-    def ensure_cases_exists(self, asset):
-        cases = [asset.shad_render.goto_work_case, asset.shad_render.goto_use_case]
-        for case in cases:
-            case.create_case()
-            casting_stage = case.get_existing_case().lighting.casting_stage
-            if not casting_stage.exists.get():
-                case.get_existing_case().lighting.scene.do_add_to_reversion()
-                casting_stage.initialize.run('')
-                time.sleep(2) # wait for creation
-
-    def run(self, button):
-        if button == self.OK:
-            if not self.from_asset.get():
-                self.message.set("Status:\n"+"<font color='orange'>Please set a asset from which we should grap</font>")
-                return self.get_result(close=False)
-            from_asset = self.from_asset.get()
-            to_asset = self._asset
-
-            if self.with_cases.get():
-                self.ensure_cases_exists(to_asset)
-
-
-            if self.warned != self.from_asset.name():
-                unvalidated = self.check_unvalidated(from_asset, self.with_cases.get())
-                if unvalidated:
-                    self.status.set(
-                        "Status:\n" +
-                        "<font color='orange'>WARNING: there are some unvalidated works<br></font color='orange'><br/>"
-                        "Please check:<br>\n-%s<br>\nReClick in \"Grap\" to confirm" % '<br>\n-'.join(
-                            [os.path.basename(work.filename.get()) for work in unvalidated]
-                        )
-                    )
-                    self.warned = self.from_asset.name()
-                    return self.get_result(close=False)
-
-            descriptor_file = self.make_sync_descriptor(from_asset, to_asset, self.with_cases.get())
-            self.launch_sfr(descriptor_file)
-            self.status.set("Status:\n"+"Launch SFR...")
-            time.sleep(2)
-            return self.get_result()
-
-
-class PublishAllAction(flow.Action):
+class PublishAllAction(PublishScenesAction):
 
     _asset = flow.Parent()
 
-    publish_message = flow.Param('__ Publish All __')
-
-    CANCEL, OK = "Cancel", "Publish"
-
-    ICON = "rvs_publish"
-
-    def needs_dialog(self):
-        return True
-
-    def scenes_to_validate(self):
-        scenes = [
+    def scenes(self):
+        return [
             self._asset.mod.scene,
             self._asset.facial.scene,
             self._asset.setup.scene,
@@ -208,35 +71,78 @@ class PublishAllAction(flow.Action):
             self._asset.shad_render.vsl,
         ]
 
-        return [
-            scene
-            for scene in scenes
-            if scene.exists.get() and (not scene.is_reversioned.get() or scene.locked_by.get())
-        ]
+class GrabAction(CloneAction):
 
-    def get_buttons(self):
-        self.message.set("Publish:" + '\n- '.join( [''] + [
-            "%s: %s" % (scene._mng.parent.name(), scene.name())
-            for scene in self.scenes_to_validate()
-        ]))
-        return [self.CANCEL, self.OK]
+    _asset = flow.Parent()
+    from_asset = flow.Connection()
+    with_cases = flow.Param(False).ui(editor='bool')
+
+    def files(self, asset):
+        sources = [
+            asset.mod.scene,
+            asset.facial.scene,
+            asset.setup.scene,
+            asset.hair.scene,
+            asset.shad_render.stage,
+            asset.shad_render.vsl,
+            asset.shad_anim.scene,
+        ]
+        return sources
+
+    def sources(self):
+        from_asset = self.from_asset.get()
+        sources = self.files(from_asset)
+        if self.with_cases.get():
+            cases = [from_asset.shad_render.goto_work_case.get_existing_case(),
+                     from_asset.shad_render.goto_use_case.get_existing_case()]
+            for case in cases:
+                if case:
+                    case.grab_from_shot.from_shot.set(case)
+                    sources = sources + case.grab_from_shot.sources()
+        return sources
+
+    def destinations(self):
+        to_asset = self._asset
+
+        destinations = self.files(to_asset)
+        if self.with_cases.get():
+            for case in self.ensure_cases_exists():
+                if case:
+                    destinations = destinations + case.grab_from_shot.destinations()
+        return destinations
+
+    def replacements(self):
+        """
+        :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
+        """
+        return [("(?<![a-zA-Z])"+self.from_asset.get().name()+"(?![a-zA-Z])", self._asset.name())]
+
+    def ensure_cases_exists(self):
+        import time
+
+        from_asset = self.from_asset.get()
+        to_asset = self._asset
+
+        cases = [(from_asset.shad_render.goto_work_case, to_asset.shad_render.goto_work_case),
+                 (from_asset.shad_render.goto_use_case, to_asset.shad_render.goto_use_case)]
+        d_cases =[]
+        for s_case, d_case in cases:
+            if s_case.get_existing_case():
+                d_case.create_case()
+                casting_stage = d_case.get_existing_case().lighting.casting_stage
+                if not casting_stage.exists.get():
+                    d_case.get_existing_case().lighting.initialize.submit.run('')
+                    time.sleep(4) # wait for creation
+                d_cases.append(d_case.get_existing_case())
+        return d_cases
 
     def run(self, button):
-        error = False
-        message = ''
-        def print_message(message):
-            print message
-        for scene in self.scenes_to_validate():
-            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, print_message)
-            if error:
-                error = True
-                message = message + '\n' + msg
-            scene.touch()
-            scene._mng.parent.touch()
-        if error:
-            self.message.set("Something went wrong:" + message)
-            return self.get_result(close=False)
-        return self.get_result()
+        if button != self.CANCEL:
+            if not self.from_asset.get():
+                self.message.set("Status:\n" + "<font color='orange'>Please set a asset from which we should grab</font>")
+                return self.get_result(close=False)
+        return super(GrabAction, self).run(button)
+
 
 class Asset(flow.Object, FolderMixin):
     
@@ -257,7 +163,7 @@ class Asset(flow.Object, FolderMixin):
 
     sources = flow.Child(AssetSourcesFolder)
 
-    grap_from_asset = flow.Child(GrapAction).ui(hidden=True)
+    grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
@@ -304,7 +210,7 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
         raise flow.values.RefSourceTypeError(
             'This is not a %s' % (self.SOURCE_TYPE.__name__,))
 
-GrapAction.from_asset.related_type = _CrossProjectAssetRef_
+GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 class AssetConfig(flow.Object):
 
