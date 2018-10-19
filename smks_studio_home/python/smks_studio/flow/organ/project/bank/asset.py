@@ -67,6 +67,7 @@ class PublishAllAction(PublishScenesAction):
             self._asset.setup.scene,
             self._asset.hair.scene,
             self._asset.shad_anim.for_anim_scene,
+            self._asset.shad_anim.static_cache,
             self._asset.shad_render.stage,
             self._asset.shad_render.vsl,
         ]
@@ -75,7 +76,7 @@ class GrabAction(CloneAction):
 
     _asset = flow.Parent()
     from_asset = flow.Connection()
-    with_cases = flow.Param(False).ui(editor='bool')
+    with_cases = flow.Param(True).ui(editor='bool')
 
     def files(self, asset):
         sources = [
@@ -85,7 +86,8 @@ class GrabAction(CloneAction):
             asset.hair.scene,
             asset.shad_render.stage,
             asset.shad_render.vsl,
-            asset.shad_anim.scene,
+            asset.shad_anim.for_anim_scene,
+            asset.shad_anim.static_cache,
         ]
         return sources
 
@@ -98,7 +100,7 @@ class GrabAction(CloneAction):
             for case in cases:
                 if case:
                     case.grab_from_shot.from_shot.set(case)
-                    sources = sources + case.grab_from_shot.sources()
+                    sources = sources + [case.lighting.stage, case.lighting.scene]
         return sources
 
     def destinations(self):
@@ -108,7 +110,7 @@ class GrabAction(CloneAction):
         if self.with_cases.get():
             for case in self.ensure_cases_exists():
                 if case:
-                    destinations = destinations + case.grab_from_shot.destinations()
+                    destinations = destinations + [case.lighting.stage, case.lighting.scene]
         return destinations
 
     def replacements(self):
@@ -132,7 +134,7 @@ class GrabAction(CloneAction):
                 casting_stage = d_case.get_existing_case().lighting.casting_stage
                 if not casting_stage.exists.get():
                     d_case.get_existing_case().lighting.initialize.submit.run('')
-                    time.sleep(4) # wait for creation
+                    time.sleep(5) # wait for creation
                 d_cases.append(d_case.get_existing_case())
         return d_cases
 
