@@ -38,7 +38,7 @@ class ReplaceItem(FindItem):
         elif self.state == ReplaceState.REPLACE:
             return self.replacing_text
         else:
-            return self.original_text
+            return self.replacing_text
 
     def preview_text(self):
         return '%s|%s' % (self.original_text, self.replacing_text)

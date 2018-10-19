@@ -37,7 +37,12 @@ class FileTreeItem(QtWidgets.QTreeWidgetItem):
             return '/'.join(path) + ('(Skipped)' if self.file_node.skipped else '')
         elif column == 0 and role == QtCore.Qt.TextColorRole:
             if self.file_node.skipped:
-                return QtGui.QColor(125,125,125)
+                return QtGui.QColor(170,170,170)
+        elif column == 0 and role == QtCore.Qt.FontRole:
+            if self.file_node.skipped:
+                font = super(FileTreeItem, self).data(column, role)
+                font.setItalic(True)
+                return QtGui.QFont()
         return super(FileTreeItem, self).data(column, role)
 
 
