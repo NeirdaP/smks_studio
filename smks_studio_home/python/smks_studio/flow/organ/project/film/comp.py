@@ -7,6 +7,7 @@ import subprocess
 
 import kabaret.flow as flow
 from .shot_task import ShotTask
+from .render import RenderLayers, RenderLayer
 from ...action.local_job import LocalJob, Jobs, RunJobAction
 from ...event_log import EventLog
 from ...file.browsing.browser import Browser
@@ -294,22 +295,127 @@ class CompRenderedSequences(Browser):
         return self.comp.render.get_version_path(version='VALID')
 
 
-class CompRenderFolder(ReversionFolder):
-    
+class CompRenderLayer(RenderLayer):
+
+    @classmethod
+    def get_layer_folder_prefix_for_shot(cls, shot):
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-comp-'
+
+class ImportVersion(flow.Action):
+    comp = flow.Parent(2)
+    layers = flow.Parent()
+
+    CANCEL, OK, CONFIRM = "Cancel", 'Run', "Shut'up ! I know what I'm doing, Bitch !"
+
+    def __init__(self, parent, name):
+        super(ImportVersion, self).__init__(parent, name)
+        self.locked_layer = ''
+
+    def version_path(self):
+        raise NotImplementedError
+
+    def needs_dialog(self):
+        self.locked_layer = ''
+        last_version = self.version_path()
+        if not last_version or not os.path.exists(last_version):
+            return True
+        for layer in os.listdir(last_version):
+            try:
+                layer = self.layers.get_mapped(layer)
+                if self.layers.get_mapped(layer).locked_by.get():
+                    self.locked_layer = self.layers.get_mapped(layer).name()
+                    return True
+            except flow.MappedNameError:
+                pass
+        return False
+
+    def get_buttons(self):
+        last_version = self.version_path()
+        if not last_version or not os.path.exists(last_version):
+            self.message.set("Cannot find a valid version.")
+            return [self.CANCEL]
+        if self.locked_layer:
+            self.message.set("%r is locked, the work will be overwritten. Continue anyway ?")
+            return [self.CANCEL, self.CONFIRM]
+        return [self.CANCEL,self.OK]
+
+    def run(self, button):
+        if button != self.CANCEL:
+            import shutil
+
+            version_path = self.version_path()
+            prefix = CompRenderLayer.get_layer_folder_prefix_for_layers(self.layers)
+            for layer in os.listdir(version_path):
+                old_layer_path = os.path.join(version_path, layer)
+                new_layer_path = os.path.join(self.layers.path(), prefix + layer)
+                try:
+                    os.makedirs(new_layer_path)
+                except OSError:
+                    pass
+                for file in os.listdir(old_layer_path):
+                    src = os.path.join(old_layer_path, file)
+                    if os.path.isfile(src):
+                        dst = os.path.join(new_layer_path, os.path.basename(src))
+                        shutil.copyfile(src, dst)
+
+
+class ImportLastValid(ImportVersion):
+
+    def version_path(self):
+        return self.comp.render.get_valid_filename()
+
+
+class ImportLastVersion(ImportVersion):
+
+    def __init__(self, parent, name):
+        super(ImportLastVersion, self).__init__(parent, name)
+        self.versions_cache = []
+
+    def update_version_cache(self):
+        self.versions_cache = self.comp.render.get_client().get_entries(True, None)
+
+    def version_path(self):
+        if not self.versions_cache:
+            self.update_version_cache()
+        if not self.versions_cache:
+            return ''
+        return self.versions_cache[0]
+
+
+class CompRenderLayers(RenderLayers):
     comp = flow.Parent()
-    
+
+    import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
+    import_last_version = flow.Child(ImportLastVersion).ui(label="Import Last Render Version")
+
+    @classmethod
+    def mapped_type(cls):
+        return CompRenderLayer
+
+
+class CompRenderFolder(ReversionFolder):
+
+    comp = flow.Parent()
+
     def path_dirname(self):
         return os.path.join(super(CompRenderFolder, self).path_dirname(), 'render')
-    
+
     def path_basename(self):
         shot = self.comp.shot
         seq = shot.sequence
         film = seq.film
-        
+
         shot_name = shot.name()
         seq_name = seq.name()
         film_name = film.name()
-        
+
         return film_name+'_'+seq_name+'_'+shot_name+'-Comp-Render'
 
 
@@ -397,6 +503,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
     ).ui(editor='multichoice')
+    render_into_layers = flow.Param(False).ui(editor="bool")
     
     def reset(self):
         self.render_node_names.set('OUT')
@@ -404,6 +511,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
     def as_dict(self, namespace=None):
         return self._with_namespace(namespace, dict(
             render_node_names=[ str(i) for i in self.render_node_names.get() ], # avoid unicodes !!!
+            render_into_layers=self.render_into_layers.get(),
         ))
 
 
@@ -469,6 +577,8 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         return self.comp.script
     
     def get_output_path(self):
+        if self.settings.render_settings.render_into_layers:
+            return self.comp.layers.path()
         return self.comp.render.dirname.get()
     
     def get_dept(self):
@@ -494,15 +604,25 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         paused = settings_dict['paused']
         
         env = script_object.nuke_edit.get_render_env()
-        
-        job_ids = muster.submit_nuke_job(
-            dept, project_tools_path,
-            script_object, output_path, version,
-            render_node_names=render_node_names, 
-            first=first, last=last, step=step, image_extension=image_extension,
-            env=env,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused
-        )
+
+        if settings_dict['render.render_into_layers']:
+            job_ids = muster.submit_nuke_job2(
+                dept, project_tools_path,
+                script_object, output_path, version,
+                render_node_names=render_node_names,
+                first=first, last=last, step=step, image_extension=image_extension,
+                env=env,
+                pools=pools, priority=priority, packet_size=packet_size, paused=paused
+            )
+        else:
+            job_ids = muster.submit_nuke_job(
+                dept, project_tools_path,
+                script_object, output_path, version,
+                render_node_names=render_node_names,
+                first=first, last=last, step=step, image_extension=image_extension,
+                env=env,
+                pools=pools, priority=priority, packet_size=packet_size, paused=paused
+            )
         self.comp.render.history.touch()
         self.comp.render.touch()
         return job_ids
@@ -691,6 +811,7 @@ class Comp(ShotTask):
 
     open_render = flow.Child(OpenRender)
     render = flow.Child(CompRenderFolder).ui(label='Render Folder')
+    layers = flow.Child(CompRenderLayers)
     images = flow.Child(CompRenderedSequences)
     render_jobs = flow.Child(RenderJobsGroup).ui(hidden=True)
     muster_render_jobs = flow.Child(CompMusterSubmit).ui(hidden=False)

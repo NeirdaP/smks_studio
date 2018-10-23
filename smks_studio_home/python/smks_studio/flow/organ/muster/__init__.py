@@ -700,6 +700,142 @@ class Muster(flow.Object):
         self._log('Submited', '%i Nuke Job(s) for %s' % (len(job_ids), script_oid))
         return job_ids
 
+    def submit_nuke_job2(
+            self,
+            dept, project_tools_path,
+            script_object, output_path, version,
+            render_node_names,
+            first, last, step, image_extension, env,
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]
+    ):
+        '''
+        NB: output_path must be in WORK and a versionned folder, each revision will contain sub folder per write node.
+        '''
+
+        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+
+        print "----- Start profiling Muster Submit -----"
+
+        session = self.get_session()
+        if session is None:
+            self.submit_error(script_object.oid(), 'Could not connect to muster')
+
+        # Muster API in no unicode compatible :/
+        dept = str(dept)
+        version = str(version)
+        output_path = str(output_path)
+        pools = str(pools)
+        image_extension = str(image_extension)
+
+        script_oid = str(script_object.oid())
+        self._log('Creating', 'Nuke Job for ' + script_oid)
+
+        project_name = str(self.root().project().name())
+
+        # Set the version on the files we render:
+        script_path = str(script_object.filename.get())
+        script_path = utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
+        notes = utils.get_version_message(script_path, version='VALID', messager=messager)
+        if notes:
+            # The \n char is not allowed in string fields :/
+            notes = notes.replace('\n', ' | ')
+
+        script_basename = os.path.split(script_path)[-1].split('.', 1)[0]
+
+        render_node_names = [str(n) for n in render_node_names]
+
+        logging.getLogger('kabaret.smks_studio.muster').info('-------------- VRay Job --------')
+        logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % dept)
+        logging.getLogger('kabaret.smks_studio.muster').info('script_path : %r' % script_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('output_path : %r' % output_path)
+        logging.getLogger('kabaret.smks_studio.muster').info('version     : %r' % version)
+        logging.getLogger('kabaret.smks_studio.muster').info('render nodes: %r' % render_node_names)
+        logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
+        logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
+        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % str(len(env)))
+        logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
+        logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % priority)
+        logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % packet_size)
+        logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % paused)
+        logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
+
+        job_ids = []
+        parent_id = self.ensure_folder_exists(session, script_object, dept)
+
+        for render_node_name in render_node_names:
+            render_name = render_node_name
+            img_basename = script_basename + '-Render_' + render_name
+            output_folder = os.path.join(output_path, img_basename)
+            destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+            destination_folder = utils.get_in_repo(destination_folder, messager)
+
+            img_basename = script_basename + '-Render_' + render_node_name
+
+            job_name = '%s %s (%s) %s' % (
+                project_name,
+                script_basename,
+                version,
+                render_node_name
+            )
+            logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
+            newJob = self._MClientAPI.MJob()
+            newJob.setName(str(job_name))
+
+            newJob.setParentId(-1)
+            newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
+            newJob.setJobType(self._MClientAPI.MJob.kJobTypeJob)
+
+            newJob.setPriority(priority)
+            newJob.setPacketType(self._MTemplateAPI.kTemplateMultiframe)
+            newJob.setPacketSize(packet_size)
+
+            newJob.setTemplateID(40)  # this is nuke
+            # newJob.setMaximumNodes(4)
+            newJob.setIncludedPools(pools)  # like "pool1,pool2"
+            newJob.setProject(project_name)
+            newJob.setDepartment(dept)
+
+            ''' Template specific attributes '''
+            if notes:
+                newJob.attributeSetString('memo', notes)
+            newJob.attributeSetString('job_file', script_path)
+            newJob.attributeSetString('output_folder', destination_folder)
+            # Muster parameters for Maya VRay template have changed from start/end_frame to frames_range
+            # newJob.attributeSetFloat('start_frame', first)
+            # newJob.attributeSetFloat('end_frame', last)
+            newJob.attributeSetString('frames_range', '%r-%r' % (first, last))
+            newJob.attributeSetFloat('by_frame', step)
+            newJob.attributeSetInt('step_by', step)
+            newJob.attributeSetInt('MAYADIGITS', 1)
+
+            image_name = os.path.join(destination_folder, img_basename) + '.%04d.' + image_extension
+
+            this_env = env.copy()
+            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
+            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
+            env_str = self.dict_to_env_str(this_env)
+            newJob.attributeSetString('environmental_variables', env_str)
+
+            extra = '-X ' + render_node_name
+            newJob.attributeSetString('ADD_FLAGS', str(extra))
+
+            newJob.attributeSetInt('overridestatus', paused and 2 or 1)
+
+            if parent_id is not None:
+                newJob.setParentId(parent_id)
+
+            err = self._MClientAPI.ActionSendJob(session, newJob)
+            if err.getErrorCode() != 0:
+                self.submit_error(script_oid, err.getDescription())
+            else:
+                job_id = newJob.getJobId()
+                logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + str(job_id))
+                self._log('Job Submitted', 'ID=%r (%s)' % (job_id, script_oid))
+                job_ids.append(job_id)
+
+        self._log('Submited', '%i Nuke Job(s) for %s' % (len(job_ids), script_oid))
+        return job_ids
+
     def submit_kabaret_mayapy_job(self, dept, project_tools_path, job_object, env=dict(),
                                   pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]):
         #FIXME: many things here duplicate from flow.minus.jobs, it should be built from arguments
