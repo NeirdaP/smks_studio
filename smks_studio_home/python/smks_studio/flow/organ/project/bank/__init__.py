@@ -110,11 +110,14 @@ class CreateMultiAction(_CreateAssetAction):
 class CreateFromAction(_CreateAssetAction):
 
     from_asset = flow.Connection()
+    with_cases = flow.Param(True).ui(editor='bool')
 
     status = flow.Param('').ui(editor='textarea', editable=False, html=True)
     CANCEL, OK = "Cancel", "Create"
 
     def needs_dialog(self):
+        self.from_asset.set(None)
+        self.status.set("Status:\n<br>")
         return True
 
     def get_buttons(self):
@@ -123,6 +126,12 @@ class CreateFromAction(_CreateAssetAction):
     def run(self, button):
         if button == self.CANCEL:
             return
+        if not self.asset_name.get():
+            self.status.set("<font color='red'>Please set a name !</font>")
+            return self.get_result(close=False)
+        if self._assets.has_mapped_name(self.asset_name.get()):
+            self.status.set("<font color='red'>Asset name is already taken !</font>")
+            return self.get_result(close=False)
         if not self.from_asset.get():
             self.status.set("<font color='red'>Please set a valid asset !</font>")
             return self.get_result(close=False)
@@ -132,6 +141,8 @@ class CreateFromAction(_CreateAssetAction):
         super(CreateFromAction, self).run(button)
         asset = self._assets.get_mapped(asset_name)
         asset.grab_from_asset.from_asset.set(self.from_asset.get())
+        asset.grab_from_asset.with_cases.set(self.with_cases.get())
+        asset.grab_from_asset.warned = asset.grab_from_asset.sources() # bypass warning
         asset.grab_from_asset.run(asset.grab_from_asset.OK)
         self.status.set(asset.grab_from_asset.status.get())
         return self.get_result(close=False)

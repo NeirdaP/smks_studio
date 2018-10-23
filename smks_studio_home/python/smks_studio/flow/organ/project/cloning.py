@@ -36,11 +36,12 @@ class CloneAction(flow.Action):
         raise NotImplementedError()
 
     def needs_dialog(self):
+        self.status.set("Status:<br>\n")
         return True
 
     def get_buttons(self):
         self.warned = ''
-        self.status.set('Status:<br>')
+        self.status.set("Status:<br>\n")
         if self.current_process:
             if self.current_process.poll() is not None:
                 self.current_process = None

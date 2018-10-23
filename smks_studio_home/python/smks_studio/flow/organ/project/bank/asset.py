@@ -117,7 +117,12 @@ class GrabAction(CloneAction):
         """
         :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
         """
-        return [("(?<![a-zA-Z])"+self.from_asset.get().name()+"(?![a-zA-Z])", self._asset.name())]
+        replacements = [("(?<![a-zA-Z])"+self.from_asset.get().name()+"(?![a-zA-Z])", self._asset.name())]
+
+        if self.from_asset.get().root().project() != self._asset.root().project():
+            replacements.append(("(?<![a-zA-Z])" + self.from_asset.get().root().project().name() + "(?![a-zA-Z])",
+                                self._asset.root().project().name()))
+        return replacements
 
     def ensure_cases_exists(self):
         import time

@@ -139,7 +139,11 @@ class GrabAction(CloneAction):
         """
         :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
         """
-        return [("(?<![a-zA-Z])"+self.from_shot.get().name()+"(?![a-zA-Z])", self._shot.name())]
+        replacements =  [("(?<![a-zA-Z])"+self.from_shot.get().name()+"(?![a-zA-Z])", self._shot.name())]
+        if self.from_shot.get().root().project() != self._shot.root().project():
+            replacements.append(("(?<![a-zA-Z])"+self.from_shot.get().root().project().name()+"(?![a-zA-Z])",
+                                 self._shot.root().project().name()))
+        return replacements
 
     def run(self, button):
         if button != self.CANCEL:
