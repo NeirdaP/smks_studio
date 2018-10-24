@@ -272,6 +272,23 @@ class _CrossProjectShotRef_(Shot.ref_type()):
         raise flow.values.RefSourceTypeError(
             'This is not a %s' % (self.SOURCE_TYPE.__name__,))
 
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(_CrossProjectShotRef_, self).set(new_source_object)
+
+    def get(self):
+        # print('GET SOURCE FOR', self.oid())
+        # print('   >', self.get_source_oid())
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
 GrabAction.from_shot.related_type = _CrossProjectShotRef_
 
 class Shots(flow.Map, FolderMixin):
