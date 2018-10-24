@@ -115,6 +115,8 @@ class Window(QtWidgets.QMainWindow):
 
     def process_cloning(self):
         import time
+        import shutil
+
         i = 0
         self.progress_bar.setLabelText("Cloning...")
         for source, destination in self.file_nodes:
@@ -126,7 +128,12 @@ class Window(QtWidgets.QMainWindow):
                 except OSError:
                     pass
                 with open(destination.path, 'w') as fs:
-                    fs.write(source.finder.result())
+                    result = source.finder.result()
+                    if result:
+                        fs.write(source.finder.result())
+                    else:
+                        fs.close()
+                        shutil.copyfile(source.path, destination.path)
             time.sleep(0.3)  # let the time to abort if wanted
             i = i + 1
         self.progress_bar.setLabelText("Saving Files...")

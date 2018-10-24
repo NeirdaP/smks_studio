@@ -146,7 +146,11 @@ class FileNode(object):
             if self.is_file():
                 try:
                     with open(self.path, 'r') as fs:
-                        self.cache = fs.read()
+                        try:
+                            self.cache = unicode(fs.read())
+                        except UnicodeError, e:
+                            print "Warning: %s %s" % (e.message, e.reason)
+                            self.cache = ''
                 except (IOError, OSError), e:
                     self.cache = 'Error while reading file:\n%r' % e.message
             elif self.is_dir():
