@@ -16,7 +16,8 @@
     
 '''
 # lib imports
-import time 
+import time
+import os
 import getpass
 
 import kabaret.flow as flow
@@ -300,6 +301,61 @@ class SaveDefaultChoicesAction(flow.Action):
         self._value.touch()
 
 
+
+def get_render_eids_from_vrak(vrak_path, result_flag):
+    """
+    print Render items id of the vrak stage between result_flag
+    :param result_flag:
+    """
+    from slop.app.script_app import ScriptApp
+    import json
+
+    title = 'Get Render Eids'
+
+    eids = []
+    slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
+    scene = slop_app.session().stage().scene(refreshed=True)
+    for item_id, item in scene.iteritems():
+        if item.is_active() and item.kind() == 'Render':
+            eids.append(item_id)
+    print result_flag, json.dumps(eids), result_flag
+
+
+
+class UpdateEidsFromVrakAction(flow.Action):
+
+    eids_value = flow.Parent()
+    lighting = flow.Parent(5)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.organ.utils.python import get_call_script
+        import subprocess
+        import sys
+        import json
+
+        RESULT_FLAG = "-- Result --"
+
+        stage = self.lighting.stage
+        eids = []
+        stage_path = stage.get_valid_filename()
+        if os.path.isfile(stage_path):
+            env = stage.vrak_edit._get_child_env('')
+            def_script, call_script = get_call_script(get_render_eids_from_vrak, vrak_path=stage_path, result_flag=RESULT_FLAG)
+            try:
+                result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
+                                              stderr=subprocess.STDOUT)
+                result = result.split(RESULT_FLAG)[-2]
+            except subprocess.CalledProcessError:
+                sys.stderr.write("Get render eids failed !\n")
+            else:
+                eids = json.loads(result)
+        if eids:
+            self.eids_value.set(eids)
+
+
 class AddEidsValueAction(flow.Action):
 
     eids_value = flow.Parent()
@@ -328,6 +384,7 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
     STRICT_CHOICES = False
     
     defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    update_from_vrak = flow.Child(UpdateEidsFromVrakAction)
     add_eid = flow.Child(AddEidsValueAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
     
