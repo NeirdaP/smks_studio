@@ -231,7 +231,7 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
             source_oid = self.get_source_oid()
             if source_oid is None:
                 return None
-            self.source_object = self.root().session.flow_actor.get_object(source_oid)
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
         return self.source_object
 
 GrabAction.from_asset.related_type = _CrossProjectAssetRef_
