@@ -1,6 +1,7 @@
 import json
 import os
 import logging
+from collections import OrderedDict
 
 
 class Descriptor:
@@ -9,8 +10,8 @@ class Descriptor:
     """
 
     def __init__(self, filename=''):
-        self.files = set() # set of tuple(str, str) -> source_file, destination_file
-        self.replacement = set() # set of tuple(str, str) -> wildcard, replacing_text
+        self.files = OrderedDict() # set of tuple(str, str) -> source_file, destination_file
+        self.replacement = OrderedDict() # set of tuple(str, str) -> wildcard, replacing_text
         if filename:
             if os.path.isfile(filename):
                 self.load(filename)
@@ -22,32 +23,28 @@ class Descriptor:
         :param source_file: file to process
         :param destination_file: file which will contain the result of find'n'replace
         """
-        self.files.add((source_file, destination_file))
+        self.files[source_file] = destination_file
 
     def add_entries(self, entries):
         """
         :param entries: list of tuple(str, str) -> source, destination
         """
         for entry in entries:
-            self.files.add(entry)
+            self.files[entry[0]] = entry[1]
 
     def add_replacement(self, expression, replacing_text):
         """
         :param expression: regex expression
         :param replacing_text: replacing text
         """
-        self.replacement.add((expression, replacing_text))
+        self.replacement[expression] = replacing_text
 
     def get_destination_for_source(self, asked_source):
-        asked_source = asked_source.replace('/', '\\')
-        for source, destination in self.files:
-            if source == asked_source:
-                return destination
-        return None
+        return self.files.get(asked_source)
 
     def get_source_for_destination(self, asked_destination):
         asked_destination = asked_destination.replace('/', '\\')
-        for source, destination in self.files:
+        for source, destination in self.files.iteritems():
             if destination == asked_destination:
                 return source
         return None
@@ -64,9 +61,9 @@ class Descriptor:
             logging.warning("The file %r is unreadable\n%r" % (filename, e))
             return
         for src_dst in content.get('files', []):
-            self.files.add((src_dst['source'], src_dst['destination']))
+            self.files[src_dst['source']] = src_dst['destination']
         for wildcard in content.get('wildcard', []):
-            self.replacement.add((wildcard['expression'], wildcard['replace']))
+            self.replacement[wildcard['expression']] = wildcard['replace']
 
     def save(self, filename):
         """
@@ -74,7 +71,7 @@ class Descriptor:
         """
         content = dict()
         content['files'] = list()
-        for source, destination in self.files:
+        for source, destination in self.files.iteritems():
             content['files'].append(
                 dict(
                     source=source,
@@ -82,7 +79,7 @@ class Descriptor:
                 )
             )
         content['wildcard'] = list()
-        for expression, replace in self.replacement:
+        for expression, replace in self.replacement.iteritems():
             content['wildcard'].append(
                 dict(
                     expression=expression,
