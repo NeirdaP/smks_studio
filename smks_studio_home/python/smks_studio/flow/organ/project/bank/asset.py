@@ -146,7 +146,7 @@ class GrabAction(CloneAction):
     def run(self, button):
         if button != self.CANCEL:
             if not self.from_asset.get():
-                self.message.set("Status:\n" + "<font color='orange'>Please set a asset from which we should grab</font>")
+                self.status.set("Status:\n" + "<font color='orange'>Please set a asset from which we should grab</font>")
                 return self.get_result(close=False)
         return super(GrabAction, self).run(button)
 

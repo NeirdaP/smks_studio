@@ -23,14 +23,14 @@ class Descriptor:
         :param source_file: file to process
         :param destination_file: file which will contain the result of find'n'replace
         """
-        self.files[source_file] = destination_file
+        self.files[source_file.replace('\\', '/')] = destination_file.replace('\\', '/')
 
     def add_entries(self, entries):
         """
         :param entries: list of tuple(str, str) -> source, destination
         """
         for entry in entries:
-            self.files[entry[0]] = entry[1]
+            self.files[entry[0].replace('\\', '/')] = entry[1].replace('\\', '/')
 
     def add_replacement(self, expression, replacing_text):
         """
@@ -43,7 +43,6 @@ class Descriptor:
         return self.files.get(asked_source)
 
     def get_source_for_destination(self, asked_destination):
-        asked_destination = asked_destination.replace('/', '\\')
         for source, destination in self.files.iteritems():
             if destination == asked_destination:
                 return source

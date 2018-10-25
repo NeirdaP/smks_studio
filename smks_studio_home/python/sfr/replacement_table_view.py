@@ -19,7 +19,7 @@ class ReplacementTableView(QtWidgets.QTableWidget):
         super(ReplacementTableView, self).__init__(parent)
         self.setColumnCount(2)
         self.setRowCount(0)
-        self.setHorizontalHeaderLabels(("Wildcard", "Replacing"))
+        self.setHorizontalHeaderLabels(["Wildcard", "Replacing"])
         self.edit_callback = []
         self.horizontalHeader().setStretchLastSection(True)
         self.itemChanged.connect(self._edit_handle)
