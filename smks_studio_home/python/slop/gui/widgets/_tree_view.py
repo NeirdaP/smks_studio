@@ -80,7 +80,12 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         self.tree.setSelectionMode(self.tree.ExtendedSelection)
         self.tree.header().setStretchLastSection(False) # makes annoying horizontal scroll
         self.tree.setAutoScroll(False)
-        self.tree.header().setResizeMode(QtWidgets.QHeaderView.ResizeToContents)
+        try:
+            # Qt4
+            self.tree.header().setResizeMode(QtWidgets.QHeaderView.ResizeToContents)
+        except:
+            # Qt5
+            self.tree.header().setSectionResizeMode(QtWidgets.QHeaderView.ResizeToContents)
 
         self.tree.doubleClicked.connect(self._on_double_click)
         self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)

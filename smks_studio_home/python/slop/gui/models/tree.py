@@ -428,21 +428,46 @@ class TreeModel(QtCore.QAbstractItemModel):
         return self._root
     
     def clear(self):
-        self._root = self._root_item_type(self, None, None)
-        self._column_labels = []
-        self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
-        super(TreeModel, self).reset()
-        
-    def reset(self):
-        if self._root is None:
+        try:
+            # Valid in Qt4
+            QtWidgets.QHeader.setResizeMode # <- to test qt4 and raise early
             self._root = self._root_item_type(self, None, None)
-        else:
-            self._root.reset()
-            self._root._load() # needed to have the column labels
-            
-        self._column_labels = self._root._column_labels
-        self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
-        super(TreeModel, self).reset()
+            self._column_labels = []
+            self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+            super(TreeModel, self).reset()
+        except:
+            # Needed in Qt5
+            self.beginResetModel()
+            self._root = self._root_item_type(self, None, None)
+            self._column_labels = []
+            self.endResetModel()
+            #self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+
+    def reset(self):
+        try:
+            # Valid in Qt4
+            QtWidgets.QHeader.setResizeMode # <- to test qt4 and raise early
+            if self._root is None:
+                self._root = self._root_item_type(self, None, None)
+            else:
+                self._root.reset()
+                self._root._load() # needed to have the column labels
+                
+            self._column_labels = self._root._column_labels
+            self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+            super(TreeModel, self).reset()
+        except:
+            self.beginResetModel()
+            if self._root is None:
+                self._root = self._root_item_type(self, None, None)
+            else:
+                self._root.reset()
+                self._root._load() # needed to have the column labels
+                
+            self._column_labels = self._root._column_labels
+            #self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+            #super(TreeModel, self).reset()
+            self.endResetModel()
 
     def mimeTypes(self):
         return ['slop/item_ids']
