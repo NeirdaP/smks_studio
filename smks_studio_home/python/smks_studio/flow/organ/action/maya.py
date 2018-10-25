@@ -9,6 +9,8 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
+
+
 class MayaEnv2015(object):
 
     _INSTALL_PATHS = (
@@ -19,7 +21,7 @@ class MayaEnv2015(object):
 
     @classmethod
     def find_install_path(cls):
-        logging.getLogger('kabaret.smks_studio.maya').debug('Looking for Maya2015 Installation.')
+        logging.getLogger('kabaret.smks_studio.maya').debug('Looking for {} Installation.'.format(cls.__name__))
         install_path = None
         for path in cls._INSTALL_PATHS:
             logging.getLogger('kabaret.smks_studio.maya').debug('   ' + path)
@@ -29,7 +31,7 @@ class MayaEnv2015(object):
                 break
             logging.getLogger('kabaret.smks_studio.maya').debug('    Missing.')
         if install_path is None:
-            raise Exception('Could not find Maya2015 Installation')
+            raise Exception('Could not find {} Installation'.format(cls.__name__))
         return install_path
 
     @classmethod
@@ -191,6 +193,35 @@ class MayaEnv2015(object):
         for p in self._env['PYTHONPATH'].split(';'):
             logging.getLogger('kabaret.smks_studio.maya').debug('\t' + p)
 
+class MayaEnv2018(MayaEnv2015):
+
+    _INSTALL_PATHS = (
+            'D:/Autodesk/Maya2018',
+        )
+
+    def __init__(self, env):
+        super(MayaEnv2018, self).__init__(env)
+
+        # NB: this does not exists yet:
+        self.script_root_path = 'T:/TOOLZ/SCRIPT/Maya/MAYA_2018'
+
+    def setup(self):
+        super(MayaEnv2018, self).setup()
+
+        PYTHONPATH = self._env['PYTHONPATH'].split(';')
+        NEW_PYTHONPATH = []
+        for p in PYTHONPATH:
+            np = p.replace('2015', '2018')
+            if np != p:
+                logging.getLogger('kabaret.smks_studio.maya').info(
+                    '--- 2015 -> 2018 PYTHONPATH:\n{}\n->{}'.format(p, np)
+                )
+                p = np
+            NEW_PYTHONPATH.append(p)
+        self._env['PYTHONPATH'] = ';'.join(NEW_PYTHONPATH)
+        self._env['QT_API'] = 'pyside2'
+
+
 class MayaEdit(EditAction):
 
     ICON = 'maya'
@@ -198,6 +229,13 @@ class MayaEdit(EditAction):
     EDITOR_NAME = 'Maya2015'
 
     _scene = flow.Parent()
+
+    def use_2018(self):
+        project = self.root().project()
+        try:
+            return project.use_maya_2018()
+        except AttributeError:
+            return False
 
     def _get_maya_context_node(self):
         try:
@@ -223,7 +261,10 @@ class MayaEdit(EditAction):
         return context_node
     
     def _get_child_env(self, button):
-        env = MayaEnv2015(os.environ.copy())
+        if self.use_2018():
+            env = MayaEnv2018(os.environ.copy())
+        else:
+            env = MayaEnv2015(os.environ.copy())
         context_node = self._get_maya_context_node()
         env.set_context_oid(context_node.oid())
 
@@ -239,10 +280,16 @@ class MayaEdit(EditAction):
         return self._scene.filename.get()
 
     def _get_executable(self, button):
-        return MayaEnv2015.find_maya_exe()
+        if self.use_2018():
+            return MayaEnv2018.find_maya_exe()
+        else:
+            return MayaEnv2015.find_maya_exe()
 
     def get_render_env(self):
-        env = MayaEnv2015({})
+        if self.use_2018():
+            env = MayaEnv2018({})
+        else:
+            env = MayaEnv2015({})
         context_node = self._get_maya_context_node()
         env.set_context_oid(context_node.oid())
 
@@ -258,6 +305,8 @@ class MayaEdit(EditAction):
     
 @ExtensionBasedEditAction.add_editor
 class MayaEditor(AbstractEditor):
+
+    USE_2018 = False
     
     LABEL = 'Maya (2015)'
 
@@ -266,7 +315,10 @@ class MayaEditor(AbstractEditor):
         return extension in ('ma', 'mb')
 
     def get_executable(self):
-        return MayaEnv2015.find_maya_exe()
+        if self.USE_2018:
+            return MayaEnv2018.find_maya_exe()
+        else:
+            return MayaEnv2015.find_maya_exe()
 
     def _get_maya_context_node(self, edited_object):
         parent = edited_object._mng.parent
@@ -285,7 +337,10 @@ class MayaEditor(AbstractEditor):
         return context_node
     
     def get_child_env(self):
-        env = MayaEnv2015(os.environ.copy())
+        if self.USE_2018:
+            env = MayaEnv2018(os.environ.copy())
+        else:
+            env = MayaEnv2015(os.environ.copy())
 
         scene = self._action._get_edited_object()
         context_node = self._get_maya_context_node(scene)
@@ -300,4 +355,9 @@ class MayaEditor(AbstractEditor):
         return env.get_env()
 
     
+@ExtensionBasedEditAction.add_editor
+class MayaEditor(AbstractEditor):
     
+    USE_2018 = True
+
+    LABEL = 'Maya (2018)'

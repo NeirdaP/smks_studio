@@ -5,7 +5,7 @@ import kabaret.flow as flow
 from .bank import Banks
 from .edith import Edith
 from .film import Films
-from .settings import Settings
+from .settings import Settings, MayaSettings
 from .admin import Admin
 from .proj_vraks import ProjVraks
 from .launchers import Launchers
@@ -46,6 +46,9 @@ class OrganProject(flow.Object, FolderMixin):
                 os.listdir(self.path_dirname())
             except:
                 raise RuntimeError('Access not allowed to project %r'%self.name())
+
+    def use_maya_2018(self):
+        return False
 
     def path_dirname(self):
         return os.path.join(self.store.get(), self.name())
@@ -88,3 +91,20 @@ class OrganProject(flow.Object, FolderMixin):
         in_repo_path = abs_work_path[len(work_path):]
         repo_root_path = self.admin.reversion.get_repo_path(linux=False)
         return repo_root_path, in_repo_path
+
+
+class MayaSettings2018(MayaSettings):
+
+    use_maya_2018 = flow.BoolParam(True)
+
+class Settings2018(Settings):
+
+    maya = flow.Child(MayaSettings2018)
+
+class OrganProject2018(OrganProject):
+
+    settings = flow.Child(Settings2018)
+
+    def use_maya_2018(self):
+        return self.settings.maya.use_maya_2018.get()
+
