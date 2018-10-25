@@ -12,6 +12,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
 from ..utils.html import HtmlInfoLine
+from ..organ_procs import utils as reversion_utils
 
 from ..file.file import File, Folder
 from ..file.browsing.browser import Browser
@@ -513,6 +514,54 @@ class PublishSceneAction(_AbstractPublishAction):
     
     def _file_object(self):
         return self._file
+
+
+class PublishScenesAction(flow.Action):
+
+    publish_message = flow.Param('__ Publish All __')
+
+    CANCEL, OK = "Cancel", "Publish"
+
+    ICON = "rvs_publish"
+
+    def needs_dialog(self):
+        return True
+
+    def scenes(self):
+        raise NotImplementedError()
+
+    def scenes_to_validate(self):
+        scenes = self.scenes()
+        return [
+            scene
+            for scene in scenes
+            if scene.exists.get() and (not scene.is_reversioned.get() or scene.locked_by.get())
+        ]
+
+    def get_buttons(self):
+        self.message.set("Publish:" + '\n- '.join( [''] + [
+            "%s: %s" % (scene._mng.parent.name(), scene.name())
+            for scene in self.scenes_to_validate()
+        ]))
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        error = False
+        message = ''
+        def print_message(message):
+            print message
+        for scene in self.scenes_to_validate():
+            # prevent pipeline trigger
+            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, print_message)
+            if not ok:
+                error = True
+                message = message + '\n' + msg
+            scene.touch()
+            scene._mng.parent.touch()
+        if error:
+            self.message.set("Something went wrong:" + message)
+            return self.get_result(close=False)
+        return self.get_result()
 
 class AddToReVersionAction(flow.Action):
 

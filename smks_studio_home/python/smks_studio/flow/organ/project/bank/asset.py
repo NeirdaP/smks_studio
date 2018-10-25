@@ -4,9 +4,13 @@ import os
 
 import kabaret.flow as flow
 
+
 # smks_studio.flow.organ imports
+from ...file.reversion_file import PublishScenesAction
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
+
+from ..cloning import CloneAction
 
 from .mod import Mod
 from .facial import Facial
@@ -52,6 +56,100 @@ class AssetSourcesFolder(Browser):
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
 
+class PublishAllAction(PublishScenesAction):
+
+    _asset = flow.Parent()
+
+    def scenes(self):
+        return [
+            self._asset.mod.scene,
+            self._asset.facial.scene,
+            self._asset.setup.scene,
+            self._asset.hair.scene,
+            self._asset.shad_anim.for_anim_scene,
+            self._asset.shad_anim.static_cache,
+            self._asset.shad_render.stage,
+            self._asset.shad_render.vsl,
+        ]
+
+class GrabAction(CloneAction):
+
+    _asset = flow.Parent()
+    from_asset = flow.Connection()
+    with_cases = flow.Param(True).ui(editor='bool')
+
+    def files(self, asset):
+        sources = [
+            asset.mod.scene,
+            asset.facial.scene,
+            asset.setup.scene,
+            asset.hair.scene,
+            asset.shad_render.stage,
+            asset.shad_render.vsl,
+            asset.shad_anim.for_anim_scene,
+            asset.shad_anim.static_cache,
+        ]
+        return sources
+
+    def sources(self):
+        from_asset = self.from_asset.get()
+        sources = self.files(from_asset)
+        if self.with_cases.get():
+            cases = [from_asset.shad_render.goto_work_case.get_existing_case(),
+                     from_asset.shad_render.goto_use_case.get_existing_case()]
+            for case in cases:
+                if case:
+                    case.grab_from_shot.from_shot.set(case)
+                    sources = sources + [case.lighting.stage, case.lighting.scene]
+        return sources
+
+    def destinations(self):
+        to_asset = self._asset
+
+        destinations = self.files(to_asset)
+        if self.with_cases.get():
+            for case in self.ensure_cases_exists():
+                if case:
+                    destinations = destinations + [case.lighting.stage, case.lighting.scene]
+        return destinations
+
+    def replacements(self):
+        """
+        :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
+        """
+        replacements = [("(?<![a-zA-Z])"+self.from_asset.get().name()+"(?![a-zA-Z])", self._asset.name())]
+
+        if self.from_asset.get().root().project() != self._asset.root().project():
+            replacements.append(("(?<![a-zA-Z])" + self.from_asset.get().root().project().name() + "(?![a-zA-Z])",
+                                self._asset.root().project().name()))
+        return replacements
+
+    def ensure_cases_exists(self):
+        import time
+
+        from_asset = self.from_asset.get()
+        to_asset = self._asset
+
+        cases = [(from_asset.shad_render.goto_work_case, to_asset.shad_render.goto_work_case),
+                 (from_asset.shad_render.goto_use_case, to_asset.shad_render.goto_use_case)]
+        d_cases =[]
+        for s_case, d_case in cases:
+            if s_case.get_existing_case():
+                d_case.create_case()
+                casting_stage = d_case.get_existing_case().lighting.casting_stage
+                if not casting_stage.exists.get():
+                    d_case.get_existing_case().lighting.initialize.submit.run('')
+                    time.sleep(5) # wait for creation
+                d_cases.append(d_case.get_existing_case())
+        return d_cases
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.from_asset.get():
+                self.status.set("Status:\n" + "<font color='orange'>Please set a asset from which we should grab</font>")
+                return self.get_result(close=False)
+        return super(GrabAction, self).run(button)
+
 
 class Asset(flow.Object, FolderMixin):
     
@@ -71,7 +169,9 @@ class Asset(flow.Object, FolderMixin):
     shad_anim = flow.Child(ShadAnim).ui(label='Actor')
 
     sources = flow.Child(AssetSourcesFolder)
-        
+
+    grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
+    publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
     def compute_child_value(self, child_value):
@@ -105,6 +205,36 @@ class Asset(flow.Object, FolderMixin):
 #    def get_render_camera_name(self):
 #        return None
 
+class _CrossProjectAssetRef_(Asset.ref_type()):
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(_CrossProjectAssetRef_, self).set(new_source_object)
+
+    def get(self):
+        # print('GET SOURCE FOR', self.oid())
+        # print('   >', self.get_source_oid())
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
+GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 class AssetConfig(flow.Object):
 

@@ -3,9 +3,13 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
+from ...file.reversion_file import PublishScenesAction
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
 from ...action.edit_action import ExploreEditAction
+
+from ..cloning import CloneAction
+
 from .casting import Casting
 from .anim import Anim
 from .anim_bake import AnimBake
@@ -92,6 +96,63 @@ class GenericShot(flow.Object, FolderMixin):
     # status = flow.Child(Status)
     explore = flow.Child(ExploreShotAction)
 
+
+class PublishAllAction(PublishScenesAction):
+
+    _shot = flow.Parent()
+
+    def scenes(self):
+        shot = self._shot
+        return [
+            shot.anim.scene,
+            shot.bake.archive,
+            shot.bake.scene,
+            shot.lighting.scene,
+            shot.comp.script,
+            shot.polish.script,
+        ]
+
+
+class GrabAction(CloneAction):
+
+    _shot = flow.Parent()
+    from_shot = flow.Connection()
+
+    def files(self, shot):
+        sources = [
+            shot.anim.scene,
+            shot.bake.archive,
+            shot.bake.scene,
+            shot.lighting.scene,
+            shot.comp.script,
+            shot.polish.script,
+        ]
+        return sources
+
+    def sources(self):
+        return self.files(self.from_shot.get())
+
+    def destinations(self):
+        return self.files(self._shot)
+
+    def replacements(self):
+        """
+        :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
+        """
+        replacements =  [("(?<![a-zA-Z])"+self.from_shot.get().name()+"(?![a-zA-Z])", self._shot.name())]
+        if self.from_shot.get().root().project() != self._shot.root().project():
+            replacements.append(("(?<![a-zA-Z])"+self.from_shot.get().root().project().name()+"(?![a-zA-Z])",
+                                 self._shot.root().project().name()))
+        return replacements
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.from_shot.get():
+                self.status.set("Status:\n" + "<font color='orange'>Please set a shot from which we should grab</font>")
+                return self.get_result(close=False)
+        return super(GrabAction, self).run(button)
+
+
 class Shot(GenericShot):#, NamedConfigProvider):
         
     sequence = flow.Parent(2)
@@ -108,7 +169,9 @@ class Shot(GenericShot):#, NamedConfigProvider):
     casting = flow.Child(Casting)
     
     src = flow.Child(ShotSources).ui(label='Sources Images')
-    
+
+    grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
+    publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
     
 class CreateShotAction(flow.Action):
@@ -196,7 +259,38 @@ class CreateManyShots(flow.Action):
                 self.message.set('Shot %r created.' % (name,))
                 
         self._shots.touch()
-        
+
+class _CrossProjectShotRef_(Shot.ref_type()):
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(_CrossProjectShotRef_, self).set(new_source_object)
+
+    def get(self):
+        # print('GET SOURCE FOR', self.oid())
+        # print('   >', self.get_source_oid())
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
+GrabAction.from_shot.related_type = _CrossProjectShotRef_
+
 class Shots(flow.Map, FolderMixin):
 
     sequence = flow.Parent()
