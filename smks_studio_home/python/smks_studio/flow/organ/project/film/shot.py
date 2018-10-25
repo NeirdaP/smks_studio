@@ -180,7 +180,7 @@ class CreateShotAction(flow.Action):
 
     _shots = flow.Parent()
 
-    shot_name = flow.Param()
+    shot_name = flow.Param('P001')
 
     def get_buttons(self):
         self.message.set('Enter Shot name and click "Create".')

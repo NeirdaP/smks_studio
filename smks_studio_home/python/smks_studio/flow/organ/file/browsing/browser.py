@@ -81,7 +81,7 @@ class CreateSubfolderAction(flow.Action):
     
     _browser = flow.Parent()
     
-    folder_name = flow.Param()
+    folder_name = flow.Param('SubFolder')
     
     def get_buttons(self):
         return ['Create']
@@ -237,6 +237,7 @@ class PDPlayer(EditAction):
         path = self._item.get_first_frame_full_path()
         path = path.replace('/', '\\')
         return path
+
 
     @classmethod
     def get_default_executable(cls, button):

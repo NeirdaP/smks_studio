@@ -11,7 +11,7 @@ from .shared_vsl import SharedVSL
 class _CreateAssetAction(flow.Action):
 
     _assets = flow.Parent()
-    asset_name = flow.Param()
+    asset_name = flow.Param('')
 
     ASSET_TYPE = None # must be set in subclasses
 

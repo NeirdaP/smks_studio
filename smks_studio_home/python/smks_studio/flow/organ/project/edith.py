@@ -54,7 +54,7 @@ class CreateCutAction(flow.Action):
 
     _edit = flow.Parent()
 
-    cut_name = flow.Param()
+    cut_name = flow.Param('Delivery')
 
     def get_buttons(self):
         self.message.set('Enter Cut name and click "Create".\n(NB: it usually is "Delivery")')
@@ -93,7 +93,7 @@ class CreateEditAction(flow.Action):
 
     _edits = flow.Parent()
 
-    edit_name = flow.Param()
+    edit_name = flow.Param('Edith01')
 
     def get_buttons(self):
         self.message.set('Enter Edit name and click "Create".\n(NB: it usually is the same name as a Film)')

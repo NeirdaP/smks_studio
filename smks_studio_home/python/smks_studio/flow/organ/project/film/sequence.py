@@ -98,7 +98,7 @@ class CreateSequenceAction(flow.Action):
 
     _sequences = flow.Parent()
 
-    sequence_name = flow.Param()
+    sequence_name = flow.Param('S001')
 
     def get_buttons(self):
         self.message.set('Enter Sequence name and click "Create".')

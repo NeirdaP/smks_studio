@@ -43,7 +43,7 @@ class CreateFilmAction(flow.Action):
 
     _films = flow.Parent()
 
-    film_name = flow.Param()
+    film_name = flow.Param('Film01')
 
     def get_buttons(self):
         self.message.set('Enter Film name and click "Create".')

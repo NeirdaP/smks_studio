@@ -210,8 +210,8 @@ class CastingItem(flow.Object):
     asset = flow.Connection(Asset)
     
     cast_id = flow.Param(0).ui(editable=False)
-    namespace = flow.Param().ui(editable=False)
-    comment = flow.Param()
+    namespace = flow.Param('').ui(editable=False)
+    comment = flow.Param('')
     
     goto_asset_task = flow.Child(GotoAssetAction).ui(group='Goto')
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction)
