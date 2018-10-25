@@ -5,6 +5,8 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
 from ...file.path import FolderMixin
+from ...muster.submit import MusterSubmitSettings, ImageSettingsGroup, \
+    VrakSettingsGroup, ExtensionValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
 
 from .shot import Shots
 from .layout import Layout
@@ -78,6 +80,40 @@ class SetRangeFromSheetAction(flow.Action):
                 return self.get_result(close=False)
 
 
+class UpdateEidsFromVrakAction(_UpdateEidsFromVrakAction):
+
+    _settings = flow.Parent()
+    _sequence = flow.Parent(2)
+
+    def get_eids_value(self):
+        return self._settings.render_settings.vrak_render_eids
+
+    def get_vrak_stage(self):
+        return self._sequence.override_stage
+
+
+class SequenceSettings(MusterSubmitSettings):
+
+    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+
+    extension = flow.Param('exr', ExtensionValue)
+    render_settings = flow.Child(VrakSettingsGroup)
+    image_settings = flow.Child(ImageSettingsGroup)
+
+    def reset(self):
+        self.render_settings.reset()
+        self.extension.reset()
+        self.image_settings.reset()
+
+    def as_dict(self):
+        ret = dict({
+            'sequence.extension': self.extension.resolved(),
+        })
+        ret.update(self.render_settings.as_dict('render'))
+        ret.update(self.image_settings.as_dict('image'))
+        return ret
+
+
 class Sequence(flow.Object, FolderMixin):
 
     ICON = 'sequence'
@@ -91,6 +127,11 @@ class Sequence(flow.Object, FolderMixin):
     index = flow.Param(0)
     override_stage = flow.Child(SeqVrakStage)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
+
+    settings = flow.Child(SequenceSettings)
+
+    def get_settings(self):
+        return self.settings
         
 class CreateSequenceAction(flow.Action):
 

@@ -3,6 +3,9 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
+from ...muster.submit import MusterSubmitSettings, ImageSettingsGroup, \
+    VrakSettingsGroup,\
+    ExtensionValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
@@ -27,6 +30,39 @@ class CreateEditCutAction(flow.Action):
         self.message.set('Cut %r created.' % (cut_name,))
 
 
+class UpdateEidsFromVrakAction(_UpdateEidsFromVrakAction):
+
+    _settings = flow.Parent()
+    _film = flow.Parent(2)
+
+    def get_eids_value(self):
+        return self._settings.render_settings.vrak_render_eids
+
+    def get_vrak_stage(self):
+        return self._film.shared_vrak.film_vrak
+
+class FilmSettings(MusterSubmitSettings):
+
+    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+
+    extension = flow.Param('exr', ExtensionValue)
+    render_settings = flow.Child(VrakSettingsGroup)
+    image_settings = flow.Child(ImageSettingsGroup)
+
+    def reset(self):
+        self.render_settings.reset()
+        self.extension.reset()
+        self.image_settings.reset()
+
+    def as_dict(self):
+        ret = dict({
+            'sequence.extension': self.extension.resolved(),
+        })
+        ret.update(self.render_settings.as_dict('render'))
+        ret.update(self.image_settings.as_dict('image'))
+        return ret
+
+
 class Film(flow.Object, FolderMixin):
     
     ICON = 'film'
@@ -36,7 +72,11 @@ class Film(flow.Object, FolderMixin):
     bank = flow.Child(FilmBank)
     shared_vrak = flow.Child(SharedVraks)
     sequences = flow.Child(Sequences)
+    settings = flow.Child(FilmSettings)
     create_edit_cut = flow.Child(CreateEditCutAction)
+
+    def get_settings(self):
+        return self.settings
 
     
 class CreateFilmAction(flow.Action):

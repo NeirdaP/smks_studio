@@ -88,3 +88,6 @@ class OrganProject(flow.Object, FolderMixin):
         in_repo_path = abs_work_path[len(work_path):]
         repo_root_path = self.admin.reversion.get_repo_path(linux=False)
         return repo_root_path, in_repo_path
+
+    def get_settings(self):
+        return self.settings.render_settings

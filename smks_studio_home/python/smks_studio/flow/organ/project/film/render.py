@@ -349,11 +349,25 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
 
 
+class UpdateEidsFromVrakAction(muster_submit.UpdateEidsFromVrakAction):
+
+    _settings = flow.Parent()
+    _lighting = flow.Parent(3)
+
+    def get_eids_value(self):
+        return self._settings.render_settings.vrak_render_eids
+
+    def get_vrak_stage(self):
+        return self._lighting.stage
+
+
+
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
     
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
     paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
-    
+    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+
     job_settings = flow.Child(muster_submit.JobSettingsGroup)
     render_settings = flow.Child(muster_submit.VrakRenderSettingsGroup)
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)

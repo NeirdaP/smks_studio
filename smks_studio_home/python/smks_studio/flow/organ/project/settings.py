@@ -3,6 +3,7 @@ import os
 
 import kabaret.flow as flow
 
+from ..muster.submit import VrakSettingsGroup, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
 
 class ImageSettings(flow.Object):
 
@@ -70,11 +71,24 @@ class HRSettings(flow.Object):
     
     animation_quota = flow.Param(65, value_type=AnimationQuotaValue)
 
+class UpdateEidsFromVrakAction(_UpdateEidsFromVrakAction):
+
+    _settings = flow.Parent()
+    _project = flow.Parent(2)
+
+    def get_eids_value(self):
+        return self._settings.render_settings.vrak_render_eids
+
+    def get_vrak_stage(self):
+        return self._project.vraks.render_settings
+
 
 class Settings(flow.Object):
     
     project = flow.Parent()
-    
+
+    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+    render_settings = flow.Child(VrakSettingsGroup)
     image = flow.Child(ImageSettings)
     maya = flow.Child(MayaSettings)
     hr = flow.Child(HRSettings).ui(label='H.R.')
