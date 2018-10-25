@@ -11,7 +11,9 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
         super(FinderHighLighter, self).__init__(text_document)
 
         self.default_format = QtGui.QTextCharFormat()
-        self.default_format.setFont(QtGui.QFont("Calibri", 12))
+        font = QtGui.QFont("Monospaced", 10)
+        font.setWordSpacing(2)
+        self.default_format.setFont(font)
         self.default_format.setForeground(QtGui.QColor(200, 200, 200))
         self.default_format.setBackground(QtGui.QColor(30, 30, 24))
 
@@ -24,7 +26,7 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
         self.replacing_word_format.setBackground(QtGui.QColor(80, 170, 90))
 
         self.disabled_format = QtGui.QTextCharFormat()
-        self.disabled_format.setFont(QtGui.QFont("Calibri", 11))
+        self.disabled_format.setFont(QtGui.QFont("Monospaced", 8))
         self.disabled_format.setForeground(QtGui.QColor(60, 60, 48))
 
         self.quotation_format = QtGui.QTextCharFormat()
@@ -36,7 +38,7 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
         self.number_expression = re.compile(r"\d*\.?\d+")
 
         self.comment_format = QtGui.QTextCharFormat()
-        self.comment_format.setFont(QtGui.QFont("Calibri", 11))
+        self.comment_format.setFont(QtGui.QFont("Monospaced", 8))
         self.comment_format.setForeground(QtGui.QColor(125, 125, 125))
         self.comment_expression = re.compile(r"^(//|\\\\|#).*$", flags=re.MULTILINE)
 
@@ -80,7 +82,7 @@ class FinderHighLighter(QtGui.QSyntaxHighlighter):
         self.setFormat(pos - self.currentBlock().position(), len(replacing), text_format)
 
     def highlight_search_item(self, item):
-        pos, length, replacing = item.position, item.length, item.replacing_text
+        pos, length = item.position, item.length
         self.setFormat(pos - self.currentBlock().position(), length, self.original_word_format)
 
 

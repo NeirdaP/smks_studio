@@ -1,3 +1,11 @@
+"""
+finder.py
+===================================
+Controller which process find and replace in a object providing text() function.
+It use the regex module of python
+.. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+"""
+
 import collections, bisect
 from threading import Thread
 from time import sleep
@@ -14,23 +22,32 @@ class ReplaceState(object):
 
 
 class FindItem(object):
+    """
+    Structure describing the location of a text found by Finder
+    """
 
-    def __init__(self, position=-1, original_text='', replacing_text=''):
+    def __init__(self, position=-1, original_text=''):
         super(FindItem, self).__init__()
         self.position = position
         self.original_text = original_text
         self.length = len(original_text)
-        self.replacing_text = replacing_text
 
     def text(self):
         return self.original_text
 
 
 class ReplaceItem(FindItem):
+    """
+    Structure describing the location of a text found by Finder and which should be replaced by replacing_text
+    An item have three possible state: UNRESOLVED, REPLACE, KEEP_OLD which tell whether the text have to be replaced or not
+    or if no decision have been taken about this.
+    """
 
     def __init__(self, position=-1, original_text='', replacing_text=''):
-        super(ReplaceItem, self).__init__(position, original_text, replacing_text)
+        super(ReplaceItem, self).__init__(position, original_text)
         self.state = ReplaceState.UNRESOLVED
+        self.replacing_text = replacing_text
+
 
     def text(self):
         if self.state == ReplaceState.UNRESOLVED:
@@ -57,6 +74,9 @@ def _void_(progress):
 class Finder(object):
 
     class _ItemsFoundSignal(object):
+        """
+        Signal which call callback when items are founded by Finder
+        """
 
         def __init__(self):
             super(Finder._ItemsFoundSignal, self).__init__()
@@ -95,11 +115,12 @@ class Finder(object):
         return self.search_items.values()[item_id]
 
     def get_next_search_item(self, text_position=-1, only_unresolved=False, set_progress=_void_):
+        """
+        Get the item found next to the text_position
+        :param set_progress: function which notify the progress of this function (which may execute search process)
+        """
         if not self.processed():
-            import time
-            start = time.time()
             self.search(set_progress)
-            print "Total Find in %rs" % (time.time() - start)
 
         search_items = self.search_items.values()
         positions = self.search_items.keys()
@@ -108,7 +129,7 @@ class Finder(object):
         try:
             if only_unresolved:
                 while replace_items[index].state != ReplaceState.UNRESOLVED:
-                    index = bisect.bisect_right(positions, search_items[index].position)
+                    index = index + 1
             return search_items[index], replace_items[index]
         except IndexError:
             return None
@@ -144,13 +165,16 @@ class Finder(object):
         return ''.join(result)
 
     def _add_search_item(self, match, replacing):
-        search_item = FindItem(match.start(), match.group(0), replacing)
+        search_item = FindItem(match.start(), match.group(0))
         self.search_items[match.start()] = search_item
+        replace_item = ReplaceItem(match.start(), match.group(0), replacing)
+        self.replace_items[match.start()] = replace_item
         return search_item
 
     def _search_process(self):
         text = self.document.text()
         self.search_items = dict()
+        self.replace_items = dict()
 
         new_items = set()
         for wildcard, replacing in self.replacement:
@@ -162,33 +186,39 @@ class Finder(object):
                     sleep(0.01)
                 if self.stop_thread:
                     return
-        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
 
-        self.replace_items = dict()
-        i = 0
-        result = ''
-        for search_item in self.search_items.values():
-            result = result + text[i:search_item.position]
-            replace_item = ReplaceItem(len(result),
-                                       text[search_item.position:search_item.position + search_item.length],
-                                       search_item.replacing_text)
-            self.replace_items[len(result)] = replace_item
-            result = result + replace_item.preview_text()
-            i = search_item.position + search_item.length
+        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
+        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+        _replace_items = collections.OrderedDict()
+
+        i = 0 # position in original text
+        result = 0 # position in preview text
+
+        for replace_item in self.replace_items.values():
+            result = result + (replace_item.position - i)
+            i = replace_item.position + replace_item.length
+            replace_item.position = result
+            _replace_items[result] = replace_item
+            result = result + len(replace_item.preview_text())
             if self.stop_thread:
                 return
             else:
                 sleep(0.01)
-        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+        self.replace_items = _replace_items
 
         self.thread = None
         self._processed = True
 
     def search(self, set_progress=_void_):
+        """
+        Refresh the search and the replace items by finding in document all text corresponding to the wildcards
+        :param set_progress: function which notify the progress (in float between 0 and 1) of the process
+        """
         self.stop_search_process()
         text = self.document.text()
         cancel = False
         self.search_items = dict()
+        self.replace_items = dict()
 
         for regex, replacing in self.replacement:
             if cancel:
@@ -196,23 +226,25 @@ class Finder(object):
             for match in regex.finditer(text):
                 self._add_search_item(match, replacing)
                 cancel = set_progress(0.5 * match.start() / len(text))
-        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
 
-        self.replace_items = dict()
-        values = self.search_items.values()
+        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
+        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+        _replace_items = collections.OrderedDict()
+
+        values = self.replace_items.values()
         i, step, length = 0, 0, len(values)
         result = 0
         for item in values:
             if cancel:
                 break
             result = result + (item.position - i)
-            replace_item = ReplaceItem(result, text[item.position:item.position + item.length], item.replacing_text)
-            self.replace_items[result] = replace_item
-            result = result + len(replace_item.preview_text())
+            item.position = result
+            _replace_items[result] = item
+            result = result + len(item.preview_text())
             i = item.position + item.length
             step = step + 1
             set_progress(0.5 + 0.5 * step / length)
-        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+        self.replace_items = _replace_items
 
         self.items_found(self.search_items.values(), self.search_items)
 
@@ -220,16 +252,18 @@ class Finder(object):
 
     def processed(self):
         """
-        :return: whether the search has beed processed
+        :return: whether the search has been processed
         """
         return self._processed
 
     def start_search_process(self):
+        "Run a search process into a new Thread"
         self.stop_search_process()
         self.thread = Thread(target=self._search_process)
         self.thread.start()
 
     def stop_search_process(self):
+        "Stop the current Thread processing searching"
         if self.thread:
             self.stop_thread = True
             self.thread.join()

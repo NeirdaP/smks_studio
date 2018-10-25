@@ -36,10 +36,6 @@ class Window(QtWidgets.QMainWindow):
         self.current_search_item = None
         self.updated_blocks = set()  # allow highlight only where it's needed
 
-        central_widget = QtWidgets.QWidget(self)
-        self.setCentralWidget(central_widget)
-        central_widget.setLayout(QtWidgets.QVBoxLayout())
-
         self.find_button = QtWidgets.QPushButton("Find")
         self.validate_button = QtWidgets.QPushButton("Take New")
         self.invalidate_button = QtWidgets.QPushButton("Keep Old")
@@ -48,91 +44,29 @@ class Window(QtWidgets.QMainWindow):
         self.loop_back = QtWidgets.QCheckBox("Loop")
         self.only_unresolved = QtWidgets.QCheckBox("Only Unresolved")
         self.dialog_buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)
+        self.show_help_btn = QtWidgets.QPushButton("Show more...")
 
-        buttons = QtWidgets.QWidget(central_widget)
-        buttons.setLayout(QtWidgets.QHBoxLayout())
-        buttons.layout().addWidget(self.find_button)
-        buttons.layout().addWidget(self.validate_button)
-        buttons.layout().addWidget(self.invalidate_button)
-        buttons.layout().addWidget(self.validate_all_button)
-        buttons.layout().addWidget(self.invalidate_all_button)
-        buttons.layout().addWidget(self.loop_back)
-        buttons.layout().addWidget(self.only_unresolved)
-        buttons.layout().addWidget(self.dialog_buttons, stretch=50)
-        buttons.setMaximumSize(9999, 45)
+        central_widget = QtWidgets.QWidget(self)
+        self.setCentralWidget(central_widget)
+        central_widget.setLayout(QtWidgets.QVBoxLayout())
 
-        helper = QtWidgets.QWidget(central_widget)
-        helper.setLayout(QtWidgets.QVBoxLayout())
-        help_lbl1 = QtWidgets.QLabel(helper)
-        help_lbl1.setText("<h4>SFR (Supa Find n Replace)</h4>"
-                       "<p>This application is used to replace the content of a set of files."
-                       " It will replace text corresponding to given expressions/rules (called \"Wildcard\") and save the new contents into"
-                       " new files displayed in the \"Destinations\" tree</p>"
-                       )
-        help_lbl1.setWordWrap(True)
-        font = help_lbl1.font()
-        font.setPointSize(10)
-        help_lbl1.setFont(font)
-        self.show_help_btn = QtWidgets.QPushButton("Show more...", central_widget)
-
-        self.action_help_txt = """
-                            <h4>Actions</h4><ul>
-                            <li><b>Find</b>: Highlight all text which should be replaced and display the new content</li>
-                            <li><b>Take New</b>: The current text will be replaced by the corresponding new content,
-                                only the new text will be highlighted indicating that a replacement will be processed
-                                at this location</li>
-                            <li><b>Keep Old</b>: The current text will be saved,
-                                only the current text will be highlighted indicating that the replacement will be avoided
-                                at this location</li>
-                            <li><b>Take All New/Keep All Old</b>: Process the action for whole text of each files.
-                                Be careful when doing this.</li>
-                            <li><b>Loop</b>: If checked the \"Find\" action will go back to the first file after the last
-                                found text.</li>
-                            <li><b>Only Resolved</b>: If checked the \"Find\" action will search text only where you didn't
-                                take a decision about whether we should keep the current text or replace it.</li>
-                            <li><b>Save</b>: Save the result of replacements, by default it replace all unresolved replacement
-                            </ul>
-                            """
-        helper.layout().addWidget(help_lbl1)
-        helper.layout().addWidget(self.show_help_btn)
-
+        self.action_help_txt = self.help_text()
 
         self.main_widget = QtWidgets.QSplitter(central_widget)
         self.replacement_widget = ReplacementTableView(central_widget)
-        self.centralWidget().layout().addWidget(helper, stretch=10)
-        self.centralWidget().layout().addWidget(self.main_widget, stretch=65)
-        self.centralWidget().layout().addWidget(self.replacement_widget, stretch=15)
-        self.centralWidget().layout().addWidget(buttons, stretch=10)
 
-        source_tree_box = QtWidgets.QWidget(self.main_widget)
-        source_tree_box.setLayout(QtWidgets.QVBoxLayout())
-        source_tree_box.layout().setContentsMargins(0, 0, 0, 0)
-        self.source_tree = FileTreeWidget(source_tree_box)
-        lbl = QtWidgets.QLabel("Sources", source_tree_box)
-        lbl.setMaximumSize(QtCore.QSize(200, 30))
-        source_tree_box.layout().addWidget(lbl)
-        source_tree_box.layout().addWidget(self.source_tree)
+        self.source_tree = FileTreeWidget()
+        source_tree_box = self.make_named_box(self.main_widget, self.source_tree, "Sources")
 
-        destination_tree_box = QtWidgets.QWidget(self.main_widget)
-        destination_tree_box.setLayout(QtWidgets.QVBoxLayout())
-        source_tree_box.layout().setContentsMargins(0, 0, 0, 0)
-        self.destination_tree = FileTreeWidget(destination_tree_box)
-        lbl = QtWidgets.QLabel("Destinations", source_tree_box)
-        lbl.setMaximumSize(QtCore.QSize(200, 30))
-        destination_tree_box.layout().addWidget(lbl)
-        destination_tree_box.layout().addWidget(self.destination_tree)
+        self.destination_tree = FileTreeWidget()
+        destination_tree_box = self.make_named_box(self.main_widget, self.destination_tree, "Destinations")
 
-        file_viewers = QtWidgets.QSplitter(self.main_widget)
-        self.source_viewer = FinderView(file_viewers)
+
+        self.source_viewer = FinderView()
         self.destination_viewer = FinderView(self.source_viewer)
         self.destination_viewer.highlighter.disable_native_highlight = True
-        arrow_lbl = QtWidgets.QLabel(file_viewers)
-        arrow_lbl.setText(">")
-        arrow_lbl.setMaximumSize(QtCore.QSize(20, 9999))
-        arrow_lbl.setFont(QtGui.QFont("Helvetica [Cronyx]", 24, QtGui.QFont.Bold))
-        file_viewers.addWidget(self.source_viewer)
-        file_viewers.addWidget(arrow_lbl)
-        file_viewers.addWidget(self.destination_viewer)
+
+        file_viewers = self.setup_file_viewers(self.main_widget)
 
         self.main_widget.addWidget(source_tree_box)
         self.main_widget.addWidget(file_viewers)
@@ -158,6 +92,44 @@ class Window(QtWidgets.QMainWindow):
         self._text_views = (self.source_viewer, self.destination_viewer)
         for view in self._text_views:
             view.verticalScrollBar().valueChanged.connect(self.set_scroll)
+
+        helper = self.setup_help(central_widget)
+        buttons = self.setup_buttons(central_widget)
+        self.centralWidget().layout().addWidget(helper, stretch=10)
+        self.centralWidget().layout().addWidget(self.main_widget, stretch=65)
+        self.centralWidget().layout().addWidget(self.replacement_widget, stretch=15)
+        self.centralWidget().layout().addWidget(buttons, stretch=10)
+
+
+    def make_named_box(self, parent_widget, widget, name):
+        box = QtWidgets.QWidget(parent_widget)
+        box.setLayout(QtWidgets.QVBoxLayout())
+        box.layout().setContentsMargins(2, 0, 2, 0)
+        lbl = QtWidgets.QLabel(name, box)
+        lbl.setMaximumSize(QtCore.QSize(500, 30))
+        box.layout().addWidget(lbl)
+        box.layout().addWidget(widget)
+        return box
+
+    def setup_buttons(self, parent_widget):
+
+        buttons = QtWidgets.QWidget(parent_widget)
+        buttons.setLayout(QtWidgets.QHBoxLayout())
+        buttons.layout().addWidget(self.find_button)
+        buttons.layout().addWidget(self.validate_button)
+        buttons.layout().addWidget(self.invalidate_button)
+        buttons.layout().addWidget(self.validate_all_button)
+        buttons.layout().addWidget(self.invalidate_all_button)
+        buttons.layout().addWidget(self.loop_back)
+        buttons.layout().addWidget(self.only_unresolved)
+        buttons.layout().addStretch()
+        buttons.layout().addWidget(self.dialog_buttons)
+        buttons.setMaximumSize(9999, 45)
+
+        for button in buttons.children():
+            if isinstance(button, QtWidgets.QPushButton):
+                button.setMinimumSize(90,10)
+
         self.dialog_buttons.accepted.connect(self._handle_accept)
         self.dialog_buttons.rejected.connect(self.close)
         self.find_button.clicked.connect(self.find)
@@ -167,11 +139,61 @@ class Window(QtWidgets.QMainWindow):
         self.validate_all_button.clicked.connect(self.validate_all)
         self.show_help_btn.clicked.connect(self.show_help)
 
+        return buttons
+
+    def help_text(self):
+        return """
+        <h4>Actions</h4><ul>
+        <li><b>Find</b>: Highlight all text which should be replaced and display the new content</li>
+        <li><b>Take New</b>: The current text will be replaced by the corresponding new content,
+            only the new text will be highlighted indicating that a replacement will be processed
+            at this location</li>
+        <li><b>Keep Old</b>: The current text will be saved,
+            only the current text will be highlighted indicating that the replacement will be avoided
+            at this location</li>
+        <li><b>Take All New/Keep All Old</b>: Process the action for whole text of each files.
+            Be careful when doing this.</li>
+        <li><b>Loop</b>: If checked the \"Find\" action will go back to the first file after the last
+            found text.</li>
+        <li><b>Only Resolved</b>: If checked the \"Find\" action will search text only where you didn't
+            take a decision about whether we should keep the current text or replace it.</li>
+        <li><b>Save</b>: Save the result of replacements, by default it replace all unresolved replacement
+        </ul>
+        """
+
+    def setup_help(self, parent_widget):
+        helper = QtWidgets.QWidget(parent_widget)
+        helper.setLayout(QtWidgets.QVBoxLayout())
+        help_lbl1 = QtWidgets.QLabel(helper)
+        help_lbl1.setText("<h4>SFR (Supa Find n Replace)</h4>"
+                          "<p>This application is used to replace the content of a set of files."
+                          " It will replace text corresponding to given expressions/rules (called \"Wildcard\") and save the new contents into"
+                          " new files displayed in the \"Destinations\" tree</p>")
+        help_lbl1.setWordWrap(True)
+        font = help_lbl1.font()
+        font.setPointSize(10)
+        help_lbl1.setFont(font)
+        helper.layout().addWidget(help_lbl1)
+        helper.layout().addWidget(self.show_help_btn)
+        return helper
+
     def show_help(self):
         QtWidgets.QMessageBox.information(
             self, "Help",
             self.action_help_txt
         )
+
+    def setup_file_viewers(self, parent_widget):
+        file_viewers = QtWidgets.QSplitter(parent_widget)
+        arrow_lbl = QtWidgets.QLabel(file_viewers)
+        arrow_lbl.setText(">")
+        arrow_lbl.setMaximumSize(QtCore.QSize(20, 9999))
+        arrow_lbl.setFont(QtGui.QFont("Helvetica [Cronyx]", 24, QtGui.QFont.Bold))
+        file_viewers.addWidget(self.source_viewer)
+        file_viewers.addWidget(arrow_lbl)
+        file_viewers.addWidget(self.destination_viewer)
+        return file_viewers
+
 
     def process_cloning(self):
         import time

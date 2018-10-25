@@ -1,3 +1,10 @@
+"""
+gui.py
+===================================
+main module which run SFR, use --help to know how to use the script
+.. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+"""
+
 def get_args_parser():
     import argparse
     parser = argparse.ArgumentParser(

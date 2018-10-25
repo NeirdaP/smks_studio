@@ -1,3 +1,11 @@
+"""
+descriptor.py
+===================================
+Use Descriptor to have an interface between another script and SFR. It makes a file which can be used as input by this
+application
+.. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+"""
+
 import json
 import os
 import logging

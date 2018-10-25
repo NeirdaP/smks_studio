@@ -1,3 +1,11 @@
+"""
+file_tree_model.py
+===================================
+Describe the model of file tree. Each leaf of this tree give access to a file content which can support a Finder for
+processing find and replace.
+.. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+"""
+
 import os
 from finder import Finder
 
@@ -66,6 +74,9 @@ class FileNode(object):
         return self.finder
 
     def skipped(self):
+        """
+        attribute which define whether the file should process replacements or not
+        """
         if self._skipped:
             return True
         if self.parent:
@@ -77,13 +88,13 @@ class FileNode(object):
 
     def set_parent(self, parent):
         self.parent = parent
-        self.update_path()
+        self._update_path()
 
     def set_name(self, name):
         self.name = name
-        self.update_path()
+        self._update_path()
 
-    def update_path(self):
+    def _update_path(self):
         if self.parent.path:
             self.path = '/'.join((self.parent.path, self.name))
         else:
@@ -91,6 +102,7 @@ class FileNode(object):
 
     def add_child(self, file_node):
         """
+        If file_node is a path, split this path into children for each element of this path
         :param file_node: relative path or FileNode
         """
         if not isinstance(file_node, FileNode):
@@ -107,6 +119,15 @@ class FileNode(object):
                 self.last = file_node
 
     def flat(self):
+        """
+        Flat the tree by merging path if they have only one child.
+                /  \                     /    \
+             path  path              path/to  path
+             /      \        -->      /        \
+           to      file             file      file
+          /
+        file
+        """
         if not self.is_root() and len(self.children) == 1:
             child = self.children.values()[0]
             if child.children:
@@ -132,6 +153,9 @@ class FileNode(object):
             self.add_child(child)
 
     def skip_it(self, skip_it):
+        """
+        see skipped()
+        """
         self._skipped = skip_it
 
     def refresh(self):
