@@ -198,6 +198,11 @@ class OpenHoudiniAction(_NullableNoArgExecution):
         r'D:\Side Effects Software\Houdini 17.0.335\bin\houdinicore.exe',
     )
 
+class OpenMusterAction(OpenMusterConsoleAction):
+
+    def run(self, button):
+        self._muster = self.root().project().muster
+        super(OpenMusterAction, self).run(button)
 
 class Launchers(flow.Object):
     
@@ -223,4 +228,4 @@ class Launchers(flow.Object):
     
     smedge = flow.Child(OpenSmedgeAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.find_exe() is None)
-    muster = flow.Child(OpenMusterConsoleAction).ui(group='Dispatcher')
+    muster = flow.Child(OpenMusterAction).ui(group='Dispatcher')
