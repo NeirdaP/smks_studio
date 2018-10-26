@@ -5,7 +5,7 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ..action.edit_action import EditAction, TextEditorsAction
+from ..action.edit_action import EditAction, TextEditorsAction, NoContextView
 from ..action.maya import MayaEdit, MayaEnv2015
 from ..action.max import MaxEdit
 from ..action.resolve import ResolveEdit
@@ -17,6 +17,8 @@ from ..file.browsing.browser import PDPlayer
 
 class OpenEmptyMayaAction(MayaEdit):
 
+    _no_context = flow.Child(NoContextView)
+
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
@@ -25,8 +27,8 @@ class OpenEmptyMayaAction(MayaEdit):
     def _get_child_env(self, button):
         '''Overridden to not use any context node'''
         env = MayaEnv2015(os.environ.copy())
-        #context_node = self._get_maya_context_node()
-        #env.set_context_oid(context_node.oid())
+        context_node = self._no_context
+        env.set_context_oid(context_node.oid())
         return env.get_env()
 
 class OpenEmptyMaxAction(MaxEdit):
