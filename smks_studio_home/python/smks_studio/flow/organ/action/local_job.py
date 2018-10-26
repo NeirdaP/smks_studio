@@ -348,4 +348,3 @@ class RunJobAction(flow.Action):
         self._configure_job(job, button)
         job.submit()
         self._get_jobs(button).touch()
-
