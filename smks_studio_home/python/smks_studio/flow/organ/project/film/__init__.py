@@ -4,7 +4,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...muster.submit import MusterSubmitSettings, ImageSettingsGroup, \
-    VrakSettingsGroup,\
+    VrakSettingsGroup, VrakRenderEidsValue, \
     ExtensionValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
 
 from ..bank import FilmBank
@@ -48,6 +48,11 @@ class FilmSettings(MusterSubmitSettings):
     extension = flow.Param('exr', ExtensionValue)
     render_settings = flow.Child(VrakSettingsGroup)
     image_settings = flow.Child(ImageSettingsGroup)
+
+    def __init__(self, parent, name):
+        super(FilmSettings, self).__init__(parent, name)
+        if not self.render_settings:
+            self.render_settings.vrak_render_eids.set(VrakRenderEidsValue.get_default())
 
     def reset(self):
         self.render_settings.reset()

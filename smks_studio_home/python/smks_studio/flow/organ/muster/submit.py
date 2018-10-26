@@ -509,7 +509,7 @@ class SequenceSettingsGroup(SettingsGroup):
 
 class VrakSettingsGroup(SettingsGroup):
     vrak_render_eids = flow.Param(
-        VrakRenderEidsValue.get_default(), VrakRenderEidsValue
+        [], VrakRenderEidsValue
     ).ui(editor='multichoice')
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
 
@@ -632,11 +632,7 @@ class SubmitMusterAction(flow.Action):
         for settings in self.get_settings_list():
             for key, value in settings.as_dict().iteritems():
                 current_value = settings_dict.get(key)
-                if isinstance(current_value, list):
-                    for item in value:
-                        if item not in current_value:
-                            current_value.append(value)
-                else:
+                if not current_value or value:  # set setting if doesn't exist or override if value not empty
                     settings_dict[key] = value
         return settings_dict
     
