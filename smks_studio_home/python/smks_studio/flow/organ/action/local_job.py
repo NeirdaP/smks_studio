@@ -85,7 +85,7 @@ import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 from .edit_action import TextEditorsAction
-from .maya import MayaEnv2015
+from .maya import MayaEnv2015, MayaEnv2018
 
 class LocalJobLogEditAction(TextEditorsAction):
 
@@ -203,9 +203,19 @@ class LocalJob(flow.Action):
         
 class MayaLocalJob(LocalJob):
 
-    
+
+    def use_2018(self):
+        project = self.root().project()
+        try:
+            return project.use_maya_2018()
+        except AttributeError:
+            return False
+
     def submit(self):
-        env = MayaEnv2015(os.environ.copy())
+        if self.use_2018():
+            env = MayaEnv2018(os.environ.copy())
+        else:
+            env = MayaEnv2015(os.environ.copy())
     
         #mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
         command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
