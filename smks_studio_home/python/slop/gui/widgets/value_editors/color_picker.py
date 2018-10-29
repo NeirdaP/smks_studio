@@ -97,7 +97,7 @@ class ScreenColorPicker(QtWidgets.QToolButton):
     def get_screen_color(self, point):
         try:
             desktop = QtWidgets.QApplication.desktop()
-            screen_pix = QtWidgets.QPixmap.grabWindow(
+            screen_pix = QtGui.QPixmap.grabWindow(
                 desktop.winId(), point.x(), point.y(), 1, 1
             )        
             return QtGui.QColor(screen_pix.toImage().pixel(0,0))
