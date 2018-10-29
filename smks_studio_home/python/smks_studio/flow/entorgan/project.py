@@ -81,9 +81,9 @@ class Films(film_module.Films):
 
 
 class BankBatches(Batches):
-
-    def accept_object(self, o):
-        return isinstance(o, bank_module.Asset)
+    pass
+    # def accept_object(self, o):
+    #     return isinstance(o, bank_module.Asset)
 
 
 class Bank(bank_module.Bank):
