@@ -211,8 +211,8 @@ class SceneView(_tree_view.TreeView):
 
         if event.event_type == 'UPDATE':
             if event.data_id in ('stage', 'Scene'):
-                self.update_all()
                 path = self.app.cmds.item.current.get()
+                self.update_all()
                 if path:
                     changed = self._ensure_item_current(path)
                     self.ensure_current_visible(also_expand=changed)
