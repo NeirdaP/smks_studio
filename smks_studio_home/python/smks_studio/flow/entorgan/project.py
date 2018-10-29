@@ -13,6 +13,7 @@ import smks_studio.flow.organ.project.film.anim as anim_module
 from .batch import Batches
 
 seq_module.OriginalSequence = seq_module.Sequence
+seq_module.OriginalSequences = seq_module.Sequences
 shot_module.OriginalShot = shot_module.Shot
 
 class OnValidateParams(anim_module.OnValidateParams):
@@ -50,6 +51,14 @@ class Sequence(seq_module.OriginalSequence):
 
     shots = flow.Child(Shots)
 
+class Sequences(seq_module.OriginalSequences):
+
+    def mapped_type(self):
+        return Sequence
+    
+    def add(self, seq_name, object_type=Sequence):
+        return super(Sequences, self).add(seq_name, object_type)
+
 
 class FilmBatches(Batches):
 
@@ -61,6 +70,7 @@ class Film(film_module.Film):
 
     bank = film_module.Film.bank.ui(hidden=True)
     batches = flow.Child(FilmBatches)
+    sequences = flow.Child(Sequences)
 
 
 class Films(film_module.Films):
