@@ -444,6 +444,10 @@ class VrakRenderLayerValue(flow.values.Value):
     
     def summary(self):
         return ' (<- You should not have to change that...)'
+
+    @classmethod
+    def get_default(cls):
+        return 'VRAK'
 #
 #
 #    SETTINGS GROUPS 
@@ -520,15 +524,12 @@ class SequenceSettingsGroup(SettingsGroup):
         ))
 
 class VrakSettingsGroup(SettingsGroup):
-    vrak_render_eids = flow.Param(
-        [], VrakRenderEidsValue
-    ).ui(editor='multichoice')
-    vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
+    vrak_render_eids = flow.Param([], VrakRenderEidsValue)
+    vrak_render_layer = flow.Param('', VrakRenderLayerValue)
 
     def reset(self):
         self.vrak_render_eids.reset()
-        self.vrak_render_layer.set('VRAK')
-
+        self.vrak_render_layer.set('')
 
     def as_dict(self, namespace=None):
         if not namespace:

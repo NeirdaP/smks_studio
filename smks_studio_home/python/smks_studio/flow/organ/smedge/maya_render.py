@@ -282,7 +282,7 @@ class VrakRenderEids(flow.values.MultiChoiceValue):
     
     @classmethod
     def get_default(cls):
-        return 'Renderers/RGB'
+        return ['Renderers/RGB']
 
     def choices(self):
         try:

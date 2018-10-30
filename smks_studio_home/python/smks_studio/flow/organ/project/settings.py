@@ -93,3 +93,10 @@ class Settings(flow.Object):
     maya = flow.Child(MayaSettings)
     hr = flow.Child(HRSettings).ui(label='H.R.')
     hook = flow.Child(HookSettings)
+
+    def __init__(self, parent, name):
+        super(Settings, self).__init__(parent, name)
+        if not self.render_settings.vrak_render_eids.get():
+            self.render_settings.vrak_render_eids.set(self.render_settings.vrak_render_eids.get_default())
+        if not self.render_settings.vrak_render_layer.get():
+            self.render_settings.vrak_render_layer.set(self.render_settings.vrak_render_layer.get_default())

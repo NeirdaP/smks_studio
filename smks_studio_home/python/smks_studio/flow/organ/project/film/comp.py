@@ -358,7 +358,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 
     @classmethod
     def get_default(cls):
-        return ['Out']
+        return []
 
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
@@ -374,20 +374,21 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 
     def update_choices(self):
         script = self._comp_task.script.filename.get()
-        with open(script, 'r') as fh:
-            lines = fh.readlines()
-        names = []
-        store = False
-        for line in lines:
-            stripped = line.strip()
-            if stripped.startswith('Write {'):
-                store = True
-                continue
-            if stripped.startswith('name '):
-                if store:
-                    names.append(stripped.split(' ', 1)[-1].strip())
-                store = False
-        self._choices = names
+        if os.path.isfile(script):
+            with open(script, 'r') as fh:
+                lines = fh.readlines()
+            names = []
+            store = False
+            for line in lines:
+                stripped = line.strip()
+                if stripped.startswith('Write {'):
+                    store = True
+                    continue
+                if stripped.startswith('name '):
+                    if store:
+                        names.append(stripped.split(' ', 1)[-1].strip())
+                    store = False
+            self._choices = names
         self.touch()
 
 
@@ -396,10 +397,10 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
     render_node_names = flow.Param(
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
-    ).ui(editor='multichoice')
+    )
     
     def reset(self):
-        self.render_node_names.set('OUT')
+        self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
         
     def as_dict(self, namespace=None):
         return self._with_namespace(namespace, dict(
