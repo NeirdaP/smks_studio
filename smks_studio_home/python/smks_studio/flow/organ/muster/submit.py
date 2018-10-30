@@ -324,13 +324,35 @@ def get_render_eids_from_vrak(vrak_path, result_flag):
 
 class UpdateEidsFromVrakAction(flow.Action):
 
-    eids_value = flow.Parent()
-    lighting = flow.Parent(5)
+    CANCEL = 'Cancel'
+
+    def get_vrak_stage(self):
+        """
+        :return: return the VrakStage from flow
+        """
+        raise NotImplementedError
+
+    def get_eids_value(self):
+        """
+        :return: return the EidsValue from flow
+        """
+        raise NotImplementedError
 
     def needs_dialog(self):
-        return False
+        try:
+            stage = self.get_vrak_stage()
+        except NotImplementedError:
+            return True
+        return stage is None or not stage.exists.get()
+
+    def get_buttons(self):
+        self.message.set('Cannot find vrak stage')
+        return [self.CANCEL]
+
 
     def run(self, button):
+        if button == self.CANCEL:
+            return
         from smks_studio.flow.organ.utils.python import get_call_script
         import subprocess
         import sys
@@ -338,7 +360,9 @@ class UpdateEidsFromVrakAction(flow.Action):
 
         RESULT_FLAG = "-- Result --"
 
-        stage = self.lighting.stage
+        stage = self.get_vrak_stage()
+        eids_value = self.get_eids_value()
+
         eids = []
         stage_path = stage.get_valid_filename()
         if os.path.isfile(stage_path):
@@ -353,7 +377,8 @@ class UpdateEidsFromVrakAction(flow.Action):
             else:
                 eids = json.loads(result)
         if eids:
-            self.eids_value.set(eids)
+            eids_value.defaults.set(' '.join(set(eids_value.get_default() + eids)))
+            eids_value.touch()
 
 
 class AddEidsValueAction(flow.Action):
@@ -494,25 +519,41 @@ class SequenceSettingsGroup(SettingsGroup):
             extension=self.extension.resolved(),
         ))
 
-
-class VrakRenderSettingsGroup(SettingsGroup):
-    
-    cam_names = flow.Param('', CamNamesValue)
-    vrak_render_eids = flow.Param([], VrakRenderEidsValue)
+class VrakSettingsGroup(SettingsGroup):
+    vrak_render_eids = flow.Param(
+        [], VrakRenderEidsValue
+    ).ui(editor='multichoice')
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
-    
+
     def reset(self):
-        self.cam_names.reset()
         self.vrak_render_eids.reset()
         self.vrak_render_layer.set('VRAK')
-        
+
+
     def as_dict(self, namespace=None):
+        if not namespace:
+            namespace = 'render'
         return self._with_namespace(namespace, dict(
-            cam_names=self.cam_names.resolved(),
             vrak_render_eids=self.vrak_render_eids.resolved(),
             vrak_render_layer=self.vrak_render_layer.get(),
         ))
-        
+
+
+class VrakRenderSettingsGroup(VrakSettingsGroup):
+
+    cam_names = flow.Param('', CamNamesValue)
+
+    def reset(self):
+        self.cam_names.reset()
+        super(VrakRenderSettingsGroup, self).reset()
+
+    def as_dict(self, namespace=None):
+        settings_dict = super(VrakRenderSettingsGroup, self).as_dict(namespace)
+        settings_dict.update(self._with_namespace(namespace, dict(
+            cam_names=self.cam_names.resolved(),
+        )))
+        return settings_dict
+
 
 class JobSettingsGroup(SettingsGroup):
 
@@ -585,12 +626,32 @@ class SubmitMusterAction(flow.Action):
     ICON = 'muster8'
 
     _muster_group = flow.Parent()
-    
+
+    def get_settings_list(self):
+        parent = self._mng.parent
+        settings = []
+        while parent:
+            try:
+                as_dict = parent.get_settings().as_dict
+                settings.append(parent.get_settings())
+            except AttributeError:
+                pass
+            parent = parent._mng.parent
+        return reversed(settings)
+
+    def get_settings_dict(self):
+        settings_dict = {}
+        for settings in self.get_settings_list():
+            for key, value in settings.as_dict().iteritems():
+                current_value = settings_dict.get(key)
+                if not current_value or value:  # set setting if doesn't exist or override if value not empty
+                    settings_dict[key] = value
+        return settings_dict
+
     def get_buttons(self):
-        
-        settings = self._muster_group.get_settings()
-        settings_dict = settings.as_dict()
-        setting_summary = self._muster_group.get_settings_summary(settings_dict) or '' 
+        settings_dict = self.get_settings_dict()
+
+        setting_summary = self._muster_group.get_settings_summary(settings_dict) or ''
         summary = html_table(sorted(settings_dict.items()), titled_keys=False)
         self.message.set(setting_summary+'\n'+summary)
         return ['Goto Settings', 'Submit']
