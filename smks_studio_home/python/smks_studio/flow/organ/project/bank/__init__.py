@@ -149,6 +149,86 @@ class CreateFromAction(_CreateAssetAction):
         
 
 CreateFromAction.from_asset.related_type = _CrossProjectAssetRef_
+
+
+class ToggleChoiceSelectionAction(flow.Action):
+
+    _choice = flow.Parent()
+    _choices = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._choice.is_selected.set(not self._choice.is_selected.get())
+        self._choices.touch()
+
+
+class AssetChoice(flow.SessionObject):
+
+    is_selected = flow.Param(False).ui(editor='bool')
+    select = flow.Child(ToggleChoiceSelectionAction).ui(label='Select/Deselect')
+
+
+class AssetsChoices(flow.DynamicMap):
+
+    _assets = flow.Parent(2)
+
+    @classmethod
+    def mapped_type(cls):
+        return AssetChoice
+
+    def _fill_row_style(self, style, item, row):
+        if item.is_selected.get():
+            style['icon'] = ('icons.gui', 'opened_garbage')
+        else:
+            style['icon'] = ('icons.gui', 'empty')
+
+    def mapped_names(self, page_num=0, page_size=None):
+        return self._assets.mapped_names(page_num, page_size)
+
+    def get(self):
+        selected = []
+        for item in self.mapped_items():
+            if item.is_selected.get():
+                selected.append(item)
+        return selected
+
+    def set(self, asset_names):
+        selected = []
+        for item in self.mapped_items():
+            item.is_selected.set(item.name() in asset_names)
+        return selected
+
+class RemoveAssetsAction(flow.Action):
+
+    _assets = flow.Parent()
+
+    assets = flow.Child(AssetsChoices).ui(show_filter=True)
+    password = flow.SessionParam('').ui(editor='password')
+
+    MESSAGE = "<font color='orange'>WARNING: this action is not undoable</font>\n<br>" \
+              "Select the assets you want to remove (right-click > Select):"
+    CANCEL, OK = 'Cancel', 'Go for it man !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set(self.MESSAGE)
+        self.password.set('')
+        self.assets.set([])
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if self.password.get() != "FUCKIT":
+                self.message.set(self.MESSAGE + "\n<br><font color='red'>Wrong password :p</font>")
+                return self.get_result(close=False)
+            for asset in self.assets.get():
+                self._assets.remove(asset.name())
+            self._assets.touch()
+
             
 class Assets(flow.Map, FolderMixin):
     
@@ -161,6 +241,7 @@ class Assets(flow.Map, FolderMixin):
     create_cam = flow.Child(CreateCamAction)
     create_multi = flow.Child(CreateMultiAction)
     create_from = flow.Child(CreateFromAction)
+    remove_assets = flow.Child(RemoveAssetsAction)
         
     @classmethod
     def mapped_type(cls):
