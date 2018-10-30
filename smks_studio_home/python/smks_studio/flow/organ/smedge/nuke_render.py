@@ -188,7 +188,7 @@ class UpdateRenderNodeNamesAction(flow.Action):
 
 class AddNukeNodeName(flow.Action):
     node_names = flow.Parent()
-    node_name = flow.SessionParam()
+    node_name = flow.SessionParam('')
 
     CANCEL = 'Cancel'
     ADD = 'Add'

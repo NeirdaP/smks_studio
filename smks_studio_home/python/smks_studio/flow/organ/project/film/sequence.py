@@ -47,7 +47,7 @@ class SeqVrakStage(VrakStage):
 class SetRangeFromSheetAction(flow.Action):
 
     _sequence = flow.Parent()
-    shots_splitting = flow.SessionParam().ui(editor="textarea")
+    shots_splitting = flow.SessionParam('').ui(editor="textarea")
 
     OK_BTN, CANCEL_BTN = "Set", "Cancel"
 
