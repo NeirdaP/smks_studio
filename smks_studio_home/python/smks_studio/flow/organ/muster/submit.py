@@ -316,7 +316,7 @@ def get_render_eids_from_vrak(vrak_path, result_flag):
     slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
     scene = slop_app.session().stage().scene(refreshed=True)
     for item_id, item in scene.iteritems():
-        if item.is_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
+        if item.is_active() and item.kind() == 'Render':
             eids.append(item_id)
     print result_flag, json.dumps(eids), result_flag
 
@@ -324,35 +324,13 @@ def get_render_eids_from_vrak(vrak_path, result_flag):
 
 class UpdateEidsFromVrakAction(flow.Action):
 
-    CANCEL = 'Cancel'
-
-    def get_vrak_stage(self):
-        """
-        :return: return the VrakStage from flow
-        """
-        raise NotImplementedError
-
-    def get_eids_value(self):
-        """
-        :return: return the EidsValue from flow
-        """
-        raise NotImplementedError
+    eids_value = flow.Parent()
+    lighting = flow.Parent(5)
 
     def needs_dialog(self):
-        try:
-            stage = self.get_vrak_stage()
-        except NotImplementedError:
-            return True
-        return stage is None or not stage.exists.get()
-
-    def get_buttons(self):
-        self.message.set('Cannot find vrak stage')
-        return [self.CANCEL]
-
+        return False
 
     def run(self, button):
-        if button == self.CANCEL:
-            return
         from smks_studio.flow.organ.utils.python import get_call_script
         import subprocess
         import sys
@@ -360,9 +338,7 @@ class UpdateEidsFromVrakAction(flow.Action):
 
         RESULT_FLAG = "-- Result --"
 
-        stage = self.get_vrak_stage()
-        eids_value = self.get_eids_value()
-
+        stage = self.lighting.stage
         eids = []
         stage_path = stage.get_valid_filename()
         if os.path.isfile(stage_path):
@@ -377,14 +353,13 @@ class UpdateEidsFromVrakAction(flow.Action):
             else:
                 eids = json.loads(result)
         if eids:
-            eids_value.defaults.set(' '.join(set(eids_value.get_default() + eids)))
-            eids_value.touch()
+            self.eids_value.set(eids)
 
 
 class AddEidsValueAction(flow.Action):
 
     eids_value = flow.Parent()
-    node_name = flow.SessionParam()
+    node_name = flow.SessionParam('')
 
     CANCEL = 'Cancel'
     ADD = 'Add'
@@ -404,17 +379,29 @@ class AddEidsValueAction(flow.Action):
         return self.get_result()
 
 
+class ResetDefaultEidsAction(flow.Action):
+
+    eids_value = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self.eids_value.reset()
+
+
 class VrakRenderEidsValue(flow.values.MultiChoiceValue):
 
     STRICT_CHOICES = False
     
-    defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    defaults = flow.Param('')
     add_eid = flow.Child(AddEidsValueAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
+    reset_list = flow.Child(ResetDefaultEidsAction)
     
     @classmethod
     def get_default(cls):
-        return ['Renderers/RGB']
+        return []
 
     def reset(self):
         self.set(self.get_default())
@@ -507,40 +494,26 @@ class SequenceSettingsGroup(SettingsGroup):
             extension=self.extension.resolved(),
         ))
 
-class VrakSettingsGroup(SettingsGroup):
+
+class VrakRenderSettingsGroup(SettingsGroup):
+    
+    cam_names = flow.Param('', CamNamesValue)
     vrak_render_eids = flow.Param(
-        [], VrakRenderEidsValue
+        VrakRenderEidsValue.get_default(), VrakRenderEidsValue
     ).ui(editor='multichoice')
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
-
+    
     def reset(self):
+        self.cam_names.reset()
         self.vrak_render_eids.reset()
         self.vrak_render_layer.set('VRAK')
-
-
+        
     def as_dict(self, namespace=None):
-        if not namespace:
-            namespace = 'render'
         return self._with_namespace(namespace, dict(
+            cam_names=self.cam_names.resolved(),
             vrak_render_eids=self.vrak_render_eids.resolved(),
             vrak_render_layer=self.vrak_render_layer.get(),
         ))
-
-
-class VrakRenderSettingsGroup(VrakSettingsGroup):
-
-    cam_names = flow.Param('', CamNamesValue)
-
-    def reset(self):
-        self.cam_names.reset()
-        super(VrakRenderSettingsGroup, self).reset()
-
-    def as_dict(self, namespace=None):
-        settings_dict = super(VrakRenderSettingsGroup, self).as_dict(namespace)
-        settings_dict.update(self._with_namespace(namespace, dict(
-            cam_names=self.cam_names.resolved(),
-        )))
-        return settings_dict
         
 
 class JobSettingsGroup(SettingsGroup):
@@ -614,32 +587,12 @@ class SubmitMusterAction(flow.Action):
     ICON = 'muster8'
 
     _muster_group = flow.Parent()
-
-    def get_settings_list(self):
-        parent = self._mng.parent
-        settings = []
-        while parent:
-            try:
-                as_dict = parent.get_settings().as_dict
-                settings.append(parent.get_settings())
-            except AttributeError:
-                pass
-            parent = parent._mng.parent
-        return reversed(settings)
-
-    def get_settings_dict(self):
-        settings_dict = {}
-        for settings in self.get_settings_list():
-            for key, value in settings.as_dict().iteritems():
-                current_value = settings_dict.get(key)
-                if not current_value or value:  # set setting if doesn't exist or override if value not empty
-                    settings_dict[key] = value
-        return settings_dict
     
     def get_buttons(self):
-        settings_dict = self.get_settings_dict()
-
-        setting_summary = self._muster_group.get_settings_summary(settings_dict) or ''
+        
+        settings = self._muster_group.get_settings()
+        settings_dict = settings.as_dict()
+        setting_summary = self._muster_group.get_settings_summary(settings_dict) or '' 
         summary = html_table(sorted(settings_dict.items()), titled_keys=False)
         self.message.set(setting_summary+'\n'+summary)
         return ['Goto Settings', 'Submit']
