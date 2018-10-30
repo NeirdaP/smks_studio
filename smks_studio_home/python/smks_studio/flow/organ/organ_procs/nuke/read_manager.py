@@ -7,17 +7,19 @@ reload(smks_studio.flow.organ.organ_procs.nuke.read_manager)
 ''' 
 import os
 import re
-
-import nuke  # @UnresolvedImport
-from qtpy import QtGui, QtCore
+try:
+    import nuke
+except ImportError:
+    pass # not executed in nuke
+from qtpy import QtGui, QtCore, QtWidgets
 
 from . import read_check
 
 _THE_PANEL = None
 
 
-class ReadItem(QtGui.QTreeWidgetItem):
-    
+class ReadItem(QtWidgets.QTreeWidgetItem):
+
     def __init__(self, parent, node):
         self.node = node
         super(ReadItem, self).__init__(parent)
@@ -25,7 +27,7 @@ class ReadItem(QtGui.QTreeWidgetItem):
 
     def __lt__(self, other):
         column = self.treeWidget().sortColumn()
- 
+
         def split_nums(t):
             m = re.match('^(.+\D)(\d+)$', t)
             if m is not None:
@@ -38,51 +40,51 @@ class ReadItem(QtGui.QTreeWidgetItem):
 
     def labels(self):
         return [ str(v) for v in [
-            self.node_name(), 
-            self.image_name(), 
-            self.version(), 
-            self.first(), 
-            self.last(), 
+            self.node_name(),
+            self.image_name(),
+            self.version(),
+            self.first(),
+            self.last(),
             self.dirname(),
         ] ]
-    
+
     def refresh(self):
         for col, text in enumerate(self.labels()):
             self.setText(col, text)
-            
+
     def node_name(self):
         return self.node.name()
-    
+
     def path(self):
         return self.node['file'].value().replace('\\', '/')
-    
+
     def set_path(self, path):
         self.node['file'].setValue(path)
         self.refresh()
-        
+
     def dirname(self):
         return os.path.dirname(self.path())
-        
+
     def image_name(self):
         return os.path.basename(self.path())
-    
+
     def first(self):
         return self.node['first'].value()
-    
+
     def last(self):
         return self.node['last'].value()
-    
+
     def set_range(self, first, last):
         self.node['first'].setValue(first)
         self.node['last'].setValue(last)
         self.refresh()
-        
+
     def version(self):
         path = self.path()
         if '=' in path:
             return path.split('=')[0].rsplit('/', 1)[-1]
-        return '' 
-    
+        return ''
+
     def list_versions_paths(self):
         path = self.path()
         if '=' not in path:
@@ -98,7 +100,7 @@ class ReadItem(QtGui.QTreeWidgetItem):
                     v = '['+v+']'
                 ret.append((v, parent+'/'+name+(sub_path and '/'+sub_path or '')))
         return ret
-    
+
     def set_version(self, version):
         path = self.path()
         if '=' not in path:
@@ -110,7 +112,7 @@ class ReadItem(QtGui.QTreeWidgetItem):
         print(path)
         print(new_path)
         self.set_path(new_path)
-        
+
     def select_node(self, clear_selection=True, fit_view=True, show_properties=True):
         if clear_selection:
             [ n['selected'].setValue(False) for n in nuke.selectedNodes() ]
@@ -119,7 +121,7 @@ class ReadItem(QtGui.QTreeWidgetItem):
             nuke.zoom(1, [self.node.xpos(), self.node.ypos()])
         if show_properties:
             nuke.show(self.node)
-    
+
     def auto_rename(self):
         name = self.image_name().rsplit('.', 2)[0]
         for c in '-[]/=.%#':
@@ -127,16 +129,16 @@ class ReadItem(QtGui.QTreeWidgetItem):
         self.node.setName(name)
         self.refresh()
         return self.node.name()
-    
+
     def shorten_name(self, remove_prefix):
         print('shorten', self.node.name(), remove_prefix)
         self.node.setName(self.node.name()[len(remove_prefix):])
         self.refresh()
-    
+
     def duplicate(self):
         new_node = nuke.createNode(
-            self.node.Class(), 
-            self.node.writeKnobs(nuke.WRITE_NON_DEFAULT_ONLY | nuke.TO_SCRIPT), 
+            self.node.Class(),
+            self.node.writeKnobs(nuke.WRITE_NON_DEFAULT_ONLY | nuke.TO_SCRIPT),
             inpanel=False
         )
         new_node.setName(self.node.name())
@@ -145,7 +147,7 @@ class ReadItem(QtGui.QTreeWidgetItem):
         self.node['selected'].setValue(False)
         new_node['selected'].setValue(True)
         return new_node
-    
+
     def fix(self):
         path = self.path()
         if '/WORK/' in path:
@@ -156,50 +158,49 @@ class ReadItem(QtGui.QTreeWidgetItem):
             print('Fixing /_WORK_/ path for '+self.node.name())
             path = path.replace('/_WORK_/', '/System/Admin/Repository/')
             self.set_path(path)
-            
+
 class ReadManagerPanel(QtWidgets.QWidget):
-    
-    def __init__(self, parent, client):
+
+    def __init__(self):
         super(ReadManagerPanel, self).__init__()
-        self.client = client
-        
+
         self.setWindowTitle('Supa Read Manager')
-        
-        self.tree = QtGui.QTreeWidget(self)
+
+        self.tree = QtWidgets.QTreeWidget(self)
         self.tree.setSortingEnabled(True)
         self.tree.setSelectionMode(self.tree.ExtendedSelection)
         self.tree.setHeaderLabels(('Read Name', 'Image', 'Version', 'First', 'Last', 'Path'))
         self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_item_context_menu)
         self.tree.itemDoubleClicked.connect(self._on_dble_click)
-        
-        menu_bar = QtGui.QMenuBar(self)
+
+        menu_bar = QtWidgets.QMenuBar(self)
         a = menu_bar.addAction('Refresh')
         a.triggered.connect(self.refresh)
         a = menu_bar.addAction('Add Sequence')
         a.triggered.connect(self.add_sequence)
-        
-        lo = QtGui.QVBoxLayout()
+
+        lo = QtWidgets.QVBoxLayout()
         lo.setMenuBar(menu_bar)
         lo.addWidget(self.tree)
         self.setLayout(lo)
-        
+
         self._range_clipboard = 1, 1
-        
+
         self.refresh()
-        
+
     def closeEvent(self, e):
         global _THE_PANEL
         _THE_PANEL = None
         return super(ReadManagerPanel, self).closeEvent(e)
-    
+
     def _on_dble_click(self, item, column):
         if 1 or column == 0: # node name
             item.select_node()
-    
+
     def _on_item_context_menu(self, pos):
         items = self.tree.selectedItems()
-        m = QtGui.QMenu(self)
+        m = QtWidgets.QMenu(self)
         if len(items)>1:
             m.addAction('Set Version...', lambda il=items: self._on_change_items_version(il))
             m.addAction('Paste Range %s->%s'%self._range_clipboard, lambda il=items: self._on_past_range(il))
@@ -236,10 +237,10 @@ class ReadManagerPanel(QtWidgets.QWidget):
         for node in [ n for n in nuke.allNodes() if n.Class() == 'Read' ]:
             item = self._add_item(node)
             item.setSelected(node['selected'].value())
-            
+
     def _add_item(self, node):
         return ReadItem(self.tree, node)
-    
+
     def _get_clip_path_first_last(self, clip):
         try:
             path, range = clip.rsplit(' ', 1)
@@ -250,7 +251,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
         else:
             first, last = [ int(v) for v in range.split('-') ]
         return path, first, last
-    
+
     def add_sequence(self):
         space = 120
         x = None
@@ -263,11 +264,11 @@ class ReadManagerPanel(QtWidgets.QWidget):
             space = node.screenWidth()*1.5
             x = node.xpos() + space
             y = node.ypos()
-        
+
         clips = nuke.getClipname('Add Sequence', '*', default_path, multiple=True)
         if clips is None:
             return
-        
+
         self.tree.selectionModel().clearSelection()
         created = []
         for clip in clips:
@@ -284,11 +285,11 @@ class ReadManagerPanel(QtWidgets.QWidget):
             read['last'].setValue(last)
             item = self._add_item(read)
             item.setSelected(True)
-            
+
         [ node['selected'].setValue(False) for node in nuke.selectedNodes() ]
         [ node['selected'].setValue(True) for node in created ]
         nuke.zoom(-1) # fit selection
-    
+
     def _on_change_items_version(self, items):
         versions = set()
         for item in items:
@@ -297,32 +298,32 @@ class ReadManagerPanel(QtWidgets.QWidget):
                 versions.update(version_names)
             else:
                 versions.intersection_update(version_names)
-        
-        m = QtGui.QMenu(self)
+
+        m = QtWidgets.QMenu(self)
         for v in versions:
             m.addAction(v, lambda _v=v, il=items: self._set_items_version(il, _v))
-        
+
         m.popup(QtGui.QCursor.pos())
-    
+
     def _set_items_version(self, items, version):
         for item in items:
             item.set_version(version)
-            
+
     def _on_duplicate_item(self, item):
         new_node = item.duplicate()
         new_item = self._add_item(new_node)
         new_item.select_node(clear_selection=False, fit_view=False, show_properties=False)
-        
+
         item.setSelected(item.node['selected'].value())
         new_item.setSelected(new_item.node['selected'].value())
-        
+
     def _on_duplicate_items(self, items):
         self.tree.selectionModel().clearSelection()
         [ node['selected'].setValue(False) for node in nuke.selectedNodes() ]
         for item in items:
             self._on_duplicate_item(item)
         nuke.zoom(-1)
-        
+
     def _on_edit_item_path(self, item):
         default_path = item.path()
         clip = nuke.getClipname('Change Sequence', '*', default_path, multiple=False)
@@ -331,10 +332,10 @@ class ReadManagerPanel(QtWidgets.QWidget):
         path, first, last = self._get_clip_path_first_last(clip)
         item.set_path(path)
         item.set_range(first, last)
-        
+
     def _set_item_path(self, item, path):
         item.set_path(path)
-    
+
     def _on_auto_rename(self, items):
         names = []
         for item in items:
@@ -343,45 +344,46 @@ class ReadManagerPanel(QtWidgets.QWidget):
         commun = commun.rsplit('_', 1)[0]+'_'
         for item in items:
             item.shorten_name(commun)
-    
+
     def _on_seletct_items(self, items):
         [ n['selected'].setValue(False) for n in nuke.selectedNodes() ]
         for item in items:
             item.select_node(clear_selection=False, fit_view=False, show_properties=False)
         nuke.zoom(-1)
-    
+
     def _on_check_items(self, items):
         read_check.check_reads([ item.node for item in items ])
-    
+
     def _on_fix_items(self, items):
         for item in items:
             item.fix()
-            
+
     def _on_copy_range(self, item):
         self._range_clipboard = item.first(), item.last()
-    
+
     def _on_past_range(self, items):
         for item in items:
             item.set_range(*self._range_clipboard)
-            
+
     def _on_set_default_range(self, items):
         first = nuke.root()['first_frame'].value()
         last = nuke.root()['last_frame'].value()
         for item in items:
             item.set_range(first, last)
-            
-def _create_panel(parent, client):
+
+def _create_panel(parent):
     print('Creating Read Manager Panel')
-    
-    w = ReadManagerPanel(parent, client)
+
+    w = ReadManagerPanel()
     return w
-    
-def show_panel(client):
-    
+
+def show_panel():
+    import logging
+
     global _THE_PANEL
-    
+
     if _THE_PANEL is None:
-        _THE_PANEL = _create_panel(QtGui.QApplication.activeWindow(), client)
+        _THE_PANEL = _create_panel(QtWidgets.QApplication.activeWindow())
 
     _THE_PANEL.show()
     _THE_PANEL.raise_()

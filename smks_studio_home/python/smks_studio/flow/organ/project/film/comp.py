@@ -4,6 +4,8 @@
 
 import os
 import subprocess
+import logging
+
 
 import kabaret.flow as flow
 from .shot_task import ShotTask
@@ -33,7 +35,7 @@ class NukeSubmitJob(LocalJob):
     '''
     This local job only submits to Smedge. There is no communication once the
     submition is done, and the status represent the submition state.
-    ''' 
+    '''
 
     ICON = 'smedge'
 
@@ -44,14 +46,14 @@ class NukeSubmitJob(LocalJob):
     def get_script_filename(self):
         script = self._jobs._task_job.comp.script
         return script.get_valid_filename().replace('\\', '/')
-    
+
     def get_render_node_name(self):
         return self.settings.render_node_name.get()
-        
+
     def get_output_path(self):
         version = self.settings.get_version()
         return self._jobs._task_job.comp.render.get_version_path(version=version, in_repo=True)
-    
+
     def get_log_filename(self):
         '''
         We use the log as a bat file to exetute submit commands...
@@ -78,20 +80,20 @@ class NukeSubmitJob(LocalJob):
         # leading '.' avoid versioning
         smedge_log_dir = os.path.normpath(repo_write_path+'/../.log_files/.'+self.name()+'_smedge_log')
         if not os.path.exists(smedge_log_dir):
-            print('CREATING SMEDGE LOG FILES FOLDER:')
-            print(smedge_log_dir)
+            logging.getLogger('kabaret.smks_studio.comp').debug('CREATING SMEDGE LOG FILES FOLDER:')
+            logging.getLogger('kabaret.smks_studio.comp').debug(smedge_log_dir)
             os.makedirs(smedge_log_dir)
 
         return self.settings.get_submitter(
-            project_name, project_python_path, script_path, 
-            render_node_name, repo_write_path, smedge_log_dir, 
+            project_name, project_python_path, script_path,
+            render_node_name, repo_write_path, smedge_log_dir,
         )
 
     def get_submit_cmds(self):
         submitter = self._get_submitter()
         cmds = submitter.get_submit_cmds()
         return cmds
-        
+
     def get_output_sequences(self):
         '''
         Returns a list of strings like:
@@ -117,8 +119,9 @@ class NukeSubmitJob(LocalJob):
         utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
 
         output_sequences = submitter.get_output_sequences()
+        logger = logging.getLogger('kabaret.smks_studio.comp')
         for out_name, output_sequence in output_sequences:
-            print(output_sequence)
+            logger.debug(output_sequence)
             parent = os.path.dirname(output_sequence)
             dir, base = os.path.split(parent)
             try:
@@ -128,16 +131,16 @@ class NukeSubmitJob(LocalJob):
             rvs_output = os.path.join(dir, base)
             # ugly and duplicated... should be handled by someone else :
             rvs_output = rvs_output.replace('\\', '/').replace('//', '/').replace('/SYSTEM/RVS/REPO/', '/WORK/')
-            print('----PREPARING RENDER FOLDER--->', version)
-            print(' ', rvs_output)
+            logger.info('----PREPARING RENDER FOLDER--->', version)
+            logger.info(' ', rvs_output)
             utils.ensure_folder_version_exists(rvs_output, version, messager)
-    
+
     def submit(self):
         self.set_progress(1, 4, 'Computing Submit Commands')
 
         submitter = self._get_submitter()
         cmds = submitter.get_submit_cmds()
-                
+
         bat_filename = self.get_log_filename()
         dir = os.path.dirname(bat_filename)
         if not os.path.exists(dir):
@@ -170,7 +173,7 @@ class RenderJobs(Jobs):
 
     shot = flow.Parent(3)
     comp = flow.Parent(2)
-    
+
     @classmethod
     def mapped_type(cls):
         return NukeSubmitJob
@@ -270,9 +273,9 @@ class OpenRender(flow.Action):
             return self.get_result(close=False)
 
 class RenderJobsGroup(flow.Object):
-    
+
     ICON = 'smedge'
-    
+
     comp = flow.Parent()
 
     submit = flow.Child(SubmitRenderAction)
@@ -287,39 +290,39 @@ class OnValidateParams(flow.Object):
 
 
 class CompRenderedSequences(Browser):
-    
+
     comp = flow.Parent()
-    
+
     def get_root_path(self):
         return self.comp.render.get_version_path(version='VALID')
 
 
 class CompRenderFolder(ReversionFolder):
-    
+
     comp = flow.Parent()
-    
+
     def path_dirname(self):
         return os.path.join(super(CompRenderFolder, self).path_dirname(), 'render')
-    
+
     def path_basename(self):
         shot = self.comp.shot
         seq = shot.sequence
         film = seq.film
-        
+
         shot_name = shot.name()
         seq_name = seq.name()
         film_name = film.name()
-        
+
         return film_name+'_'+seq_name+'_'+shot_name+'-Comp-Render'
 
 
 class UpdateNukeRenderNodeNamesAction(flow.Action):
-    
+
     _nrnnsv = flow.Parent()
-    
+
     def needs_dialog(self):
         return False
-    
+
     def run(self, button):
         self._nrnnsv.update_choices()
 
@@ -352,7 +355,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     STRICT_CHOICES = False
 
     _comp_task = flow.Parent(4)
-    
+
     update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
     add_node_name = flow.Child(AddNukeRenderNodeNameAction)
 
@@ -397,10 +400,10 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
     ).ui(editor='multichoice')
-    
+
     def reset(self):
         self.render_node_names.set('OUT')
-        
+
     def as_dict(self, namespace=None):
         return self._with_namespace(namespace, dict(
             render_node_names=[ str(i) for i in self.render_node_names.get() ], # avoid unicodes !!!
@@ -419,10 +422,10 @@ class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
     extension = flow.Param('png', muster_submit.ExtensionValue)
 
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
-    
+
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
     paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
-    
+
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
     sequence_settings = flow.Child(SequenceSettingsGroup)
@@ -433,7 +436,7 @@ class CompSubmitSettings(muster_submit.MusterSubmitSettings):
         self.job_settings.reset()
         self.render_settings.reset()
         self.sequence_settings.reset()
-        
+
     def as_dict(self):
         ret = dict(
             version=self.version.resolved(),
@@ -442,14 +445,14 @@ class CompSubmitSettings(muster_submit.MusterSubmitSettings):
         ret.update(self.job_settings.as_dict('job'))
         ret.update(self.render_settings.as_dict('render'))
         ret.update(self.sequence_settings.as_dict('sequence'))
-        
+
         return ret
 
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
-    
+
     comp = flow.Parent()
-    
+
     settings = flow.Child(CompSubmitSettings)
 
     def get_settings(self):
@@ -458,27 +461,27 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.render_node_names'):
             return '<font color=red>!!! MISSING WRITE NODE NAME !!!</font>'
-        
+
     def get_setting_names_for_job_row(self):
         return ['version', 'render.render_node_names']
 
     def get_shot(self):
         return self.comp.shot
-    
+
     def get_render_file_object(self):
         return self.comp.script
-    
+
     def get_output_path(self):
         return self.comp.render.dirname.get()
-    
+
     def get_dept(self):
         return 'Comp'
 
     def get_default_extension(self):
         return 'png'
-            
+
     def _submit_job(
-            self, muster, project_name, project_tools_path, dept, 
+            self, muster, project_name, project_tools_path, dept,
             script_object, vrak_object, output_path, maya_project_path,
             settings_dict
         ):
@@ -492,13 +495,13 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['paused']
-        
+
         env = script_object.nuke_edit.get_render_env()
-        
+
         job_ids = muster.submit_nuke_job(
             dept, project_tools_path,
             script_object, output_path, version,
-            render_node_names=render_node_names, 
+            render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
             env=env,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
@@ -515,18 +518,18 @@ class NukeShotTaskScript(NukeScript):
     def path_basename(self):
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
-        
+
         task_name = self._shot_task.name()
-        
+
         shot = self._shot_task.shot
         seq = shot.sequence
         film = seq.film
-        
+
         shot_name = shot.name()
         seq_name = seq.name()
         film_name = film.name()
-        
-        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
+
+        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext
 
 
 class NukeToolActionScript(flow.Action):
@@ -540,7 +543,7 @@ class NukeToolActionScript(flow.Action):
         def_script, call_script = get_call_script(
             func,
             [], None, None,
-            *args, 
+            *args,
             **kwargs
         )
         return def_script+'\n'+call_script
@@ -570,9 +573,8 @@ class UpdateRangeAction(NukeToolActionScript):
 
 
 def show_read_manager():
-    pass
-    # TODO: manage client
-    # nuke_module.read_manager.show_panel(client)
+    import smks_studio.flow.organ.organ_procs.nuke as nuke_module
+    nuke_module.read_manager.show_panel()
 
 
 class ShowReadManagerAction(NukeToolActionScript):
@@ -581,9 +583,12 @@ class ShowReadManagerAction(NukeToolActionScript):
         return False
 
     def run(self, button):
-        self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
-        return self.get_result(close=False)
-        # return self.get_result(close=True)
+        try:
+            show_read_manager()
+        except Exception, e:
+            import traceback
+            logger.error(traceback.format_exc())
+        return self.get_result(close=True)
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):
@@ -591,7 +596,7 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
         import nuke  # @UnresolvedImport
     except ImportError:
         import traceback
-        print 'Please run this in Maya\nError:\n'
+        print 'Please run this in Nuke\nError:\n'
         traceback.print_exc()
         return
 

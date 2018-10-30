@@ -2,7 +2,10 @@
 
 import os
 
-import nuke
+try:
+    import nuke
+except ImportError:
+    pass # not executed in nuke
 
 
 class Error(Exception):
