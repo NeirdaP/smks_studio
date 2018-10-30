@@ -7,16 +7,18 @@ reload(smks_studio.flow.organ.organ_procs.nuke.read_manager)
 ''' 
 import os
 import re
-
-import nuke  # @UnresolvedImport
-from qtpy import QtGui, QtCore
+try:
+    import nuke
+except ImportError:
+    pass # not executed in nuke
+from qtpy import QtGui, QtCore, QtWidgets
 
 from . import read_check
 
 _THE_PANEL = None
 
 
-class ReadItem(QtGui.QTreeWidgetItem):
+class ReadItem(QtWidgets.QTreeWidgetItem):
     
     def __init__(self, parent, node):
         self.node = node
@@ -159,13 +161,12 @@ class ReadItem(QtGui.QTreeWidgetItem):
             
 class ReadManagerPanel(QtWidgets.QWidget):
     
-    def __init__(self, parent, client):
+    def __init__(self):
         super(ReadManagerPanel, self).__init__()
-        self.client = client
-        
+
         self.setWindowTitle('Supa Read Manager')
         
-        self.tree = QtGui.QTreeWidget(self)
+        self.tree = QtWidgets.QTreeWidget(self)
         self.tree.setSortingEnabled(True)
         self.tree.setSelectionMode(self.tree.ExtendedSelection)
         self.tree.setHeaderLabels(('Read Name', 'Image', 'Version', 'First', 'Last', 'Path'))
@@ -173,13 +174,13 @@ class ReadManagerPanel(QtWidgets.QWidget):
         self.tree.customContextMenuRequested.connect(self._on_item_context_menu)
         self.tree.itemDoubleClicked.connect(self._on_dble_click)
         
-        menu_bar = QtGui.QMenuBar(self)
+        menu_bar = QtWidgets.QMenuBar(self)
         a = menu_bar.addAction('Refresh')
         a.triggered.connect(self.refresh)
         a = menu_bar.addAction('Add Sequence')
         a.triggered.connect(self.add_sequence)
         
-        lo = QtGui.QVBoxLayout()
+        lo = QtWidgets.QVBoxLayout()
         lo.setMenuBar(menu_bar)
         lo.addWidget(self.tree)
         self.setLayout(lo)
@@ -199,7 +200,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
     
     def _on_item_context_menu(self, pos):
         items = self.tree.selectedItems()
-        m = QtGui.QMenu(self)
+        m = QtWidgets.QMenu(self)
         if len(items)>1:
             m.addAction('Set Version...', lambda il=items: self._on_change_items_version(il))
             m.addAction('Paste Range %s->%s'%self._range_clipboard, lambda il=items: self._on_past_range(il))
@@ -298,7 +299,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
             else:
                 versions.intersection_update(version_names)
         
-        m = QtGui.QMenu(self)
+        m = QtWidgets.QMenu(self)
         for v in versions:
             m.addAction(v, lambda _v=v, il=items: self._set_items_version(il, _v))
         
@@ -370,18 +371,19 @@ class ReadManagerPanel(QtWidgets.QWidget):
         for item in items:
             item.set_range(first, last)
             
-def _create_panel(parent, client):
+def _create_panel(parent):
     print('Creating Read Manager Panel')
     
-    w = ReadManagerPanel(parent, client)
+    w = ReadManagerPanel()
     return w
     
-def show_panel(client):
-    
+def show_panel():
+    import logging
+
     global _THE_PANEL
     
     if _THE_PANEL is None:
-        _THE_PANEL = _create_panel(QtGui.QApplication.activeWindow(), client)
+        _THE_PANEL = _create_panel(QtWidgets.QApplication.activeWindow())
 
     _THE_PANEL.show()
     _THE_PANEL.raise_()

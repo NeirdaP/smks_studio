@@ -4,6 +4,8 @@
 
 import os
 import subprocess
+import logging
+
 
 import kabaret.flow as flow
 from .shot_task import ShotTask
@@ -78,8 +80,8 @@ class NukeSubmitJob(LocalJob):
         # leading '.' avoid versioning
         smedge_log_dir = os.path.normpath(repo_write_path+'/../.log_files/.'+self.name()+'_smedge_log')
         if not os.path.exists(smedge_log_dir):
-            print('CREATING SMEDGE LOG FILES FOLDER:')
-            print(smedge_log_dir)
+            logging.getLogger('kabaret.smks_studio.comp').debug('CREATING SMEDGE LOG FILES FOLDER:')
+            logging.getLogger('kabaret.smks_studio.comp').debug(smedge_log_dir)
             os.makedirs(smedge_log_dir)
 
         return self.settings.get_submitter(
@@ -117,8 +119,9 @@ class NukeSubmitJob(LocalJob):
         utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
 
         output_sequences = submitter.get_output_sequences()
+        logger = logging.getLogger('kabaret.smks_studio.comp')
         for out_name, output_sequence in output_sequences:
-            print(output_sequence)
+            logger.debug(output_sequence)
             parent = os.path.dirname(output_sequence)
             dir, base = os.path.split(parent)
             try:
@@ -128,8 +131,8 @@ class NukeSubmitJob(LocalJob):
             rvs_output = os.path.join(dir, base)
             # ugly and duplicated... should be handled by someone else :
             rvs_output = rvs_output.replace('\\', '/').replace('//', '/').replace('/SYSTEM/RVS/REPO/', '/WORK/')
-            print('----PREPARING RENDER FOLDER--->', version)
-            print(' ', rvs_output)
+            logger.info('----PREPARING RENDER FOLDER--->', version)
+            logger.info(' ', rvs_output)
             utils.ensure_folder_version_exists(rvs_output, version, messager)
     
     def submit(self):
@@ -570,9 +573,8 @@ class UpdateRangeAction(NukeToolActionScript):
 
 
 def show_read_manager():
-    pass
-    # TODO: manage client
-    # nuke_module.read_manager.show_panel(client)
+    import smks_studio.flow.organ.organ_procs.nuke as nuke_module
+    nuke_module.read_manager.show_panel()
 
 
 class ShowReadManagerAction(NukeToolActionScript):
@@ -581,9 +583,12 @@ class ShowReadManagerAction(NukeToolActionScript):
         return False
 
     def run(self, button):
-        self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
-        return self.get_result(close=False)
-        # return self.get_result(close=True)
+        try:
+            show_read_manager()
+        except Exception, e:
+            import traceback
+            logger.error(traceback.format_exc())
+        return self.get_result(close=True)
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):
@@ -591,7 +596,7 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
         import nuke  # @UnresolvedImport
     except ImportError:
         import traceback
-        print 'Please run this in Maya\nError:\n'
+        print 'Please run this in Nuke\nError:\n'
         traceback.print_exc()
         return
 
