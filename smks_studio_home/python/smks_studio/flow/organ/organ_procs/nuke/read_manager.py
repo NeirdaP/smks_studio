@@ -378,7 +378,6 @@ def _create_panel(parent):
     return w
 
 def show_panel():
-    import logging
 
     global _THE_PANEL
 

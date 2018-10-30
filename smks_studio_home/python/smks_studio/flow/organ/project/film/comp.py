@@ -583,6 +583,7 @@ class ShowReadManagerAction(NukeToolActionScript):
         return False
 
     def run(self, button):
+        logger = logging.getLogger('kabaret.smks_studio.nuke')
         try:
             show_read_manager()
         except Exception, e:
