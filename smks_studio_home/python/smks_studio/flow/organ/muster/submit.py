@@ -401,10 +401,10 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
     
     @classmethod
     def get_default(cls):
-        return []
+        return ['Renderers/RGB']
 
     def reset(self):
-        self.set(self.get_default())
+        self.set([])
     
     def resolved(self):
         return self.get()
@@ -498,9 +498,7 @@ class SequenceSettingsGroup(SettingsGroup):
 class VrakRenderSettingsGroup(SettingsGroup):
     
     cam_names = flow.Param('', CamNamesValue)
-    vrak_render_eids = flow.Param(
-        VrakRenderEidsValue.get_default(), VrakRenderEidsValue
-    ).ui(editor='multichoice')
+    vrak_render_eids = flow.Param([], VrakRenderEidsValue)
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
     
     def reset(self):
