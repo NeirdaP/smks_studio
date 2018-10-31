@@ -94,6 +94,9 @@ def _render_file_exists(f):
     return True
 
 def _check_frames(path, start, end, log):
+    start = int(start)
+    end = int(start)
+
     log.vars.start = start
     log.vars.end = end
 
