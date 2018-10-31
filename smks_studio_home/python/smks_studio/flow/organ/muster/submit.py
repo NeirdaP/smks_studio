@@ -422,7 +422,7 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
     defaults = flow.Param('')
     add_eid = flow.Child(AddEidsValueAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
-    reset_list = flow.Child(ResetDefaultEidsAction)
+    reset_list = flow.Child(ResetDefaultEidsAction).ui(label='Use Default')
     
     @classmethod
     def get_default(cls):

@@ -364,7 +364,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     _comp_task = flow.Parent(4)
     
     update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
-    reset_list = flow.Child(ResetNukeRenderNodeNamesAction)
+    reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
     add_node_name = flow.Child(AddNukeRenderNodeNameAction)
 
     @classmethod
