@@ -5,8 +5,9 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
 from ...file.path import FolderMixin
-from ...muster.submit import MusterSubmitSettings, ImageSettingsGroup, \
-    VrakSettingsGroup, ExtensionValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
+from ...muster.submit import MusterSubmitSettings, SettingValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
+from .comp import CompSettings
+from .lighting import LightingSettings
 
 from .shot import Shots
 from .layout import Layout
@@ -80,38 +81,23 @@ class SetRangeFromSheetAction(flow.Action):
                 return self.get_result(close=False)
 
 
-class UpdateEidsFromVrakAction(_UpdateEidsFromVrakAction):
+class SequenceSettings(MusterSubmitSettings):
 
-    _settings = flow.Parent()
-    _sequence = flow.Parent(2)
+    _sequence = flow.Parent()
 
-    def get_eids_value(self):
-        return self._settings.render_settings.vrak_render_eids
+    lighting_settings = flow.Child(LightingSettings)
+    comp_settings = flow.Child(CompSettings)
+
+    def reset(self):
+        self.lighting_settings.reset()
+
+    def as_dict(self):
+        _dict = self.lighting_settings.as_dict()
+        _dict.update(self.comp_settings.as_dict())
+        return _dict
 
     def get_vrak_stage(self):
         return self._sequence.override_stage
-
-
-class SequenceSettings(MusterSubmitSettings):
-
-    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
-
-    extension = flow.Param('exr', ExtensionValue)
-    render_settings = flow.Child(VrakSettingsGroup)
-    image_settings = flow.Child(ImageSettingsGroup)
-
-    def reset(self):
-        self.render_settings.reset()
-        self.extension.reset()
-        self.image_settings.reset()
-
-    def as_dict(self):
-        ret = dict({
-            'sequence.extension': self.extension.resolved(),
-        })
-        ret.update(self.render_settings.as_dict('render'))
-        ret.update(self.image_settings.as_dict('image'))
-        return ret
 
 
 class Sequence(flow.Object, FolderMixin):
@@ -130,9 +116,14 @@ class Sequence(flow.Object, FolderMixin):
 
     settings = flow.Child(SequenceSettings)
 
-    def get_settings(self):
-        return self.settings
-        
+    def get_muster_settings(self, muster_group):
+        from smks_studio.flow.organ.project.film.comp import CompMusterSubmit
+        from smks_studio.flow.organ.project.film.render import LightingMusterSubmit
+        if isinstance(muster_group, LightingMusterSubmit):
+            return self.settings.lighting_settings
+        elif isinstance(muster_group, CompMusterSubmit):
+            return self.settings.comp_settings
+
 class CreateSequenceAction(flow.Action):
 
     ICON = 'add'

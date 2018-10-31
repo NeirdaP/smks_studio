@@ -3,9 +3,9 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ...muster.submit import MusterSubmitSettings, ImageSettingsGroup, \
-    VrakSettingsGroup, VrakRenderEidsValue, \
-    ExtensionValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
+from ...muster.submit import MusterSubmitSettings
+from .lighting import LightingSettings
+from .comp import CompSettings
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
@@ -30,42 +30,23 @@ class CreateEditCutAction(flow.Action):
         self.message.set('Cut %r created.' % (cut_name,))
 
 
-class UpdateEidsFromVrakAction(_UpdateEidsFromVrakAction):
-
-    _settings = flow.Parent()
-    _film = flow.Parent(2)
-
-    def get_eids_value(self):
-        return self._settings.render_settings.vrak_render_eids
-
-    def get_vrak_stage(self):
-        return self._film.shared_vrak.film_vrak
-
 class FilmSettings(MusterSubmitSettings):
 
-    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+    _film = flow.Parent()
 
-    extension = flow.Param('exr', ExtensionValue)
-    render_settings = flow.Child(VrakSettingsGroup)
-    image_settings = flow.Child(ImageSettingsGroup)
-
-    def __init__(self, parent, name):
-        super(FilmSettings, self).__init__(parent, name)
-        if not self.render_settings:
-            self.render_settings.vrak_render_eids.set(VrakRenderEidsValue.get_default())
+    lighting_settings = flow.Child(LightingSettings)
+    comp_settings = flow.Child(CompSettings)
 
     def reset(self):
-        self.render_settings.reset()
-        self.extension.reset()
-        self.image_settings.reset()
+        self.lighting_settings.reset()
 
     def as_dict(self):
-        ret = dict({
-            'sequence.extension': self.extension.resolved(),
-        })
-        ret.update(self.render_settings.as_dict('render'))
-        ret.update(self.image_settings.as_dict('image'))
-        return ret
+        _dict = self.lighting_settings.as_dict()
+        _dict.update(self.comp_settings.as_dict())
+        return _dict
+
+    def get_vrak_stage(self):
+        return self._film.shared_vrak
 
 
 class Film(flow.Object, FolderMixin):
@@ -80,8 +61,13 @@ class Film(flow.Object, FolderMixin):
     settings = flow.Child(FilmSettings)
     create_edit_cut = flow.Child(CreateEditCutAction)
 
-    def get_settings(self):
-        return self.settings
+    def get_muster_settings(self, muster_group):
+        from smks_studio.flow.organ.project.film.comp import CompMusterSubmit
+        from smks_studio.flow.organ.project.film.render import LightingMusterSubmit
+        if isinstance(muster_group, LightingMusterSubmit):
+            return self.settings.lighting_settings
+        elif isinstance(muster_group, CompMusterSubmit):
+            return self.settings.comp_settings
 
     
 class CreateFilmAction(flow.Action):

@@ -430,6 +430,7 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
 
     def reset(self):
         self.set([])
+        self.defaults.set('')
     
     def resolved(self):
         return self.get()
@@ -628,29 +629,8 @@ class SubmitMusterAction(flow.Action):
 
     _muster_group = flow.Parent()
 
-    def get_settings_list(self):
-        parent = self._mng.parent
-        settings = []
-        while parent:
-            try:
-                as_dict = parent.get_settings().as_dict
-                settings.append(parent.get_settings())
-            except AttributeError:
-                pass
-            parent = parent._mng.parent
-        return reversed(settings)
-
-    def get_settings_dict(self):
-        settings_dict = {}
-        for settings in self.get_settings_list():
-            for key, value in settings.as_dict().iteritems():
-                current_value = settings_dict.get(key)
-                if not current_value or value:  # set setting if doesn't exist or override if value not empty
-                    settings_dict[key] = value
-        return settings_dict
-
     def get_buttons(self):
-        settings_dict = self.get_settings_dict()
+        settings_dict = self._muster_group.get_settings_dict()
 
         setting_summary = self._muster_group.get_settings_summary(settings_dict) or ''
         summary = html_table(sorted(settings_dict.items()), titled_keys=False)
@@ -754,6 +734,26 @@ class MusterSubmitGroup(flow.Object):
     
     def get_project_tools_path(self):
         return self.root().project().get_tools_path()
+
+    def get_settings_list(self):
+        parent = self._mng.parent
+        settings = [self.get_settings()]
+        while parent:
+            try:
+                as_dict = parent.get_muster_settings(self).as_dict
+                settings.append(parent.get_muster_settings(self))
+            except AttributeError:
+                pass
+            parent = parent._mng.parent
+        return reversed(settings)
+
+    def get_settings_dict(self):
+        settings_dict = {}
+        for settings in self.get_settings_list():
+            for key, value in settings.as_dict().iteritems():
+                if not key in settings_dict or value:  # set setting if doesn't exist or override if value not empty
+                    settings_dict[key] = value
+        return settings_dict
     
     def get_settings(self):
         '''

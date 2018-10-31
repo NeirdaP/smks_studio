@@ -4,6 +4,7 @@ import os
 import kabaret.flow as flow
 
 from ..muster.submit import VrakSettingsGroup, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
+from .film.comp import NukeRenderSettingsGroup
 
 class ImageSettings(flow.Object):
 
@@ -88,7 +89,8 @@ class Settings(flow.Object):
     project = flow.Parent()
 
     update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
-    render_settings = flow.Child(VrakSettingsGroup)
+    lighting_settings = flow.Child(VrakSettingsGroup)
+    comp_settings = flow.Child(NukeRenderSettingsGroup)
     image = flow.Child(ImageSettings)
     maya = flow.Child(MayaSettings)
     hr = flow.Child(HRSettings).ui(label='H.R.')
@@ -96,7 +98,9 @@ class Settings(flow.Object):
 
     def __init__(self, parent, name):
         super(Settings, self).__init__(parent, name)
-        if not self.render_settings.vrak_render_eids.get():
-            self.render_settings.vrak_render_eids.set(self.render_settings.vrak_render_eids.get_default())
-        if not self.render_settings.vrak_render_layer.get():
-            self.render_settings.vrak_render_layer.set(self.render_settings.vrak_render_layer.get_default())
+        if not self.lighting_settings.vrak_render_eids.get():
+            self.lighting_settings.vrak_render_eids.set(self.lighting_settings.vrak_render_eids.get_default())
+        if not self.lighting_settings.vrak_render_layer.get():
+            self.lighting_settings.vrak_render_layer.set(self.lighting_settings.vrak_render_layer.get_default())
+        if not self.comp_settings.render_node_names.get():
+            self.comp_settings.render_node_names.set(self.comp_settings.render_node_names.get_default())

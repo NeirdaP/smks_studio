@@ -89,5 +89,10 @@ class OrganProject(flow.Object, FolderMixin):
         repo_root_path = self.admin.reversion.get_repo_path(linux=False)
         return repo_root_path, in_repo_path
 
-    def get_settings(self):
-        return self.settings.render_settings
+    def get_muster_settings(self, muster_group):
+        from smks_studio.flow.organ.project.film.comp import CompMusterSubmit
+        from smks_studio.flow.organ.project.film.render import LightingMusterSubmit
+        if isinstance(muster_group, LightingMusterSubmit):
+            return self.settings.lighting_settings
+        elif isinstance(muster_group, CompMusterSubmit):
+            return self.settings.comp_settings

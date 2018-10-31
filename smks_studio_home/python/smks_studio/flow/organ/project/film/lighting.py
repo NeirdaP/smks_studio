@@ -12,6 +12,9 @@ from ...event_log import EventLog
 from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
+from ...muster.submit import ImageSettingsGroup, VrakSettingsGroup,\
+    VrakRenderEidsValue, SettingValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
+
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
 from .render import RenderLayers, LightingMusterSubmit
@@ -332,6 +335,50 @@ class NotImplementedAction(flow.Action):
     def run(self, button):
         return
 
+
+
+class UpdateEidsFromVrakAction(_UpdateEidsFromVrakAction):
+
+    _settings = flow.Parent()
+    _parent = flow.Parent(2)
+
+    def get_eids_value(self):
+        return self._settings.render_settings.vrak_render_eids
+
+    def get_vrak_stage(self):
+        return self._parent.get_vrak_stage()
+
+
+class LightingSettings(flow.Object):
+
+    _parent = flow.Parent()
+
+    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+
+    extension = flow.Param('exr', SettingValue)
+    render_settings = flow.Child(VrakSettingsGroup)
+    image_settings = flow.Child(ImageSettingsGroup)
+
+    def __init__(self, parent, name):
+        super(LightingSettings, self).__init__(parent, name)
+        if not self.render_settings:
+            self.render_settings.vrak_render_eids.set(VrakRenderEidsValue.get_default())
+
+    def reset(self):
+        self.render_settings.reset()
+        self.extension.reset()
+        self.image_settings.reset()
+
+    def as_dict(self):
+        ret = dict({
+            'sequence.extension': self.extension.resolved(),
+        })
+        ret.update(self.render_settings.as_dict('render'))
+        ret.update(self.image_settings.as_dict('image'))
+        return ret
+
+    def get_muster_group(self):
+        return self._parent.get_muster_group()
 
 class HairToolAction(MayaToolActionScript):
 

@@ -323,6 +323,16 @@ class UpdateNukeRenderNodeNamesAction(flow.Action):
     def run(self, button):
         self._nrnnsv.update_choices()
 
+class ResetNukeRenderNodeNamesAction(flow.Action):
+
+    _nrnnsv = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._nrnnsv.reset()
+
 
 class AddNukeRenderNodeNameAction(flow.Action):
 
@@ -354,18 +364,19 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     _comp_task = flow.Parent(4)
     
     update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
+    reset_list = flow.Child(ResetNukeRenderNodeNamesAction)
     add_node_name = flow.Child(AddNukeRenderNodeNameAction)
 
     @classmethod
     def get_default(cls):
-        return []
+        return ['Out']
 
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
         self._choices = None
 
     def reset(self):
-        self.set(self.get_default())
+        self.set([])
 
     def choices(self):
         if self._choices is None:
@@ -373,7 +384,10 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         return self._choices
 
     def update_choices(self):
-        script = self._comp_task.script.filename.get()
+        try:
+            script = self._comp_task.script.filename.get()
+        except AttributeError:
+            return
         if os.path.isfile(script):
             with open(script, 'r') as fh:
                 lines = fh.readlines()
@@ -395,7 +409,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 
     render_node_names = flow.Param(
-        NukeRenderNodeNamesSettingsValue.get_default(),
+        [],
         NukeRenderNodeNamesSettingsValue
     )
     
@@ -403,6 +417,8 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
         
     def as_dict(self, namespace=None):
+        if namespace is None:
+            namespace = 'render'
         return self._with_namespace(namespace, dict(
             render_node_names=[ str(i) for i in self.render_node_names.get() ], # avoid unicodes !!!
         ))
@@ -417,7 +433,22 @@ class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
     """
     override default extension
     """
-    extension = flow.Param('png', muster_submit.ExtensionValue)
+    extension = flow.Param('', muster_submit.ExtensionValue)
+
+class CompSettings(flow.Object):
+    render_settings = flow.Child(NukeRenderSettingsGroup)
+    extension = flow.Param('', muster_submit.SettingValue)
+
+    def reset(self):
+        self.render_settings.reset()
+        self.extension.reset()
+
+    def as_dict(self):
+        ret = self.render_settings.as_dict('render')
+        ret.update(dict({
+            'sequence.extension': self.extension.resolved(),
+        }))
+        return ret
 
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
