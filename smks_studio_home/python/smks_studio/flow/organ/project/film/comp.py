@@ -306,7 +306,7 @@ class CompRenderLayer(RenderLayer):
         seq_name = seq.name()
         film_name = film.name()
 
-        return film_name + '_' + seq_name + '_' + shot_name + '-Comp-Render'
+        return film_name + '_' + seq_name + '_' + shot_name + '-comp-Render_'
 
 class ImportVersion(flow.Action):
     comp = flow.Parent(2)
@@ -446,7 +446,7 @@ class CompRenderFolder(ReversionFolder):
         seq_name = seq.name()
         film_name = film.name()
 
-        return film_name+'_'+seq_name+'_'+shot_name+'-Comp-Render'
+        return film_name+'_'+seq_name+'_'+shot_name+'-comp-Render'
 
 
 class UpdateNukeRenderNodeNamesAction(flow.Action):
