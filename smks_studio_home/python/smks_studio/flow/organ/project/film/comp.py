@@ -602,8 +602,8 @@ class SubmitMusterAction(muster_submit.SubmitMusterAction):
             if self.root().project().settings.comp.use_render_layers.get():
                 comp_path = self._muster_group.comp.path()
                 if 'render' in os.listdir(comp_path):
-                    os.renames(os.path.join(comp_path, 'Render'), 
-                               os.path.join(comp_path, 'OBSOLETE_Render_please_use_the_layers_folder'))
+                    os.renames(os.path.join(comp_path, 'render'),
+                               os.path.join(comp_path, 'OBSOLETE_render_please_use_the_layers_folder'))
         return super(SubmitMusterAction, self).run(button)
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
