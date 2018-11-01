@@ -582,10 +582,27 @@ class CompSubmitSettings(muster_submit.MusterSubmitSettings):
         return ret
 
 
+# NOTE: add WARNING for the migration from the old system without reversionning per layer
+class SubmitMusterAction(muster_submit.SubmitMusterAction):
+
+    _muster_group = flow.Parent()
+
+    def get_buttons(self):
+        buttons = super(SubmitMusterAction, self).get_buttons()
+        if self.root().project().settings.comp.use_render_layers.get():
+            if 'render' in os.listdir(self._muster_group.comp.path()):
+                self.message.set(self.message.get() + '\n<br><font color="orange">Warning a "render" folder exists, '
+                                                      'this new render will be stored in '
+                                                      '"layers/&lt;shot_name&gt;-Render_&lt;layer_name&gt;", '
+                                                      '<b>think to update references of polish or edith</b></font>')
+        return buttons
+
+
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     
     comp = flow.Parent()
-    
+
+    submit = flow.Child(SubmitMusterAction)
     settings = flow.Child(CompSubmitSettings)
 
     def get_settings(self):
