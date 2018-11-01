@@ -597,6 +597,14 @@ class SubmitMusterAction(muster_submit.SubmitMusterAction):
                                                       '<b>think to update references of polish or edith</b></font>')
         return buttons
 
+    def run(self, button):
+        if button == 'Submit':
+            if self.root().project().settings.comp.use_render_layers.get():
+                comp_path = self._muster_group.comp.path()
+                if 'render' in os.listdir(comp_path):
+                    os.renames(os.path.join(comp_path, 'Render'), 
+                               os.path.join(comp_path, 'OBSOLETE_Render_please_use_the_layers_folder'))
+        return super(SubmitMusterAction, self).run(button)
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     
