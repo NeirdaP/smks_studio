@@ -7,6 +7,9 @@ processing find and replace.
 """
 
 import os
+from collections import OrderedDict
+
+
 from finder import Finder
 
 
@@ -44,7 +47,7 @@ class FileNode(object):
         :param parent: FileNode parent which will contain this FileNode
         """
         super(FileNode, self).__init__()
-        self.children = dict()
+        self.children = OrderedDict()
         self.first = None
         self.last = None
         self.sibling = None
@@ -112,11 +115,11 @@ class FileNode(object):
         else:
             file_node.set_parent(self)
             self.children[file_node.name] = file_node
-            if self.first:
-                file_node.sibling = self.first
-            self.first = file_node
-            if not self.last:
-                self.last = file_node
+            if not self.first:
+                self.first = file_node
+            if self.last:
+                self.last.sibling = file_node
+            self.last = file_node
 
     def flat(self):
         """
