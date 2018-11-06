@@ -139,7 +139,12 @@ class GrabAction(CloneAction):
         """
         :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
         """
-        replacements =  [("(?<![a-zA-Z])"+self.from_shot.get().name()+"(?![a-zA-Z])", self._shot.name())]
+        # \\\\\\\\ = \\\\ as regex string then = \\ when interpreted in regex
+        replacements =  [(self.from_shot.get().path_dirname().replace('\\','(\\\\\\\\|/)'),
+                          self._shot.path_dirname().replace('\\', '/')),
+                         ("(?<![a-zA-Z])" + self.from_shot.get().name() + "(?![a-zA-Z])", self._shot.name()),]
+
+
         if self.from_shot.get().root().project() != self._shot.root().project():
             replacements.append(("(?<![a-zA-Z])"+self.from_shot.get().root().project().name()+"(?![a-zA-Z])",
                                  self._shot.root().project().name()))

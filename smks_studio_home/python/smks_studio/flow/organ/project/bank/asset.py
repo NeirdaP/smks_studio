@@ -117,10 +117,24 @@ class GrabAction(CloneAction):
         """
         :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
         """
-        replacements = [("(?<![a-zA-Z])"+self.from_asset.get().name()+"(?![a-zA-Z])", self._asset.name())]
+        from_asset = self.from_asset.get()
+        # \\\\\\\\ = \\\\ as regex string then = \\ when interpreted in regex
+        replacements = [(from_asset.path_dirname().replace('\\','(\\\\\\\\|/)'),
+                         self._asset.path_dirname().replace('\\', '/')),
+                        ("(?<![a-zA-Z])" + from_asset.name() + "(?![a-zA-Z])", self._asset.name())]
+
+        if self.with_cases.get():
+            dst_cases = self.ensure_cases_exists()
+            src_cases = [from_asset.shad_render.goto_work_case.get_existing_case(),
+                         from_asset.shad_render.goto_use_case.get_existing_case()]
+            for i, dst_case in enumerate(dst_cases):
+                src_case = src_cases[i]
+                if src_case and dst_case:
+                    replacements.insert(0, (src_case.lighting.path().replace('\\','(\\\\\\\\|/)'),
+                                         dst_case.lighting.path().replace('\\', '/'),))
 
         if self.from_asset.get().root().project() != self._asset.root().project():
-            replacements.append(("(?<![a-zA-Z])" + self.from_asset.get().root().project().name() + "(?![a-zA-Z])",
+            replacements.append(("(?<![a-zA-Z])" + from_asset.root().project().name() + "(?![a-zA-Z])",
                                 self._asset.root().project().name()))
         return replacements
 
