@@ -35,6 +35,9 @@ class FindItem(object):
     def text(self):
         return self.original_text
 
+    def contains(self, pos, length=1):
+        return pos >= self.position and pos + length <= self.position + self.length
+
 
 class ReplaceItem(FindItem):
     """
@@ -164,12 +167,28 @@ class Finder(object):
         result.append(text[i:])
         return ''.join(result)
 
+    def item_at(self, pos, length=1):
+        search_items = self.search_items.values()
+        positions = self.search_items.keys()
+        index = bisect.bisect_left(positions, pos) - 1
+        end = bisect.bisect_right(positions, pos + length)
+        while index < end:
+            try:
+                if search_items[index].contains(pos, length):
+                    return search_items[index]
+                index = index + 1
+            except IndexError:
+                break
+        return
+
     def _add_search_item(self, match, replacing):
-        search_item = FindItem(match.start(), match.group(0))
-        self.search_items[match.start()] = search_item
-        replace_item = ReplaceItem(match.start(), match.group(0), replacing)
-        self.replace_items[match.start()] = replace_item
-        return search_item
+        if not self.item_at(match.start(), len(match.group(0))):
+            search_item = FindItem(match.start(), match.group(0))
+            self.search_items[match.start()] = search_item
+            replace_item = ReplaceItem(match.start(), match.group(0), replacing)
+            self.replace_items[match.start()] = replace_item
+            return search_item
+        return None
 
     def _search_process(self):
         text = self.document.text()
@@ -179,16 +198,17 @@ class Finder(object):
         new_items = set()
         for wildcard, replacing in self.replacement:
             for match in wildcard.finditer(text):
-                new_items.add(self._add_search_item(match, replacing))
+                new_item = self._add_search_item(match, replacing)
+                if new_item:
+                    new_items.add(new_item)
                 if len(new_items) >= self.notify_rate:
                     self.items_found(new_items, self.search_items)
                     new_items.clear()
                     sleep(0.01)
                 if self.stop_thread:
                     return
-
-        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
-        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+            self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
+            self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
         _replace_items = collections.OrderedDict()
 
         i = 0 # position in original text
@@ -226,9 +246,8 @@ class Finder(object):
             for match in regex.finditer(text):
                 self._add_search_item(match, replacing)
                 cancel = set_progress(0.5 * match.start() / len(text))
-
-        self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
-        self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
+            self.search_items = collections.OrderedDict(sorted(self.search_items.items(), key=lambda t: t[0]))
+            self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
         _replace_items = collections.OrderedDict()
 
         values = self.replace_items.values()
@@ -238,10 +257,10 @@ class Finder(object):
             if cancel:
                 break
             result = result + (item.position - i)
+            i = item.position + item.length
             item.position = result
             _replace_items[result] = item
             result = result + len(item.preview_text())
-            i = item.position + item.length
             step = step + 1
             set_progress(0.5 + 0.5 * step / length)
         self.replace_items = _replace_items
