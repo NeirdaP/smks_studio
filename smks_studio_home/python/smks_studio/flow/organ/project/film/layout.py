@@ -8,7 +8,6 @@ from .shot import Montage
 from ...action.maya_client_actions import MayaToolActionScript
 from ...event_log import EventLog
 from ...file.maya import MayaScene
-from ...organ_procs.maya import layout_gui as maya_layout_gui
 from ...task import Task
 
 
@@ -41,6 +40,7 @@ class LayoutScene(MayaScene):
 
 
 def edit_shots(layout, smks_studio_import_path):
+    from ...organ_procs.maya import layout_gui as maya_layout_gui
     import sys
 
     if smks_studio_import_path not in sys.path:

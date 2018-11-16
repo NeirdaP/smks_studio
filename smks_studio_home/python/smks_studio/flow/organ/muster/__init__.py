@@ -644,17 +644,16 @@ class Muster(flow.Object):
             logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
             newJob = self._MClientAPI.MJob()
             newJob.setName(str(job_name))
-            
+
             newJob.setParentId(-1)
             newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
             newJob.setJobType(self._MClientAPI.MJob.kJobTypeJob)
-            
+
             newJob.setPriority(priority)
             newJob.setPacketType(self._MTemplateAPI.kTemplateMultiframe)
             newJob.setPacketSize(packet_size)
-            
+
             newJob.setTemplateID(40) # this is nuke
-            #newJob.setMaximumNodes(4)
             newJob.setIncludedPools(pools) # like "pool1,pool2"
             newJob.setProject(project_name)
             newJob.setDepartment(dept)
@@ -700,20 +699,21 @@ class Muster(flow.Object):
         self._log('Submited', '%i Nuke Job(s) for %s' % (len(job_ids), script_oid))
         return job_ids
 
-    def submit_kabaret_mayapy_job(self, dept, project_tools_path, job_object, env=dict(),
-                                  pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]):
-        #FIXME: many things here duplicate from flow.minus.jobs, it should be built from arguments
-        print "----- Start profiling Muster Submit -----"
+    def submit_script_job(self, cmd, flags, dept, parent, env=None, pools='SUPA_ALL',
+                          priority=1, packet_size=5, paused=True):
+        # FIXME: many things here duplicate from flow.minus.jobs, it should be built from arguments
+        if env is None:
+            env = dict()
 
         session = self.get_session()
         if session is None:
-            self.submit_error(job_object.oid(), 'Could not connect to muster')
+            self.submit_error(parent.oid(), 'Could not connect to muster')
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
         pools = str(pools)
         
-        job_oid = str(job_object.oid())
+        job_oid = str(parent.oid())
         self._log('Creating', 'Kabaret MayaPy Job for '+job_oid)
         
         project_name = str(self.root().project().name())
@@ -728,44 +728,33 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
 
         job_ids = []
-            
-        job_name = '%s %s' % (project_name, job_oid)
+        job_name = '%s %s' % (
+            project_name,
+            ' '.join(parent.oid().split('/')[3:-1])
+        )
 
         logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
         newJob = self._MClientAPI.MJob()
         newJob.setName(str(job_name))
-        
+
         newJob.setParentId(-1)
         newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
         newJob.setJobType(self._MClientAPI.MJob.kJobTypeJob)
-        
+
         newJob.setPriority(priority)
-        # newJob.setPacketType(self._MTemplateAPI.kTemplateMultiframe)
-        # newJob.setPacketSize(packet_size)
-        
-        newJob.setTemplateID(42) # this is shell script
-        # newJob.setMaximumNodes(4)
-        newJob.setIncludedPools(pools) # like "pool1,pool2"
+        newJob.setPacketType(self._MTemplateAPI.kTemplateMultiframe)
+        newJob.setPacketSize(packet_size)
+
+        newJob.setTemplateID(42)  # this is shell script
+        newJob.setIncludedPools(pools)  # like "pool1,pool2"
         newJob.setProject(project_name)
         newJob.setDepartment(dept)
 
-        envset = MayaEnv2015(os.environ.copy())
-        env_dict = envset.get_env()
-
         ''' Template specific attributes '''
-        envset.get_mayapy()
-        if 1:  # 'SUPA_ALL' in pools:
-            # SUPA_ALL pool has only OMAR stations and OMAR does not have maya on the usual path so...
-            # also, muster does not support space in exe path so this fucks up:
-            # maya_py_path = r'"C:\Program Files\Autodesk\Maya2015\bin\mayapy.exe"'
-            # so we're using a bat that launches the exe:
-            maya_py_path = os.path.join(
-                os.path.dirname(__file__),
-                'mayapy_no_space_path.bat'
-            )
-        newJob.attributeSetString('job_file', maya_py_path)
+        newJob.attributeSetString('job_file', str(cmd))
+        newJob.attributeSetString('SCRIPTFLAGS', str(flags))
 
-        env_dict.update(env)
+        env_dict = env
         if 'COMPUTERNAME' in env_dict:
             # Dont override the computer name ! 
             del env_dict['COMPUTERNAME']
@@ -774,22 +763,13 @@ class Muster(flow.Object):
                 # Dont override stuff about e: (it's system stuff and it's different on OMARS)
                 del env_dict[k]
                 
-        env_dict['SMKS_WORKER_LOG'] = job_object.get_log_filename()
-        env_str = self.dict_to_env_str(this_env)
+        # env_dict['SMKS_WORKER_LOG'] = parent.get_log_filename()
+        env_str = self.dict_to_env_str(env_dict)
         newJob.attributeSetString('environmental_variables', str(env_str))
-        
-        worker_module_name = 'smks_studio.mayapy_worker.__init__'
-        extra = ' '.join([
-            '-m',
-            worker_module_name,
-            job_oid,
-            'exec_job',
-        ])
-        newJob.attributeSetString('ADD_FLAGS', str(extra))
-        
+
         newJob.attributeSetInt('overridestatus', paused and 2 or 1)
 
-        parent_id = self.ensure_folder_exists(session, job_object, dept)
+        parent_id = self.ensure_folder_exists(session, parent, dept)
         if parent_id is not None:
             newJob.setParentId(parent_id)
 

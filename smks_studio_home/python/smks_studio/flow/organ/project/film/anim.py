@@ -14,7 +14,7 @@ from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
-from .blast import PlayBlastGroup
+from .blast import PlayBlastGroup, BlastMusterSubmit
 
 
 def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
@@ -517,6 +517,7 @@ class Anim(ShotTask):
     open_blast = flow.Child(OpenBlastAction)
 
     scene = flow.Child(MayaShotTaskScene)
+    submit_blast = flow.Child(BlastMusterSubmit)
     blast = flow.Child(PlayBlastGroup)
     
     tools = flow.Child(MayaContextTools).ui(hidden=True)
@@ -526,7 +527,6 @@ class Anim(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
         
     log = flow.Child(EventLog).ui(hidden=True)
-
 
     def get_film_seq_shot_dept(self):
         shot = self.shot

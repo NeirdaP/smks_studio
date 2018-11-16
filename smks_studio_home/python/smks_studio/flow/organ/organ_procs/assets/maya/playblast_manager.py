@@ -482,6 +482,17 @@ class PlayBlastManager(object):
     def __init__(self, montage_range_value, play_seq_action,
                  play_movie_action, play_bab_action, explore_action,
                  publish_blast_action, local_path, scene_path):
+        """
+        :param montage_range_value: value which give the blast range or None,
+               if set, the value must have a 'get' function which returns a float tuple
+        :param play_seq_action: play sequence action or None
+        :param play_movie_action: play movie action or None
+        :param play_bab_action: play bab action or None
+        :param explore_action: explore action or None
+        :param publish_blast_action: publish blast action or None
+        :param local_path: destination of blast in local machine
+        :param scene_path: maya scene path
+        """
         super(PlayBlastManager, self).__init__()
         
         self.montage_range_value = montage_range_value
@@ -568,10 +579,13 @@ class PlayBlastManager(object):
         maya = self._get_maya()
 
         print('APPLYING PLAYBLAST DISPLAY>>>')
-        for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.iteritems():
-            print('  ', type, menu_name, type in display_types)
-            maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
-            maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
+        try:
+            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.iteritems():
+                print('  ', type, menu_name, type in display_types)
+                maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
+                maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
+        except RuntimeError, err:
+            print ("Error cannot update display: %r" % err)
         print('<<<')
     
     def _apply_display_override(self, supa_distord_compatible):
@@ -817,26 +831,31 @@ class PlayBlastManager(object):
             import maya.mel
         except ImportError:
             raise Error("You cannot blast outside of Maya.")
-        
-        self._apply_playblast_display(display_types)
-        restore_data = self._apply_display_override(supa_distord_compatible)
-        
-        self._add_playblast_hud(start, end)
-        
+
+        is_gui = not maya.cmds.about(batch=True)
+
+        if is_gui:
+            self._apply_playblast_display(display_types)
+            restore_data = self._apply_display_override(supa_distord_compatible)
+
+            self._add_playblast_hud(start, end)
+
+            maya.cmds.optionVar(intValue=('playblastOverrideViewport', True))
+            maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");')
+
+            background_color_restore = maya.cmds.displayRGBColor("background", query=True)
+            backgroundTop_color_restore = maya.cmds.displayRGBColor("backgroundTop", query=True)
+            backgroundBottom_color_restore = maya.cmds.displayRGBColor("backgroundBottom", query=True)
+
         image_format = maya.cmds.getAttr('defaultRenderGlobals.imageFormat')
         maya.cmds.setAttr('defaultRenderGlobals.imageFormat', 32)
-        
-        maya.cmds.optionVar(intValue=('playblastOverrideViewport', True))
-        maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");') 
-                
-        background_color_restore = maya.cmds.displayRGBColor("background", query=True)
-        backgroundTop_color_restore = maya.cmds.displayRGBColor("backgroundTop", query=True)
-        backgroundBottom_color_restore = maya.cmds.displayRGBColor("backgroundBottom", query=True)
+
         maya.cmds.displayRGBColor("background", *bg_color)
         maya.cmds.displayRGBColor("backgroundTop", *bg_color)
         maya.cmds.displayRGBColor("backgroundBottom", *bg_color)
-    
-        display_options_instances = self._apply_playblast_display_options(display_options)
+
+        if is_gui:
+            display_options_instances = self._apply_playblast_display_options(display_options)
         
         try:
             yield
@@ -844,19 +863,20 @@ class PlayBlastManager(object):
             raise
         finally:
             maya.cmds.setAttr('defaultRenderGlobals.imageFormat', image_format)
-            
-            maya.cmds.optionVar(intValue=('playblastOverrideViewport', False))
-            maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");') 
-            
-            maya.cmds.displayRGBColor("background", *background_color_restore)
-            maya.cmds.displayRGBColor("backgroundTop", *backgroundTop_color_restore)
-            maya.cmds.displayRGBColor("backgroundBottom", *backgroundBottom_color_restore)
 
-            self._clear_hud()
+            if is_gui:
+                maya.cmds.displayRGBColor("background", *background_color_restore)
+                maya.cmds.displayRGBColor("backgroundTop", *backgroundTop_color_restore)
+                maya.cmds.displayRGBColor("backgroundBottom", *backgroundBottom_color_restore)
 
-            self._restore_display_overrides(restore_data)
+                maya.cmds.optionVar(intValue=('playblastOverrideViewport', False))
+                maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");')
 
-            self._restore_display_options(display_options_instances)
+                self._clear_hud()
+
+                self._restore_display_overrides(restore_data)
+
+                self._restore_display_options(display_options_instances)
             
     def _do_blast(self, type, blast):
         '''
