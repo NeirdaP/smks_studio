@@ -302,8 +302,8 @@ class SubmitMusterAction(SubmitAction):
     cam_names = flow.Param('', muster_submit.CamNamesValue)
     first = flow.Param(None, muster_submit.FirstFrameValue)
     last = flow.Param(None, muster_submit.LastFrameValue)
-    width = flow.Param(1280)
-    height = flow.Param(720)
+    width = flow.Param(1280, muster_submit.WidthValue)
+    height = flow.Param(720, muster_submit.HeightValue)
     scale = flow.Param(1.0)
     bg_color = flow.Param(ColorChoice.get_default(), ColorChoice)
 
