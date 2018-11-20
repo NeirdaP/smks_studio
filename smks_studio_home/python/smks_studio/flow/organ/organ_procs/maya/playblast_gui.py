@@ -59,7 +59,6 @@ from ..assets.maya import playblast_manager
 #    return wrap
 
 
-
 class CtrlWidget(QtWidgets.QWidget):
     '''
     This widget can create a variety of control
@@ -72,8 +71,7 @@ class CtrlWidget(QtWidgets.QWidget):
     
     def __init__(self, parent):
         super(CtrlWidget, self).__init__(parent)
-        
-        
+
     def _add_buttons(self, parent, *labels):
         bl = []
         lo = QtWidgets.QHBoxLayout()
@@ -227,11 +225,10 @@ class CtrlWidget(QtWidgets.QWidget):
         lb.setFont(QtGui.QFont('Courier', 9))
         lb.setMinimumHeight(300)
         lb.setMinimumWidth(self._LABEL_W+parent.layout().spacing()+self._CTRL_W)
-        #lb.setMaximumWidth(self._LABEL_W+parent.layout().spacing()+self._CTRL_W)
         layout.addWidget(lb)
-        #layout.addStretch(10)
         parent.layout().addLayout(layout)
         return lb
+
 
 class PlayBlastParams(CtrlWidget):
     class ParamError(Exception):
@@ -326,7 +323,9 @@ class PlayBlastParams(CtrlWidget):
 
     def _build_controls(self):
         self.setLayout(QtWidgets.QVBoxLayout())
-        
+
+        self.camera = self._add_combo(self, 'Camera')
+
         group = self._add_group('Range')
         self.start, self.range_tools = self._add_int(
             group, 'Start Frame',
@@ -390,6 +389,8 @@ class PlayBlastParams(CtrlWidget):
                 lambda b, col=v: self.on_set_bg_color(col)
             )
 
+        self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
+
         self.display_combo.addItems([ n for n, v in self.display_configs ])
 
     def set_defaults(self):
@@ -398,6 +399,11 @@ class PlayBlastParams(CtrlWidget):
         self.scale_combo.setCurrentIndex(self.default_scale_config_index)
         self.set_default_bg_color()
         self.display_combo.setCurrentIndex(self.default_display_config_index)
+        default_camera = self.playblast_panel.manager.get_default_camera()
+        for i in range(self.camera.count()):
+            if self.camera.itemText(i) == default_camera:
+                self.camera.setCurrentIndex(i)
+                break
         for display_option in self.display_options:
             display_option.set_default()
 
@@ -423,7 +429,7 @@ class PlayBlastParams(CtrlWidget):
         '''
         try:
             s, e = self.playblast_panel.manager.get_selected_frame_range()
-        except playblast_manager.Error:
+        except playblast_manager.PlayblastError:
             traceback.print_exc()
             return self.on_set_size_from_playback()
         self.set_range(s, e)
@@ -438,7 +444,7 @@ class PlayBlastParams(CtrlWidget):
         '''
         try:
             s, e = self.playblast_panel.manager.get_animation_range()
-        except playblast_manager.Error:
+        except playblast_manager.PlayblastError:
             traceback.print_exc()
             return False
         self.set_range(s, e)
@@ -453,7 +459,7 @@ class PlayBlastParams(CtrlWidget):
         '''
         try:
             s, e = self.playblast_panel.manager.get_playback_range()
-        except playblast_manager.Error:
+        except playblast_manager.PlayblastError:
             traceback.print_exc()
             return False
         self.set_range(s, e)
@@ -472,14 +478,12 @@ class PlayBlastParams(CtrlWidget):
     def on_set_size_from_render_setting(self):
         print('on_set_size_from_render_setting')
         try:
-            import maya.cmds
-        except ImportError:
-            return False # Means FAIL
-        else:
-            w = maya.cmds.getAttr('defaultResolution.width')
-            h = maya.cmds.getAttr('defaultResolution.height')
-            self.set_size(w, h)
-            return True 
+            w, h = self.playblast_panel.manager.get_render_size()
+        except Exception as err:
+            print('Error getting size from Render:\n'+str(err))
+            return False
+        self.set_size(w, h)
+        return True
     
     def on_set_bg_color(self, v):
         self.bg_color.setStyleSheet(
@@ -501,7 +505,7 @@ class PlayBlastParams(CtrlWidget):
         for i, (name, value) in enumerate(self.scale_options):
             if value == scale:
                 self.scale_combo.setCurrentIndex(i)
-        
+
     def get_blast_options(self):
         ret = {}
         
@@ -519,6 +523,11 @@ class PlayBlastParams(CtrlWidget):
             ret['end'] = int(self.end.text())
         except:
             raise self.ParamError('End Frame')
+
+        try:
+            ret['camera'] = self.camera.currentText()
+        except Exception, e:
+            raise self.ParamError('Camera')
         
         if ret['start'] >= ret['end']:
             raise self.ParamError('Start Frame or End Frame')
@@ -555,6 +564,7 @@ class PlayBlastParams(CtrlWidget):
 
         return ret
 
+
 class PlayBlastHistory(QtWidgets.QListWidget):
     class Error(Exception):
         pass
@@ -572,12 +582,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             self, QtCore.SIGNAL('customContextMenuRequested(QPoint)'),
             self.on_popup
         )
-
-#        self.explore_action = ExploreAction()
-#        self.pd_player_action = PDPlayerAction()
-#        self.media_player_action = MediaPlayerClassicAction()
         
-    #@AntiSlotCrash
     def on_popup(self, pos):
         item = self.itemAt(pos)
         menu = QtWidgets.QMenu(self)
@@ -704,7 +709,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_refresh(self):
         try:
             history = self.playblast_panel.manager.get_history()
-        except playblast_manager.Error, err:
+        except playblast_manager.PlayblastError, err:
             QtWidgets.QMessageBox.critical(
                 self, 'Supa Blast Error', str(err)
             )
@@ -715,35 +720,21 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             self.add_entry(blast)
     
     def on_play_movie(self, blast):
-        # context = PathActionContext(blast.movie_path().path)
-        # try:
-        #    self.media_player_action(context)
-        # except Exception as err:
-        #    raise Exception('Could not launch MediaPlayerClassic to read blast movie :/ (%s)', err)
         self.playblast_panel.manager.view_blast_movie(blast)
             
     def on_view_sequence(self, blast):
-        # context = PathActionContext(
-        #    '%s/%s' % (
-        #        blast.seq_path().path,
-        #        blast.seq_pattern().replace('*', str(blast.start).zfill(4))
-        #        )
-        #    )
-        # self.pd_player_action(context)
         self.playblast_panel.manager.view_blast_seq(blast)
 
     def on_view_bab(self, blast):
         self.playblast_panel.manager.view_bab(blast)
         
     def on_explore(self, blast):
-        # context = PathActionContext(path)
-        # self.explore_action(context)
         self.playblast_panel.manager.explore_blast(blast)
     
     def on_extract_blast_images(self, blast):
         try:
             self.playblast_panel.manager.extract_blast_images(blast)
-        except playblast_manager.Error, err:
+        except playblast_manager.PlayblastError, err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Extract Images',
@@ -753,7 +744,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_make_blast_movie(self, blast):
         try:
             self.playblast_panel.manager.make_blast_movie(blast)
-        except playblast_manager.Error, err:
+        except playblast_manager.PlayblastError, err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Make Movie',
@@ -763,7 +754,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_blast_missing_range(self, blast):
         try:
             self.playblast_panel.manager.blast_missing_range(blast)
-        except playblast_manager.Error, err:
+        except playblast_manager.PlayblastError, err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Blast Missing Ranges',
@@ -793,7 +784,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
 
         try:
             self.playblast_panel.manager.publish_blast(blast, publish_message, validate)
-        except playblast_manager.Error, err:
+        except playblast_manager.PlayblastError, err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Publish',
@@ -806,27 +797,27 @@ class PlayBlastPanel(QtWidgets.QWidget):
 
     def __init__(self, parent, montage_range_value,
                  play_seq_action, play_movie_action, play_bab_action,
-                 explore_action, publish_blast_action, local_path, scene_path):
+                 explore_action, publish_blast_action, default_camera, local_path, scene_path):
         super(PlayBlastPanel, self).__init__(parent, QtCore.Qt.Window)
-        
+
         self.manager = playblast_manager.PlayBlastManager(
             montage_range_value,
             play_seq_action, play_movie_action, play_bab_action,
-            explore_action, publish_blast_action, local_path, scene_path
+            explore_action, publish_blast_action, default_camera, local_path, scene_path
         )
-        
+
         self.setWindowTitle('Supa Blast')
         self.setLayout(QtWidgets.QVBoxLayout())
         splitter = QtWidgets.QSplitter(self)
         self.layout().addWidget(splitter)
-        
+
         self.param_panel = PlayBlastParams(self)
-        
+
         self.history_panel = PlayBlastHistory(self)
 
         splitter.addWidget(self.param_panel)
         splitter.addWidget(self.history_panel)
-        
+
         close, blast_seq, blast_mov = self.param_panel._add_buttons(
             self, 'Close', 'Blast Sequence', 'Blast Movie'
         )
@@ -835,13 +826,13 @@ class PlayBlastPanel(QtWidgets.QWidget):
         self.connect(close, QtCore.SIGNAL('clicked(bool)'), self.hide)
 
         self.history_panel.on_refresh()
-    
+
         splitter.setStretchFactor(1, 2)
         self.resize(self.param_panel.minimumWidth()+900, self.minimumHeight())
-        
+
     def refresh(self):
         self.history_panel.on_refresh()
-        
+
     def get_blast_options(self):
         try:
             return self.param_panel.get_blast_options()
@@ -852,32 +843,39 @@ class PlayBlastPanel(QtWidgets.QWidget):
             raise
         except Exception as err:
             QtWidgets.QMessageBox.critical(
-                self, 'Error???', str(err)
+                self, 'Error:', str(err)
             )
-            raise 
-        
-    #@AntiSlotCrash
+            raise
+
+    def blast(self, params):
+        try:
+            blast = self.manager.blast(**params)
+        except playblast_manager.PlayblastError as err:
+            QtWidgets.QMessageBox.critical(
+                self, 'Error:', str(err)
+            )
+            raise
+        else:
+            self.history_panel.on_refresh()
+            self.history_panel.on_view_sequence(blast)
+
     def on_blast_mov(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.MOV
         print('Supa Blast Movie:', params)
-        blast = self.manager.blast(**params)
-        self.history_panel.on_refresh()
-        self.history_panel.on_play_movie(blast)
-        
-    #@AntiSlotCrash
+        self.blast(params)
+
+
     def on_blast_seq(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.SEQ
         print('Supa Blast Sequence:', params)
-        blast = self.manager.blast(**params)
-        self.history_panel.on_refresh()
-        self.history_panel.on_view_sequence(blast)
+        self.blast(params)
 
 
 def show_panel(montage_range_value, play_seq_action,
                play_movie_action, play_bab_action, explore_action,
-               publish_blast_action, local_path, scene_path):
+               publish_blast_action, default_camera, local_path, scene_path):
     import utils
     try:
         mw = utils.get_main_window("PlayBlast Panel creation aborted.")
@@ -885,7 +883,7 @@ def show_panel(montage_range_value, play_seq_action,
         panel = PlayBlastPanel(
             mw,
             montage_range_value, play_seq_action, play_movie_action, play_bab_action,
-            explore_action, publish_blast_action, local_path, scene_path
+            explore_action, publish_blast_action, default_camera, local_path, scene_path
         )
         panel.show()
     except RuntimeError as e:

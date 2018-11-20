@@ -175,6 +175,7 @@ class OnValidateParams(flow.Object):
     ICON = 'rvs_valid'
 
     do_bake = flow.Param(True).ui(editor='bool')
+    do_blast = flow.Param(True).ui(editor='bool')
 
 
 def apply_casting(message, status, asset_infos):
@@ -325,7 +326,7 @@ class CreateAdditionalBksnClientAction(MayaToolActionScript):
 
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
                            play_bab_action, explore_action, publish_blast_action,
-                           local_path, scene_path):
+                           default_camera, local_path, scene_path):
     from smks_studio.flow.organ.organ_procs.maya import playblast_gui as maya_playblast_gui
 
     maya_playblast_gui.show_panel(
@@ -333,7 +334,7 @@ def show_playblast_manager(montage_range_value, play_seq_action, play_movie_acti
         play_seq_action, play_movie_action, play_bab_action,
         explore_action,
         publish_blast_action,
-        local_path, scene_path
+        default_camera, local_path, scene_path
     )
 
     
@@ -428,6 +429,11 @@ class ShowPlayBlastManager(MayaToolActionScript):
         dir, base = os.path.split(scene_path)
         local_path = 'E:\\LOCAL_STORE_P'+os.path.splitdrive(dir)[-1]+'\\'+base.split('.',1)[0]+'_blasts'
 
+        default_camera = ''
+        cameras = self._anim.shot.casting.get_blast_camera_names()
+        if cameras:
+            default_camera = cameras[0]
+
         montage_range_value = self.montage_range
         play_seq_action = self._play_blast_sequence
         play_movie_action = self._play_blast_movie
@@ -440,7 +446,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
             play_seq_action, play_movie_action, play_bab_action,
             explore_action,
             publish_blast_action,
-            local_path, scene_path
+            default_camera, local_path, scene_path
         )
         return self.get_result(close=True)
 
@@ -555,6 +561,14 @@ class Anim(ShotTask):
                 self.shot.bake.update_archive.submit.submit_from_anim_validation()
             else:
                 self.log.add_entry('Validate Scene', 'Configured to not submit bake...')
+            if self.on_validate_options.do_blast.get():
+                self.log.add_entry('Validate Scene', 'Submitting blast job.')
+                _paused = self.shot.anim.submit_blast.submit.job_settings.paused.get()
+                self.shot.anim.submit_blast.submit.job_settings.paused.set(False)
+                self.shot.anim.submit_blast.submit.run('')
+                self.shot.anim.submit_blast.submit.job_settings.paused.set(_paused)
+            else:
+                self.log.add_entry('Validate Scene', 'Configured to not submit blast...')
 
     def summary(self):
         return self.scene.summary()

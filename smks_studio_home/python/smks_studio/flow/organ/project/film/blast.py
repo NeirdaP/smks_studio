@@ -19,7 +19,7 @@ from ...utils.python import get_call_script
 
 def render_blast(
         worker, log_filename, maya_settings, anim_scene, camera_name, first, last,
-        width, height, scale, bg_color, output_folder
+        width, height, scale, bg_color, display_types, display_options, output_folder
 ):
     import os
     import tempfile
@@ -41,15 +41,12 @@ def render_blast(
     maya_assets_module.open_scene(anim_scene, maya_settings, worker.message)
     try:
         worker.set_progress(2, NB_STEPS, 'Render Blast')
-        with maya_assets_module.solo_renderable(camera_name, 'camera'):
-            manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, blast_path, anim_scene)
-            blast = manager.blast(type=playblast_manager.SEQ, start=first, end=last, width=width, height=height,
-                                  scale=scale, bg_color=bg_color,
-                                  supa_distord_compatible=False, display_types='', display_options=[])
-            blast_path = blast.seq_path()
-            file_pattern = blast.seq_pattern()
-            # maya_assets_module.render_blast(os.path.join(blast_path, os.path.basename(anim_scene)), camera_name)
-            # file_pattern = os.path.basename(anim_scene) + '.*.png'
+        manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
+        blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, start=first, end=last, width=width, height=height,
+                              scale=scale, bg_color=bg_color,
+                              supa_distord_compatible=False, display_types=display_types, display_options=display_options)
+        blast_path = blast.seq_path()
+        file_pattern = blast.seq_pattern()
     except Exception:
         maya_assets_module.close_current_scene(worker.message)
         shutil.rmtree(_tmp_directory)
@@ -69,7 +66,7 @@ def render_blast(
 
 
 class ColorChoice(flow.values.ChoiceValue):
-    STRICT_CHOICES = True
+    STRICT_CHOICES = False
 
     CHOICES = {
         'Red': (1.0, 0.0, 0.0),
@@ -89,12 +86,18 @@ class ColorChoice(flow.values.ChoiceValue):
         return self.CHOICES.keys()
 
     def get_selected_color(self):
-        return self.CHOICES[self.get()]
+        try:
+            iter(self.get())  # is it a tuple or a list ?
+        except TypeError:
+            if self.get() in self.CHOICES:
+                return self.CHOICES[self.get()]
+        return self.get()
 
 
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
-    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
+    pool = flow.Param('SUPAFARM', muster_submit.PoolValue)
+    paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')
 
     def reset(self):
         super(JobSettingsGroup, self).reset()
@@ -158,7 +161,7 @@ class BlastRenderJob(MayaLocalJob):
     _anim_group = flow.Parent(3)
     _shot = flow.Parent(4)
 
-    NEW_VERSION = '<New>'
+    NEW_VERSION = ''
 
     cam_names = flow.Param('').ui(editable=False)
     first_frame = flow.Param(0).ui(editable=False)
@@ -167,6 +170,8 @@ class BlastRenderJob(MayaLocalJob):
     height = flow.Param(720).ui(editable=False)
     scale = flow.Param(1.0).ui(editable=False)
     bg_color = flow.Param(ColorChoice.get_default(), ColorChoice).ui(editable=False)
+    display_types = flow.Param('').ui(editable=False)
+    display_options = flow.Param('').ui(editable=False)
     publish_message = flow.Param('').ui(editable=False)
     validate = flow.Param(False).ui(editor='bool', editable=False)
     version = flow.Param(NEW_VERSION).ui(editable=False)
@@ -189,6 +194,8 @@ class BlastRenderJob(MayaLocalJob):
         self.scale.set(settings_dict.get('scale', self.scale.get()))
         self.bg_color.set(settings_dict.get('bg_color', self.bg_color.get()))
         self.cam_names.set(settings_dict.get('cam_names', self.cam_names.get()))
+        self.display_types.set('|'.join(settings_dict.get('display_types', [])) or self.display_types.get())
+        self.display_options.set('|'.join(settings_dict.get('display_options', [])) or self.display_options.get())
 
     def _build_script(self):
         anim_scene = self.get_anim_scene()
@@ -211,6 +218,8 @@ class BlastRenderJob(MayaLocalJob):
             height=self.height.get(),
             scale=self.scale.get(),
             bg_color=self.bg_color.get_selected_color(),
+            display_types=self.display_types.get().split('|'),
+            display_options=[(option, True) for option in self.display_options.get().split('|') if option],
             output_folder=output_folder,
         )
         return def_script + '\n' + call_script
@@ -293,23 +302,58 @@ class SubmitAction(flow.Action):
         raise NotImplementedError()
 
 
+class CamNamesValue(muster_submit.CamNamesValue):
+
+    def get_default_value(self):
+        v = ['CAMERA_id*:camera']
+        shot = self.get_muster_group().get_shot()
+        if shot is not None:
+            v = ' '.join(shot.casting.get_blast_camera_names())
+        return v
+
+
+class BlastDisplayTypes(flow.values.MultiChoiceValue):
+
+    def choices(self):
+        from ...organ_procs.assets.maya.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
+        return _DISPLAY_TYPE_TO_MENU_NAME.keys()
+
+    def get_menu_name(self):
+        from ...organ_procs.assets.maya.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
+        return _DISPLAY_TYPE_TO_MENU_NAME[self.get()]
+
+
+class BlastDisplayOptions(flow.values.MultiChoiceValue):
+
+    # NOTE: See playblast_manager.ALL_DISPLAY_OPTION_TYPES
+    CHOICES = [
+        'AmbiantOcclusionDisplayOption',
+        'MotionBlurDisplayOption',
+        'DepthOfFieldDisplayOption',
+        'AntiAliasingDisplayOption',
+    ]
+
+
 class SubmitMusterAction(SubmitAction):
 
     _blast_submit_group = flow.Parent()
     _anim = flow.Parent(2)
 
     # with flow.group('Blast'):
-    cam_names = flow.Param('', muster_submit.CamNamesValue)
-    first = flow.Param(None, muster_submit.FirstFrameValue)
-    last = flow.Param(None, muster_submit.LastFrameValue)
-    width = flow.Param(1280, muster_submit.WidthValue)
-    height = flow.Param(720, muster_submit.HeightValue)
-    scale = flow.Param(1.0)
-    bg_color = flow.Param(ColorChoice.get_default(), ColorChoice)
+    cam_names = flow.Param('', CamNamesValue).ui(hidden=True)
+    first = flow.Param('', muster_submit.FirstFrameValue).ui(hidden=True)
+    last = flow.Param('', muster_submit.LastFrameValue).ui(hidden=True)
+    range = flow.Computed().ui(hidden=True)
+    width = flow.Param('', muster_submit.WidthValue).ui(hidden=True)
+    height = flow.Param('', muster_submit.HeightValue).ui(hidden=True)
+    scale = flow.Param(1.0).ui(hidden=True)
+    bg_color = flow.Param(ColorChoice.get_default(), ColorChoice).ui(hidden=True)
+    display_types = flow.Param([], BlastDisplayTypes).ui(hidden=True)
+    display_options = flow.Param([], BlastDisplayOptions).ui(hidden=True)
 
     # sep = flow.Separator()
     # with flow.group('Publish'):
-    version = flow.Param(BlastRenderJob.NEW_VERSION)  # muster_submit.SubmitVersion too long to load
+    version = flow.Param(BlastRenderJob.NEW_VERSION).ui(placeholder='(New version is created by default)')  # muster_submit.SubmitVersion too long to load
     publish_message = flow.SessionParam('')
     validate = flow.SessionParam(False).ui(editor='bool')
 
@@ -320,22 +364,71 @@ class SubmitMusterAction(SubmitAction):
 
     def __init__(self, parent, name):
         super(SubmitMusterAction, self).__init__(parent, name)
-        if self.first.get() is None:
-            self.first.do_set_default()
-        if self.last.get() is None:
-            self.last.do_set_default()
+        self.params_ui = None
+        self.buttons = None
 
-    def get_buttons(self):
-        self.message.set('Submit a blast job to Muster:')
-        return [self.CANCEL, self.OK]
+    def compute_child_value(self, child_value):
+        if child_value is self.range:
+            self.range.set([int(self.first.get_default_value()),
+                            int(self.last.get_default_value())])
+            return
+        return super(SubmitMusterAction, self).compute_child_value(child_value)
 
     def needs_dialog(self):
         return True
 
+    def get_buttons(self):
+        self.message.set('Submit playblast to Muster:')
+        return [self.CANCEL, self.OK]
+
+    def playblast_dialog(self):
+        from qtpy import QtWidgets
+
+        from ...organ_procs.maya.playblast_gui import PlayBlastParams
+        from ...organ_procs.assets.maya.playblast_manager import PlayBlastManager
+
+        _submit_ = self
+
+        class StandalonePlayBlastManager(PlayBlastManager):
+
+            def get_render_size(self):
+                return int(_submit_.width.get_default_value()), int(_submit_.height.get_default_value())
+
+        dialog = QtWidgets.QDialog()
+        dialog.manager = StandalonePlayBlastManager(self.range, None, None, None, None, None,
+                                          self.cam_names.get() or self.cam_names.get_default_value(),
+                                          self._anim.blast.folder.dirname.get(), self._anim.scene.path())
+
+        dialog.setLayout(QtWidgets.QVBoxLayout())
+        self.params_ui = PlayBlastParams(dialog)
+        self.buttons = QtWidgets.QDialogButtonBox()
+        self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.buttons.accepted.connect(dialog.accept)
+        self.buttons.rejected.connect(dialog.reject)
+        dialog.layout().addWidget(self.params_ui)
+        dialog.layout().addWidget(self.buttons)
+
+        return dialog.exec_() == QtWidgets.QDialog.Accepted
+
+    def update_params(self):
+        if self.params_ui:
+            self.cam_names.set(self.params_ui.camera.currentText())
+            self.first.set(int(self.params_ui.start.text()))
+            self.last.set(int(self.params_ui.end.text()))
+            self.width.set(int(self.params_ui.width.text()))
+            self.height.set(int(self.params_ui.height.text()))
+            self.scale.set(float(self.params_ui.scale_options[self.params_ui.scale_combo.currentIndex()][1]))
+            self.display_types.set(list(self.params_ui.display_configs[self.params_ui.display_combo.currentIndex()][1]))
+            self.display_options.set([ display_option.__class__.__name__ for display_option in self.params_ui.display_options if display_option.active])
+            self.bg_color.set([float(i) for i in self.params_ui.bg_color.text().split(',')])
+
     def run(self, button):
-        self._muster_group.do_submit()
-        self._muster_group.jobs.touch()
-        self._blast_submit_group.maya_jobs.touch()
+        if button != self.CANCEL:
+            if self.playblast_dialog():
+                self.update_params()
+                self._muster_group.do_submit()
+                self._muster_group.jobs.touch()
+                self._blast_submit_group.maya_jobs.touch()
 
     def get_shot(self):
         return self._anim.shot
@@ -349,18 +442,20 @@ class SubmitMusterAction(SubmitAction):
         self.last.reset()
         self.width.reset()
         self.height.reset()
-        self.scale.reset()
+        self.scale.set(1.0)
         self.bg_color.reset()
         self.job_settings.reset()
 
     def as_dict(self):
         settings = dict(
-            cam_names=self.cam_names.get(),
-            first=self.first.get(),
-            last=self.last.get(),
-            width=self.width.get(),
-            height=self.height.get(),
+            cam_names=self.cam_names.get() or self.cam_names.get_default_value(),
+            first=self.first.get() or self.first.get_default_value(),
+            last=self.last.get() or self.last.get_default_value(),
+            width=self.width.get() or self.width.get_default_value(),
+            height=self.height.get() or self.height.get_default_value(),
             scale=self.scale.get(),
+            display_types=self.display_types.get(),
+            display_options=self.display_options.get(),
             bg_color=self.bg_color.get(),
         )
         settings.update(self.job_settings.as_dict())
@@ -415,7 +510,7 @@ class BlastMusterSubmit(muster_submit.MusterSubmitGroup):
             scene_object, vrak_object, output_path, maya_project_path,
             settings_dict
     ):
-        import smks_studio.flow.organ.run_mayapy  # check module
+        # import smks_studio.flow.organ.run_mayapy  # check module
 
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
@@ -427,7 +522,7 @@ class BlastMusterSubmit(muster_submit.MusterSubmitGroup):
         job.validate.set(self.submit.validate.get())
         job.set_settings(settings_dict)
 
-        worker_module_name = "smks_studio.flow.organ.run_mayapy"
+        worker_module_name = "smks_studio.flow.organ.worker"
         args = ' '.join([
             '-m',
             worker_module_name,
@@ -436,7 +531,7 @@ class BlastMusterSubmit(muster_submit.MusterSubmitGroup):
         env = self.get_env()
 
         job_ids = muster.submit_script_job(
-            "I:/bin/Python273_KBR/python.exe", args, dept, scene_object, env=env, pools=pools,
+            r"D:/Autodesk/Maya2015/bin/mayapy.exe", args, dept, scene_object, env=env, pools=pools,
             priority=priority, packet_size=packet_size, paused=paused
         )
         return job_ids

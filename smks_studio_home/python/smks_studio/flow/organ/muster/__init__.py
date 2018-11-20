@@ -189,7 +189,7 @@ class Muster(flow.Object):
     
     def fetch_pools(self):
         self._log('Fetching Pools', 'not yet implemented, returning static list')
-        return ['SUPA_ALL', 'NUKE']
+        return ['SUPA_ALL', 'SUPAFARM', 'NUKE']
     
     def log_error(self, context_description, err_description):
         self._log('Error', context_description+': '+err_description)
