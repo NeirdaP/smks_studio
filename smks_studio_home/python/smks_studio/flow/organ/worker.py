@@ -70,12 +70,17 @@ class WorkerSession(KabaretSession):
             exec(script, namespace, namespace)
         except Exception as err:
             import traceback
+            import time
+
             print('----------- CLIENT ACTION ERROR TRACE --------------')
             traceback.print_exc()
             print('-------------------------------------------------')
             print('logging error in client action:', str(err))
             self.job.on_error(str(err) + '\n' + '*'*10 + '\n\nInternal:\n' + traceback.format_exc())
-            raw_input("Press Enter to continue...")
+            for i in range(10):
+                sys.stderr.write('.')
+                sys.stderr.flush()
+                time.sleep(1)
         else:
             self.job.finish()
 
