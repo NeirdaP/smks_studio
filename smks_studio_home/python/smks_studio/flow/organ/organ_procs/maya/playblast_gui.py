@@ -230,6 +230,107 @@ class CtrlWidget(QtWidgets.QWidget):
         return lb
 
 
+class PlayBlastHUDParams(object):
+
+    def __init__(self):
+        super(PlayBlastHUDParams, self).__init__()
+        self.parent = None
+        self.group = None
+        self.hud_size = None
+        self.font_size = None
+        self.hud_background = None
+        self.hud_foreground = None
+
+        self.hud_size_values = (
+            'Small',
+            'Large',
+        )
+
+        self.font_size_values = (
+            'Small',
+            'Large',
+        )
+
+        self.hud_background_values = (
+            ('None', None),
+            ('Red', (1.0, 0.0, 0.0)),
+            ('Green', (0.0, 1.0, 0.0)),
+            ('Blue', (0.0, 0.0, 1.0)),
+            ('Dark Red', (0.5, 0.0, 0.0)),
+            ('Dark Green', (0.0, 0.5, 0.0)),
+            ('Dark Blue', (0.0, 0.0, 0.5)),
+            ('Black', (0.0, 0.0, 0.0)),
+            ('Dark Grey', (0.4, 0.4, 0.4)),
+            ('Light Grey', (0.6, 0.6, 0.6)),
+            ('White', (1.0, 1.0, 1.0)),
+        )
+
+        self.hud_foreground_values = (
+            ('Red', (1.0, 0.0, 0.0)),
+            ('Green', (0.0, 1.0, 0.0)),
+            ('Blue', (0.0, 0.0, 1.0)),
+            ('Dark Red', (0.5, 0.0, 0.0)),
+            ('Dark Green', (0.0, 0.5, 0.0)),
+            ('Dark Blue', (0.0, 0.0, 0.5)),
+            ('Black', (0.0, 0.0, 0.0)),
+            ('Dark Grey', (0.4, 0.4, 0.4)),
+            ('Light Grey', (0.6, 0.6, 0.6)),
+            ('White', (1.0, 1.0, 1.0)),
+        )
+
+        self.default_size = 2
+        self.default_bg_color = 8
+        self.default_fg_color = 4
+
+    def add_to_ctrl_widget(self, parent):
+        self.parent = parent
+        self.group = parent._add_group('HUD')
+        self.hud_size = parent._add_combo(self.group, 'HUD Size')
+        self.font_size = parent._add_combo(self.group, 'Text Size')
+        self.hud_background = parent._add_combo(self.group, 'Text Background')
+        self.hud_foreground = parent._add_combo(self.group, 'Text Color')
+
+    def _setup_and_connect(self):
+        if self.parent:
+            self.hud_size.addItems(self.hud_size_values)
+            self.font_size.addItems(self.font_size_values)
+            self.hud_background.addItems([key for key, value in self.hud_background_values])
+            self.hud_foreground.addItems([key for key, value in self.hud_foreground_values])
+
+            self.parent.connect(self.hud_background, QtCore.SIGNAL('currentIndexChanged(int)'),
+                                self.on_background_changed)
+            self.parent.connect(self.hud_foreground, QtCore.SIGNAL('currentIndexChanged(int)'),
+                                self.on_foreground_changed)
+
+    def on_background_changed(self, index):
+        self.hud_background.setStyleSheet(
+            'color: %(col)s;'%{
+                'col': QtGui.QColor(*[i*255 for i in self.hud_background_values[index][1]]).name()
+            }
+        )
+
+    def on_foreground_changed(self, index):
+        self.hud_foreground.setStyleSheet(
+            'color: %(col)s;'%{
+                'col': QtGui.QColor(*[i*255 for i in self.hud_foreground_values[index][1]]).name()
+            }
+        )
+
+    def set_defaults(self):
+        self.hud_size.setCurrentIndex(self.default_size)
+        self.font_size.setCurrentIndex(self.default_size)
+        self.hud_background.setCurrentIndex(self.default_bg_color)
+        self.hud_foreground.setCurrentIndex(self.default_fg_color)
+
+    def get_params(self):
+        return {
+            'blockSize': self.hud_size.currentText().lower(),
+            'labelFontSize': self.font_size.currentText().lower(),
+            'text_color': self.hud_foreground_values[self.hud_foreground.currentIndex()][1],
+            'text_background': self.hud_background_values[self.hud_background.currentIndex()][1]
+        }
+
+
 class PlayBlastParams(CtrlWidget):
     class ParamError(Exception):
         def __init__(self, param_name):
@@ -310,7 +411,8 @@ class PlayBlastParams(CtrlWidget):
             ),
             ('All', playblast_manager.ALL_DISPLAY_TYPES),
         )
-        
+
+        self.hud_options = PlayBlastHUDParams()
         self.display_options = [ display_option_type() for display_option_type in playblast_manager.ALL_DISPLAY_OPTION_TYPES ]
 
         self.default_scale_config_index = 0        
@@ -350,6 +452,8 @@ class PlayBlastParams(CtrlWidget):
 
         for display_option in self.display_options:
             display_option.build_controls(self, group)
+
+        self.hud_options.add_to_ctrl_widget(self)
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
@@ -393,6 +497,8 @@ class PlayBlastParams(CtrlWidget):
 
         self.display_combo.addItems([ n for n, v in self.display_configs ])
 
+        self.hud_options._setup_and_connect()
+
     def set_defaults(self):
         self.set_default_range()
         self.set_default_size()
@@ -406,6 +512,7 @@ class PlayBlastParams(CtrlWidget):
                 break
         for display_option in self.display_options:
             display_option.set_default()
+        self.hud_options.set_defaults()
 
     def set_default_range(self):
         if not self.on_set_range_from_selection():
@@ -559,6 +666,11 @@ class PlayBlastParams(CtrlWidget):
         
         try:
             ret['display_options'] = [ (display_option.__class__.__name__, display_option.active) for display_option in self.display_options ]
+        except:
+            raise self.ParamError('Display Options')
+
+        try:
+            ret['hud_options'] = self.hud_options.get_params()
         except:
             raise self.ParamError('Display Options')
 
@@ -864,7 +976,6 @@ class PlayBlastPanel(QtWidgets.QWidget):
         params['type'] = playblast_manager.MOV
         print('Supa Blast Movie:', params)
         self.blast(params)
-
 
     def on_blast_seq(self, checked=None):
         params = self.param_panel.get_blast_options()

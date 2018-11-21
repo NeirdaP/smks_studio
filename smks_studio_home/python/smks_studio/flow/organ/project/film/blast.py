@@ -43,8 +43,8 @@ def render_blast(
         worker.set_progress(2, NB_STEPS, 'Render Blast')
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
         blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, start=first, end=last, width=width, height=height,
-                              scale=scale, bg_color=bg_color,
-                              supa_distord_compatible=False, display_types=display_types, display_options=display_options)
+                              scale=scale, bg_color=bg_color, supa_distord_compatible=False,
+                              display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
         file_pattern = blast.seq_pattern()
     except Exception:
@@ -522,7 +522,7 @@ class BlastMusterSubmit(muster_submit.MusterSubmitGroup):
         job.validate.set(self.submit.validate.get())
         job.set_settings(settings_dict)
 
-        worker_module_name = "smks_studio.flow.organ.worker"
+        worker_module_name = "smks_studio.flow.organ.run_mayapy"
         args = ' '.join([
             '-m',
             worker_module_name,
@@ -531,7 +531,7 @@ class BlastMusterSubmit(muster_submit.MusterSubmitGroup):
         env = self.get_env()
 
         job_ids = muster.submit_script_job(
-            r"D:/Autodesk/Maya2015/bin/mayapy.exe", args, dept, scene_object, env=env, pools=pools,
+            r"I:/bin/Python273_KBR/python.exe", args, dept, scene_object, env=env, pools=pools,
             priority=priority, packet_size=packet_size, paused=paused
         )
         return job_ids

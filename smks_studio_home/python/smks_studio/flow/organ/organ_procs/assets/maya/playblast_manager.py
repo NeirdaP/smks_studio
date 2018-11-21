@@ -256,6 +256,7 @@ class BlastInfos(object):
         'supa_distord_compatible',
         'display_types',
         'display_options',
+        'hud_options',
         'timestamp',
         'published_version',
     )
@@ -291,7 +292,7 @@ class BlastInfos(object):
     
     @classmethod
     def create(cls, blast_path, camera, start, end, width, height, scale, bg_color,
-               supa_distord_compatible, display_types, display_options):
+               supa_distord_compatible, display_types, display_options, hud_options):
         path = blast_path
         timestamp = time.time()
         blast_dir = str(int(timestamp))
@@ -320,6 +321,7 @@ class BlastInfos(object):
         blast.display_types = display_types
         blast.display_options = display_options # list of option_type_str:active_bool
         blast.timestamp = timestamp
+        blast.hud_options = hud_options
         blast.has_mov = type == MOV
         blast.has_seq = type == SEQ
         blast.seq_disk_range = (-1, -1)
@@ -337,6 +339,7 @@ class BlastInfos(object):
         self.bg_color = (160, 160, 160)
         self.display_types = self.camera = ''
         self.display_options = []
+        self.hud_options = {}
         self.published_version = None
         self.seq_disk_range = (-1, -1)
         self.supa_distord_compatible = self.has_mov = self.has_seq = False
@@ -353,6 +356,7 @@ class BlastInfos(object):
         self.supa_distord_compatible = False
         self.display_types = '???'
         self.display_options = []
+        self.hud_options = {}
         self.timestamp = 0
         self.published_version = None
         self.camera = ''
@@ -544,10 +548,11 @@ class PlayBlastManager(object):
         self._assert_current_scene()
         return BlastInfos.get_history(self.local_path)
 
-    def blast(self, type, camera, start, end, width, height, scale, bg_color, supa_distord_compatible, display_types, display_options):
+    def blast(self, type, camera, start, end, width, height, scale, bg_color, supa_distord_compatible,
+              display_types, display_options, hud_options):
         self._assert_current_scene()
         blast = BlastInfos.create(self.local_path, camera, start, end, width, height, scale, bg_color,
-                                  supa_distord_compatible, display_types, display_options)
+                                  supa_distord_compatible, display_types, display_options, hud_options)
         print('Blast Created:', blast.path)
         self._do_blast(type, blast)
         return blast
@@ -710,85 +715,116 @@ class PlayBlastManager(object):
             for block in range(last_block):
                 maya.cmds.headsUpDisplay(removePosition=[section, block])
                 
-    def _add_playblast_hud(self, camera, start, end):
+    def _add_playblast_hud(self, camera, start, end, hud_options):
         print('>>>> Setting Up Blast HUD')
         maya = self._get_maya()
         self._clear_hud()
+
+        restore_data = {}
         
         #--- lower left
 
         hud_cb_name = 'organ_hud_ll_cb'
-        hud_button_name = 'organ_hud_ll_button'
+        hud_ll_display_name = 'organ_hud_ll_button'
         shot_id = os.path.basename(self.local_path)
         dt = time.strftime(time.strftime('%Y-%m-%d'))
 
-        def hud_update_ll(hbt=hud_button_name, _shot_id=shot_id, _dt=dt, *args):
+        if hud_options.get('text_background'):
+            display_class = maya.cmds.hudButton
+            color_index = maya.cmds.displayColor('headsUpDisplayButtons', q=True, dormant=True)
+            restore_data['text_background'] = maya.cmds.colorIndex(color_index, q=True)
+            maya.cmds.colorIndex(color_index, *hud_options.get('text_background'))
+            try:
+                maya.cmds.displayColor('headsUpDisplayButtons', int(color_index))
+            except RuntimeError:
+                pass # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
+        else:
+            def headsUpDisplay(name, **kwargs):
+                if 'buttonWidth' in kwargs:
+                    del kwargs['buttonWidth']
+                return maya.cmds.headsUpDisplay(name, **kwargs)
+            display_class = headsUpDisplay
+
+        if hud_options.get('text_color'):
+            color_index = maya.cmds.displayColor('headsUpDisplayLabels', q=True, dormant=True)
+            restore_data['text_color'] = maya.cmds.colorIndex(color_index, q=True)
+            maya.cmds.colorIndex(color_index, *hud_options.get('text_color'))
+            try:
+                maya.cmds.displayColor('headsUpDisplayLabels', int(color_index))
+            except RuntimeError:
+                pass # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
+
+        def hud_update_ll(hbt=hud_ll_display_name, _shot_id=shot_id, _dt=dt, *args):
             curr = maya.cmds.currentTime(query=True)
             label = '%s - %s' % (_shot_id, _dt)
-            maya.cmds.hudButton(hbt, e=True, l=label)
+            display_class(hbt, e=True, l=label)
 
         maya.cmds.headsUpDisplay(
-            hud_cb_name, label='', 
+            hud_cb_name,
+            label='',
             section=5, 
             block=1, 
-            blockSize='large', 
-            labelFontSize='large',
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large'),
             command=hud_update_ll, 
-            #attachToRefresh=True,
         )
 
-        maya.cmds.hudButton(
-            hud_button_name, 
-            section=5, 
-            block=0, 
-            visible=True, 
-            label='', 
-            buttonWidth=400, 
-            labelFontSize='large'
+        display_class(
+            hud_ll_display_name,
+            section=5,
+            block=0,
+            visible=True,
+            label='',
+            buttonWidth=400,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large')
         )
 
         #--- lower right
         
         hud_cb_name = 'organ_hud_lr_cb'
-        hud_button_name = 'organ_hud_lr_button'
+        hud_lr_display_name = 'organ_hud_lr_button'
         m_first, m_last = self.get_montage_range()
         b_first, b_last = start, end
         if (m_first, m_last) != (b_first, b_last):
             range_lb = '[%04i->%04i] [!!! %04i->%04i !!!]' % (
                 b_first, b_last, m_first, m_last
             )
-            bw = 400
+            bw = 500
         else:
             range_lb = '[%04i->%04i]' % (m_first, m_last)
             bw = 300
         user = getpass.getuser().upper()
 
-        def hud_update_lr(hbt=hud_button_name, _range_lb=range_lb,
+        def hud_update_lr(hbt=hud_lr_display_name, _range_lb=range_lb,
                           _user=user, cam=camera, *args):
             focal = maya.cmds.getAttr(camera + ".focalLength")
             curr = maya.cmds.currentTime(query=True)
             label = '%s - %04i %s (foc: %.02f)' % (_user, curr, _range_lb, focal)
-            maya.cmds.hudButton(hbt, e=True, l=label)
+            display_class(hbt, e=True, l=label)
 
         maya.cmds.headsUpDisplay(
             hud_cb_name, label='', 
             section=9, 
             block=1, 
-            blockSize='large', 
-            labelFontSize='large',
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large'),
             command=hud_update_lr, 
             attachToRefresh=True,
         )
 
-        maya.cmds.hudButton(
-            hud_button_name, 
-            section=9, 
-            block=0, 
-            visible=True, 
-            label='', 
-            buttonWidth=bw, 
-            labelFontSize='large'
+        display_class(
+            hud_lr_display_name,
+            section=9,
+            block=0,
+            visible=True,
+            label='',
+            buttonWidth=bw,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large')
         )
+
+        return restore_data
 
     def _restore_camera(self, restore_data):
         maya = self._get_maya()
@@ -849,9 +885,30 @@ class PlayBlastManager(object):
         if displayRGBColor:
             for param, value in displayRGBColor.iteritems():
                 maya.cmds.displayRGBColor(param, *value)
-    
+
+    def _restore_hud_overrides(self, restore_data):
+        maya = self._get_maya()
+
+        text_color = restore_data.get('text_color')
+        if text_color:
+            color_index = maya.cmds.displayColor('headsUpDisplayLabels', q=True, dormant=True)
+            maya.cmds.colorIndex(color_index, *text_color)
+            try:
+                maya.cmds.displayColor('headsUpDisplayLabels', int(color_index))
+            except RuntimeError:
+                pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
+
+        text_background = restore_data.get('text_background')
+        if text_background:
+            color_index = maya.cmds.displayColor('headsUpDisplayButtons', q=True, dormant=True)
+            maya.cmds.colorIndex(color_index, *text_background)
+            try:
+                maya.cmds.displayColor('headsUpDisplayButtons', int(color_index))
+            except RuntimeError:
+                pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
+
     @contextlib.contextmanager
-    def _blast_context(self, cam, start, end, display_types, bg_color, supa_distord_compatible, display_options):
+    def _blast_context(self, cam, start, end, display_types, bg_color, supa_distord_compatible, display_options, hud_options):
         maya = self._get_maya()
         is_gui = not maya.cmds.about(batch=True)
         cam = cam or self.default_camera
@@ -864,7 +921,7 @@ class PlayBlastManager(object):
         restore_data.update(self._apply_display_overrides())
 
         if is_gui:
-            self._add_playblast_hud(cam, start, end)
+            restore_data.update(self._add_playblast_hud(cam, start, end, hud_options))
             maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");')
 
         image_format = maya.cmds.getAttr('defaultRenderGlobals.imageFormat')
@@ -880,12 +937,13 @@ class PlayBlastManager(object):
         finally:
             self._restore_display_options(display_options_instances)
             self._restore_background_overrides(restore_data)
-            
+
             maya.cmds.setAttr('defaultRenderGlobals.imageFormat', image_format)
 
             if is_gui:
                 maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");')
                 self._clear_hud()
+                self._restore_hud_overrides(restore_data)
 
             self._restore_display_overrides(restore_data)
             self._restore_cam_overrides(restore_data)
@@ -900,7 +958,7 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         
         with self._blast_context(blast.camera, blast.start, blast.end, blast.display_types, blast.bg_color,
-                                 blast.supa_distord_compatible, blast.display_options):
+                                 blast.supa_distord_compatible, blast.display_options, blast.hud_options):
             if type == MOV:
                 format = 'avi'
                 compression = 'None'
