@@ -278,7 +278,7 @@ class PlayBlastHUDParams(object):
             ('White', (1.0, 1.0, 1.0)),
         )
 
-        self.default_size = 2
+        self.default_size = 1
         self.default_bg_color = 8
         self.default_fg_color = 4
 
