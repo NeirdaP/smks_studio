@@ -300,7 +300,7 @@ class BlastInfos(object):
         i = 0
         while os.path.exists(blast_path):
             i += 1
-            blast_path = path / ('%s_%s' % (blast_dir,i))
+            blast_path = path+'/'+('%s_%s' % (blast_dir,i))
             
         print('Creating Blast Infos:', blast_path)
         os.makedirs(blast_path)
