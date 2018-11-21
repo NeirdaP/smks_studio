@@ -579,7 +579,7 @@ class PlayBlastManager(object):
         
         if playblast_camera:
             maya_cameras = maya.cmds.ls(playblast_camera+'*', type='camera') \
-                           + maya.cmds.listRelatives('camera1', children=True, type='camera')
+                           + maya.cmds.listRelatives(playblast_camera, children=True, type='camera')
             if maya_cameras:
                 playblast_camera = maya_cameras[0]
             else:
