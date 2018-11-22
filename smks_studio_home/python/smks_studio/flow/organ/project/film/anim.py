@@ -14,7 +14,7 @@ from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
-from .blast import PlayBlastGroup, BlastMusterSubmit
+from .blast import PlayBlastGroup, BlastSubmitJobs
 
 
 def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
@@ -523,7 +523,7 @@ class Anim(ShotTask):
     open_blast = flow.Child(OpenBlastAction)
 
     scene = flow.Child(MayaShotTaskScene)
-    submit_blast = flow.Child(BlastMusterSubmit)
+    submit_blast = flow.Child(BlastSubmitJobs)
     blast = flow.Child(PlayBlastGroup)
     
     tools = flow.Child(MayaContextTools).ui(hidden=True)
@@ -556,19 +556,21 @@ class Anim(ShotTask):
 
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
+            if self.on_validate_options.do_blast.get():
+                self.log.add_entry('Validate Scene', 'Submitting blast job.')
+                # _paused = self.shot.anim.submit_blast.submit.job_settings.paused.get()
+                # self.shot.anim.submit_blast.submit.job_settings.paused.set(False)
+                self.shot.anim.submit_blast.submit.publish_message.set('Blast after anim validation')
+                self.shot.anim.submit_blast.submit.run(self.shot.anim.submit_blast.submit.WITH_LAST_PARAM)
+                # self.shot.anim.submit_blast.submit.job_settings.paused.set(_paused)
+            else:
+                self.log.add_entry('Validate Scene', 'Configured to not submit blast...')
             if self.on_validate_options.do_bake.get():
                 self.log.add_entry('Validate Scene', 'Submitting bake job.')
                 self.shot.bake.update_archive.submit.submit_from_anim_validation()
             else:
                 self.log.add_entry('Validate Scene', 'Configured to not submit bake...')
-            if self.on_validate_options.do_blast.get():
-                self.log.add_entry('Validate Scene', 'Submitting blast job.')
-                _paused = self.shot.anim.submit_blast.submit.job_settings.paused.get()
-                self.shot.anim.submit_blast.submit.job_settings.paused.set(False)
-                self.shot.anim.submit_blast.submit.run('')
-                self.shot.anim.submit_blast.submit.job_settings.paused.set(_paused)
-            else:
-                self.log.add_entry('Validate Scene', 'Configured to not submit blast...')
+
 
     def summary(self):
         return self.scene.summary()

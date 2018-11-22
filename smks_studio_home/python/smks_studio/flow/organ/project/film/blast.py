@@ -13,7 +13,7 @@ from ...file.path import FolderMixin
 from ...file.reversion_file import ReversionFolder
 from ...file.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
 from ...muster import submit as muster_submit
-from ...action.local_job import MayaLocalJob, Jobs
+from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
 
@@ -58,7 +58,7 @@ def render_blast(
     to_copy = glob.glob1(blast_path, file_pattern)
     for name in to_copy:
         print('Copying %s -> %s' % ('%s/%s' % (blast_path, name), output_folder))
-        shutil.copy('%s/%s' % (blast_path, name), output_folder)
+        shutil.copyfile('%s/%s' % (blast_path, name), '%s/%s' % (output_folder, name))
 
     worker.set_progress(9, NB_STEPS, 'Cleaning')
     shutil.rmtree(_tmp_directory)
@@ -240,7 +240,6 @@ class BlastRenderJob(MayaLocalJob):
             next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         else:
             next_version = self.version.get()
-        dst = blast_folder.get_version_path(next_version, in_repo=True)
 
         publish_message_with_version = self.publish_message.get()+' \nversion:LastBlast\nversion:'+next_version
 
@@ -249,7 +248,7 @@ class BlastRenderJob(MayaLocalJob):
             publish_message_with_version+(self.validate.get() and '\nVALIDATE' or ''),
             messager=_void_
         )
-        return dst
+        return blast_folder.dirname.get()
 
 
 class BlastSubmitSettings(muster_submit.MusterSubmitSettings):
@@ -360,7 +359,7 @@ class SubmitMusterAction(SubmitAction):
     job_settings = flow.Child(JobSettingsGroup).ui(hidden=True)
 
     ICON = 'muster8'
-    CANCEL, OK = 'Cancel', 'Submit'
+    CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 
     def __init__(self, parent, name):
         super(SubmitMusterAction, self).__init__(parent, name)
@@ -378,8 +377,8 @@ class SubmitMusterAction(SubmitAction):
         return True
 
     def get_buttons(self):
-        self.message.set('Submit playblast to Muster:')
-        return [self.CANCEL, self.OK]
+        self.message.set('Run playblast job:')
+        return [self.CANCEL, self.OK, self.WITH_LAST_PARAM]
 
     def playblast_dialog(self):
         from qtpy import QtWidgets
@@ -396,11 +395,13 @@ class SubmitMusterAction(SubmitAction):
 
         dialog = QtWidgets.QDialog()
         dialog.manager = StandalonePlayBlastManager(self.range, None, None, None, None, None,
-                                          self.cam_names.get() or self.cam_names.get_default_value(),
+                                          self.cam_names.resolved(),
                                           self._anim.blast.folder.dirname.get(), self._anim.scene.path())
 
         dialog.setLayout(QtWidgets.QVBoxLayout())
         self.params_ui = PlayBlastParams(dialog)
+        self.params_ui.start.setText(str(self.first.resolved()))
+        self.params_ui.end.setText(str(self.last.resolved()))
         self.buttons = QtWidgets.QDialogButtonBox()
         self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
         self.buttons.accepted.connect(dialog.accept)
@@ -424,11 +425,13 @@ class SubmitMusterAction(SubmitAction):
 
     def run(self, button):
         if button != self.CANCEL:
-            if self.playblast_dialog():
+            if button != self.WITH_LAST_PARAM:
+                if not self.playblast_dialog():
+                    return
                 self.update_params()
-                self._muster_group.do_submit()
-                self._muster_group.jobs.touch()
-                self._blast_submit_group.maya_jobs.touch()
+            self._muster_group.do_submit()
+            self._muster_group.jobs.touch()
+            self._blast_submit_group.maya_jobs.touch()
 
     def get_shot(self):
         return self._anim.shot
@@ -448,11 +451,11 @@ class SubmitMusterAction(SubmitAction):
 
     def as_dict(self):
         settings = dict(
-            cam_names=self.cam_names.get() or self.cam_names.get_default_value(),
-            first=self.first.get() or self.first.get_default_value(),
-            last=self.last.get() or self.last.get_default_value(),
-            width=self.width.get() or self.width.get_default_value(),
-            height=self.height.get() or self.height.get_default_value(),
+            cam_names=self.cam_names.resolved(),
+            first=self.first.resolved(),
+            last=self.last.resolved(),
+            width=self.width.resolved(),
+            height=self.height.resolved(),
             scale=self.scale.get(),
             display_types=self.display_types.get(),
             display_options=self.display_options.get(),
@@ -462,11 +465,147 @@ class SubmitMusterAction(SubmitAction):
         return settings
 
 
-class BlastMusterSubmit(muster_submit.MusterSubmitGroup):
+class SubmitBlastAction(RunJobAction):
+
+    _blast_submit_group = flow.Parent()
+    _anim = flow.Parent(2)
+
+    # with flow.group('Blast'):
+    cam_names = flow.Param('', CamNamesValue).ui(hidden=True)
+    first = flow.Param('', muster_submit.FirstFrameValue).ui(hidden=True)
+    last = flow.Param('', muster_submit.LastFrameValue).ui(hidden=True)
+    range = flow.Computed().ui(hidden=True)
+    width = flow.Param('', muster_submit.WidthValue).ui(hidden=True)
+    height = flow.Param('', muster_submit.HeightValue).ui(hidden=True)
+    scale = flow.Param(1.0).ui(hidden=True)
+    bg_color = flow.Param(ColorChoice.get_default(), ColorChoice).ui(hidden=True)
+    display_types = flow.Param([], BlastDisplayTypes).ui(hidden=True)
+    display_options = flow.Param([], BlastDisplayOptions).ui(hidden=True)
+
+    # sep = flow.Separator()
+    # with flow.group('Publish'):
+    version = flow.Param(BlastRenderJob.NEW_VERSION).ui(placeholder='(New version is created by default)')  # muster_submit.SubmitVersion too long to load
+    publish_message = flow.SessionParam('')
+    validate = flow.SessionParam(False).ui(editor='bool')
+
+    CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
+
+    def __init__(self, *args, **kwargs):
+        super(SubmitBlastAction, self).__init__(*args, **kwargs)
+        self.params_ui = None
+        self.buttons = None
+
+    def compute_child_value(self, child_value):
+        if child_value is self.range:
+            self.range.set([int(self.first.get_default_value()),
+                            int(self.last.get_default_value())])
+            return
+        return super(SubmitBlastAction, self).compute_child_value(child_value)
+
+    def get_muster_group(self):
+        return self._blast_submit_group
+
+    def _get_jobs(self, button):
+        return self._blast_submit_group.maya_jobs
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Submit playblast to Muster:')
+        return [self.CANCEL, self.OK]
+
+    def _configure_job(self, job, button):
+        job.publish_message.set(self.publish_message.get())
+        job.validate.set(self.validate.get())
+        job.set_settings(self.as_dict())
+
+    def playblast_dialog(self):
+        from qtpy import QtWidgets
+
+        from ...organ_procs.maya.playblast_gui import PlayBlastParams
+        from ...organ_procs.assets.maya.playblast_manager import PlayBlastManager
+
+        _submit_ = self
+
+        class StandalonePlayBlastManager(PlayBlastManager):
+
+            def get_render_size(self):
+                return int(_submit_.width.get_default_value()), int(_submit_.height.get_default_value())
+
+        dialog = QtWidgets.QDialog()
+        dialog.manager = StandalonePlayBlastManager(self.range, None, None, None, None, None,
+                                          self.cam_names.get() or self.cam_names.get_default_value(),
+                                          self._anim.blast.folder.dirname.get(), self._anim.scene.path())
+
+        dialog.setLayout(QtWidgets.QVBoxLayout())
+        self.params_ui = PlayBlastParams(dialog)
+        self.params_ui.start.setText(str(self.first.resolved()))
+        self.params_ui.end.setText(str(self.last.resolved()))
+        self.buttons = QtWidgets.QDialogButtonBox()
+        self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.buttons.accepted.connect(dialog.accept)
+        self.buttons.rejected.connect(dialog.reject)
+        dialog.layout().addWidget(self.params_ui)
+        dialog.layout().addWidget(self.buttons)
+
+        return dialog.exec_() == QtWidgets.QDialog.Accepted
+
+    def update_params(self):
+        if self.params_ui:
+            self.cam_names.set(self.params_ui.camera.currentText())
+            self.first.set(int(self.params_ui.start.text()))
+            self.last.set(int(self.params_ui.end.text()))
+            self.width.set(int(self.params_ui.width.text()))
+            self.height.set(int(self.params_ui.height.text()))
+            self.scale.set(float(self.params_ui.scale_options[self.params_ui.scale_combo.currentIndex()][1]))
+            self.display_types.set(list(self.params_ui.display_configs[self.params_ui.display_combo.currentIndex()][1]))
+            self.display_options.set([ display_option.__class__.__name__ for display_option in self.params_ui.display_options if display_option.active])
+            self.bg_color.set([float(i) for i in self.params_ui.bg_color.text().split(',')])
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if button != self.WITH_LAST_PARAM:
+                if not self.playblast_dialog():
+                    return
+                self.update_params()
+            super(SubmitBlastAction, self).run(button)
+
+    def get_shot(self):
+        return self._anim.shot
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def reset(self):
+        self.cam_names.reset()
+        self.first.reset()
+        self.last.reset()
+        self.width.reset()
+        self.height.reset()
+        self.scale.set(1.0)
+        self.bg_color.reset()
+
+    def as_dict(self):
+        settings = dict(
+            cam_names=self.cam_names.resolved(),
+            first=self.first.resolved(),
+            last=self.last.resolved(),
+            width=self.width.resolved(),
+            height=self.height.resolved(),
+            scale=self.scale.get(),
+            display_types=self.display_types.get(),
+            display_options=self.display_options.get(),
+            bg_color=self.bg_color.get(),
+        )
+        return settings
+
+
+class BlastSubmitJobs(flow.Object):  # was muster_submit.MusterSubmitGroup
 
     _anim = flow.Parent()
 
-    submit = flow.Child(SubmitMusterAction)
+    submit = flow.Child(SubmitBlastAction)  # SubmitMusterAction
     maya_jobs = flow.Child(BlastRenderJobs)
 
     def get_settings(self):
