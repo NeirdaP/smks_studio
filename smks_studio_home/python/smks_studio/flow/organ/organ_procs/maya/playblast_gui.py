@@ -11,6 +11,8 @@ reload(smks_studio.flow.organ.organ_procs.maya.playblast_gui)
 
 import time
 import traceback
+import tempfile
+import os
 
 from qtpy import QtCore
 from qtpy import QtGui, QtWidgets
@@ -457,6 +459,7 @@ class PlayBlastParams(CtrlWidget):
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
+        self.async = self._add_bool(group, 'Asynchrone')
         
         reset_butt, = self._add_buttons(self, 'Reset Options')
         self.connect(reset_butt, QtCore.SIGNAL('clicked(bool)'), self.set_defaults)
@@ -959,9 +962,31 @@ class PlayBlastPanel(QtWidgets.QWidget):
             )
             raise
 
-    def blast(self, params):
+    def _blast_async(self, params):
+        import subprocess
+        import sys
+        import maya.cmds
+        import playblast_async  # check module
+
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
+        type = params.pop('type')
+        blast = playblast_manager.BlastInfos.create(self.manager.local_path, **params)
+        blast_info_path = os.path.join(blast.path, blast.info_name())
+        mayapy = os.environ['MAYAPY']
+
+        maya.cmds.file(tmp_file, exportAll=True, force=True, type='mayaAscii')
+        subprocess.Popen([mayapy, '-m', 'smks_studio.flow.organ.organ_procs.maya.playblast_async',
+                          blast_info_path, tmp_file, type])
+        return blast
+
+    def blast(self, params, async):
         try:
-            blast = self.manager.blast(**params)
+            if async:
+                self._blast_async(params)
+                self.history_panel.on_refresh()
+                return
+            else:
+                blast = self.manager.blast(**params)
         except playblast_manager.PlayblastError as err:
             QtWidgets.QMessageBox.critical(
                 self, 'Error:', str(err)
@@ -975,13 +1000,13 @@ class PlayBlastPanel(QtWidgets.QWidget):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.MOV
         print('Supa Blast Movie:', params)
-        self.blast(params)
+        self.blast(params, async=self.param_panel.async.isChecked())
 
     def on_blast_seq(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.SEQ
         print('Supa Blast Sequence:', params)
-        self.blast(params)
+        self.blast(params, async=self.param_panel.async.isChecked())
 
 
 def show_panel(montage_range_value, play_seq_action,

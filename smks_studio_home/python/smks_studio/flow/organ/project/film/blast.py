@@ -542,6 +542,7 @@ class SubmitBlastAction(RunJobAction):
         self.params_ui = PlayBlastParams(dialog)
         self.params_ui.start.setText(str(self.first.resolved()))
         self.params_ui.end.setText(str(self.last.resolved()))
+        self.params_ui.async.setEnabled(False)
         self.buttons = QtWidgets.QDialogButtonBox()
         self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
         self.buttons.accepted.connect(dialog.accept)
