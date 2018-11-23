@@ -175,7 +175,7 @@ class OnValidateParams(flow.Object):
     ICON = 'rvs_valid'
 
     do_bake = flow.Param(True).ui(editor='bool')
-    do_blast = flow.Param(True).ui(editor='bool')
+    do_blast = flow.Param(False).ui(editor='bool')
 
 
 def apply_casting(message, status, asset_infos):
@@ -560,7 +560,8 @@ class Anim(ShotTask):
                 self.log.add_entry('Validate Scene', 'Submitting blast job.')
                 # _paused = self.shot.anim.submit_blast.submit.job_settings.paused.get()
                 # self.shot.anim.submit_blast.submit.job_settings.paused.set(False)
-                self.shot.anim.submit_blast.submit.publish_message.set('Blast after anim validation')
+                self.shot.anim.submit_blast.submit.reset()
+                self.shot.anim.submit_blast.submit.publish_message.set('<MAYAPY> Blast after anim validation')
                 self.shot.anim.submit_blast.submit.run(self.shot.anim.submit_blast.submit.WITH_LAST_PARAM)
                 # self.shot.anim.submit_blast.submit.job_settings.paused.set(_paused)
             else:

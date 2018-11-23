@@ -280,9 +280,10 @@ class PlayBlastHUDParams(object):
             ('White', (1.0, 1.0, 1.0)),
         )
 
-        self.default_size = 1
-        self.default_bg_color = 8
-        self.default_fg_color = 4
+        self.default_hud_size = 0
+        self.default_text_size = 1
+        self.default_bg_color = 0
+        self.default_fg_color = 8
 
     def add_to_ctrl_widget(self, parent):
         self.parent = parent
@@ -319,8 +320,8 @@ class PlayBlastHUDParams(object):
         )
 
     def set_defaults(self):
-        self.hud_size.setCurrentIndex(self.default_size)
-        self.font_size.setCurrentIndex(self.default_size)
+        self.hud_size.setCurrentIndex(self.default_hud_size)
+        self.font_size.setCurrentIndex(self.default_text_size)
         self.hud_background.setCurrentIndex(self.default_bg_color)
         self.hud_foreground.setCurrentIndex(self.default_fg_color)
 
@@ -417,7 +418,7 @@ class PlayBlastParams(CtrlWidget):
         self.hud_options = PlayBlastHUDParams()
         self.display_options = [ display_option_type() for display_option_type in playblast_manager.ALL_DISPLAY_OPTION_TYPES ]
 
-        self.default_scale_config_index = 0        
+        self.default_scale_config_index = 1
         self.default_bg_color_index = 5
         self.default_display_config_index = 0
 
