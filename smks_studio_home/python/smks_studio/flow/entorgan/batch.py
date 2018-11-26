@@ -262,6 +262,7 @@ class Batch(flow.Object):
 
     _batches = flow.Parent(2)
 
+    destination_name=flow.Param('')
     creation_date = flow.Param(0).ui(editor="datetime", editable=False)
     items = flow.Child(ItemsToBatch)
     execute = flow.Child(SubmitBatchJob)
@@ -279,6 +280,7 @@ class AddNewBatchAction(flow.Action):
     _batches = flow.Parent()
 
     batch_name = flow.Param("Batch")
+    destination_folder_name = flow.Param('Delivery')
 
     CANCEL, OK = "Cancel", "Add"
 
@@ -288,6 +290,7 @@ class AddNewBatchAction(flow.Action):
     def get_buttons(self):
         self.message.set("Add new Batch:")
         self.batch_name.set("Batch_%s" % time.strftime("%y_%m_%d__%H_%M"))
+        self.destination_folder_name.set(time.strftime('%y_%m_%d'))
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -298,7 +301,8 @@ class AddNewBatchAction(flow.Action):
             if self._batches.has_mapped_name(self.batch_name.get()):
                 self.message.set("<font color='orange'>The batch %r already exists/</font>" % self.batch_name.get())
                 return self.get_result(close=False)
-            self._batches.add(self.batch_name.get())
+            batch = self._batches.add(self.batch_name.get())
+            batch.destination_name.set(self.destination_folder_name.get())
             self._batches.touch()
             return self.get_result()
 
@@ -311,9 +315,17 @@ class BatchesMap(flow.Map):
     def mapped_type(cls):
         return Batch
 
+    def columns(self):
+        return ['ID', 'Destination Name']
+
+    def _fill_row_cells(self, row, item):
+        row['ID'] = item.name()
+        row['Destination Name'] = item.destination_name.get()
+
     def add(self, name, object_type=None):
         batch = super(BatchesMap, self).add(name, object_type)
         batch.creation_date.set(time.time())
+        return batch
 
 
 class DropFile(flow.ConnectAction):
