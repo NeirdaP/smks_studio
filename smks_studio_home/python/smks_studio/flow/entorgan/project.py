@@ -10,6 +10,9 @@ import smks_studio.flow.organ.project.film.shot as shot_module
 import smks_studio.flow.organ.project.film.sequence as seq_module
 import smks_studio.flow.organ.project.film.anim as anim_module
 
+from smks_studio.flow.organ.file.browsing.browser import FolderBrowser
+
+
 from .batch import Batches
 
 class OnValidateParams(anim_module.OnValidateParams):
@@ -46,6 +49,8 @@ class Shots(shot_module.Shots):
 class Sequence(seq_module.Sequence):
 
     shots = flow.Child(Shots)
+    source_files = flow.Child(FolderBrowser)
+
 
 class Sequences(seq_module.Sequences):
 
@@ -104,7 +109,6 @@ class EntorganProject(OrganProject):
     admin = OrganProject.admin
     vraks = OrganProject.vraks.ui(hidden=True)
     muster= OrganProject.muster.ui(hidden=True)
-
 
     def __init__(self, *args, **kwargs):
         super(EntorganProject, self).__init__(*args, **kwargs)
