@@ -290,7 +290,7 @@ class AddNewBatchAction(flow.Action):
     def get_buttons(self):
         self.message.set("Add new Batch:")
         self.batch_name.set("Batch_%s" % time.strftime("%y_%m_%d__%H_%M"))
-        self.destination_folder_name.set(time.strftime('%y_%m_%d'))
+        self.destination_folder_name.set(time.strftime('%y_%m_%d__%H_%M'))
         return [self.CANCEL, self.OK]
 
     def run(self, button):
