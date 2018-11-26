@@ -6,6 +6,7 @@ import kabaret.flow as flow
 from ...file.path import FolderMixin
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
+from ..settings import Settings
 
 
 class _CreateAssetAction(flow.Action):
@@ -41,6 +42,7 @@ class _CreateAssetAction(flow.Action):
             return self.get_result(close=False)
         else:
             return self.get_result(goto=asset.oid())
+
 
 class CreateCharAction(_CreateAssetAction):
 
@@ -107,6 +109,7 @@ class CreateMultiAction(_CreateAssetAction):
                 self.asset_name.set('')
         return self.get_result()
 
+
 class CreateFromAction(_CreateAssetAction):
 
     from_asset = flow.Connection()
@@ -149,7 +152,7 @@ class CreateFromAction(_CreateAssetAction):
         
 
 CreateFromAction.from_asset.related_type = _CrossProjectAssetRef_
-            
+
 class Assets(flow.Map, FolderMixin):
     
     bank = flow.Parent()
@@ -184,7 +187,8 @@ class Bank(flow.Object, FolderMixin):
     
     shared_vsl = flow.Child(SharedVSL)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
-    
+    settings = flow.Child(Settings)
+
     def get_asset_count(self):
         return len(self.assets)
     
@@ -196,6 +200,10 @@ class Bank(flow.Object, FolderMixin):
     
     def get_film(self):
         return None
+
+    def get_settings(self):
+        return self.settings
+
     
 class FilmBank(Bank):
 

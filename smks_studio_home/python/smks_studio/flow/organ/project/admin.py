@@ -6,6 +6,7 @@ import os
 import kabaret.flow as flow
 
 # kabaret.flow.objects imports
+from .settings import Settings
 
 # smks_studio.flow.organ imports
 from ..action.edit_action import TextEditorsAction
@@ -155,7 +156,7 @@ class CreateFoldersAction(flow.Action):
             'AWAY': project.get_away_path(),
             'REFS': project.get_refs_path(),
             'PROD': project.get_prod_path(),
-            'MayaProjects': project.settings.maya.get_maya_project_path(),
+            'MayaProjects': project.get_maya_project_path(),
         }
     
     def _get_missign_folders(self):
@@ -270,6 +271,7 @@ class Admin(flow.Object):
     create_folders = flow.Child(CreateFoldersAction)
     reversion = flow.Child(ReversionAdmin)
     organ = flow.Child(OrganActions)
+    default_settings = flow.Child(Settings)
     # We start kabaret2.0 without MonkeyPatch support
     # We'll re-activate them or get ride of them for good after a testing period...
     project_monkey_patch = flow.Child(ProjectMonkeyPatch).ui(hidden=True)

@@ -173,7 +173,11 @@ class Shot(GenericShot):#, NamedConfigProvider):
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
-    
+
+    def get_settings(self):
+        return self.sequence.film.settings
+
+
 class CreateShotAction(flow.Action):
 
     ICON = 'add'

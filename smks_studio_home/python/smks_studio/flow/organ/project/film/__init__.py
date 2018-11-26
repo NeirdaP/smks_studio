@@ -3,7 +3,7 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ...muster.submit import MusterSubmitSettings
+from ..settings import Settings
 from .lighting import LightingSettings
 from .comp import CompSettings
 
@@ -30,25 +30,6 @@ class CreateEditCutAction(flow.Action):
         self.message.set('Cut %r created.' % (cut_name,))
 
 
-class FilmSettings(MusterSubmitSettings):
-
-    _film = flow.Parent()
-
-    lighting_settings = flow.Child(LightingSettings)
-    comp_settings = flow.Child(CompSettings)
-
-    def reset(self):
-        self.lighting_settings.reset()
-
-    def as_dict(self):
-        _dict = self.lighting_settings.as_dict()
-        _dict.update(self.comp_settings.as_dict())
-        return _dict
-
-    def get_vrak_stage(self):
-        return self._film.shared_vrak
-
-
 class Film(flow.Object, FolderMixin):
     
     ICON = 'film'
@@ -58,16 +39,11 @@ class Film(flow.Object, FolderMixin):
     bank = flow.Child(FilmBank)
     shared_vrak = flow.Child(SharedVraks)
     sequences = flow.Child(Sequences)
-    settings = flow.Child(FilmSettings)
     create_edit_cut = flow.Child(CreateEditCutAction)
+    settings = flow.Child(Settings)
 
-    def get_muster_settings(self, muster_group):
-        from smks_studio.flow.organ.project.film.comp import CompMusterSubmit
-        from smks_studio.flow.organ.project.film.render import LightingMusterSubmit
-        if isinstance(muster_group, LightingMusterSubmit):
-            return self.settings.lighting_settings
-        elif isinstance(muster_group, CompMusterSubmit):
-            return self.settings.comp_settings
+    def get_settings(self):
+        return self.settings
 
     
 class CreateFilmAction(flow.Action):
@@ -86,6 +62,7 @@ class CreateFilmAction(flow.Action):
         self.message.set('Film %r created.' % (film_name,))
         self._films.touch()
 
+
 class RemoveFilmAction(flow.Action):
     
     _films = flow.Parent()
@@ -103,7 +80,8 @@ class RemoveFilmAction(flow.Action):
         
         self._films.remove(button)
         self._films.force_touch()
-        
+
+
 class Films(flow.Map, FolderMixin):
 
     ICON = 'film'

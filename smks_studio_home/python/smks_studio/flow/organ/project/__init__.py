@@ -32,7 +32,6 @@ class OrganProject(flow.Object, FolderMixin):
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
     muster = flow.Child(Muster)
 
-    settings = flow.Child(Settings)
     admin = flow.Child(Admin)
     
     def __init__(self, *args, **kwargs):
@@ -76,6 +75,12 @@ class OrganProject(flow.Object, FolderMixin):
     
     def get_prod_path(self):
         return os.path.join(self.path_dirname(), 'PROD')
+
+    def get_maya_project_path(self):
+        return os.path.join(self.get_away_path(), 'MayaProjects')
+
+    def get_user_away_path(self):
+        return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
     
     def get_repo_path(self, abs_work_path):
         '''
@@ -88,11 +93,3 @@ class OrganProject(flow.Object, FolderMixin):
         in_repo_path = abs_work_path[len(work_path):]
         repo_root_path = self.admin.reversion.get_repo_path(linux=False)
         return repo_root_path, in_repo_path
-
-    def get_muster_settings(self, muster_group):
-        from smks_studio.flow.organ.project.film.comp import CompMusterSubmit
-        from smks_studio.flow.organ.project.film.render import LightingMusterSubmit
-        if isinstance(muster_group, LightingMusterSubmit):
-            return self.settings.lighting_settings
-        elif isinstance(muster_group, CompMusterSubmit):
-            return self.settings.comp_settings

@@ -29,6 +29,16 @@ class MayaShotTaskScene(MayaScene):
         
         return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
 
+
 class ShotTask(Task):
     
     shot = flow.Parent()
+
+    def get_settings(self):
+        return self.shot.get_settings()
+
+    def get_maya_settings(self):
+        return self.get_settings().maya
+
+    def get_image_settings(self):
+        return self.get_settings().image

@@ -5,12 +5,10 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
 from ...file.path import FolderMixin
-from ...muster.submit import MusterSubmitSettings, SettingValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
-from .comp import CompSettings
-from .lighting import LightingSettings
 
 from .shot import Shots
 from .layout import Layout
+
 
 class RemoveThisSequenceAction(flow.Action):
 
@@ -81,25 +79,6 @@ class SetRangeFromSheetAction(flow.Action):
                 return self.get_result(close=False)
 
 
-class SequenceSettings(MusterSubmitSettings):
-
-    _sequence = flow.Parent()
-
-    lighting_settings = flow.Child(LightingSettings)
-    comp_settings = flow.Child(CompSettings)
-
-    def reset(self):
-        self.lighting_settings.reset()
-
-    def as_dict(self):
-        _dict = self.lighting_settings.as_dict()
-        _dict.update(self.comp_settings.as_dict())
-        return _dict
-
-    def get_vrak_stage(self):
-        return self._sequence.override_stage
-
-
 class Sequence(flow.Object, FolderMixin):
 
     ICON = 'sequence'
@@ -114,15 +93,6 @@ class Sequence(flow.Object, FolderMixin):
     override_stage = flow.Child(SeqVrakStage)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
-    settings = flow.Child(SequenceSettings)
-
-    def get_muster_settings(self, muster_group):
-        from smks_studio.flow.organ.project.film.comp import CompMusterSubmit
-        from smks_studio.flow.organ.project.film.render import LightingMusterSubmit
-        if isinstance(muster_group, LightingMusterSubmit):
-            return self.settings.lighting_settings
-        elif isinstance(muster_group, CompMusterSubmit):
-            return self.settings.comp_settings
 
 class CreateSequenceAction(flow.Action):
 

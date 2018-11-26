@@ -53,8 +53,13 @@ class Sequence(seq_module.OriginalSequence):
 
 class FilmBatches(Batches):
 
+    _film = flow.Parent()
+
     def accept_object(self, o):
         return isinstance(o, shot_module.Shot)
+
+    def get_settings(self):
+        return self._film.get_settings()
 
 
 class Film(film_module.Film):
@@ -72,8 +77,13 @@ class Films(film_module.Films):
 
 class BankBatches(Batches):
 
+    _bank = flow.Parent()
+
     def accept_object(self, o):
         return isinstance(o, bank_module.Asset)
+
+    def get_settings(self):
+        return self._bank.get_settings()
 
 
 class Bank(bank_module.Bank):
@@ -94,11 +104,9 @@ class EntorganProject(OrganProject):
     films = flow.Child(Films)
     edith = OrganProject.edith
 
-    settings = OrganProject.settings
     admin = OrganProject.admin
     vraks = OrganProject.vraks.ui(hidden=True)
     muster= OrganProject.muster.ui(hidden=True)
-
 
     def __init__(self, *args, **kwargs):
         super(EntorganProject, self).__init__(*args, **kwargs)
