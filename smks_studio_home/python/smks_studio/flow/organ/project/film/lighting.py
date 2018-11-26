@@ -338,35 +338,6 @@ class NotImplementedAction(flow.Action):
         return
 
 
-class LightingSettings(flow.Object):
-
-    _parent = flow.Parent()
-
-    extension = flow.Param('exr', SettingValue)
-    render_settings = flow.Child(VrakSettingsGroup)
-    image_settings = flow.Child(ImageSettingsGroup)
-
-    def __init__(self, parent, name):
-        super(LightingSettings, self).__init__(parent, name)
-        if not self.render_settings:
-            self.render_settings.vrak_render_eids.set(VrakRenderEidsValue.get_default())
-
-    def reset(self):
-        self.render_settings.reset()
-        self.extension.reset()
-        self.image_settings.reset()
-
-    def as_dict(self):
-        ret = dict({
-            'sequence.extension': self.extension.resolved(),
-        })
-        ret.update(self.render_settings.as_dict('render'))
-        ret.update(self.image_settings.as_dict('image'))
-        return ret
-
-    def get_muster_group(self):
-        return self._parent.get_muster_group()
-
 class HairToolAction(MayaToolActionScript):
 
     _tools = flow.Parent()

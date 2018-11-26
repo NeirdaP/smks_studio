@@ -4,13 +4,12 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ..settings import Settings
-from .lighting import LightingSettings
-from .comp import CompSettings
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
 from .shared_vrak import SharedVraks
 from .sequence import Sequences
+
 
 class CreateEditCutAction(flow.Action):
 

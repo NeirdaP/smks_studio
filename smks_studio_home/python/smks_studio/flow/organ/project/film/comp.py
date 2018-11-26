@@ -428,6 +428,10 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
 
     pool = flow.Param('NUKE', muster_submit.PoolValue)
 
+    def reset(self):
+        super(NukeJobSettingsGroup, self).reset()
+        self.pool.set('NUKE')
+
 
 class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
     """
@@ -435,20 +439,6 @@ class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
     """
     extension = flow.Param('', muster_submit.ExtensionValue)
 
-class CompSettings(flow.Object):
-    render_settings = flow.Child(NukeRenderSettingsGroup)
-    extension = flow.Param('', muster_submit.SettingValue)
-
-    def reset(self):
-        self.render_settings.reset()
-        self.extension.reset()
-
-    def as_dict(self):
-        ret = self.render_settings.as_dict('render')
-        ret.update(dict({
-            'sequence.extension': self.extension.resolved(),
-        }))
-        return ret
 
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
     
@@ -478,14 +468,73 @@ class CompSubmitSettings(muster_submit.MusterSubmitSettings):
         return ret
 
 
+class RenderSettings(muster_submit.VrakSettingsGroup):
+
+    cam_names = flow.Param('', muster_submit.CamNamesValue)
+
+    def reset(self):
+        super(RenderSettings, self).reset()
+        self.cam_names.reset()
+
+    def as_dict(self, namespace=None):
+        settings = super(RenderSettings, self).as_dict(namespace)
+        settings.update(self._with_namespace(namespace, dict(
+            cam_names=self.cam_names.resolved(),
+        )))
+        return settings
+
+
+class CompSubmitAction(muster_submit.SubmitAction):
+
+    job_settings = flow.Child(NukeJobSettingsGroup)
+    render_settings = flow.Child(NukeRenderSettingsGroup)
+
+    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+
+    sep = flow.Separator()
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    # publish_message = flow.SessionParam('')
+    # validate = flow.SessionParam(False).ui(editor='bool')
+
+    def __init__(self, parent, name):
+        super(CompSubmitAction, self).__init__(parent, name)
+        self.version.set_new_version()
+
+    def get_buttons(self):
+        self.message.set('Submit a compo job to Muster:')
+        return [self.CANCEL, self.OK]
+
+    def get_shot(self):
+        return self._muster_group.render.shot
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def reset(self):
+        self.job_settings.reset()
+        self.render_settings.reset()
+        self.sequence_settings.reset()
+        self.version.reset()
+
+    def as_dict(self):
+        settings = dict(
+            version=self.version.resolved()
+        )
+        settings.update(self.job_settings.as_dict('job'))
+        settings.update(self.render_settings.as_dict('render'))
+        settings.update(self.sequence_settings.as_dict('sequence'))
+        return settings
+
+
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     
     comp = flow.Parent()
     
-    settings = flow.Child(CompSubmitSettings)
+    # settings = flow.Child(CompSubmitSettings)
+    submit = flow.Child(CompSubmitAction)
 
     def get_settings(self):
-        return self.settings
+        return self.submit
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.render_node_names'):
@@ -507,7 +556,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         return 'Comp'
 
     def get_default_extension(self):
-        return 'png'
+        return self.get_shot().get_settings().compo_render.extension.get()
             
     def _submit_job(
             self, muster, project_name, project_tools_path, dept, 
@@ -523,7 +572,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['paused']
+        paused = settings_dict['job.paused']
         
         env = script_object.nuke_edit.get_render_env()
         

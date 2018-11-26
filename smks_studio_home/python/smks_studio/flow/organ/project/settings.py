@@ -30,6 +30,33 @@ class ImageSettings(flow.Object):
         return ret
 
 
+class LightingRenderSettings(flow.Object):
+
+    extension = flow.Param('exr')
+
+    def reset(self):
+        self.extension.set('exr')
+
+    def as_dict(self):
+        ret = dict(
+            extension=self.extension.get(),
+        )
+        return ret
+
+
+class CompoRenderSettings(flow.Object):
+    extension = flow.Param('png')
+
+    def reset(self):
+        self.extension.set('png')
+
+    def as_dict(self):
+        ret = dict(
+            extension=self.extension.get(),
+        )
+        return ret
+
+
 class MayaSettings(flow.Object):
 
     _settings = flow.Parent()
@@ -67,6 +94,8 @@ class HookSettings(flow.Object):
 class Settings(flow.Object):
 
     image = flow.Child(ImageSettings)
+    lighting_render = flow.Child(LightingRenderSettings)
+    compo_render = flow.Child(CompoRenderSettings)
     maya = flow.Child(MayaSettings)
     hook = flow.Child(HookSettings)
 

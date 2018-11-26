@@ -477,26 +477,30 @@ class SettingsGroup(flow.Object):
         Must be implemented to return a dict with all settings of this group.
         '''
         raise NotImplementedError()
-    
+
+
 class ImageSettingsGroup(SettingsGroup):
 
-    width = flow.Param(0, flow.values.IntValue)
-    height = flow.Param(0, flow.values.IntValue)
-    padding = flow.Param(0, flow.values.IntValue)
-    pixel_aspect_ratio = flow.Param(1, flow.values.IntValue)
+    width = flow.Param('', WidthValue)
+    height = flow.Param('', HeightValue)
+    padding = flow.Param('', PaddingValue)
+    pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue)
+    frame_rate = flow.Param('', FrameRateValue)
 
     def reset(self):
         self.width.reset()
         self.height.reset()
         self.padding.reset()
         self.pixel_aspect_ratio.reset()
+        self.frame_rate.reset()
 
     def as_dict(self, namespace=None):
         return self._with_namespace(namespace, dict(
-            width=self.width.get(),
-            height=self.height.get(),
-            padding=self.padding.get(),
-            pixel_aspect_ratio=self.pixel_aspect_ratio.get(),
+            width=self.width.resolved(),
+            height=self.height.resolved(),
+            padding=self.padding.resolved(),
+            pixel_aspect_ratio=self.pixel_aspect_ratio.resolved(),
+            frame_rate=self.frame_rate.resolved()
         ))
         
             
@@ -505,7 +509,7 @@ class SequenceSettingsGroup(SettingsGroup):
     first = flow.Param('', FirstFrameValue)
     last = flow.Param('', LastFrameValue)
     step = flow.Param('', StepFrameValue)
-    extension = flow.Param('exr', ExtensionValue)
+    extension = flow.Param('', ExtensionValue)
 
     def reset(self):
         self.first.reset()
@@ -564,17 +568,20 @@ class JobSettingsGroup(SettingsGroup):
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(1, PriorityValue)
     packet_size = flow.Param(5, PacketSizeValue)
+    paused = flow.Param(True, PausedValue).ui(editor='bool')
 
     def reset(self):
         self.pool.reset()
         self.priority.reset()
         self.packet_size.reset()
+        self.paused.reset()
 
     def as_dict(self, namespace=None):
         return self._with_namespace(namespace, dict(
             pool=self.pool.resolved(),
             priority=self.priority.resolved(),
             packet_size=self.packet_size.resolved(),
+            paused=self.paused.resolved()
         ))
         
 
@@ -586,25 +593,28 @@ class JobSettingsGroup(SettingsGroup):
 class ResetAllSettingsAction(flow.Action):
     
     _settings = flow.Parent()
+
+    CANCEL, OK = 'Finally... Let it as it is...', 'DO IT !!'
     
     def get_buttons(self):
         self.message.set('Confirm ???\nNO UNDO !!!')
-        return ['Confirm reset all to default']
+        return [self.CANCEL, self.OK]
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        if button != 'Confirm reset all to default':
+        if button == self.CANCEL:
             return
         self._settings.reset()
-        
+
+
 class MusterSubmitSettings(flow.Object):
 
     _muster_group = flow.Parent()
-    
+
     reset_all_settings = flow.Child(ResetAllSettingsAction)
-    
+
     def get_muster_group(self):
         return self._muster_group
 
@@ -613,7 +623,7 @@ class MusterSubmitSettings(flow.Object):
         Must be implemented to make all setting value use the default.
         '''
         raise NotImplementedError()
-    
+
     def as_dict(self):
         '''
         Must be implemented to return a dict with all settings.
@@ -625,6 +635,40 @@ class MusterSubmitSettings(flow.Object):
 #    THE SUBMIT ACTION
 #
 #
+
+
+class SubmitAction(flow.Action):
+
+    _muster_group = flow.Parent()
+
+    reset_all_settings = flow.Child(ResetAllSettingsAction)
+
+    CANCEL, OK = 'Cancel', 'Submit'
+
+    def get_muster_group(self):
+        return self._muster_group
+
+    def reset(self):
+        '''
+        Must be implemented to make all setting value use the default.
+        '''
+        raise NotImplementedError()
+
+    def as_dict(self):
+        '''
+        Must be implemented to return a dict with all settings.
+        '''
+        raise NotImplementedError()
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button != self.CANCEL:
+            self._muster_group.do_submit()
+            self._muster_group.jobs.touch()
+
+
 class SubmitMusterAction(flow.Action):
     
     ICON = 'muster8'

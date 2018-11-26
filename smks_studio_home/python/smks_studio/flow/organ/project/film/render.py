@@ -380,44 +380,6 @@ class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
         return ret
 
 
-class SubmitAction(flow.Action):
-
-    _muster_group = flow.Parent()
-
-    # reset_all_settings = flow.Child(muster_submit.ResetAllSettingsAction)
-
-    def get_muster_group(self):
-        return self._muster_group
-
-    def reset(self):
-        '''
-        Must be implemented to make all setting value use the default.
-        '''
-        raise NotImplementedError()
-
-    def as_dict(self):
-        '''
-        Must be implemented to return a dict with all settings.
-        '''
-        raise NotImplementedError()
-
-
-class JobSettingsGroup(muster_submit.JobSettingsGroup):
-
-    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
-
-    def reset(self):
-        super(JobSettingsGroup, self).reset()
-        self.paused.reset()
-
-    def as_dict(self, namespace=None):
-        settings = super(JobSettingsGroup, self).as_dict(namespace)
-        settings.update(self._with_namespace(namespace, dict(
-            paused=self.paused.resolved(),
-        )))
-        return settings
-
-
 class RenderSettings(muster_submit.VrakSettingsGroup):
 
     cam_names = flow.Param('', muster_submit.CamNamesValue)
@@ -434,60 +396,26 @@ class RenderSettings(muster_submit.VrakSettingsGroup):
         return settings
 
 
-class RenderSubmit(SubmitAction):
-    ICON = 'muster8'
+class RenderSubmitAction(muster_submit.SubmitAction):
 
-    job_settings = flow.Child(JobSettingsGroup)
+    job_settings = flow.Child(muster_submit.JobSettingsGroup)
     render_settings = flow.Child(RenderSettings)
 
-    with flow.group('sequence'):
-        first = flow.Param('', muster_submit.FirstFrameValue)
-        last = flow.Param('', muster_submit.LastFrameValue)
-        step = flow.Param('', muster_submit.StepFrameValue)
-        extension = flow.Param('', muster_submit.ExtensionValue)
+    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+    image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
-    with flow.group('image'):
-        width = flow.Param('', muster_submit.WidthValue)
-        height = flow.Param('', muster_submit.HeightValue)
-        pixel_ratio = flow.Param('', muster_submit.PixelAspectRatioValue)
-        frame_rate = flow.Param('', muster_submit.FrameRateValue)
-        padding = flow.Param('', muster_submit.PaddingValue)
-
-    # sep = flow.Separator()
-    # with flow.group('Publish'):
+    sep = flow.Separator()
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    publish_message = flow.SessionParam('')
-    validate = flow.SessionParam(False).ui(editor='bool')
-
-    CANCEL, OK = 'Cancel', 'Submit'
+    # publish_message = flow.SessionParam('')
+    # validate = flow.SessionParam(False).ui(editor='bool')
 
     def __init__(self, parent, name):
-        super(RenderSubmit, self).__init__(parent, name)
-        self.render_params = \
-        {
-            'sequence.first': self.first,
-            'sequence.last': self.last,
-            'sequence.step': self.step,
-            'sequence.extension': self.extension,
-            'image.width': self.width,
-            'image.height': self.height,
-            'version': self.version,
-            'paused': self.job_settings.paused
-        }
-        for setting in self.render_params.values():
-            if setting.get() is None:
-                setting.do_set_default()
+        super(RenderSubmitAction, self).__init__(parent, name)
+        self.version.set_new_version()
 
     def get_buttons(self):
-        self.message.set('Submit a blast job to Muster:')
+        self.message.set('Submit a render job to Muster:')
         return [self.CANCEL, self.OK]
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        self._muster_group.do_submit()
-        self._muster_group.jobs.touch()
 
     def get_shot(self):
         return self._muster_group.render.shot
@@ -496,20 +424,20 @@ class RenderSubmit(SubmitAction):
         return self.get_shot().montage
 
     def reset(self):
-        for setting in self.render_params.values():
-            setting.reset()
         self.job_settings.reset()
         self.render_settings.reset()
+        self.sequence_settings.reset()
+        self.image_settings.reset()
+        self.version.reset()
 
     def as_dict(self):
-        settings = dict()
-        for key, value in self.render_params.iteritems():
-            try:
-                settings[key] = value.resolved()
-            except AttributeError:
-                settings[key] = value.get()
+        settings = dict(
+            version=self.version.resolved()
+        )
         settings.update(self.job_settings.as_dict('job'))
         settings.update(self.render_settings.as_dict('render'))
+        settings.update(self.sequence_settings.as_dict('sequence'))
+        settings.update(self.image_settings.as_dict('image'))
         return settings
 
 
@@ -518,7 +446,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
     render = flow.Parent()
     
     # settings = flow.Child(LightingSubmitSettings)
-    submit = flow.Child(RenderSubmit)
+    submit = flow.Child(RenderSubmitAction)
 
     def get_settings(self):
         return self.submit
@@ -549,7 +477,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         return 'Lighting'
 
     def get_default_extension(self):
-        return 'exr'
+        return self.get_shot().get_settings().lighting_render.extension.get()
             
     def _submit_job(
             self, muster, project_name, project_tools_path, dept, 
@@ -569,8 +497,8 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['paused']
-        
+        paused = settings_dict['job.paused']
+
         env = scene_object.maya_edit.get_render_env()
         
         job_id = muster.submit_vray_job(
