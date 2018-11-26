@@ -203,7 +203,6 @@ class LocalJob(flow.Action):
         
 class MayaLocalJob(LocalJob):
 
-    
     def submit(self):
         env = MayaEnv2015(os.environ.copy())
     
@@ -220,7 +219,6 @@ class MayaLocalJob(LocalJob):
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
                                                                 subprocess.list2cmdline(command_args))
         subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
-        
 
 
 class ClearJobsAction(flow.Action):

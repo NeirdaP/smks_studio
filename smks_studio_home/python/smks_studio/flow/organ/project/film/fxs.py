@@ -133,8 +133,7 @@ class MayaPyJob(MayaLocalJob):
     def _build_script(self):
         script_path = self.get_script_path()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -158,7 +157,11 @@ class MayaPyJob(MayaLocalJob):
     def get_project_tools_path(self):
         project = self.root().project()
         return project.get_tools_path()
-        
+
+    def get_maya_settings(self):
+        return self._script._shot.get_settings().get_maya_settings_dict()
+
+
 class SubmitMayaPyAction(RunJobAction):
     
     def __init__(self, *args, **kwargs):

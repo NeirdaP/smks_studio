@@ -74,8 +74,7 @@ class InitAnimJob(MayaLocalJob):
         first, last = self.get_anim_first_last()
         asset_infos = self.get_casting_asset_infos()
 
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -102,6 +101,9 @@ class InitAnimJob(MayaLocalJob):
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
         return casting.get_anim_casting_infos()
+
+    def get_maya_settings(self):
+        return self._anim.get_settings().get_maya_settings_dict()
 
     def on_validated_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not

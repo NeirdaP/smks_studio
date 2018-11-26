@@ -47,8 +47,7 @@ class InitCFXSceneJob(MayaLocalJob):
         cfx_scene = self.get_cfx_scene()
         first, last = self.get_montage_range()
 
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -83,6 +82,9 @@ class InitCFXSceneJob(MayaLocalJob):
         last = montage.last.get()
         
         return first, last
+
+    def get_maya_settings(self):
+        return self._group.cfx_task.get_settings().get_maya_settings_dict()
 
     def on_validated_cfx_scene(self):
         # When a file is published/validated outside the flow, the on_validate is not

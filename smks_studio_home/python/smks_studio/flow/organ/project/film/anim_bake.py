@@ -67,9 +67,8 @@ class BakeJob(MayaLocalJob):
         alembic_write_path = self.get_alembic_write_path()
         
         attr_sets_to_bake, attr_values_to_store, attr_bake_name = self.get_cfx_sets_to_bake_to_shape()
-        
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -118,6 +117,9 @@ class BakeJob(MayaLocalJob):
         import time
         time.sleep(2)
         return archive.get_direct_write_path()
+
+    def get_maya_settings(self):
+        return self._bake_group.bake_task.get_settings().get_maya_settings_dict()
     
     def on_validated_alembic_cache(self):
         # When a file is published/validated outside the flow, the on_validate is not
@@ -196,9 +198,8 @@ class CookJob(MayaLocalJob):
         cooked_scene = self.get_cooked_scene()
         namespace_to_alembic_override_cache = self.get_namespace_to_alembic_override_cache()
         namespace_to_alembic_static_cache = self.get_namespace_to_alembic_static_cache()
-        
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -236,6 +237,9 @@ class CookJob(MayaLocalJob):
     
     def get_cooked_scene(self):
         return self._cook_group.bake_task.scene.filename.get()
+
+    def get_maya_settings(self):
+        return self._cook_group.bake_task.get_settings().get_maya_settings_dict()
         
     def on_validated_cooked(self):
         # When a file is published/validated outside the flow, the on_validate is not

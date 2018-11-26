@@ -312,7 +312,8 @@ class ResetAction(flow.Action):
     
     def run_from_pipe(self):
         self.run('Confirm')
-        
+
+
 class ImageSettings(flow.Object):
 
     frame_rate = flow.Param(25)
@@ -322,8 +323,7 @@ class ImageSettings(flow.Object):
     pixel_aspect_ratio = flow.Param(1.0)
 
     def reset(self):
-        project = self.root().project()
-        project_settings = project.settings.image
+        project_settings = self.root().project().admin.default_settings.image
         self.update(project_settings)
 
     def update(self, other):
@@ -332,6 +332,7 @@ class ImageSettings(flow.Object):
         self.height.set(other.height.get())
         self.padding.set(other.padding.get())
         self.pixel_aspect_ratio.set(other.pixel_aspect_ratio.get())
+
 
 class ReadOnlyImageSettings(flow.Object):
 

@@ -83,8 +83,7 @@ class InitHairSceneJob(MayaLocalJob):
         asset_hair_scene = self.get_asset_hair_scene(assert_exists=True)
         scalp_set_name = self.get_scalp_set_name()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         playback_range = self.get_playback_range()
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -101,7 +100,10 @@ class InitHairSceneJob(MayaLocalJob):
             playback_range=playback_range,
         )
         return def_script+'\n'+call_script
-        
+
+    def get_maya_settings(self):
+        return self._jobs.hair_task.get_settings().get_maya_settings_dict()
+
     def on_validated_hair_scene(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:

@@ -13,7 +13,7 @@ from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
 from ...muster.submit import ImageSettingsGroup, VrakSettingsGroup,\
-    VrakRenderEidsValue, SettingValue, UpdateEidsFromVrakAction as _UpdateEidsFromVrakAction
+    VrakRenderEidsValue, SettingValue
 
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
@@ -145,8 +145,7 @@ class InitLightingJob(MayaLocalJob):
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -210,6 +209,9 @@ class InitLightingJob(MayaLocalJob):
 #        asset_stages += casting.get_casted_vrak_stages()
 #        
 #        return pipe_stages, asset_stages
+
+    def get_maya_settings(self):
+        return self._lighting.get_settings().get_maya_settings_dict()
     
     def do_casting_stage_init(self):
         self._lighting.casting_stage.do_initialize(self.message.set)
@@ -336,24 +338,9 @@ class NotImplementedAction(flow.Action):
         return
 
 
-
-class UpdateEidsFromVrakAction(_UpdateEidsFromVrakAction):
-
-    _settings = flow.Parent()
-    _parent = flow.Parent(2)
-
-    def get_eids_value(self):
-        return self._settings.render_settings.vrak_render_eids
-
-    def get_vrak_stage(self):
-        return self._parent.get_vrak_stage()
-
-
 class LightingSettings(flow.Object):
 
     _parent = flow.Parent()
-
-    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
 
     extension = flow.Param('exr', SettingValue)
     render_settings = flow.Child(VrakSettingsGroup)
