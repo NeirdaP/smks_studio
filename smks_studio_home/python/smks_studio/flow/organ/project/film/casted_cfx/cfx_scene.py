@@ -159,12 +159,12 @@ class CFXSceneSupaSaveClientAction(SupaSaveClientAction):
 
 
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action, play_bab_action,
-                           explore_action, publish_blast_action, local_path, scene_path):
+                           explore_action, publish_blast_action, default_camera, local_path, scene_path):
     from ....organ_procs.maya import playblast_gui as maya_playblast_gui
 
     maya_playblast_gui.show_panel(montage_range_value, play_seq_action, play_movie_action,
                                   play_bab_action, explore_action, publish_blast_action,
-                                  local_path, scene_path)
+                                  default_camera, local_path, scene_path)
 
     
 class PlayBlastPlaySeqAction(PDPlayer):
@@ -233,6 +233,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
     _cfx_task = flow.Parent(2)
     
     montage_range = flow.Computed([-1, -1])
+    camera = flow.Param('')
     
     _play_blast_sequence = flow.Child(PlayBlastPlaySeqAction)
     _play_blast_movie = flow.Child(PlayBlastPlayMovAction)
@@ -258,6 +259,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
         scene_path = self._cfx_task.cfx.filename.get()
         dir, base = os.path.split(scene_path)
         local_path = 'E:\\LOCAL_STORE_P'+os.path.splitdrive(dir)[-1]+'\\'+base.split('.',1)[0]+'_blasts'
+        default_camera = self.camera.get()
         
         montage_range_value = self.montage_range
         play_seq_action = self._play_blast_sequence
@@ -268,7 +270,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
          
         show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
                                play_bab_action, explore_action, publish_blast_action,
-                               local_path, scene_path)
+                               default_camera, local_path, scene_path)
         return self.get_result(close=True)
 
 class CFXSceneTools(flow.Object):

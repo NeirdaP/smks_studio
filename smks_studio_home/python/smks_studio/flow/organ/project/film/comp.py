@@ -421,6 +421,7 @@ class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
     """
     extension = flow.Param('png', muster_submit.ExtensionValue)
 
+
 class CompSubmitSettings(muster_submit.MusterSubmitSettings):
 
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
@@ -573,8 +574,8 @@ class UpdateRangeAction(NukeToolActionScript):
 
 
 def show_read_manager():
-    import smks_studio.flow.organ.organ_procs.nuke as nuke_module
-    nuke_module.read_manager.show_panel()
+    from smks_studio.flow.organ.organ_procs.nuke import read_manager
+    read_manager.show_panel()
 
 
 class ShowReadManagerAction(NukeToolActionScript):

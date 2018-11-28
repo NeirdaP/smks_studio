@@ -70,17 +70,25 @@ class WorkerSession(KabaretSession):
             exec(script, namespace, namespace)
         except Exception as err:
             import traceback
+            import time
+
             print('----------- CLIENT ACTION ERROR TRACE --------------')
             traceback.print_exc()
             print('-------------------------------------------------')
             print('logging error in client action:', str(err))
             self.job.on_error(str(err) + '\n' + '*'*10 + '\n\nInternal:\n' + traceback.format_exc())
-            input("Press Enter to continue...")
+            for i in range(10):
+                sys.stderr.write('.')
+                sys.stderr.flush()
+                time.sleep(1)
         else:
             self.job.finish()
 
         # mark the job done so that client can stop ticking.
         self.close_log()
+        print('######### JOB END')
+        print('#########')
+        print('#########')
 
     def set_log_filename(self, filename):
         if self._log_fh is not None:
@@ -127,7 +135,22 @@ class WorkerSession(KabaretSession):
 if __name__ == '__main__':
     import sys
 
-    args = sys.argv[1:]
-    client_action_oid = args[0]
-    WorkerSession(client_action_oid)
+    return_code = 0
+    try:
+        args = sys.argv[1:]
+        client_action_oid = args[0]
+        WorkerSession(client_action_oid)
+    except Exception, err:
+        import traceback
+        print('----------- Error occurred while executing %s --------------' % __file__)
+        traceback.print_exc()
+        print('------------------------------------------------------------' + '-' * len(__file__))
+        return_code = -1
+    finally:
+        try:
+            maya.standalone.uninitialize()  # Does not exit in Maya2015
+        except AttributeError:
+            pass
+        exit(return_code)
+
 
