@@ -32,7 +32,6 @@ def render_blast(
 
     worker.set_log_filename(log_filename)
 
-    # maya_assets_module.set_range(first, last, worker.message)
     _tmp_directory = tempfile.mkdtemp(suffix=os.path.basename(anim_scene.split('.')[0]), prefix='blast_')
     blast_path = os.path.join(_tmp_directory, os.path.basename(output_folder))
     os.makedirs(blast_path)
@@ -518,7 +517,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
             scene_object, vrak_object, output_path, maya_project_path,
             settings_dict
     ):
-        # import smks_studio.flow.organ.run_mayapy  # check module
+        import smks_studio.flow.organ.run_mayapy  # check module
 
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']

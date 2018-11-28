@@ -490,6 +490,7 @@ class PlayBlastManager(object):
             for _camera in maya.cmds.ls(cameras=True):
                 if int(maya.cmds.getAttr(_camera + '.rnd')):
                     camera = _camera
+                    break
         else:
             model_panel = self._get_visible_model_panel()
             camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
@@ -574,33 +575,33 @@ class PlayBlastManager(object):
                 return panel
         return None
 
-    def _set_camera(self, playblast_camera):
+    def _set_camera(self, camera):
         maya = self._get_maya()
         
-        if playblast_camera:
-            maya_cameras = maya.cmds.ls(playblast_camera+'*', type='camera') \
-                           + maya.cmds.listRelatives(playblast_camera, children=True, type='camera')
+        if camera:
+            maya_cameras = maya.cmds.ls(camera + '*', type='camera') \
+                           + maya.cmds.listRelatives(camera, children=True, type='camera')
             if maya_cameras:
-                playblast_camera = maya_cameras[0]
+                camera = maya_cameras[0]
             else:
-                raise PlayblastError("Cannot find the camera %r" % playblast_camera)
+                raise PlayblastError("Cannot find the camera %r" % camera)
 
         restore_data = {}
         if maya.cmds.about(batch=True):
-            if not playblast_camera:
+            if not camera:
                 raise PlayblastError('No camera defined !')
             restore_data['cams_state'] = {}
             for _camera in maya.cmds.ls(cameras=True):
                 restore_data['cams_state'][_camera] = maya.cmds.getAttr(_camera + '.rnd')
                 maya.cmds.setAttr(_camera + '.rnd', 0)
-            maya.cmds.setAttr(playblast_camera+'.rnd', 1)
+            maya.cmds.setAttr(camera + '.rnd', 1)
         else:
             model_panel = self._get_visible_model_panel()
             if not model_panel:
                 raise PlayblastError("Please select a viewer !")
-            if playblast_camera:
+            if camera:
                 restore_data['current_camera'] = maya.cmds.modelPanel(model_panel, q=True, camera=True)
-                maya.cmds.lookThru(model_panel, playblast_camera)
+                maya.cmds.lookThru(model_panel, camera)
 
         return restore_data
 
