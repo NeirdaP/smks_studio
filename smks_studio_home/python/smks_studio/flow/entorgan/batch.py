@@ -262,6 +262,7 @@ class Batch(flow.Object):
 
     _batches = flow.Parent(2)
 
+    destination_name=flow.Param('')
     creation_date = flow.Param(0).ui(editor="datetime", editable=False)
     items = flow.Child(ItemsToBatch)
     execute = flow.Child(SubmitBatchJob)
@@ -278,7 +279,7 @@ class AddNewBatchAction(flow.Action):
 
     _batches = flow.Parent()
 
-    batch_name = flow.Param("Batch")
+    destination_folder_name = flow.Param('Delivery')
 
     CANCEL, OK = "Cancel", "Add"
 
@@ -287,18 +288,20 @@ class AddNewBatchAction(flow.Action):
 
     def get_buttons(self):
         self.message.set("Add new Batch:")
-        self.batch_name.set("Batch_%s" % time.strftime("%y_%m_%d__%H_%M"))
+        self.destination_folder_name.set(time.strftime('%y_%m_%d__%H_%M'))
         return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button == self.OK:
-            if not self.batch_name.get():
+            if not self.destination_folder_name.get():
                 self.message.set("<font color='orange'>Please set a name :/</font>")
                 return self.get_result(close=False)
-            if self._batches.has_mapped_name(self.batch_name.get()):
-                self.message.set("<font color='orange'>The batch %r already exists/</font>" % self.batch_name.get())
+            batch_name = 'Batch_%s' % self.destination_folder_name.get().replace('/','_').replace(' ', '__')
+            if self._batches.has_mapped_name(batch_name):
+                self.message.set("<font color='orange'>The batch %r already exists/</font>" % batch_name)
                 return self.get_result(close=False)
-            self._batches.add(self.batch_name.get())
+            batch = self._batches.add(batch_name)
+            batch.destination_name.set(self.destination_folder_name.get())
             self._batches.touch()
             return self.get_result()
 
@@ -311,9 +314,16 @@ class BatchesMap(flow.Map):
     def mapped_type(cls):
         return Batch
 
+    def columns(self):
+        return ['Destination Name']
+
+    def _fill_row_cells(self, row, item):
+        row['Destination Name'] = item.destination_name.get()
+
     def add(self, name, object_type=None):
         batch = super(BatchesMap, self).add(name, object_type)
         batch.creation_date.set(time.time())
+        return batch
 
 
 class DropFile(flow.ConnectAction):
