@@ -460,7 +460,7 @@ class PlayBlastParams(CtrlWidget):
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
-        self.async = self._add_bool(group, 'Asynchrone')
+        # self.async = self._add_bool(group, 'Asynchrone')
         
         reset_butt, = self._add_buttons(self, 'Reset Options')
         self.connect(reset_butt, QtCore.SIGNAL('clicked(bool)'), self.set_defaults)
