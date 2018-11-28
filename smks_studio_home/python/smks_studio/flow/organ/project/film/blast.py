@@ -573,7 +573,7 @@ class PublishBlastAction(flow.Action):
     
     _blast = flow.Parent()
     
-    def run(self, blast_infos):
+    def run(self, blast_info):
         '''
         The button must be a dict like:
             publish_message: <message to use to publish>
@@ -592,17 +592,17 @@ class PublishBlastAction(flow.Action):
         handler.setFormatter(stream_formatter)
         log.addHandler(handler)
 
-        publish_message = blast_infos['publish_message']
-        validate = blast_infos['validate']
-        src_path = blast_infos['blast_path']
-        src_pattern = blast_infos['blast_pattern']
+        publish_message = blast_info['publish_message']
+        validate = blast_info['validate']
+        src_path = blast_info['blast_path']
+        src_pattern = blast_info['blast_pattern']
 
         blast_folder = self._blast.folder
         versions = blast_folder.get_incremental_versions()
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
-        log_info = ['%r=%r' % (key, value) for key, value in blast_infos.iteritems()]
+        log_info = ['%r=%r' % (key, value) for key, value in blast_info.iteritems()]
         log.info("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
 
         # Publish the scene with the auto versions
