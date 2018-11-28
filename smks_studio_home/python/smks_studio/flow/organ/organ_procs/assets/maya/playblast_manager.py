@@ -326,7 +326,7 @@ class BlastInfos(object):
         blast.has_seq = type == SEQ
         blast.seq_disk_range = (-1, -1)
         
-        blast.write_infos()
+        blast.write_info()
         return blast
         
     def __init__(self):
@@ -409,7 +409,7 @@ class BlastInfos(object):
         if -1 not in self.seq_disk_range:
             self.has_seq = True
         
-    def write_infos(self, allow_overwrite=False):
+    def write_info(self, allow_overwrite=False):
         info_path = self.path+'/'+self.info_name()
         if not allow_overwrite and os.path.exists(info_path):
             raise PlayblastError('Could not save info: file %r exists' % info_path)
