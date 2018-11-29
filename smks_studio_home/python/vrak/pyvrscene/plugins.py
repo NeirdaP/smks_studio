@@ -278,6 +278,7 @@ class BRDFGlass(_VrayPluginWrapper):
     }
 
 class TexBlend(_VrayPluginWrapper): pass
+class VolumeScatterFog(_VrayPluginWrapper): pass
 class VolumeFog(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
