@@ -293,7 +293,23 @@ class _CrossProjectShotRef_(Shot.ref_type()):
             self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
         return self.source_object
 
+
 GrabAction.from_shot.related_type = _CrossProjectShotRef_
+
+
+class EditShotSettings(flow.Action):
+
+    _shots = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from kawa.gui import KawaWindow
+        window = KawaWindow(self.root().session())
+        window.show()
+        window.set_oids('/'.join((self._shots.oid(), '*', 'lighting/render/submit/image_settings')))
+
 
 class Shots(flow.Map, FolderMixin):
 
@@ -301,6 +317,7 @@ class Shots(flow.Map, FolderMixin):
 
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
+    edit_shots_settings = flow.Child(EditShotSettings)
     
     @classmethod
     def mapped_type(cls):
