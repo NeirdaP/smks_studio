@@ -430,6 +430,7 @@ class PlayBlastParams(CtrlWidget):
         self.setLayout(QtWidgets.QVBoxLayout())
 
         self.camera = self._add_combo(self, 'Camera')
+        self.sound = self._add_combo(self, 'Sound')
 
         group = self._add_group('Range')
         self.start, self.range_tools = self._add_int(
@@ -499,6 +500,7 @@ class PlayBlastParams(CtrlWidget):
             )
 
         self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
+        self.sound.addItems([''] + self.playblast_panel.manager.get_available_audios())
 
         self.display_combo.addItems([ n for n, v in self.display_configs ])
 
@@ -514,6 +516,12 @@ class PlayBlastParams(CtrlWidget):
         for i in range(self.camera.count()):
             if self.camera.itemText(i) == default_camera:
                 self.camera.setCurrentIndex(i)
+                break
+        default_audio = self.playblast_panel.manager.get_default_audio()
+        self.sound.setCurrentIndex(0)
+        for i in range(self.sound.count()):
+            if self.sound.itemText(i) == default_audio:
+                self.sound.setCurrentIndex(i)
                 break
         for display_option in self.display_options:
             display_option.set_default()
@@ -640,7 +648,12 @@ class PlayBlastParams(CtrlWidget):
             ret['camera'] = self.camera.currentText()
         except Exception, e:
             raise self.ParamError('Camera')
-        
+
+        try:
+            ret['sound'] = self.sound.currentText()
+        except Exception, e:
+            raise self.ParamError('Sound')
+
         if ret['start'] >= ret['end']:
             raise self.ParamError('Start Frame or End Frame')
         

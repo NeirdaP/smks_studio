@@ -18,7 +18,7 @@ from ...utils.python import get_call_script
 
 
 def render_blast(
-        worker, log_filename, maya_settings, anim_scene, camera_name, first, last,
+        worker, log_filename, maya_settings, anim_scene, camera_name, sound_name, first, last,
         width, height, scale, bg_color, display_types, display_options, output_folder
 ):
     import os
@@ -41,7 +41,7 @@ def render_blast(
     try:
         worker.set_progress(2, NB_STEPS, 'Render Blast')
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
-        blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, start=first, end=last, width=width, height=height,
+        blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last, width=width, height=height,
                               scale=scale, bg_color=bg_color, supa_distord_compatible=False,
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
@@ -120,6 +120,7 @@ class BlastRenderJob(MayaLocalJob):
     NEW_VERSION = ''
 
     cam_names = flow.Param('').ui(editable=False)
+    sound_name = flow.Param('').ui(editable=False)
     first_frame = flow.Param(0).ui(editable=False)
     end_frame = flow.Param(10).ui(editable=False)
     width = flow.Param(1280).ui(editable=False)
@@ -150,6 +151,7 @@ class BlastRenderJob(MayaLocalJob):
         self.scale.set(settings_dict.get('scale', self.scale.get()))
         self.bg_color.set(settings_dict.get('bg_color', self.bg_color.get()))
         self.cam_names.set(settings_dict.get('cam_names', self.cam_names.get()))
+        self.sound_name.set(settings_dict.get('sound_name', self.sound_name.get()))
         self.display_types.set('|'.join(settings_dict.get('display_types', [])) or self.display_types.get())
         self.display_options.set('|'.join(settings_dict.get('display_options', [])) or self.display_options.get())
 
@@ -168,6 +170,7 @@ class BlastRenderJob(MayaLocalJob):
             maya_settings=maya_settings,
             anim_scene=anim_scene.get_valid_filename(),
             camera_name=self.cam_names.get(),
+            sound_name=self.sound_name.get(),
             first=self.first_frame.get(),
             last=self.end_frame.get(),
             width=self.width.get(),
@@ -274,6 +277,7 @@ class BlastParams(flow.Object):
     _anim = flow.Parent(3)
 
     cam_names = flow.Param('', CamNamesValue)
+    sound_name = flow.Param('')
     first = flow.Param('', muster_submit.FirstFrameValue)
     last = flow.Param('', muster_submit.LastFrameValue)
     range = flow.Computed()
@@ -336,6 +340,7 @@ class BlastParams(flow.Object):
     def update_params(self):
         if self.params_ui:
             self.cam_names.set(self.params_ui.camera.currentText())
+            self.sound_name.set(self.params_ui.sound.currentText())
             self.first.set(int(self.params_ui.start.text()))
             self.last.set(int(self.params_ui.end.text()))
             self.width.set(int(self.params_ui.width.text()))
@@ -347,6 +352,7 @@ class BlastParams(flow.Object):
 
     def reset(self):
         self.cam_names.reset()
+        self.sound_name.set('')
         self.first.reset()
         self.last.reset()
         self.width.reset()
@@ -359,6 +365,7 @@ class BlastParams(flow.Object):
     def as_dict(self):
         return dict(
             cam_names=self.cam_names.resolved(),
+            sound_name=self.sound_name.get(),
             first=self.first.resolved(),
             last=self.last.resolved(),
             width=self.width.resolved(),

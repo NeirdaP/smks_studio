@@ -291,7 +291,7 @@ class BlastInfos(object):
         return blasts
     
     @classmethod
-    def create(cls, blast_path, camera, start, end, width, height, scale, bg_color,
+    def create(cls, blast_path, camera, sound, start, end, width, height, scale, bg_color,
                supa_distord_compatible, display_types, display_options, hud_options):
         path = blast_path
         timestamp = time.time()
@@ -311,6 +311,7 @@ class BlastInfos(object):
         blast.user = os.environ['USERNAME']
         blast.published_version = None
         blast.camera = camera
+        blast.sound = sound
         blast.start = start
         blast.end = end
         blast.width = width
@@ -337,7 +338,7 @@ class BlastInfos(object):
 
         self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
         self.bg_color = (160, 160, 160)
-        self.display_types = self.camera = ''
+        self.display_types = self.camera = self.sound = ''
         self.display_options = []
         self.hud_options = {}
         self.published_version = None
@@ -360,6 +361,7 @@ class BlastInfos(object):
         self.timestamp = 0
         self.published_version = None
         self.camera = ''
+        self.sound = ''
         self.seq_disk_range = (-1, -1)
         self.has_mov = False
         self.has_seq = False
@@ -549,10 +551,10 @@ class PlayBlastManager(object):
         self._assert_current_scene()
         return BlastInfos.get_history(self.local_path)
 
-    def blast(self, type, camera, start, end, width, height, scale, bg_color, supa_distord_compatible,
+    def blast(self, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
               display_types, display_options, hud_options):
         self._assert_current_scene()
-        blast = BlastInfos.create(self.local_path, camera, start, end, width, height, scale, bg_color,
+        blast = BlastInfos.create(self.local_path, camera, sound, start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types, display_options, hud_options)
         print('Blast Created:', blast.path)
         self._do_blast(type, blast)
@@ -984,6 +986,7 @@ class PlayBlastManager(object):
                 sequenceTime=0,
                 clearCache=1,
                 viewer=0,
+                sound=blast.sound,
                 showOrnaments=1,
                 offScreen=True,
                 fp=4,
@@ -1015,6 +1018,23 @@ class PlayBlastManager(object):
             return [self.default_camera]
         maya_cameras = maya.cmds.ls(cameras=True)
         return maya.cmds.listRelatives(maya_cameras, parent=True)
+
+    def get_default_audio(self):
+        try:
+            maya = self._get_maya()
+        except PlayblastError:
+            return ''
+        for audio in maya.cmds.ls(type='audio'):
+            if not maya.cmds.sound(audio, q=True, mute=True):
+                return audio
+        return ''
+
+    def get_available_audios(self):
+        try:
+            maya = self._get_maya()
+        except PlayblastError:
+            return []
+        return maya.cmds.ls(type='audio')
 
     def make_blast_movie(self, blast):
         if blast.has_mov:
