@@ -430,7 +430,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
         local_path = 'E:\\LOCAL_STORE_P'+os.path.splitdrive(dir)[-1]+'\\'+base.split('.',1)[0]+'_blasts'
 
         default_camera = ''
-        cameras = self._anim.shot.casting.get_blast_camera_names()
+        cameras = self._anim.get_casting().get_blast_camera_names()
         if cameras:
             default_camera = cameras[0]
 
