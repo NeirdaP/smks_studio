@@ -481,11 +481,11 @@ class SettingsGroup(flow.Object):
 
 class ImageSettingsGroup(SettingsGroup):
 
-    width = flow.Param('', WidthValue)
-    height = flow.Param('', HeightValue)
-    padding = flow.Param('', PaddingValue)
-    pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue)
-    frame_rate = flow.Param('', FrameRateValue)
+    width = flow.Param('', WidthValue).ui(placeholder='Film resolution by default')
+    height = flow.Param('', HeightValue).ui(placeholder='Film resolution by default')
+    padding = flow.Param('', PaddingValue).ui(placeholder='Film image padding by default')
+    pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue).ui(placeholder='Film ratio by default')
+    frame_rate = flow.Param('', FrameRateValue).ui(placeholder='Film fps by default')
 
     def reset(self):
         self.width.reset()
@@ -506,10 +506,10 @@ class ImageSettingsGroup(SettingsGroup):
             
 class SequenceSettingsGroup(SettingsGroup):
 
-    first = flow.Param('', FirstFrameValue)
-    last = flow.Param('', LastFrameValue)
+    first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
+    last = flow.Param('', LastFrameValue).ui(placeholder='Montage settings by default')
     step = flow.Param('', StepFrameValue)
-    extension = flow.Param('', ExtensionValue)
+    extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
 
     def reset(self):
         self.first.reset()
