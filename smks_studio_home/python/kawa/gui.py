@@ -114,14 +114,18 @@ class KawaStyledItemDelegate(QtWidgets.QStyledItemDelegate):
             self._current_editor_value = value
             self.current_editor.update()
 
+    def store_changes(self):
+        if self.current_editor:
+            self._indexes = self.parent().selectedIndexes()
+            self.current_editor.apply()
+
     def setEditorData(self, _editor, index):
         editor = _editor.layout().itemAt(0).widget()
         editor.update()
-        self._indexes = [index] + self.parent().selectedIndexes()
 
     def setModelData(self, _editor, model, index):
-        editor = _editor.layout().itemAt(0).widget()
-        editor.apply()
+        if not self._indexes:
+            self.store_changes()
         indexes = self._indexes
         value = self._current_editor_value
         if value is not None and str(value) != str(model.data(index, QtCore.Qt.EditRole)):
@@ -348,7 +352,8 @@ class KawaTable(QtWidgets.QTableWidget):
                 return
             row, column = self.currentRow(), self.currentColumn()
             if self.item_delegate.current_editor:
-                self.closeEditor(self.item_delegate.current_editor, QtWidgets.QAbstractItemDelegate.NoHint)
+                self.item_delegate.store_changes()
+                self.commitData(self.item_delegate.current_editor)
 
             if event.key() in (QtCore.Qt.Key_Down, QtCore.Qt.Key_Up):
                     row_incr = (1 if event.key() == QtCore.Qt.Key_Down else -1)
