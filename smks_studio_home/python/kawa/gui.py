@@ -10,7 +10,7 @@ class Signal(object):
     def __init__(self):
         super(Signal, self).__init__()
         self.callbacks = []
-        self._disabled = False
+        self._disabled = []
 
     def connect(self, func):
         self.callbacks.append(func)
@@ -19,10 +19,10 @@ class Signal(object):
         self.callbacks.remove(func)
 
     def disable(self):
-        self._disabled = True
+        self._disabled.append(True)
 
     def enable(self):
-        self._disabled = False
+        self._disabled.pop()
 
     def __call__(self, *args, **kwargs):
         if self._disabled:
@@ -65,6 +65,10 @@ class KawaSearchBar(QtWidgets.QWidget):
             self.oid = '/'
 
 
+def _void_():
+    pass
+
+
 class KawaStyledItemDelegate(QtWidgets.QStyledItemDelegate):
 
     def __init__(self, table_widget):
@@ -72,8 +76,12 @@ class KawaStyledItemDelegate(QtWidgets.QStyledItemDelegate):
         self.old_delegate = table_widget.itemDelegate()
         table_widget.setItemDelegate(self)
         self.current_editor = None
+        self._current_editor_value = None
+        self._indexes = []
 
     def createEditor(self, parent, option, index):
+        from kabaret.app.ui.gui.widgets.editors import editor_factory
+
         item = self.parent().itemFromIndex(index)
         if item and item.type() == EDIT:
             widget = QtWidgets.QWidget(parent)
@@ -83,43 +91,47 @@ class KawaStyledItemDelegate(QtWidgets.QStyledItemDelegate):
             widget.layout().setContentsMargins(0, 0, 0, 0)
             widget.layout().setSpacing(0)
 
-            editor = index.model().data(index, QtCore.Qt.UserRole)
-            if editor == 'bool':
-                self.current_editor = QtWidgets.QCheckBox()
+            ui_config = index.model().data(index, QtCore.Qt.UserRole)
+            self.current_editor = editor_factory().create(parent, ui_config.get('editor_type'), ui_config)
+            if ui_config.get('editor_type') == 'bool':
                 self.current_editor.setMaximumWidth(30)
             else:
-                self.current_editor = QtWidgets.QLineEdit()
+                self.current_editor.setMinimumSize(option.rect.size())
+            if self.current_editor.needs_choices():
+                self.current_editor._getter = lambda choices=ui_config['choices']: (self._current_editor_value, choices)
+                self.current_editor._show_applied = _void_
+            else:
+                self.current_editor._getter = lambda: self._current_editor_value
+            self.current_editor._setter = self.handle_editor_result
+            self._current_editor_value = item.data(QtCore.Qt.EditRole)
             widget.layout().addWidget(self.current_editor)
             widget.focusInEvent = lambda event: self.current_editor.setFocus(QtCore.Qt.TabFocusReason)
             return widget
         return None
 
+    def handle_editor_result(self, value):
+        if self.current_editor:
+            self._current_editor_value = value
+            self.current_editor.update()
+
     def setEditorData(self, _editor, index):
         editor = _editor.layout().itemAt(0).widget()
-        if isinstance(editor, QtWidgets.QLineEdit):
-            editor.setText(str(index.model().data(index, QtCore.Qt.EditRole)))
-        elif isinstance(editor, QtWidgets.QCheckBox):
-            editor.setChecked(str(index.model().data(index, QtCore.Qt.EditRole)) == 'True')
-        else:
-            return super(KawaStyledItemDelegate, self).setModelData(editor, index)
+        editor.update()
+        self._indexes = [index] + self.parent().selectedIndexes()
 
     def setModelData(self, _editor, model, index):
         editor = _editor.layout().itemAt(0).widget()
-        tree_widget = self.parent()
-        indexes = tree_widget.selectedIndexes()
-        value = None
-        if isinstance(editor, QtWidgets.QLineEdit):
-            value = editor.text()
-        elif isinstance(editor, QtWidgets.QCheckBox):
-            value = editor.isChecked()
+        editor.apply()
+        indexes = self._indexes
+        value = self._current_editor_value
         if value is not None and str(value) != str(model.data(index, QtCore.Qt.EditRole)):
             for selected_index in indexes:
                 item = self.parent().itemFromIndex(selected_index)
                 if item and item.type() == EDIT:
                     model.setData(selected_index,  value, QtCore.Qt.EditRole)
-        else:
-            super(KawaStyledItemDelegate, self).setModelData(editor, model, index)
         self.current_editor = None
+        self._current_editor_value = None
+        self._indexes = []
 
     def paint(self, painter, option, index):
         item = self.parent().itemFromIndex(index)
@@ -132,26 +144,43 @@ class KawaStyledItemDelegate(QtWidgets.QStyledItemDelegate):
         alignment = alignment | QtCore.Qt.AlignVCenter
 
         if item:
+            ui_config = index.model().data(index, QtCore.Qt.UserRole)
             margins = tree_widget.contentsMargins()
             if item.type() == EDIT:
 
-                editor = index.model().data(index, QtCore.Qt.UserRole)
-                if editor == 'bool':
+                if ui_config.get('editor_type') == 'bool':
                     item_option.state = item_option.state | ((str(value) == 'True') and QtWidgets.QStyle.State_On)
                     button_option = QtWidgets.QStyleOptionButton()
                     button_option.state = item_option.state
-                    button_option.rect = item_option.rect
+                    button_option.rect = style.subElementRect(QtWidgets.QStyle.SE_CheckBoxIndicator, item_option, tree_widget)
                     if bool(option.state & QtWidgets.QStyle.State_Selected):
                         style.drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewItem, item_option, painter, tree_widget)
-                    style.drawControl(QtWidgets.QStyle.CE_CheckBox, button_option, painter, tree_widget)
+                    style.drawControl(QtWidgets.QStyle.CE_CheckBoxLabel, button_option, painter, tree_widget)
+                    style.drawPrimitive(QtWidgets.QStyle.PE_IndicatorCheckBox, button_option, painter, tree_widget)
                     return
+                elif ui_config.get('editor_type') == 'choice':
+                    complex_option = QtWidgets.QStyleOptionComboBox()
+                    complex_option.state = item_option.state
+                    complex_option.rect = item_option.rect
+                    if bool(option.state & QtWidgets.QStyle.State_Selected):
+                        style.drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewItem, item_option, painter, tree_widget)
+                    style.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, complex_option, painter, tree_widget)
                 else:
                     style.drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewItem, item_option, painter, tree_widget)
                     style.drawPrimitive(QtWidgets.QStyle.PE_FrameLineEdit, item_option, painter, tree_widget)
-            text_rect = style.subElementRect(QtWidgets.QStyle.SE_ItemViewItemText, item_option, tree_widget)
-            text_rect = text_rect.adjusted(margins.left()+2, margins.top(), -margins.right()-2, -margins.bottom())
-            style.drawItemText(painter, text_rect, alignment, option.palette,
-                               bool(item_option.state & QtWidgets.QStyle.State_Enabled), str(value))
+            if value is not None and str(value):
+                text_rect = style.subElementRect(QtWidgets.QStyle.SE_ItemViewItemText, item_option, tree_widget)
+                text_rect = text_rect.adjusted(margins.left()+2, margins.top(), -margins.right()-2, -margins.bottom())
+                style.drawItemText(painter, text_rect, alignment, option.palette,
+                                   bool(item_option.state & QtWidgets.QStyle.State_Enabled), str(value))
+            elif ui_config.get('placeholder'):
+                item_option.palette.setColor(QtGui.QPalette.Text,
+                                             option.palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.Text).darker(150))
+                item_option.font.setPointSize(int(option.font.pointSize() * 0.8))
+                text_rect = style.subElementRect(QtWidgets.QStyle.SE_ItemViewItemText, item_option, tree_widget)
+                text_rect = text_rect.adjusted(margins.left()+2, margins.top(), -margins.right()-2, -margins.bottom())
+                style.drawItemText(painter, text_rect, alignment, item_option.palette, True,
+                                   ui_config.get('placeholder'), QtGui.QPalette.Text)
 
 
 class KawaHorizontalHeader(QtWidgets.QHeaderView):
@@ -229,14 +258,18 @@ class KawaTable(QtWidgets.QTableWidget):
         object = self.objects[item.row()]
         return object[0] + '/' + object[1][int(item.column() / 2)]
 
-    def setObject(self, row, name):
+    def setObject(self, row, oid, name=''):
+        if not name:
+            name = oid
         if row >= self.rowCount():
             self.setRowCount(row+1)
             self.objects = self.objects + [['', ['goto']]]
         self.setVerticalHeaderItem(row, QtWidgets.QTableWidgetItem(name))
-        self.objects[row] = [name, ['goto']]
+        self.objects[row] = [oid, ['goto']]
+        self.dataHasChanged.disable()
         for column in range(self.columnCount()):
             self.setItem(row, column, None)
+        self.dataHasChanged.enable()
 
         goto_button = QtWidgets.QPushButton('Go To')
         goto_button.setEnabled(False)
@@ -261,7 +294,7 @@ class KawaTable(QtWidgets.QTableWidget):
         edit_item = QtWidgets.QTableWidgetItem(str(value), EDIT)
         if not ui_config.get('editable', True):
             edit_item.setFlags(QtCore.Qt.NoItemFlags)
-        edit_item.setData(QtCore.Qt.UserRole, ui_config.get('editor_type'))
+        edit_item.setData(QtCore.Qt.UserRole, ui_config)
         edit_item.setData(QtCore.Qt.EditRole, value)
         self.setItem(row, column * 2 + 1, edit_item)
 
@@ -286,20 +319,28 @@ class KawaTable(QtWidgets.QTableWidget):
             self.update_contents(new_content)
             self.goto_triggered(oid)
 
-    def update_contents(self, content):
+    def update_contents(self, results):
         i = 0
         self.objects = []
         self.clear()
         self.setRowCount(0)
         self.setColumnCount(2)
-        for object_name, params in content.iteritems():
-            self.setObject(i, object_name)
-            for (name, ui_config, child_oid, value) in params:
-                if ui_config.get('editor_type') != 'goto':
-                    self.addParam(i, name, ui_config, value)
-                else:
-                    self.addGoto(i, name, ui_config, child_oid)
-            i = i + 1
+        self.dataHasChanged.disable()
+        for search_oid, content in results.iteritems():
+            prefix = search_oid.split('*')[0]
+            for object_oid, params in content.iteritems():
+                self.setObject(i, object_oid, object_oid[len(prefix):])
+                for (name, ui_config, child_oid, value) in params:
+                    if ui_config.get('editor_type') != 'goto':
+                        try:
+                            ui_config['choices'] = self._session.cmds.Flow.get_value_choices(child_oid)
+                        except AttributeError:
+                            pass
+                        self.addParam(i, name, ui_config, value)
+                    else:
+                        self.addGoto(i, name, ui_config, child_oid)
+                i = i + 1
+        self.dataHasChanged.enable()
 
     def keyReleaseEvent(self, event):
         if event.key() in (QtCore.Qt.Key_Down, QtCore.Qt.Key_Up, QtCore.Qt.Key_Tab, QtCore.Qt.Key_Backtab):
@@ -366,6 +407,7 @@ class KawaWindow(QtWidgets.QMainWindow):
     def __init__(self, session):
         super(KawaWindow, self).__init__()
         self._session = session
+        self._oids = ''
 
         self.setWindowTitle(session.session_name())
         self._main_widget = QtWidgets.QWidget(self)
@@ -373,11 +415,13 @@ class KawaWindow(QtWidgets.QMainWindow):
 
         self.search_bar = KawaSearchBar(self, session)
         self.table = KawaTable(session)
+        self.reset_button = QtWidgets.QPushButton('Reset')
         self.apply_button = QtWidgets.QPushButton('Apply')
 
         self._main_widget.setLayout(QtWidgets.QVBoxLayout())
         self._main_widget.layout().addWidget(self.search_bar)
         self._main_widget.layout().addWidget(self.table)
+        self._main_widget.layout().addWidget(self.reset_button)
         self._main_widget.layout().addWidget(self.apply_button)
 
         self.resize(1000, 1000)
@@ -387,6 +431,7 @@ class KawaWindow(QtWidgets.QMainWindow):
         self.search_bar.result_changed.connect(self.update_contents)
         self.table.goto_triggered.connect(self.update_current_oid)
         self.table.dataHasChanged.connect(self.store_changes)
+        self.reset_button.clicked.connect(self.reset)
         self.apply_button.clicked.connect(self.apply)
 
         self.changes = {}
@@ -402,10 +447,12 @@ class KawaWindow(QtWidgets.QMainWindow):
         self.search_bar.search_field.setFocus(QtCore.Qt.TabFocusReason)
 
     def update_current_oid(self, oid):
+        self._oids = oid
         self.search_bar.search_field.setText(oid)
         self.setWindowTitle(oid)
 
     def update_contents(self, content):
+        self._oids = self.search_bar.search_field.text()
         self.setWindowTitle(self.search_bar.search_field.text())
         self.table.update_contents(content)
 
@@ -416,7 +463,14 @@ class KawaWindow(QtWidgets.QMainWindow):
                 self.changes[self.table.oid_from_item(item)] = item.data(QtCore.Qt.EditRole)
 
     def refresh(self, oid):
+        """
+        refresh a specific object specified by oid
+        """
         self.table.refresh(oid)
+
+    def reset(self):
+        self.changes = {}
+        self.set_oids(self._oids)
 
     def apply(self):
         for oid, value in self.changes.iteritems():
@@ -426,5 +480,6 @@ class KawaWindow(QtWidgets.QMainWindow):
     def set_oids(self, oids):
         from session import KawaSession
 
+        oids = oids.strip()
         self.update_current_oid(oids)
         self.update_contents(KawaSession._resolve_content(self._session, oids))
