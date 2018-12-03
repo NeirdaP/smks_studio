@@ -62,14 +62,15 @@ class KawaSession(KabaretSession):
         params_list[oid] = params
         for name in mapped_names:
             child_oid = '/'.join((oid, name))
-            params_list.update(session.get_content(child_oid))
+            params_list.update(KawaSession._get_content(session, child_oid))
         return params_list
 
     @staticmethod
     def _resolve_content(session, oids):
-        params_list = OrderedDict()  # dict of object_oid: dict of param_oid: (name, ui_config, child_oid, value)
+        results = OrderedDict()
         oids_list = oids.split(' ')
         for oid in oids_list:
+            params_list = OrderedDict()  # dict of object_oid: dict of param_oid: (name, ui_config, child_oid, value)
             oid_parts = [oid_part.strip() for oid_part in oid.split('*')]
             resolved_oids = ['']
             for oid_part in oid_parts[:-1]:
@@ -97,7 +98,8 @@ class KawaSession(KabaretSession):
 
             for resolved_oid in resolved_oids:
                 params_list.update(KawaSession._get_content(session, resolved_oid.strip('/')))
-        return params_list
+            results[oid] = params_list
+        return results
 
     def get_content(self, oid):
         return self._get_content(self, oid)
