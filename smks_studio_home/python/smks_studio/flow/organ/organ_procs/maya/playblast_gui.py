@@ -461,9 +461,8 @@ class PlayBlastParams(CtrlWidget):
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
-        self.async = self._add_bool(group, '')  # 'Asynchrone'
-        self.async.setHidden(True)
-        
+        self.async = self._add_bool(group, 'Asynchrone')
+
         reset_butt, = self._add_buttons(self, 'Reset Options')
         self.connect(reset_butt, QtCore.SIGNAL('clicked(bool)'), self.set_defaults)
 
@@ -977,11 +976,32 @@ class PlayBlastPanel(QtWidgets.QWidget):
             )
             raise
 
+    def watch_process(self, process, on_process_ended):
+        import time
+        import sys
+
+        try:
+            while process and process.returncode is None:
+                time.sleep(2)
+                line = process.stdout.readline()
+                while line:
+                    if 'FATAL' in line.upper():
+                        raise RuntimeError(line)
+                    sys.stdout.write(line)
+                    line = process.stdout.readline()
+                process.stdin.write(' \n')  # check if process is yet available
+        except (OSError, IOError, RuntimeError):
+            if process and process.returncode is None:
+                process.terminate()
+            on_process_ended()
+            raise
+        on_process_ended()
+
     def _blast_async(self, params):
         import subprocess
-        import sys
         import maya.cmds
         import playblast_async  # check module
+        import threading
 
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
         type = params.pop('type')
@@ -990,9 +1010,19 @@ class PlayBlastPanel(QtWidgets.QWidget):
         mayapy = os.environ['MAYAPY']
 
         maya.cmds.file(tmp_file, exportAll=True, force=True, type='mayaAscii')
-        subprocess.Popen([mayapy, '-m', 'smks_studio.flow.organ.organ_procs.maya.playblast_async',
-                          blast_info_path, tmp_file, type])
+        process = subprocess.Popen([mayapy, '-u', '-m', 'smks_studio.flow.organ.organ_procs.maya.playblast_async',
+                          blast_info_path, tmp_file, type], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        watcher = threading.Thread(target=self.watch_process, args=(process, lambda _blast=blast: self._on_blast_ended(_blast)))
+        watcher.start()
         return blast
+
+    def _on_blast_ended(self, blast):
+        blast.check_results()
+        self.history_panel.on_refresh()
+        if blast.has_seq:
+            self.history_panel.on_view_sequence(blast)
+        elif blast.has_mov:
+            self.history_panel.on_play_movie(blast)
 
     def blast(self, params, async):
         try:
@@ -1008,8 +1038,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
             )
             raise
         else:
-            self.history_panel.on_refresh()
-            self.history_panel.on_view_sequence(blast)
+            self._on_blast_ended(blast)
 
     def on_blast_mov(self, checked=None):
         params = self.param_panel.get_blast_options()

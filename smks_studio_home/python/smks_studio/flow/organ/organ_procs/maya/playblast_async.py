@@ -9,23 +9,17 @@ def run(blast_info_path, scene, type):
 
     blast = playblast_manager.BlastInfos()
     blast.load(os.path.dirname(blast_info_path))
-
     try:
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None,
                                                      blast.camera, blast.path, scene)
         cmds.file(scene, open=True, force=True, type="mayaAscii")
         manager._do_blast(type, blast)
-    except Exception:
-        import traceback
+    except:
         cmds.file(new=True, force=True)
         os.remove(scene)
-        traceback.print_exc()
-        raw_input("Error occurred....")
-        exit(-1)
+        raise
     cmds.file(new=True, force=True)
     os.remove(scene)
-    raw_input("Ended...")
-    exit(0)
 
 
 if __name__ == '__main__':
@@ -39,8 +33,8 @@ if __name__ == '__main__':
         print blast_info_path, scene, type
 
         run(blast_info_path, scene, type)
-    except:
+    except Exception, e:
         import traceback
         traceback.print_exc()
-        raw_input("Error occurred....")
+        raw_input("Error occurred: %r...." % e.args)
         exit(-1)

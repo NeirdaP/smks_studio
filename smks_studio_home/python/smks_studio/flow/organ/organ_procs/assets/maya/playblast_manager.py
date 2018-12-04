@@ -252,6 +252,7 @@ class BlastInfos(object):
         'height',
         'scale',
         'bg_color',
+        'sound',
         'camera',
         'supa_distord_compatible',
         'display_types',
@@ -323,8 +324,8 @@ class BlastInfos(object):
         blast.display_options = display_options # list of option_type_str:active_bool
         blast.timestamp = timestamp
         blast.hud_options = hud_options
-        blast.has_mov = type == MOV
-        blast.has_seq = type == SEQ
+        blast.has_mov = False
+        blast.has_seq = False
         blast.seq_disk_range = (-1, -1)
         
         blast.write_info()
@@ -399,12 +400,15 @@ class BlastInfos(object):
         else:
             print('Could not find info file %r' % info_path)
         
-        # -- MOVIE 
+        self.check_results()
+
+    def check_results(self):
+        # -- MOVIE
         movie_path = self.movie_path()
         if os.path.exists(movie_path):
             self.has_mov = True
-        
-        # -- IMAGES 
+
+        # -- IMAGES
         seq_path = self.seq_path()
         seq_pattern = self.seq_pattern()
         self.seq_disk_range = self.get_seq_range(seq_path, seq_pattern)
