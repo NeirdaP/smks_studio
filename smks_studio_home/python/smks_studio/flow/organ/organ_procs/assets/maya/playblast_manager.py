@@ -382,7 +382,7 @@ class BlastInfos(object):
     
     def seq_path(self):
         '''this is the abs path of the sequence folder'''
-        return os.path.join(self.path, 'SEQ', self.movie_name())
+        return os.path.join(self.path, 'SEQ')
     
     def load(self, path):
         self.path = path
@@ -973,7 +973,7 @@ class PlayBlastManager(object):
                 if not os.path.exists(os.path.dirname(path)):
                     os.makedirs(os.path.dirname(path))
             else:
-                format = 'iff'
+                format = 'image'
                 compression = 'png'
                 dir = blast.seq_path()
                 if not os.path.exists(dir):

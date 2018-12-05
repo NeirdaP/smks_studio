@@ -374,6 +374,14 @@ class PlayBlastParams(CtrlWidget):
                 )
             ),
             (
+                'Meshs & Texture', (
+                    'NURBSSurfaces',
+                    'PolyMeshes',
+                    'Texture'
+                    'HUD',
+                )
+            ),
+            (
                 'Meshs & Hairs', (
                     'NURBSSurfaces',
                     'PolyMeshes',
