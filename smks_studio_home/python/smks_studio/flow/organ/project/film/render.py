@@ -257,9 +257,51 @@ class RenderJobsGroup(flow.Object):
 #        return ret
 
 
+class TranslateCameraData(flow.Action):
+
+    render_layer_folder = flow.Parent()
+
+    VALIDATE = 'VALIDATE'
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import smks_studio.flow.organ.organ_procs.utils as utils
+        import subprocess
+        import sys
+        import os
+
+        environ = os.environ.copy()
+        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
+
+        render_layer_folder = self.render_layer_folder
+        current_layer_folder = render_layer_folder.get_valid_vkersions()[-1]
+        current_layer_folder = render_layer_folder.get_version_path(current_layer_folder, in_repo=True)
+
+        def _void_(message):
+            pass
+
+        versions = render_layer_folder.get_incremental_versions()
+        next_version = render_layer_folder.get_next_version(versions, default_prefix='V', forced_prefix='V')
+        publish_message_with_version = 'CaFE processed' + ' \nversion:' + next_version
+
+        utils.ensure_folder_version_exists(
+            render_layer_folder.dirname.get(),
+            publish_message_with_version + ('\nVALIDATE' if button == self.VALIDATE else ''),
+            messager=_void_
+        )
+        write_folder = render_layer_folder.dirname.get()
+
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', current_layer_folder, '-o',
+                          write_folder, '-te'], env=environ)
+
+
 class RenderLayer(ReversionFolder):
 
     render = flow.Parent(2)
+
+    translate_camera_data = flow.Child(TranslateCameraData)
     
     @classmethod
     def get_layer_folder_prefix_for_layers(cls, layers):
@@ -308,11 +350,18 @@ class RefreshRenderLayersAction(flow.Action):
     def _progress(self, nb_step, curr_step, msg):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))
 
+
+class OnValidateOptions(flow.Object):
+
+    translate_camera_data = flow.Param(False).ui(editor='bool')
+
+
 class RenderLayers(flow.DynamicMap, FolderMixin):
     
     render = flow.Parent()
     
     explore = flow.Child(ExploreRenderLayersAction)
+    on_validate_options = flow.Child(OnValidateOptions)
 
     @classmethod
     def mapped_type(cls):
@@ -347,6 +396,10 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     
     def on_validate(self, render_layer_folder):
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
+        if self.on_validate_options.translate_camera_data.get():
+            self.on_validate_options.translate_camera_data.set(False)
+            render_layer_folder.translate_camera_data.run(TranslateCameraData.VALIDATE)
+            self.on_validate_options.translate_camera_data.set(True)
 
 
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
