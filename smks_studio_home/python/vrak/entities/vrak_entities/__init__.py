@@ -148,21 +148,24 @@ class ShaderAssign(Geom):
     def _assign_material(self, plugin, material):
         if plugin.type() == 'Node':
             connected = plugin.get('material')
-            if connected is not None and connected.type() in ('MtlRenderStats', 'MtlWrapper'):
+            connected_type = connected and connected.type()
+            if connected_type != material.type() and connected_type in ('MtlRenderStats', 'MtlWrapper'):
                 self._assign_material(connected, material)
             else:
                 plugin.set('material', material)
         
         elif plugin.type() == 'MtlRenderStats':
             connected = plugin.get('base_mtl')
-            if connected is not None and connected.type() in ('MtlRenderStats', 'MtlWrapper'):
+            connected_type = connected and connected.type()
+            if connected_type != material.type() and connected_type in ('MtlRenderStats', 'MtlWrapper'):
                 self._assign_material(connected, material)
             else:
                 plugin.set('base_mtl', material)
 
         elif plugin.type() == 'MtlWrapper':
             connected = plugin.get('base_material')
-            if connected is not None and connected.type() in ('MtlRenderStats', 'MtlWrapper'):
+            connected_type = connected and connected.type()
+            if connected_type != material.type() and connected_type in ('MtlRenderStats', 'MtlWrapper'):
                 self._assign_material(connected, material)
             else:
                 plugin.set('base_material', material)
@@ -193,7 +196,6 @@ class ShaderAssign(Geom):
             plugins = self._get_target_plugins_from_vsl(cook_context)
         else:
             plugins = self._get_target_plugins_from_pattern(cook_context, targets)
-
            
         if plugins:
             shader_ent, material = self._get_shader_and_material(cook_context)
