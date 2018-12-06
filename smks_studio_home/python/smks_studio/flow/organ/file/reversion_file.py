@@ -813,9 +813,11 @@ class _Reversion_MIXIN(object):
     
     def trigger_on_validate(self):
         try:
-            self._parent.on_validate(self)
+            self._parent.on_validate
         except AttributeError:
             pass
+        else:
+            self._parent.on_validate(self)
         
     def do_trash(self, force_user=False):
         '''

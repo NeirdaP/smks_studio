@@ -699,6 +699,13 @@ class Casting(flow.Map):
                         ret.append(stage)
         return ret
 
+    def get_blast_camera_names(self):
+        '''
+        Returns a list of (namespaced) camera names usable for blast.
+        '''
+        return ["%s:camera" % casting_item.namespace.get()
+                for casting_item in self.mapped_items() if casting_item.get_render_cam_name()]
+
     def get_render_camera_names(self):
         '''
         Returns a list of (namespaced) camera names usable for render.

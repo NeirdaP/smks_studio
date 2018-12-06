@@ -349,5 +349,5 @@ class RunJobAction(flow.Action):
         job.show_console.set(self.show_console.get() and True or False)
         self._configure_job(job, button)
         job.submit()
-        self._parent.jobs.touch()
+        self._get_jobs(button).touch()
 

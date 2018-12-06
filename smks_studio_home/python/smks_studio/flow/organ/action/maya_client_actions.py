@@ -9,8 +9,6 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from ..utils.python import get_call_script
-from qtpy import QtGui, QtWidgets
-
 
 
 def _do_add_selection_to_set(name):
@@ -37,6 +35,8 @@ class MayaToolActionScript(flow.Action):
         return def_script +'\n ' +call_script
 
 def supa_save(publish_action, publish_message_value, also_validate):
+    from qtpy import QtWidgets
+
     try:
         import maya.cmds  # @UnresolvedImport
     except ImportError:

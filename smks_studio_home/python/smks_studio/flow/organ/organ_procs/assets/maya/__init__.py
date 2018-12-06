@@ -1,5 +1,6 @@
 
 from __future__ import absolute_import  # this modules name "maya" clashes w/ "maya.cmds" from mayapy...
+import contextlib
 
 from .. import utils
 
@@ -111,6 +112,20 @@ def open_scene(scene_path, maya_settings, messager):
 
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
+
+
+def close_current_scene(messager):
+    '''
+    Close the current scene and set an empty scene
+    '''
+    import maya.cmds  # @UnresolvedImport
+
+    scene_path = maya.cmds.file(sn=True, q=True)
+
+    messager('Closing Scene %r' % (scene_path,))
+
+    maya.cmds.file(force=True, new=True)
+
 
 def rename_current_scene(scene_path, messager):
     messager('Rename scene into %r' % (scene_path,))
@@ -945,4 +960,41 @@ def activate_vray(messager):
             loadVray()
         else:#we have another engine
             loadVray()
-    
+
+@contextlib.contextmanager
+def solo_renderable(name, type):
+    import maya.cmds  # @UnresolvedImport
+
+    # Disable all cameras as renderable
+    # and store the original states
+    cams = maya.cmds.ls(type=type)
+    states = {}
+    for cam in cams:
+        states[cam] = maya.cmds.getAttr(cam + '.rnd')
+        maya.cmds.setAttr(cam + '.rnd', 0)
+
+    # Change the solo cam to renderable
+    maya.cmds.setAttr(name + '.rnd', 1)
+
+    try:
+        yield
+    finally:
+        # Revert to original state
+        for cam, state in states.items():
+            maya.cmds.setAttr(cam + '.rnd', state)
+
+
+def render_blast(output_path, camera_name, width=1920, height=1080, compression="PNG", messager=None):
+    import maya.cmds
+
+    if messager is None:
+        def _print(message):
+            print(message)
+        messager = _print
+
+    with solo_renderable(camera_name, 'camera'):
+        messager('Rendering Playblast...')
+        maya.cmds.playblast(format='image', filename=output_path, sequenceTime=0, clearCache=1, viewer=0,
+                           showOrnaments=0, offScreen=True, fo=True, fp=4, percent=100, compression=compression, quality=100,
+                           widthHeight=[width, height])
+        messager('Rendered!')
