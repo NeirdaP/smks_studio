@@ -276,7 +276,7 @@ class TranslateCameraData(flow.Action):
         environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
 
         render_layer_folder = self.render_layer_folder
-        current_layer_folder = render_layer_folder.get_valid_vkersions()[-1]
+        current_layer_folder = render_layer_folder.get_valid_versions()[-1]
         current_layer_folder = render_layer_folder.get_version_path(current_layer_folder, in_repo=True)
 
         def _void_(message):
