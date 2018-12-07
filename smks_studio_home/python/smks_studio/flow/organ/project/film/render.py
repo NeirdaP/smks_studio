@@ -264,6 +264,21 @@ class ExportCameraData(flow.Action):
     def needs_dialog(self):
         return False
 
+    def remove_file(self, file):
+        folder_path = os.path.dirname(os.path.dirname(file))
+        filename = os.path.splitext(os.path.basename(file))
+        trash_folder = os.path.join(folder_path, '.trash')
+
+        if os.path.exists(file):
+            if not os.path.exists(trash_folder):
+                os.makedirs(trash_folder)
+            i = 0
+            trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            while os.path.isfile(trash_file):
+                i = i + 1
+                trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            os.rename(file, trash_file)
+
     def run(self, button):
         import subprocess
         import sys
@@ -275,10 +290,18 @@ class ExportCameraData(flow.Action):
         render_layer_folder = self.render_layer_folder
         folder_path = render_layer_folder.get_valid_dirname()
 
+        maya_output = os.path.join(folder_path, 'camera.ma')
+        if os.path.exists(maya_output):
+            self.remove_file(maya_output)
+
+        alembic_output = os.path.join(folder_path, 'camera.abc')
+        if os.path.exists(alembic_output):
+            self.remove_file(alembic_output)
+
         subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
-                          os.path.join(folder_path, 'camera.ma'), '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+                          maya_output, '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
         subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
-                          os.path.join(folder_path, 'camera.abc'), '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+                          alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
 
 
 class RenderLayer(ReversionFolder):
