@@ -257,7 +257,7 @@ class RenderJobsGroup(flow.Object):
 #        return ret
 
 
-class TranslateCameraData(flow.Action):
+class ExportCameraData(flow.Action):
 
     render_layer_folder = flow.Parent()
 
@@ -276,32 +276,19 @@ class TranslateCameraData(flow.Action):
         environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
 
         render_layer_folder = self.render_layer_folder
-        current_layer_folder = render_layer_folder.get_valid_versions()[-1]
-        current_layer_folder = render_layer_folder.get_version_path(current_layer_folder, in_repo=True)
+        folder_path = render_layer_folder.get_valid_dirname()
 
-        def _void_(message):
-            pass
-
-        versions = render_layer_folder.get_incremental_versions()
-        next_version = render_layer_folder.get_next_version(versions, default_prefix='V', forced_prefix='V')
-        publish_message_with_version = 'CaFE processed' + ' \nversion:' + next_version
-
-        utils.ensure_folder_version_exists(
-            render_layer_folder.dirname.get(),
-            publish_message_with_version + ('\nVALIDATE' if button == self.VALIDATE else ''),
-            messager=_void_
-        )
-        write_folder = render_layer_folder.dirname.get()
-
-        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', current_layer_folder, '-o',
-                          write_folder, '-te'], env=environ)
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
+                          os.path.join(folder_path, 'camera.ma'), '-tm'], env=environ)
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
+                          os.path.join(folder_path, 'camera.abc'), '-ta'], env=environ)
 
 
 class RenderLayer(ReversionFolder):
 
     render = flow.Parent(2)
 
-    translate_camera_data = flow.Child(TranslateCameraData)
+    export_camera_data = flow.Child(ExportCameraData)
     
     @classmethod
     def get_layer_folder_prefix_for_layers(cls, layers):
@@ -398,7 +385,7 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
         if self.on_validate_options.translate_camera_data.get():
             self.on_validate_options.translate_camera_data.set(False)
-            render_layer_folder.translate_camera_data.run(TranslateCameraData.VALIDATE)
+            render_layer_folder.translate_camera_data.run(ExportCameraData.VALIDATE)
             self.on_validate_options.translate_camera_data.set(True)
 
 
