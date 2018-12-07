@@ -261,13 +261,10 @@ class ExportCameraData(flow.Action):
 
     render_layer_folder = flow.Parent()
 
-    VALIDATE = 'VALIDATE'
-
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        import smks_studio.flow.organ.organ_procs.utils as utils
         import subprocess
         import sys
         import os
@@ -279,9 +276,9 @@ class ExportCameraData(flow.Action):
         folder_path = render_layer_folder.get_valid_dirname()
 
         subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
-                          os.path.join(folder_path, 'camera.ma'), '-tm'], env=environ)
+                          os.path.join(folder_path, 'camera.ma'), '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
         subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
-                          os.path.join(folder_path, 'camera.abc'), '-ta'], env=environ)
+                          os.path.join(folder_path, 'camera.abc'), '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
 
 
 class RenderLayer(ReversionFolder):
@@ -385,7 +382,7 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
         if self.on_validate_options.translate_camera_data.get():
             self.on_validate_options.translate_camera_data.set(False)
-            render_layer_folder.translate_camera_data.run(ExportCameraData.VALIDATE)
+            render_layer_folder.translate_camera_data.run('')
             self.on_validate_options.translate_camera_data.set(True)
 
 
