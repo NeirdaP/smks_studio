@@ -1017,7 +1017,12 @@ class PlayBlastPanel(QtWidgets.QWidget):
         blast_info_path = os.path.join(blast.path, blast.info_name())
         mayapy = os.environ['MAYAPY']
 
-        maya.cmds.file(tmp_file, exportAll=True, force=True, type='mayaAscii')
+        current_selection = maya.cmds.ls(selection=True)
+        maya.cmds.select(maya.cmds.ls(textures=True, transforms=True))
+
+        maya.cmds.file(tmp_file, exportSelected=True, force=True, type='mayaAscii')
+        maya.cmds.select(current_selection)
+
         process = subprocess.Popen([mayapy, '-u', '-m', 'smks_studio.flow.organ.organ_procs.maya.playblast_async',
                           blast_info_path, tmp_file, type], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         watcher = threading.Thread(target=self.watch_process, args=(process, lambda _blast=blast: self._on_blast_ended(_blast)))
