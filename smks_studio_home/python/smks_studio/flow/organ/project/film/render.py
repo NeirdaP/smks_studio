@@ -290,11 +290,11 @@ class ExportCameraData(flow.Action):
         render_layer_folder = self.render_layer_folder
         folder_path = render_layer_folder.get_valid_dirname()
 
-        maya_output = os.path.join(folder_path, 'camera.ma')
+        maya_output = os.path.join(folder_path, '%s_Camera.ma' % render_layer_folder.path_basename())
         if os.path.exists(maya_output):
             self.remove_file(maya_output)
 
-        alembic_output = os.path.join(folder_path, 'camera.abc')
+        alembic_output = os.path.join(folder_path, '%s_Camera.abc' % render_layer_folder.path_basename())
         if os.path.exists(alembic_output):
             self.remove_file(alembic_output)
 
@@ -304,11 +304,17 @@ class ExportCameraData(flow.Action):
                           alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
 
 
+class OnValidateOptions(flow.Object):
+
+    export_camera_data = flow.Param(True).ui(editor='bool')
+
+
 class RenderLayer(ReversionFolder):
 
     render = flow.Parent(2)
 
-    export_camera_data = flow.Child(ExportCameraData)
+    on_validate_options= flow.Child(OnValidateOptions)
+    export_camera_data_action = flow.Child(ExportCameraData).ui(label='Generate Cameras')
     
     @classmethod
     def get_layer_folder_prefix_for_layers(cls, layers):
@@ -358,17 +364,11 @@ class RefreshRenderLayersAction(flow.Action):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))
 
 
-class OnValidateOptions(flow.Object):
-
-    translate_camera_data = flow.Param(False).ui(editor='bool')
-
-
 class RenderLayers(flow.DynamicMap, FolderMixin):
     
     render = flow.Parent()
     
     explore = flow.Child(ExploreRenderLayersAction)
-    on_validate_options = flow.Child(OnValidateOptions)
 
     @classmethod
     def mapped_type(cls):
@@ -403,10 +403,8 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     
     def on_validate(self, render_layer_folder):
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
-        if self.on_validate_options.translate_camera_data.get():
-            self.on_validate_options.translate_camera_data.set(False)
-            render_layer_folder.translate_camera_data.run('')
-            self.on_validate_options.translate_camera_data.set(True)
+        if render_layer_folder.on_validate_options.export_camera_data.get():
+            render_layer_folder.export_camera_data_action.run('')
 
 
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
