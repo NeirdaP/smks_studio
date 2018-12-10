@@ -257,9 +257,64 @@ class RenderJobsGroup(flow.Object):
 #        return ret
 
 
+class ExportCameraData(flow.Action):
+
+    render_layer_folder = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def remove_file(self, file):
+        folder_path = os.path.dirname(os.path.dirname(file))
+        filename = os.path.splitext(os.path.basename(file))
+        trash_folder = os.path.join(folder_path, '.trash')
+
+        if os.path.exists(file):
+            if not os.path.exists(trash_folder):
+                os.makedirs(trash_folder)
+            i = 0
+            trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            while os.path.isfile(trash_file):
+                i = i + 1
+                trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            os.rename(file, trash_file)
+
+    def run(self, button):
+        import subprocess
+        import sys
+        import os
+
+        environ = os.environ.copy()
+        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
+
+        render_layer_folder = self.render_layer_folder
+        folder_path = render_layer_folder.get_valid_dirname()
+
+        maya_output = os.path.join(folder_path, '%s_Camera.ma' % render_layer_folder.path_basename())
+        if os.path.exists(maya_output):
+            self.remove_file(maya_output)
+
+        alembic_output = os.path.join(folder_path, '%s_Camera.abc' % render_layer_folder.path_basename())
+        if os.path.exists(alembic_output):
+            self.remove_file(alembic_output)
+
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
+                          maya_output, '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', folder_path, '-o',
+                          alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+
+
+class OnValidateOptions(flow.Object):
+
+    export_camera_data = flow.Param(True).ui(editor='bool')
+
+
 class RenderLayer(ReversionFolder):
 
     render = flow.Parent(2)
+
+    on_validate_options= flow.Child(OnValidateOptions)
+    export_camera_data_action = flow.Child(ExportCameraData).ui(label='Generate Cameras')
     
     @classmethod
     def get_layer_folder_prefix_for_layers(cls, layers):
@@ -308,6 +363,7 @@ class RefreshRenderLayersAction(flow.Action):
     def _progress(self, nb_step, curr_step, msg):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))
 
+
 class RenderLayers(flow.DynamicMap, FolderMixin):
     
     render = flow.Parent()
@@ -347,6 +403,8 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     
     def on_validate(self, render_layer_folder):
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
+        if render_layer_folder.on_validate_options.export_camera_data.get():
+            render_layer_folder.export_camera_data_action.run('')
 
 
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
