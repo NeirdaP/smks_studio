@@ -167,6 +167,8 @@ class VSL_Export(Render):
                             'use_bounds',
                             'preserve_map_borders',
                             'classic_catmark',
+                            'min_bound',
+                            'max_bound',
                         )
                         params = {}
                         for param_name in param_names:
@@ -723,7 +725,11 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 smoothed_mesh = geom
             
             with exec_context.log_section('Configuring SmoothedMesh'):
-                for name, value in smoothed_mesh_params.items():
+                for name, _value in smoothed_mesh_params.items():
+                    try:
+                        value = _value.to_vray('', vray)
+                    except Exception as err:
+                        value = _value
                     exec_context.log('%s = %r' % (name, value))
                     smoothed_mesh.set(name, value)
 
