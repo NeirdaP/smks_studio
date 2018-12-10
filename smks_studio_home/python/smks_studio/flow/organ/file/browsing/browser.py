@@ -121,6 +121,13 @@ class Browser(flow.DynamicMap):
         super(Browser, self).__init__(parent, name)
         self._entry_cache = {}
 
+    def __len__(self):
+        """
+        avoid refresh cache while we just asking number of items
+        """
+        self.ensure_cache_is_updated()
+        return len(self._entry_cache)
+
     def get_root_path(self):
         '''
         Subclasses must implemented this and return the path to browse.
@@ -405,6 +412,16 @@ class MrViewer(EditAction):
         to_open = self._get_to_open(button)
         executable = self._get_executable(button)
         return [executable, '--fps', str(fps)]+to_open
+
+    def get_image_settings(self):
+        parent = self._mng.parent
+        while parent is not None:
+            try:
+                return parent.get_image_settings()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        print "WARNING: There is no maya settings defined. Default settings will be used..."
+        return self.root().project().admin.default_settings.maya
 
 class MrViewerReels(MrViewer):
     
