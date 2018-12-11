@@ -50,8 +50,9 @@ class NukeSubmitJob(LocalJob):
         return self.settings.render_node_name.get()
         
     def get_output_path(self):
-        version = self.settings.get_version()
-        return self._jobs._task_job.comp.render.get_version_path(version=version, in_repo=True)
+        if self.root().project().settings.comp.use_render_layers.get():
+            return self._jobs._task_job.comp.layers.path()
+        return self._jobs._task_job.comp.layers.get_mapped('Render').dirname.get()
     
     def get_log_filename(self):
         '''
@@ -227,8 +228,11 @@ class RenderChoices(flow.values.ChoiceValue):
     def choices(self):
         if not self.folders:
             self.folders.clear()
-            renders = self._comp.render.history.mapped_names()
-            if renders:
+            if self.root().project().settings.comp.use_render_layers.get():
+                renders = self._comp.layers.history.get_mapped()
+            else:
+                renders = self._comp.layers.get_mapped('Render').get_mapped()
+            if renders.mapped_names():
                 first_render = self._comp.render.history.get_mapped(renders[0])
                 content = first_render.content.mapped_names()
                 for entry in content:
@@ -241,6 +245,7 @@ class RenderChoices(flow.values.ChoiceValue):
             return self.folders[self.get()]
         except KeyError:
             return None
+
 
 class OpenRender(flow.Action):
 
@@ -292,7 +297,12 @@ class CompRenderedSequences(Browser):
     comp = flow.Parent()
     
     def get_root_path(self):
-        return self.comp.render.get_version_path(version='VALID')
+        if self.root().project().settings.comp.use_render_layers.get():
+            mapped_items = self.comp.layers.mapped_items()
+            if mapped_items:
+                return mapped_items[0].get_version_path(version='VALID')
+            return self.comp.layers.path()
+        return self.comp.layers.get_mapped('Render').get_version_path(version='VALID')
 
 
 class CompRenderLayer(RenderLayer):
@@ -307,6 +317,7 @@ class CompRenderLayer(RenderLayer):
         film_name = film.name()
 
         return film_name + '_' + seq_name + '_' + shot_name + '-comp-Render_'
+
 
 class ImportVersion(flow.Action):
     comp = flow.Parent(2)
@@ -375,6 +386,7 @@ class ImportLastValid(ImportVersion):
         path = self.comp.layers.get_mapped('Render').get_valid_filename()
         self.root().project().settings.comp.use_render_layers.set(_old_state)
         return path
+
 
 class ImportLastVersion(ImportVersion):
 
@@ -592,8 +604,9 @@ class SubmitMusterAction(muster_submit.SubmitMusterAction):
         if self.root().project().settings.comp.use_render_layers.get():
             if 'render' in os.listdir(self._muster_group.comp.path()):
                 self.message.set(self.message.get() + '\n<br><font color="orange">Warning a "render" folder exists, '
-                                                      'this new render will be stored in '
-                                                      '"layers/&lt;shot_name&gt;-Render_&lt;layer_name&gt;", '
+                                                      'this new render will be stored in</font> '
+                                                      '<font color="#2085A2">"layers/&lt;shot_name&gt;-Render_&lt;layer_name&gt;"</font>'
+                                                      '<font color="orange">, '
                                                       '<b>think to update references of polish or edith</b></font>')
         return buttons
 
@@ -605,6 +618,7 @@ class SubmitMusterAction(muster_submit.SubmitMusterAction):
                     os.renames(os.path.join(comp_path, 'render'),
                                os.path.join(comp_path, 'OBSOLETE_render_please_use_the_layers_folder'))
         return super(SubmitMusterAction, self).run(button)
+
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     
@@ -657,7 +671,6 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         paused = settings_dict['paused']
         
         env = script_object.nuke_edit.get_render_env()
-
 
         job_ids = muster.submit_nuke_job(
             dept, project_tools_path,

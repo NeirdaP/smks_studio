@@ -73,7 +73,7 @@ class HRSettings(flow.Object):
 
 class CompSettings(flow.Object):
 
-    use_render_layers = flow.Param(False).ui(editor='bool')
+    use_render_layers = flow.Param(True).ui(editor='bool')
 
 
 class Settings(flow.Object):
