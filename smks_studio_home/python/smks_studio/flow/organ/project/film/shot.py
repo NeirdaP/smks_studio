@@ -310,6 +310,7 @@ class EditImageSettings(flow.Action):
         window.show()
         window.set_oids(self._shots.sequence.film.settings.image.oid() + ' ' +
                         '/'.join((self._shots.oid(), '*', 'lighting/render/submit/image_settings')))
+        window.disable_search_bar(True)
 
 
 class Shots(flow.Map, FolderMixin):

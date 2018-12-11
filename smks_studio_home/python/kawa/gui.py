@@ -90,6 +90,8 @@ class KawaStyledItemDelegate(QtWidgets.QStyledItemDelegate):
             widget.layout().setAlignment(alignment)
             widget.layout().setContentsMargins(0, 0, 0, 0)
             widget.layout().setSpacing(0)
+            widget.setAutoFillBackground(True)
+            widget.setAttribute(QtCore.Qt.WA_StyledBackground)
 
             ui_config = index.model().data(index, QtCore.Qt.UserRole)
             self.current_editor = editor_factory().create(parent, ui_config.get('editor_type'), ui_config)
@@ -170,6 +172,8 @@ class KawaStyledItemDelegate(QtWidgets.QStyledItemDelegate):
                         style.drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewItem, item_option, painter, tree_widget)
                     style.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, complex_option, painter, tree_widget)
                 else:
+                    item_option.rect = style.subElementRect(QtWidgets.QStyle.SE_LineEditContents, item_option, tree_widget)
+                    item_option.state = item_option.state & (~QtWidgets.QStyle.State_Selected)
                     style.drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewItem, item_option, painter, tree_widget)
                     style.drawPrimitive(QtWidgets.QStyle.PE_FrameLineEdit, item_option, painter, tree_widget)
             if value is not None and str(value):
@@ -230,19 +234,70 @@ class KawaHorizontalHeader(QtWidgets.QHeaderView):
             self.parent().selectColumn(index)
 
 
+class KawaVerticalHeader(QtWidgets.QHeaderView):
+
+    def __init__(self, table_widget):
+        super(KawaVerticalHeader, self).__init__(QtCore.Qt.Vertical, table_widget)
+        self.setSectionsClickable(True)
+        self._mouse_pos = QtCore.QPoint()
+        self.setAlternatingRowColors(True)
+
+    def paintSection(self, painter, rect, index):
+        tree_widget = self.parent()
+        item = tree_widget.verticalHeaderItem(index)
+
+        style = tree_widget.style()
+        margins = tree_widget.contentsMargins()
+        section_option = QtWidgets.QStyleOptionViewItem()
+        section_option.state = QtWidgets.QStyle.State_Enabled
+
+        if rect.contains(self._mouse_pos):
+            section_option.state = section_option.state | QtWidgets.QStyle.State_MouseOver
+        for selected in tree_widget.selectedIndexes():
+            if selected.row() == index:
+                section_option.state = section_option.state | QtWidgets.QStyle.State_Selected
+                break
+        section_option.state = section_option.state
+        section_option.rect = rect
+
+        if not self.alternatingRowColors() or index % 2 == 0:
+            painter.fillRect(rect, section_option.palette.window())
+        else:
+            painter.fillRect(rect, section_option.palette.color(QtGui.QPalette.AlternateBase))
+        style.drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewRow, section_option, painter, tree_widget)
+
+        section_option.font.setPointSize(int(section_option.font.pointSize() * 1.2))
+        text_rect = rect
+        text_rect = text_rect.adjusted(margins.left() + 2, margins.top(), -margins.right() - 2, -margins.bottom())
+        style.drawItemText(painter, text_rect, QtCore.Qt.AlignLeft, section_option.palette, True,
+                           item.data(QtCore.Qt.DisplayRole))
+
+    def mouseMoveEvent(self, event):
+        self._mouse_pos = event.pos()
+        super(KawaVerticalHeader, self).mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        self._mouse_pos = QtCore.QPoint()
+        super(KawaVerticalHeader, self).leaveEvent(event)
+
+
 class KawaTable(QtWidgets.QTableWidget):
 
     def __init__(self, session, parent=None):
         super(KawaTable, self).__init__(parent)
         self._session = session
-        self.setStyleSheet("QTableView{background: transparent;}\n"
+        self.setStyleSheet("QTableView{background: transparent; alternate-background-color:palette(alternate-base)}\n"
                            "QTableView:item{background: palette(base);}\n"
-                           "QTableView:item:disabled{background: palette(alternate);}\n"
+                           "QTableView:item:disabled{background: palette(alternate-base);}\n"
                            "QTableView:item:selected{background: palette(highlight);}\n")
         self.setShowGrid(False)
         self.setEditTriggers(QtWidgets.QAbstractItemView.CurrentChanged)
         self.item_delegate = KawaStyledItemDelegate(self)
         self.setHorizontalHeader(KawaHorizontalHeader(self))
+        self.setVerticalHeader(KawaVerticalHeader(self))
+
+        self.verticalHeader().setAlternatingRowColors(True)
+        self.setAlternatingRowColors(True)
 
         self.setRowCount(0)
         self.setColumnCount(2)
@@ -324,6 +379,8 @@ class KawaTable(QtWidgets.QTableWidget):
             self.goto_triggered(oid)
 
     def update_contents(self, results):
+        import re
+
         i = 0
         self.objects = []
         self.clear()
@@ -331,9 +388,18 @@ class KawaTable(QtWidgets.QTableWidget):
         self.setColumnCount(2)
         self.dataHasChanged.disable()
         for search_oid, content in results.iteritems():
-            prefix = search_oid.split('*')[0]
-            for object_oid, params in content.iteritems():
-                self.setObject(i, object_oid, object_oid[len(prefix):])
+            name_pattern = re.compile(search_oid.replace('*', '(\w+)'))
+            sorted_content = sorted(content.iteritems(), key=lambda x: self._session.cmds.Flow.split_oid(x[0])[-1])
+
+            for object_oid, params in sorted_content:
+                groups = name_pattern.match(object_oid).groups()
+                if groups:
+                    if not search_oid.endswith('*'):
+                        groups = list(groups) + [object_oid.split('/')[-1]]
+                    name = '->'.join(groups)
+                else:
+                    name = object_oid
+                self.setObject(i, object_oid, name)
                 for (name, ui_config, child_oid, value) in params:
                     if ui_config.get('editor_type') != 'goto':
                         try:
@@ -488,3 +554,6 @@ class KawaWindow(QtWidgets.QMainWindow):
         oids = oids.strip()
         self.update_current_oid(oids)
         self.update_contents(KawaSession._resolve_content(self._session, oids))
+
+    def disable_search_bar(self, disabled):
+        self.search_bar.setDisabled(disabled)
