@@ -352,7 +352,7 @@ class ExportCameraData(flow.Action):
         folder_path = render_layer_folder.get_valid_dirname()
         input_folder = os.path.join(folder_path, self.exr_folder.get())
 
-        if not os.path.isdir(input_folder) and button == self.AUTO:
+        if (not self.exr_folder.get() or not os.path.isdir(input_folder)) and button == self.AUTO:
             default = ('rgb', 'rgba')
             self.exr_folder.set(choices[0])
             for default_choice in default:
