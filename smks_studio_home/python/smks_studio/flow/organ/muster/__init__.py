@@ -160,7 +160,8 @@ class OpenMusterConsoleAction(flow.Action):
         cmd += ['-server', config.server_address.get()]
         cmd += ['-user', username, '-pass', password]
         subprocess.Popen(cmd)
-        
+
+
 class Muster(flow.Object):
 
     # From the doc https://www.vvertex.com/wiki/doku.php?id=muster:8.0:classes_reference

@@ -318,6 +318,9 @@ class CompRenderLayer(RenderLayer):
 
         return film_name + '_' + seq_name + '_' + shot_name + '-comp-Render_'
 
+    def get_extension(self):
+        return self.render.muster_render_jobs.settings.sequence_settings.extension.resolved()
+
 
 class ImportVersion(flow.Action):
     comp = flow.Parent(2)

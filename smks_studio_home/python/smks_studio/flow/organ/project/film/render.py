@@ -8,6 +8,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
 from ...file.reversion_file import ReversionFolder
+from ...file.browsing.browser import PDPlayer
 from ...smedge.maya_render import MayaRenderSettings, ReadOnlyMayaRenderSettings
 from ...action.edit_action import ExploreEditAction
 from ...action.local_job import LocalJob, Jobs, RunJobAction
@@ -260,6 +261,9 @@ class RenderJobsGroup(flow.Object):
 class RenderLayer(ReversionFolder):
 
     render = flow.Parent(2)
+    open = flow.Child(PDPlayer)
+
+    DEFAULT_PASS = ('rgb', 'rgba')
     
     @classmethod
     def get_layer_folder_prefix_for_layers(cls, layers):
@@ -276,7 +280,37 @@ class RenderLayer(ReversionFolder):
         film_name = film.name()
         
         return film_name+'_'+seq_name+'_'+shot_name+'-lighting-'
-    
+
+    @classmethod
+    def find_sequence_folders(cls, path, extension):
+        import os
+        import fnmatch
+
+        result = set()
+        for file in os.listdir(path):
+            if fnmatch.fnmatch(file, '*.%s' % extension):
+                result.add('.')
+            else:
+                subfolder = os.path.join(path, file)
+                if os.path.isdir(subfolder):
+                    for subfile in os.listdir(os.path.join(path, file)):
+                        if fnmatch.fnmatch(subfile, '*.%s' % extension):
+                            result.add(file)
+                            break
+        return list(result)
+
+    def get_first_frame_full_path(self):
+        folders = self.find_sequence_folders(self.path(), self.get_extension())
+        if folders:
+            for pass_folder in self.DEFAULT_PASS:
+                if pass_folder in folders:
+                    return os.path.join(self.path(), pass_folder)
+            return os.path.join(self.path(), folders[0])
+        return self.path()
+
+    def get_extension(self):
+        return self.render.render.settings.sequence_settings.extension.resolved()
+
     def path_basename(self):
         shot = self.render.shot
         return self.get_layer_folder_prefix_for_shot(shot)+self.name() 
