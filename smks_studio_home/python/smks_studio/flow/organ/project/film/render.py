@@ -340,26 +340,35 @@ class ExportCameraData(flow.Action):
             os.rename(file, trash_file)
 
     def run(self, button):
-        if button == self.CANCEL or not self.exr_folder.choices():
-            return
-
         import subprocess
         import sys
         import os
 
-        environ = os.environ.copy()
-        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
+        choices = self.exr_folder.choices()
+        if button == self.CANCEL or not choices:
+            return
 
         render_layer_folder = self.render_layer_folder
         folder_path = render_layer_folder.get_valid_dirname()
-
         input_folder = os.path.join(folder_path, self.exr_folder.get())
 
-        maya_output = os.path.join(input_folder, '%s_Camera.ma' % render_layer_folder.path_basename())
+        if not os.path.isdir(input_folder) and button == self.AUTO:
+            default = ('rgb', 'rgba')
+            self.exr_folder.set(choices[0])
+            for default_choice in default:
+                if default_choice in choices:
+                    self.exr_folder.set(default_choice)
+                    break
+            input_folder = os.path.join(folder_path, self.exr_folder.get())
+
+        environ = os.environ.copy()
+        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
+
+        maya_output = os.path.join(folder_path, '%s_Camera.ma' % render_layer_folder.path_basename())
         if os.path.exists(maya_output):
             self.remove_file(maya_output, os.path.dirname(folder_path))
 
-        alembic_output = os.path.join(input_folder, '%s_Camera.abc' % render_layer_folder.path_basename())
+        alembic_output = os.path.join(folder_path, '%s_Camera.abc' % render_layer_folder.path_basename())
         if os.path.exists(alembic_output):
             self.remove_file(alembic_output, os.path.dirname(folder_path))
 
