@@ -30,10 +30,10 @@ class Shot(shot_module.Shot):
 
     anim = flow.Child(PatchedAnim)
     fx = shot_module.Shot.fx
-    bake = shot_module.Shot.bake.ui(hidden=True)
-    lighting = shot_module.Shot.lighting.ui(hidden=True)
-    comp = shot_module.Shot.comp.ui(hidden=True)
-    polish = shot_module.Shot.polish.ui(hidden=True)
+    bake = flow.Child(shot_module.Shot.bake.__class__).ui(hidden=True)
+    lighting = flow.Child(shot_module.Shot.lighting.__class__).ui(hidden=True)
+    comp = flow.Child(shot_module.Shot.comp.__class__).ui(hidden=True)
+    polish = flow.Child(shot_module.Shot.polish.__class__).ui(hidden=True)
 
 
 class Shots(shot_module.Shots):
@@ -64,7 +64,7 @@ class Sequences(seq_module.Sequences):
 class FilmBatches(Batches):
 
     def accept_object(self, o):
-        return isinstance(o, shot_module.Shot)
+        return True
 
 
 class Film(film_module.Film):
@@ -81,27 +81,9 @@ class Films(film_module.Films):
         return Film
 
 
-class BankBatches(Batches):
-    pass
-    # def accept_object(self, o):
-    #     return isinstance(o, bank_module.Asset)
-
-
-class Bank(bank_module.Bank):
-
-    batches = flow.Child(BankBatches)
-
-
-class Banks(bank_module.Banks):
-
-    @classmethod
-    def mapped_type(cls):
-        return Bank
-
-
 class EntorganProject(OrganProject):
 
-    banks = flow.Child(Banks)
+    banks = flow.Child(bank_module.Banks)
     films = flow.Child(Films)
     edith = OrganProject.edith
 
