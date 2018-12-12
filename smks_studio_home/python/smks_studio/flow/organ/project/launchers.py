@@ -197,6 +197,12 @@ class OpenToonzAction(_NullableNoArgExecution):
 class OpenHoudiniAction(_NullableNoArgExecution):
     ICON = 'houdini'
     EXES = (
+        r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinifx.exe',
+    )
+
+class OpenHoudiniCoreAction(_NullableNoArgExecution):
+    ICON = 'houdini'
+    EXES = (
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
     )
 
@@ -230,4 +236,5 @@ class Launchers(flow.Object):
     
     smedge = flow.Child(OpenSmedgeAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.find_exe() is None)
+    houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.find_exe() is None)
     muster = flow.Child(OpenMusterAction).ui(group='Dispatcher')
