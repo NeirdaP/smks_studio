@@ -197,7 +197,7 @@ class OpenToonzAction(_NullableNoArgExecution):
 class OpenHoudiniAction(_NullableNoArgExecution):
     ICON = 'houdini'
     EXES = (
-        r'D:\Side Effects Software\Houdini 17.0.335\bin\houdinicore.exe',
+        r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
     )
 
 class OpenMusterAction(OpenMusterConsoleAction):
