@@ -413,7 +413,7 @@ class MrViewer(EditAction):
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
         print "WARNING: There is no maya settings defined. Default settings will be used..."
-        return self.root().project().admin.default_settings.maya
+        return self.root().project().get_default_settings().image
 
 
 class MrViewerReels(MrViewer):

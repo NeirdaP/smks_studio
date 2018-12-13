@@ -433,55 +433,15 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
         self.pool.set('NUKE')
 
 
-class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
-    """
-    override default extension
-    """
-    extension = flow.Param('', muster_submit.ExtensionValue)
+class GoToRenderSettingsAction(flow.Action):
 
+    render = flow.Parent()
 
-class CompSubmitSettings(muster_submit.MusterSubmitSettings):
-    
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
-    
-    job_settings = flow.Child(NukeJobSettingsGroup)
-    render_settings = flow.Child(NukeRenderSettingsGroup)
-    sequence_settings = flow.Child(SequenceSettingsGroup)
+    def needs_dialog(self):
+        return False
 
-    def reset(self):
-        self.version.reset()
-        self.paused.reset()
-        self.job_settings.reset()
-        self.render_settings.reset()
-        self.sequence_settings.reset()
-        
-    def as_dict(self):
-        ret = dict(
-            version=self.version.resolved(),
-            paused=self.paused.resolved() and True or False,
-        )
-        ret.update(self.job_settings.as_dict('job'))
-        ret.update(self.render_settings.as_dict('render'))
-        ret.update(self.sequence_settings.as_dict('sequence'))
-        
-        return ret
-
-
-class RenderSettings(muster_submit.VrakSettingsGroup):
-
-    cam_names = flow.Param('', muster_submit.CamNamesValue)
-
-    def reset(self):
-        super(RenderSettings, self).reset()
-        self.cam_names.reset()
-
-    def as_dict(self, namespace=None):
-        settings = super(RenderSettings, self).as_dict(namespace)
-        settings.update(self._with_namespace(namespace, dict(
-            cam_names=self.cam_names.resolved(),
-        )))
-        return settings
+    def run(self, button):
+        return self.get_result(goto=self.render.submit.oid())
 
 
 class CompSubmitAction(muster_submit.SubmitAction):
@@ -493,8 +453,6 @@ class CompSubmitAction(muster_submit.SubmitAction):
 
     sep = flow.Separator()
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    # publish_message = flow.SessionParam('')
-    # validate = flow.SessionParam(False).ui(editor='bool')
 
     def __init__(self, parent, name):
         super(CompSubmitAction, self).__init__(parent, name)
@@ -530,7 +488,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     
     comp = flow.Parent()
     
-    # settings = flow.Child(CompSubmitSettings)
+    goto_settings = flow.Child(GoToRenderSettingsAction)
     submit = flow.Child(CompSubmitAction)
 
     def get_settings(self):

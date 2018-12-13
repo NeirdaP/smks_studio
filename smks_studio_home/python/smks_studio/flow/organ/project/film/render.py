@@ -231,31 +231,6 @@ class RenderJobsGroup(flow.Object):
     submit = flow.Child(SubmitRenderAction)
     jobs = flow.Child(RenderJobs).ui(sort_by="Date", sort_order="desc")
 
-#class RenderedSequences(DiskFileSequences):
-#    
-#    _render = flow.Parent()
-#    
-#    def _get_seq_infos(self, progress=None):
-#        shot = self._render.shot
-#        shot_name = shot.name()
-#        seq_name = shot.sequence.name()
-#        film_name = shot.sequence.film.name()
-#        
-#        name_and_info = super(RenderedSequences, self)._get_seq_infos(progress)
-#        ret = []
-#        for name, seq_info in name_and_info:
-#            try:
-#                film, seq, shot, dept, _Render, layer_name, _VRAK, more = name.split('_', 7)
-#            except ValueError, err:
-#                print(err)
-#                ret.append((name, seq_info))
-#            else:
-#                if (film, seq, shot) == (film_name, seq_name, shot_name):
-#                    ret.append((layer_name+'_'+more, seq_info))
-#                else:
-#                    ret.append((name, seq_info))
-#        return ret
-
 
 class RenderLayer(ReversionFolder):
 
@@ -349,37 +324,6 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
 
 
-class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
-
-    _lighting_submit = flow.Parent()
-
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
-
-    job_settings = flow.Child(muster_submit.JobSettingsGroup)
-    render_settings = flow.Child(muster_submit.VrakRenderSettingsGroup)
-    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
-
-    def reset(self):
-        self.version.reset()
-        self.paused.reset()
-        self.job_settings.reset()
-        self.render_settings.reset()
-        self.sequence_settings.reset()
-
-    def as_dict(self):
-        ret = dict(
-            version=self.version.resolved(),
-            paused=self.paused.resolved() and True or False,
-        )
-        ret.update(self.job_settings.as_dict('job'))
-        ret.update(self.render_settings.as_dict('render'))
-        ret.update(self.sequence_settings.as_dict('sequence'))
-        ret.update(self._lighting_submit.get_image_settings().as_dict('image'))
-        
-        return ret
-
-
 class RenderSettings(muster_submit.VrakSettingsGroup):
 
     cam_names = flow.Param('', muster_submit.CamNamesValue)
@@ -396,6 +340,17 @@ class RenderSettings(muster_submit.VrakSettingsGroup):
         return settings
 
 
+class GoToRenderSettingsAction(flow.Action):
+
+    render = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self.render.submit.oid())
+
+
 class RenderSubmitAction(muster_submit.SubmitAction):
 
     job_settings = flow.Child(muster_submit.JobSettingsGroup)
@@ -404,10 +359,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
     image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
-    sep = flow.Separator()
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    # publish_message = flow.SessionParam('')
-    # validate = flow.SessionParam(False).ui(editor='bool')
 
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)
@@ -444,8 +396,8 @@ class RenderSubmitAction(muster_submit.SubmitAction):
 class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
     
     render = flow.Parent()
-    
-    # settings = flow.Child(LightingSubmitSettings)
+
+    goto_settings = flow.Child(GoToRenderSettingsAction)
     submit = flow.Child(RenderSubmitAction)
 
     def get_settings(self):
@@ -518,7 +470,3 @@ class Render(ShotTask):
     #moved to lighting: muster = flow.Child(LightingMusterSubmit)
     
     log = flow.Child(EventLog).ui(hidden=True)
-
-
-    
-    

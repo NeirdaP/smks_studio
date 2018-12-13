@@ -29,6 +29,13 @@ class ImageSettings(flow.Object):
         )
         return ret
 
+    def set_settings(self, image_settings):
+        self.frame_rate.set(image_settings.frame_rate.get())
+        self.width.set(image_settings.width.get())
+        self.height.set(image_settings.frame_rate.get())
+        self.padding.set(image_settings.padding.get())
+        self.pixel_aspect_ratio.set(image_settings.pixel_aspect_ratio.get())
+
 
 class LightingRenderSettings(flow.Object):
 
@@ -43,6 +50,9 @@ class LightingRenderSettings(flow.Object):
         )
         return ret
 
+    def set_settings(self, lighting_render_settings):
+        self.extension.set(lighting_render_settings.extension.get())
+
 
 class CompoRenderSettings(flow.Object):
     extension = flow.Param('png')
@@ -55,6 +65,9 @@ class CompoRenderSettings(flow.Object):
             extension=self.extension.get(),
         )
         return ret
+
+    def set_settings(self, compo_render_settings):
+        self.extension.set(compo_render_settings.extension.get())
 
 
 class MayaSettings(flow.Object):
@@ -86,20 +99,19 @@ class MayaSettings(flow.Object):
         return self.root().project().get_user_away_path().replace('\\', '/')
 
 
-class HookSettings(flow.Object):
-
-    for_anim_script = flow.Param("")
-
-
 class Settings(flow.Object):
 
     image = flow.Child(ImageSettings)
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
     maya = flow.Child(MayaSettings)
-    hook = flow.Child(HookSettings)
 
     def get_maya_settings_dict(self):
         settings = self.image.as_dict()
         settings.update(self.maya.as_dict())
         return settings
+
+    def set_settings(self, settings):
+        self.image.set_settings(settings.image)
+        self.lighting_render.set_settings(settings.lighting_render)
+        self.compo_render.set_settings(settings.compo_render)

@@ -211,7 +211,7 @@ class UpdateForAnimJob(MayaLocalJob):
             return None
 
     def get_after_reap_script(self):
-        script = self._task_group.shad_anim.get_settings().hook.for_anim_script.get()
+        script = self._task_group.shad_anim.asset.bank.for_anim_script.get()
         if script:
             try:
                 with open(script):

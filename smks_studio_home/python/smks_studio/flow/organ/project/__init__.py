@@ -81,6 +81,15 @@ class OrganProject(flow.Object, FolderMixin):
 
     def get_user_away_path(self):
         return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
+
+    def get_default_settings(self):
+        return self.banks.create_bank
+
+    def get_default_maya_settings_dict(self):
+        settings = self.get_default_settings()
+        settings_dict = settings.image.as_dict()
+        settings_dict.update(settings.maya.as_dict())
+        return settings_dict
     
     def get_repo_path(self, abs_work_path):
         '''

@@ -75,7 +75,7 @@ class WorkerSession(KabaretSession):
             print('-------------------------------------------------')
             print('logging error in client action:', str(err))
             self.job.on_error(str(err) + '\n' + '*'*10 + '\n\nInternal:\n' + traceback.format_exc())
-            input("Press Enter to continue...")
+            raw_input("Press Enter to continue...")
         else:
             self.job.finish()
 

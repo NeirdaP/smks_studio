@@ -323,7 +323,7 @@ class ImageSettings(flow.Object):
     pixel_aspect_ratio = flow.Param(1.0)
 
     def reset(self):
-        project_settings = self.root().project().admin.default_settings.image
+        project_settings = self.root().project().get_default_settings().image
         self.update(project_settings)
 
     def update(self, other):

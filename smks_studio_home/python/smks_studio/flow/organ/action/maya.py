@@ -264,7 +264,7 @@ class MayaEdit(EditAction):
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
         print "WARNING: There is no maya settings defined. Default settings will be used..."
-        return self.root().project().admin.default_settings.maya
+        return self.root().project().get_default_settings().maya
 
 
 @ExtensionBasedEditAction.add_editor
@@ -318,4 +318,4 @@ class MayaEditor(AbstractEditor):
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
         print "WARNING: There is no maya settings defined. Default settings will be used..."
-        return edited_object.root().project().admin.default_settings.maya
+        return edited_object.root().project().get_default_settings().maya

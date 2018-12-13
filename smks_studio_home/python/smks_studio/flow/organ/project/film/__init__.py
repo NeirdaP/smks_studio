@@ -3,7 +3,7 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ..settings import Settings
+from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
@@ -50,6 +50,10 @@ class CreateFilmAction(flow.Action):
     _films = flow.Parent()
 
     film_name = flow.Param('Film01')
+    image = flow.Child(ImageSettings).ui(label="Image Settings")
+    lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
+    compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
+    maya = flow.Child(MayaSettings).ui(label="Maya Settings")
 
     def get_buttons(self):
         self.message.set('Enter Film name and click "Create".')
@@ -57,7 +61,8 @@ class CreateFilmAction(flow.Action):
         
     def run(self, button):
         film_name = str(self.film_name.get()) # cannot use unicode in **kwargs :/
-        self._films.add(film_name)
+        film = self._films.add(film_name)
+        film.settings.set_settings(self)
         self.message.set('Film %r created.' % (film_name,))
         self._films.touch()
 
