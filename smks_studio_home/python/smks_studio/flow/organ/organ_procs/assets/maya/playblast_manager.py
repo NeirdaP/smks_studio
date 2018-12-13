@@ -246,6 +246,7 @@ class BlastInfos(object):
 
     INFO_ATTRS = (
         'user',
+        'scene_path',
         'start',
         'end',
         'width',
@@ -286,13 +287,13 @@ class BlastInfos(object):
             blast.load(blast_dir)
             blasts.append(blast)
         
-        if blasts and blasts[-1].has_seq:
+        if blasts and blasts[-1].has_seq and os.path.isfile(blasts[-1].scene_path):
             blasts[-1].can_publish = (not blasts[-1].published_version) and True or False
         
         return blasts
     
     @classmethod
-    def create(cls, blast_path, camera, sound, start, end, width, height, scale, bg_color,
+    def create(cls, blast_path, scene_path, camera, sound, start, end, width, height, scale, bg_color,
                supa_distord_compatible, display_types, display_options, hud_options):
         path = blast_path
         timestamp = time.time()
@@ -310,6 +311,7 @@ class BlastInfos(object):
         blast.exists = True
         
         blast.user = os.environ['USERNAME']
+        blast.scene_path = scene_path
         blast.published_version = None
         blast.camera = camera
         blast.sound = sound
@@ -336,6 +338,7 @@ class BlastInfos(object):
         self.exists = False
         self.can_publish = False
         self.user = 'NoUser'
+        self.scene_path = ''
 
         self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
         self.bg_color = (160, 160, 160)
@@ -366,6 +369,7 @@ class BlastInfos(object):
         self.seq_disk_range = (-1, -1)
         self.has_mov = False
         self.has_seq = False
+        self.scene_path = ''
 
     def info_name(self):
         return 'infos.py'
@@ -510,6 +514,7 @@ class PlayBlastManager(object):
             print('CURRENT MAYA SCENE:', maya_scene)
             print('MANAGER SCENE     :', self.scene_path)
             raise Exception('The current scene is not:\n  %s\nPlease close and reopen the PlayBlast Manager.' % (self.scene_path,))
+        return maya_scene
 
     def get_selected_frame_range(self):
         maya = self._get_maya()
@@ -557,8 +562,8 @@ class PlayBlastManager(object):
 
     def blast(self, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
               display_types, display_options, hud_options):
-        self._assert_current_scene()
-        blast = BlastInfos.create(self.local_path, camera, sound, start, end, width, height, scale, bg_color,
+        scene_name = self._assert_current_scene()
+        blast = BlastInfos.create(self.local_path, scene_name, camera, sound, start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types, display_options, hud_options)
         print('Blast Created:', blast.path)
         self._do_blast(type, blast)
@@ -1069,7 +1074,24 @@ class PlayBlastManager(object):
     def explore_blast(self, blast):
         print('EXPLORE BLAST')
         self.explore_action.run(button=blast.path)
-    
+
+    def check_blast(self, blast):
+        warning = ''
+        if not os.path.isfile(blast.scene_path):
+            warning = 'This blast has no corresponding scene (may be a asynchronous blast) ' \
+                      'and should not be published !'
+        elif os.path.getmtime(blast.scene_path) > blast.timestamp:
+            warning = 'This blast has been made before last modification of the corresponding scene'
+        elif -1 in blast.seq_disk_range:
+            warning = 'This blast has invalid range ' \
+                      'and should not be published !'
+        else:
+            expected_range = self.get_montage_range()
+            if blast.seq_disk_range[0] != expected_range[0] or blast.seq_disk_range[1] != expected_range[1]:
+                warning = 'The blast range does not correspond to the montage ' \
+                          'and should not be published !'
+        return warning
+
     def publish_blast(self, blast, publish_message, validate):
         maya = self._get_maya()
         maya.cmds.file(save=True)

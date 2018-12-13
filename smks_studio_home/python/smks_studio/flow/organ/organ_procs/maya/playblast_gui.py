@@ -804,6 +804,11 @@ class PlayBlastHistory(QtWidgets.QListWidget):
                     'Cannot Publish (Only Seq Blasts can be published)',
                 )
                 action.setEnabled(False)
+            elif not os.path.isfile(blast.scene_path):
+                action = menu.addAction(
+                    'Cannot Publish (this blast has been made asynchronously)',
+                )
+                action.setEnabled(False)
             menu.addSeparator()
             
         menu.addAction('Refresh', self.on_refresh)
@@ -899,6 +904,16 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             )
 
     def on_publish(self, blast):
+        check_message = self.playblast_panel.manager.check_blast(blast)
+        if check_message:
+            button = QtWidgets.QMessageBox.warning(
+                self, 'Supa Blast - Publish', '<h3>' + check_message +
+                                              '</h3><h4>Do you still want to publish ?\n<br/>'
+                                              '(A brief message will be sent to the project director if so)</h4>',
+                QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.Yes
+            )
+            if button == QtWidgets.QMessageBox.No:
+                return
         publish_message, ok = QtWidgets.QInputDialog.getText(
             self, 'Supa Blast - Publish', 'Publish Message'
         )
@@ -1013,7 +1028,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
 
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
         type = params.pop('type')
-        blast = playblast_manager.BlastInfos.create(self.manager.local_path, **params)
+        blast = playblast_manager.BlastInfos.create(self.manager.local_path, tmp_file, **params)
         blast_info_path = os.path.join(blast.path, blast.info_name())
         mayapy = os.environ['MAYAPY']
 
