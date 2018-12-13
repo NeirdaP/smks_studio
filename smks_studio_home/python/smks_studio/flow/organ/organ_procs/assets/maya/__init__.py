@@ -87,6 +87,31 @@ FETCHED MAYA SETTINGS
     else:
         print('   User Away Path:', user_away_path)
         utils.ensure_dir_exists(user_away_path, add_to_reversion=False, messager=messager)
+
+
+def apply_vray_settings(settings, messager):
+    '''
+---------------------
+---------------------
+FETCHED MAYA SETTINGS
+  height=1080
+  width=1920
+---------------------
+---------------------
+    '''
+    print('Organ Applying Vray Settings.')
+    import maya.cmds  # @UnresolvedImport outside maya
+
+    w = settings.get('width', -1)
+    h = settings.get('height', -1)
+
+    if w != -1:
+        maya.cmds.setAttr("vraySettings.width", w)
+    if h != -1:
+        maya.cmds.setAttr("vraySettings.height", h)
+
+    calculated_dar = w / (h * 1.0)
+    maya.cmds.setAttr("vraySettings.aspectRatio", calculated_dar)
             
 
 def open_new_scene(scene_path, maya_settings, messager):
