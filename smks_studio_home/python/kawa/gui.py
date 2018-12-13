@@ -475,8 +475,8 @@ class KawaTable(QtWidgets.QTableWidget):
 
 class KawaWindow(QtWidgets.QMainWindow):
 
-    def __init__(self, session):
-        super(KawaWindow, self).__init__()
+    def __init__(self, session, parent=None):
+        super(KawaWindow, self).__init__(parent)
         self._session = session
         self._oids = ''
 

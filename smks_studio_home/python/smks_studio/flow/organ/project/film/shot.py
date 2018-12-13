@@ -306,7 +306,7 @@ class EditImageSettings(flow.Action):
 
     def run(self, button):
         from kawa.gui import KawaWindow
-        window = KawaWindow(self.root().session())
+        window = KawaWindow(self.root().session(), parent=self.root().session().main_window_manager.main_window)
         window.show()
         window.set_oids(self._shots.sequence.film.settings.image.oid() + ' ' +
                         '/'.join((self._shots.oid(), '*', 'lighting/render/submit/image_settings')))
