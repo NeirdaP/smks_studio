@@ -731,7 +731,7 @@ class Lighting(ShotTask):
     work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
 
     initialize = flow.Child(InitializeGroup)
-    initialize_from_anim = flow.Child(InitializeFromAnimAction)
+    initialize_from_anim = flow.Child(InitializeFromAnimAction).ui(hidden=True)
     
     on_validate_options = flow.Child(OnValidateParams)
 
