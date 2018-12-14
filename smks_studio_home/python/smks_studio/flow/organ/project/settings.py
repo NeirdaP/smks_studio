@@ -71,11 +71,6 @@ class HRSettings(flow.Object):
     animation_quota = flow.Param(65, value_type=AnimationQuotaValue)
 
 
-class CompSettings(flow.Object):
-
-    use_render_layers = flow.Param(True).ui(editor='bool')
-
-
 class Settings(flow.Object):
     
     project = flow.Parent()
@@ -84,4 +79,3 @@ class Settings(flow.Object):
     maya = flow.Child(MayaSettings)
     hr = flow.Child(HRSettings).ui(label='H.R.')
     hook = flow.Child(HookSettings)
-    comp = flow.Child(CompSettings)

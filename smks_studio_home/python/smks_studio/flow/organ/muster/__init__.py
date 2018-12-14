@@ -584,7 +584,6 @@ class Muster(flow.Object):
         session = self.get_session()
         if session is None:
             self.submit_error(script_object.oid(), 'Could not connect to muster')
-        use_layers = self.root().project().settings.comp.use_render_layers.get()
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -626,9 +625,6 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
 
         render_folder = ''
-        if not use_layers:
-            render_folder = utils.ensure_folder_version_exists(output_path, version, messager)
-            render_folder = utils.get_in_repo(render_folder, messager)
 
         job_ids = []
         parent_id = self.ensure_folder_exists(session, script_object, dept)
@@ -636,12 +632,9 @@ class Muster(flow.Object):
         for render_node_name in render_node_names:
             render_name = render_node_name
             img_basename = script_basename + '-Render_' + render_name
-            if use_layers:
-                output_folder = os.path.join(output_path, img_basename)
-                output_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
-                output_folder = utils.get_in_repo(output_folder, messager)
-            else:
-                output_folder = os.path.join(render_folder, render_node_name)
+            output_folder = os.path.join(output_path, img_basename)
+            output_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+            output_folder = utils.get_in_repo(output_folder, messager)
             try:
                 os.makedirs(output_folder)
             except OSError:
