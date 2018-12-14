@@ -760,6 +760,7 @@ class RenderGroupRenderLayers(RenderLayers):
         if render_layer_folder.on_validate_options.export_camera_data.get():
             render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
 
+
 class InitializeFromAnimAction(flow.Action):
     
     SHOW_IN_PARENT_INLINE = False

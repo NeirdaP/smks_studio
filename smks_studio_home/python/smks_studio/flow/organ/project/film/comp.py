@@ -229,6 +229,7 @@ class RenderChoices(flow.values.ChoiceValue):
     def choices(self):
         if not self.folders:
             self.folders.clear()
+            renders = self._comp.render.history.mapped_names()
             if renders:
                 first_render = self._comp.render.history.get_mapped(renders[0])
                 content = first_render.content.mapped_names()
@@ -412,6 +413,10 @@ class CompRenderLayers(RenderLayers):
     # import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
     # import_last_version = flow.Child(ImportLastVersion).ui(label="Import Last Render Version")
 
+    @classmethod
+    def mapped_type(cls):
+        return CompRenderLayer
+
     def mapped_names(self, page_num=0, page_size=None):
         path = self.path()
         if not os.path.isdir(path):
@@ -421,16 +426,6 @@ class CompRenderLayers(RenderLayers):
         prefix_len = len(prefix)
         lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
         return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
-
-    @classmethod
-    def mapped_type(cls):
-        return ReversionFolder
-
-    def _get_mapped_item_type(self, name):
-        return CompRenderLayer
-
-
-
 
 
 class UpdateNukeRenderNodeNamesAction(flow.Action):
@@ -857,5 +852,6 @@ class Comp(ShotTask):
                 return
             self.muster_render_jobs.do_submit()
 
-    def summary(self):        return self.script.summary()
+    def summary(self):
+        return self.script.summary()
 
