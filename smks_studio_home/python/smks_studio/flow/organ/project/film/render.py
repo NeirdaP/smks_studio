@@ -274,12 +274,12 @@ class RenderLayer(ReversionFolder):
     def get_layer_folder_prefix_for_shot(cls, shot):
         seq = shot.sequence
         film = seq.film
-        
+
         shot_name = shot.name()
         seq_name = seq.name()
         film_name = film.name()
-        
-        return film_name+'_'+seq_name+'_'+shot_name+'-lighting-'
+
+        return film_name+'_'+seq_name+'_'+shot_name+'-render-'
 
     @classmethod
     def find_sequence_folders(cls, path, extension):

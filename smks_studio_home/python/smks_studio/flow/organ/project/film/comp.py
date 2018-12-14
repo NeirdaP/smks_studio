@@ -50,10 +50,8 @@ class NukeSubmitJob(LocalJob):
         return self.settings.render_node_name.get()
         
     def get_output_path(self):
-        if self.root().project().settings.comp.use_render_layers.get():
-            return self._jobs._task_job.comp.layers.path()
-        return self._jobs._task_job.comp.layers.get_mapped('Render').dirname.get()
-    
+        return self._jobs._task_job.comp.layers.path()
+
     def get_log_filename(self):
         '''
         We use the log as a bat file to exetute submit commands...
@@ -228,10 +226,7 @@ class RenderChoices(flow.values.ChoiceValue):
     def choices(self):
         if not self.folders:
             self.folders.clear()
-            if self.root().project().settings.comp.use_render_layers.get():
-                renders = self._comp.layers.history.get_mapped()
-            else:
-                renders = self._comp.layers.get_mapped('Render').get_mapped()
+            renders = self._comp.layers.history.get_mapped()
             if renders.mapped_names():
                 first_render = self._comp.render.history.get_mapped(renders[0])
                 content = first_render.content.mapped_names()
@@ -297,12 +292,10 @@ class CompRenderedSequences(Browser):
     comp = flow.Parent()
     
     def get_root_path(self):
-        if self.root().project().settings.comp.use_render_layers.get():
-            mapped_items = self.comp.layers.mapped_items()
-            if mapped_items:
-                return mapped_items[0].get_version_path(version='VALID')
-            return self.comp.layers.path()
-        return self.comp.layers.get_mapped('Render').get_version_path(version='VALID')
+        mapped_items = self.comp.layers.mapped_items()
+        if mapped_items:
+            return mapped_items[0].get_version_path(version='VALID')
+        return self.comp.layers.path()
 
 
 class CompRenderLayer(RenderLayer):
@@ -384,10 +377,7 @@ class ImportVersion(flow.Action):
 class ImportLastValid(ImportVersion):
 
     def version_path(self):
-        _old_state = self.root().project().settings.comp.use_render_layers.get()
-        self.root().project().settings.comp.use_render_layers.set(False)
         path = self.comp.layers.get_mapped('Render').get_valid_filename()
-        self.root().project().settings.comp.use_render_layers.set(_old_state)
         return path
 
 
@@ -399,15 +389,12 @@ class ImportLastVersion(ImportVersion):
         self._version_path = ''
 
     def update_version_cache(self):
-        _old_state = self.root().project().settings.comp.use_render_layers.get()
-        self.root().project().settings.comp.use_render_layers.set(False)
         render = self.comp.layers.get_mapped('Render')
         self.versions_cache = render.get_client().get_entries(True, None)
         if self.versions_cache:
             self._version_path = render._get_at(self.versions_cache[0].vers[-1], None)
         else:
             self._version_path = ''
-        self.root().project().settings.comp.use_render_layers.set(_old_state)
 
     def version_path(self):
         if not self.versions_cache:
@@ -420,29 +407,25 @@ class CompRenderLayers(RenderLayers):
     shot = flow.Parent(2)
     comp = flow.Parent()
 
-    import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
-    import_last_version = flow.Child(ImportLastVersion).ui(label="Import Last Render Version")
+    # import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
+    # import_last_version = flow.Child(ImportLastVersion).ui(label="Import Last Render Version")
 
     def mapped_names(self, page_num=0, page_size=None):
-        if self.root().project().settings.comp.use_render_layers.get():
-            path = self.path()
-            if not os.path.isdir(path):
-                return []
+        path = self.path()
+        if not os.path.isdir(path):
+            return []
 
-            prefix = CompRenderLayer.get_layer_folder_prefix_for_layers(self)
-            prefix_len = len(prefix)
-            lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
-            return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
-        return ['Render']
+        prefix = CompRenderLayer.get_layer_folder_prefix_for_layers(self)
+        prefix_len = len(prefix)
+        lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
+        return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
 
     @classmethod
     def mapped_type(cls):
         return ReversionFolder
 
     def _get_mapped_item_type(self, name):
-        if self.root().project().settings.comp.use_render_layers.get():
-            return CompRenderLayer
-        return CompRenderFolder
+        return CompRenderLayer
 
 
 class CompRenderFolder(ReversionFolder):
@@ -604,22 +587,20 @@ class SubmitMusterAction(muster_submit.SubmitMusterAction):
 
     def get_buttons(self):
         buttons = super(SubmitMusterAction, self).get_buttons()
-        if self.root().project().settings.comp.use_render_layers.get():
-            if 'render' in os.listdir(self._muster_group.comp.path()):
-                self.message.set(self.message.get() + '\n<br><font color="orange">Warning a "render" folder exists, '
-                                                      'this new render will be stored in</font> '
-                                                      '<font color="#2085A2">"layers/&lt;shot_name&gt;-Render_&lt;layer_name&gt;"</font>'
-                                                      '<font color="orange">, '
-                                                      '<b>think to update references of polish or edith</b></font>')
+        if 'render' in os.listdir(self._muster_group.comp.path()):
+            self.message.set(self.message.get() + '\n<br><font color="orange">Warning a "render" folder exists, '
+                                                  'this new render will be stored in</font> '
+                                                  '<font color="#2085A2">"layers/&lt;shot_name&gt;-Render_&lt;layer_name&gt;"</font>'
+                                                  '<font color="orange">, '
+                                                  '<b>think to update references of polish or edith</b></font>')
         return buttons
 
     def run(self, button):
         if button == 'Submit':
-            if self.root().project().settings.comp.use_render_layers.get():
-                comp_path = self._muster_group.comp.path()
-                if 'render' in os.listdir(comp_path):
-                    os.renames(os.path.join(comp_path, 'render'),
-                               os.path.join(comp_path, 'OBSOLETE_render_please_use_the_layers_folder'))
+            comp_path = self._muster_group.comp.path()
+            if 'render' in os.listdir(comp_path):
+                os.renames(os.path.join(comp_path, 'render'),
+                           os.path.join(comp_path, 'OBSOLETE_render_please_use_the_layers_folder'))
         return super(SubmitMusterAction, self).run(button)
 
 
@@ -647,10 +628,8 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         return self.comp.script
     
     def get_output_path(self):
-        if self.root().project().settings.comp.use_render_layers.get():
-            return self.comp.layers.path()
-        return self.comp.layers.get_mapped('Render').dirname.get()
-    
+        return self.comp.layers.path()
+
     def get_dept(self):
         return 'Comp'
 
