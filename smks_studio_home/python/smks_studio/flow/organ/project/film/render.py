@@ -8,6 +8,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
 from ...file.reversion_file import ReversionFolder
+from ...file.browsing.browser import PDPlayer
 from ...smedge.maya_render import MayaRenderSettings, ReadOnlyMayaRenderSettings
 from ...action.edit_action import ExploreEditAction
 from ...action.local_job import LocalJob, Jobs, RunJobAction
@@ -233,161 +234,13 @@ class RenderJobsGroup(flow.Object):
     jobs = flow.Child(RenderJobs).ui(sort_by="Date", sort_order="desc")
 
 
-# class RenderedSequences(DiskFileSequences):
-#
-#    _render = flow.Parent()
-#
-#    def _get_seq_infos(self, progress=None):
-#        shot = self._render.shot
-#        shot_name = shot.name()
-#        seq_name = shot.sequence.name()
-#        film_name = shot.sequence.film.name()
-#
-#        name_and_info = super(RenderedSequences, self)._get_seq_infos(progress)
-#        ret = []
-#        for name, seq_info in name_and_info:
-#            try:
-#                film, seq, shot, dept, _Render, layer_name, _VRAK, more = name.split('_', 7)
-#            except ValueError, err:
-#                print(err)
-#                ret.append((name, seq_info))
-#            else:
-#                if (film, seq, shot) == (film_name, seq_name, shot_name):
-#                    ret.append((layer_name+'_'+more, seq_info))
-#                else:
-#                    ret.append((name, seq_info))
-#        return ret
-
-
-class EXRFolderChoice(flow.values.ChoiceValue):
-    render_layer_folder = flow.Parent(2)
-
-    def __init__(self, parent, name):
-        super(EXRFolderChoice, self).__init__(parent, name)
-        self.folders = []
-
-    def choices(self):
-        if not self.folders:
-            folder_path = self.render_layer_folder.get_valid_dirname()
-            self.folders = self.find_exr_folders(folder_path)
-        return self.folders
-
-    def refresh(self):
-        self.folders = []
-
-    @classmethod
-    def find_exr_folders(cls, path):
-        import os
-        import fnmatch
-
-        result = set()
-        for file in os.listdir(path):
-            if fnmatch.fnmatch(file, '*.exr'):
-                result.add('.')
-            else:
-                subfolder = os.path.join(path, file)
-                if os.path.isdir(subfolder):
-                    for subfile in os.listdir(os.path.join(path, file)):
-                        if fnmatch.fnmatch(subfile, '*.exr'):
-                            result.add(file)
-                            break
-        return list(result)
-
-
-class ExportCameraData(flow.Action):
-    render_layer_folder = flow.Parent()
-    exr_folder = flow.Param('', EXRFolderChoice)
-
-    CANCEL, OK, AUTO = 'Cancel', 'Generate', '__AUTO__'
-
-    def needs_dialog(self):
-        self.exr_folder.refresh()
-        if self.exr_folder.choices():
-            self.exr_folder.set(self.exr_folder.choices()[0])
-            return len(self.exr_folder.choices()) > 1
-        return True
-
-    def get_buttons(self):
-        choices = self.exr_folder.choices()
-        if choices:
-            default = ('rgb', 'rgba')
-            self.exr_folder.set(choices[0])
-            for default_choice in default:
-                if default_choice in choices:
-                    self.exr_folder.set(default_choice)
-                    break
-            self.message.set('Select the folder from which you to create camera')
-            return [self.CANCEL, self.OK]
-        self.message.set('Cannot find EXR in the valid version')
-        return [self.CANCEL]
-
-    @classmethod
-    def remove_file(cls, file, parent_path=None):
-        if not parent_path:
-            parent_path = os.path.dirname(file)
-        folder_path = os.path.dirname(parent_path)
-        filename = os.path.splitext(os.path.basename(file))
-        trash_folder = os.path.join(folder_path, '.trash')
-
-        if os.path.exists(file):
-            if not os.path.exists(trash_folder):
-                os.makedirs(trash_folder)
-            i = 0
-            trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
-            while os.path.isfile(trash_file):
-                i = i + 1
-                trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
-            os.rename(file, trash_file)
-
-    def run(self, button):
-        import subprocess
-        import sys
-        import os
-
-        choices = self.exr_folder.choices()
-        if button == self.CANCEL or not choices:
-            return
-
-        render_layer_folder = self.render_layer_folder
-        folder_path = render_layer_folder.get_valid_dirname()
-        input_folder = os.path.join(folder_path, self.exr_folder.get())
-
-        if (not self.exr_folder.get() or not os.path.isdir(input_folder)) and button == self.AUTO:
-            default = ('rgb', 'rgba')
-            self.exr_folder.set(choices[0])
-            for default_choice in default:
-                if default_choice in choices:
-                    self.exr_folder.set(default_choice)
-                    break
-            input_folder = os.path.join(folder_path, self.exr_folder.get())
-
-        environ = os.environ.copy()
-        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
-
-        maya_output = os.path.join(folder_path, '%s_Camera.ma' % render_layer_folder.path_basename())
-        if os.path.exists(maya_output):
-            self.remove_file(maya_output, os.path.dirname(folder_path))
-
-        alembic_output = os.path.join(folder_path, '%s_Camera.abc' % render_layer_folder.path_basename())
-        if os.path.exists(alembic_output):
-            self.remove_file(alembic_output, os.path.dirname(folder_path))
-
-        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
-                          maya_output, '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
-        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
-                          alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
-
-
-class OnValidateOptions(flow.Object):
-    export_camera_data = flow.Param(True).ui(editor='bool')
-
-
 class RenderLayer(ReversionFolder):
+
     render = flow.Parent(2)
+    open = flow.Child(PDPlayer)
 
-    on_validate_options = flow.Child(OnValidateOptions)
-    export_camera_action = flow.Child(ExportCameraData).ui(label='Generate Camera From EXR')
-
+    DEFAULT_PASS = ('rgb', 'rgba')
+    
     @classmethod
     def get_layer_folder_prefix_for_layers(cls, layers):
         shot = layers.render.shot
@@ -402,7 +255,37 @@ class RenderLayer(ReversionFolder):
         seq_name = seq.name()
         film_name = film.name()
 
-        return film_name + '_' + seq_name + '_' + shot_name + '-lighting-'
+        return film_name+'_'+seq_name+'_'+shot_name+'-render-'
+
+    @classmethod
+    def find_sequence_folders(cls, path, extension):
+        import os
+        import fnmatch
+
+        result = set()
+        for file in os.listdir(path):
+            if fnmatch.fnmatch(file, '*.%s' % extension):
+                result.add('.')
+            else:
+                subfolder = os.path.join(path, file)
+                if os.path.isdir(subfolder):
+                    for subfile in os.listdir(os.path.join(path, file)):
+                        if fnmatch.fnmatch(subfile, '*.%s' % extension):
+                            result.add(file)
+                            break
+        return list(result)
+
+    def get_first_frame_full_path(self):
+        folders = self.find_sequence_folders(self.path(), self.get_extension())
+        if folders:
+            for pass_folder in self.DEFAULT_PASS:
+                if pass_folder in folders:
+                    return os.path.join(self.path(), pass_folder)
+            return os.path.join(self.path(), folders[0])
+        return self.path()
+
+    def get_extension(self):
+        return self.render.render.settings.sequence_settings.extension.resolved()
 
     def path_basename(self):
         shot = self.render.shot
@@ -421,7 +304,6 @@ class ExploreRenderLayersAction(ExploreEditAction):
 
 class RefreshRenderLayersAction(flow.Action):
     # SHOW_IN_PARENT_INLINE = False
-
     _render_layers = flow.Parent()
 
     def needs_dialog(self):
@@ -512,15 +394,11 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     def get_all_layers(self):
         return [self.get_mapped(name) for name in self.mapped_names()]
 
-    def on_validate(self, render_layer_folder):
-        self.render.log.add_entry('Validated Layer', render_layer_folder.name())
-        if render_layer_folder.on_validate_options.export_camera_data.get():
-            render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
-
 
 class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
     paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
+
 
     job_settings = flow.Child(muster_submit.JobSettingsGroup)
     render_settings = flow.Child(muster_submit.VrakRenderSettingsGroup)
@@ -548,8 +426,11 @@ class LightingSubmitSettings(muster_submit.MusterSubmitSettings):
         return ret
 
 
+
 class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
+
     render = flow.Parent()
+
 
     settings = flow.Child(LightingSubmitSettings)
 
@@ -612,11 +493,3 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
         return job_id
-
-
-class Render(ShotTask):
-    layers = flow.Child(RenderLayers)
-    smedge = flow.Child(RenderJobsGroup)
-    # moved to lighting: muster = flow.Child(LightingMusterSubmit)
-
-    log = flow.Child(EventLog).ui(hidden=True)

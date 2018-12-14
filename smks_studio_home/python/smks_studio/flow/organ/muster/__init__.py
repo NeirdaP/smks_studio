@@ -160,7 +160,8 @@ class OpenMusterConsoleAction(flow.Action):
         cmd += ['-server', config.server_address.get()]
         cmd += ['-user', username, '-pass', password]
         subprocess.Popen(cmd)
-        
+
+
 class Muster(flow.Object):
 
     # From the doc https://www.vvertex.com/wiki/doku.php?id=muster:8.0:classes_reference
@@ -623,17 +624,21 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % paused)
         logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
 
-        render_folder = utils.ensure_folder_version_exists(output_path, version, messager)
-        render_folder = utils.get_in_repo(render_folder, messager)
+        render_folder = ''
 
         job_ids = []
         parent_id = self.ensure_folder_exists(session, script_object, dept)
 
         for render_node_name in render_node_names:
-            img_basename = script_basename+'-Render_'+render_node_name
-            output_folder = os.path.join(render_folder, render_node_name)
-            if not os.path.exists(output_folder):
-                os.mkdir(output_folder)
+            render_name = render_node_name
+            img_basename = script_basename + '-Render_' + render_name
+            output_folder = os.path.join(output_path, img_basename)
+            output_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+            output_folder = utils.get_in_repo(output_folder, messager)
+            try:
+                os.makedirs(output_folder)
+            except OSError:
+                pass
                 
             job_name = '%s %s (%s) %s' % (
                 project_name, 
@@ -728,6 +733,7 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
 
         job_ids = []
+            
         job_name = '%s %s' % (
             project_name,
             ' '.join(parent.oid().split('/')[3:-1])
@@ -736,6 +742,7 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
         newJob = self._MClientAPI.MJob()
         newJob.setName(str(job_name))
+
 
         newJob.setParentId(-1)
         newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
@@ -750,7 +757,6 @@ class Muster(flow.Object):
         newJob.setProject(project_name)
         newJob.setDepartment(dept)
 
-        ''' Template specific attributes '''
         newJob.attributeSetString('job_file', str(cmd))
         newJob.attributeSetString('SCRIPTFLAGS', str(flags))
 
@@ -762,13 +768,11 @@ class Muster(flow.Object):
             if v.lower().startswith('e:'):
                 # Dont override stuff about e: (it's system stuff and it's different on OMARS)
                 del env_dict[k]
-                
         # env_dict['SMKS_WORKER_LOG'] = parent.get_log_filename()
         env_str = self.dict_to_env_str(env_dict)
         newJob.attributeSetString('environmental_variables', str(env_str))
 
         newJob.attributeSetInt('overridestatus', paused and 2 or 1)
-
         parent_id = self.ensure_folder_exists(session, parent, dept)
         if parent_id is not None:
             newJob.setParentId(parent_id)
