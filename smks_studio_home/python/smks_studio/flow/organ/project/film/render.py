@@ -234,10 +234,33 @@ class RenderJobsGroup(flow.Object):
     jobs = flow.Child(RenderJobs).ui(sort_by="Date", sort_order="desc")
 
 
+class ValidateLastVersion(flow.Action):
+
+    _reversionned_object = flow.Parent()
+
+    ICON = 'rvs_valid'
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        revision_name = self._reversionned_object.history.mapped_items()[0]._revision.get()
+        try:
+            self._reversionned_object.do_validate(revision_name)
+        except Exception as err:
+            self.message.set('ERROR: '+str(err))
+            raise
+        else:
+            self.message.set('Revision Validated.')
+            self._reversionned_object.touch()
+
+
+
 class RenderLayer(ReversionFolder):
 
     render = flow.Parent(2)
     open = flow.Child(PDPlayer)
+    validate_last_version = flow.Child(ValidateLastVersion)
 
     DEFAULT_PASS = ('rgb', 'rgba')
     
