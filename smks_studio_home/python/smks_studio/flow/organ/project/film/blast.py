@@ -137,6 +137,11 @@ class BlastRenderJob(MayaLocalJob):
         anim_path = self._anim_group.path()
         log_path = os.path.normpath(
             anim_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        i = 0
+        while os.path.isfile(log_path):
+            log_path = os.path.normpath(
+                anim_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
+            i = i + 1
         return log_path
 
     def get_shot(self):
