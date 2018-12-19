@@ -517,6 +517,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
                 keys_to_remove.append(key)
         for key in keys_to_remove:
             del env[key]
+        env['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'  # force usage of DirectX 11 instead of OpenGL
         return env
 
     def _submit_job(
