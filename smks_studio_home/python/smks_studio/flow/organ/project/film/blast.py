@@ -209,6 +209,25 @@ class BlastRenderJob(MayaLocalJob):
         )
         return blast_folder.dirname.get()
 
+    def submit(self):
+        import subprocess
+        env = MayaEnv2015(os.environ.copy())
+
+        # mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
+        env_dict = env.get_env()
+
+        creationflags = 0  # <- NOT USED, replaced by 'start cmd...' and shell=True
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        env_dict['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
+                                                            subprocess.list2cmdline(command_args))
+        subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
+
 
 class BlastRenderJobs(Jobs):
 
