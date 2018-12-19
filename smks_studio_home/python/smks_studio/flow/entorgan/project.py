@@ -30,10 +30,10 @@ class Shot(shot_module.Shot):
 
     anim = flow.Child(PatchedAnim)
     fx = shot_module.Shot.fx
-    bake = flow.Child(shot_module.Shot.bake.__class__).ui(hidden=True)
-    lighting = flow.Child(shot_module.Shot.lighting.__class__).ui(hidden=True)
-    comp = flow.Child(shot_module.Shot.comp.__class__).ui(hidden=True)
-    polish = flow.Child(shot_module.Shot.polish.__class__).ui(hidden=True)
+    bake = flow.Child(shot_module.Shot.bake.related_type).ui(hidden=True)
+    lighting = flow.Child(shot_module.Shot.lighting.related_type).ui(hidden=True)
+    comp = flow.Child(shot_module.Shot.comp.related_type).ui(hidden=True)
+    polish = flow.Child(shot_module.Shot.polish.related_type).ui(hidden=True)
 
 
 class Shots(shot_module.Shots):
@@ -69,7 +69,7 @@ class FilmBatches(Batches):
 
 class Film(film_module.Film):
 
-    bank = film_module.Film.bank.ui(hidden=True)
+    bank = flow.Child(film_module.Film.bank.related_type).ui(hidden=True)
     batches = flow.Child(FilmBatches)
     sequences = flow.Child(Sequences)
 
@@ -89,8 +89,8 @@ class EntorganProject(OrganProject):
 
     settings = OrganProject.settings
     admin = OrganProject.admin
-    vraks = OrganProject.vraks.ui(hidden=True)
-    muster= OrganProject.muster.ui(hidden=True)
+    vraks = flow.Child(OrganProject.vraks.related_type).ui(hidden=True)
+    muster= flow.Child(OrganProject.muster.related_type).ui(hidden=True)
 
     def __init__(self, *args, **kwargs):
         super(EntorganProject, self).__init__(*args, **kwargs)
