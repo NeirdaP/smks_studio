@@ -19,7 +19,7 @@ from ...utils.python import get_call_script
 
 def render_blast(
         worker, log_filename, maya_settings, anim_scene, camera_name, sound_name, first, last,
-        width, height, scale, bg_color, display_types, display_options, output_folder
+        width, height, scale, bg_color, display_types, display_options, blast_name, output_folder
 ):
     import os
     import tempfile
@@ -33,7 +33,7 @@ def render_blast(
     worker.set_log_filename(log_filename)
 
     _tmp_directory = tempfile.mkdtemp(suffix=os.path.basename(anim_scene.split('.')[0]), prefix='blast_')
-    blast_path = os.path.join(_tmp_directory, os.path.basename(output_folder))
+    blast_path = os.path.join(_tmp_directory, blast_name)
     os.makedirs(blast_path)
 
     worker.set_progress(1, NB_STEPS, 'Opening')
@@ -163,6 +163,7 @@ class BlastRenderJob(MayaLocalJob):
     def _build_script(self):
         anim_scene = self.get_anim_scene()
         output_folder = self.get_output_folder()
+        blast_name = self.get_blast_name()
 
         project = self.root().project()
         maya_settings = project.settings.maya.get_maya_settings()
@@ -184,6 +185,7 @@ class BlastRenderJob(MayaLocalJob):
             bg_color=self.bg_color.get_selected_color(),
             display_types=self.display_types.get().split('|'),
             display_options=[(option, True) for option in self.display_options.get().split('|') if option],
+            blast_name=blast_name,
             output_folder=output_folder,
         )
         return def_script + '\n' + call_script
@@ -213,6 +215,11 @@ class BlastRenderJob(MayaLocalJob):
             messager=_void_
         )
         return blast_folder.dirname.get()
+
+    def get_blast_name(self):
+        scene_path = self._anim_group.scene.filename.get()
+        dir, base = os.path.split(scene_path)
+        return base.split('.', 1)[0]+'_blasts'
 
     def submit(self):
         import subprocess
