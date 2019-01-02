@@ -403,6 +403,8 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
                         names.append(stripped.split(' ', 1)[-1].strip())
                     store = False
             self._choices = names
+        else:
+            self._choices = []
         self.touch()
 
 
