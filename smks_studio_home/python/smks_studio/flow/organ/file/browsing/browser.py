@@ -407,8 +407,7 @@ class MrViewer(EditAction):
         return [self._item.get_first_frame_full_path()]
 
     def _get_command_args(self, button):
-        project = self.root().project()
-        fps = project.settings.image.frame_rate.get()
+        fps = self.get_image_settings().frame_rate.get()
         to_open = self._get_to_open(button)
         executable = self._get_executable(button)
         return [executable, '--fps', str(fps)]+to_open

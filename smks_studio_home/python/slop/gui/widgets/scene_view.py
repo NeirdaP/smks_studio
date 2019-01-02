@@ -206,7 +206,11 @@ class SceneView(_tree_view.TreeView):
         if event.event_type == 'RESET' and event.data_id in ('stage', 'Scene'):
             # Reset occurs when the whole content is invalidated
             # An update of item.current should follow soon.
+            path = self.app.cmds.item.current.get()
             self.clear()
+            if path:
+                changed = self._ensure_item_current(path)
+                self.ensure_current_visible(also_expand=changed)
             return
 
         if event.event_type == 'UPDATE':

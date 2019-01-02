@@ -215,6 +215,9 @@ class Asset(flow.Object, FolderMixin):
 
     def get_for_anim_path(self):
         return self.shad_anim.for_anim_scene.get_valid_filename()
+
+    def get_settings(self):
+        return self.bank.settings
     
 #    def get_render_camera_name(self):
 #        return None

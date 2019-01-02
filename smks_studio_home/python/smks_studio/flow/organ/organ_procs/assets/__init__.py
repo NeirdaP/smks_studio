@@ -393,6 +393,7 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     maya.activate_vray(messager)
     maya.create_global_render_layer('VRAK', messager)
     maya.apply_maya_settings(maya_settings, messager)
+    maya.apply_vray_settings(maya_settings, messager)
     maya.set_range(first, last, messager)
     maya.save_scene(messager)
 

@@ -6,6 +6,7 @@ import kabaret.flow as flow
 from ...file.path import FolderMixin
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
+from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
 
 class _CreateAssetAction(flow.Action):
@@ -41,6 +42,7 @@ class _CreateAssetAction(flow.Action):
             return self.get_result(close=False)
         else:
             return self.get_result(goto=asset.oid())
+
 
 class CreateCharAction(_CreateAssetAction):
 
@@ -106,6 +108,7 @@ class CreateMultiAction(_CreateAssetAction):
                 self.message.set('Asset %r Created.' % (asset_name,))
                 self.asset_name.set('')
         return self.get_result()
+
 
 class CreateFromAction(_CreateAssetAction):
 
@@ -265,7 +268,9 @@ class Bank(flow.Object, FolderMixin):
     
     shared_vsl = flow.Child(SharedVSL)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
-    
+    settings = flow.Child(Settings)
+    for_anim_script = flow.Param('')
+
     def get_asset_count(self):
         return len(self.assets)
     
@@ -277,6 +282,10 @@ class Bank(flow.Object, FolderMixin):
     
     def get_film(self):
         return None
+
+    def get_settings(self):
+        return self.settings
+
     
 class FilmBank(Bank):
 
@@ -294,6 +303,10 @@ class CreateBankAction(flow.Action):
     
     _banks = flow.Parent()
     bank_name = flow.Param('Bank')
+    image = flow.Child(ImageSettings).ui(label="Image Settings")
+    lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
+    compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
+    maya = flow.Child(MayaSettings).ui(label="Maya Settings")
 
     def needs_dialog(self):
         return True
@@ -306,8 +319,9 @@ class CreateBankAction(flow.Action):
             self.message.set('The Bank %r already exists.' % (bank_name,))
             return self.get_result(close=False)
         
-        self._banks.add(bank_name)
-        
+        bank = self._banks.add(bank_name)
+        bank.settings.set_settings(self)
+
         self.message.set('Bank %r Created.' % (bank_name,))
         self._banks.touch()
         return self.get_result(goto=self._banks.get_mapped(bank_name).oid())

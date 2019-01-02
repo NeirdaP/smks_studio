@@ -12,6 +12,9 @@ from ...event_log import EventLog
 from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
+from ...muster.submit import ImageSettingsGroup, VrakSettingsGroup,\
+    VrakRenderEidsValue, SettingValue
+
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
 from .render import RenderLayers, LightingMusterSubmit
@@ -142,8 +145,7 @@ class InitLightingJob(MayaLocalJob):
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -207,6 +209,9 @@ class InitLightingJob(MayaLocalJob):
 #        asset_stages += casting.get_casted_vrak_stages()
 #        
 #        return pipe_stages, asset_stages
+
+    def get_maya_settings(self):
+        return self._lighting.get_settings().get_maya_settings_dict()
     
     def do_casting_stage_init(self):
         self._lighting.casting_stage.do_initialize(self.message.set)
@@ -726,7 +731,7 @@ class Lighting(ShotTask):
     work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
 
     initialize = flow.Child(InitializeGroup)
-    initialize_from_anim = flow.Child(InitializeFromAnimAction)
+    initialize_from_anim = flow.Child(InitializeFromAnimAction).ui(hidden=True)
     
     on_validate_options = flow.Child(OnValidateParams)
 

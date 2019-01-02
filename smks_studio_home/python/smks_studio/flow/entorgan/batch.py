@@ -86,7 +86,7 @@ class BatchJob(MayaLocalJob):
 
     def _build_script(self):
         project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         script = self.get_batch_script()
         destination = self.get_batch_folder()
 
@@ -109,6 +109,9 @@ class BatchJob(MayaLocalJob):
 
     def get_batch_items(self):
         return self.batch.items.mapped_items()
+
+    def get_maya_settings(self):
+        return self.batches.get_settings().get_maya_settings_dict()
 
 
 class BatchJobs(Jobs):

@@ -12,6 +12,63 @@ class ImageSettings(flow.Object):
     padding = flow.Param(4)
     pixel_aspect_ratio = flow.Param(1.0)
 
+    def reset(self):
+        self.frame_rate.set(25)
+        self.width.set(1920)
+        self.height.set(1080)
+        self.padding.set(4)
+        self.pixel_aspect_ratio.set(1.0)
+
+    def as_dict(self):
+        ret = dict(
+            frame_rate=self.frame_rate.get(),
+            width=self.width.get(),
+            height=self.height.get(),
+            padding=self.padding.get(),
+            pixel_aspect_ratio=self.pixel_aspect_ratio.get(),
+        )
+        return ret
+
+    def set_settings(self, image_settings):
+        self.frame_rate.set(image_settings.frame_rate.get())
+        self.width.set(image_settings.width.get())
+        self.height.set(image_settings.frame_rate.get())
+        self.padding.set(image_settings.padding.get())
+        self.pixel_aspect_ratio.set(image_settings.pixel_aspect_ratio.get())
+
+
+class LightingRenderSettings(flow.Object):
+
+    extension = flow.Param('exr')
+
+    def reset(self):
+        self.extension.set('exr')
+
+    def as_dict(self):
+        ret = dict(
+            extension=self.extension.get(),
+        )
+        return ret
+
+    def set_settings(self, lighting_render_settings):
+        self.extension.set(lighting_render_settings.extension.get())
+
+
+class CompoRenderSettings(flow.Object):
+    extension = flow.Param('png')
+
+    def reset(self):
+        self.extension.set('png')
+
+    def as_dict(self):
+        ret = dict(
+            extension=self.extension.get(),
+        )
+        return ret
+
+    def set_settings(self, compo_render_settings):
+        self.extension.set(compo_render_settings.extension.get())
+
 
 class MayaSettings(flow.Object):
 
@@ -28,54 +85,33 @@ class MayaSettings(flow.Object):
         else:
             super(MayaSettings, self).compute_child_value(child_value)
 
-    def get_maya_settings(self):
-        image_settings = self._settings.image
-        settings = dict(
-            frame_rate=image_settings.frame_rate.get(),
-            width=image_settings.width.get(),
-            height=image_settings.height.get(),
-            padding=image_settings.padding.get(),
-            pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
+    def as_dict(self):
+        ret = dict(
             maya_project_path=self.project_path.get(),
             user_away_path=self.user_away_path.get(),
         )
-        print('---------------------')
-        print('---------------------')
-        print('FETCHED MAYA SETTINGS')
-        for k, v in settings.items():
-            print('  %s=%r'%(k,v))
-        print('---------------------')
-        print('---------------------')
-        return settings
-        
+        return ret
+
     def get_maya_project_path(self):
-        return os.path.join(self._settings.project.get_away_path(), 'MayaProjects').replace('\\', '/') # \->/ for python from mel from command line :/ 
+        return self.root().project().get_maya_project_path().replace('\\', '/')
 
     def get_user_away_path(self):
-        return os.path.join(self._settings.project.get_away_path(), 'Users', os.environ['USERNAME']).replace('\\', '/') # \->/ for python from mel from command line :/ 
-
-
-class HookSettings(flow.Object):
-
-    for_anim_script = flow.Param("")
-
-
-class AnimationQuotaValue(flow.values.Value):
-    
-    def summary(self):
-        return ' (frames per day)'
-
-
-class HRSettings(flow.Object):
-    
-    animation_quota = flow.Param(65, value_type=AnimationQuotaValue)
+        return self.root().project().get_user_away_path().replace('\\', '/')
 
 
 class Settings(flow.Object):
-    
-    project = flow.Parent()
-    
+
     image = flow.Child(ImageSettings)
+    lighting_render = flow.Child(LightingRenderSettings)
+    compo_render = flow.Child(CompoRenderSettings)
     maya = flow.Child(MayaSettings)
-    hr = flow.Child(HRSettings).ui(label='H.R.')
-    hook = flow.Child(HookSettings)
+
+    def get_maya_settings_dict(self):
+        settings = self.image.as_dict()
+        settings.update(self.maya.as_dict())
+        return settings
+
+    def set_settings(self, settings):
+        self.image.set_settings(settings.image)
+        self.lighting_render.set_settings(settings.lighting_render)
+        self.compo_render.set_settings(settings.compo_render)

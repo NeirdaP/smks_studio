@@ -43,10 +43,7 @@ def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_na
     worker.action.on_validated_shad_anim()
 
 class InitShadAnimJob(MayaLocalJob):
-    
-#    param1 = flow.Param('Default Value')
-#    param2 = flow.Param(True)
-    
+
     _task_group = flow.Parent(2)
     
     def get_log_filename(self):
@@ -60,8 +57,7 @@ class InitShadAnimJob(MayaLocalJob):
         shad_anim_scene = self.get_shad_anim_scene()
         bksn_set_name = self.get_bksn_set_name()
 
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -83,11 +79,15 @@ class InitShadAnimJob(MayaLocalJob):
 
     def get_shad_anim_scene(self):
         return self._task_group.shad_anim.scene.filename.get()
-    
+
+    def get_maya_settings(self):
+        return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
+
     def on_validated_shad_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._task_group.shad_anim.scene.trigger_on_validate()
+
         
 class SubmitInitializeAction(RunJobAction):
     
@@ -164,7 +164,7 @@ class UpdateForAnimJob(MayaLocalJob):
         after_reap_script = self.get_after_reap_script()
 
         project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -211,8 +211,7 @@ class UpdateForAnimJob(MayaLocalJob):
             return None
 
     def get_after_reap_script(self):
-        project = self.root().project()
-        script = project.settings.hook.for_anim_script.get()
+        script = self._task_group.shad_anim.asset.bank.for_anim_script.get()
         if script:
             try:
                 with open(script):
@@ -228,6 +227,9 @@ class UpdateForAnimJob(MayaLocalJob):
 
     def set_use_static_cache(self, b):
         self._task_group.shad_anim.use_static_cache.set(bool(b))
+
+    def get_maya_settings(self):
+        return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
 
 
 class SubmitUpdateForAnimAction(RunJobAction):

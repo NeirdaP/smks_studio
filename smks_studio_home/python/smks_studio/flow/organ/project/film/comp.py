@@ -326,11 +326,21 @@ class UpdateNukeRenderNodeNamesAction(flow.Action):
     def run(self, button):
         self._nrnnsv.update_choices()
 
+class ResetNukeRenderNodeNamesAction(flow.Action):
+
+    _nrnnsv = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._nrnnsv.reset()
+
 
 class AddNukeRenderNodeNameAction(flow.Action):
 
     _nrnnsv = flow.Parent()
-    node_name = flow.SessionParam()
+    node_name = flow.SessionParam('')
 
     CANCEL = 'Cancel'
     ADD = 'Add'
@@ -357,6 +367,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     _comp_task = flow.Parent(4)
 
     update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
+    reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
     add_node_name = flow.Child(AddNukeRenderNodeNameAction)
 
     @classmethod
@@ -368,7 +379,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         self._choices = None
 
     def reset(self):
-        self.set(self.get_default())
+        self.set([])
 
     def choices(self):
         if self._choices is None:
@@ -376,35 +387,43 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         return self._choices
 
     def update_choices(self):
-        script = self._comp_task.script.filename.get()
-        with open(script, 'r') as fh:
-            lines = fh.readlines()
-        names = []
-        store = False
-        for line in lines:
-            stripped = line.strip()
-            if stripped.startswith('Write {'):
-                store = True
-                continue
-            if stripped.startswith('name '):
-                if store:
-                    names.append(stripped.split(' ', 1)[-1].strip())
-                store = False
-        self._choices = names
+        try:
+            script = self._comp_task.script.filename.get()
+        except AttributeError:
+            return
+        if os.path.isfile(script):
+            with open(script, 'r') as fh:
+                lines = fh.readlines()
+            names = []
+            store = False
+            for line in lines:
+                stripped = line.strip()
+                if stripped.startswith('Write {'):
+                    store = True
+                    continue
+                if stripped.startswith('name '):
+                    if store:
+                        names.append(stripped.split(' ', 1)[-1].strip())
+                    store = False
+            self._choices = names
+        else:
+            self._choices = []
         self.touch()
 
 
 class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 
     render_node_names = flow.Param(
-        NukeRenderNodeNamesSettingsValue.get_default(),
+        [],
         NukeRenderNodeNamesSettingsValue
-    ).ui(editor='multichoice')
+    )
 
     def reset(self):
-        self.render_node_names.set('OUT')
+        self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
 
     def as_dict(self, namespace=None):
+        if namespace is None:
+            namespace = 'render'
         return self._with_namespace(namespace, dict(
             render_node_names=[ str(i) for i in self.render_node_names.get() ], # avoid unicodes !!!
         ))
@@ -414,50 +433,71 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
 
     pool = flow.Param('NUKE', muster_submit.PoolValue)
 
-
-class SequenceSettingsGroup(muster_submit.SequenceSettingsGroup):
-    """
-    override default extension
-    """
-    extension = flow.Param('png', muster_submit.ExtensionValue)
+    def reset(self):
+        super(NukeJobSettingsGroup, self).reset()
+        self.pool.set('NUKE')
 
 
-class CompSubmitSettings(muster_submit.MusterSubmitSettings):
+class GoToRenderSettingsAction(flow.Action):
 
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-    paused = flow.Param(True, muster_submit.PausedValue).ui(editor='bool')
+    render = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self.render.submit.oid())
+
+
+class CompSubmitAction(muster_submit.SubmitAction):
 
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
-    sequence_settings = flow.Child(SequenceSettingsGroup)
+
+    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+
+    sep = flow.Separator()
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+
+    def __init__(self, parent, name):
+        super(CompSubmitAction, self).__init__(parent, name)
+        self.version.set_new_version()
+
+    def get_buttons(self):
+        self.message.set('Submit a compo job to Muster:')
+        return [self.CANCEL, self.OK]
+
+    def get_shot(self):
+        return self._muster_group.render.shot
+
+    def get_montage(self):
+        return self.get_shot().montage
 
     def reset(self):
-        self.version.reset()
-        self.paused.reset()
         self.job_settings.reset()
         self.render_settings.reset()
         self.sequence_settings.reset()
+        self.version.reset()
 
     def as_dict(self):
-        ret = dict(
-            version=self.version.resolved(),
-            paused=self.paused.resolved() and True or False,
+        settings = dict(
+            version=self.version.resolved()
         )
-        ret.update(self.job_settings.as_dict('job'))
-        ret.update(self.render_settings.as_dict('render'))
-        ret.update(self.sequence_settings.as_dict('sequence'))
-
-        return ret
+        settings.update(self.job_settings.as_dict('job'))
+        settings.update(self.render_settings.as_dict('render'))
+        settings.update(self.sequence_settings.as_dict('sequence'))
+        return settings
 
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
     comp = flow.Parent()
 
-    settings = flow.Child(CompSubmitSettings)
+    goto_settings = flow.Child(GoToRenderSettingsAction)
+    submit = flow.Child(CompSubmitAction)
 
     def get_settings(self):
-        return self.settings
+        return self.submit
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.render_node_names'):
@@ -479,7 +519,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         return 'Comp'
 
     def get_default_extension(self):
-        return 'png'
+        return self.get_shot().get_settings().compo_render.extension.get()
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
@@ -495,7 +535,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['paused']
+        paused = settings_dict['job.paused']
 
         env = script_object.nuke_edit.get_render_env()
 

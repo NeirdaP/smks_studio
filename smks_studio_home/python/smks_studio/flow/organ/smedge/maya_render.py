@@ -252,7 +252,7 @@ class SaveDefaultChoicesAction(flow.Action):
 
 class AddEidAction(flow.Action):
     eids = flow.Parent()
-    node_name = flow.SessionParam()
+    node_name = flow.SessionParam('')
 
     CANCEL = 'Cancel'
     ADD = 'Add'
@@ -276,13 +276,13 @@ class VrakRenderEids(flow.values.MultiChoiceValue):
 
     STRICT_CHOICES = False
 
-    defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    defaults = flow.Param('')
     add_eid = flow.Child(AddEidAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
     
     @classmethod
     def get_default(cls):
-        return 'Renderers/RGB'
+        return ['Renderers/RGB']
 
     def choices(self):
         try:
@@ -312,7 +312,8 @@ class ResetAction(flow.Action):
     
     def run_from_pipe(self):
         self.run('Confirm')
-        
+
+
 class ImageSettings(flow.Object):
 
     frame_rate = flow.Param(25)
@@ -322,8 +323,7 @@ class ImageSettings(flow.Object):
     pixel_aspect_ratio = flow.Param(1.0)
 
     def reset(self):
-        project = self.root().project()
-        project_settings = project.settings.image
+        project_settings = self.root().project().get_default_settings().image
         self.update(project_settings)
 
     def update(self, other):
@@ -332,6 +332,7 @@ class ImageSettings(flow.Object):
         self.height.set(other.height.get())
         self.padding.set(other.padding.get())
         self.pixel_aspect_ratio.set(other.pixel_aspect_ratio.get())
+
 
 class ReadOnlyImageSettings(flow.Object):
 
@@ -498,7 +499,7 @@ class MayaRenderSettings(Abstract_MayaRenderSettings):
     last = flow.Param(99)
     extension = flow.Param('exr')
     vrak_render_eids = flow.Param(
-        VrakRenderEids.get_default(), VrakRenderEids
+        [], VrakRenderEids
     ).ui(editor='multichoice')
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(10)

@@ -26,5 +26,12 @@ class MayaTaskScene(MayaScene):
 class AssetTask(Task):
     
     asset = flow.Parent()
+
+    def get_settings(self):
+        return self.asset.get_settings()
     
-    #transfered to (some) subclasses: scene  = flow.Child(MayaTaskScene)
+    def get_maya_settings(self):
+        return self.get_settings().maya
+
+    def get_image_settings(self):
+        return self.get_settings().image

@@ -178,7 +178,11 @@ class Shot(GenericShot):#, NamedConfigProvider):
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
-    
+
+    def get_settings(self):
+        return self.sequence.film.settings
+
+
 class CreateShotAction(flow.Action):
 
     ICON = 'add'
@@ -294,7 +298,25 @@ class _CrossProjectShotRef_(Shot.ref_type()):
             self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
         return self.source_object
 
+
 GrabAction.from_shot.related_type = _CrossProjectShotRef_
+
+
+class EditImageSettings(flow.Action):
+
+    _shots = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from kawa.gui import KawaWindow
+        window = KawaWindow(self.root().session(), parent=self.root().session().main_window_manager.main_window)
+        window.show()
+        window.set_oids(self._shots.sequence.film.settings.image.oid() + ' ' +
+                        '/'.join((self._shots.oid(), '*', 'lighting/render/submit/image_settings')))
+        window.disable_search_bar(True)
+
 
 class Shots(flow.Map, FolderMixin):
 
@@ -302,6 +324,7 @@ class Shots(flow.Map, FolderMixin):
 
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
+    edit_image_settings = flow.Child(EditImageSettings)
     
     @classmethod
     def mapped_type(cls):

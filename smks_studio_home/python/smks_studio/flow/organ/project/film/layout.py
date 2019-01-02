@@ -122,6 +122,15 @@ class Layout(Task):
     def get_maya_context(self):
         return self.tools
 
+    def get_settings(self):
+        return self.sequence.film.get_settings()
+
+    def get_maya_settings(self):
+        return self.get_settings().maya
+
+    def get_image_settings(self):
+        return self.get_settings().image
+
     def get_casting_infos(self):
         '''
         Return a list of:

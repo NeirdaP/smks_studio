@@ -32,6 +32,10 @@ class CastedTask(Task):
     def on_validate(self, rvs_file):
         raise Exception('on_validate not implemented for CastedTask %r' % (self,))
 
+    def get_settings(self):
+        return self.shot.get_settings()
+
+
 def get_casted_path_basename(Object):
     ext = Object.path_extension()
     ext = ext and ('.'+ext) or ''

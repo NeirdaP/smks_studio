@@ -15,9 +15,31 @@ from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import PDPlayer
 
+
+class InitMayaSettings(flow.Action):
+
+    _maya_edit = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from ..organ_procs.assets.maya import apply_maya_settings
+
+        def messager(message):
+            print message
+        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+
+
+class EmptyMayaContext(flow.Object):
+
+    message = flow.Label('<h4><font color="orange">Empty Maya disconnected from any Assets or Shots</font></h4>')
+    init_settings = flow.Child(InitMayaSettings)
+
+
 class OpenEmptyMayaAction(MayaEdit):
 
-    _no_context = flow.Child(NoContextView)
+    _empty_maya_context = flow.Child(EmptyMayaContext)
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
@@ -27,9 +49,13 @@ class OpenEmptyMayaAction(MayaEdit):
     def _get_child_env(self, button):
         '''Overridden to not use any context node'''
         env = MayaEnv2015(os.environ.copy())
-        context_node = self._no_context
+        context_node = self._get_maya_context_node()
         env.set_context_oid(context_node.oid())
         return env.get_env()
+
+    def _get_maya_context_node(self):
+        return self._empty_maya_context
+
 
 class OpenEmptyMaxAction(MaxEdit):
 
@@ -197,7 +223,7 @@ class OpenToonzAction(_NullableNoArgExecution):
 class OpenHoudiniAction(_NullableNoArgExecution):
     ICON = 'houdini'
     EXES = (
-        r'D:\Side Effects Software\Houdini 17.0.335\bin\houdinicore.exe',
+        r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
     )
 
 class OpenMusterAction(OpenMusterConsoleAction):

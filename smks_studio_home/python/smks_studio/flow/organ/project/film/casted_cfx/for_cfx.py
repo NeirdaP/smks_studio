@@ -43,8 +43,7 @@ class InitForCFXSceneJob(MayaLocalJob):
         filter_attr_name = 'smks_cfx_contexts'
         filter_attr_values = self.get_anim_filter_values()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -67,6 +66,9 @@ class InitForCFXSceneJob(MayaLocalJob):
     
     def get_anim_filter_values(self):
         return [self._group.cfx_task._casting_item.namespace.get()]
+
+    def get_maya_settings(self):
+        return self._group.cfx_task.get_settings().get_maya_settings_dict()
     
     def on_validated_for_cfx_scene(self):
         # When a file is published/validated outside the flow, the on_validate is not

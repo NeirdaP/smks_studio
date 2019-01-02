@@ -230,7 +230,7 @@ class MayaEdit(EditAction):
         project = context_node.root().project()
         project_tools_path = project.get_tools_path()
         env.set_project_tools_path(project_tools_path)
-        maya_project_path = project.settings.maya.project_path.get()
+        maya_project_path = self.get_maya_settings().project_path.get()
         env.set_maya_project_path(maya_project_path)
         
         return env.get_env()
@@ -249,13 +249,24 @@ class MayaEdit(EditAction):
         project = context_node.root().project()
         project_tools_path = project.get_tools_path()
         env.set_project_tools_path(project_tools_path)
-        maya_project_path = project.settings.maya.project_path.get()
+        maya_project_path = self.get_maya_settings().project_path.get()
         env.set_maya_project_path(maya_project_path)
         
         ret = env.get_env()
         ret['_SMKS_FOR_RENDER_ENV_'] = 'TRUE'
         return ret
-    
+
+    def get_maya_settings(self):
+        parent = self._mng.parent
+        while parent:
+            try:
+                return parent.get_maya_settings()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        print "WARNING: There is no maya settings defined. Default settings will be used..."
+        return self.root().project().get_default_settings().maya
+
+
 @ExtensionBasedEditAction.add_editor
 class MayaEditor(AbstractEditor):
     
@@ -294,10 +305,17 @@ class MayaEditor(AbstractEditor):
         project = context_node.root().project()
         project_tools_path = project.get_tools_path()
         env.set_project_tools_path(project_tools_path)
-        maya_project_path = project.settings.maya.project_path.get()
+        maya_project_path = self.get_maya_settings(scene).project_path.get()
         env.set_maya_project_path(maya_project_path)
 
         return env.get_env()
 
-    
-    
+    def get_maya_settings(self, edited_object):
+        parent = edited_object._mng.parent
+        while parent:
+            try:
+                return parent.get_maya_settings()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        print "WARNING: There is no maya settings defined. Default settings will be used..."
+        return edited_object.root().project().get_default_settings().maya

@@ -9,6 +9,7 @@ from ...file.path import FolderMixin
 from .shot import Shots
 from .layout import Layout
 
+
 class RemoveThisSequenceAction(flow.Action):
 
     SHOW_IN_PARENT_INLINE = False
@@ -45,7 +46,7 @@ class SeqVrakStage(VrakStage):
 class SetRangeFromSheetAction(flow.Action):
 
     _sequence = flow.Parent()
-    shots_splitting = flow.SessionParam().ui(editor="textarea")
+    shots_splitting = flow.SessionParam('').ui(editor="textarea")
 
     OK_BTN, CANCEL_BTN = "Set", "Cancel"
 
@@ -91,7 +92,8 @@ class Sequence(flow.Object, FolderMixin):
     index = flow.Param(0)
     override_stage = flow.Child(SeqVrakStage)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
-        
+
+
 class CreateSequenceAction(flow.Action):
 
     ICON = 'add'
