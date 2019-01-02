@@ -30,10 +30,10 @@ class Shot(shot_module.Shot):
 
     anim = flow.Child(PatchedAnim)
     fx = shot_module.Shot.fx
-    bake = shot_module.Shot.bake.ui(hidden=True)
-    lighting = shot_module.Shot.lighting.ui(hidden=True)
-    comp = shot_module.Shot.comp.ui(hidden=True)
-    polish = shot_module.Shot.polish.ui(hidden=True)
+    bake = flow.Child(shot_module.Shot.bake.related_type).ui(hidden=True)
+    lighting = flow.Child(shot_module.Shot.lighting.related_type).ui(hidden=True)
+    comp = flow.Child(shot_module.Shot.comp.related_type).ui(hidden=True)
+    polish = flow.Child(shot_module.Shot.polish.related_type).ui(hidden=True)
 
 
 class Shots(shot_module.Shots):
@@ -66,7 +66,7 @@ class FilmBatches(Batches):
     _film = flow.Parent()
 
     def accept_object(self, o):
-        return isinstance(o, shot_module.Shot)
+        return True
 
     def get_settings(self):
         return self._film.get_settings()
@@ -74,7 +74,7 @@ class FilmBatches(Batches):
 
 class Film(film_module.Film):
 
-    bank = film_module.Film.bank.ui(hidden=True)
+    bank = flow.Child(film_module.Film.bank.related_type).ui(hidden=True)
     batches = flow.Child(FilmBatches)
     sequences = flow.Child(Sequences)
 
@@ -86,34 +86,15 @@ class Films(film_module.Films):
         return Film
 
 
-class BankBatches(Batches):
-    pass
-    # def accept_object(self, o):
-    #     return isinstance(o, bank_module.Asset)
-
-
-
-class Bank(bank_module.Bank):
-
-    batches = flow.Child(BankBatches)
-
-
-class Banks(bank_module.Banks):
-
-    @classmethod
-    def mapped_type(cls):
-        return Bank
-
-
 class EntorganProject(OrganProject):
 
-    banks = flow.Child(Banks)
+    banks = flow.Child(bank_module.Banks)
     films = flow.Child(Films)
     edith = OrganProject.edith
 
     admin = OrganProject.admin
-    vraks = OrganProject.vraks.ui(hidden=True)
-    muster= OrganProject.muster.ui(hidden=True)
+    vraks = flow.Child(OrganProject.vraks.related_type).ui(hidden=True)
+    muster= flow.Child(OrganProject.muster.related_type).ui(hidden=True)
 
     def __init__(self, *args, **kwargs):
         super(EntorganProject, self).__init__(*args, **kwargs)

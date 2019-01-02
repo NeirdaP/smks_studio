@@ -17,7 +17,7 @@ from ...muster.submit import ImageSettingsGroup, VrakSettingsGroup,\
 
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
-from .render import RenderLayers, LightingMusterSubmit
+from .render import RenderLayer, RenderLayers, LightingMusterSubmit
 
 
 def messager(message):
@@ -605,13 +605,166 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)
             vsl_export_eid='WCase/VSL_Export',
             asset_name=asset.name(),
         )]
-    
+
+
+class EXRFolderChoice(flow.values.ChoiceValue):
+    render_layer_folder = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(EXRFolderChoice, self).__init__(parent, name)
+        self.folders = []
+
+    def choices(self):
+        if not self.folders:
+            folder_path = self.render_layer_folder.get_valid_dirname()
+            self.folders = self.find_exr_folders(folder_path)
+        return self.folders
+
+    def refresh(self):
+        self.folders = []
+
+    @classmethod
+    def find_exr_folders(cls, path):
+        import os
+        import fnmatch
+
+        result = set()
+        for file in os.listdir(path):
+            if fnmatch.fnmatch(file, '*.exr'):
+                result.add('.')
+            else:
+                subfolder = os.path.join(path, file)
+                if os.path.isdir(subfolder):
+                    for subfile in os.listdir(os.path.join(path, file)):
+                        if fnmatch.fnmatch(subfile, '*.exr'):
+                            result.add(file)
+                            break
+        return list(result)
+
+
+class ExportCameraData(flow.Action):
+    render_layer_folder = flow.Parent()
+    exr_folder = flow.Param('', EXRFolderChoice)
+
+    CANCEL, OK, AUTO = 'Cancel', 'Generate', '__AUTO__'
+
+    def needs_dialog(self):
+        self.exr_folder.refresh()
+        if self.exr_folder.choices():
+            self.exr_folder.set(self.exr_folder.choices()[0])
+            return len(self.exr_folder.choices()) > 1
+        return True
+
+    def get_buttons(self):
+        choices = self.exr_folder.choices()
+        if choices:
+            default = ('rgb', 'rgba')
+            self.exr_folder.set(choices[0])
+            for default_choice in default:
+                if default_choice in choices:
+                    self.exr_folder.set(default_choice)
+                    break
+            self.message.set('Select the folder from which you to create camera')
+            return [self.CANCEL, self.OK]
+        self.message.set('Cannot find EXR in the valid version')
+        return [self.CANCEL]
+
+    @classmethod
+    def remove_file(cls, file, parent_path=None):
+        if not parent_path:
+            parent_path = os.path.dirname(file)
+        folder_path = os.path.dirname(parent_path)
+        filename = os.path.splitext(os.path.basename(file))
+        trash_folder = os.path.join(folder_path, '.trash')
+
+        if os.path.exists(file):
+            if not os.path.exists(trash_folder):
+                os.makedirs(trash_folder)
+            i = 0
+            trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            while os.path.isfile(trash_file):
+                i = i + 1
+                trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            os.rename(file, trash_file)
+
+    def run(self, button):
+        import subprocess
+        import sys
+        import os
+
+        choices = self.exr_folder.choices()
+        if button == self.CANCEL or not choices:
+            return
+
+        render_layer_folder = self.render_layer_folder
+        folder_path = render_layer_folder.get_valid_dirname()
+        input_folder = os.path.join(folder_path, self.exr_folder.get())
+
+        if (not self.exr_folder.get() or not os.path.isdir(input_folder)) and button == self.AUTO:
+            default = ('rgb', 'rgba')
+            self.exr_folder.set(choices[0])
+            for default_choice in default:
+                if default_choice in choices:
+                    self.exr_folder.set(default_choice)
+                    break
+            input_folder = os.path.join(folder_path, self.exr_folder.get())
+
+        environ = os.environ.copy()
+        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
+
+        maya_output = os.path.join(folder_path, '%s_Camera.ma' % render_layer_folder.path_basename())
+        if os.path.exists(maya_output):
+            self.remove_file(maya_output, os.path.dirname(folder_path))
+
+        alembic_output = os.path.join(folder_path, '%s_Camera.abc' % render_layer_folder.path_basename())
+        if os.path.exists(alembic_output):
+            self.remove_file(alembic_output, os.path.dirname(folder_path))
+
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
+                          maya_output, '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
+                          alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+
+
+class OnValidateOptions(flow.Object):
+    export_camera_data = flow.Param(True).ui(editor='bool')
+
+
+class LightingRenderLayer(RenderLayer):
+
+    on_validate_options = flow.Child(OnValidateOptions)
+    export_camera_action = flow.Child(ExportCameraData).ui(label='Generate Camera From EXR')
+
+    @classmethod
+    def get_layer_folder_prefix_for_shot(cls, shot):
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-lighting-'
+
+    def get_extension(self):
+        return self.render.render.submit.sequence_settings.extension.resolved()
+
+
 class RenderGroupRenderLayers(RenderLayers):
     
     lighting = flow.Parent()
     
     def path_dirname(self):
         return os.path.join(self.lighting.path_dirname(), 'render')
+
+    def mapped_type(cls):
+        return LightingRenderLayer
+
+    def on_validate(self, render_layer_folder):
+        self.render.log.add_entry('Validated Layer', render_layer_folder.name())
+        if render_layer_folder.on_validate_options.export_camera_data.get():
+            render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
+
 
 class InitializeFromAnimAction(flow.Action):
     
