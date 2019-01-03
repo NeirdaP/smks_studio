@@ -736,6 +736,9 @@ class BlastPlayAction(PDPlayerVersions):
     
     def _get_shot(self):
         return self._blast_group.get_shot()
+
+    def _get_fps(self):
+        return self._blast_group.get_shot().get_settings().image.frame_rate.get()
     
     def _get_versioned_folder(self):
         return self._blast_group.folder

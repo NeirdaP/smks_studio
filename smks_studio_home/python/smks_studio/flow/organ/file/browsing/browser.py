@@ -273,6 +273,12 @@ class PDPlayerVersions(PDPlayer):
         Must be implemented to have PDPlayer's work area defined correctly
         '''
         return None
+
+    def _get_fps(self):
+        '''
+        Must be implemented to have PDPlayer's work area defined correctly
+        '''
+        return 24
     
     def get_buttons(self):
         folder = self._get_versioned_folder()
@@ -328,7 +334,7 @@ class PDPlayerVersions(PDPlayer):
                 args = args+this_args
             else:
                 args = this_args+args
-        fps = self.root().project().settings.image.frame_rate.get()
+        fps = self._get_fps()
         shot = self._get_shot()
         wa_end = 0
         if shot:

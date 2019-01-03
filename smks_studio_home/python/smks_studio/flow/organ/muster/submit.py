@@ -127,26 +127,9 @@ class PausedValue(SettingValue):
 #
 #         PROJECT SETTINGS VALUE
 #
-
-class ProjectSettingsValue(SettingValue):
-
-    def get_project_settings(self):
-        return self.root().project().settings
-    
-    def get_project_value(self, project_settings):
-        raise NotImplementedError()
-    
-    def get_default_value(self):
-        return self.get_project_value(self.get_project_settings())
-        
-    from_project = flow.Child(SetDefaultValueAction)
-
-
-class ImageSettingsValue(ProjectSettingsValue):
+class ImageSettingsValue(SettingValue):
     
     _parent = flow.Parent()
-
-    from_image_settings = flow.Child(SetDefaultValueAction)
 
     def get_image_settings(self):
         return self._parent.get_muster_group().get_image_settings()
