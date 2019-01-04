@@ -143,7 +143,7 @@ class SubmitInitializeAction(RunJobAction):
     def run(self, button):
         if button == self.INIT_FROM_LAYOUT:
             shot = self._group.anim.shot
-            shot.sequence.layout.split.submit.submit_for_shot(shot)
+            shot.sequence.layout.split.submit.run(shot.name())
             return
         return super(SubmitInitializeAction, self).run(button)
     

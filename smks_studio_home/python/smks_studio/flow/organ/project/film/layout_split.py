@@ -67,26 +67,71 @@ class SplitJob(MayaLocalJob): #TODO: this job does not need maya, but I dont hav
         if filter_shots:
             shot_infos = [ i for i in shot_infos if i['name'] in filter_shots ]
         return shot_infos
+
+
+class SelectAllShot(flow.Action):
+
+    SHOW_IN_PARENT_DETAILS = False
+
+    _shots_choice = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._shots_choice.set(self._shots_choice.choices())
+
+
+class SelectNoShot(flow.Action):
+
+    SHOW_IN_PARENT_DETAILS = False
+
+    _shots_choice = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._shots_choice.set([])
+
+
+class ShotsChoiceValue(flow.values.MultiChoiceValue):
+
+    _split_action = flow.Parent()
+
+    select_all = flow.Child(SelectAllShot)
+    select_none = flow.Child(SelectNoShot)
+
+    def choices(self):
+        return self._split_action._sequence.shots.mapped_names()
         
         
 class SubmitSplitAction(RunJobAction):
+
+    _sequence = flow.Parent(3)
+
+    shots = flow.Param(None, ShotsChoiceValue).ui(default_height=200)
+
+    CANCEL, OK, SPLIT_ALL = 'Cancel', 'Split Magueule', 'SPLIT_ALL'
     
-    def __init__(self, *args, **kwargs):
-        super(SubmitSplitAction, self).__init__(*args, **kwargs)
+    def __init__(self, parent, name):
+        super(SubmitSplitAction, self).__init__(parent, name)
+        if self.shots.get() is None:
+            self.shots.set(self.shots.choices())
 
     def get_buttons(self):
-        return ['Confirm']
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.OK:
+            super(SubmitSplitAction, self).run(self.shots.get())
+        elif button == self.SPLIT_ALL:
+            super(SubmitSplitAction, self).run(self.shots.choices())
+        elif button != self.CANCEL:
+            super(SubmitSplitAction, self).run([button])
 
     def _configure_job(self, job, button):
-        if button != 'Confirm':
-            # the button is used as the shot to split
-            job.split_only_shots.set([button])
-            
-    def submit_from_layout_validation(self):
-        self.run('any button')
-    
-    def submit_for_shot(self, shot):
-        self.run(shot.name())
+        job.split_only_shots.set(button)
 
 
 class SplitJobs(Jobs):
