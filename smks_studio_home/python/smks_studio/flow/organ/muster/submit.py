@@ -513,12 +513,12 @@ class VrakSettingsGroup(SettingsGroup):
     update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
 
     vrak_render_eids = flow.Param(
-        [], VrakRenderEidsValue
+        VrakRenderEidsValue.get_default(), VrakRenderEidsValue
     ).ui(editor='multichoice')
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
 
     def reset(self):
-        self.vrak_render_eids.reset()
+        self.vrak_render_eids.set(VrakRenderEidsValue.get_default())
         self.vrak_render_layer.set('VRAK')
 
     def as_dict(self, namespace=None):
