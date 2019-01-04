@@ -32,7 +32,7 @@ class ImageSettings(flow.Object):
     def set_settings(self, image_settings):
         self.frame_rate.set(image_settings.frame_rate.get())
         self.width.set(image_settings.width.get())
-        self.height.set(image_settings.frame_rate.get())
+        self.height.set(image_settings.height.get())
         self.padding.set(image_settings.padding.get())
         self.pixel_aspect_ratio.set(image_settings.pixel_aspect_ratio.get())
 
