@@ -165,8 +165,7 @@ class BlastRenderJob(MayaLocalJob):
         output_folder = self.get_output_folder()
         blast_name = self.get_blast_name()
 
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
 
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -239,6 +238,9 @@ class BlastRenderJob(MayaLocalJob):
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
                                                             subprocess.list2cmdline(command_args))
         subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
+
+    def get_maya_settings(self):
+        return self._anim_group.get_settings().get_maya_settings_dict()
 
 
 class BlastRenderJobs(Jobs):
