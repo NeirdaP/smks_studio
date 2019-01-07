@@ -526,7 +526,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 
     render_node_names = flow.Param(
-        [],
+        NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
     )
 
