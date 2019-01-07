@@ -519,6 +519,9 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     def get_settings(self):
         return self.submit
 
+    def get_image_settings(self):
+        return self._anim.get_image_settings()
+
     def get_setting_names_for_job_row(self):
         return ['version']
 
