@@ -76,10 +76,10 @@ class SmksNukeSession(KabaretSession):
             cluter_name=self._cluster_actor.get_cluster_name()
         )
 
-    def dispatch_event(self, event_type, **data):
-        for T in self._view_types:
-            for view in T._VIEWS:
-                view.receive_event(event_type, data)
+    # def dispatch_event(self, event_type, **data):
+    #     for T in self._view_types:
+    #         for view in T._VIEWS:
+    #             view.receive_event(event_type, data)
 
     def installFlowContextView(self):
 
