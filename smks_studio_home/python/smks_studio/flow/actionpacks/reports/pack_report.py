@@ -1,0 +1,101 @@
+
+from kabaret import flow
+
+from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+
+
+class PackReport(InGridConfig):
+
+    _SEP = '----------'
+
+    _pack = flow.Parent()
+
+    def get_related_config_oids(self):
+        return []#self.root().project().get_ingrid_config_oids()
+
+    def _get_action_libs(self):
+        # !! THIS SHOULD BE CACHED, ITS USED IN get_cell() !!
+        libs = []
+        for asset in self._pack.assets.mapped_items():
+            if libs:
+                libs.append(self._SEP)
+            libs.extend(asset.action_libs.mapped_items())
+        return libs
+
+    def get_rows(self):
+        rows = []
+        for action_lib in self._get_action_libs():
+            if action_lib == self._SEP:
+                rows.append(dict(
+                    display=action_lib,
+                    bg='#000000'
+                ))
+                continue
+
+            asset_name = action_lib.asset.name()
+            rows.append(
+                dict(
+                    display='{} {}'.format(asset_name, action_lib.name()),
+                    oid=action_lib.oid(),
+                    bg=None,
+                    fg=None,
+                    icon=None
+                )
+            )
+        return rows
+
+    def get_columns(self):
+        # !! THIS SHOULD BE CACHED, IT IS USED IN get_cell() !!
+        columns = []
+        for framing in self._pack.actions.get_all_framings():
+            columns.append(dict(
+                display=framing,
+            ))
+        return columns
+
+    def get_cell(self, row, column):
+        action = self._get_action_libs()[row]
+        if action == self._SEP:
+            return dict(
+                display='',
+                bg='#000000'
+            )
+
+        framing_name = self.get_columns()[column]['display']
+        if framing_name in action.framings.mapped_names():
+            framing = action.framings.get_mapped(framing_name)
+            bg = '#880000'
+            fg = '#FF8888'
+            display = 'Missing'
+            icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+            if framing.exists.get():
+                bg = '#008800'
+                fg = '#88FF88'
+                icon = ('icons.gui', 'correct-symbol')
+                display = 'Found'
+            oid = framing.oid()
+        else:
+            bg = None
+            fg = None
+            icon = None
+            oid = None
+            display = ''
+
+        return dict(
+            display=display,
+            oid=oid,
+            bg=bg,
+            fg=fg,
+            icon=icon,
+        )
+
+    def get_action(self, *row_column_pairs):
+        all_actions = []
+        for row, column in row_column_pairs:
+            actions = []
+            all_actions.append(actions)
+            cell = self.get_cell(row, column)
+            oid = cell.get('oid')
+            if oid is not None:
+                actions.append(('Explore', oid+'/explore'))
+        return all_actions
