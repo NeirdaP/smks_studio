@@ -60,6 +60,98 @@ class EditCommentsAction(flow.Action):
             self.comments.get()
         )
 
+class LoadAnimAction(flow.Action):
+
+    ICON = ('icons.gui', 'open-folder')
+
+    _maya_context_action = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('This will override current animation !')
+        return ['Confirm']
+
+    def run(self, button):
+        self._maya_context_action.do_load_anim()
+
+class UpdateStatusChoiceValue(flow.values.ChoiceValue):
+
+    CHOICES = [
+        '-- Dont Change Status --',
+        'WIP',
+        'RVW',
+        'DONE',
+    ]
+
+    @classmethod
+    def default(cls):
+        return 'RVW'
+
+class SaveAnimAction(flow.Action):
+
+    ICON = ('icons.gui', 'heart-shape-outline')
+
+    _maya_context_action = flow.Parent()
+
+    backup_previous = flow.BoolParam(True)
+    also_set_status = flow.Param(
+        UpdateStatusChoiceValue.default(),
+        UpdateStatusChoiceValue
+    )
+
+    message = flow.Param().ui(hidden=True)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Save Animation']
+
+    def run(self, button):
+        backup = self.backup_previous.get()
+        status = self.also_set_status.get()
+        if status.startswith('-'):
+            status = None
+        self._maya_context_action.do_save_anim(backup, status)
+
+class LoadFramingAction(flow.Action):
+
+    ICON = ('icons.gui', 'open-folder')
+
+    _maya_context_action = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Select the Framing to Load')
+        framings = self._maya_context_action.get_framing_names()
+        return framings
+
+    def run(self, button):
+        self._maya_context_action.do_load_framing(button)
+
+class SaveFramingAction(flow.Action):
+
+    ICON = ('icons.gui', 'heart-shape-outline')
+
+    _maya_context_action = flow.Parent()
+
+    backup_previous = flow.BoolParam(True)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Select the Framing to Overwrite')
+        return self._maya_context_action.get_framing_names()
+
+    def run(self, button):
+        backup = self.backup_previous.get()
+        self._maya_context_action.do_save_framing(backup, button)
+
 class MayaContextAction(flow.Object):
 
     _actions = flow.Parent()
@@ -72,10 +164,10 @@ class MayaContextAction(flow.Object):
 
     lib_path = flow.Computed(cached=True).ui(group='Action Lib')
 
-    load_anim = flow.Child(flow.Action).ui(group='Asset Actions')
-    save_anim = flow.Child(flow.Action).ui(group='Asset Actions')
-    load_framing = flow.Child(flow.Action).ui(group='Framing Actions')
-    save_framing = flow.Child(flow.Action).ui(group='Framing Actions')
+    load_anim = flow.Child(LoadAnimAction).ui(group='Asset Actions')
+    save_anim = flow.Child(SaveAnimAction).ui(group='Asset Actions')
+    load_framing = flow.Child(LoadFramingAction).ui(group='Framing Actions')
+    save_framing = flow.Child(SaveFramingAction).ui(group='Framing Actions')
 
     set_WAIT = flow.Child(SetStatusAction_WAIT).ui(group='Task')
     set_WIP = flow.Child(SetStatusAction_WIP).ui(group='Task')
@@ -88,24 +180,73 @@ class MayaContextAction(flow.Object):
     def _get_action(self):
         return self._actions.get_action_lib(self.name())
 
+    def get_framing_names(self):
+        return self._get_action().framings.mapped_names()
+
     def compute_child_value(self, child_value):
         if child_value is self.status:
             self.status.set(self._get_action().status.get())
 
-        if child_value is self.length:
+        elif child_value is self.length:
             action = self._get_action()
             self.length.set(action.length.get())
 
         elif child_value is self.lib_path:
-            self.lib_path.set(self.path())
+            self.lib_path.set(self._get_action().lib_path.get())
 
     def path(self):
-        return self._actions.get_action_lib(self.name()).path()
+        return self._get_action().path()
 
     def set_status(self, status):
-        self._actions.get_action_lib(self.name()).status.set(status)
+        self._get_action().status.set(status)
         self.status.touch()
         self.touch()
+
+    #
+    # ANIM BANK TOOLS
+    #
+    def do_load_anim(self):
+        #FIXME: asset_dag_name should be defined once, in the asset anim for exemple...
+        asset_dag_name = self._actions.anim.asset.name()+'_id0'
+
+        lib_path = self.lib_path.get()
+        self._studio_library_tools.load_anim(
+            asset_dag_name, lib_path
+        )
+
+    def do_save_anim(self, backup_first, status):
+        if status is not None:
+            self.set_status(status)
+
+        #FIXME: asset_dag_name should be defined once, in the asset anim for exemple...
+        asset_dag_name = self._actions.anim.asset.name()+'_id0'
+
+        lib_path = self.lib_path.get()
+        self._studio_library_tools.save_anim(
+            backup_first,
+            asset_dag_name, lib_path
+        )
+
+    def do_load_framing(self, framing_name):
+        #FIXME: cam_dag_name should be defined once, in the asset anim for exemple...
+        cam_dag_name = self._actions.anim.asset.pack.cam.name()+'_id0'
+
+        framing = self._get_action().framings.get_mapped(framing_name)
+        lib_path = framing.item_path.get()
+        self._studio_library_tools.load_framing(
+            cam_dag_name, lib_path
+        )
+
+    def do_save_framing(self, backup_first, framing_name):
+        #FIXME: cam_dag_name should be defined once, in the asset anim for exemple...
+        cam_dag_name = self._actions.anim.asset.pack.cam.name()+'_id0'
+
+        framing = self._get_action().framings.get_mapped(framing_name)
+        lib_path = framing.item_path.get()
+        self._studio_library_tools.save_framing(
+            backup_first,
+            cam_dag_name, lib_path
+        )
 
 class MayaContextActions(flow.DynamicMap):
 
