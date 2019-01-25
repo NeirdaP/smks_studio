@@ -81,6 +81,40 @@ class FramingItems(flow.DynamicMap):
             style['Exists_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
 
 
+class _SetStatusAction(flow.Action):
+
+    STATUS = '???'
+
+    _asset_action_lib = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._asset_action_lib.set_status(self.STATUS)
+
+
+class SetStatusAction_WAIT(_SetStatusAction):
+    STATUS = 'WAIT'
+    ICON = ('icons.status', STATUS)
+
+class SetStatusAction_WIP(_SetStatusAction):
+    STATUS = 'WIP'
+    ICON = ('icons.status', STATUS)
+
+class SetStatusAction_RVW(_SetStatusAction):
+    STATUS = 'RVW'
+    ICON = ('icons.status', STATUS)
+
+class SetStatusAction_DONE(_SetStatusAction):
+    STATUS = 'DONE'
+    ICON = ('icons.status', STATUS)
+
+class SetStatusAction_OOP(_SetStatusAction):
+    STATUS = 'OOP'
+    ICON = ('icons.status', STATUS)
+
+
 class AssetActionLib(flow.Object, FolderMixin):
 
     _libs = flow.Parent()
@@ -91,6 +125,14 @@ class AssetActionLib(flow.Object, FolderMixin):
     length = flow.Param(100)
     asset_motion = flow.Child(AssetAnimItem)
     framings = flow.Child(FramingItems)
+
+    with flow.group('Task'):
+        set_WIP = flow.Child(SetStatusAction_WIP)
+        set_RVW = flow.Child(SetStatusAction_RVW)
+        set_DONE = flow.Child(SetStatusAction_DONE)
+    with flow.group('Task.Admin'):
+        set_WAIT = flow.Child(SetStatusAction_WAIT)
+        set_OOP = flow.Child(SetStatusAction_OOP)
 
     with flow.group('Files'):
         lib_path = flow.Computed(cached=True)
@@ -126,6 +168,10 @@ class AssetActionLib(flow.Object, FolderMixin):
     def get_framing_path(self, framing):
         return self._get_item_path('CAM_{}.pos'.format(framing.name()))
 
+    def set_status(self, status):
+        self.status.set(status)
+        self.touch()
+
 class AssetActionLibs(flow.DynamicMap):
 
     asset = flow.Parent()
@@ -150,8 +196,9 @@ class AssetActionLibs(flow.DynamicMap):
             Length=item.length.get(),
         ))
 
-    # def _fill_row_style(self, style, item, row):
-    #     if item.get_exists():
-    #         style['Exists_icon'] = ('icons.gui', 'correct-symbol')
-    #     else:
-    #         style['Exists_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+    def _fill_row_style(self, style, item, row):
+        style['Status_icon'] = ('icons.status', item.status.get())
+        # if item.get_exists():
+        #     style['Exists_icon'] = ('icons.gui', 'correct-symbol')
+        # else:
+        #     style['Exists_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')

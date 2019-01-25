@@ -29,8 +29,8 @@ class CamAsset(flow.Object, FolderMixin):
 class ActionsPack(flow.Object, FolderMixin):
 
     project = flow.Parent(2)
-    actions = flow.Child(Actions)
     assets = flow.Child(Assets)
+    actions = flow.Child(Actions)
     cam = flow.Child(CamAsset)
 
     if USE_INGRID:

@@ -13,21 +13,21 @@ class PackReport(InGridConfig):
     def get_related_config_oids(self):
         return []#self.root().project().get_ingrid_config_oids()
 
-    def _get_action_libs(self):
+    def _get_asset_and_action_libs(self):
         # !! THIS SHOULD BE CACHED, ITS USED IN get_cell() !!
         libs = []
         for asset in self._pack.assets.mapped_items():
             if libs:
-                libs.append(self._SEP)
-            libs.extend(asset.action_libs.mapped_items())
+                libs.append((asset, self._SEP))
+            libs.extend([ (asset, i) for i in asset.action_libs.mapped_items() ])
         return libs
 
     def get_rows(self):
         rows = []
-        for action_lib in self._get_action_libs():
+        for asset, action_lib in self._get_asset_and_action_libs():
             if action_lib == self._SEP:
                 rows.append(dict(
-                    display=action_lib,
+                    display='---{}---'.format(asset.name()),
                     bg='#000000'
                 ))
                 continue
@@ -54,10 +54,10 @@ class PackReport(InGridConfig):
         return columns
 
     def get_cell(self, row, column):
-        action = self._get_action_libs()[row]
+        asset, action = self._get_asset_and_action_libs()[row]
         if action == self._SEP:
             return dict(
-                display='',
+                display='---{}---'.format(asset.name()),
                 bg='#000000'
             )
 
