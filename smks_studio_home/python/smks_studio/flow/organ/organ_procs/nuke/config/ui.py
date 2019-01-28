@@ -95,7 +95,7 @@ class SmksNukeSession(KabaretSession):
         self.flow_object_panel_type = None
         menubar = nuke.menu("Nuke")
         self.k_menu = menubar.addMenu("-[ K ]-")
-        self._view_types = [FlowContextPanel]
+        self._view_types = [FlowContextPanel, FlowObjectPanel]
         self._timer = None
 
     def _on_cluster_connected(self):
