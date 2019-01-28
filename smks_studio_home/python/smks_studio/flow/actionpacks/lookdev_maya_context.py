@@ -28,7 +28,7 @@ class SaveLightPoseAction(flow.Action):
 
     _pose = flow.Parent()
 
-    backup_previouse = flow.BoolParam()
+    backup_previouse = flow.BoolParam(True)
 
     def needs_dialog(self):
         return True

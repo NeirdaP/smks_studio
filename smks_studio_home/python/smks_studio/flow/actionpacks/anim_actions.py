@@ -133,7 +133,7 @@ class LoadFramingAction(flow.Action):
     def run(self, button):
         self._maya_context_action.do_load_framing(button)
         return self.get_result(close=False)
-    
+
 class SaveFramingAction(flow.Action):
 
     ICON = ('icons.gui', 'heart-shape-outline')
@@ -153,6 +153,33 @@ class SaveFramingAction(flow.Action):
         backup = self.backup_previous.get()
         self._maya_context_action.do_save_framing(backup, button)
 
+class SetAnimLengthAction(flow.Action):
+
+    _maya_context_action = flow.Parent()
+
+    custom_length = flow.Param(10)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Set Custom', 'Use PlaybackRange']
+
+    def run(self, button):
+        if button is 'Set Custom':
+            length = self.custom_length.get()
+        else:
+            try:
+                import maya.cmds
+            except ImportError as err:
+                self.message.set('Ooop: {}'.format(err))
+                return self.get_result(close=False)
+            length = maya.cmds.playbackOptions(q=True, aet=True)
+
+        length = int(length)
+        self.custom_length.set(length)
+        self._maya_context_action.do_set_length(length)
+
 class MayaContextAction(flow.Object):
 
     _actions = flow.Parent()
@@ -167,8 +194,13 @@ class MayaContextAction(flow.Object):
 
     load_anim = flow.Child(LoadAnimAction).ui(group='Asset Actions')
     save_anim = flow.Child(SaveAnimAction).ui(group='Asset Actions')
+
     load_framing = flow.Child(LoadFramingAction).ui(group='Framing Actions')
     save_framing = flow.Child(SaveFramingAction).ui(group='Framing Actions')
+
+    if 0:
+        # we choose to store the playbackRange uppon export
+        set_action_length = flow.Child(SetAnimLengthAction).ui(group='Actions Config')
 
     set_WAIT = flow.Child(SetStatusAction_WAIT).ui(group='Task')
     set_WIP = flow.Child(SetStatusAction_WIP).ui(group='Task')
@@ -203,6 +235,22 @@ class MayaContextAction(flow.Object):
         self.status.touch()
         self.touch()
 
+    def do_set_length_from_playback(self):
+        import maya.cmds
+        length = maya.cmds.playbackOptions(q=True, aet=True)
+        self.do_set_length(int(length))
+
+    def do_set_length(self, length):
+        self._get_action().length.set(length)
+        self.length.touch()
+        self.touch()
+
+    def do_restore_length(self):
+        import maya.cmds
+        length = self.length.get() or 10
+        maya.cmds.playbackOptions(aet=length)
+        maya.cmds.playbackOptions(max=length)
+
     #
     # ANIM BANK TOOLS
     #
@@ -226,10 +274,13 @@ class MayaContextAction(flow.Object):
         self._studio_library_tools.load_anim(
             selection_set, lib_path
         )
+        self.do_restore_length()
 
     def do_save_anim(self, backup_first, status):
         if status is not None:
             self.set_status(status)
+
+        self.do_set_length_from_playback()
 
         selection_set = self._get_asset_anim_selection_set_name()
         lib_path = self.lib_path.get()
