@@ -19,6 +19,7 @@ class CamScene(MayaScene):
 class CamConfig(flow.Object):
 
     render_cam_name = flow.Param('Camera')
+    anim_set = flow.Param('anim_set')
 
 class CamAsset(flow.Object, FolderMixin):
 

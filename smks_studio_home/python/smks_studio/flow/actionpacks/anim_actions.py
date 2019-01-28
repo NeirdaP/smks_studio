@@ -205,47 +205,53 @@ class MayaContextAction(flow.Object):
     #
     # ANIM BANK TOOLS
     #
-    def do_load_anim(self):
-        #FIXME: asset_dag_name should be defined once, in the asset anim for exemple...
-        asset_dag_name = self._actions.anim.asset.name()+'_id0'
+    def _get_asset_anim_selection_set_name(self):
+        #FIXME: asset_namespace should be defined once, in the asset anim for exemple...
+        asset = self._actions.anim.asset
+        asset_namespace = asset.name()+'_id0'
+        selection_set = asset_namespace+':'+asset.anim_set.get()
+        return selection_set
 
+    def _get_cam_anim_selection_set_name(self):
+        # FIXME: cam_namespace should be defined once, in the asset anim for exemple...
+        cam = self._actions.anim.asset.pack.cam
+        cam_namespace = cam.name() + '_id0'
+        selection_set = cam_namespace + ':' + cam.anim_set.get()
+        return selection_set
+
+    def do_load_anim(self):
+        selection_set = self._get_asset_anim_selection_set_name()
         lib_path = self.lib_path.get()
         self._studio_library_tools.load_anim(
-            asset_dag_name, lib_path
+            selection_set, lib_path
         )
 
     def do_save_anim(self, backup_first, status):
         if status is not None:
             self.set_status(status)
 
-        #FIXME: asset_dag_name should be defined once, in the asset anim for exemple...
-        asset_dag_name = self._actions.anim.asset.name()+'_id0'
-
+        selection_set = self._get_asset_anim_selection_set_name()
         lib_path = self.lib_path.get()
         self._studio_library_tools.save_anim(
             backup_first,
-            asset_dag_name, lib_path
+            selection_set, lib_path
         )
 
     def do_load_framing(self, framing_name):
-        #FIXME: cam_dag_name should be defined once, in the asset anim for exemple...
-        cam_dag_name = self._actions.anim.asset.pack.cam.name()+'_id0'
-
+        selection_set = self._get_cam_anim_selection_set_name()
         framing = self._get_action().framings.get_mapped(framing_name)
         lib_path = framing.item_path.get()
         self._studio_library_tools.load_framing(
-            cam_dag_name, lib_path
+            selection_set, lib_path
         )
 
     def do_save_framing(self, backup_first, framing_name):
-        #FIXME: cam_dag_name should be defined once, in the asset anim for exemple...
-        cam_dag_name = self._actions.anim.asset.pack.cam.name()+'_id0'
-
+        selection_set = self._get_cam_anim_selection_set_name()
         framing = self._get_action().framings.get_mapped(framing_name)
         lib_path = framing.item_path.get()
         self._studio_library_tools.save_framing(
             backup_first,
-            cam_dag_name, lib_path
+            selection_set, lib_path
         )
 
 class MayaContextActions(flow.DynamicMap):

@@ -27,41 +27,44 @@ class StudioLibraryTools(flow.Object):
             raise Exception("You must be in maya, with studiolibrary available for that!")
         return maya.cmds, mutils
 
-    def load_anim(self, asset_namespace, lib_path):
-        print 'LOAD ANIM', asset_namespace, lib_path
+    def _list_selection_set_content(self, selection_set_name):
+        cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
+        return cmds.sets(selection_set_name, q=True)
+
+    def load_anim(self, selection_set, lib_path):
+        print 'LOAD ANIM', selection_set, lib_path
 
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
-        dst_objects = cmds.ls(asset_namespace+':*')
+        dst_objects = self._list_selection_set_content(selection_set)
 
         anim = mutils.Animation.fromPath(lib_path)
         anim.load(dst_objects)
 
-    def save_anim(self, backup_first, asset_namespace, lib_path):
-        print 'SAVE ANIM', backup_first, asset_namespace, lib_path
+    def save_anim(self, backup_first, selection_set, lib_path):
+        print 'SAVE ANIM', backup_first, selection_set, lib_path
 
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
-        src_objects = cmds.ls(asset_namespace+':*')
+        src_objects = self._list_selection_set_content(selection_set)
         anim = mutils.Animation.fromObjects(src_objects)
-        anim.save(lib_path)
+        anim.save(lib_path, bakeConnected=False)
 
-    def load_framing(self, cam_namespace, lib_path):
-        print 'LOAD FRAMING', cam_namespace, lib_path
+    def load_framing(self, cam_selection_set, lib_path):
+        print 'LOAD FRAMING', cam_selection_set, lib_path
 
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
-        dst_objects = cmds.ls(cam_namespace+':*')
-
+        dst_objects = self._list_selection_set_content(cam_selection_set)
         anim = mutils.Animation.fromPath(lib_path)
         anim.load(dst_objects)
 
-    def save_framing(self, backup_first, cam_namespace, lib_path):
-        print 'SAVE FRAMING', backup_first, cam_namespace, lib_path
+    def save_framing(self, backup_first, cam_selection_set, lib_path):
+        print 'SAVE FRAMING', backup_first, cam_selection_set, lib_path
 
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
-        src_objects = cmds.ls(cam_namespace+':*')
+        src_objects = self._list_selection_set_content(cam_selection_set)
         anim = mutils.Animation.fromObjects(src_objects)
         anim.save(lib_path)
 

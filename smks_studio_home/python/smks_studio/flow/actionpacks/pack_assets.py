@@ -37,6 +37,7 @@ class Asset(flow.Object, FolderMixin):
 
     with flow.group('Source'):
         source = flow.Param('').ui(editable=False)
+        anim_set = flow.Param('anim_set')
         goto_source = flow.Child(GotoSourceAction)
 
     def get_source(self):
@@ -130,3 +131,6 @@ class Assets(flow.Map):
     def _fill_row_cells(self, row, item):
         row['Asset'] = item.name()
         row['Status'] = item.status.get()
+
+    def _fill_row_style(self, style, item, row):
+        style['Status_icon'] = ('icons.status', item.status.get())
