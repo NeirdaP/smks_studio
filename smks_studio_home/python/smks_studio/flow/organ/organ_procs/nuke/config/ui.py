@@ -23,18 +23,22 @@ _CONTEXT_OID = None
 _TICK_TIMER = None
 
 
-class FlowContextPanel(QtWidgets.QWidget, ViewMixin):
+class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
     '''
     Overrides the FlowContextView to allow existing w/o a main_window and using the
     global client.
     '''
 
-    def __init__(self):
+    @classmethod
+    def view_type_name(cls):
+        return 'Flow'
+
+    def __init__(self, oid=None):
         session = get_session()
         QtWidgets.QWidget.__init__(self, None)
         ViewMixin.__init__(self, session, None)
         self.flow_page = None
-        self.context_oid = get_context_oid()
+        self.context_oid = oid
 
         self._build(self)
 
@@ -67,6 +71,20 @@ class FlowContextPanel(QtWidgets.QWidget, ViewMixin):
         # print('   --- FlowView got event', event, data)
         if self.flow_page and event == 'flow_touched':
             self.flow_page.receive_event(event, data)
+
+
+class FlowContextPanel(FlowObjectPanel):
+    '''
+    Overrides the FlowContextView to allow existing w/o a main_window and using the
+    global client.
+    '''
+
+    @classmethod
+    def view_type_name(cls):
+        return 'Context'
+
+    def __init__(self):
+        super(FlowContextPanel, self).__init__(get_context_oid())
 
 
 class SmksNukeSession(KabaretSession):
@@ -102,6 +120,18 @@ class SmksNukeSession(KabaretSession):
             flow_context_panel_type(widget, name, id).addToPane(pane)
 
         self.k_menu.addCommand(name, addFlowContextPanel)
+
+    def installFlowObjectView(self):
+        widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel"
+        name = 'Kabaret Browser'
+        id = 'com.supamonks.kabaret.nuke.FlowObjectPanel'
+        flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
+
+        def addFlowObjectPanel(widget=widget, name=name, id=id):
+            pane = nuke.getPaneFor('Viewer.1')
+            flow_object_panel_type(widget, name, id).addToPane(pane)
+
+        self.k_menu.addCommand(name, addFlowObjectPanel)
 
     def start(self):
         self._timer = QtCore.QTimer()
@@ -176,6 +206,7 @@ def install_kabaret():
     try:
         set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
         session = get_session()
+        session.installFlowObjectView()
         session.installFlowContextView()
         session.start()
     except:
