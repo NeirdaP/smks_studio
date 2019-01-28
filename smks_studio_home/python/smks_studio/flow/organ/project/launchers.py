@@ -71,12 +71,23 @@ class OpenEmptyMaxAction(MaxEdit):
 #        #env.set_context_oid(context_node.oid())
 #        return env.get_env()
 
+class EmptyNukeContext(flow.Object):
+
+    message = flow.Label('<h4><font color="orange">Empty Nuke disconnected from any Assets or Shots</font></h4>')
+
+
 class OpenEmptyNukeAction(NukeEdit):
+
+    _empty_maya_context = flow.Child(EmptyNukeContext)
     
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
+
+    def _get_nuke_context_node(self):
+        return self._empty_maya_context
+
 
 class OpenEmptyNatronAction(NatronEdit):
     

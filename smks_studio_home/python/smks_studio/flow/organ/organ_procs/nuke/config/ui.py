@@ -95,7 +95,7 @@ class SmksNukeSession(KabaretSession):
         self.flow_object_panel_type = None
         menubar = nuke.menu("Nuke")
         self.k_menu = menubar.addMenu("-[ K ]-")
-        self._view_types = [FlowContextPanel, FlowObjectPanel]
+        self._view_types = [FlowContextPanel]
         self._timer = None
 
     def _on_cluster_connected(self):
@@ -120,18 +120,6 @@ class SmksNukeSession(KabaretSession):
             flow_context_panel_type(widget, name, id).addToPane(pane)
 
         self.k_menu.addCommand(name, addFlowContextPanel)
-
-    def installFlowObjectView(self):
-        widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowObjectPanel"
-        name = 'Kabaret Browser'
-        id = 'com.supamonks.kabaret.nuke.FlowObjectPanel'
-        flow_object_panel_type = my_registerWidgetAsPanel(widget, name, id)
-
-        def addFlowObjectPanel(widget=widget, name=name, id=id):
-            pane = nuke.getPaneFor('Viewer.1')
-            flow_object_panel_type(widget, name, id).addToPane(pane)
-
-        self.k_menu.addCommand(name, addFlowObjectPanel)
 
     def start(self):
         self._timer = QtCore.QTimer()
@@ -165,7 +153,7 @@ def get_context_oid():
     return _CONTEXT_OID
 
 def set_context_oid(oid):
-    global _CONTEXT_OID 
+    global _CONTEXT_OID
     _CONTEXT_OID = oid
 
 class NoMainWindow(object):
@@ -201,12 +189,11 @@ def my_registerWidgetAsPanel(widget, name, id):
 def first_root_creation_callback(to_call):
     to_call()
     nuke.removeOnCreate(first_root_creation_callback)
-    
+
 def install_kabaret():
     try:
         set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
         session = get_session()
-        session.installFlowObjectView()
         session.installFlowContextView()
         session.start()
     except:
@@ -222,10 +209,7 @@ def generic_init():
     print('Installing Supa Nodes')
     menu = nuke.menu("Nodes")
     smks_nodes_menu = menu.addMenu("S u p a m o n k S")
-    #smks_nodes_menu.addCommand('Supa Read', '__import__("smks_nuke.supa_read", fromlist=["smks_nuke"]).create_supa_read()')
     smks_nodes_menu.addCommand('Supa Mattes', '__import__("smks_nuke.supa_matte", fromlist=["smks_nuke"]).create_supa_mattes()')
-    #smks_nodes_menu.addCommand('Out', 'nuke.createNode("SMKS_Out")')
-    #smks_nodes_menu.addCommand('ReadCheck', 'nuke.createNode("SMKS_ReadCheck")')
 
     print('Branding UI Colors')
     nuke.toNode("preferences")['DAGBackColor'].setValue(824123903)
