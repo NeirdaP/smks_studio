@@ -56,8 +56,8 @@ class StudioLibraryTools(flow.Object):
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
         dst_objects = self._list_selection_set_content(cam_selection_set)
-        anim = mutils.Animation.fromPath(lib_path)
-        anim.load(dst_objects)
+        pose = mutils.Pose.fromPath(lib_path)
+        pose.load(dst_objects)
 
     def save_framing(self, backup_first, cam_selection_set, lib_path):
         print 'SAVE FRAMING', backup_first, cam_selection_set, lib_path
@@ -65,6 +65,6 @@ class StudioLibraryTools(flow.Object):
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
         src_objects = self._list_selection_set_content(cam_selection_set)
-        anim = mutils.Animation.fromObjects(src_objects)
-        anim.save(lib_path)
+        pose = mutils.Pose.fromObjects(src_objects)
+        pose.save(lib_path)
 

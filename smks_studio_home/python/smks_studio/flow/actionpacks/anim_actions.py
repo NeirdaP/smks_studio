@@ -132,7 +132,8 @@ class LoadFramingAction(flow.Action):
 
     def run(self, button):
         self._maya_context_action.do_load_framing(button)
-
+        return self.get_result(close=False)
+    
 class SaveFramingAction(flow.Action):
 
     ICON = ('icons.gui', 'heart-shape-outline')
@@ -216,7 +217,7 @@ class MayaContextAction(flow.Object):
         # FIXME: cam_namespace should be defined once, in the asset anim for exemple...
         cam = self._actions.anim.asset.pack.cam
         cam_namespace = cam.name() + '_id0'
-        selection_set = cam_namespace + ':' + cam.anim_set.get()
+        selection_set = cam_namespace + ':' + cam.asset_config.anim_set.get()
         return selection_set
 
     def do_load_anim(self):
