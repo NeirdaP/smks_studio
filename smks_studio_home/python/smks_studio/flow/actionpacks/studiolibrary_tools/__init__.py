@@ -51,7 +51,15 @@ class StudioLibraryTools(flow.Object):
         anim.save(lib_path, bakeConnected=False)
 
     def load_framing(self, cam_selection_set, lib_path):
-        print 'LOAD FRAMING', cam_selection_set, lib_path
+        print 'LOAD FRAMING POSE ->', cam_selection_set, lib_path
+        self.load_pose(cam_selection_set, lib_path)
+
+    def save_framing(self, backup_first, cam_selection_set, lib_path):
+        print 'SAVE FRAMING POSE ->', backup_first, cam_selection_set, lib_path
+        self.save_pose(backup_first, cam_selection_set, lib_path)
+
+    def load_pose(self, cam_selection_set, lib_path):
+        print 'LOAD POSE', cam_selection_set, lib_path
 
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
@@ -59,12 +67,11 @@ class StudioLibraryTools(flow.Object):
         pose = mutils.Pose.fromPath(lib_path)
         pose.load(dst_objects)
 
-    def save_framing(self, backup_first, cam_selection_set, lib_path):
-        print 'SAVE FRAMING', backup_first, cam_selection_set, lib_path
+    def save_pose(self, backup_first, cam_selection_set, lib_path):
+        print 'SAVE POSE', backup_first, cam_selection_set, lib_path
 
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
 
         src_objects = self._list_selection_set_content(cam_selection_set)
         pose = mutils.Pose.fromObjects(src_objects)
         pose.save(lib_path)
-

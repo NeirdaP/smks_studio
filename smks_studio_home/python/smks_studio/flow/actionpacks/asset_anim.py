@@ -9,6 +9,7 @@ from smks_studio.flow.organ.project.film.anim import (
 from smks_studio.flow.organ.project.film.anim import MayaShotTaskScene
 
 from .anim_actions import MayaContextActions
+from .lookdev_maya_context import LookDevTools
 
 class AssetAnimScene(MayaShotTaskScene):
 
@@ -143,10 +144,13 @@ class InitializeGroup(flow.Object):
 
 class AssetAnimMayaContextTools(flow.Object):
 
+    _anim = flow.Parent()
+
     supa_save = MayaContextTools.supa_save
     playblast_manager = MayaContextTools.playblast_manager
 
     actions = flow.Child(MayaContextActions).ui(show_filter=True)
+    lookdev = flow.Child(LookDevTools)
 
 class Casting(flow.Object):
 

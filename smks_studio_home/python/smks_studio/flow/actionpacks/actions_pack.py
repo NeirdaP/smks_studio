@@ -4,10 +4,10 @@ from kabaret import flow
 
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.file.maya import MayaScene
-from smks_studio.flow.organ.project.bank.asset import CamAssetConfig
 
 from .pack_actions import Actions
 from .pack_assets import Assets
+from .pack_lightset import LightSet
 
 from .reports import USE_INGRID
 if USE_INGRID:
@@ -33,6 +33,7 @@ class ActionsPack(flow.Object, FolderMixin):
     assets = flow.Child(Assets)
     actions = flow.Child(Actions)
     cam = flow.Child(CamAsset)
+    lightset = flow.Child(LightSet)
 
     if USE_INGRID:
         pack_report = flow.Child(PackReport).ui(hidden=True)
