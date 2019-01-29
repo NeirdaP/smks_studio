@@ -33,6 +33,8 @@ if USE_INGRID:
 
 class Asset(flow.Object, FolderMixin):
 
+    ICON = ('icons.flow', 'asset')
+
     pack = flow.Parent(2)
 
     status = flow.Param('NYS').ui(editable=False) # use actions !
@@ -114,6 +116,8 @@ class AddAssetConnectAction(AssetConnectAction):
         self._assets.touch()
 
 class Assets(flow.Map):
+
+    ICON = ('icons.flow', 'assets')
 
     _add_asset = flow.Child(AddAssetConnectAction)
     _cancel_connection = flow.Child(CancelAddAssetConnectAction)

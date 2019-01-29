@@ -8,6 +8,7 @@ from smks_studio.flow.organ.file.maya import MayaScene
 from .pack_actions import Actions
 from .pack_assets import Assets
 from .pack_lightset import LightSet
+from .pack_vrak import PackVrak
 
 from .reports import USE_INGRID
 if USE_INGRID:
@@ -34,6 +35,7 @@ class ActionsPack(flow.Object, FolderMixin):
     actions = flow.Child(Actions)
     cam = flow.Child(CamAsset)
     lightset = flow.Child(LightSet)
+    vrak = flow.Child(PackVrak)
 
     if USE_INGRID:
         pack_report = flow.Child(PackReport).ui(hidden=True)
