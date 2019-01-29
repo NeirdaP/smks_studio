@@ -23,12 +23,13 @@ class GotoSourceAction(flow.Action):
         if source is not None:
             return self.get_result(goto=source.oid())
 
-class ClearCacheShowInGridDialogAction(ShowInGridDialogAction):
+if USE_INGRID:
+    class ClearCacheShowInGridDialogAction(ShowInGridDialogAction):
 
-    def run(self, button):
-        config = dict(self._configs_cache)[button]
-        config.clear_cache()
-        return super(ClearCacheShowInGridDialogAction, self).run(button)
+        def run(self, button):
+            config = dict(self._configs_cache)[button]
+            config.clear_cache()
+            return super(ClearCacheShowInGridDialogAction, self).run(button)
 
 class Asset(flow.Object, FolderMixin):
 
