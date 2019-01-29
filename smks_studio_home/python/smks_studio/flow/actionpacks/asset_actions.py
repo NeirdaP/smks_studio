@@ -37,14 +37,16 @@ class ActionLibItem(flow.Object):
 
 class AssetAnimItem(ActionLibItem):
 
-    asset_actions = flow.Parent()
+    framing = flow.Parent()
 
     def path(self):
-        return self.asset_actions.get_asset_anim_path()
+        return self.framing.asset_actions.get_asset_anim_path(self.framing.name())
 
 class FramingItem(ActionLibItem):
 
     asset_actions = flow.Parent(2)
+
+    asset_motion = flow.Child(AssetAnimItem)
 
     def path(self):
         return self.asset_actions.get_framing_path(self)
@@ -63,22 +65,26 @@ class FramingItems(flow.DynamicMap):
         return self._libs.get_action(self._lib).get_framings()
 
     def columns(self):
-        return ['Action', 'Exists']
+        return ['Framing', 'Asset Anim', 'Cam Pose']
 
     def get_item_path(self, item):
         return self._libs.get_action
 
     def _fill_row_cells(self, row, item):
-        row.update(dict(
-            Action=item.name(),
-            Exists=''
-        ))
+        row['Framing'] = item.name()
+        row['Asset Anim'] = item.asset_motion.exists.get()
+        row['Cam Pose'] = item.exists.get()
 
     def _fill_row_style(self, style, item, row):
-        if item.exists.get():
-            style['Exists_icon'] = ('icons.gui', 'correct-symbol')
+        if item.asset_motion.exists.get():
+            style['Asset Anim_icon'] = ('icons.gui', 'correct-symbol')
         else:
-            style['Exists_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+            style['Asset Anim_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+
+        if item.exists.get():
+            style['Cam Pose_icon'] = ('icons.gui', 'correct-symbol')
+        else:
+            style['Cam Pose_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
 
 
 class _SetStatusAction(flow.Action):
@@ -123,7 +129,6 @@ class AssetActionLib(flow.Object, FolderMixin):
     status = flow.Param('NYS').ui(editable=False)
     comments = flow.Param('').ui(editor='textarea')
     length = flow.Param(100)
-    asset_motion = flow.Child(AssetAnimItem)
     framings = flow.Child(FramingItems)
 
     with flow.group('Task'):
@@ -162,11 +167,19 @@ class AssetActionLib(flow.Object, FolderMixin):
             self.lib_path.get(), item_name
         )
 
-    def get_asset_anim_path(self):
-        return self._get_item_path(self.asset.name()+'.anim')
+    def get_asset_anim_path(self, for_framing):
+        if for_framing:
+            f = '_'+for_framing
+        else:
+            f = ''
+        return self._get_item_path(
+            self.name()+'_'+self.asset.name()+f+'.anim'
+        )
 
     def get_framing_path(self, framing):
-        return self._get_item_path('CAM_{}.pos'.format(framing.name()))
+        return self._get_item_path(
+            self.name()+'_'+self.asset.name()+'_CAM_{}.pos'.format(framing.name())
+        )
 
     def set_status(self, status):
         self.status.set(status)

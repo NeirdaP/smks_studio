@@ -1,4 +1,5 @@
 
+import os
 
 from kabaret import flow
 
@@ -60,11 +61,44 @@ class EditCommentsAction(flow.Action):
             self.comments.get()
         )
 
+class ToLoadAnimFramingsValue(flow.values.ChoiceValue):
+
+    _maya_context_action = flow.Parent(2)
+
+    @classmethod
+    def default(cls):
+        return '---- Select A Framing ----'
+
+    def framing_exists(self, framing):
+        return framing.asset_motion.exists.get()
+
+    def choices(self):
+        choices = []
+        framings = self._maya_context_action.get_framings()
+        for framing in framings:
+            choices.append(
+                '{} - {}'.format(
+                    self.framing_exists(framing) and 'EXISTS' or '!! MISSING !!',
+                    framing.name()
+                )
+            )
+        return choices
+
+    def get_framing_name(self):
+        v = self.get()
+        if v == self.default():
+            return None
+        return self.get().split(' - ')[-1]
+
 class LoadAnimAction(flow.Action):
 
     ICON = ('icons.gui', 'open-folder')
 
     _maya_context_action = flow.Parent()
+
+    framing = flow.Param(
+        ToLoadAnimFramingsValue.default(), ToLoadAnimFramingsValue
+    )
 
     def needs_dialog(self):
         return True
@@ -74,7 +108,13 @@ class LoadAnimAction(flow.Action):
         return ['Confirm']
 
     def run(self, button):
-        self._maya_context_action.do_load_anim()
+        framing = self.framing.get_framing_name()
+        if framing is None:
+            self.message.set(
+                '<font color=orange>Please select a framing !!!</font>'
+            )
+            return self.get_result(close=False)
+        self._maya_context_action.do_load_anim(framing)
 
 class UpdateStatusChoiceValue(flow.values.ChoiceValue):
 
@@ -89,24 +129,65 @@ class UpdateStatusChoiceValue(flow.values.ChoiceValue):
     def default(cls):
         return 'RVW'
 
+class PresetFramingsAction(flow.Action):
+
+    _mcv = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Select All Framings', 'Select None']
+
+    def run(self, button):
+        if 'None' in button:
+            self._mcv.set([])
+        else:
+            self._mcv.set(self._mcv.choices())
+
+class ToSaveFramingsValue(flow.values.MultiChoiceValue):
+
+    _maya_context_action = flow.Parent(2)
+
+    presets = flow.Child(PresetFramingsAction)
+
+    def choices(self):
+        choices = []
+        framings = self._maya_context_action.get_framings()
+        for framing in framings:
+            choices.append(
+                '{} - {}'.format(
+                    framing.asset_motion.exists.get() and 'EXISTS' or '!! MISSING !!',
+                    framing.name()
+                )
+            )
+        return choices
+
+    def get_framing_names(self):
+        v = self.get()
+        return [ i.split(' - ')[-1] for i in v ]
+
 class SaveAnimAction(flow.Action):
 
     ICON = ('icons.gui', 'heart-shape-outline')
 
     _maya_context_action = flow.Parent()
 
-    backup_previous = flow.BoolParam(True)
     also_set_status = flow.Param(
         UpdateStatusChoiceValue.default(),
         UpdateStatusChoiceValue
     )
-
-    message = flow.Param().ui(hidden=True)
+    framings = flow.Param([], ToSaveFramingsValue)
+    backup_previous = flow.BoolParam(True)
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
+        self.message.set(
+            'Check the Framings you want to overwrite and Save.\n'
+            'If the export is slow, complain to R&D !'
+        )
         return ['Save Animation']
 
     def run(self, button):
@@ -114,7 +195,21 @@ class SaveAnimAction(flow.Action):
         status = self.also_set_status.get()
         if status.startswith('-'):
             status = None
-        self._maya_context_action.do_save_anim(backup, status)
+        framings = self.framings.get_framing_names()
+        if not framings:
+            self.message.set(
+                '<font color=orange>'
+                'Please Select At Least One Framing to Save'
+                '</font>'
+            )
+            return self.get_result(close=False)
+
+        self._maya_context_action.do_save_anims(framings, backup, status)
+
+class ToLoadFramingsValue(ToLoadAnimFramingsValue):
+
+    def framing_exists(self, framing):
+        return framing.exists.get()
 
 class LoadFramingAction(flow.Action):
 
@@ -122,16 +217,27 @@ class LoadFramingAction(flow.Action):
 
     _maya_context_action = flow.Parent()
 
+    framing = flow.Param(ToLoadFramingsValue.default(), ToLoadFramingsValue)
+
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
         self.message.set('Select the Framing to Load')
-        framings = self._maya_context_action.get_framing_names()
-        return framings
+        #framings = self._maya_context_action.get_framings()
+        return ['Load']
 
     def run(self, button):
-        self._maya_context_action.do_load_framing(button)
+        framing = self.framing.get_framing_name()
+        if framing is None:
+            self.message.set(
+                '<font color=orange>'
+                'Please Select a Framing to Load !'
+                '</font>'
+            )
+            return self.get_result(close=False)
+
+        self._maya_context_action.do_load_framing(framing)
         return self.get_result(close=False)
 
 class SaveFramingAction(flow.Action):
@@ -140,6 +246,8 @@ class SaveFramingAction(flow.Action):
 
     _maya_context_action = flow.Parent()
 
+    framing = flow.Param(ToLoadFramingsValue.default(), ToLoadFramingsValue)
+
     backup_previous = flow.BoolParam(True)
 
     def needs_dialog(self):
@@ -147,11 +255,20 @@ class SaveFramingAction(flow.Action):
 
     def get_buttons(self):
         self.message.set('Select the Framing to Overwrite')
-        return self._maya_context_action.get_framing_names()
+        return ['Save Framing']
 
     def run(self, button):
+        framing = self.framing.get_framing_name()
+        if framing is None:
+            self.message.set(
+                '<font color=orange>'
+                'Please Select a Framing to Load !'
+                '</font>'
+            )
+            return self.get_result(close=False)
+
         backup = self.backup_previous.get()
-        self._maya_context_action.do_save_framing(backup, button)
+        self._maya_context_action.do_save_framing(backup, framing)
 
 class SetAnimLengthAction(flow.Action):
 
@@ -213,6 +330,9 @@ class MayaContextAction(flow.Object):
     def _get_action(self):
         return self._actions.get_action_lib(self.name())
 
+    def get_framings(self):
+        return self._get_action().framings.mapped_items()
+
     def get_framing_names(self):
         return self._get_action().framings.mapped_names()
 
@@ -268,22 +388,35 @@ class MayaContextAction(flow.Object):
         selection_set = cam_namespace + ':' + cam.asset_config.anim_set.get()
         return selection_set
 
-    def do_load_anim(self):
+    def do_load_anim(self, for_framing):
+        '''
+        Use for_framing = None for a generic anim (not used by the system)
+        '''
         selection_set = self._get_asset_anim_selection_set_name()
-        lib_path = self.lib_path.get()
+
+        framing = self._get_action().framings.get_mapped(for_framing)
+        lib_path = framing.asset_motion.item_path.get()
+
         self._studio_library_tools.load_anim(
             selection_set, lib_path
         )
         self.do_restore_length()
 
-    def do_save_anim(self, backup_first, status):
+    def do_save_anims(self, for_framings, backup_first, status):
         if status is not None:
             self.set_status(status)
 
         self.do_set_length_from_playback()
 
+        for framing_name in for_framings:
+            self.do_save_anim(framing_name, backup_first)
+
+    def do_save_anim(self, for_framing, backup_first):
         selection_set = self._get_asset_anim_selection_set_name()
-        lib_path = self.lib_path.get()
+
+        framing = self._get_action().framings.get_mapped(for_framing)
+        lib_path = framing.asset_motion.item_path.get()
+
         self._studio_library_tools.save_anim(
             backup_first,
             selection_set, lib_path

@@ -10,6 +10,16 @@ class PackReport(InGridConfig):
 
     _pack = flow.Parent()
 
+    def __init__(self, *args, **kwargs):
+        super(PackReport, self).__init__(*args, **kwargs)
+        self._row_cache = None
+        self._col_cache = None
+
+    def clear_cache(self):
+        print '--- CLEAR INGRID CACHE', self.oid()
+        self._row_cache = None
+        self._col_cache = None
+
     def get_related_config_oids(self):
         return []#self.root().project().get_ingrid_config_oids()
 
@@ -23,6 +33,9 @@ class PackReport(InGridConfig):
         return libs
 
     def get_rows(self):
+        if self._row_cache is not None:
+            return self._row_cache
+
         rows = []
         for asset, action_lib in self._get_asset_and_action_libs():
             if action_lib == self._SEP:
@@ -42,15 +55,22 @@ class PackReport(InGridConfig):
                     icon=None
                 )
             )
+
+        self._row_cache = rows
         return rows
 
     def get_columns(self):
+        if self._col_cache is not None:
+            return self._col_cache
+
         # !! THIS SHOULD BE CACHED, IT IS USED IN get_cell() !!
         columns = []
         for framing in self._pack.actions.get_all_framings():
             columns.append(dict(
                 display=framing,
             ))
+
+        self._col_cache = columns
         return columns
 
     def get_cell(self, row, column):

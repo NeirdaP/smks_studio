@@ -23,6 +23,13 @@ class GotoSourceAction(flow.Action):
         if source is not None:
             return self.get_result(goto=source.oid())
 
+class ClearCacheShowInGridDialogAction(ShowInGridDialogAction):
+
+    def run(self, button):
+        config = dict(self._configs_cache)[button]
+        config.clear_cache()
+        return super(ClearCacheShowInGridDialogAction, self).run(button)
+
 class Asset(flow.Object, FolderMixin):
 
     pack = flow.Parent(2)
@@ -33,7 +40,7 @@ class Asset(flow.Object, FolderMixin):
 
     if USE_INGRID:
         asset_report = flow.Child(AssetReport).ui(hidden=True)
-        open_report = flow.Child(ShowInGridDialogAction)
+        open_report = flow.Child(ClearCacheShowInGridDialogAction)
 
     with flow.group('Source'):
         source = flow.Param('').ui(editable=False)
