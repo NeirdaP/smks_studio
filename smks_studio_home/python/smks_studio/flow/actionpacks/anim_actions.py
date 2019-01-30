@@ -73,7 +73,7 @@ class ToLoadAnimFramingsValue(flow.values.ChoiceValue):
         return framing.asset_motion.exists.get()
 
     def choices(self):
-        choices = []
+        choices = [self.default()]
         framings = self._maya_context_action.get_framings()
         for framing in framings:
             choices.append(
@@ -188,6 +188,7 @@ class SaveAnimAction(flow.Action):
             'Check the Framings you want to overwrite and Save.\n'
             'If the export is slow, complain to R&D !'
         )
+        self.framings.set([])
         return ['Save Animation']
 
     def run(self, button):
@@ -255,6 +256,7 @@ class SaveFramingAction(flow.Action):
 
     def get_buttons(self):
         self.message.set('Select the Framing to Overwrite')
+        self.framing.set(ToLoadFramingsValue.default())
         return ['Save Framing']
 
     def run(self, button):

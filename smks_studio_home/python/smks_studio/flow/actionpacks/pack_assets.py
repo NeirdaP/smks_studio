@@ -47,7 +47,7 @@ class Asset(flow.Object, FolderMixin):
 
     with flow.group('Source'):
         source = flow.Param('').ui(editable=False)
-        anim_set = flow.Param('anim_set')
+        anim_set = flow.Param('all_anim_set')
         goto_source = flow.Child(GotoSourceAction)
 
     def get_source(self):

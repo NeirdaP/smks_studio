@@ -91,7 +91,7 @@ class LightSet(flow.Object, FolderMixin):
 
     with flow.group('Source'):
         lib_path = flow.Computed(cached=True)
-        anim_set = flow.Param('anim_set')
+        anim_set = flow.Param('all_anim_set')
 
     def compute_child_value(self, child_value):
         if child_value is self.lib_path:
