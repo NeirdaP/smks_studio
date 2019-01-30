@@ -28,6 +28,111 @@ class CamAsset(flow.Object, FolderMixin):
     asset_config = flow.Child(CamConfig)
 
 
+class _ListAction(flow.Action):
+
+    _pack = flow.Parent()
+    listing = flow.SessionParam('').ui(editor='textarea')
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('')
+        return ['List\'em !', 'Close']
+
+    def run(self, button):
+        if button == 'Close':
+            return
+        self.message.set('Listing... please wait...')
+        self.listing.set('\n'.join(self.get_list()))
+        self.message.set('Listing Finished.')
+        return self.get_result(close=False)
+
+class LFCTValue(flow.values.ChoiceValue):
+
+    CHOICES = ['Animation Clips', 'Framing Poses']
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES[0]
+
+class ListFramingStuffAction(_ListAction):
+
+    to_list = flow.Param(LFCTValue.default(), LFCTValue)
+
+    OOP = flow.BoolParam(False)
+    NYS = flow.BoolParam(True)
+    WAIT = flow.BoolParam(True)
+    WIP = flow.BoolParam(True)
+    RVW = flow.BoolParam(True)
+    DONE = flow.BoolParam(True)
+    exists_only = flow.BoolParam(False)
+
+    sep = flow.Separator()
+
+    show_separators = flow.BoolParam(True)
+    show_status = flow.BoolParam(False)
+    show_length = flow.BoolParam(False)
+    show_exists = flow.BoolParam(False)
+
+    def get_list(self):
+        to_list = self.to_list.get()
+
+        ok_statuses = set()
+        if self.OOP.get():
+            ok_statuses.add('OOP')
+        if self.NYS.get():
+            ok_statuses.add('NYS')
+        if self.WAIT.get():
+            ok_statuses.add('WAIT')
+        if self.WIP.get():
+            ok_statuses.add('WIP')
+        if self.RVW.get():
+            ok_statuses.add('RVW')
+        if self.DONE.get():
+            ok_statuses.add('DONE')
+
+        exists_only = self.exists_only.get()
+
+        show_separators = self.show_separators.get()
+        show_status = self.show_status.get()
+        show_length = self.show_length.get()
+        show_exists = self.show_exists.get()
+
+        lines = []
+        for asset_name in sorted(self._pack.assets.mapped_names()):
+            asset = self._pack.assets.get_mapped(asset_name)
+            if show_separators:
+                lines.append('')
+                lines.append('')
+                lines.append('#===================== '+asset.name()+' ===============')
+                lines.append('#')
+            for action_lib_name in sorted(asset.action_libs.mapped_names()):
+                action_lib = asset.action_libs.get_mapped(action_lib_name)
+                if action_lib.status.get() not in ok_statuses:
+                    continue
+                if show_separators:
+                    lines.append('')
+                    lines.append('#--- '+action_lib.name())
+                if show_status:
+                    lines.append('# status={}'.format(action_lib.status.get()))
+                if show_length:
+                    lines.append('# length={}'.format(action_lib.length.get()))
+                for framing_name in sorted(action_lib.framings.mapped_names()):
+                    framing = action_lib.framings.get_mapped(framing_name)
+                    exists = framing.exists.get()
+                    if exists_only and not exists:
+                        continue
+                    if to_list == 'Animation Clips':
+                        t = framing.asset_motion.item_path.get()
+                    else:
+                        t = framing.item_path.get()
+                    if show_exists:
+                        t += exists and ' # EXISTS' or ' # !! MISSING !!'
+                    lines.append(t)
+        return lines
+
+
 class ActionsPack(flow.Object, FolderMixin):
 
     project = flow.Parent(2)
@@ -37,9 +142,11 @@ class ActionsPack(flow.Object, FolderMixin):
     lightset = flow.Child(LightSet)
     vrak = flow.Child(PackVrak)
 
-    if USE_INGRID:
-        pack_report = flow.Child(PackReport).ui(hidden=True)
-        open_report = flow.Child(ShowInGridDialogAction)
+    with flow.group('Tools'):
+        list_framing_poses = flow.Child(ListFramingStuffAction)
+        if USE_INGRID:
+            pack_report = flow.Child(PackReport).ui(hidden=True)
+            open_report = flow.Child(ShowInGridDialogAction)
 
     def _get_path_folder_object(self):
         return self.project
