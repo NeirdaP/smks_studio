@@ -21,11 +21,12 @@ class ActionLibItem(flow.Object):
 
     def compute_child_value(self, child_value):
         if child_value is self.exists:
-            self.exists.set(
-                os.path.exists(self.item_path.get())
-            )
+            self.exists.set(self.get_exists())
         elif child_value is self.item_path:
             self.item_path.set(self.path())
+
+    def get_exists(self):
+        return os.path.exists(self.item_path.get())
 
     def path(self):
         raise NotImplementedError()
@@ -40,8 +41,29 @@ class AssetAnimItem(ActionLibItem):
 
     framing = flow.Parent()
 
+    save_path = flow.Computed()
+
+    def compute_child_value(self, child_value):
+        if child_value is self.save_path:
+            self.save_path.set(
+                self.framing.asset_actions.get_asset_anim_path(
+                    self.framing.name(), resolve_to_default=False
+                )
+            )
+        else:
+            return super(AssetAnimItem, self).compute_child_value(child_value)
+
+    def get_exists(self):
+        return os.path.exists(
+            self.framing.asset_actions.get_asset_anim_path(
+                self.framing.name(), resolve_to_default=False
+            )
+        )
+
     def path(self):
-        return self.framing.asset_actions.get_asset_anim_path(self.framing.name())
+        return self.framing.asset_actions.get_asset_anim_path(
+            self.framing.name(), resolve_to_default=True
+        )
 
 
 class FramingItem(ActionLibItem):
@@ -124,6 +146,50 @@ class SetStatusAction_OOP(_SetStatusAction):
     ICON = ('icons.status', STATUS)
 
 
+class DropToDefaultMotionSourceValueConnectAction(flow.ConnectAction):
+    #FIXME: drop target is not activated on 'Param' gui :'(
+
+    value = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        if urls:
+            return None
+        try:
+            objects[1]
+        except IndexError:
+            return 'Set '+objects[0].name()
+        else:
+            return None
+
+    def run(self, objects, urls):
+        self.value.set(objects[0].name())
+
+class SelectMotionSourceAction(flow.Action):
+
+    _action_lib = flow.Parent(2)
+    _value = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Select one of the Framings containing an Asset Motion:')
+        ret = [
+            framing.name()
+            for framing in self._action_lib.framings.mapped_items()
+            if framing.asset_motion.exists.get()
+        ]
+        return ret
+
+    def run(self, button):
+        self._value.set(button)
+        self._value.touch()
+
+class DefaultMotionSourceValue(flow.values.Value):
+
+    _drop_to_set = flow.Child(DropToDefaultMotionSourceValueConnectAction)
+    select = flow.Child(SelectMotionSourceAction)
+
 class AssetActionLib(flow.Object, FolderMixin):
 
     _libs = flow.Parent()
@@ -133,6 +199,10 @@ class AssetActionLib(flow.Object, FolderMixin):
     comments = flow.Param('').ui(editor='textarea')
     length = flow.Param(100)
     framings = flow.Child(FramingItems)
+
+    default_motion_source = flow.Param('', DefaultMotionSourceValue).ui(
+        placeholder='Enter the name of the Framings containing the default anim'
+    )
 
     with flow.group('Task'):
         set_WIP = flow.Child(SetStatusAction_WIP)
@@ -170,14 +240,29 @@ class AssetActionLib(flow.Object, FolderMixin):
             self.lib_path.get(), item_name
         )
 
-    def get_asset_anim_path(self, for_framing):
+    def resolve_motion_source_name(self):
+        default_motion_source = self.default_motion_source.get()
+        if default_motion_source:
+            return default_motion_source
+
+        for framing in self.framings.mapped_items():
+            if framing.asset_motion.exists.get():
+                return framing.name()
+
+        return '_NO_MOTION_SOURCE_FOUND_'
+
+    def get_asset_anim_path(self, for_framing, resolve_to_default=False):
         if for_framing:
             f = '_'+for_framing
         else:
             f = ''
-        return self._get_item_path(
+        path = self._get_item_path(
             self.name()+'_'+self.asset.name()+f+'.anim'
         )
+        if not resolve_to_default or os.path.exists(path):
+            return path
+        default_motion_source = self.resolve_motion_source_name()
+        return self.get_asset_anim_path(default_motion_source)
 
     def get_framing_path(self, framing):
         return self._get_item_path(

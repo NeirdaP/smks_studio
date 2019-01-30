@@ -417,7 +417,7 @@ class MayaContextAction(flow.Object):
         selection_set = self._get_asset_anim_selection_set_name()
 
         framing = self._get_action().framings.get_mapped(for_framing)
-        lib_path = framing.asset_motion.item_path.get()
+        lib_path = framing.asset_motion.save_path.get()
 
         self._studio_library_tools.save_anim(
             backup_first,

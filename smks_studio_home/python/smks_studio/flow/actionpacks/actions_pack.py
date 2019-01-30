@@ -1,4 +1,5 @@
 
+import os
 
 from kabaret import flow
 
@@ -50,7 +51,7 @@ class _ListAction(flow.Action):
 
 class LFCTValue(flow.values.ChoiceValue):
 
-    CHOICES = ['Animation Clips', 'Framing Poses']
+    CHOICES = ['Framing Poses', 'Animation Clips', 'Resolved Animation Clips' ]
 
     @classmethod
     def default(cls):
@@ -73,6 +74,7 @@ class ListFramingStuffAction(_ListAction):
     show_separators = flow.BoolParam(True)
     show_status = flow.BoolParam(False)
     show_length = flow.BoolParam(False)
+    show_default_motion_source = flow.BoolParam(False)
     show_exists = flow.BoolParam(False)
 
     def get_list(self):
@@ -97,6 +99,7 @@ class ListFramingStuffAction(_ListAction):
         show_separators = self.show_separators.get()
         show_status = self.show_status.get()
         show_length = self.show_length.get()
+        show_default_motion_source = self.show_default_motion_source.get()
         show_exists = self.show_exists.get()
 
         lines = []
@@ -118,15 +121,24 @@ class ListFramingStuffAction(_ListAction):
                     lines.append('# status={}'.format(action_lib.status.get()))
                 if show_length:
                     lines.append('# length={}'.format(action_lib.length.get()))
+                if show_default_motion_source:
+                    lines.append('# using framing "{}" as defalut motion source'.format(
+                        action_lib.default_motion_source.get())
+                    )
                 for framing_name in sorted(action_lib.framings.mapped_names()):
                     framing = action_lib.framings.get_mapped(framing_name)
-                    exists = framing.exists.get()
+                    if to_list == 'Animation Clips':
+                        path = framing.asset_motion.save_path.get()
+                        exists = os.path.exists(path)
+                    elif to_list == 'Resolved Animation Clips':
+                        path = framing.asset_motion.item_path.get()
+                        exists = os.path.exists(path)
+                    else:
+                        path = framing.item_path.get()
+                        exists = framing.exists.get()
                     if exists_only and not exists:
                         continue
-                    if to_list == 'Animation Clips':
-                        t = framing.asset_motion.item_path.get()
-                    else:
-                        t = framing.item_path.get()
+                    t = path
                     if show_exists:
                         t += exists and ' # EXISTS' or ' # !! MISSING !!'
                     lines.append(t)
@@ -143,7 +155,7 @@ class ActionsPack(flow.Object, FolderMixin):
     vrak = flow.Child(PackVrak)
 
     with flow.group('Tools'):
-        list_framing_poses = flow.Child(ListFramingStuffAction)
+        list_studiolibrary_files = flow.Child(ListFramingStuffAction)
         if USE_INGRID:
             pack_report = flow.Child(PackReport).ui(hidden=True)
             open_report = flow.Child(ShowInGridDialogAction)
