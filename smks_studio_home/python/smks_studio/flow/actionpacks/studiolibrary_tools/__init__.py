@@ -29,7 +29,15 @@ class StudioLibraryTools(flow.Object):
 
     def _list_selection_set_content(self, selection_set_name):
         cmds, mutils = self._get_maya_cmds_and_studiolibrary_mutil()
-        return cmds.sets(selection_set_name, q=True)
+
+        # this does not recursively list content :/
+        #return cmds.sets(selection_set_name, q=True)
+
+        old_sel = cmds.ls(sl=True)
+        cmds.select(selection_set_name)
+        content = cmds.ls(sl=True)
+        cmds.select(old_sel)
+        return content
 
     def load_anim(self, selection_set, lib_path):
         print 'LOAD ANIM (replace all)', selection_set, lib_path
