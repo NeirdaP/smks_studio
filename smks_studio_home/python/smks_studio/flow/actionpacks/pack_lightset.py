@@ -98,3 +98,12 @@ class LightSet(flow.Object, FolderMixin):
             self.lib_path.set(
                 os.path.join(self.path(), 'StudioLibrary')
             )
+
+    def get_framing_pose_path(self, for_framing_name):
+        for light_pos in self.light_poses.mapped_items():
+            if for_framing_name in light_pos.framings.get():
+                return light_pos.lib_path.get()
+        raise ValueError(
+            'Could not find a Light Pose for framing "%s"'%(for_framing_name,)
+        )
+

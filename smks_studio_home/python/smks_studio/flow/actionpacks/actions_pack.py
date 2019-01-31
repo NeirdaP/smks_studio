@@ -1,5 +1,5 @@
 
-import os
+import os, json
 
 from kabaret import flow
 
@@ -145,6 +145,99 @@ class ListFramingStuffAction(_ListAction):
         return lines
 
 
+class DynBlastAllAction(flow.Action):
+
+    _pack = flow.Parent()
+
+    only_missings = flow.BoolParam(True)
+    start_index = flow.IntParam(1)
+    concurent_launches = flow.IntParam(4)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('')
+        return ['Blast All Framings for All Actions']
+
+    def run(self, button):
+        only_missing = self.only_missings.get()
+        current = 0
+        first_launch = self.start_index.get()
+        last_launch = first_launch+self.concurent_launches.get()
+
+        pack = self._pack
+        for asset in pack.assets.mapped_items():
+            for action_lib in asset.action_libs.mapped_items():
+                for framing in action_lib.framings.mapped_items():
+                    current += 1
+                    if current > last_launch:
+                        self.message.set('Max Processed Reach.\nSetting next first_launch...')
+                        self.start_index.set(current-1)
+                        return self.get_result(close=False)
+                    if current < first_launch:
+                        continue
+                    path = framing.render.get_dyn_blast_path()
+                    if only_missing and os.path.exists(path):
+                        current -= 1
+                        continue
+                    if not framing.render.scene.can_maya_build():
+                        print '!!!'
+                        print '!!!'
+                        print '!!! SKIPING DYN BLAST: cannot build', framing.render.oid()
+                        print '!!!'
+                        print '!!!'
+                        current -= 1
+                        continue
+                    framing.render.dyn_blast.submit()
+
+        self.message.set('<font color=orange>Everything Processed</font>')
+        self.start_index.set(1)
+        return self.get_result(close=False)
+
+class UpdateLengthFromMotionClips(flow.Action):
+
+    _pack = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Go']
+
+    def run(self, button):
+        pack = self._pack
+        for asset in pack.assets.mapped_items():
+            for action_lib in asset.action_libs.mapped_items():
+                for framing in action_lib.framings.mapped_items():
+                    path = framing.asset_motion.item_path.get()
+                    print path
+                    if os.path.exists(path):
+                        with open(path+'/pose.json', 'r') as fh:
+                            data = json.load(fh)
+                        length = data['metadata']['endFrame']
+                        action_lib.length.set(length)
+                        print '     set lenght:', length
+
+class InitializeAllRenderStages(flow.Action):
+
+    _pack = flow.Parent()
+
+    skip_existings = flow.BoolParam(True)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Go']
+
+    def run(self, button):
+        pack = self._pack
+        for asset in pack.assets.mapped_items():
+            for action_lib in asset.action_libs.mapped_items():
+                for framing in action_lib.framings.mapped_items():
+                    stage = framing.render.stage
+                    print stage.filename.get()
 class ActionsPack(flow.Object, FolderMixin):
 
     project = flow.Parent(2)
@@ -156,6 +249,9 @@ class ActionsPack(flow.Object, FolderMixin):
 
     with flow.group('Tools'):
         list_studiolibrary_files = flow.Child(ListFramingStuffAction)
+        dyn_blast_all = flow.Child(DynBlastAllAction)
+        update_length_from_motion_clips = flow.Child(UpdateLengthFromMotionClips)
+
         if USE_INGRID:
             pack_report = flow.Child(PackReport).ui(hidden=True)
             open_report = flow.Child(ShowInGridDialogAction)

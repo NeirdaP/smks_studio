@@ -49,41 +49,11 @@ class AssetInitAnimJob(InitAnimJob):
             anim_path + '/../.log_files/.' + self.name() + '.log')  # leading '.' avoid versioning
         return log_path
 
-
     def get_anim_first_last(self):
         return 1, 100
 
     def get_casting_asset_infos(self):
-        exemple = '''
-        [
-            (
-                u'Bank', 'Set', u'Kitchen', 0, u'Kitchen_id0',
-                u'P:\\KABARET_PROJECTS\\OrganProj\\WORK\\banks\\Bank\\SETS\\Kitchen\\shad_anim\\VALID=Kitchen_for_anim.ma'
-            ),
-            (
-                u'Bank', 'Prop', u'Table', 0, u'Table_id0',
-                u'P:\\KABARET_PROJECTS\\OrganProj\\WORK\\banks\\Bank\\PROPS\\Table\\shad_anim\\VALID=Table_for_anim.ma'
-            )
-        ]
-        '''
-        asset = self._anim.asset
-        source = asset.get_source()
-        if source is None:
-            path = 'COULD_NOT_FIND_SHAD_ANIM_FOR_THIS_ASSET__'+asset.name()
-        else:
-            path = source.shad_anim.for_anim_scene.get_valid_filename()
-
-        cam = self._anim.asset.pack.cam
-        return [
-            (
-                'Bank', 'Cam', cam.name(), 0, cam.name()+'_id0',
-                cam.scene.get_valid_filename()
-            ),
-            (
-                'Bank', 'Char', asset.name(), 0, asset.name()+'_id0',
-                path
-            ),
-        ]
+        return self._anim.get_casting_asset_infos(with_lightset=False)
 
     def get_maya_settings(self):
         exemple = '''
@@ -207,3 +177,47 @@ class AssetAnim(Anim):
 
     def get_montage(self):
         return self.montage
+
+    def get_casting_asset_infos(self, with_lightset=False):
+        exemple = '''
+        [
+            (
+                u'Bank', 'Set', u'Kitchen', 0, u'Kitchen_id0',
+                u'P:\\KABARET_PROJECTS\\OrganProj\\WORK\\banks\\Bank\\SETS\\Kitchen\\shad_anim\\VALID=Kitchen_for_anim.ma'
+            ),
+            (
+                u'Bank', 'Prop', u'Table', 0, u'Table_id0',
+                u'P:\\KABARET_PROJECTS\\OrganProj\\WORK\\banks\\Bank\\PROPS\\Table\\shad_anim\\VALID=Table_for_anim.ma'
+            )
+        ]
+        '''
+        asset = self.asset
+        source = asset.get_source()
+        if source is None:
+            path = 'COULD_NOT_FIND_SHAD_ANIM_FOR_THIS_ASSET__'+asset.name()
+        else:
+            path = source.shad_anim.for_anim_scene.get_valid_filename()
+
+        cam = asset.pack.cam
+        casting = [
+            (
+                'Bank', 'Cam', cam.name(), 0, cam.name()+'_id0',
+                cam.scene.get_valid_filename()
+            ),
+            (
+                'Bank', 'Char', asset.name(), 0, asset.name()+'_id0',
+                path
+            ),
+        ]
+
+        if with_lightset:
+            lightset = asset.pack.lightset
+            lightset_scene_path = lightset.scene.get_valid_filename()
+            casting += [
+                (
+                    'Bank', 'LightSet', lightset.name(), 0, lightset.name()+'_id0',
+                    lightset_scene_path
+                )
+            ]
+
+        return casting
