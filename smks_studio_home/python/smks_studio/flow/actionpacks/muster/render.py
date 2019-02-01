@@ -86,6 +86,9 @@ def submit_vray_job(
         img_basename = scene_basename + '-Render_' + render_name
         output_folder = os.path.join(output_path, img_basename)
 
+        if not os.path.exists(output_folder):
+            os.makedirs(output_folder)
+
         job_name = '%s %s %s' % (
             project_name,
             scene_basename,
@@ -228,7 +231,7 @@ class ExploreRenderedAction(ExploreEditAction):
         return self.render_group.render_folder()
 
 
-class MusterRenderGroup(flow.Object):
+class AbstractMusterRenderGroup(flow.Object):
 
     submit_render = flow.Child(SubmitRenderAction)
     open_rendered = flow.Child(OpenRenderedAction)
@@ -254,7 +257,7 @@ class MusterRenderGroup(flow.Object):
 
     def get_frame_range(self):
         """
-        :return: tuple of number defining the range of the rendered sequences (start, end, step)
+        :return: tuple of number defining the range of the rendered sequences (start, end)
         """
         raise NotImplementedError()
 
@@ -288,7 +291,7 @@ class MusterRenderGroup(flow.Object):
         project = self.root().project()
         project_tools_path = project.get_tools_path()
         env.set_project_tools_path(project_tools_path)
-        maya_project_path = self.get_maya_settings().project_path.get()
+        maya_project_path = self.get_maya_project_path()
         env.set_maya_project_path(maya_project_path)
 
         ret = env.get_env()
@@ -299,7 +302,41 @@ class MusterRenderGroup(flow.Object):
         return self.root().project().get_tools_path()
 
     def get_maya_project_path(self):
-        return self.get_maya_settings().project_path.get()
+        return self.root().project().get_maya_project_path()
 
-    def get_maya_settings(self):
-        raise NotImplementedError()
+
+class MusterRenderGroup(AbstractMusterRenderGroup):
+
+    render_group = flow.Parent()
+    dirname = flow.Computed()
+
+    def compute_child_value(self, child_value):
+        if child_value is self.dirname:
+            self.dirname.set(
+                os.path.join(
+                    self.render_group.path(),
+                    'Img'
+                )
+            )
+
+    def get_output_path(self):
+        return self.dirname.get()
+
+    def get_output_resolution(self):
+        return 1920, 1080
+
+    def get_output_extension(self):
+        return 'exr'
+
+    def get_frame_range(self):
+        first, last = self.render_group.get_frame_range()
+        return first, last, 1
+
+    def get_scene_path(self):
+        return self.render_group.scene.filename.get()
+
+    def get_vrak_path(self):
+        return self.render_group.vrak.filename.get()
+
+    def get_cam_name(self):
+        return 'cam_id0:camera'
