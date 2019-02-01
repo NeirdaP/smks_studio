@@ -238,9 +238,65 @@ class InitializeAllRenderStages(flow.Action):
                 for framing in action_lib.framings.mapped_items():
                     stage = framing.render.stage
                     print stage.filename.get()
+
+class OutputFolderPresetsAction(flow.Action):
+
+    _value = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set(
+            'Select the value to set\n'
+            '(A "*" appears when the folder ALREADY EXISTS)'
+        )
+        return self._value.get_presets()
+
+    def run(self, button):
+        self._value.set(button.strip('*'))
+
+class OutputFolderValue(flow.values.Value):
+
+    _pack = flow.Parent()
+
+    presets = flow.Child(OutputFolderPresetsAction)
+
+    def get_presets(self):
+        presets = []
+        value = self.get()
+
+        # Existing Names:
+        path = self._pack.get_output_root_path()
+        print '---->', path
+        if os.path.isdir(path):
+            names = os.listdir(path)
+            presets.extend([ n+'*' for n in names ])
+
+        # TODAY
+        import datetime
+        today = datetime.date.today().strftime('%Y-%m-%d')
+        presets.append(today)
+
+        # INC
+        post = ''
+        pre = value
+        while pre and pre[-1].isdigit():
+            post = pre[-1]+post
+            pre = pre[:-1]
+        if post:
+            padd = len(post)
+            post = int(post)
+            post += 1
+            post = str(post).zfill(padd)
+            presets.append(pre+post)
+
+        return presets
+
 class ActionsPack(flow.Object, FolderMixin):
 
     project = flow.Parent(2)
+    output_folder = flow.Param('Prez_01', OutputFolderValue)
     assets = flow.Child(Assets)
     actions = flow.Child(Actions)
     cam = flow.Child(CamAsset)
@@ -263,6 +319,9 @@ class ActionsPack(flow.Object, FolderMixin):
         return [
             self.pack_report.oid(),
         ]
+
+    def get_output_root_path(self):
+        return os.path.join(self.path(), 'OUT')
 
 class AddPackAction(flow.Action):
 
