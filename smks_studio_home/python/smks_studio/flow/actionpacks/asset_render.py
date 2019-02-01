@@ -1,4 +1,7 @@
 
+
+raise RuntimeError('--OBSOLET MODULE-- '+__name__)
+
 import os
 
 from kabaret import flow

@@ -1,0 +1,492 @@
+
+import os
+import time
+import traceback
+import getpass
+
+from kabaret import flow
+
+from smks_studio.flow.organ.file.file import File
+
+from smks_studio.flow.organ.file.path import FolderMixin
+from smks_studio.flow.organ.action.vrak import VrakEdit
+from smks_studio.flow.organ.action.maya import MayaEdit
+
+from smks_studio.flow.organ.action.local_job import MayaLocalJob, MayaEnv2015, logging, subprocess
+from smks_studio.flow.organ.utils.python import get_call_script
+
+from smks_studio.flow.organ.project.film.lighting import MayaContextTools
+
+from .studiolibrary_tools import StudioLibraryTools
+
+
+#
+# ------------------------------------------------------ MAYAPY STUFF
+#
+
+class MayaPyJob(MayaLocalJob):
+    # SUBMITABLE LOCAL JOB TURNED INTO A SIMPLE subprossess
+
+    def submit(self):
+        # !!!! THIS IS A FULL DUPLICATE OF BASE CLASSE
+        # just to add MAYA_VP2_DEVICE_OVERRIDE env var !!!
+
+        env = MayaEnv2015(os.environ.copy())
+
+        # mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
+        env_dict = env.get_env()
+        env_dict['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'
+
+        creationflags = 0  # <- NOT USED, replaced by 'start cmd...' and shell=True
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
+                                                            subprocess.list2cmdline(command_args))
+        subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
+
+    def get_buttons(self):
+        return []
+
+    def _build_script(self):
+        def_script, call_script = get_call_script(
+            self.do_maya_stuff,
+            litteral_args='worker',
+        )
+        return 'if 1:\n'+def_script+'\n'+call_script
+
+        # we are in the mayapy process here, so let's do it here
+        try:
+            message = self.do_maya_stuff()
+        except Exception as err:
+            return 'print("!!! ERROR !!!\\n"+{}+"!!! ERROR: "+{})'.format(
+                repr(traceback.format_exc()), repr(str(err))
+            )
+        else:
+            self.show_message(message)
+
+    def get_log_filename(self):
+        return os.path.join(
+            os.path.dirname(self.get_scene().filename.get()),
+            '.mayapy_log/{}_{}_{}.log'.format(self.name(), time.time(), getpass.getuser())
+        )
+
+    def get_scene(self):
+        raise NotImplementedError()
+
+    def do_maya_stuff(worker):
+        '''
+        do all the maya stuff you want, return a message to show.
+        to access self, use worker.job
+        '''
+        raise NotImplementedError()
+
+#
+# ------------------------------------------------------ FILE STUFF
+#
+
+class InitFileAction(flow.Action):
+
+    _file = flow.Parent()
+
+    overwrite = flow.BoolParam()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Confirm']
+
+    def run(self, button):
+        try:
+            self._file.do_initialize(self.overwrite.get())
+        except ValueError as err:
+            self.message.set(
+                (
+                    '<font color=orange>{}'
+                    '<pre>{}</pre>'
+                    '</font>'
+                ).format(err, traceback.format_exc())
+            )
+            return self.get_result(close=False)
+        else:
+            self.message.set('')
+            self._file.exists.touch()
+
+class RenderGroupFile(File):
+
+    render_group = flow.Parent()
+
+    initialize = flow.Child(InitFileAction)
+
+    # def path_dirname(self):
+    #     return os.path.join(
+    #         super(RenderVrak, self).path_dirname(), 'Vrak'
+    #     )
+
+    def path_basename(self):
+        return self.render_group.namespace()+'.'+self.path_extension()
+
+    def do_initialize(self, overwrite):
+        raise NotImplementedError()
+
+#
+# ------------------------------------------------------ VRAK
+#
+
+
+class UnversionnedVrakStage(RenderGroupFile):
+
+    ICON = 'vrak'
+
+    vrak_edit = flow.Child(VrakEdit).ui(label='Open in VRak')
+
+    def path_extension(self):
+        return 'vrak'
+
+class RenderVrak(UnversionnedVrakStage):
+
+    def do_initialize(self, overwrite):
+        if not overwrite and os.path.exists(self.filename.get()):
+            raise ValueError('File Exists !!!')
+
+        asset = self.render_group.asset_action_framing.asset_actions.asset
+        source_asset = asset.get_source()
+        if source_asset is None:
+            raise ValueError('Could not find source asset from %s'%(self.oid(),))
+
+        shad_vrak = source_asset.shad_render.stage
+        master_vrak = asset.pack.vrak.master_vrak
+
+        master_vrak_path = master_vrak.get_valid_filename().replace('\\', '/')
+        shad_vrak_path = shad_vrak.get_valid_filename().replace('\\', '/')
+
+        content = ['#']
+        content += ['# ActionPack Flow RenderVrak for '+self.oid()]
+        content += ['#']
+        content += ["include('%s', under='')" %(master_vrak_path,)]
+        content += ["include('%s', under='')" %(shad_vrak_path,)]
+        content += ['']
+
+        filename = self.filename.get()
+        dirname = os.path.dirname(filename)
+        if not os.path.exists(dirname):
+            os.makedirs(dirname)
+
+        with open(filename, 'w') as fh:
+            fh.write('\n'.join(content))
+
+
+#
+# ------------------------------------------------------ SCENE
+#
+
+class BlastSceneAction(flow.Action):
+
+    _render_group = flow.Parent(2)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Blast To Movie']
+
+    def run(self, button):
+        self._group.scene.maya_blast()
+
+class MyMayaContextTools(MayaContextTools):
+
+    blast = flow.Child(BlastSceneAction)
+
+class InitSceneJob(MayaPyJob):
+
+    SHOW_IN_PARENT_INLINE = False
+
+    _scene = flow.Parent()
+
+    def get_scene(self):
+        return self._scene
+
+    def do_maya_stuff(worker):
+        self = worker.job
+        scene = self.get_scene()
+        filename = scene.filename.get()
+        scene.maya_build(new_scene=False, save_to=filename)
+        return filename
+
+class UnversionnedMayaScene(RenderGroupFile):
+
+    ICON = 'maya'
+
+    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
+
+    def path_extension(self):
+        return 'ma'
+
+class RenderScene(UnversionnedMayaScene):
+
+    init_job = flow.Child(InitSceneJob).ui(hidden=True)
+
+    def do_initialize(self, overwrite):
+        if not overwrite and os.path.exists(self.filename.get()):
+            raise ValueError('File Exists !!!')
+
+        self.init_job.submit()
+
+    def maya_build(self, new_scene=False, casting=True, with_lightset=True, poses=True, save_to=None):
+        import maya.cmds
+
+        if new_scene:
+            maya.cmds.file(new=True, force=True)
+
+        if casting:
+            print "###########"
+            print "########### CASTING STUFFS"
+            print "###########"
+            asset = self.render_group.asset_action_framing.asset_actions.asset
+            casting_infos = asset.anim.get_casting_asset_infos(with_lightset=with_lightset)
+
+            import smks_studio.flow.organ.organ_procs.assets as assets_module
+            for casting_info in casting_infos:
+                bank_name, asset_type, asset_name, ref_index, ref_namespace, scene = casting_info
+                try:
+                    assets_module.ensure_is_casted(
+                        bank_name=bank_name, asset_type=asset_type,
+                        asset_name=asset_name, ref_index=ref_index,
+                        ref_namespace=ref_namespace,
+                        for_anim_scene=scene,
+                        messager=None,
+                    )
+                except Exception as err:
+                    import traceback
+                    traceback.print_exc()
+                    print '!!!'
+                    print '!!! Error Building RenderScene', self.oid()
+                    print '!!! could not cast asset: %r'%(casting_info,)
+                    print '!!!'
+                    raise
+
+        if poses:
+            self.maya_load_poses_and_anim(with_lightset)
+
+        if save_to:
+            dirname = os.path.dirname(save_to)
+            if not os.path.exists(dirname):
+                os.makedirs(dirname)
+            maya.cmds.file(rename=save_to)
+            maya.cmds.file(save=True, force=True, type="mayaAscii")
+
+    def maya_load_poses_and_anim(self, with_lightset):
+        print "###########"
+        print "########### LOADING POSES/ANIM"
+        print "###########"
+        import maya.cmds
+
+
+        framing = self.render_group.asset_action_framing
+        asset = framing.asset_actions.asset
+        studio_library_tools = self.render_group._studio_library_tools
+
+        # CAM POSE
+        framing_pose_path = framing.item_path.get()
+        #FIXME: selection set must not be hardcoded, use the Cam Object !
+        cam_selection_set = 'cam_id0:all_anim_set'
+        studio_library_tools.load_framing(
+            cam_selection_set, framing_pose_path
+        )
+
+        # LIGHTSET POSE
+        if with_lightset:
+            lightset = framing.asset_actions.asset.pack.lightset
+            lightpose_path = lightset.get_framing_pose_path(framing.name())
+            #FIXME: selection set must not be hardcoded !
+            lightset_selection_set = '%s_id0:%s'%(lightset.name(), lightset.anim_set.get())
+            studio_library_tools.load_pose(
+                lightset_selection_set, lightpose_path
+            )
+
+        # ASSET ANIM
+        motion_clip_path = framing.asset_motion.item_path.get()
+        #FIXME: selection set must not be hardcoded, use the Asset Object !
+        asset = framing.asset_actions.asset
+        asset_selection_set = '%s_id0:%s'%(asset.name(), asset.anim_set.get())
+        studio_library_tools.load_anim(
+            asset_selection_set, motion_clip_path
+        )
+        length = framing.asset_actions.length.get() or 10
+        maya.cmds.playbackOptions(aet=length)
+        maya.cmds.playbackOptions(max=length)
+
+    def maya_open_and_blast(self, blast_path):
+        import maya.cmds
+
+        maya.cmds.file(open=self.filename.get(), force=True)
+        self.maya_blast(blast_path)
+
+    def maya_blast(self, movie_path=None):
+        import maya.cmds
+
+        if not movie_path:
+            basename = self.path_basename().split('.',1)[0]
+            movie_path = self.render_group.blast.filename()+'/'+basename
+        print '--> BLASTING TO', movie_path
+
+        start = 1
+        end = maya.cmds.playbackOptions(q=True, aet=True)
+
+
+        if 0:
+            blast_format = 'qt'
+            compression = 'H.264'
+            path = movie_path.split('.', 1)[0]  # maya will add the extension
+            if not os.path.exists(os.path.dirname(path)):
+                os.makedirs(os.path.dirname(path))
+        else:
+            blast_format = 'image'
+            compression = 'jpg'
+            dir = movie_path.split('.')[0]
+            if not os.path.exists(dir):
+                os.makedirs(dir)
+            path = dir+'/'+os.path.basename(movie_path).split('.',1)[0]
+
+        for _camera in maya.cmds.ls(cameras=True):
+            maya.cmds.setAttr(_camera + '.rnd', 0)
+        camera = maya.cmds.listRelatives('cam_id0:camera', children=True, type='camera')[0]
+        maya.cmds.setAttr(camera + '.rnd', 1)
+
+        # fix transparency issues:
+        maya.cmds.setAttr(
+            "hardwareRenderingGlobals.transparencyAlgorithm", 3
+        )
+
+        # fix flicking issues:
+        maya.cmds.setAttr(camera + '.nearClipPlane', 1)
+        maya.cmds.setAttr(camera + '.farClipPlane', 100)
+
+        maya.cmds.playblast(
+            startTime=start,
+            endTime=end,
+            format=blast_format,
+            filename=path,
+            sequenceTime=0,
+            clearCache=1,
+            viewer=0,
+            #sound=blast.sound,
+            showOrnaments=1,
+            offScreen=True,
+            fp=4,
+            percent=100.0 * 1,
+            compression=compression,
+            quality=100,
+            w=1920,
+            h=1080,
+        )
+
+#
+# ------------------------------------------------------ BLAST FOLDER
+#
+
+class BlastSceneJob(MayaPyJob):
+
+    _blast_folder = flow.Parent()
+
+    def get_scene(self):
+        return self._blast_folder.render_group.scene
+
+    def do_maya_stuff(worker):
+        self = worker.job
+
+        self._blast_folder.do_initialize()
+
+        scene = self.get_scene()
+        filename = scene.filename.get()
+        scene.maya_open_and_blast()
+
+class BlastFolder(RenderGroupFile):
+
+    ICON = 'pdplayer'
+
+    def path_basename(self):
+        return 'Blast'
+
+    def do_initialize(self, overwrite):
+        path = self.path()
+        if not os.path.exists(path):
+            os.makedirs(path)
+
+#
+# ------------------------------------------------------ RENDER FOLDER
+#
+
+# -> use firegreen awesomw submiter as base here when ready:
+class RenderFolder(flow.Object):
+
+    ICON = 'muster8'
+
+    render_group = flow.Parent()
+    dirname = flow.Computed()
+
+    def compute_child_value(self, child_value):
+        if child_value is self.filename:
+            self.filename.set(
+                os.path.join(
+                    self.render_group.path(),
+                    'Img'
+                )
+            )
+
+#
+# ------------------------------------------------------ MAIN GROUP
+#
+
+
+class BulkAssetRender(flow.Object, FolderMixin):
+
+    asset_action_framing = flow.Parent()
+
+    vrak = flow.Child(RenderVrak)
+    scene = flow.Child(RenderScene)
+    blast = flow.Child(BlastFolder)
+    render = flow.Child(RenderFolder)
+
+    _studio_library_tools = flow.Child(StudioLibraryTools)
+
+    tools = flow.Child(MyMayaContextTools).ui(hidden=True)
+
+
+    def get_maya_context(self):
+        return self.tools
+
+    def get_pack(self):
+        return self.asset_action_framing.asset_actions.asset.pack
+
+    def _get_path_folder_object(self):
+        return self.get_pack()
+
+    def namespace(self):
+        out_name = self.get_pack().output_folder.get()
+        namespace = '_'.join((
+            self.asset_action_framing.asset_actions.asset.name(),
+            self.asset_action_framing.asset_actions.name(),
+            self.asset_action_framing.name(),
+        ))
+        return namespace
+
+    def path_basename(self):
+        return self.namespace()
+
+    def path_dirname(self):
+        pack = self.get_pack()
+        return os.path.join(
+            pack.get_output_root_path(),
+            pack.output_folder.get()
+        )
+
+        # return os.path.join(
+        #     super(BulkAssetRender, self).path_dirname(), 'Renders'
+        # )
+
+

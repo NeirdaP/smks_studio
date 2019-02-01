@@ -6,7 +6,7 @@ from kabaret import flow
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.action.edit_action import ExploreEditAction
 
-from .asset_render import AssetRender
+from .bulk_asset_render import BulkAssetRender
 
 class ExplorePath(ExploreEditAction):
 
@@ -71,7 +71,7 @@ class FramingItem(ActionLibItem):
     asset_actions = flow.Parent(2)
 
     asset_motion = flow.Child(AssetAnimItem)
-    render = flow.Child(AssetRender)
+    render = flow.Child(BulkAssetRender)
 
     def path(self):
         return self.asset_actions.get_framing_path(self)
