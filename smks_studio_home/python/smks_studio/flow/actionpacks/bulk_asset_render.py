@@ -11,8 +11,9 @@ from smks_studio.flow.organ.file.file import File
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.action.vrak import VrakEdit
 from smks_studio.flow.organ.action.maya import MayaEdit
+from smks_studio.flow.organ.file.browsing.browser import PDPlayer
 
-from smks_studio.flow.organ.action.local_job import MayaLocalJob, MayaEnv2015, logging, subprocess
+from smks_studio.flow.organ.action.local_job import MayaLocalJob, MayaEnv2015, logging, subprocess, ReRunJobAction
 from smks_studio.flow.organ.utils.python import get_call_script
 
 from smks_studio.flow.organ.project.film.lighting import MayaContextTools
@@ -30,6 +31,7 @@ class MayaPyJob(MayaLocalJob):
     def submit(self):
         # !!!! THIS IS A FULL DUPLICATE OF BASE CLASSE
         # just to add MAYA_VP2_DEVICE_OVERRIDE env var !!!
+        # + to return the Popen so that caller can wait for it to finish !!!
 
         env = MayaEnv2015(os.environ.copy())
 
@@ -46,7 +48,7 @@ class MayaPyJob(MayaLocalJob):
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
                                                             subprocess.list2cmdline(command_args))
-        subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
+        return subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
 
     def get_buttons(self):
         return []
@@ -184,7 +186,7 @@ class RenderVrak(UnversionnedVrakStage):
 # ------------------------------------------------------ SCENE
 #
 
-class BlastSceneAction(flow.Action):
+class BlastSceneMayaContextAction(flow.Action):
 
     _render_group = flow.Parent(2)
 
@@ -199,7 +201,7 @@ class BlastSceneAction(flow.Action):
 
 class MyMayaContextTools(MayaContextTools):
 
-    blast = flow.Child(BlastSceneAction)
+    blast = flow.Child(BlastSceneMayaContextAction)
 
 class InitSceneJob(MayaPyJob):
 
@@ -320,22 +322,23 @@ class RenderScene(UnversionnedMayaScene):
         maya.cmds.playbackOptions(aet=length)
         maya.cmds.playbackOptions(max=length)
 
-    def maya_open_and_blast(self, blast_path):
+    def maya_open_and_blast(self, blast_path=None):
         import maya.cmds
 
-        maya.cmds.file(open=self.filename.get(), force=True)
+        maya.cmds.file(self.filename.get(), open=True, force=True)
         self.maya_blast(blast_path)
 
     def maya_blast(self, movie_path=None):
         import maya.cmds
 
         if not movie_path:
-            basename = self.path_basename().split('.',1)[0]
-            movie_path = self.render_group.blast.filename()+'/'+basename
+            movie_path = self.render_group.blast.get_blast_path()
         print '--> BLASTING TO', movie_path
 
-        start = 1
-        end = maya.cmds.playbackOptions(q=True, aet=True)
+        #start = 1
+        #end = maya.cmds.playbackOptions(q=True, aet=True)
+        start = self.render_group.first.get()
+        end = self.render_group.last.get()
 
 
         if 0:
@@ -345,12 +348,13 @@ class RenderScene(UnversionnedMayaScene):
             if not os.path.exists(os.path.dirname(path)):
                 os.makedirs(os.path.dirname(path))
         else:
+            # Movie path like /path/to/my/sequence_name
             blast_format = 'image'
             compression = 'jpg'
-            dir = movie_path.split('.')[0]
+            dir = os.path.dirname(movie_path)
             if not os.path.exists(dir):
                 os.makedirs(dir)
-            path = dir+'/'+os.path.basename(movie_path).split('.',1)[0]
+            path = movie_path
 
         for _camera in maya.cmds.ls(cameras=True):
             maya.cmds.setAttr(_camera + '.rnd', 0)
@@ -383,15 +387,24 @@ class RenderScene(UnversionnedMayaScene):
             quality=100,
             w=1920,
             h=1080,
+            forceOverwrite=True
         )
 
 #
 # ------------------------------------------------------ BLAST FOLDER
 #
 
+class NoInlineReRunJobAction(ReRunJobAction):
+
+    SHOW_IN_PARENT_INLINE = False
+
 class BlastSceneJob(MayaPyJob):
 
+    SHOW_IN_PARENT_INLINE = False
+
     _blast_folder = flow.Parent()
+
+    re_run = flow.Child(NoInlineReRunJobAction).ui(hidden=True)
 
     def get_scene(self):
         return self._blast_folder.render_group.scene
@@ -399,23 +412,69 @@ class BlastSceneJob(MayaPyJob):
     def do_maya_stuff(worker):
         self = worker.job
 
+        scene = self.get_scene()
+        loaded = False
+        if not scene.exists.get():
+            filename = scene.filename.get()
+            scene.maya_build(new_scene=True, save_to=filename)
+            loaded = True
+
         self._blast_folder.do_initialize()
 
         scene = self.get_scene()
         filename = scene.filename.get()
-        scene.maya_open_and_blast()
+        if loaded:
+            scene.maya_blast(self._blast_folder.get_blast_path())
+        else:
+            scene.maya_open_and_blast(self._blast_folder.get_blast_path())
 
-class BlastFolder(RenderGroupFile):
+class SubmitBlastAction(flow.Action):
+
+    _blast_folder = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Show Job', 'Submit Job']
+
+    def run(self, button):
+        if button == 'Show Job':
+            return self.get_result(
+                next_action=self._blast_folder.blast_job.oid()
+            )
+        self._blast_folder.blast_job.submit()
+
+
+class ShowBlastAction(PDPlayer):
+
+    _blast = flow.Parent()
+
+    def _get_edited_path(self, button):
+        return self._blast.get_blast_path()+'.0001.jpg'
+
+class BlastFolder(File):
 
     ICON = 'pdplayer'
+
+    render_group = flow.Parent()
+
+    blast_job = flow.Child(BlastSceneJob)
+    submit = flow.Child(SubmitBlastAction)
+    play = flow.Child(ShowBlastAction)
 
     def path_basename(self):
         return 'Blast'
 
-    def do_initialize(self, overwrite):
+    def do_initialize(self):
         path = self.path()
         if not os.path.exists(path):
             os.makedirs(path)
+
+    def get_blast_path(self):
+        basename = self.render_group.scene.path_basename().split('.', 1)[0]
+        blast_path = self.filename.get() + '/' + basename
+        return blast_path
 
 #
 # ------------------------------------------------------ RENDER FOLDER
@@ -438,6 +497,11 @@ class RenderFolder(flow.Object):
                 )
             )
 
+    def get_frame_range(self):
+        return (
+            self.render_group.first.get(),
+            self.render_group.last.get(),
+        )
 #
 # ------------------------------------------------------ MAIN GROUP
 #
@@ -456,6 +520,21 @@ class BulkAssetRender(flow.Object, FolderMixin):
 
     tools = flow.Child(MyMayaContextTools).ui(hidden=True)
 
+    with flow.group('Config'):
+        first = flow.Computed()
+        last = flow.Computed()
+
+    def compute_child_value(self, child_value):
+        if child_value is self.first:
+            self.first.set(1)
+
+        elif child_value is self.last:
+            self.last.set(
+                self.asset_action_framing.asset_actions.length.get()
+            )
+
+        else:
+            super(BulkAssetRender, self).compute_child_value(child_value)
 
     def get_maya_context(self):
         return self.tools
