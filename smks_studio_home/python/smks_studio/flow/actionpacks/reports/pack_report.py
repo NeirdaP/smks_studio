@@ -15,22 +15,33 @@ class PackReport(InGridConfig):
         super(PackReport, self).__init__(*args, **kwargs)
         self._row_cache = None
         self._col_cache = None
+        self._action_libs_cache = None
 
     def clear_cache(self):
         print '--- CLEAR INGRID CACHE', self.oid()
         self._row_cache = None
         self._col_cache = None
+        self._action_libs_cache = None
 
     def get_related_config_oids(self):
         return []#self.root().project().get_ingrid_config_oids()
 
     def _get_asset_and_action_libs(self):
+        if self._action_libs_cache is not None:
+            return self._action_libs_cache
+
         # !! THIS SHOULD BE CACHED, ITS USED IN get_cell() !!
         libs = []
         for asset in self._pack.assets.mapped_items():
             if libs:
                 libs.append((asset, self._SEP))
-            libs.extend([ (asset, i) for i in asset.action_libs.mapped_items() ])
+            for action_lib in asset.action_libs.mapped_items():
+                status = action_lib.status.get()
+                if status == 'OOP':
+                    continue
+                libs.append((asset, action_lib))
+
+        self._action_libs_cache = libs
         return libs
 
     def get_rows(self):
@@ -47,8 +58,6 @@ class PackReport(InGridConfig):
                 continue
 
             status = action_lib.status.get()
-            if status == 'OOP':
-                continue
             icon = ('icons.status', status)
 
             asset_name = action_lib.asset.name()
