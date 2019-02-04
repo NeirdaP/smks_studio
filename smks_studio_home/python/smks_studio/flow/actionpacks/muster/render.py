@@ -10,10 +10,10 @@ from smks_studio.flow.organ.file.browsing.browser import PDPlayer
 from smks_studio.flow.organ.file.file import ExploreEditAction
 
 
-def ensure_folder_exists(muster, session, project_name, pack_name, asset_name, dept):
+def ensure_folder_exists(muster, session, project_name, pack_name, output_folder, asset_name, dept):
     folders = muster._get_folders(session)
 
-    job_path = [project_name, pack_name, asset_name, dept]
+    job_path = [project_name, pack_name] + output_folder.split('_') + [asset_name, dept]
 
     folder_id = muster._get_folder(session, job_path, folders)
     if folder_id is None:
@@ -22,7 +22,7 @@ def ensure_folder_exists(muster, session, project_name, pack_name, asset_name, d
 
 
 def submit_vray_job(
-        project, pack_name, dept, project_tools_path,
+        project, pack_name, delivery_folder, dept, project_tools_path,
         scene_path, vrak_path, output_path, maya_project_path,
         render_eids, cam_name,
         first, last, step, image_extension, image_width, image_height, env,
@@ -80,7 +80,8 @@ def submit_vray_job(
 
     job_ids = []
     parent_id = ensure_folder_exists(muster, session, project_name,
-                                     pack_name, os.path.basename(scene_path).split('_', 1)[0], dept)
+                                     pack_name, delivery_folder,
+                                     os.path.basename(scene_path).split('_', 1)[0], dept)
 
     for render_eid in render_eids:
         render_name = render_eid.rsplit('/', 1)[-1]
@@ -190,9 +191,8 @@ class SubmitRenderAction(flow.Action):
 
         first, last, step = self.muster_group.get_frame_range()
         width, height = self.muster_group.get_output_resolution()
-
-        submit_vray_job(self.root().project(),
-                        self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack.name(),
+        pack =  self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack
+        submit_vray_job(self.root().project(), pack.name(), pack.output_folder.get(),
                         'Lighting', self.muster_group.get_project_tools_path(),
                         self.muster_group.get_scene_path(), self.muster_group.get_vrak_path(),
                         self.muster_group.get_output_path(), self.muster_group.get_maya_project_path(),
