@@ -54,6 +54,8 @@ class _AbstractAssetReport(InGridConfig):
         rows = []
         for action_lib in self._get_action_libs():
             status = action_lib.status.get()
+            if status == 'OOP':
+                continue
             icon = ('icons.status', status)
             rows.append(
                 dict(
@@ -189,7 +191,7 @@ class AssetRenderReport(_AbstractAssetReport):
             s = ['NO Scene !']
 
         v = []
-        vrak_exists = render.vrak.exists.get()
+        vrak_exists = render.stage.exists.get()
         if not vrak_exists:
             icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
             bg = '#880000'

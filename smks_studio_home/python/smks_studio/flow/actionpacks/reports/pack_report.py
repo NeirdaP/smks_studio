@@ -46,6 +46,11 @@ class PackReport(InGridConfig):
                 ))
                 continue
 
+            status = action_lib.status.get()
+            if status == 'OOP':
+                continue
+            icon = ('icons.status', status)
+
             asset_name = action_lib.asset.name()
             rows.append(
                 dict(
@@ -53,7 +58,7 @@ class PackReport(InGridConfig):
                     oid=action_lib.oid(),
                     bg=None,
                     fg=None,
-                    icon=None
+                    icon=icon
                 )
             )
 
