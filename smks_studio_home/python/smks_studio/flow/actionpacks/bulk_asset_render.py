@@ -565,7 +565,7 @@ class BulkAssetRender(flow.Object, FolderMixin):
 
     asset_action_framing = flow.Parent()
 
-    vrak = flow.Child(RenderVrak)
+    stage = flow.Child(RenderVrak)
     scene = flow.Child(RenderScene)
     blast = flow.Child(BlastFolder)
     render = flow.Child(RenderFolder)

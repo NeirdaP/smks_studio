@@ -336,7 +336,7 @@ class MusterRenderGroup(AbstractMusterRenderGroup):
         return self.render_group.scene.filename.get()
 
     def get_vrak_path(self):
-        return self.render_group.vrak.filename.get()
+        return self.render_group.stage.filename.get()
 
     def get_cam_name(self):
         return 'cam_id0:camera'
