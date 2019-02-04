@@ -369,6 +369,11 @@ class RenderScene(UnversionnedMayaScene):
         maya.cmds.setAttr(camera + '.nearClipPlane', 1)
         maya.cmds.setAttr(camera + '.farClipPlane', 100)
 
+        # hide some arbitrary stuff:
+        names = self.render_group.blast_hide_names.get()
+        for n in names.split(' '):
+            maya.cmds.setAttr(n+'.visibility', 0)
+
         maya.cmds.playblast(
             startTime=start,
             endTime=end,
@@ -561,6 +566,7 @@ class BulkAssetRender(flow.Object, FolderMixin):
     with flow.group('Config'):
         first = flow.Computed()
         last = flow.Computed()
+        blast_hide_names = flow.Param('_ASSETS_|Bank|LightSet')
 
     def compute_child_value(self, child_value):
         if child_value is self.first:

@@ -155,7 +155,6 @@ class MusterBlastAllAction(flow.Action):
         return ['Go !']
 
     def run(self, button):
-        i = 0
         pack = self._pack
         for asset in pack.assets.mapped_items():
             for action_lib in asset.action_libs.mapped_items():
@@ -164,9 +163,6 @@ class MusterBlastAllAction(flow.Action):
                     print '# BLASTING', framing.oid()
                     print '#'
                     framing.render.blast.muster_submit()
-                    i += 1
-                    if i >3:
-                        break
 
 # class DynBlastAllAction(flow.Action):
 #
