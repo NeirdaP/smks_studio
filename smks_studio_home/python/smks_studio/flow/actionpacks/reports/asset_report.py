@@ -217,7 +217,7 @@ class AssetRenderReport(_AbstractAssetReport):
             icon=icon,
         )
 
-    def _get_actions_for_framing_oid(self, oid):
+    def _get_actions_for_oid(self, oid):
         return (
             ('Play Blast', oid+'/render/blast/play'),
             ('Open Vrak', oid+'/render/vrak/vrak_edit'),
