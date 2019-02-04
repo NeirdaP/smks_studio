@@ -61,11 +61,11 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def register_view_types(self):
         super(SmksGuiSession, self).register_view_types()
 
-        type_name = self.main_window_manager.register_view_type(SessionToolBar)
-        self.main_window_manager.add_view(type_name)
+        type_name = self.register_view_type(SessionToolBar)
+        self.add_view(type_name)
 
-        type_name = self.main_window_manager.register_view_type(ScriptView)
-        self.main_window_manager.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
+        type_name = self.register_view_type(ScriptView)
+        self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_jobs:
             type_name = self.register_view_type(jobs_view.JobsView)
