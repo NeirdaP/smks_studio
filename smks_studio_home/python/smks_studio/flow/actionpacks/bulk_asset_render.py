@@ -498,6 +498,8 @@ class BlastFolder(File):
             self.blast_job.oid()
         ])
         env = MayaEnv2015(os.environ.copy()).get_env()
+        # run_mayapy is responsible to find mayapy.exe, do not specify it:
+        env.pop('MAYAPY')
 
         muster = self.root().project().muster
         job_id = muster.submit_script_job(
@@ -506,7 +508,7 @@ class BlastFolder(File):
             dept='Anim',
             parent=self.blast_job,
             env=env,
-            pools='SUPA_ALL',
+            pools='SUPAFARM',
             paused=True,
         )
         print 'Muster Job Created:', job_id
