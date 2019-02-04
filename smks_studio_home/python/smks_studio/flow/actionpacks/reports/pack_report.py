@@ -3,6 +3,7 @@ from kabaret import flow
 
 from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
 
+from .asset_report import AssetAnimReport, AssetRenderReport
 
 class PackReport(InGridConfig):
 
@@ -73,27 +74,23 @@ class PackReport(InGridConfig):
         self._col_cache = columns
         return columns
 
+    @classmethod
+    def get_framing_cell(cls, framing):
+        return AssetAnimReport.get_framing_cell(framing)
+
     def get_cell(self, row, column):
         asset, action = self._get_asset_and_action_libs()[row]
         if action == self._SEP:
             return dict(
-                display='---{}---'.format(asset.name()),
-                bg='#000000'
+                display='==== {} ===='.format(asset.name()),
+                bg='#000000',
+                oid=asset.oid()
             )
 
         framing_name = self.get_columns()[column]['display']
         if framing_name in action.framings.mapped_names():
             framing = action.framings.get_mapped(framing_name)
-            bg = '#880000'
-            fg = '#FF8888'
-            display = 'Missing'
-            icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
-            if framing.exists.get():
-                bg = '#008800'
-                fg = '#88FF88'
-                icon = ('icons.gui', 'correct-symbol')
-                display = 'Found'
-            oid = framing.oid()
+            return self.get_framing_cell(framing)
         else:
             bg = None
             fg = None

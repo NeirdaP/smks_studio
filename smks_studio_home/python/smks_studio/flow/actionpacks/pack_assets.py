@@ -9,7 +9,10 @@ from .asset_actions import AssetActionLibs
 
 from .reports import USE_INGRID
 if USE_INGRID:
-    from .reports.asset_report import AssetReport, ShowInGridDialogAction
+    from .reports.asset_report import (
+        AssetAnimReport, AssetRenderReport,
+        ShowInGridDialogAction
+    )
 
 class GotoSourceAction(flow.Action):
 
@@ -35,6 +38,7 @@ class Asset(flow.Object, FolderMixin):
 
     ICON = ('icons.flow', 'asset')
 
+    _assets = flow.Parent()
     pack = flow.Parent(2)
 
     status = flow.Param('NYS').ui(editable=False) # use actions !
@@ -42,7 +46,8 @@ class Asset(flow.Object, FolderMixin):
     action_libs = flow.Child(AssetActionLibs).ui(show_filter=True)
 
     if USE_INGRID:
-        asset_report = flow.Child(AssetReport).ui(hidden=True)
+        asset_anim_report = flow.Child(AssetAnimReport).ui(hidden=True)
+        asset_render_report = flow.Child(AssetRenderReport).ui(hidder=True)
         open_report = flow.Child(ClearCacheShowInGridDialogAction)
 
     with flow.group('Source'):
@@ -63,8 +68,30 @@ class Asset(flow.Object, FolderMixin):
 
     def get_ingrid_config_oids(self):
         return [
-            self.asset_report.oid(),
+            self.asset_anim_report.oid(),
+            self.asset_render_report.oid(),
         ]
+
+    def get_prev_asset(self):
+        names = self._assets.mapped_names()
+        try:
+            index = names.index(self.name())
+        except ValueError:
+            return None
+
+        return self._assets.get_mapped(names[index - 1])
+
+    def get_next_asset(self):
+        names = self._assets.mapped_names()
+        if self.name() == names[-1]:
+            index = -1
+        else:
+            try:
+                index = names.index(self.name())
+            except ValueError:
+                return None
+        return self._assets.get_mapped(names[index + 1])
+
 
 #
 #

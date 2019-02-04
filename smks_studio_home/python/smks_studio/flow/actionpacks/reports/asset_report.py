@@ -1,17 +1,22 @@
 
+import os
+
 from kabaret import flow
 
 from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
 
 
-class AssetReport(InGridConfig):
+class _AbstractAssetReport(InGridConfig):
 
     _asset = flow.Parent()
 
     def __init__(self, *args, **kwargs):
-        super(AssetReport, self).__init__(*args, **kwargs)
+        super(_AbstractAssetReport, self).__init__(*args, **kwargs)
         self._row_cache = None
         self._col_cache = None
+
+    def get_config_name(self):
+        return self._asset.name()+' ABSTRACT REPORT !!!'
 
     def clear_cache(self):
         print '--- CLEAR INGRID CACHE', self.oid()
@@ -19,7 +24,23 @@ class AssetReport(InGridConfig):
         self._col_cache = None
 
     def get_related_config_oids(self):
-        return []#self.root().project().get_ingrid_config_oids()
+        related = []
+
+        prev_asset = self._asset.get_prev_asset()
+        if prev_asset is not None:
+            related.extend(prev_asset.get_ingrid_config_oids())
+
+        related.extend(self._asset.pack.get_ingrid_config_oids())
+
+        my_reports = self._asset.get_ingrid_config_oids()
+        my_oid = self.oid()
+        related.extend([ r for r in my_reports if r != my_oid ])
+
+        next_asset = self._asset.get_next_asset()
+        if next_asset is not None:
+            related.extend(next_asset.get_ingrid_config_oids())
+
+        return related
 
     def _get_action_libs(self):
         # !! THIS SHOULD BE CACHED, ITS USED IN get_cell() !!
@@ -59,35 +80,24 @@ class AssetReport(InGridConfig):
         self._col_cache = columns
         return columns
 
+    @classmethod
+    def get_framing_cell(self, framing):
+        raise NotImplementedError()
+
     def get_cell(self, row, column):
         action = self._get_action_libs()[row]
         framing_name = self.get_columns()[column]['display']
         if framing_name in action.framings.mapped_names():
             framing = action.framings.get_mapped(framing_name)
-            bg = '#880000'
-            fg = '#FF8888'
-            display = 'Missing'
-            icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
-            if framing.exists.get():
-                bg = '#008800'
-                fg = '#88FF88'
-                icon = ('icons.gui', 'correct-symbol')
-                display = 'Found'
-            oid = framing.oid()
+            return self.get_framing_cell(framing)
         else:
-            bg = None
-            fg = None
-            icon = None
-            oid = None
-            display = ''
-
-        return dict(
-            display=display,
-            oid=oid,
-            bg=bg,
-            fg=fg,
-            icon=icon,
-        )
+            return dict(
+                display = '',
+                bg = None,
+                fg = None,
+                icon = None,
+                oid = None,
+            )
 
     def get_action(self, *row_column_pairs):
         all_actions = []
@@ -99,3 +109,105 @@ class AssetReport(InGridConfig):
             if oid is not None:
                 actions.append(('Explore', oid+'/explore'))
         return all_actions
+
+
+class AssetAnimReport(_AbstractAssetReport):
+
+    def get_config_name(self):
+        return self._asset.name()+' Anim'
+
+    @classmethod
+    def get_framing_cell(cls, framing):
+        bg = '#880000'
+        fg = '#FF8888'
+        display = 'Missing'
+        icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+
+        fexists = framing.exists.get()
+        mexists = framing.asset_motion.exists.get()
+
+        if fexists and mexists:
+            bg = '#008800'
+            fg = '#88FF88'
+            icon = ('icons.gui', 'correct-symbol')
+            display = 'Framed + Animated'
+
+        elif fexists:
+            dexists = os.path.exists(framing.asset_motion.item_path.get())
+            if dexists:
+                bg = '#888800'
+                fg = '#FFFF88'
+                icon = ('icons.gui', 'correct-symbol')
+                display = 'Framed + Default Anim'
+            else:
+                display = 'Framed + NO ANIM'
+
+        elif mexists:
+            bg = '#008888'
+            fg = '#88FFFF'
+            icon = ('icons.gui', 'correct-symbol')
+            display = 'NO CAM + Animated'
+
+        else:
+            display = 'NO CAM + NO ANIM'
+
+
+        oid = framing.oid()
+        return dict(
+            display=display,
+            oid=oid,
+            bg=bg,
+            fg=fg,
+            icon=icon,
+        )
+
+class AssetRenderReport(_AbstractAssetReport):
+
+    def get_config_name(self):
+        return self._asset.name()+' Render'
+
+    @classmethod
+    def get_framing_cell(cls, framing):
+        bg = '#008800'
+        fg = '#88FF88'
+        display = 'Scene, Vrak and Blast exist'
+        icon = ('icons.gui', 'correct-symbol')
+
+        render = framing.render
+
+        s = []
+        scene_exists = render.scene.exists.get()
+        if not scene_exists:
+            icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+            bg = '#880000'
+            fg = '#FF8888'
+            s = ['NO Scene !']
+
+        v = []
+        vrak_exists = render.vrak.exists.get()
+        if not vrak_exists:
+            icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+            bg = '#880000'
+            fg = '#FF8888'
+            v = ['NO Vrak !']
+
+        b = []
+        blast_exists = render.blast.exists.get()
+        if not blast_exists:
+            icon = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+            bg = '#880000'
+            fg = '#FF8888'
+            b = ['NO Blast !']
+
+        info = [] + s + v + b
+        if info:
+            display = ' - '.join(info)
+
+        oid = framing.oid()
+        return dict(
+            display=display,
+            oid=oid,
+            bg=bg,
+            fg=fg,
+            icon=icon,
+        )
