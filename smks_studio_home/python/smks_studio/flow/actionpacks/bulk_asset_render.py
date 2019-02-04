@@ -19,7 +19,7 @@ from smks_studio.flow.organ.utils.python import get_call_script
 from smks_studio.flow.organ.project.film.lighting import MayaContextTools
 
 from .studiolibrary_tools import StudioLibraryTools
-
+from .muster.render import MusterRenderGroup
 
 #
 # ------------------------------------------------------ MAYAPY STUFF
@@ -481,7 +481,7 @@ class BlastFolder(File):
 #
 
 # -> use firegreen awesomw submiter as base here when ready:
-class RenderFolder(flow.Object):
+class RenderFolder(MusterRenderGroup):
 
     ICON = 'muster8'
 
@@ -489,8 +489,8 @@ class RenderFolder(flow.Object):
     dirname = flow.Computed()
 
     def compute_child_value(self, child_value):
-        if child_value is self.filename:
-            self.filename.set(
+        if child_value is self.dirname:
+            self.dirname.set(
                 os.path.join(
                     self.render_group.path(),
                     'Img'
@@ -501,6 +501,7 @@ class RenderFolder(flow.Object):
         return (
             self.render_group.first.get(),
             self.render_group.last.get(),
+            1
         )
 #
 # ------------------------------------------------------ MAIN GROUP

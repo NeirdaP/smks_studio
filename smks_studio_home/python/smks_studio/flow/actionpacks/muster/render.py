@@ -160,7 +160,7 @@ def submit_vray_job(
 
 class SubmitRenderAction(flow.Action):
 
-    ICON = 'muster'
+    ICON = 'muster8'
 
     CANCEL, OK = 'Cancel', 'Submit'
 
@@ -196,7 +196,7 @@ class SubmitRenderAction(flow.Action):
                         self.render_group.get_render_eids(), self.render_group.get_cam_name(), first, last, step,
                         self.render_group.get_output_extension(), width, height, self.render_group.get_render_env(),
                         self.job_settings.pool.get(), self.job_settings.priority.get(),
-                        self.job_settings.packet_size.get(), self.job_settings.pause.get())
+                        self.job_settings.packet_size.get(), self.job_settings.paused.get())
 
     def compute_child_value(self, child_value):
         if child_value is self.width:
@@ -207,10 +207,10 @@ class SubmitRenderAction(flow.Action):
             self.extension.set(self.render_group.get_output_extension())
         elif child_value is self.start:
             self.start.set(self.render_group.get_frame_range()[0])
-        elif child_value is self.start:
-            self.start.set(self.render_group.get_frame_range()[1])
-        elif child_value is self.start:
-            self.start.set(self.render_group.get_frame_range()[2])
+        elif child_value is self.end:
+            self.end.set(self.render_group.get_frame_range()[1])
+        elif child_value is self.step:
+            self.step.set(self.render_group.get_frame_range()[2])
         else:
             super(SubmitRenderAction, self).compute_child_value(child_value)
 
@@ -315,7 +315,7 @@ class MusterRenderGroup(AbstractMusterRenderGroup):
             self.dirname.set(
                 os.path.join(
                     self.render_group.path(),
-                    'Img'
+                    'RenderOut'
                 )
             )
 
@@ -340,3 +340,6 @@ class MusterRenderGroup(AbstractMusterRenderGroup):
 
     def get_cam_name(self):
         return 'cam_id0:camera'
+
+    def get_render_eids(self):
+        return ['Renderers/RGB']
