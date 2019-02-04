@@ -220,7 +220,7 @@ class OpenRenderedAction(PDPlayer):
     render_group = flow.Parent()
 
     def _get_edited_path(self, button):
-        return self.render_group.render_folder()
+        return self.render_group.get_output_path()
 
 
 class ExploreRenderedAction(ExploreEditAction):
@@ -228,7 +228,7 @@ class ExploreRenderedAction(ExploreEditAction):
     render_group = flow.Parent()
 
     def _get_edited_path(self, button):
-        return self.render_group.render_folder()
+        return self.render_group.get_output_path()
 
 
 class AbstractMusterRenderGroup(flow.Object):
