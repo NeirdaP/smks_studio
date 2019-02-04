@@ -433,8 +433,9 @@ class BlastSceneJob(MayaPyJob):
         action = framing.asset_actions
         asset = action.asset
         pack = asset.pack
-        return '{}_{}-yo'.format(
+        return '{}_{}_{}-yo'.format(
             pack.name(),
+            pack.output_folder.get(),
             asset.name(),
         )
 
