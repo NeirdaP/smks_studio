@@ -144,56 +144,79 @@ class ListFramingStuffAction(_ListAction):
                     lines.append(t)
         return lines
 
-
-class DynBlastAllAction(flow.Action):
+class MusterBlastAllAction(flow.Action):
 
     _pack = flow.Parent()
-
-    only_missings = flow.BoolParam(True)
-    start_index = flow.IntParam(1)
-    concurent_launches = flow.IntParam(4)
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        self.message.set('')
-        return ['Blast All Framings for All Actions']
+        return ['Go !']
 
     def run(self, button):
-        only_missing = self.only_missings.get()
-        current = 0
-        first_launch = self.start_index.get()
-        last_launch = first_launch+self.concurent_launches.get()
-
+        i = 0
         pack = self._pack
         for asset in pack.assets.mapped_items():
             for action_lib in asset.action_libs.mapped_items():
                 for framing in action_lib.framings.mapped_items():
-                    current += 1
-                    if current > last_launch:
-                        self.message.set('Max Processed Reach.\nSetting next first_launch...')
-                        self.start_index.set(current-1)
-                        return self.get_result(close=False)
-                    if current < first_launch:
-                        continue
-                    path = framing.render.get_dyn_blast_path()
-                    if only_missing and os.path.exists(path):
-                        current -= 1
-                        continue
-                    if not framing.render.scene.can_maya_build():
-                        print '!!!'
-                        print '!!!'
-                        print '!!! SKIPING DYN BLAST: cannot build', framing.render.oid()
-                        print '!!!'
-                        print '!!!'
-                        current -= 1
-                        continue
-                    framing.render.dyn_blast.submit()
+                    print '#'
+                    print '# BLASTING', framing.oid()
+                    print '#'
+                    framing.render.blast.muster_submit()
+                    i += 1
+                    if i >3:
+                        break
 
-        self.message.set('<font color=orange>Everything Processed</font>')
-        self.start_index.set(1)
-        return self.get_result(close=False)
+# class DynBlastAllAction(flow.Action):
+#
+#     _pack = flow.Parent()
+#
+#     only_missings = flow.BoolParam(True)
+#     start_index = flow.IntParam(1)
+#     concurent_launches = flow.IntParam(4)
+#
+#     def needs_dialog(self):
+#         return True
+#
+#     def get_buttons(self):
+#         self.message.set('')
+#         return ['Blast All Framings for All Actions']
+#
+#     def run(self, button):
+#         only_missing = self.only_missings.get()
+#         current = 0
+#         first_launch = self.start_index.get()
+#         last_launch = first_launch+self.concurent_launches.get()
+#
+#         pack = self._pack
+#         for asset in pack.assets.mapped_items():
+#             for action_lib in asset.action_libs.mapped_items():
+#                 for framing in action_lib.framings.mapped_items():
+#                     current += 1
+#                     if current > last_launch:
+#                         self.message.set('Max Processed Reach.\nSetting next first_launch...')
+#                         self.start_index.set(current-1)
+#                         return self.get_result(close=False)
+#                     if current < first_launch:
+#                         continue
+#                     path = framing.render.get_dyn_blast_path()
+#                     if only_missing and os.path.exists(path):
+#                         current -= 1
+#                         continue
+#                     if not framing.render.scene.can_maya_build():
+#                         print '!!!'
+#                         print '!!!'
+#                         print '!!! SKIPING DYN BLAST: cannot build', framing.render.oid()
+#                         print '!!!'
+#                         print '!!!'
+#                         current -= 1
+#                         continue
+#                     framing.render.dyn_blast.submit()
+#
+#         self.message.set('<font color=orange>Everything Processed</font>')
+#         self.start_index.set(1)
+#         return self.get_result(close=False)
 
 class UpdateLengthFromMotionClips(flow.Action):
 
@@ -203,6 +226,10 @@ class UpdateLengthFromMotionClips(flow.Action):
         return True
 
     def get_buttons(self):
+        self.message.set(
+            'This will read the length of studio-library asset animation '
+            'and save it to the action-lib length parameter.'
+        )
         return ['Go']
 
     def run(self, button):
@@ -221,6 +248,8 @@ class UpdateLengthFromMotionClips(flow.Action):
 
 class InitializeAllRenderStages(flow.Action):
 
+    ICON = 'vrak'
+
     _pack = flow.Parent()
 
     skip_existings = flow.BoolParam(True)
@@ -232,12 +261,17 @@ class InitializeAllRenderStages(flow.Action):
         return ['Go']
 
     def run(self, button):
+        skip_existings = self.skip_existings.get()
         pack = self._pack
         for asset in pack.assets.mapped_items():
             for action_lib in asset.action_libs.mapped_items():
                 for framing in action_lib.framings.mapped_items():
-                    stage = framing.render.stage
-                    print stage.filename.get()
+                    stage = framing.render.vrak
+                    if skip_existings and stage.exists.get():
+                        print '-skiped', stage.oid()
+                        continue
+                    print 'Initializing', stage.oid()
+                    stage.do_initialize(True)
 
 class OutputFolderPresetsAction(flow.Action):
 
@@ -305,7 +339,8 @@ class ActionsPack(flow.Object, FolderMixin):
 
     with flow.group('Tools'):
         list_studiolibrary_files = flow.Child(ListFramingStuffAction)
-        dyn_blast_all = flow.Child(DynBlastAllAction)
+        init_all_render_stages = flow.Child(InitializeAllRenderStages)
+        muster_blast_all = flow.Child(MusterBlastAllAction)
         update_length_from_motion_clips = flow.Child(UpdateLengthFromMotionClips)
 
         if USE_INGRID:

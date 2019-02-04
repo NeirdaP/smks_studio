@@ -31,7 +31,6 @@ class MayaPyJob(MayaLocalJob):
     def submit(self):
         # !!!! THIS IS A FULL DUPLICATE OF BASE CLASSE
         # just to add MAYA_VP2_DEVICE_OVERRIDE env var !!!
-        # + to return the Popen so that caller can wait for it to finish !!!
 
         env = MayaEnv2015(os.environ.copy())
 
@@ -48,7 +47,7 @@ class MayaPyJob(MayaLocalJob):
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
                                                             subprocess.list2cmdline(command_args))
-        return subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
+        subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
 
     def get_buttons(self):
         return []
@@ -428,6 +427,17 @@ class BlastSceneJob(MayaPyJob):
         else:
             scene.maya_open_and_blast(self._blast_folder.get_blast_path())
 
+    def path_basename(self):
+        # needed by organ muster stuff...
+        framing = self._blast_folder.render_group.asset_action_framing
+        action = framing.asset_actions
+        asset = action.asset
+        pack = asset.pack
+        return '{}_{}-yo'.format(
+            pack.name(),
+            asset.name(),
+        )
+
 class SubmitBlastAction(flow.Action):
 
     _blast_folder = flow.Parent()
@@ -436,14 +446,18 @@ class SubmitBlastAction(flow.Action):
         return True
 
     def get_buttons(self):
-        return ['Show Job', 'Submit Job']
+        return ['Show Job', 'Submit Local Job', 'Submit Muster Job']
 
     def run(self, button):
         if button == 'Show Job':
             return self.get_result(
                 next_action=self._blast_folder.blast_job.oid()
             )
-        self._blast_folder.blast_job.submit()
+        elif button == 'Submit Local Job':
+            self._blast_folder.blast_job.submit()
+
+        elif button == 'Submit Muster Job':
+            self._blast_folder.muster_submit()
 
 
 class ShowBlastAction(PDPlayer):
@@ -476,6 +490,26 @@ class BlastFolder(File):
         blast_path = self.filename.get() + '/' + basename
         return blast_path
 
+    def muster_submit(self):
+        worker_module_name = "smks_studio.flow.organ.run_mayapy"
+        args = ' '.join([
+            '-m',
+            worker_module_name,
+            self.blast_job.oid()
+        ])
+        env = MayaEnv2015(os.environ.copy()).get_env()
+
+        muster = self.root().project().muster
+        job_id = muster.submit_script_job(
+            r"I:/bin/Python273_KBR/python.exe",
+            args,
+            dept='Anim',
+            parent=self.blast_job,
+            env=env,
+            pools='SUPA_ALL',
+            paused=True,
+        )
+        print 'Muster Job Created:', job_id
 #
 # ------------------------------------------------------ RENDER FOLDER
 #
