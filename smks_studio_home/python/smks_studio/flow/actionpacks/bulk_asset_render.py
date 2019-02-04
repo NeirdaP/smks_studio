@@ -371,6 +371,17 @@ class RenderScene(UnversionnedMayaScene):
 
         # hide some arbitrary stuff:
         names = self.render_group.blast_hide_names.get()
+
+        # select all geom + set display smoothness
+        selection_set = '{name}_id0:{name}_BKSN'.format(
+            name=self.render_group.asset_action_framing.asset_actions.asset.name()
+        )
+        maya.cmds.select(selection_set)
+        maya.cmds.displaySmoothness(
+            divisionsU=3, divisionsV=3, pointsWire=16, pointsShaded=4, polygonObject=3
+        )
+        maya.cmds.select([])
+
         for n in names.split(' '):
             maya.cmds.setAttr(n+'.visibility', 0)
 

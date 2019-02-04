@@ -47,19 +47,21 @@ class _AbstractAssetReport(InGridConfig):
         return self._asset.action_libs.mapped_items()
 
     def get_rows(self):
-        if self._row_cache is not None:
+        if 0 and self._row_cache is not None:
             return self._row_cache
 
         asset_name = self._asset.name()
         rows = []
         for action_lib in self._get_action_libs():
+            status = action_lib.status.get()
+            icon = ('icons.status', status)
             rows.append(
                 dict(
                     display='{} {}'.format(asset_name, action_lib.name()),
                     oid=action_lib.oid(),
                     bg=None,
                     fg=None,
-                    icon=None
+                    icon=icon
                 )
             )
 
@@ -99,15 +101,18 @@ class _AbstractAssetReport(InGridConfig):
                 oid = None,
             )
 
-    def get_action(self, *row_column_pairs):
+    def _get_actions_for_oid(self, oid):
+        return ()
+
+    def get_actions(self, *row_column_pairs):
         all_actions = []
         for row, column in row_column_pairs:
-            actions = []
-            all_actions.append(actions)
             cell = self.get_cell(row, column)
             oid = cell.get('oid')
             if oid is not None:
-                actions.append(('Explore', oid+'/explore'))
+                all_actions.extend(
+                    self._get_actions_for_oid(oid)
+                )
         return all_actions
 
 
@@ -210,4 +215,10 @@ class AssetRenderReport(_AbstractAssetReport):
             bg=bg,
             fg=fg,
             icon=icon,
+        )
+
+    def _get_actions_for_framing_oid(self, oid):
+        return (
+            ('Play Blast', oid+'/render/blast/play'),
+            ('Open Vrak', oid+'/render/vrak/vrak_edit'),
         )
