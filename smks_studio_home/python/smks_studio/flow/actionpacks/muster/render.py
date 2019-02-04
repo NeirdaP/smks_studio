@@ -10,10 +10,10 @@ from smks_studio.flow.organ.file.browsing.browser import PDPlayer
 from smks_studio.flow.organ.file.file import ExploreEditAction
 
 
-def ensure_folder_exists(muster, session, project_name, dept):
+def ensure_folder_exists(muster, session, project_name, pack_name, asset_name, dept):
     folders = muster._get_folders(session)
 
-    job_path = [project_name, dept]
+    job_path = [project_name, pack_name, asset_name, dept]
 
     folder_id = muster._get_folder(session, job_path, folders)
     if folder_id is None:
@@ -22,7 +22,7 @@ def ensure_folder_exists(muster, session, project_name, dept):
 
 
 def submit_vray_job(
-        project, dept, project_tools_path,
+        project, pack_name, dept, project_tools_path,
         scene_path, vrak_path, output_path, maya_project_path,
         render_eids, cam_name,
         first, last, step, image_extension, image_width, image_height, env,
@@ -40,7 +40,7 @@ def submit_vray_job(
     # Muster API in no unicode compatible :/
     dept = str(dept)
     output_path = str(output_path)
-    maya_project_path = str(maya_project_path)
+    maya_project_path = str(maya_project_path.replace('\\', '/'))
     pools = str(pools)
     render_eids = [str(i) for i in render_eids]
     cam_name = cam_name
@@ -79,7 +79,8 @@ def submit_vray_job(
     env_str = muster.dict_to_env_str(env)
 
     job_ids = []
-    parent_id = ensure_folder_exists(muster, session, project_name, dept)
+    parent_id = ensure_folder_exists(muster, session, project_name,
+                                     pack_name, os.path.basename(scene_path).split('_', 1)[0], dept)
 
     for render_eid in render_eids:
         render_name = render_eid.rsplit('/', 1)[-1]
@@ -164,7 +165,7 @@ class SubmitRenderAction(flow.Action):
 
     CANCEL, OK = 'Cancel', 'Submit'
 
-    render_group = flow.Parent()
+    muster_group = flow.Parent()
 
     with flow.group('Image Settings'):
         width = flow.Computed()
@@ -187,30 +188,32 @@ class SubmitRenderAction(flow.Action):
         if button == self.CANCEL:
             return
 
-        first, last, step = self.render_group.get_frame_range()
-        width, height = self.render_group.get_output_resolution()
+        first, last, step = self.muster_group.get_frame_range()
+        width, height = self.muster_group.get_output_resolution()
 
-        submit_vray_job(self.root().project(), 'Lighting', self.render_group.get_project_tools_path(),
-                        self.render_group.get_scene_path(), self.render_group.get_vrak_path(),
-                        self.render_group.get_output_path(), self.render_group.get_maya_project_path(),
-                        self.render_group.get_render_eids(), self.render_group.get_cam_name(), first, last, step,
-                        self.render_group.get_output_extension(), width, height, self.render_group.get_render_env(),
+        submit_vray_job(self.root().project(),
+                        self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack.name(),
+                        'Lighting', self.muster_group.get_project_tools_path(),
+                        self.muster_group.get_scene_path(), self.muster_group.get_vrak_path(),
+                        self.muster_group.get_output_path(), self.muster_group.get_maya_project_path(),
+                        self.muster_group.get_render_eids(), self.muster_group.get_cam_name(), first, last, step,
+                        self.muster_group.get_output_extension(), width, height, self.muster_group.get_render_env(),
                         self.job_settings.pool.get(), self.job_settings.priority.get(),
                         self.job_settings.packet_size.get(), self.job_settings.paused.get())
 
     def compute_child_value(self, child_value):
         if child_value is self.width:
-            self.width.set(self.render_group.get_output_resolution()[0])
+            self.width.set(self.muster_group.get_output_resolution()[0])
         elif child_value is self.height:
-            self.height.set(self.render_group.get_output_resolution()[1])
+            self.height.set(self.muster_group.get_output_resolution()[1])
         elif child_value is self.extension:
-            self.extension.set(self.render_group.get_output_extension())
+            self.extension.set(self.muster_group.get_output_extension())
         elif child_value is self.start:
-            self.start.set(self.render_group.get_frame_range()[0])
+            self.start.set(self.muster_group.get_frame_range()[0])
         elif child_value is self.end:
-            self.end.set(self.render_group.get_frame_range()[1])
+            self.end.set(self.muster_group.get_frame_range()[1])
         elif child_value is self.step:
-            self.step.set(self.render_group.get_frame_range()[2])
+            self.step.set(self.muster_group.get_frame_range()[2])
         else:
             super(SubmitRenderAction, self).compute_child_value(child_value)
 
