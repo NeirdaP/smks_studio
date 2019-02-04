@@ -526,13 +526,13 @@ class Muster(flow.Object):
                 
                 newJob.attributeSetString('environmental_variables', env_str)
                 
-                image_name = os.path.join(destination_folder, img_basename)
+                image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
 
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
                 )
                 #pre_render_cmd = '"python \\"import sys; import pprint; pprint.pprint(sys.path)\\"'
-                extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
+                extra = '-rl %s -im %r -of "%s" -x %s -y %s -cam %s -preRender %s' % (
                     vrak_render_layer,
                     image_name,
                     image_extension,
@@ -705,7 +705,7 @@ class Muster(flow.Object):
         return job_ids
 
     def submit_script_job(self, cmd, flags, dept, parent, env=None, pools='SUPA_ALL',
-                          priority=1, packet_size=5, paused=True):
+                          priority=1, packet_size=1, paused=True):
         # FIXME: many things here duplicate from flow.minus.jobs, it should be built from arguments
         if env is None:
             env = dict()
@@ -743,13 +743,12 @@ class Muster(flow.Object):
         newJob = self._MClientAPI.MJob()
         newJob.setName(str(job_name))
 
-
         newJob.setParentId(-1)
         newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
         newJob.setJobType(self._MClientAPI.MJob.kJobTypeJob)
 
         newJob.setPriority(priority)
-        newJob.setPacketType(self._MTemplateAPI.kTemplateMultiframe)
+        newJob.setPacketType(self._MTemplateAPI.kTemplateSingleCommand)
         newJob.setPacketSize(packet_size)
 
         newJob.setTemplateID(42)  # this is shell script
@@ -757,7 +756,7 @@ class Muster(flow.Object):
         newJob.setProject(project_name)
         newJob.setDepartment(dept)
 
-        newJob.attributeSetString('job_file', str(cmd))
+        newJob.attributeSetString('job_file', str(cmd.replace('/', '\\')))
         newJob.attributeSetString('SCRIPTFLAGS', str(flags))
 
         env_dict = env
