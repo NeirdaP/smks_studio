@@ -569,6 +569,8 @@ class RenderFolder(MusterRenderGroup):
                     'Img'
                 )
             )
+        else:
+            super(RenderFolder, self).compute_child_value(child_value)
 
     def get_frame_range(self):
         return (

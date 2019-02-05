@@ -223,6 +223,10 @@ class OpenRenderedAction(PDPlayer):
     render_group = flow.Parent()
 
     def _get_edited_path(self, button):
+        for root, dirs, files in os.walk(self.render_group.get_output_path()):
+            for filename in files:
+                if filename.endswith(('.exr', '.png')):
+                    return root
         return self.render_group.get_output_path()
 
 
@@ -235,6 +239,8 @@ class ExploreRenderedAction(ExploreEditAction):
 
 
 class AbstractMusterRenderGroup(flow.Object):
+
+    exists = flow.Computed().ui(editor='bool')
 
     submit_render = flow.Child(SubmitRenderAction)
     open_rendered = flow.Child(OpenRenderedAction)
@@ -307,6 +313,12 @@ class AbstractMusterRenderGroup(flow.Object):
     def get_maya_project_path(self):
         return self.root().project().get_maya_project_path()
 
+    def compute_child_value(self, child_value):
+        if child_value is self.exists:
+            self.exists.set(any(['Render_RGB' in dirname for dirname in os.listdir(self.get_output_path())]))
+        else:
+            super(AbstractMusterRenderGroup, self).compute_child_value(child_value)
+
 
 class MusterRenderGroup(AbstractMusterRenderGroup):
 
@@ -321,6 +333,8 @@ class MusterRenderGroup(AbstractMusterRenderGroup):
                     'RenderOut'
                 )
             )
+        else:
+            super(MusterRenderGroup, self).compute_child_value(child_value)
 
     def get_output_path(self):
         return self.dirname.get()
