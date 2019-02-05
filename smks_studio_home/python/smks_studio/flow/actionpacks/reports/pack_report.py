@@ -1,4 +1,6 @@
 
+import os
+
 from kabaret import flow
 
 from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
@@ -91,6 +93,30 @@ class PackReport(InGridConfig):
     @classmethod
     def get_framing_cell(cls, framing):
         return AssetAnimReport.get_framing_cell(framing)
+        #
+        # display = framing.name()
+        # bg = '#008888'
+        # fg = '#88FFFF'
+        # icon = None
+        # oid = framing.oid()
+        #
+        #
+        # if not framing.asset_motion.exists.get():
+        #     display = 'Default Anim'
+        #     bg = '#880088'
+        #     fg = '#FF88FF'
+        #     if 0 and not os.path.exists(framing.asset_motion.item_path.get()):
+        #         display = '! NO ANIM !'
+        #         bg = '#880000'
+        #         fg = '#FF8888'
+        #
+        # return dict(
+        #     display=display,
+        #     oid=oid,
+        #     bg=bg,
+        #     fg=fg,
+        #     icon=icon,
+        # )
 
     def get_cell(self, row, column):
         asset, action = self._get_asset_and_action_libs()[row]

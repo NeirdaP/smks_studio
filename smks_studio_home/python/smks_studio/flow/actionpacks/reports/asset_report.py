@@ -54,8 +54,6 @@ class _AbstractAssetReport(InGridConfig):
         rows = []
         for action_lib in self._get_action_libs():
             status = action_lib.status.get()
-            if status == 'OOP':
-                continue
             icon = ('icons.status', status)
             rows.append(
                 dict(
@@ -93,6 +91,9 @@ class _AbstractAssetReport(InGridConfig):
         framing_name = self.get_columns()[column]['display']
         if framing_name in action.framings.mapped_names():
             framing = action.framings.get_mapped(framing_name)
+            status = framing.asset_actions.status.get()
+            if status == 'OOP':
+                return dict(display='')
             return self.get_framing_cell(framing)
         else:
             return dict(
@@ -142,8 +143,8 @@ class AssetAnimReport(_AbstractAssetReport):
         elif fexists:
             dexists = os.path.exists(framing.asset_motion.item_path.get())
             if dexists:
-                bg = '#888800'
-                fg = '#FFFF88'
+                bg = '#008888'
+                fg = '#88FFFF'
                 icon = ('icons.gui', 'correct-symbol')
                 display = 'Framed + Default Anim'
             else:
