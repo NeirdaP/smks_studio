@@ -262,7 +262,7 @@ class InitializeAllRenderStages(flow.Action):
         for asset in pack.assets.mapped_items():
             for action_lib in asset.action_libs.mapped_items():
                 for framing in action_lib.framings.mapped_items():
-                    stage = framing.render.vrak
+                    stage = framing.render.stage
                     if skip_existings and stage.exists.get():
                         print '-skiped', stage.oid()
                         continue

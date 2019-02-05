@@ -57,10 +57,14 @@ class ActionPacksProject(flow.Object, FolderMixin):
         path = os.path.join(self.get_away_path(), 'MayaProjects')
         if not os.path.exists(path):
             os.makedirs(path)
-        return path
+        return path.replace('\\', '/')
 
     def get_user_away_path(self):
-        return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
+        return os.path.join(
+            self.get_away_path(),
+            'Users',
+            os.environ['USERNAME']
+        ).replace('\\', '/')
 
     def get_default_settings(self):
         return self._banks.create_bank
