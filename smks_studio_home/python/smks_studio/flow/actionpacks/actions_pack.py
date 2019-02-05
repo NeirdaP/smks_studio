@@ -5,6 +5,7 @@ from kabaret import flow
 
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.file.maya import MayaScene
+from smks_studio.flow.organ.muster.submit import JobSettingsGroup
 
 from .pack_actions import Actions
 from .pack_assets import Assets
@@ -163,6 +164,38 @@ class MusterBlastAllAction(flow.Action):
                     print '# BLASTING', framing.oid()
                     print '#'
                     framing.render.blast.muster_submit()
+
+
+class MusterRenderAllAction(flow.Action):
+
+    _pack = flow.Parent()
+    job_settings = flow.Child(JobSettingsGroup)
+
+    CANCEL, OK = 'Cancel', 'Vas y gro !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        pack = self._pack
+        for asset in pack.assets.mapped_items():
+            for action_lib in asset.action_libs.mapped_items():
+                for framing in action_lib.framings.mapped_items():
+                    print '#'
+                    print '# Rendering', framing.oid()
+                    print '#'
+                    submit_render_action = framing.render.render.submit_render
+                    submit_render_action.job_settings.pool.set(self.job_settings.pool.get())
+                    submit_render_action.job_settings.priority.set(self.job_settings.priority.get())
+                    submit_render_action.job_settings.packet_size.set(self.job_settings.packet_size.get())
+                    submit_render_action.job_settings.paused.set(self.job_settings.paused.get())
+                    framing.render.render.submit_render.run('')
 
 # class DynBlastAllAction(flow.Action):
 #
@@ -337,6 +370,7 @@ class ActionsPack(flow.Object, FolderMixin):
         list_studiolibrary_files = flow.Child(ListFramingStuffAction)
         init_all_render_stages = flow.Child(InitializeAllRenderStages)
         muster_blast_all = flow.Child(MusterBlastAllAction)
+        muster_render_all = flow.Child(MusterRenderAllAction)
         update_length_from_motion_clips = flow.Child(UpdateLengthFromMotionClips)
 
         if USE_INGRID:
