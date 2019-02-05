@@ -7,6 +7,7 @@ import getpass
 from kabaret import flow
 
 from smks_studio.flow.organ.file.file import File
+from smks_studio.flow.organ.file.maya import MayaSceneMayaProcs
 
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.action.vrak import VrakEdit
@@ -242,6 +243,25 @@ class RenderScene(UnversionnedMayaScene):
 
         if new_scene:
             maya.cmds.file(new=True, force=True)
+
+        print "###########"
+        print "########### HARD-CODED SETTINGS"
+        print "###########"
+        project = self.root().project()
+        def messager(*args):
+            print(' '.join([str(i) for i in args ]))
+        MayaSceneMayaProcs.apply_settings_script(
+            messager,
+            dict(
+                padding=4,
+                pixel_aspect_ratio=1.0,
+                height=1080,
+                width=1920,
+                frame_rate=25,
+                maya_project_path=project.get_maya_project_path(),
+                user_away_path=project.get_user_away_path(),
+            )
+        )
 
         if casting:
             print "###########"
