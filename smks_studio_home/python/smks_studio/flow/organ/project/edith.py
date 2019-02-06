@@ -126,4 +126,3 @@ class Edith(flow.Map, FolderMixin):
             edit = self.add(edit_name)
             self.touch()
         return edit
-    
