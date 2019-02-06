@@ -532,7 +532,7 @@ class Muster(flow.Object):
                     vrak_path, render_eid, project_name, project_tools_path,
                 )
                 #pre_render_cmd = '"python \\"import sys; import pprint; pprint.pprint(sys.path)\\"'
-                extra = '-rl %s -im %r -of "%s" -x %s -y %s -cam %s -preRender %s' % (
+                extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
                     vrak_render_layer,
                     image_name,
                     image_extension,
