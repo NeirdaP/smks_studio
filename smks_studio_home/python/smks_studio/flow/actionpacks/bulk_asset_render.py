@@ -449,7 +449,8 @@ class BlastSceneJob(MayaPyJob):
 
         scene = self.get_scene()
         loaded = False
-        if not scene.exists.get():
+        # UPDATE: alwasy regenerate the scene:
+        if 1 or not scene.exists.get():
             filename = scene.filename.get()
             scene.maya_build(new_scene=True, save_to=filename)
             loaded = True
@@ -483,6 +484,9 @@ class SubmitBlastAction(flow.Action):
         return True
 
     def get_buttons(self):
+        self.message.set(
+            '<font color=orange>Submitting will regenerate the Maya scene.</font>'
+        )
         return ['Show Job', 'Submit Local Job', 'Submit Muster Job']
 
     def run(self, button):
