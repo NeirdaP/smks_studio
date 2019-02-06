@@ -181,13 +181,70 @@ class AssetRenderReport(_AbstractAssetReport):
         return self._asset.name()+' Render'
 
     @classmethod
+    def _error_cell(cls, oid, msg):
+        return dict(
+            display=msg,
+            oid=oid,
+            fg='#FF8888',
+            bg='#880000',
+            icon=('icons.gui', 'cross-mark-on-a-black-circle-background'),
+        )
+
+    @classmethod
+    def _warn_cell(cls, oid, msg):
+        return dict(
+            display=msg,
+            oid=oid,
+            fg='#FFFF88',
+            bg='#888800',
+            icon=('icons.gui', 'cross-mark-on-a-black-circle-background'),
+        )
+
+    @classmethod
+    def _ok_cell(cls, oid, msg=''):
+        return dict(
+            display=msg,
+            oid=oid,
+            fg='#88FF88',
+            bg='#008800',
+            icon=('icons.gui', 'correct-symbol'),
+        )
+
+    @classmethod
     def get_framing_cell(cls, framing):
         bg = '#008800'
         fg = '#88FF88'
         display = 'Scene, Vrak and Blast exist'
         icon = ('icons.gui', 'correct-symbol')
 
+        oid = framing.oid()
+
         render = framing.render
+
+        cam_pose = framing.item_path.get()
+        asset_motion = framing.asset_motion.item_path.get()
+        blast = render.blast.filename.get()
+
+        if not os.path.exists(cam_pose):
+            return cls._error_cell(oid, 'NO CAM POSE')
+
+        if not os.path.exists(asset_motion):
+            return cls._error_cell(oid, 'NO ANIM')
+
+        if not os.path.exists(blast):
+            return cls._error_cell(oid, 'NO BLAST')
+
+        asset_motion_mt = os.path.getmtime(asset_motion)
+        blast_mt = os.path.getmtime(blast)
+
+        if asset_motion_mt > blast_mt:
+            return cls._warn_cell(oid, 'New ANIM')
+
+        cam_pose_mt = os.path.getmtime(cam_pose)
+        if cam_pose_mt > blast_mt:
+            return cls._warn_cell(oid, 'New CAM')
+
+        return cls._ok_cell(oid)
 
         s = []
         scene_exists = render.scene.exists.get()
@@ -217,7 +274,6 @@ class AssetRenderReport(_AbstractAssetReport):
         if info:
             display = ' - '.join(info)
 
-        oid = framing.oid()
         return dict(
             display=display,
             oid=oid,
