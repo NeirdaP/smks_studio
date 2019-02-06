@@ -103,8 +103,7 @@ def configuration_from_preset(preset_name):
     return session, host, port, cluster, database, password, debug
 
 
-def main(args):
-    session_name, host, port, cluster_name, db, password, debug = configuration_from_preset(args[0] if args else '')
+def run_session(session_name, host, port, cluster_name, db, password, debug):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
@@ -112,5 +111,7 @@ def main(args):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    argv = sys.argv[1:]
+    session_name, host, port, cluster_name, db, password, debug = configuration_from_preset(argv[0] if argv else '')
+    run_session(session_name, host, port, cluster_name, db, password, debug)
 
