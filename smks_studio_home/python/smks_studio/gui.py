@@ -86,11 +86,32 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         if got_jobs:
             jobs_actor.Jobs(self)
 
-if __name__ == '__main__':
-    argv = sys.argv[1:]  # get ride of first args wich is script filename
-    session_name, host, port, cluster_name, db, password, debug, remaining_args \
-        = SmksGuiSession.parse_command_line_args(argv)
+
+def configuration_from_preset(preset_name):
+    host = "192.168.1.215"
+    port = "6379"
+    cluster = "SMKS_DEV"
+    session = "Supamonks"
+    password = None
+    database = '0'
+    debug = False
+
+    if preset_name == 'BETA':
+        debug = True
+        session = "TEST_BETA"
+
+    return session, host, port, cluster, database, password, debug
+
+
+def run_session(session_name, host, port, cluster_name, db, password, debug):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
     session.close()
+
+
+if __name__ == '__main__':
+    argv = sys.argv[1:]
+    session_name, host, port, cluster_name, db, password, debug = configuration_from_preset(argv[0] if argv else '')
+    run_session(session_name, host, port, cluster_name, db, password, debug)
+

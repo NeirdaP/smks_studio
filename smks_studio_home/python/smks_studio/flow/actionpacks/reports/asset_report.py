@@ -169,6 +169,12 @@ class AssetAnimReport(_AbstractAssetReport):
             icon=icon,
         )
 
+    def _get_actions_for_oid(self, oid):
+        return (
+            ('Play Blast', oid+'/render/blast/play'),
+            ('Open Anim', oid+'/../../../../anim/scene/maya_edit'),
+        )
+
 class AssetRenderReport(_AbstractAssetReport):
 
     def get_config_name(self):
