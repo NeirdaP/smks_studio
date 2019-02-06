@@ -73,7 +73,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if got_ingrid:
             type_name = self.register_view_type(ingrid_view.InGridView)
-            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
+            self.add_view(type_name, area=QtCore.Qt.RightDockWidgetArea)
 
     def _create_actors(self):
         '''
@@ -103,13 +103,14 @@ def configuration_from_preset(preset_name):
     return session, host, port, cluster, database, password, debug
 
 
-if __name__ == '__main__':
-    if len(sys.argv) > 1:
-        preset = sys.argv[1]
-    else:
-        preset = ''
-    session_name, host, port, cluster_name, db, password, debug = configuration_from_preset(preset)
+def main(args):
+    session_name, host, port, cluster_name, db, password, debug = configuration_from_preset(args[0] if args else '')
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
     session.close()
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
+
