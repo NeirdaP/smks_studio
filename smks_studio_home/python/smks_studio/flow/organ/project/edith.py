@@ -126,8 +126,3 @@ class Edith(flow.Map, FolderMixin):
             edit = self.add(edit_name)
             self.touch()
         return edit
-
-    def bake_order(self):
-        mn = self._mapped_names
-        for name in self.mapped_names():
-            mn.set_score(name, 0)
