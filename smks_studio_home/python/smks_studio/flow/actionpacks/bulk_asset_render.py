@@ -514,9 +514,22 @@ class BlastFolder(File):
 
     render_group = flow.Parent()
 
+    first_frame_filename = flow.Computed()
+
     blast_job = flow.Child(BlastSceneJob)
     submit = flow.Child(SubmitBlastAction)
     play = flow.Child(ShowBlastAction)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.first_frame_filename:
+            path = self.filename.get()
+            image_name = path.split('\\')[-2]
+            path = os.path.join(path, image_name + '.0001.jpg')
+            self.first_frame_filename.set(
+                path
+            )
+        else:
+            return super(BlastFolder,self).compute_child_value(child_value)
 
     def path_basename(self):
         return 'Blast'

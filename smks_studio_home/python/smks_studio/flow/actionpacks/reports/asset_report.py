@@ -223,7 +223,7 @@ class AssetRenderReport(_AbstractAssetReport):
 
         cam_pose = framing.item_path.get()
         asset_motion = framing.asset_motion.item_path.get()
-        blast = render.blast.filename.get()
+        blast = render.blast.first_frame_filename.get()
 
         if not os.path.exists(cam_pose):
             return cls._error_cell(oid, 'NO CAM POSE')
