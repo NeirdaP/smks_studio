@@ -73,7 +73,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if got_ingrid:
             type_name = self.register_view_type(ingrid_view.InGridView)
-            self.add_view(type_name, area=QtCore.Qt.RightDockWidgetArea)
+            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
     def _create_actors(self):
         '''
