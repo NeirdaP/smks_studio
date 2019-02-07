@@ -45,7 +45,6 @@ def submit_vray_job(
     render_eids = [str(i) for i in render_eids]
     cam_name = cam_name
     image_extension = str(image_extension)
-    vrak_render_layer = 'VRAK'
 
     project_name = str(project.name())
 
@@ -63,7 +62,6 @@ def submit_vray_job(
     logger.info('output_path : %r' % output_path)
     logger.info('maya_project_path: %r' % maya_project_path)
     logger.info('cam name   : %r' % cam_name)
-    logger.info('vrak render layer: %r' % vrak_render_layer)
     logger.info('render eids : %r' % render_eids)
     logger.info('range       : %r, %r, %r' % (first, last, step))
     logger.info('extension   : %r' % image_extension)
@@ -131,8 +129,7 @@ def submit_vray_job(
             vrak_path, render_eid, project_name, project_tools_path,
         )
         # pre_render_cmd = '"python \\"import sys; import pprint; pprint.pprint(sys.path)\\"'
-        extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
-            vrak_render_layer,
+        extra = '-im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
             image_name,
             image_extension,
             image_width,
