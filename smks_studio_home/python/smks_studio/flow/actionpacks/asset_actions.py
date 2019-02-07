@@ -66,9 +66,52 @@ class AssetAnimItem(ActionLibItem):
         )
 
 
+class _SetValueAction(flow.Action):
+
+    VALUE = '???'
+
+    _value = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._value.set(self.VALUE)
+
+class SetNYSAction(_SetValueAction):
+    VALUE = 'NYS'
+    ICON = ('icons.status', VALUE)
+
+class SetWIPAction(_SetValueAction):
+    VALUE = 'WIP'
+    ICON = ('icons.status', VALUE)
+
+class SetRVWAction(_SetValueAction):
+    VALUE = 'RVW'
+    ICON = ('icons.status', VALUE)
+
+class SetDONEAction(_SetValueAction):
+    VALUE = 'DONE'
+    ICON = ('icons.status', VALUE)
+
+class WorkStatusValue(flow.values.Value):
+
+    CHOICES = (
+        'NYS', 'WIP', 'RVW', 'DONE'
+    )
+
+    nys = flow.Child(SetNYSAction)
+    wip = flow.Child(SetWIPAction)
+    rvw = flow.Child(SetRVWAction)
+    done = flow.Child(SetDONEAction)
+
+
 class FramingItem(ActionLibItem):
 
     asset_actions = flow.Parent(2)
+
+    anim_status = flow.Param('NYS', WorkStatusValue).ui(editable=False).watched()
+    framing_status = flow.Param('NYS', WorkStatusValue).ui(editable=False).watched()
 
     asset_motion = flow.Child(AssetAnimItem)
     render = flow.Child(BulkAssetRender)
@@ -76,6 +119,10 @@ class FramingItem(ActionLibItem):
     def path(self):
         return self.asset_actions.get_framing_path(self)
 
+    def child_value_changed(self, child_value):
+        if child_value in (self.framing_status, self.anim_status):
+            # Update the maps showing me
+            self.touch()
 
 class FramingItems(flow.DynamicMap):
 
@@ -90,26 +137,28 @@ class FramingItems(flow.DynamicMap):
         return self._libs.get_action(self._lib).get_framings()
 
     def columns(self):
-        return ['Framing', 'Asset Anim', 'Cam Pose']
+        return ['Framing', 'Anim', 'Cam']
 
     def get_item_path(self, item):
         return self._libs.get_action
 
     def _fill_row_cells(self, row, item):
         row['Framing'] = item.name()
-        row['Asset Anim'] = item.asset_motion.exists.get()
-        row['Cam Pose'] = item.exists.get()
+        row['Anim'] = ''#item.asset_motion.exists.get() and 'exists' or 'missing'
+        row['Cam'] = ''#item.exists.get() and 'exists' or 'missing'
 
     def _fill_row_style(self, style, item, row):
-        if item.asset_motion.exists.get():
-            style['Asset Anim_icon'] = ('icons.gui', 'correct-symbol')
-        else:
-            style['Asset Anim_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
-
-        if item.exists.get():
-            style['Cam Pose_icon'] = ('icons.gui', 'correct-symbol')
-        else:
-            style['Cam Pose_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+        style['Anim_icon'] = ('icons.status', item.anim_status.get())
+        style['Cam_icon'] = ('icons.status', item.framing_status.get())
+        # if item.asset_motion.exists.get():
+        #     style['Asset Anim_icon'] = ('icons.gui', 'correct-symbol')
+        # else:
+        #     style['Asset Anim_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
+        #
+        # if item.exists.get():
+        #     style['Cam Pose_icon'] = ('icons.gui', 'correct-symbol')
+        # else:
+        #     style['Cam Pose_icon'] = ('icons.gui', 'cross-mark-on-a-black-circle-background')
 
 
 class _SetStatusAction(flow.Action):
@@ -129,6 +178,9 @@ class SetStatusAction_WAIT(_SetStatusAction):
     STATUS = 'WAIT'
     ICON = ('icons.status', STATUS)
 
+    def allow_context(self, context):
+        return context == 'Flow.details'
+
 class SetStatusAction_WIP(_SetStatusAction):
     STATUS = 'WIP'
     ICON = ('icons.status', STATUS)
@@ -145,6 +197,8 @@ class SetStatusAction_OOP(_SetStatusAction):
     STATUS = 'OOP'
     ICON = ('icons.status', STATUS)
 
+    def allow_context(self, context):
+        return context == 'Flow.details'
 
 class DropToDefaultMotionSourceValueConnectAction(flow.ConnectAction):
     #FIXME: drop target is not activated on 'Param' gui :'(
@@ -168,6 +222,9 @@ class SelectMotionSourceAction(flow.Action):
 
     _action_lib = flow.Parent(2)
     _value = flow.Parent()
+
+    def allow_context(self, context):
+        return context == 'Flow.inline'
 
     def needs_dialog(self):
         return True

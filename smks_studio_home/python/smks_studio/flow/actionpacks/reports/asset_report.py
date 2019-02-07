@@ -50,6 +50,7 @@ class _AbstractAssetReport(InGridConfig):
         if 0 and self._row_cache is not None:
             return self._row_cache
 
+        pack_name = self._asset.pack.name()
         asset_name = self._asset.name()
         rows = []
         for action_lib in self._get_action_libs():
@@ -57,7 +58,8 @@ class _AbstractAssetReport(InGridConfig):
             icon = ('icons.status', status)
             rows.append(
                 dict(
-                    display='{} {}'.format(asset_name, action_lib.name()),
+                    #display='{} {} [{}]'.format(pack_name, asset_name, action_lib.name()),
+                    display='{} - {}'.format(asset_name, action_lib.name()),
                     oid=action_lib.oid(),
                     bg=None,
                     fg=None,
@@ -97,11 +99,11 @@ class _AbstractAssetReport(InGridConfig):
             return self.get_framing_cell(framing)
         else:
             return dict(
-                display = '',
-                bg = None,
-                fg = None,
-                icon = None,
-                oid = None,
+                display='',
+                bg=None,
+                fg=None,
+                icon=None,
+                oid=None,
             )
 
     def _get_actions_for_oid(self, oid):
@@ -125,6 +127,26 @@ class AssetAnimReport(_AbstractAssetReport):
         return self._asset.name()+' Anim'
 
     @classmethod
+    def _get_color(cls, cam_status, anim_status):
+        bg = '#008888'
+        fg = '#88FFFF'
+
+        if cam_status == anim_status == 'DONE':
+            bg = '#008800'
+            fg = '#88FF88'
+        elif cam_status == anim_status == 'NYS':
+            bg = None
+            fg = None
+        elif 'WIP' in (cam_status, anim_status):
+            bg = '#FFDD88'
+            fg = '#FF8800'
+        elif 'RVW' in (cam_status, anim_status):
+            bg = '#FF88DD'
+            fg = '#FF0088'
+
+        return bg, fg
+
+    @classmethod
     def get_framing_cell(cls, framing):
         bg = '#880000'
         fg = '#FF8888'
@@ -135,26 +157,29 @@ class AssetAnimReport(_AbstractAssetReport):
         mexists = framing.asset_motion.exists.get()
 
         if fexists and mexists:
-            bg = '#008800'
-            fg = '#88FF88'
             icon = ('icons.gui', 'correct-symbol')
-            display = 'Framed + Animated'
+            cam_status = framing.framing_status.get()
+            anim_status = framing.anim_status.get()
+            bg, fg = cls._get_color(cam_status, anim_status)
+            display = 'Framed {}\nAnimated {}'.format(cam_status, anim_status)
 
         elif fexists:
             dexists = os.path.exists(framing.asset_motion.item_path.get())
             if dexists:
-                bg = '#008888'
-                fg = '#88FFFF'
+                # bg = '#008888'
+                # fg = '#88FFFF'
                 icon = ('icons.gui', 'correct-symbol')
-                display = 'Framed + Default Anim'
+                cam_status = framing.framing_status.get()
+                anim_status = framing.anim_status.get()
+                bg, fg = cls._get_color(cam_status, anim_status)
+                display = 'Framed {}\nDefault Anim {}'.format(cam_status, anim_status)
             else:
                 display = 'Framed + NO ANIM'
 
         elif mexists:
-            bg = '#008888'
-            fg = '#88FFFF'
-            icon = ('icons.gui', 'correct-symbol')
-            display = 'NO CAM + Animated'
+            bg = None
+            fg = '#FF8888'
+            display = 'NO CAM + Animated {}'.format(framing.anim_status.get())
 
         else:
             display = 'NO CAM + NO ANIM'
