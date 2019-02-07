@@ -391,6 +391,8 @@ class CreateDeliveryManifestAction(flow.Action):
         for asset in pack.assets.mapped_items():
             asn = asset.name()
             for action_lib in asset.action_libs.mapped_items():
+                if action_lib.status.get() == 'OOP':
+                    continue
                 an = action_lib.name()
                 for framing in action_lib.framings.mapped_items():
                     fn = framing.name()
