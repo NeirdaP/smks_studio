@@ -356,6 +356,83 @@ class OutputFolderValue(flow.values.Value):
 
         return presets
 
+class CreateDeliveryManifestAction(flow.Action):
+
+    _pack = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set(
+            '<h3>'
+            'This will create a file <i>"delivery_manifest_<Framing>_[BLAST|RGB|OCC].txt"</i> '
+            'in the OUT folder. Each file will contain a list of all '
+            'the frames to delivery from the current <i>Output Folder</i> '
+            '</h3>'
+        )
+        return ['Go']
+
+    def run(self, button):
+        '''
+        one seq per cam, with
+            all assets for an action, all assets for an action
+
+        '''
+        pack = self._pack
+        output_folder = pack.output_folder.get().strip()
+        out_path = self._pack.get_output_root_path()+'/{}/_delivery'.format(output_folder)
+        if not os.path.exists(out_path):
+            os.makedirs(out_path)
+
+        all_images = [] # list of ((framing, action, asset), (blast, rgb, occ)
+
+        framing_names = []
+        for asset in pack.assets.mapped_items():
+            asn = asset.name()
+            for action_lib in asset.action_libs.mapped_items():
+                if action_lib.status.get() == 'OOP':
+                    continue
+                an = action_lib.name()
+                for framing in action_lib.framings.mapped_items():
+                    fn = framing.name()
+                    framing_names.append(fn)
+
+                    blasts, rgbs, occs = framing.render.get_layers_frames()
+
+                    for blast, rgb, occ in zip(blasts, rgbs, occs):
+                        all_images.append((
+                            (fn, an, asn), (blast, rgb, occ)
+                        ))
+
+        all_images.sort()
+        blast_fh = None
+        rgb_fh = None
+        occ_fh = None
+        last_framing = None
+        try:
+            for ((f,a,ass), (blast, rgb, occ)) in all_images:
+                if f != last_framing:
+                    if rgb_fh is not None:
+                        rgb_fh.close()
+                        occ_fh.close()
+                    blast_fh = open(out_path+'/delivery_manifest_{}_BLAST.txt'.format(f), 'w')
+                    rgb_fh = open(out_path+'/delivery_manifest_{}_RGB.txt'.format(f), 'w')
+                    occ_fh = open(out_path+'/delivery_manifest_{}_OCC.txt'.format(f), 'w')
+                    last_framing = f
+
+                blast_fh.write(blast + '\n')
+                rgb_fh.write(rgb + '\n')
+                occ_fh.write(occ + '\n')
+                print rgb
+        finally:
+            if blast_fh is not None:
+                rgb_fh.close()
+            if rgb_fh is not None:
+                rgb_fh.close()
+            if occ_fh is not None:
+                occ_fh.close()
+
 class ActionsPack(flow.Object, FolderMixin):
 
     project = flow.Parent(2)
@@ -372,7 +449,7 @@ class ActionsPack(flow.Object, FolderMixin):
         muster_blast_all = flow.Child(MusterBlastAllAction)
         muster_render_all = flow.Child(MusterRenderAllAction)
         update_length_from_motion_clips = flow.Child(UpdateLengthFromMotionClips)
-
+        create_delivery_manifests = flow.Child(CreateDeliveryManifestAction)
         if USE_INGRID:
             pack_report = flow.Child(PackReport).ui(hidden=True)
             open_report = flow.Child(ShowInGridDialogAction)

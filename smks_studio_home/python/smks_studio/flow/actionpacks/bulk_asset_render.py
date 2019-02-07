@@ -662,4 +662,19 @@ class BulkAssetRender(flow.Object, FolderMixin):
         #     super(BulkAssetRender, self).path_dirname(), 'Renders'
         # )
 
+    def get_layers_frames(self):
+        length = self.asset_action_framing.asset_actions.length.get()
+        blast_path = self.blast.filename.get()
+        render_path = self.render.dirname.get()
+        base = self.namespace()
 
+        blast_tmpl = '{path}/{base}.{frame:04d}.jpg'
+        blasts = [ blast_tmpl.format(base=base, frame=f, path=blast_path) for f in range(1, length+1) ]
+
+        rgb_tmpl = '{path}/{base}-Render_RGB/rgba/{base}-Render_RGB_VRAK.rgba.{frame:04d}.exr'
+        rgbs = [ rgb_tmpl.format(base=base, frame=f, path=render_path) for f in range(1, length+1) ]
+
+        occ_tmpl = '{path}/{base}-Render_RGB/AO/{base}-Render_RGB_VRAK.AO.{frame:04d}.exr'
+        occs = [ occ_tmpl.format(base=base, frame=f, path=render_path) for f in range(1, length+1) ]
+
+        return blasts, rgbs, occs
