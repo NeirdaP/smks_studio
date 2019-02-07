@@ -195,7 +195,7 @@ class SubmitRenderAction(flow.Action):
 
         first, last, step = self.muster_group.get_frame_range()
         width, height = self.muster_group.get_output_resolution()
-        pack =  self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack
+        pack = self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack
         submit_vray_job(self.root().project(), pack.name(), pack.output_folder.get(),
                         'Lighting', self.muster_group.get_project_tools_path(),
                         self.muster_group.get_scene_path(), self.muster_group.get_vrak_path(),
@@ -319,7 +319,10 @@ class AbstractMusterRenderGroup(flow.Object):
 
     def compute_child_value(self, child_value):
         if child_value is self.exists:
-            self.exists.set(any(['Render_RGB' in dirname for dirname in os.listdir(self.get_output_path())]))
+            if os.path.exists(self.get_output_path()):
+                self.exists.set(any(['Render_RGB' in dirname for dirname in os.listdir(self.get_output_path())]))
+            else:
+                self.exists.set(False)
         else:
             super(AbstractMusterRenderGroup, self).compute_child_value(child_value)
 
