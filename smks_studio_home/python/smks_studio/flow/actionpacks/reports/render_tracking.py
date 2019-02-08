@@ -98,7 +98,7 @@ class RenderTrackingGrid(InGridConfig):
         ).get(status, '#008888')
 
         return dict(
-            display='NYS',
+            display=status,
             oid=render_oid,
             icon=icon,
             bg=bg,
