@@ -618,7 +618,8 @@ class _SetRenderStatusAction(flow.Action):
 
     def run(self, button):
         self._v.set(self.VALUE)
-
+        self._v._mng.parent.touch()
+        
 class SetRenderStatusAction_NYS(_SetRenderStatusAction):
     VALUE = 'NYS'
     ICON = ('icons.status', VALUE)
