@@ -141,6 +141,7 @@ class RenderTrackingGrid(InGridConfig):
         return (
             ('Play Blast', oid+'/blast/play'),
             ('Play Render', oid + '/render/open_rendered'),
+            ('Play AO', oid + '/render/open_AO'),
             ('Explore Render', oid + '/render/explore_rendered'),
         )
 
