@@ -15,6 +15,7 @@ from .pack_vrak import PackVrak
 from .reports import USE_INGRID
 if USE_INGRID:
     from .reports.pack_report import PackReport, ShowInGridDialogAction
+    from .reports.render_tracking import RenderTrackingGrid
 
 class CamScene(MayaScene):
     pass
@@ -452,6 +453,7 @@ class ActionsPack(flow.Object, FolderMixin):
         create_delivery_manifests = flow.Child(CreateDeliveryManifestAction)
         if USE_INGRID:
             pack_report = flow.Child(PackReport).ui(hidden=True)
+            render_tracking = flow.Child(RenderTrackingGrid).ui(hidden=True)
             open_report = flow.Child(ShowInGridDialogAction)
 
     def _get_path_folder_object(self):
@@ -460,6 +462,7 @@ class ActionsPack(flow.Object, FolderMixin):
     def get_ingrid_config_oids(self):
         return [
             self.pack_report.oid(),
+            self.render_tracking.oid(),
         ]
 
     def get_output_root_path(self):

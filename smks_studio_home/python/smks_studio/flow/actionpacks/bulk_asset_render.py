@@ -10,9 +10,10 @@ from smks_studio.flow.organ.file.file import File
 from smks_studio.flow.organ.file.maya import MayaSceneMayaProcs
 
 from smks_studio.flow.organ.file.path import FolderMixin
+from smks_studio.flow.organ.file.browsing.browser import PDPlayer
 from smks_studio.flow.organ.action.vrak import VrakEdit
 from smks_studio.flow.organ.action.maya import MayaEdit
-from smks_studio.flow.organ.file.browsing.browser import PDPlayer
+from smks_studio.flow.organ.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.organ.action.local_job import MayaLocalJob, MayaEnv2015, logging, subprocess, ReRunJobAction
 from smks_studio.flow.organ.utils.python import get_call_script
@@ -599,10 +600,56 @@ class RenderFolder(MusterRenderGroup):
 # ------------------------------------------------------ MAIN GROUP
 #
 
+class ExploreRenderAction(ExploreEditAction):
+
+    _render_group = flow.Parent()
+
+    def _get_raw_path(self):
+        return self._render_group.path()
+
+class _SetRenderStatusAction(flow.Action):
+
+    VALUE = '???'
+
+    _v = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._v.set(self.VALUE)
+        self._v._mng.parent.touch()
+        
+class SetRenderStatusAction_NYS(_SetRenderStatusAction):
+    VALUE = 'NYS'
+    ICON = ('icons.status', VALUE)
+
+class SetRenderStatusAction_WIP(_SetRenderStatusAction):
+    VALUE = 'WIP'
+    ICON = ('icons.status', VALUE)
+
+class SetRenderStatusAction_RVW(_SetRenderStatusAction):
+    VALUE = 'RVW'
+    ICON = ('icons.status', VALUE)
+
+class SetRenderStatusAction_DONE(_SetRenderStatusAction):
+    VALUE = 'DONE'
+    ICON = ('icons.status', VALUE)
+
+class RenderStatus(flow.values.Value):
+
+    NYS = flow.Child(SetRenderStatusAction_NYS)
+    WIP = flow.Child(SetRenderStatusAction_WIP)
+    RVW = flow.Child(SetRenderStatusAction_RVW)
+    DONE = flow.Child(SetRenderStatusAction_DONE)
 
 class BulkAssetRender(flow.Object, FolderMixin):
 
     asset_action_framing = flow.Parent()
+
+    explore = flow.Child(ExploreRenderAction)
+
+    status = flow.Param('NYS', RenderStatus).ui(editable=False)
 
     stage = flow.Child(RenderVrak)
     scene = flow.Child(RenderScene)
@@ -662,8 +709,11 @@ class BulkAssetRender(flow.Object, FolderMixin):
         #     super(BulkAssetRender, self).path_dirname(), 'Renders'
         # )
 
-    def get_layers_frames(self):
-        length = self.asset_action_framing.asset_actions.length.get()
+    def get_layers_frames(self, override_length=None):
+        if override_length is not None:
+            length = override_length
+        else:
+            length = self.asset_action_framing.asset_actions.length.get()
         blast_path = self.blast.filename.get()
         render_path = self.render.dirname.get()
         base = self.namespace()

@@ -230,6 +230,14 @@ class OpenRenderedAction(PDPlayer):
                     return root
         return self.render_group.get_output_path()
 
+class OpenRenderedOCCAction(PDPlayer):
+
+    render_group = flow.Parent(2)
+
+    def _get_edited_path(self, button):
+        blasts, rgbs, occs = self.render_group.get_layers_frames(override_length=1)
+        print occs
+        return occs[0]
 
 class ExploreRenderedAction(ExploreEditAction):
 
@@ -245,6 +253,7 @@ class AbstractMusterRenderGroup(flow.Object):
 
     submit_render = flow.Child(SubmitRenderAction)
     open_rendered = flow.Child(OpenRenderedAction)
+    open_AO = flow.Child(OpenRenderedOCCAction)
     explore_rendered = flow.Child(ExploreRenderedAction)
 
     def get_output_path(self):
