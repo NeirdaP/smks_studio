@@ -18,7 +18,7 @@ from ....utils.python import get_call_script
 
 def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene, first, last):
 
-    from ....organ_procs import assets as assets_module
+    from smks_studio.flow.organ.organ_procs import assets as assets_module
 
     nb_steps = 3
     
@@ -30,6 +30,7 @@ def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene
 
     # This must be called to trigger next jobs in the pipeline:
     worker.set_progress(2, nb_steps, 'Triggering Validation Pipeline.')
+    worker.action.on_validated_cfx_scene()
 
 
 class InitCFXSceneJob(MayaLocalJob):
@@ -90,6 +91,8 @@ class InitCFXSceneJob(MayaLocalJob):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._group.cfx_task.cfx.trigger_on_validate()
+        self._group.cfx_task.cfx.touch()
+        self._group.cfx_task.touch()
 
 
 class SubmitInitCFXSceneAction(RunJobAction):
