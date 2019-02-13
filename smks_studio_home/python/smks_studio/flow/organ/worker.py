@@ -79,7 +79,6 @@ class WorkerSession(KabaretSession):
             self.job.on_error(str(err) + '\n' + '*'*10 + '\n\nInternal:\n' + traceback.format_exc())
             for i in range(10):
                 sys.stderr.write('.')
-                sys.stderr.flush()
                 time.sleep(1)
         else:
             self.job.finish()

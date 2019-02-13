@@ -216,7 +216,7 @@ class MayaLocalJob(LocalJob):
             command_args = ['start', 'cmd', '/C'] + command_args # use /K instead of /C to keep shell open ?
             shell = True
 
-        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n',
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
                                                                 subprocess.list2cmdline(command_args))
         subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
 
