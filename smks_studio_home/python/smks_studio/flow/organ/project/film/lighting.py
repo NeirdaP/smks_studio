@@ -286,6 +286,14 @@ def do_show_vrak(proj_name, project_python_path, stage_path):
     maya_vrak_embedded.show(proj_name, project_python_path, stage_path)
 
 
+def get_current_vrak_app():
+    import slop.gui.embedded
+
+    if slop.gui.embedded.MAIN_WIN:
+        return slop.gui.embedded.MAIN_WIN.app
+    return None
+
+
 class OpenVrak(MayaToolActionScript):
     
     _lighting = flow.Parent(3)
@@ -328,14 +336,103 @@ class MayaContextVrakTools(flow.Object):
     reboot_vrak = flow.Child(RebootVrak)
 
 
-class NotImplementedAction(flow.Action):
-    
+class SendVrakToBank(flow.Action):
+
+    _shot = flow.Parent(3)
+    _lighting = flow.Parent(2)
+
+    publish_message = flow.Param("")
+    validate = flow.Param(False).ui(editor='bool')
+
+    CANCEL, OK = 'Cancel', 'Send Changes and Publish!'
+
+    def get_asset(self):
+        shot = self._shot
+        casting = shot.casting
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
+            if asset.name() == shot.name():
+                return asset
+        raise Exception('Could not find asset of Work Case :/')
+
+    def needs_dialog(self):
+        return True
+
     def get_buttons(self):
-        self.message.set('Sorry, not implemented yet...')
-        return ['Don\'t worry, I\'ll do it myself...']
-        
+        if not get_current_vrak_app():
+            self.message.set("Cannot find any Vrak instance bro !")
+            return [self.CANCEL]
+
+        try:
+            asset = self.get_asset()
+        except Exception as e:
+            self.message.set(e.message)
+            return [self.CANCEL]
+
+        lighting_stage_path = self._lighting.stage.filename.get()
+        asset_stage_path = asset.shad_render.stage.filename.get()
+
+        self.message.set("You are about to send %r opinions into %r" % (lighting_stage_path, asset_stage_path))
+        return [self.CANCEL, self.OK]
+
+    def publish(self):
+        asset = self.get_asset()
+
+        asset.shad_render.stage.publish.publish_message.set(self.publish_message.get())
+        asset.shad_render.vsl.publish.publish_message.set(self.publish_message.get())
+        asset.shad_render.stage.publish.validate.set(self.validate.get())
+        asset.shad_render.vsl.publish.validate.set(self.validate.get())
+
+        asset.shad_render.stage.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+        asset.shad_render.vsl.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+
     def run(self, button):
-        return
+        if button == self.CANCEL:
+            return
+
+        app = get_current_vrak_app()
+        asset = self.get_asset()
+        affected_item = app.session().stage().get_affected_items()
+
+        if not affected_item:
+            self.message.set("No changes found...")
+            return self.get_result(close=False)
+
+        opinions = affected_item[0].get_opinions(True)
+        root_opinions = affected_item[0].get_opinions(False)
+        lighting_stage_path = self._lighting.stage.filename.get().replace('\\','/')
+        asset_stage_path = asset.shad_render.stage.filename.get().replace('\\','/')
+
+        lighting_stage = app.session().stage()
+        asset_stage = None
+        all_stages = app.session().stage().get_included_stages(True)
+
+        for stage in all_stages:
+            stage_filename = stage.filename().replace('\\','/')
+            if stage_filename == asset_stage_path:
+                asset_stage = stage
+                break
+
+        if not asset_stage:
+            self.message.set("Cannot find asset vrak stage %r :o !" % asset_stage_path)
+            return self.get_result(close=False)
+
+        if not lighting_stage:
+            self.message.set("Cannot find lighting vrak stage %r :o !" % lighting_stage_path)
+            return self.get_result(close=False)
+
+        for opinion in opinions:
+            if opinion.owner() == lighting_stage and opinion not in root_opinions:
+                opinion.change_owner(asset_stage)
+
+        lighting_stage.save(True)
+        asset_stage.save(True)
+        self.publish()
+
+        app.cmds.ctrl.item_opinions.refresh(None, [])
+
+        return self.get_result(close=True)
 
 
 class HairToolAction(MayaToolActionScript):
@@ -462,7 +559,7 @@ class MayaWorkCaseContextTools(MayaContextTools):
     _lighting = flow.Parent()
     
     shading_sep = flow.Param(None).ui(editor='label', text='<h2>Shading WCase Tools</h2>').ui(label='')
-    send_vrak_to_bank = flow.Child(NotImplementedAction)
+    send_vrak_to_bank = flow.Child(SendVrakToBank)
     
     hair_sep = flow.Param(None).ui(editor='label', text='<h2>Hair WCase Tools</h2>').ui(label='')
     create_hair_sets = flow.Child(CreateHairSetsAction)
