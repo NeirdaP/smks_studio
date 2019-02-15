@@ -369,10 +369,15 @@ class OpenSceneAction(flow.Action):
     _shad_anim_parent = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return self._shad_anim_parent.for_anim_scene.maya_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._shad_anim_parent.for_anim_scene.maya_edit.get_buttons()
+        self.message.set(self._shad_anim_parent.for_anim_scene.maya_edit.message.get())
+        return buttons
 
     def run(self, button):
-        self._shad_anim_parent.for_anim_scene.maya_edit.run(button)
+        return self._shad_anim_parent.for_anim_scene.maya_edit.run(button)
 
 
 class OpenArchiveAction(flow.Action):
@@ -382,10 +387,15 @@ class OpenArchiveAction(flow.Action):
     _shad_anim_parent = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return self._shad_anim_parent.static_cache.alembitch.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._shad_anim_parent.static_cache.alembitch.get_buttons()
+        self.message.set(self._shad_anim_parent.static_cache.alembitch.message.get())
+        return buttons
 
     def run(self, button):
-        self._shad_anim_parent.static_cache.alembitch.run(button)
+        return self._shad_anim_parent.static_cache.alembitch.run(button)
 
 
 class ShadAnim(AssetTask):

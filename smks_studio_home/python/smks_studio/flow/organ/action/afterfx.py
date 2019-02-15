@@ -30,16 +30,16 @@ class AfterFXEdit(EditAction):
 
     ICON = 'afterfx'
 
-    EDITOR_NAME = 'Alembitch'
+    EDITOR_NAME = 'After Effects'
 
-    _alembic_archive = flow.Parent()
+    _afterfx_file = flow.Parent()
 
     def _get_child_env(self, button):
         env = AfterFXEnv(os.environ.copy())
         return env.get_env()
 
     def _get_edited_path(self, button):
-        return self._alembic_archive.filename.get()
+        return self._afterfx_file.filename.get()
     
     @classmethod
     def find_executable(cls):

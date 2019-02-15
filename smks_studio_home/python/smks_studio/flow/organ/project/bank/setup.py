@@ -130,10 +130,15 @@ class OpenSceneAction(flow.Action):
     _setup_parent = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return self._setup_parent.scene.maya_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._setup_parent.scene.maya_edit.get_buttons()
+        self.message.set(self._setup_parent.scene.maya_edit.message.get())
+        return buttons
 
     def run(self, button):
-        self._setup_parent.scene.maya_edit.run(button)
+        return self._setup_parent.scene.maya_edit.run(button)
 
 
 class Setup(AssetTask):

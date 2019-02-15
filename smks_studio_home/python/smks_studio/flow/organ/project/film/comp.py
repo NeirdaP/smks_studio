@@ -855,10 +855,15 @@ class OpenNukeScriptAction(flow.Action):
     _comp_parent = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return self._comp_parent.script.nuke_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._comp_parent.script.nuke_edit.get_buttons()
+        self.message.set(self._comp_parent.script.nuke_edit.message.get())
+        return buttons
 
     def run(self, button):
-        self._comp_parent.script.nuke_edit.run(button)
+        return self._comp_parent.script.nuke_edit.run(button)
 
 
 class Comp(ShotTask):

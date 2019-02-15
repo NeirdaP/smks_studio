@@ -189,10 +189,15 @@ class OpenAEScriptAction(flow.Action):
     _polish_parent = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return self._polish_parent.script.edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._polish_parent.script.edit.get_buttons()
+        self.message.set(self._polish_parent.script.edit.message.get())
+        return buttons
 
     def run(self, button):
-        self._polish_parent.script.edit.run(button)
+        return self._polish_parent.script.edit.run(button)
 
 
 class Polish(ShotTask):

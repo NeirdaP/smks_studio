@@ -117,10 +117,15 @@ class OpenSceneAction(flow.Action):
     _hair_parent = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return self._hair_parent.scene.maya_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._hair_parent.scene.maya_edit.get_buttons()
+        self.message.set(self._hair_parent.scene.maya_edit.message.get())
+        return buttons
 
     def run(self, button):
-        self._hair_parent.scene.maya_edit.run(button)
+        return self._hair_parent.scene.maya_edit.run(button)
 
 
 class Hair(AssetTask):
