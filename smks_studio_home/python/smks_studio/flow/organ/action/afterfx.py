@@ -34,21 +34,29 @@ class AfterFXEdit(EditAction):
 
     _afterfx_file = flow.Parent()
 
+    PATHS = (
+        r'D:\adobe\Adobe After Effects CC 2018\Support Files\AfterFX.exe',
+        r'D:\Adobe\Adobe After Effects CS6\Support Files\AfterFX.exe',
+        r'C:\Program Files (x86)\Adobe\Adobe After Effects CS4\Support Files\AfterFX.exe',
+        r'C:\Program Files\Adobe\Adobe After Effects CC 2018\Support Files\AfterFX.exe'
+    )
+
+    _alembic_archive = flow.Parent()
+
     def _get_child_env(self, button):
         env = AfterFXEnv(os.environ.copy())
         return env.get_env()
 
     def _get_edited_path(self, button):
-        return self._afterfx_file.filename.get()
-    
+        return self._alembic_archive.filename.get()
+
     @classmethod
     def find_executable(cls):
-        afx_path = r'D:\adobe\Adobe After Effects CC 2018\Support Files\AfterFX.exe'
-        if not os.path.exists(afx_path):
-            afx_path = r'D:\Adobe\Adobe After Effects CS6\Support Files\AfterFX.exe'
-            if not os.path.exists(afx_path):
-                afx_path = r'C:\Program Files (x86)\Adobe\Adobe After Effects CS4\Support Files\AfterFX.exe'
-        return afx_path
+        for path in cls.PATHS:
+            if os.path.exists(path):
+                return path
+        logging.getLogger("kabaret.smks_studio.afterfx").warning("Can not find AfterFX executable")
+        return None
 
     def _get_executable(self, button):
         return self.find_executable()
