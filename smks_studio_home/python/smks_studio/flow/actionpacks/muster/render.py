@@ -45,7 +45,6 @@ def submit_vray_job(
     render_eids = [str(i) for i in render_eids]
     cam_name = cam_name
     image_extension = str(image_extension)
-    vrak_render_layer = 'VRAK'
 
     project_name = str(project.name())
 
@@ -63,7 +62,6 @@ def submit_vray_job(
     logger.info('output_path : %r' % output_path)
     logger.info('maya_project_path: %r' % maya_project_path)
     logger.info('cam name   : %r' % cam_name)
-    logger.info('vrak render layer: %r' % vrak_render_layer)
     logger.info('render eids : %r' % render_eids)
     logger.info('range       : %r, %r, %r' % (first, last, step))
     logger.info('extension   : %r' % image_extension)
@@ -131,8 +129,7 @@ def submit_vray_job(
             vrak_path, render_eid, project_name, project_tools_path,
         )
         # pre_render_cmd = '"python \\"import sys; import pprint; pprint.pprint(sys.path)\\"'
-        extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
-            vrak_render_layer,
+        extra = '-im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
             image_name,
             image_extension,
             image_width,
@@ -195,7 +192,7 @@ class SubmitRenderAction(flow.Action):
 
         first, last, step = self.muster_group.get_frame_range()
         width, height = self.muster_group.get_output_resolution()
-        pack =  self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack
+        pack = self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack
         submit_vray_job(self.root().project(), pack.name(), pack.output_folder.get(),
                         'Lighting', self.muster_group.get_project_tools_path(),
                         self.muster_group.get_scene_path(), self.muster_group.get_vrak_path(),
@@ -233,6 +230,14 @@ class OpenRenderedAction(PDPlayer):
                     return root
         return self.render_group.get_output_path()
 
+class OpenRenderedOCCAction(PDPlayer):
+
+    render_group = flow.Parent(2)
+
+    def _get_edited_path(self, button):
+        blasts, rgbs, occs = self.render_group.get_layers_frames(override_length=1)
+        print occs
+        return occs[0]
 
 class ExploreRenderedAction(ExploreEditAction):
 
@@ -248,6 +253,7 @@ class AbstractMusterRenderGroup(flow.Object):
 
     submit_render = flow.Child(SubmitRenderAction)
     open_rendered = flow.Child(OpenRenderedAction)
+    open_AO = flow.Child(OpenRenderedOCCAction)
     explore_rendered = flow.Child(ExploreRenderedAction)
 
     def get_output_path(self):
@@ -319,7 +325,10 @@ class AbstractMusterRenderGroup(flow.Object):
 
     def compute_child_value(self, child_value):
         if child_value is self.exists:
-            self.exists.set(any(['Render_RGB' in dirname for dirname in os.listdir(self.get_output_path())]))
+            if os.path.exists(self.get_output_path()):
+                self.exists.set(any(['Render_RGB' in dirname for dirname in os.listdir(self.get_output_path())]))
+            else:
+                self.exists.set(False)
         else:
             super(AbstractMusterRenderGroup, self).compute_child_value(child_value)
 

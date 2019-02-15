@@ -61,6 +61,7 @@ class Action(flow.Object, FolderMixin):
 
 class ActionNamePresetValue(flow.values.MultiChoiceValue):
 
+    STRICT_CHOICES = False
     CHOICES = [
         'Walk',
         'WalkFall',
@@ -77,7 +78,7 @@ class ActionNamePresetValue(flow.values.MultiChoiceValue):
         'SurpriseFear',
 
         'TakeOff',
-        'Danse',
+        'Dance',
 
         'LieSleep',
 

@@ -74,7 +74,9 @@ class InitForCFXSceneJob(MayaLocalJob):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._group.cfx_task.for_cfx.trigger_on_validate()
-        
+        self._group.cfx_task.for_cfx.touch()
+        self._group.cfx_task.touch()
+
 class SubmitInitForCFXSceneAction(RunJobAction):
     
     def get_buttons(self):

@@ -10,9 +10,10 @@ from smks_studio.flow.organ.file.file import File
 from smks_studio.flow.organ.file.maya import MayaSceneMayaProcs
 
 from smks_studio.flow.organ.file.path import FolderMixin
+from smks_studio.flow.organ.file.browsing.browser import PDPlayer
 from smks_studio.flow.organ.action.vrak import VrakEdit
 from smks_studio.flow.organ.action.maya import MayaEdit
-from smks_studio.flow.organ.file.browsing.browser import PDPlayer
+from smks_studio.flow.organ.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.organ.action.local_job import MayaLocalJob, MayaEnv2015, logging, subprocess, ReRunJobAction
 from smks_studio.flow.organ.utils.python import get_call_script
@@ -449,7 +450,8 @@ class BlastSceneJob(MayaPyJob):
 
         scene = self.get_scene()
         loaded = False
-        if not scene.exists.get():
+        # UPDATE: alwasy regenerate the scene:
+        if 1 or not scene.exists.get():
             filename = scene.filename.get()
             scene.maya_build(new_scene=True, save_to=filename)
             loaded = True
@@ -483,6 +485,9 @@ class SubmitBlastAction(flow.Action):
         return True
 
     def get_buttons(self):
+        self.message.set(
+            '<font color=orange>Submitting will regenerate the Maya scene.</font>'
+        )
         return ['Show Job', 'Submit Local Job', 'Submit Muster Job']
 
     def run(self, button):
@@ -510,9 +515,22 @@ class BlastFolder(File):
 
     render_group = flow.Parent()
 
+    first_frame_filename = flow.Computed()
+
     blast_job = flow.Child(BlastSceneJob)
     submit = flow.Child(SubmitBlastAction)
     play = flow.Child(ShowBlastAction)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.first_frame_filename:
+            path = self.filename.get()
+            image_name = path.split('\\')[-2]
+            path = os.path.join(path, image_name + '.0001.jpg')
+            self.first_frame_filename.set(
+                path
+            )
+        else:
+            return super(BlastFolder,self).compute_child_value(child_value)
 
     def path_basename(self):
         return 'Blast'
@@ -582,10 +600,56 @@ class RenderFolder(MusterRenderGroup):
 # ------------------------------------------------------ MAIN GROUP
 #
 
+class ExploreRenderAction(ExploreEditAction):
+
+    _render_group = flow.Parent()
+
+    def _get_raw_path(self):
+        return self._render_group.path()
+
+class _SetRenderStatusAction(flow.Action):
+
+    VALUE = '???'
+
+    _v = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._v.set(self.VALUE)
+        self._v._mng.parent.touch()
+        
+class SetRenderStatusAction_NYS(_SetRenderStatusAction):
+    VALUE = 'NYS'
+    ICON = ('icons.status', VALUE)
+
+class SetRenderStatusAction_WIP(_SetRenderStatusAction):
+    VALUE = 'WIP'
+    ICON = ('icons.status', VALUE)
+
+class SetRenderStatusAction_RVW(_SetRenderStatusAction):
+    VALUE = 'RVW'
+    ICON = ('icons.status', VALUE)
+
+class SetRenderStatusAction_DONE(_SetRenderStatusAction):
+    VALUE = 'DONE'
+    ICON = ('icons.status', VALUE)
+
+class RenderStatus(flow.values.Value):
+
+    NYS = flow.Child(SetRenderStatusAction_NYS)
+    WIP = flow.Child(SetRenderStatusAction_WIP)
+    RVW = flow.Child(SetRenderStatusAction_RVW)
+    DONE = flow.Child(SetRenderStatusAction_DONE)
 
 class BulkAssetRender(flow.Object, FolderMixin):
 
     asset_action_framing = flow.Parent()
+
+    explore = flow.Child(ExploreRenderAction)
+
+    status = flow.Param('NYS', RenderStatus).ui(editable=False)
 
     stage = flow.Child(RenderVrak)
     scene = flow.Child(RenderScene)
@@ -645,4 +709,22 @@ class BulkAssetRender(flow.Object, FolderMixin):
         #     super(BulkAssetRender, self).path_dirname(), 'Renders'
         # )
 
+    def get_layers_frames(self, override_length=None):
+        if override_length is not None:
+            length = override_length
+        else:
+            length = self.asset_action_framing.asset_actions.length.get()
+        blast_path = self.blast.filename.get()
+        render_path = self.render.dirname.get()
+        base = self.namespace()
 
+        blast_tmpl = '{path}/{base}.{frame:04d}.jpg'
+        blasts = [ blast_tmpl.format(base=base, frame=f, path=blast_path) for f in range(1, length+1) ]
+
+        rgb_tmpl = '{path}/{base}-Render_RGB/rgba/{base}-Render_RGB_VRAK.rgba.{frame:04d}.exr'
+        rgbs = [ rgb_tmpl.format(base=base, frame=f, path=render_path) for f in range(1, length+1) ]
+
+        occ_tmpl = '{path}/{base}-Render_RGB/AO/{base}-Render_RGB_VRAK.AO.{frame:04d}.exr'
+        occs = [ occ_tmpl.format(base=base, frame=f, path=render_path) for f in range(1, length+1) ]
+
+        return blasts, rgbs, occs
