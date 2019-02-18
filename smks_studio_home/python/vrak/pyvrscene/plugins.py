@@ -502,6 +502,7 @@ class TexRock(_VrayPluginWrapper): pass
 class TexEdges(_VrayPluginWrapper): pass
 class TexGranite(_VrayPluginWrapper): pass
 class TexLeather(_VrayPluginWrapper): pass
+class VRayStochasticFlakesMtl(_VrayPluginWrapper): pass
 
 
 def _create_plugin_class(plugin_class_name):
