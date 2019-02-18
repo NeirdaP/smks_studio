@@ -442,33 +442,34 @@ class UiDuplicateItem(_SceneCmd):
             return
         
         stages = set([ o.stage() for o in item.get_opinions(branch=True) ])
-        label_to_stage = [ (s.label(), s) for s in stages ]
-        if len(stages) > 1:
+
+        if not stages:
+            inputs = Input('Rename Item')
+            inputs.add_text('No stage allowed for modification.\nCannot duplicate Item.')
+            inputs.add_button('Mmmmkay!', 0)
+            self.get_inputs(inputs)
+            return
+
+        all_stages = [self.app.session().stage()] + self.app.session().stage().get_included_stages(True)
+        stage = all_stages[0]
+
+        label_to_stage = dict([(s.label(), s) for s in all_stages])
+        if len(all_stages) > 1:
             inputs = Input('Rename Item')
             inputs.add_text(
-                'There are several stages participating in the construction of this Item or its children.\n'
-                'Please Select the stages you want to alter:'
+                'Please Select the destination stage which will contains these modifications:'
             )
-            inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
+            inputs.add_field('Stages', 'select_one', label_to_stage.keys())
             inputs.add_button('Ok', 1)
             inputs.add_button('Cancel', 0)
             inputs = self.get_inputs(inputs)
             if not inputs.result:
                 return
-            stages = []
-            labels_to_modify = inputs.get_value('Stages to modify')
-            for label, stage in label_to_stage:
-                if label in labels_to_modify:
-                    stages.append(stage)
-        
-        if not stages:
-            inputs = Input('Rename Item')
-            inputs.add_text('No stage allowed for modification.\nCannot rename Item.')
-            inputs.add_button('Mmmmkay!', 0)
-            self.get_inputs(inputs)
-            return
-        
-        self.app.cmds.item.duplicate(item_id, new_item_id, stages)
+            label_to_modify = inputs.get_value('Stages')
+            if label_to_modify:
+                stage = label_to_stage[label_to_modify]
+
+        self.app.cmds.item.duplicate(item_id, new_item_id, stage)
         self.app.cmds.ctrl.opinions.refresh(item_id, selected_item_ids)
         self.app.cmds.ctrl.scenes.refresh(item_id, selected_item_ids)
 

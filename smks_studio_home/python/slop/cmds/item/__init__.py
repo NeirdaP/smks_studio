@@ -109,15 +109,12 @@ class Duplicate(_ItemCmd):
     Create a new item with the same kind and properties as the given source item.
     '''
     
-    def run(self, item_id, new_item_id, stages_allowed_to_modify=None):
+    def run(self, item_id, new_item_id, destination_stage):
         item = self._get_item(item_id)
 
         opinions = item.get_opinions(branch=True)
         old_len = len(item_id)
         for opinion in opinions:
-            if stages_allowed_to_modify is not None and opinion.stage() not in stages_allowed_to_modify:
-                # This stage is not in the list of stage we are allowed to modify
-                continue
             if opinion.is_smart():
                 # Skip smart opinions
                 continue
@@ -128,7 +125,8 @@ class Duplicate(_ItemCmd):
             end = path[old_len:]
             print('duplicate', path)
             print('  to', new_item_id+end)
-            opinion.copy(new_item_id+end)
+            new_opinion = opinion.copy(new_item_id+end)
+            new_opinion.change_owner(destination_stage)
 
         self._notify_update(new_item_id)
         self.app.cmds.item.current.set(new_item_id)
