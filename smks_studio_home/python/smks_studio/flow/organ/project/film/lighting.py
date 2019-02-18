@@ -342,7 +342,7 @@ class SendVrakToBank(flow.Action):
     _lighting = flow.Parent(2)
 
     publish_message = flow.Param("")
-    validate = flow.Param(False).ui(editor='bool')
+    validate = flow.Param(True).ui(editor='bool')
 
     CANCEL, OK = 'Cancel', 'Send Changes and Publish!'
 
