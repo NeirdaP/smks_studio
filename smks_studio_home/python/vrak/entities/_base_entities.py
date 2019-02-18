@@ -7,6 +7,8 @@
 import os
 import contextlib
 
+from slop.app.input import Input
+
 from slop.edk import Entity as _Entity
 from slop.edk import Param, ChoiceParam, BoolParam # used by modules importing this one.
 
@@ -179,6 +181,36 @@ class Shader(VRAKEntity):
 
     def get_texture_plugin(self):
         return 'PLUGIN???'
+
+    @Geom.exec_name
+    def create_selector(self, exec_context):
+        with exec_context.log_section('Creating Selector'):
+            app = exec_context.app
+            path = self.eid
+
+            inputs = Input('Create Selector')
+            inputs.add_field('Selector patterns', 'str', '*')
+            inputs.add_button('Create and Connect', 1)
+            inputs.add_button('Cancel', 0)
+            inputs = exec_context.get_inputs(inputs)
+            if not inputs.result:
+                return
+            targets = inputs.get_value('Selector patterns')
+
+            # Create the ShaderAssign and the Selector:
+            parent_path, name = path.rsplit('/', 1)
+            assigner = '/'.join((parent_path, name + 'Assign'))
+            selector_path = '/'.join((assigner, name + 'Selector'))
+            app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')
+            app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
+            app.cmds.item.set_properties(selector_path, [], patterns=targets)
+
+            # Connect the shader with the ShaderAssign
+            app.cmds.item.set_properties(assigner, [],
+                                         targets='@./' + name + 'Selector',
+                                         shader=os.path.relpath(path, assigner).replace('\\', '/'))
+            app.cmds.ctrl.opinions.refresh(path, [path, assigner])
+            app.cmds.ctrl.scenes.refresh(path, [path, assigner])
     
 @etype
 class Settings(VRAKEntity):
