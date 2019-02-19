@@ -163,7 +163,9 @@ class RenderVrak(UnversionnedVrakStage):
 
         shad_vrak = source_asset.shad_render.stage
         master_vrak = asset.pack.vrak.master_vrak
+        close_framing_vrak = asset.pack.vrak.close_framing_vrak
 
+        close_framing_vrak_path = close_framing_vrak.get_valid_filename().replace('\\', '/')
         master_vrak_path = master_vrak.get_valid_filename().replace('\\', '/')
         shad_vrak_path = shad_vrak.get_valid_filename().replace('\\', '/')
 
@@ -172,6 +174,8 @@ class RenderVrak(UnversionnedVrakStage):
         content += ['#']
         content += ["include('%s', under='')" %(master_vrak_path,)]
         content += ["include('%s', under='')" %(shad_vrak_path,)]
+        if 'CLOSE' in self.render_group.asset_action_framing.name().upper():
+            content += ["include('%s', under='')" % (close_framing_vrak_path,)]
         content += ['']
 
         filename = self.filename.get()
