@@ -45,8 +45,9 @@ if plugins.has_gui():
     plugins.add_gui_plugin(vrak.gui.VRAKGuiPlugin())
     
     # Add Vrak value editors
-    import vrak.gui.value_editors.color_pickers
+    from vrak.gui.value_editors import color_pickers, file
     plugins.register_value_editors({
-        'VRAK_Color_picker':vrak.gui.value_editors.color_pickers.ColorPicker,
-        'VRAK_AColor_picker':vrak.gui.value_editors.color_pickers.AColorPicker,
+        'VRAK_Color_picker': vrak.gui.value_editors.color_pickers.ColorPicker,
+        'VRAK_AColor_picker': vrak.gui.value_editors.color_pickers.AColorPicker,
+        'VRAK_FileDialog': vrak.gui.value_editors.file.FileDialog
     })
