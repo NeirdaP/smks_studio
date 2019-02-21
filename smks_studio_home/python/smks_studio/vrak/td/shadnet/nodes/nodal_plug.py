@@ -1,0 +1,26 @@
+from vrak.entities.vrak_entities.shadnet._sn_entity import SN_BaseEntity, Param
+
+class Nodal_Plug(SN_BaseEntity):
+
+    entity = Param(None)
+
+    def get_plugin(self, scene):
+
+        if self.entity is not None:
+            entity = self.get_entity_from_path(scene.cook_context.app, self.entity)
+            try:
+                entity_plugin = entity.get_plugin(scene)
+            except scene.DuplicateNameError, err:
+                print "----> Already exising plugin !",
+                print "----> err", err
+                plugin = scene._objects[err.plugin_name]
+                print plugin
+                print 'PLUGGED +:'
+                #print scene.to_script()
+                return plugin
+            else:
+                print 'PLUGGED FIRST:'
+                #print scene.to_script()
+            print "----> entity.eid", entity.eid
+
+        return entity_plugin
