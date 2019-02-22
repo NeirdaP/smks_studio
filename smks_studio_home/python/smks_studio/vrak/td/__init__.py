@@ -88,7 +88,7 @@ def install_utils_factory(factory):
     factory.register(utils.ignore_partitions.IgnorePartitions)
     factory.register(utils.multi_shader_assign.MultiShaderAssign)
     factory.register(utils.nodal_displacement.Nodal_DisplacementMesh)
-    factory.register(utils.render_stats.RenderStats)
+    factory.register(utils.customAO.customAmbientOcclusion)
 
 
 def install_lights_factory(factory):

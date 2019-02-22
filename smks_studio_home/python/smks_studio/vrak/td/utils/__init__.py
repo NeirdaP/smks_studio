@@ -10,7 +10,6 @@ import maketx
 import object_select
 import proxy_shader_assign
 import set_matId
-import render_stats
 import light_linker
 import assign_from_vrscene
 import proxy_to_local
