@@ -266,12 +266,12 @@ class TDToolsGuiPlugin(GuiPlugin):
         file = ''
         if isinstance(value, File):
             file = value.evaluated()
-        elif isinstance(value, basestring):
+        elif isinstance(value, basestring) and os.path.exists(os.path.dirname(value)):
             file = value
         else:
             asker = Input('File Set: Warning')
             asker.add_text('The parameter you want to modify '
-                           '<font color="orange" style="bold">is not a file or a string</font>,'
+                           '<font color="orange" style="bold">is not a file</font>, '
                            'continue anyway ?')
             asker.add_button('Yes', 1)
             asker.add_button('No', 0)

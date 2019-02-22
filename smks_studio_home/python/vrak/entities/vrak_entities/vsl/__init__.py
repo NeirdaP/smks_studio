@@ -533,7 +533,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             pattern = '$%s*' % vray_attribute + ' and (%s)' % ' or '.join(object_patterns)
         else:
             pattern = ' or '.join(object_patterns)
-        assigner = self.create_assign(app, parent_path, pattern)
+        assigner = self._create_selector(app, parent_path, pattern)
         app.cmds.ctrl.opinions.refresh(path, [parent_path, assigner])
         app.cmds.ctrl.scenes.refresh(path, [parent_path, assigner])
 
