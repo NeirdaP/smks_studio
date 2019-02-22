@@ -464,11 +464,11 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         super(VSL_Material, self).__init__(*args, **kwargs)
         self._material = None
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def show_scene(self, exec_context):
         self._show_scene(exec_context)
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def select_material_in_maya(self, exec_context):
         import maya.cmds
 
@@ -491,7 +491,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
             app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def create_VSL_shading_from_hypershade(self, exec_context):
         try:
             import maya
@@ -709,7 +709,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                                      shader=os.path.relpath(self.eid, assigner).replace('\\', '/'))
         return assigner
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def expose_param(self, exec_context):
         self.do_expose_param(exec_context)
     
@@ -737,7 +737,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             value = self._pyvrscene_value_to_vrak_value(value)
             app.cmds.item.set_properties(self.eid, [], **{param_name:value})
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def expose_extra_param(self, exec_context):
         self.do_expose_extra_param(exec_context)
     

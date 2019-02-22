@@ -82,7 +82,16 @@ class VRAKEntity(_Entity):
         # FIXEME: this should not be needed anymore: (we should use the slop scene directly to
         # access the entities, and the exec_context to access methods)
         self._scene = None
-    
+
+    @classmethod
+    def maya_exec_name(cls, method):
+        try:
+            import maya.cmds
+        except ImportError:
+            pass
+        else:
+            cls.exec_name(method)
+
     def _after_scene_set(self):
         '''
         Called after the entity is correctly registered in the scene (self._scene is not None anymore)
@@ -196,6 +205,7 @@ class TargetingEntity(object):
                 return
             targets = inputs.get_value('Selector patterns')
             parent_path, name = path.rsplit('/', 1)
+
             # Create the ShaderAssign and the Selector:
             assigner = self._create_selector(app, path, targets)
 
@@ -234,6 +244,8 @@ class Shader(VRAKEntity, TargetingEntity):
 
     def _create_selector(self, app, path, targets):
         parent_path, name = self.eid.rsplit('/', 1)
+        if path == self.eid:
+            path = parent_path
         assigner = '/'.join((path, name + 'Assign'))
         selector_path = '/'.join((assigner, name + 'Selector'))
         app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')

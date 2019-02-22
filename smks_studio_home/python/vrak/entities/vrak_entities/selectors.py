@@ -436,7 +436,7 @@ class Selector_V2(VRAKEntity):
     def __init__(self, eid, **param_values):
         super(Selector_V2, self).__init__(eid, **param_values)
         self._building_pattern = False
-    
+
     def _build_local_patterns(self):
         return self.patterns
 
@@ -553,7 +553,7 @@ class Selector_V2(VRAKEntity):
     def get_selected_lights(self, cook_context):
         return self._select(self.iter_lights, cook_context)
 
-    @VRAKEntity.exec_name
+    @VRAKEntity.maya_exec_name
     def select_in_maya(self, exec_context):
         try:
             import maya.cmds
@@ -625,7 +625,7 @@ class Selector_V2(VRAKEntity):
                 maya.cmds.setAttr('%s.vrayUserAttributes' % self.path, '%s=sel' % attribute, type="string")
                 return '$%s*' % attribute
 
-    @VRAKEntity.exec_name
+    @VRAKEntity.maya_exec_name
     def set_pattern_from_selection(self, exec_context):
         try:
             import maya.cmds
@@ -672,7 +672,7 @@ class Selector_V2(VRAKEntity):
         else:
             messager("Pattern building failed")
 
-    @VRAKEntity.exec_name
+    @VRAKEntity.maya_exec_name
     def add_vray_attributes_pattern(self, exec_context):
         try:
             import maya.cmds
