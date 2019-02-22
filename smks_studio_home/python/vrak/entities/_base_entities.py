@@ -91,6 +91,7 @@ class VRAKEntity(_Entity):
             pass
         else:
             cls.exec_name(method)
+        return method
 
     def _after_scene_set(self):
         '''
