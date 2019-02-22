@@ -467,7 +467,188 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
     @Util.exec_name
     def show_scene(self, exec_context):
         self._show_scene(exec_context)
-        
+
+    @Util.exec_name
+    def select_material_in_maya(self, exec_context):
+        import maya.cmds
+
+        parent_path, material_name = self.eid.rsplit('/', 1)
+        if not maya.cmds.objExists(material_name):
+            Input.message_box(exec_context.app, 'Create Shading From Hypershade',
+                              'Cannot find any material with name %r' % material_name)
+            return
+        maya.cmds.select(material_name)
+
+    @Util.exec_name
+    def create_VSL_shading(self, exec_context):
+        with exec_context.log_section('Creating ShaderAssign'):
+            app = exec_context.app
+            path = self.eid
+
+            # Create the ShaderAssign and the Selector:
+            parent_path, name = path.rsplit('/', 1)
+            assigner = self.create_vsl_assign(app, parent_path)
+            app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
+            app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
+
+    @Util.exec_name
+    def create_VSL_shading_from_hypershade(self, exec_context):
+        try:
+            import maya
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        if not exec_context:
+            raise RuntimeError("You should use this function with an ExecContext")
+
+        vray_attribute = self.select_user_attribute(maya, exec_context)
+
+        if vray_attribute is None:
+            return
+
+        app = exec_context.app
+        path = self.eid
+        parent_path, material_name = path.rsplit('/', 1)
+
+        if not maya.cmds.objExists(material_name):
+            Input.message_box(exec_context.app, 'Create Shading From Hypershade',
+                              'Cannot find any material with name %r' % material_name)
+            return
+
+        objects = self.get_assigned(maya, app, material_name)
+        if not objects:
+            return
+
+        object_patterns = []
+        for maya_object in objects:
+            object_patterns.append('*%s*' % maya.cmds.ls(maya_object, sn=True)[0].rsplit(':', 1)[0])
+        if vray_attribute:
+            to_change = self.check_vray_attributes(maya, objects, vray_attribute + '=sel')
+            if to_change:
+                if not self.update_vray_attributes(maya, exec_context, to_change, vray_attribute):
+                    return
+
+        if vray_attribute:
+            pattern = '$%s*' % vray_attribute + ' and (%s)' % ' or '.join(object_patterns)
+        else:
+            pattern = ' or '.join(object_patterns)
+        assigner = self.create_assign(app, parent_path, pattern)
+        app.cmds.ctrl.opinions.refresh(path, [parent_path, assigner])
+        app.cmds.ctrl.scenes.refresh(path, [parent_path, assigner])
+
+    def get_all_user_attributes(self, maya):
+        list_usr_attr = []
+
+        for node in maya.cmds.ls(shapes=True, transforms=True):
+            try:
+                usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
+                if not usr_attr:
+                    continue
+                if not usr_attr.endswith("=sel"):
+                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
+                    list_usr_attr.append(usr_attr)
+                else:
+                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
+            except ValueError:
+                pass
+        return list_usr_attr
+
+    def select_user_attribute(self, maya, exec_context):
+        list_usr_attr = self.get_all_user_attributes(maya)
+
+        inputs = Input('Create Shading From Hypershade')
+
+        inputs.add_field('VRAY attribute to match', 'select_one', set(list_usr_attr))
+        inputs.add_text('Or')
+        inputs.add_field('New VRAY attribute to match', 'string')
+
+        inputs.add_button('Cancel', 0)
+        inputs.add_button('Run', 1)
+        inputs = exec_context.get_inputs(inputs)
+        if not inputs.result:
+            return None
+
+        return inputs.get_value('New VRAY attribute to match') or inputs.get_value('VRAY attribute to match') or ''
+
+    def get_assigned(self, maya, app, material_name):
+        maya.cmds.hyperShade(objects=material_name)
+        objects = maya.cmds.ls(selection=True)
+        if not objects:
+            Input.message_box(app, 'Create Shading From Hypershade',
+                              'Cannot find any object with shader %r' % material_name)
+        return objects
+
+    class _SelectionParent:
+
+        def __init__(self, maya, path):
+            self.path = path
+            self.children = []
+            self.patterns = set()
+            parent = path
+            while parent:
+                try:
+                    attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % path)
+                    self.patterns.add('$%s*' % attribute.rsplit('=', 1)[0])
+                except ValueError:
+                    pass
+                parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
+
+        def add_child(self, child):
+            self.children.append(child)
+
+        def compute_pattern(self, maya):
+            if self.patterns:
+                return '(' + ' and '.join(self.patterns) + ')'
+            else:
+                attribute = maya.cmds.ls(self.path, sn=True)[0].rsplit(':', 1)[0]
+                maya.cmds.vray('addAttributesFromGroup', self.path, "vray_user_attributes", 1)
+                maya.cmds.setAttr('%s.vrayUserAttributes' % self.path, '%s=sel' % attribute, type="string")
+                return '$%s*' % attribute
+
+    def check_vray_attributes(self, maya, objects, pattern):
+        to_change = []
+        parents = dict()
+        for maya_object in objects:
+            parent = maya.cmds.listRelatives(maya_object, fullPath=True, parent=True) or []
+            if parent:
+                parent = parent[0]
+            else:
+                parent = maya_object
+
+            parent_short_name = maya.cmds.ls(parent, sn=True)[0].rsplit(':', 1)[0]
+            if parent_short_name not in parents:
+                parents[parent_short_name] = self._SelectionParent(maya, parent)
+            parents[parent_short_name].add_child(maya_object)
+
+        for parent in parents.values():
+            if pattern not in parent.patterns:
+                for child in parent.children:
+                    try:
+                        if pattern not in maya.cmds.getAttr('%s.vrayUserAttributes' % child):
+                            to_change.append(child)
+                    except ValueError:
+                        to_change.append(child)
+        return to_change
+
+    def update_vray_attributes(self, maya, exec_context, objects, vray_attribute):
+        inputs = Input('Create Shading From Hypershade')
+        inputs.add_text('These objects does not have vray attributes containing %r:' % vray_attribute)
+        for maya_object in objects:
+            inputs.add_text(' - ' + maya_object)
+        inputs.add_text('Should we change their attributes ?')
+        inputs.add_button('Cancel', 0)
+        inputs.add_button('Skip', 1)
+        inputs.add_button('Modify their attributes', 2)
+        inputs = exec_context.get_inputs(inputs)
+        if not inputs.result:
+            return False
+        if inputs.result == 2:
+            for maya_object in objects:
+                maya.cmds.vray('addAttributesFromGroup', maya_object, "vray_user_attributes", 1)
+                maya.cmds.setAttr(maya_object + '.vrayUserAttributes', vray_attribute + '=sel', type='string')
+        return True
+
     def _follow_exposed_param(self, plugin, param, value):
         try:
             connected_plugin = value.to_plugin()
@@ -516,6 +697,17 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             if plugin is not None:
                 params[expo_name] = (plugin, exposed_param_name, value)
         return params
+
+    def create_vsl_assign(self, app, path):
+        parent_path, name = self.eid.rsplit('/', 1)
+        assigner = '/'.join((path, name + 'Assign'))
+        app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')
+
+        # Connect the shader with the ShaderAssign
+        app.cmds.item.set_properties(assigner, [],
+                                     targets='VSL',
+                                     shader=os.path.relpath(self.eid, assigner).replace('\\', '/'))
+        return assigner
 
     @Util.exec_name
     def expose_param(self, exec_context):

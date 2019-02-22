@@ -1,9 +1,6 @@
-'''
-
-
-'''
-
 import fnmatch
+
+from slop.app.input import Input
 
 from .._base_entities import etype, VRAKEntity, Param, ChoiceParam
 from .factory import VRAKToolsFactory
@@ -555,4 +552,169 @@ class Selector_V2(VRAKEntity):
     
     def get_selected_lights(self, cook_context):
         return self._select(self.iter_lights, cook_context)
-    
+
+    @VRAKEntity.exec_name
+    def select_in_maya(self, exec_context):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        if exec_context:
+            messager = exec_context.debug_log
+        else:
+            def messager(message):
+                print message
+
+        to_select = []
+        patterns = str(self.patterns).strip()
+
+        matcher = MatchExpr(patterns)
+
+        def matches(object_name):
+            def match_flag(pattern, obj=object_name):
+                    parent = obj
+                    while parent:
+                        try:
+                            if fnmatch.fnmatch(maya.cmds.getAttr('%s.vrayUserAttributes' % parent), pattern):
+                                return True
+                        except:
+                            pass
+                        parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
+                    return False
+
+            context = dict(
+                match_flag=match_flag,
+                match_name=lambda pattern, obj=object_name: fnmatch.fnmatch(maya.cmds.ls(obj, shortNames=True)[0], pattern),
+            )
+            return eval(matcher.code(), context, context)
+        messager('STARTING SELECTION pattern: %s' % matcher)
+        for object_name in maya.cmds.ls():
+            if matches(object_name):
+                to_select.append(object_name)
+                messager('Match ' + object_name)
+        maya.cmds.select(to_select)
+
+    class _SelectionParent:
+
+        def __init__(self, path):
+            import maya.cmds
+
+            self.path = path
+            self.children = []
+            self.patterns = set()
+            parent = path
+            while parent:
+                try:
+                    attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % path)
+                    self.patterns.add('$%s*' % attribute.rsplit('=', 1)[0])
+                except ValueError:
+                    pass
+                parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
+
+        def add_child(self, child):
+            self.children.append(child)
+
+        def compute_pattern(self):
+            import maya.cmds
+            if self.patterns:
+                return '(' + ' and '.join(self.patterns) + ')'
+            else:
+                attribute = maya.cmds.ls(self.path, sn=True)[0].rsplit(':', 1)[0]
+                maya.cmds.vray('addAttributesFromGroup', self.path, "vray_user_attributes", 1)
+                maya.cmds.setAttr('%s.vrayUserAttributes' % self.path, '%s=sel' % attribute, type="string")
+                return '$%s*' % attribute
+
+    @VRAKEntity.exec_name
+    def set_pattern_from_selection(self, exec_context):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        if not exec_context:
+            raise RuntimeError("You should use this function with an ExecContext")
+        messager = exec_context.debug_log
+
+        pattern_list = []
+        selections = maya.cmds.ls(selection=True)
+        selections = maya.cmds.ls(shapes=True, selection=True) \
+                     + maya.cmds.listRelatives(selections, allDescendents=True, type="shape")
+
+        if not selections:
+            messager("Please select something !")
+
+        parents = dict()
+        for selected in selections:
+            parent = maya.cmds.listRelatives(selected, fullPath=True, parent=True) or []
+            if parent:
+                parent = parent[0]
+            else:
+                parent = selected
+
+            parent_short_name = maya.cmds.ls(parent, sn=True)[0].rsplit(':', 1)[0]
+            if parent_short_name not in parents:
+                parents[parent_short_name] = self._SelectionParent(parent)
+            parents[parent_short_name].add_child(selected)
+
+        for parent in parents.values():
+            parent_pattern = parent.compute_pattern()
+            child_patterns = set()
+
+            for child in parent.children:
+                child_patterns.add('*%s*' % maya.cmds.ls(child, shortNames=True)[0].rsplit(':', 1)[0])
+            pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
+
+        if pattern_list:
+            patterns = ' or '.join(set(pattern_list))
+            messager("Final pattern: %r" % patterns)
+            exec_context.app.cmds.item.set_properties(self.eid, [], patterns=patterns)
+        else:
+            messager("Pattern building failed")
+
+    @VRAKEntity.exec_name
+    def add_vray_attributes_pattern(self, exec_context):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        if not exec_context:
+            raise RuntimeError("You should use this function with an ExecContext")
+        messager = exec_context.debug_log
+
+        list_usr_attr = []
+
+        for node in maya.cmds.ls(shapes=True, transforms=True):
+            try:
+                usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
+                if not usr_attr:
+                    continue
+                if not usr_attr.endswith("=sel"):
+                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
+                    list_usr_attr.append(usr_attr)
+                else:
+                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
+            except ValueError:
+                pass
+
+        inputs = Input('Add to ShaderAssign')
+
+        inputs.add_field('VRAY attributes to match', 'select_list', set(list_usr_attr))
+
+        inputs.add_button('Cancel', 0)
+        inputs.add_button('Run', 1)
+        inputs = exec_context.get_inputs(inputs)
+        if not inputs.result:
+            return
+
+        pattern = ' or '.join(['$%s*' % attribute for attribute in inputs.get_value('VRAY attributes to match')])
+        current_targets = exec_context.app.cmds.ctrl.scenes.get_data(self.eid + '.patterns', True)['Value']
+        if current_targets:
+            pattern = ' or '.join(('(%s)' % current_targets, '(%s)' % pattern))
+
+        if pattern:
+            messager("Final pattern: %r" % pattern)
+            exec_context.app.cmds.item.set_properties(self.eid, [], patterns=pattern)
+        else:
+            messager("Pattern building failed")
