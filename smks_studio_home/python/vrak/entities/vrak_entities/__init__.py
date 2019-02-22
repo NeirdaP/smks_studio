@@ -9,7 +9,7 @@ import random
 
 from slop.app.input import Input
 
-from .._base_entities import Geom, Light, Shader, Util
+from .._base_entities import Geom, Light, Shader, Util, GeomWithTargets
 from .._base_entities import Param, ChoiceParam, BoolParam
 
 from .factory import VRAKToolsFactory
@@ -27,8 +27,8 @@ from . import yeti      # needed to declare the entity types in the factories
 from . import vsl       # needed to declare the entity types in the factories
 
 @VRAKToolsFactory.register
-class ShaderAssign(Geom):
-    targets = Param()
+class ShaderAssign(GeomWithTargets):
+    targets = Param('')
     shader = Param()
 
     @Geom.exec_name
@@ -39,29 +39,6 @@ class ShaderAssign(Geom):
     def create_both(self, exec_context):
         self.create_selector(exec_context)
         self.create_shader(exec_context)
-    
-    @Geom.exec_name
-    def create_selector(self, exec_context):
-        with exec_context.log_section('Creating Selector'):
-            app = exec_context.app
-            path = self.eid
-            
-            inputs = Input('Create Selector')
-            inputs.add_field('Selector patterns', 'str', str(self.targets))
-            inputs.add_button('Create and Connect', 1)
-            inputs.add_button('Cancel', 0)
-            inputs = exec_context.get_inputs(inputs)
-            if not inputs.result:
-                return
-            targets = inputs.get_value('Selector patterns')
-            
-            # Create the selector:
-            selector_path = path+'/Shapes'
-            app.cmds.item.change_kind(selector_path, [], None, 'Selector')
-            app.cmds.item.set_properties(selector_path, [], patterns=targets)
-                
-            # Use the selector
-            app.cmds.item.set_properties(path, [], targets='@'+selector_path)
 
     @Geom.exec_name
     def create_shader(self, exec_context):
@@ -530,9 +507,8 @@ class ObjectProperties(Geom):
         }
         
 @VRAKToolsFactory.register
-class RenderStats(Geom):
-    
-    targets = Param()
+class RenderStats(GeomWithTargets):
+    targets = Param('')
     
     camera_visibility = Param(1)
     reflections_visibility = Param(1)

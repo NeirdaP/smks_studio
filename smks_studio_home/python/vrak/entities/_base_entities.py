@@ -79,8 +79,8 @@ class VRAKEntity(_Entity):
             
     def __init__(self, eid, **param_values):
         super(VRAKEntity, self).__init__(eid, **param_values)
-        #FIXEME: this should not be needed anymore: (we should use the slop scene directly to
-        #access the entities, and the exec_context to access methods)
+        # FIXEME: this should not be needed anymore: (we should use the slop scene directly to
+        # access the entities, and the exec_context to access methods)
         self._scene = None
     
     def _after_scene_set(self):
@@ -176,17 +176,16 @@ class Light(VRAKEntity):
 class Gizmo(VRAKEntity):
     pass
 
-@etype
-class Shader(VRAKEntity):
 
-    def get_texture_plugin(self):
-        return 'PLUGIN???'
+class TargetingEntity(object):
 
-    @Geom.exec_name
+    def __init__(self):
+        super(TargetingEntity, self).__init__()
+
     def create_selector(self, exec_context):
         with exec_context.log_section('Creating Selector'):
             app = exec_context.app
-            path = self.eid
+            path = self.eid  # should be in VRAKEntity
 
             inputs = Input('Create Selector')
             inputs.add_field('Selector patterns', 'str', '*')
@@ -196,22 +195,63 @@ class Shader(VRAKEntity):
             if not inputs.result:
                 return
             targets = inputs.get_value('Selector patterns')
-
-            # Create the ShaderAssign and the Selector:
             parent_path, name = path.rsplit('/', 1)
-            assigner = '/'.join((parent_path, name + 'Assign'))
-            selector_path = '/'.join((assigner, name + 'Selector'))
-            app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')
-            app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
-            app.cmds.item.set_properties(selector_path, [], patterns=targets)
+            # Create the ShaderAssign and the Selector:
+            assigner = self._create_selector(app, path, targets)
 
             # Connect the shader with the ShaderAssign
-            app.cmds.item.set_properties(assigner, [],
-                                         targets='@./' + name + 'Selector',
-                                         shader=os.path.relpath(path, assigner).replace('\\', '/'))
-            app.cmds.ctrl.opinions.refresh(path, [path, assigner])
-            app.cmds.ctrl.scenes.refresh(path, [path, assigner])
-    
+            app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
+            app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
+
+    def _create_selector(self, app, path, targets):
+        """
+        Create and return a new Assigner or Selector into path and targeting targets
+        """
+        raise NotImplementedError()
+
+
+class EntityWithTargets(TargetingEntity):
+
+    def _create_selector(self, app, path, targets):
+        parent_path, name = self.eid.rsplit('/', 1)
+        selector_path = '/'.join((path, name + 'Selector'))
+        app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
+        app.cmds.item.set_properties(selector_path, [], patterns=targets)
+        app.cmds.item.set_properties(self.eid, [],
+                                     targets='@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/'))
+        return selector_path
+
+
+@etype
+class Shader(VRAKEntity, TargetingEntity):
+
+    def get_texture_plugin(self):
+        return 'PLUGIN???'
+
+    @VRAKEntity.exec_name
+    def create_shading(self, exec_context):
+        self.create_selector(exec_context)
+
+    def _create_selector(self, app, path, targets):
+        parent_path, name = self.eid.rsplit('/', 1)
+        assigner = '/'.join((path, name + 'Assign'))
+        selector_path = '/'.join((assigner, name + 'Selector'))
+        app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')
+        app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
+        app.cmds.item.set_properties(selector_path, [], patterns=targets)
+        app.cmds.item.set_properties(assigner, [],
+                                     targets='@./' + os.path.relpath(selector_path, assigner).replace('\\', '/'),
+                                     shader=os.path.relpath(self.eid, assigner).replace('\\', '/'))
+        return assigner
+
+
+@etype
+class GeomWithTargets(VRAKEntity, EntityWithTargets):
+
+    @VRAKEntity.exec_name
+    def create_selector(self, exec_context):
+        super(GeomWithTargets, self).create_selector(exec_context)
+
 @etype
 class Settings(VRAKEntity):
     pass
@@ -328,3 +368,11 @@ Magic Extra Parameters you can use on the Renderers:
 class Util(VRAKEntity):
     pass
 
+@etype
+class UtilWithTargets(Util, EntityWithTargets):
+
+    targets = Param('')
+
+    @VRAKEntity.exec_name
+    def create_selector(self, exec_context):
+        super(UtilWithTargets, self).create_selector(exec_context)

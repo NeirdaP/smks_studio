@@ -51,8 +51,8 @@ class _VrayValueWrapper(Value):
 
 class File(_VrayValueWrapper):
 
-    def __init__(self, filepath):
-        super(File, self).__init__(filepath)
+    def __init__(self, filepath=None):
+        super(File, self).__init__(filepath if filepath is not None else File.default())
 
     @classmethod
     def default(cls):
@@ -81,6 +81,12 @@ class File(_VrayValueWrapper):
 
     def to_string(self):
         return self.evaluated()
+
+    def get(self):
+        return self.evaluated()
+
+    def __nonzero__(self):
+        return self._args[0].__nonzero__()
 
 
 class AColor(_VrayValueWrapper): 
