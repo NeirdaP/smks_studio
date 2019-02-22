@@ -524,7 +524,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         for maya_object in objects:
             object_patterns.append('*%s*' % maya.cmds.ls(maya_object, sn=True)[0].rsplit(':', 1)[0])
         if vray_attribute:
-            to_change = self.check_vray_attributes(maya, objects, vray_attribute + '=sel')
+            to_change = self.check_vray_attributes(maya, objects, vray_attribute)
             if to_change:
                 if not self.update_vray_attributes(maya, exec_context, to_change, vray_attribute):
                     return
@@ -569,7 +569,8 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         if not inputs.result:
             return None
 
-        return inputs.get_value('New VRAY attribute to match') or inputs.get_value('VRAY attribute to match') or ''
+        attribute = inputs.get_value('New VRAY attribute to match') or inputs.get_value('VRAY attribute to match') or ''
+        return attribute.strip()
 
     def get_assigned(self, maya, app, material_name):
         maya.cmds.hyperShade(objects=material_name)
@@ -584,27 +585,19 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         def __init__(self, maya, path):
             self.path = path
             self.children = []
-            self.patterns = set()
-            parent = path
-            while parent:
-                try:
-                    attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % path)
-                    self.patterns.add('$%s*' % attribute.rsplit('=', 1)[0])
-                except ValueError:
-                    pass
-                parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
+            self.attributes = set()
+            parents = [path]
+            while parents:
+                for parent in parents:
+                    try:
+                        attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % parent)
+                        self.attributes.add(attribute.rsplit('=', 1)[0])
+                    except ValueError:
+                        pass
+                parents = (maya.cmds.listRelatives(parents, fullPath=True, parent=True) or [])
 
         def add_child(self, child):
             self.children.append(child)
-
-        def compute_pattern(self, maya):
-            if self.patterns:
-                return '(' + ' and '.join(self.patterns) + ')'
-            else:
-                attribute = maya.cmds.ls(self.path, sn=True)[0].rsplit(':', 1)[0]
-                maya.cmds.vray('addAttributesFromGroup', self.path, "vray_user_attributes", 1)
-                maya.cmds.setAttr('%s.vrayUserAttributes' % self.path, '%s=sel' % attribute, type="string")
-                return '$%s*' % attribute
 
     def check_vray_attributes(self, maya, objects, pattern):
         to_change = []
@@ -622,12 +615,13 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             parents[parent_short_name].add_child(maya_object)
 
         for parent in parents.values():
-            if pattern not in parent.patterns:
+            if all([pattern != p_attribute for p_attribute in parent.attributes]):
                 for child in parent.children:
                     try:
-                        if pattern not in maya.cmds.getAttr('%s.vrayUserAttributes' % child):
+                        if pattern != maya.cmds.getAttr('%s.vrayUserAttributes' % child):
                             to_change.append(child)
                     except ValueError:
+                        print "NOT ATTRIBUTES FOUND"
                         to_change.append(child)
         return to_change
 
@@ -639,7 +633,8 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         inputs.add_text('Should we change their attributes ?')
         inputs.add_button('Cancel', 0)
         inputs.add_button('Skip', 1)
-        inputs.add_button('Modify their attributes', 2)
+        inputs.add_button('Modify Their Attributes', 2)
+        inputs.add_button('Modify Parent Attributes', 3)
         inputs = exec_context.get_inputs(inputs)
         if not inputs.result:
             return False
@@ -647,6 +642,15 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             for maya_object in objects:
                 maya.cmds.vray('addAttributesFromGroup', maya_object, "vray_user_attributes", 1)
                 maya.cmds.setAttr(maya_object + '.vrayUserAttributes', vray_attribute + '=sel', type='string')
+        elif inputs.result == 3:
+            for maya_object in objects:
+                parent = maya.cmds.listRelatives(maya_object, fullPath=True, parent=True) or []
+                if parent:
+                    parent = parent[0]
+                else:
+                    parent = maya_object
+                maya.cmds.vray('addAttributesFromGroup', parent, "vray_user_attributes", 1)
+                maya.cmds.setAttr(parent + '.vrayUserAttributes', vray_attribute + '=sel', type='string')
         return True
 
     def _follow_exposed_param(self, plugin, param, value):

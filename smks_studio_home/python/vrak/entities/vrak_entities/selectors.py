@@ -603,14 +603,15 @@ class Selector_V2(VRAKEntity):
             self.path = path
             self.children = []
             self.patterns = set()
-            parent = path
-            while parent:
-                try:
-                    attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % path)
-                    self.patterns.add('$%s*' % attribute.rsplit('=', 1)[0])
-                except ValueError:
-                    pass
-                parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
+            parents = [path]
+            while parents:
+                for parent in parents:
+                    try:
+                        attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % parent)
+                        self.patterns.add('$%s*' % attribute.rsplit('=', 1)[0])
+                    except ValueError:
+                        pass
+                parents = (maya.cmds.listRelatives(parents, fullPath=True, parent=True) or [])
 
         def add_child(self, child):
             self.children.append(child)
