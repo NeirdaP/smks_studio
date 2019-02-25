@@ -36,12 +36,13 @@ from vrak.entities.vrak_entities import alembic  # needed to declare the entity 
 @VRAKToolsFactory.register
 class ObjectSelect(UtilWithTargets):
     name = Param()
+    targets = Param('')
     affect_matte_objects = BoolParam(True)
     consider_for_aa = BoolParam(False)
     invert_selection = BoolParam(False)
 
     def get_report(self, app):
-        report = super(SetObjectID, self).get_report(app)
+        report = super(ObjectSelect, self).get_report(app)
         report += '<br>'.join((
             'Assigns an object id to some (vray) Nodes or their connected material.',
             '',

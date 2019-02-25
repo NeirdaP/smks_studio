@@ -54,6 +54,7 @@ class Toon_Outline(UtilWithTargets):
     doSecondaryRays = BoolParam(False)
     traceBias = Param(0.2)
     target_mode = BoolParam(True)
+    targets = Param('')
 
     def create_toon(self, cook_context, prefix, plugins):
         toon = cook_context.get_vray().utils.create('VolumeVRayToon', prefix + '_VRayToon')

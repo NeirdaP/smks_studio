@@ -5,6 +5,7 @@ import fnmatch
 
 
 class SwitchGPUCache(UtilWithTargets):
+    targets = Param('')
 
     def get_vrscene(self, filename, cook_context, prefix):
 

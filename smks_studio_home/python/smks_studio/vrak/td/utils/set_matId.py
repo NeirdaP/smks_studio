@@ -1,38 +1,20 @@
-'''
-
-
-
-'''
-import fnmatch
 import hashlib
 import random 
 
-from slop.app.input import Input
 
-from vrak.entities._base_entities import Geom, Light, Shader, UtilWithTargets
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-
-from vrak.entities.vrak_entities.factory import VRAKToolsFactory
-from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
-
-from vrak.entities.vrak_entities import shaders   # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import shadnet   # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import group     # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import lights    # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import render    # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import selectors # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import alembic   # needed to declare the entity types in the factories
+from vrak.entities._base_entities import UtilWithTargets, Param, BoolParam
+from vrak.entities.value_types import Color
+import fnmatch
 
 
-
-@VRAKToolsFactory.register
 class SetMatID(UtilWithTargets):
     object_id = Param('AUTO')
+    targets = Param('')
     auto_increment = BoolParam(False)
     set_material_id = Param(False)
     
     def get_report(self, app):
-        report = super(SetObjectID, self).get_report(app)
+        report = super(SetMatID, self).get_report(app)
         report += '<br>'.join((
             'Assigns an object id to some (vray) Nodes or their connected material.',
             '',

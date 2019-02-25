@@ -67,6 +67,7 @@ class Volume_material(UtilWithTargets):
     affect_shadows = Param(1)
     affect_gi = Param(1)
     affect_camera = Param(1)
+    targets = Param('')
 
     def get_report(self, app):
         report = super(Volume_material, self).get_report(app)
