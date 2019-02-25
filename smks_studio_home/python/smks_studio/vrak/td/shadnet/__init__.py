@@ -3,6 +3,7 @@ import skin_base
 import hair_base
 import particles_base
 import standard_base
+import layer_tex
 import nodes.nodal_bitmap
 import nodes.nodal_standard
 import nodes.nodal_triplanar

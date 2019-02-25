@@ -241,7 +241,3 @@ class SN_LayerTex(SN_BaseEntity):
             layer02_alpha = layer02_alpha_ent.get_plugin(scene)
 
         return self.create_plugin(scene, self.eid, baselayer, layer01, layer02, self.layer01_mode, self.layer02_mode, layer01_alpha, layer02_alpha, self.base_mode)
-
-def install(factory):
-
-    factory.add_entity_type(SN_LayerTex)

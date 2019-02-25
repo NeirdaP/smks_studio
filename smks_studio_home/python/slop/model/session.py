@@ -177,4 +177,3 @@ class Session(object):
     
     def save(self, forced=False):
         self.stage().save(allow_overwrite=forced)
-    

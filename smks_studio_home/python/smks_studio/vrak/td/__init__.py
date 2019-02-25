@@ -1,9 +1,8 @@
-from slop.edk import EntityFactory
-
 from . import shaders
 from . import utils
 from . import shadnet
 from . import lights
+from . import tweaks
 
 
 def install_shaders_factory(factory):
@@ -31,6 +30,7 @@ def install_shadnet_factory(factory):
     factory.register(shadnet.hair_base.Hair_Base)
     factory.register(shadnet.skin_base.Skin_Base)
     factory.register(shadnet.blend_base.Blend_Base)
+    factory.register(shadnet.layer_tex.SN_LayerTex)
 
     factory.register(shadnet.nodes.nodal_standard.Nodal_Standard)
     factory.register(shadnet.nodes.nodal_bitmap.Nodal_Bitmap)
@@ -89,6 +89,12 @@ def install_utils_factory(factory):
     factory.register(utils.multi_shader_assign.MultiShaderAssign)
     factory.register(utils.nodal_displacement.Nodal_DisplacementMesh)
     factory.register(utils.customAO.customAmbientOcclusion)
+
+
+def install_tweak_factory(factory):
+    factory.register(tweaks.force_raytrace.ForceRaytrace)
+    factory.register(tweaks.subdiv_tweak.SubdivisionTweak)
+    factory.register(tweaks.bitmap_tweak.BitmapTweak)
 
 
 def install_lights_factory(factory):

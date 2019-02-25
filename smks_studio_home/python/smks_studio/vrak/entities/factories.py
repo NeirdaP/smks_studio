@@ -46,6 +46,15 @@ class TDUtilsVrakEntityFactory(_BaseFactory):
         super(TDUtilsVrakEntityFactory, self).__init__("TD Utils")
 
 
+class TDTweakVrakEntityFactory(_BaseFactory):
+    _KNOWN_TYPES = []
+
+    def __init__(self):
+        from ..td import install_tweak_factory
+        install_tweak_factory(self)
+        super(TDTweakVrakEntityFactory, self).__init__("TD Tweak")
+
+
 class TDLightVrakEntityFactory(_BaseFactory):
     _KNOWN_TYPES = []
 

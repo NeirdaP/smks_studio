@@ -147,7 +147,7 @@ class Entity(object):
 
     class ExecContext(object):
         def __init__(self, app):
-            self._verbose = False
+            self.debug_log = self.quiet_debug_log
             self._log_indent_str = '    '
             self._log_indent_len = 0
             self.app = app
@@ -161,10 +161,13 @@ class Entity(object):
             return self._user_data.get(name, default)
         
         def verbose(self):
-            return self._verbose
+            return self.debug_log is self.verbose_debug_log
         
-        def set_verbose(self, b):
-            self._verbose = b
+        def set_verbose(self, verbose):
+            if verbose:
+                self.debug_log = self.verbose_debug_log
+            else:
+                self.debug_log = self.quiet_debug_log
             
         @contextlib.contextmanager
         def log_section(self, section_title, *format):
@@ -178,10 +181,11 @@ class Entity(object):
         def log(self, text, *format):
             print((self._log_indent_len*self._log_indent_str)+(text%format))
         
-        def debug_log(self, text, *format):
-            if not self.verbose():
-                return
+        def verbose_debug_log(self, text, *format):
             self.log(text, *format)
+
+        def quiet_debug_log(self, text, *format):
+            pass
             
         def get_inputs(self, inputs):
             '''
@@ -478,5 +482,4 @@ class EntityFactories(EntityFactory):
                 return f.create(kind, eid, properties)
             except EntityFactory.UnknownKindError:
                 continue
-        return None
-    
+        raise RuntimeError("Cannot Find the entity type %r for %r" % (kind, eid))

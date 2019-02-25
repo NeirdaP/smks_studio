@@ -8,6 +8,7 @@ def get_factories():
     td_factory = factories.TDVrakEntityFactory()
     td_shadnet_factory = factories.TDShadnetVrakEntityFactory()
     td_utils_factory = factories.TDUtilsVrakEntityFactory()
+    td_overrides_factory = factories.TDTweakVrakEntityFactory()
     td_lights_factory = factories.TDLightVrakEntityFactory()
 
-    return [smks_factory, td_factory, td_shadnet_factory, td_utils_factory, td_lights_factory]
+    return [smks_factory, td_factory, td_shadnet_factory, td_utils_factory, td_overrides_factory, td_lights_factory]

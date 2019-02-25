@@ -45,7 +45,7 @@ class Render(_Render):
                         pass
 
     def cook(self, cook_context):
-        cook_context.set_verbose(self.verbose and True or False)
+        cook_context.set_verbose(self.verbose)
 
         with cook_context.log_section('Setting Cook Context user data from Render Entity'):
             cook_context.log('render_eid: %r', self.eid)
