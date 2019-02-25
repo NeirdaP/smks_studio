@@ -1,7 +1,5 @@
-
+from slop.app.input import Input
 from slop.edk.gui import GuiPlugin as _GuiPlugin
-
-from .get_selected_shapes import get_selected_shapes
 
 class VRAKGuiPlugin(_GuiPlugin):
 #    def __init__(self):
@@ -23,8 +21,8 @@ class VRAKGuiPlugin(_GuiPlugin):
         toolbar = main_window.get_toolbar('VRAK Tools')
         if toolbar is None:
             toolbar = main_window.add_toolbar('VRAK Tools')
-        toolbar.addAction('Get Selected Shapes', self.get_selected_shapes)
-        
+        toolbar.addAction('Check VRAK', self.check_vrak)
+
     def render(self):
         render_eid = self.app.cmds.vrak.ctrl.select_render()
         if render_eid is not None:
@@ -37,9 +35,26 @@ class VRAKGuiPlugin(_GuiPlugin):
 
         if render_eid is not None:
             self.app.cmds.item.execute(render_eid, [])
-    
-    def get_selected_shapes(self):
-        get_selected_shapes(self)
-            
-            
-        
+
+    def check_vrak(self):
+        result = []
+        scene = self.app.session().stage().scene(refreshed=True)
+
+        for item_id, item in scene.iteritems():
+            try:
+                if item.kind():
+                    try:
+                        item.entity()
+                    except RuntimeError:
+                        result.append("Item <b>%s</b> is not valid: Cannot find any entity for <b>%s</b>"
+                                      % (item.path(), item.kind()))
+                        continue
+                    item.entity().get_report(self.app)
+                if not item.scene():
+                    result.append("Item <b>%s</b> is not valid: It doesn't have any scene" % (item.path()))
+                if not item.kind() and not item.children_paths:
+                    result.append("Item <b>%s</b> is useless" % (item.path()))
+            except Exception as e:
+                result.append("Item <b>%s</b> is not valid:\n%s" % (item.path(), e.message))
+
+        Input.message_box(self.app, "Check VRAK", 'Report:' + '<br/>\n - '.join([''] + result))

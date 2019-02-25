@@ -17,7 +17,10 @@ class Input(object):
     @staticmethod
     def message_box(app, title, message):
         inputs = Input(title)
-        inputs.add_text(message)
+        if '\n' in message and len(message) > 1000:
+            inputs.add_field('message', 'multiline', message)
+        else:
+            inputs.add_field('message', 'html', message)
         inputs.add_button('Ok', 0)
         if not app.has_gui():
             print "%s: %s" % (title, message)

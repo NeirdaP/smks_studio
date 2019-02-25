@@ -1,17 +1,12 @@
-'''
-
-
-'''
-
 from ..qt import QtCore, QtWidgets, QtGui
 
 class LogHighlighter(QtGui.QSyntaxHighlighter):
     def __init__(self, *args, **kwargs):
         super(LogHighlighter, self).__init__(*args, **kwargs)
         
-        highlight = QtWidgets.QTextCharFormat()
+        highlight = QtGui.QTextCharFormat()
         highlight.setBackground(QtGui.QColor('#B0B000'))
-        search = QtWidgets.QTextCharFormat()
+        search = QtGui.QTextCharFormat()
         search.setBackground(QtGui.QColor('#804000'))
         self.formats = {
             'highlight':highlight,
