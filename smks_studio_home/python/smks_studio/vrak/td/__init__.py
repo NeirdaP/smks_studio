@@ -98,8 +98,5 @@ def install_tweak_factory(factory):
 
 
 def install_lights_factory(factory):
-    factory.register(lights.rect_light.TD_RectLight)
-    factory.register(lights.sun_light.TD_VrakSunLight)
-    factory.register(lights.rect_light_map.RectLight_Map)
     factory.register(lights.procedural_vrsky.VRAKSky)
     factory.register(lights.domelight.DomeLight)
