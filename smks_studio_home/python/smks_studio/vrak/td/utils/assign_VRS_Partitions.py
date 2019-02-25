@@ -1,5 +1,4 @@
-from vrak.entities._base_entities import GeomWithTargets, Param, BoolParam
-from vrak.entities.value_types import File
+from vrak.entities._base_entities import GeomWithTargets, Param, FileParam, BoolParam
 import os
 import fnmatch
 import json
@@ -8,8 +7,8 @@ import json
 class AssignVRSPartitions(GeomWithTargets):
     targets = Param('')
 
-    filename = Param(File())
-    uv_file = Param(File())
+    filename = FileParam()
+    uv_file = FileParam()
     force_uv_channels = Param(None)
     displacement = BoolParam(True)
     material_uvs = BoolParam(False)

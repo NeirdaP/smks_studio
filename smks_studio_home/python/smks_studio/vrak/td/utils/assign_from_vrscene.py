@@ -1,5 +1,5 @@
-from vrak.entities._base_entities import GeomWithTargets, Param
-from vrak.entities.value_types import File
+from vrak.entities._base_entities import GeomWithTargets, Param, FileParam
+
 import os
 import fnmatch
 
@@ -7,7 +7,7 @@ import fnmatch
 class AssignVRSMaterial(GeomWithTargets):
     targets = Param('')
 
-    filename = Param(File())
+    filename = FileParam()
 
     def get_nodes(self, cook_context, patterns):
 

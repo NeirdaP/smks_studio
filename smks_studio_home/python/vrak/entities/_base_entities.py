@@ -1,20 +1,29 @@
-'''
-
-
-
-'''
-
 import os
-import contextlib
 
 from slop.app.input import Input
 
 from slop.edk import Entity as _Entity
-from slop.edk import Param, ChoiceParam, BoolParam # used by modules importing this one.
+from slop.edk import Param, ChoiceParam, BoolParam  # used by modules importing this one.
+
+from .value_types import File
+
 
 def etype(klass):
     klass.etype = klass
     return klass
+
+
+class FileParam(Param):
+
+    def __init__(self, default=None, enabled=True):
+        if default is None or isinstance(default, basestring):
+            default = File(default)
+        super(FileParam, self).__init__(default, enabled)
+
+    def validate_value(self, value):
+        if value is None or isinstance(value, basestring):
+            value = File(value)
+        return value
 
 @etype
 class VRAKEntity(_Entity):
@@ -382,8 +391,6 @@ class Util(VRAKEntity):
 
 
 class UtilWithTargets(Util, EntityWithTargets):
-
-    targets = Param('')
 
     @VRAKEntity.exec_name
     def create_selector(self, exec_context):

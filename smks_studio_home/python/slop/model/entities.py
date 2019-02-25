@@ -1,10 +1,6 @@
-'''
-
-
-
-'''
 import re
 import contextlib
+
 
 class Param(object):
     
@@ -21,7 +17,8 @@ class Param(object):
 
     def validate_value(self, value):
         return value
-    
+
+
 class ChoiceParam(Param):
     
     def __init__(self, choices, default=None, enabled=True):
@@ -61,7 +58,8 @@ class BoolParam(Param):
 
     def validate_value(self, value):
         return value and True or False
-    
+
+
 class EntityType(type):
     
     def __new__(cls, class_name, bases, class_dict):

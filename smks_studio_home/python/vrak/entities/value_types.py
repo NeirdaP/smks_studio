@@ -1,9 +1,3 @@
-'''
-
-
-
-'''
-
 from slop.edk import Value
 
 try:
@@ -17,6 +11,7 @@ else:
     import vray.transform 
     import vray.vector 
     #import vray.pluginoutput
+
 
 def from_vray_value(value):
     ctx = {
@@ -86,7 +81,7 @@ class File(_VrayValueWrapper):
         return self.evaluated()
 
     def __nonzero__(self):
-        return self._args[0].__nonzero__()
+        return len(self._args[0]) > 0
 
 
 class AColor(_VrayValueWrapper): 

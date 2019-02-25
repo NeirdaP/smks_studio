@@ -1,8 +1,7 @@
 import os
 import math
 
-from vrak.entities.value_types import File
-from vrak.entities._base_entities import Light, Param
+from vrak.entities._base_entities import Light, Param, FileParam
 
 
 class DomeLight(Light):
@@ -12,7 +11,7 @@ class DomeLight(Light):
     invisible = Param(True)
     tex_resolution = Param(512)
     angle = Param(0)
-    tex_path = Param(File("L:/IMAGESBANK/TEXTURE/_ENV/HDRI/Luxo-Jr_4000x2000.exr"))
+    tex_path = FileParam("L:/IMAGESBANK/TEXTURE/_ENV/HDRI/Luxo-Jr_4000x2000.exr")
 
     def __init__(self, eid, **param_values):
         super(DomeLight, self).__init__(eid, **param_values)

@@ -1,6 +1,9 @@
-﻿
-from ._sn_entity import VRAKShadNetFactory, SN_BaseEntity, Param, VRSceneObject
-from ..._base_entities import ChoiceParam
+﻿from vrak.entities.vrak_entities.factory import VRAKShadNetFactory
+from vrak.entities._base_entities import ChoiceParam, Param
+from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
+
+from ._sn_entity import SN_BaseEntity
+
 
 @VRAKShadNetFactory.register
 class SN_BitmapTex(SN_BaseEntity):
@@ -24,6 +27,7 @@ class SN_BitmapTex(SN_BaseEntity):
 
     @classmethod
     def create_plugin(cls, scene, namespace, filename, repeat_uv, gamma_value, color_offset_plugin=None):
+        import vray
         gamma = gamma_value
 
         bitmap_plugin = VRSceneObject(scene, 'BitmapBuffer', 'bitmapBuffer_'+namespace)
