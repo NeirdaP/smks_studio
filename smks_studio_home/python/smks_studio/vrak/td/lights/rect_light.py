@@ -1,9 +1,3 @@
-'''
-
-
-
-'''
-
 from vrak.entities._base_entities import Light, Param
 from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
 
@@ -11,6 +5,7 @@ from vrak.entities.vrak_entities.gizmo import TransformGizmo
 from vrak.entities.vrak_entities.shadnet.bitmap_tex import SN_BitmapTex
 from vrak.entities.vrak_entities.shadnet._sn_entity import VRScene
 from .lights import vrakRecLightAttrDict
+
 
 class RectLightGizmo(TransformGizmo):
 
