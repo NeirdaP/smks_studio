@@ -258,8 +258,7 @@ class Shader(VRAKEntity, TargetingEntity):
         return assigner
 
 
-@etype
-class GeomWithTargets(VRAKEntity, EntityWithTargets):
+class GeomWithTargets(Geom, EntityWithTargets):
 
     @VRAKEntity.exec_name
     def create_selector(self, exec_context):
@@ -381,7 +380,7 @@ Magic Extra Parameters you can use on the Renderers:
 class Util(VRAKEntity):
     pass
 
-@etype
+
 class UtilWithTargets(Util, EntityWithTargets):
 
     targets = Param('')
