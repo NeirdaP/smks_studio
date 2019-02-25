@@ -335,20 +335,16 @@ class Scene(object):
         print('Scene refresh time:', time.time()-t)
 
     def create_entity_for(self, item):
-        #print '###--- CREATE ENT FOR', item.path(), item.kind(), item.path(), item.properties()
-        
         # We finally not apply this filter
         # (the ui needs to show the entity to be useful, and 
         # the build_all_entities() method will forget the 
         # entities in un-active branches.)
         if 0 and not item.is_branch_active():
             return None
-        
-        kind = item.kind()
+
         ret = self._stage.session().create_entity(
-            kind, item.path(), item.properties()
+            item.kind(), item.path(), item.properties()
         )
-        #print '###--- USING ENT:', ret
         return ret
     
     def pprint(self):

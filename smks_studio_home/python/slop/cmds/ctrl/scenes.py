@@ -335,18 +335,22 @@ class GetSceneActions(_SceneCmd):
                 ret.append(('Activate', self.app.cmds.item.activate))
                 
             ret.append((None, None))
-            if item.is_branch_active():            
-                ent = item.entity()
-                if ent is not None:
-                    preset_names = [ n for n in ent.preset_names() if not n.startswith('_') ]
-                    if preset_names:
-                        ret.append(({'Apply Preset': preset_names}, self.app.cmds.item.apply_preset))
-                    exec_names = [ n for n in ent.exec_names() if not n.startswith('_') ]
-                    if exec_names:
-                        if len(exec_names) == 1:
-                            ret.append((exec_names[0].replace('_', ' ').title(), self.app.cmds.item.execute))
-                        else:
-                            ret.append(({'Execute': exec_names}, self.app.cmds.item.execute))
+            if item.is_branch_active():
+                try:
+                    ent = item.entity()
+                except RuntimeError as e:
+                    print e.message
+                else:
+                    if ent is not None:
+                        preset_names = [ n for n in ent.preset_names() if not n.startswith('_') ]
+                        if preset_names:
+                            ret.append(({'Apply Preset': preset_names}, self.app.cmds.item.apply_preset))
+                        exec_names = [ n for n in ent.exec_names() if not n.startswith('_') ]
+                        if exec_names:
+                            if len(exec_names) == 1:
+                                ret.append((exec_names[0].replace('_', ' ').title(), self.app.cmds.item.execute))
+                            else:
+                                ret.append(({'Execute': exec_names}, self.app.cmds.item.execute))
                     
             ret.append(('Add Note', self.app.cmds.item.add_note))
             ret.append(('Show Report', self.app.cmds.item.get_report))
