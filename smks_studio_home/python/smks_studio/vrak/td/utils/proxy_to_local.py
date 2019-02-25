@@ -1,14 +1,6 @@
-'''
-
-
-
-'''
-
-
 import os
 import shutil
 from vrak.entities._base_entities import Geom, Light, Shader, Util
-from .localize import Localize
 import hashlib
 import glob
 

@@ -1,9 +1,10 @@
-﻿
+﻿from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
 
-from ._sn_entity import VRAKShadNetFactory, SN_BaseMaterial, VRSceneObject
+from ..factory import VRAKShadNetFactory
+from ._sn_entity import SN_BaseMaterial
 
 from .color import SN_Color
-from vrak.entities.vrak_entities.shaders._maya_to_vrak import VRSceneObject
+
 
 @VRAKShadNetFactory.register
 class SN_Material(SN_BaseMaterial):

@@ -4,7 +4,7 @@
 
 
 
-from ._maya_to_vrak import VRScene, VRSceneObject, VRSceneObjectOutput
+from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 
 from ..._base_entities import Shader
 from ..factory import VRAKShadersFactory

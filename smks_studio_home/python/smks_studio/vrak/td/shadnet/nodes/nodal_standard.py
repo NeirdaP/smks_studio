@@ -1,6 +1,7 @@
-from vrak.entities.vrak_entities.shadnet.material import VRSceneObject, SN_Material
-from vrak.entities.vrak_entities.shadnet.color import SN_Color, Param
-from vrak.entities.value_types import Transform, Matrix, Vector
+from vrak.entities.vrak_entities.shadnet import SN_Color, SN_Material
+from vrak.entities._base_entities import Param
+from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
+from vrak.pyvrscene.values import Vector, Matrix, Transform
 
 
 class Nodal_Standard(SN_Material):

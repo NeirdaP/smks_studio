@@ -1,19 +1,8 @@
-'''
-
-
-'''
-
 import fnmatch
 
 from ..._base_entities import Util, Param
-from ..factory import VRAKLightsFactory
 
 
-# 'SettingsLightLinker': [{'PLUGIN NAME': 'settings_lightlinker',
-#                          'PLUGIN PARAMS': ["ignored_lights = [[Plugin('|VRAK_GIZMO__RectLight|VRAK_GIZMO__RectLight'), Plugin('pCubeShape1@node')]]",
-#                                            'ignored_shadow_lights = []'],
-
-@VRAKLightsFactory.register
 class LightIgnore(Util):
     
     lights = Param()

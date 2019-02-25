@@ -1,8 +1,8 @@
-from vrak.entities.vrak_entities.shadnet._sn_entity import VRAKShadNetFactory, SN_BaseEntity, Param, VRSceneObject
-from vrak.entities._base_entities import ChoiceParam
+from vrak.entities.vrak_entities.shadnet import SN_BaseEntity
+from vrak.entities._base_entities import ChoiceParam, Param
+from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
 
 
-@VRAKShadNetFactory.register
 class Nodal_Bitmap(SN_BaseEntity):
     filename = Param('')
 

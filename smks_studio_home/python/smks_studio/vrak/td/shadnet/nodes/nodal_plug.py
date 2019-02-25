@@ -1,4 +1,6 @@
-from vrak.entities.vrak_entities.shadnet._sn_entity import SN_BaseEntity, Param
+from vrak.entities.vrak_entities.shadnet import SN_BaseEntity
+from vrak.entities._base_entities import Param
+
 
 class Nodal_Plug(SN_BaseEntity):
 

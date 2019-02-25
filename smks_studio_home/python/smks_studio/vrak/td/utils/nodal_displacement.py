@@ -22,7 +22,7 @@ import os
 
 from vrak.entities._base_entities import GeomWithTargets, Param
 from vrak.entities.vrak_entities.shadnet.color import SN_Color
-from vrak.entities.vrak_entities.shaders._maya_to_vrak import VRScene, VRSceneObject, VRSceneObjectOutput #@UnusedImport for convenient import in modules using this one
+from vrak.entities.vrak_entities.maya_to_vrak import VRScene  #@UnusedImport for convenient import in modules using this one
 from vrak.entities.vrak_entities.shadnet._sn_entity import SN_BaseEntity
 import fnmatch
 

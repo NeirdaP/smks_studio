@@ -1,10 +1,5 @@
-﻿
-
-from ...value_types import Color, AColor                    #@UnusedImport for convenient import in modules using this one
-from ..._base_entities import VRAKEntity, Shader, Param     #@UnusedImport for convenient import in modules using this one
-from ..factory import VRAKShadNetFactory                    #@UnusedImport for convenient import in modules using this one
-
-from ..shaders._maya_to_vrak import VRScene, VRSceneObject, VRSceneObjectOutput #@UnusedImport for convenient import in modules using this one
+﻿from vrak.entities._base_entities import VRAKEntity, Shader
+from vrak.entities.vrak_entities.maya_to_vrak import VRScene
 
 
 def _get_sub_entity(ent, exec_context, sub_name):

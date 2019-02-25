@@ -8,9 +8,9 @@ from ..._base_entities import Light, Param
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ..factory import VRAKLightsFactory
 
-from ..gizmo import TransformGizmo
+from ..gizmo import LightGizmo
 
-class PointLightGizmo(TransformGizmo):
+class PointLightGizmo(LightGizmo):
 
     def _create_maya_gizmo(self, exec_context, gizmo_name):
         maya = exec_context.get_maya()

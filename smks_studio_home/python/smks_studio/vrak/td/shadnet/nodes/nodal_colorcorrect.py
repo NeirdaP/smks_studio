@@ -1,10 +1,6 @@
-
-from vrak.entities.vrak_entities.shadnet.material import VRSceneObject, SN_Material
-from ..skin_base import Shader, SN_BaseEntity
-from vrak.entities.vrak_entities.shadnet.bitmap_tex import SN_BitmapTex, Param
-from vrak.entities.vrak_entities.shadnet.color import SN_Color
-from vrak.entities.value_types import Transform, Matrix, Vector
-from vrak.entities._base_entities import BoolParam, ChoiceParam
+from vrak.entities.vrak_entities.shadnet import SN_Color, SN_BaseEntity
+from vrak.entities._base_entities import ChoiceParam, BoolParam, Param
+from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
 
 
 def _get_sub_entity(ent, exec_context, sub_name):

@@ -94,14 +94,10 @@ scene['base_vr_Mtl@material'].set(
 )
 '''
 
-
-from vrak.entities.vrak_entities.shaders._vray_shading_network import VrayShadingNetwork
-
-from vrak.entities.value_types import Color
-from vrak.entities._base_entities import Shader, Param
+from vrak.entities._base_entities import Shader
 from vrak.entities.vrak_entities.factory import VRAKShadersFactory
 
-from vrak.entities.vrak_entities.shaders._maya_to_vrak import VRScene, VRSceneObject, VRSceneObjectOutput
+from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 
 
 @VRAKShadersFactory.register

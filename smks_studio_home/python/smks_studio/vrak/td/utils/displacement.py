@@ -1,27 +1,6 @@
-'''
-
-GeomStaticSmoothedMesh AnimBake__head_msh_mesh@mesh5@subdivGeometry {
-  mesh=AnimBake__head_msh_mesh@mesh5;
-  displacement_tex_float=AnimBake__head_msh_mesh@displTexFloat;
-  displacement_amount=1;
-  displacement_shift=-0.5;
-  keep_continuity=0;
-  cache_normals=0;
-  static_subdiv=1;
-  use_globals=0;
-  view_dep=1;
-  edge_length=4;
-  max_subdivs=4;
-  use_bounds=0;
-  preserve_map_borders=1;
-  classic_catmark=0;
-}
-
-'''
 import os
 
 from vrak.entities._base_entities import GeomWithTargets, Param
-from vrak.entities.vrak_entities.shaders._maya_to_vrak import VRScene, VRSceneObject
 from vrak.entities.value_types import Color
 import fnmatch
 
@@ -48,7 +27,7 @@ class DisplacementMesh(GeomWithTargets):
     max_bound = Param(Color(0.5, 0.5, 0.5))
 
     def get_report(self, app):
-        report = super(SmoothedMesh, self).get_report(app)
+        report = super(DisplacementMesh, self).get_report(app)
         report += '<pre>smooth_uv : True = force smooth, False = force no smooth, anything else = do nothing</pre>'
         return report
 

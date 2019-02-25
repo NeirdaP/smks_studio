@@ -18,7 +18,7 @@ class Particles_Base(SN_Material):
     normal_map_type = Param(1)
 
     def get_report(self, app):
-        ret = super(Standard_Base, self).get_report(app)
+        ret = super(Particles_Base, self).get_report(app)
         # see http://www.html.am/html-editors/html-text-editor.cfm
         ret += '''
 <h1>

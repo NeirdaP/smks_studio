@@ -1,6 +1,9 @@
-﻿
-from ._sn_entity import VRAKShadNetFactory, Color, Param, SN_BaseEntity, VRSceneObject
-from ..._base_entities import ChoiceParam
+﻿from vrak.entities.vrak_entities.factory import VRAKShadNetFactory
+from vrak.entities._base_entities import ChoiceParam, Param
+from vrak.entities.value_types import Color
+from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
+
+from ._sn_entity import SN_BaseEntity
 
 @VRAKShadNetFactory.register
 class SN_Color(SN_BaseEntity):
