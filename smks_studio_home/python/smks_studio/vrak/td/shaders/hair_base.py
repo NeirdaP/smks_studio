@@ -4,7 +4,6 @@ from vrak.entities.vrak_entities.factory import VRAKShadersFactory
 
 from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 
-
 @VRAKShadersFactory.register
 class HairShader(Shader):
 
@@ -18,24 +17,10 @@ class HairShader(Shader):
     specular_color = Param(Color(0.125000, 0.071899, 0.055500))
     specular_glossiness = Param(0.89)
 
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
+    def _create_vrscene(self, cook_context):
+        vray = cook_context.get_vray()
 
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-    
-    def _create_vrscene(self, vray):
-        #--- Converting Material to python script
-    
         scene = VRScene()
-
-        diff_ent = self.get_sub_entity(scene.cook_context, 'Diffuse')
-
-        diffuse_color = None
-        if diff_ent is None:
-            diffuse_color = SN_Color.create_plugin(scene, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(1, 0, 1))
-        else:
-            diffuse_color = diff_ent.get_plugin(scene)
 
         #--- Declaration
         VRSceneObject(scene, 'TexHairSampler', 'VRayHairSampler2')
@@ -340,16 +325,6 @@ class HairShader(Shader):
         )
         
         return scene
-
-    def _get_plugin(self, cook_context, name):
-        if self._vrscene is None:
-            with cook_context.log_section('Create Python VRay Scene %r', self.eid):
-                self._vrscene = self._create_vrscene(cook_context.get_vray())
-        try:
-            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
-        except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
-        return plugin
 
     def get_material_plugin(self, cook_context):
         return self._get_plugin(cook_context, 'hair_vr_MtlHair@mtlsingle')

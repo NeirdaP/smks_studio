@@ -65,22 +65,22 @@ class Particles_Base(SN_Material):
         self.create_sub_ent(exec_context, 'Diffuse', 'SN_Color')
         self.create_sub_ent(exec_context, 'Reflection', 'SN_Color')
 
-    def create_diff(self, scene):
-        diff_ent = self.get_sub_entity(scene.cook_context, 'Diffuse')
+    def create_diff(self, scene, cook_context):
+        diff_ent = self.get_sub_entity(cook_context, 'Diffuse')
 
         diffuse_color = None
         if diff_ent is None:
-            diffuse_color = SN_Color.create_plugin(scene, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(0.184, 0.184, 0.184))
+            diffuse_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(0.184, 0.184, 0.184))
         else:
-            diffuse_color = diff_ent.get_plugin(scene)
+            diffuse_color = diff_ent.get_plugin(scene, cook_context)
 
-        additional_color_ent = self.get_sub_entity(scene.cook_context, 'additional_Color')
+        additional_color_ent = self.get_sub_entity(cook_context, 'additional_Color')
 
         additional_color = None
         if additional_color_ent is None:
-            additional_color = SN_Color.create_plugin(scene, self.eid+'/Default_additionalColor', scene.vray.color.Color(0.0, 0.0, 0.0))
+            additional_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_additionalColor', scene.vray.color.Color(0.0, 0.0, 0.0))
         else:
-            additional_color = additional_color_ent.get_plugin(scene)
+            additional_color = additional_color_ent.get_plugin(scene, cook_context)
 
         texlayer_slot_for_ramp = VRSceneObject(scene, 'TexAColorOp', self.eid+'cloth@texlayer_0')
         texlayer_slot_for_color = VRSceneObject(scene, 'TexAColorOp', self.eid+'cloth@texlayer_1')
@@ -324,32 +324,32 @@ class Particles_Base(SN_Material):
  
         return diff
 
-    def create_refl(self, scene):
+    def create_refl(self, scene, cook_context):
 
-        refl_ent = self.get_sub_entity(scene.cook_context, 'Reflection')
+        refl_ent = self.get_sub_entity(cook_context, 'Reflection')
         if refl_ent is None:
-            specular_tex_param = SN_Color.create_plugin(scene, self.eid+'/Default_ReflColor', scene.vray.color.Color(0, 0, 0))
+            specular_tex_param = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_ReflColor', scene.vray.color.Color(0, 0, 0))
         else:
-            specular_tex_param = refl_ent.get_plugin(scene)
+            specular_tex_param = refl_ent.get_plugin(scene, cook_context)
 
         specular_glossy_param = None
-        specular_glossy_ent = self.get_sub_entity(scene.cook_context, 'Reflection_Glossiness')
+        specular_glossy_ent = self.get_sub_entity(cook_context, 'Reflection_Glossiness')
         if specular_glossy_ent is None:
-            specular_glossy_param = SN_Color.create_plugin(scene, self.eid+'/Default_ReflectionGlossiness', scene.vray.color.Color(1, 1, 1))
+            specular_glossy_param = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_ReflectionGlossiness', scene.vray.color.Color(1, 1, 1))
         else:
-            specular_glossy_param = specular_glossy_ent.get_plugin(scene)
+            specular_glossy_param = specular_glossy_ent.get_plugin(scene, cook_context)
 
-        anisotropy_ent = self.get_sub_entity(scene.cook_context, 'anisotropy')
+        anisotropy_ent = self.get_sub_entity(cook_context, 'anisotropy')
         if anisotropy_ent is None:
-            anisotropy = SN_Color.create_plugin(scene, self.eid+'/Default_anisotropy', scene.vray.color.Color(0, 0, 0))
+            anisotropy = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_anisotropy', scene.vray.color.Color(0, 0, 0))
         else:
-            anisotropy = anisotropy_ent.get_plugin(scene)
+            anisotropy = anisotropy_ent.get_plugin(scene, cook_context)
 
-        anisotropy_rotation_ent = self.get_sub_entity(scene.cook_context, 'anisotropy_rotation')
+        anisotropy_rotation_ent = self.get_sub_entity(cook_context, 'anisotropy_rotation')
         if anisotropy_rotation_ent is None:
-            anisotropy_rotation = SN_Color.create_plugin(scene, self.eid+'/Default_anisotropy_rotation', scene.vray.color.Color(0, 0, 0))
+            anisotropy_rotation = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_anisotropy_rotation', scene.vray.color.Color(0, 0, 0))
         else:
-            anisotropy_rotation = anisotropy_rotation_ent.get_plugin(scene)
+            anisotropy_rotation = anisotropy_rotation_ent.get_plugin(scene, cook_context)
         
         tex_with_amount = VRSceneObject(scene, 'TexAColorOp', self.eid+'_tex_with_amount')
         tex_with_amount.set(
@@ -493,7 +493,7 @@ class Particles_Base(SN_Material):
         
         return blinn
 
-    def create_brdf(self, scene, diff, refl, refr):
+    def create_brdf(self, scene, cook_context, diff, refl, refr):
         brdfs = []
         if refl is not None:
             brdfs.append(refl)
@@ -505,11 +505,11 @@ class Particles_Base(SN_Material):
         if len(brdfs) == 1:
             return brdfs[0]
 
-        transparency_tex_ent = self.get_sub_entity(scene.cook_context, 'transparency_tex')
+        transparency_tex_ent = self.get_sub_entity(cook_context, 'transparency_tex')
         if transparency_tex_ent is None:
-            transparency_tex = SN_Color.create_plugin(scene, self.eid+'/Default_transparency_tex', scene.vray.color.Color(1, 1, 1))
+            transparency_tex = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_transparency_tex', scene.vray.color.Color(1, 1, 1))
         else:
-            transparency_tex = transparency_tex_ent.get_plugin(scene)
+            transparency_tex = transparency_tex_ent.get_plugin(scene, cook_context)
 
         invert = VRSceneObject(scene, 'TexInvert', 'TexInvert')
         invert.set(
@@ -561,14 +561,14 @@ class Particles_Base(SN_Material):
 
         return normal
 
-    def create_normal(self, scene, brdf):
-        normal_ent = self.get_sub_entity(scene.cook_context, 'normal')
+    def create_normal(self, scene, cook_context, brdf):
+        normal_ent = self.get_sub_entity(cook_context, 'normal')
 
         normal_map = None
         if normal_ent is None:
             normal_map = self.create_default_normal_map(scene)
         else:
-            normal_map = normal_ent.get_plugin(scene)
+            normal_map = normal_ent.get_plugin(scene, cook_context)
 
         return self.create_normal_with(scene, brdf, normal_map)
 
@@ -597,15 +597,15 @@ class Particles_Base(SN_Material):
         )
         return bump
 
-    def create_bump(self, scene, brdf):
-        bump_ent = self.get_sub_entity(scene.cook_context, 'Bump')
+    def create_bump(self, scene, cook_context, brdf):
+        bump_ent = self.get_sub_entity(cook_context, 'Bump')
 
-        normal = self.create_normal(scene, brdf)
+        normal = self.create_normal(scene, cook_context, brdf)
 
         bump_map = None
         if bump_ent is None:
             bump_map = self.create_default_bump_map(scene)
         else:
-            bump_map = bump_ent.get_plugin(scene)
+            bump_map = bump_ent.get_plugin(scene, cook_context)
 
         return self.create_bump_with(scene, normal, bump_map)

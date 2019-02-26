@@ -916,73 +916,66 @@ class Skin_Base(Shader):
         self.create_sub_ent(exec_context, 'specular_glossiness', 'SN_Color')
         self.create_sub_ent(exec_context, 'sss_amount', 'SN_Color')
 
-    #--- Core
-
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-        self._material = None
-        self._texture = None
-
-    def _build_scene(self, scene):
+    def _build_scene(self, scene, cook_context):
 
         #--- Preparing sub entites variables
 
-        diffuse_color_ent = self.get_sub_entity(scene.cook_context, 'diffuse_color')
+        diffuse_color_ent = self.get_sub_entity(cook_context, 'diffuse_color')
 
         diffuse_color = None
         if diffuse_color_ent is None:
-            diffuse_color = SN_Color.create_plugin(scene, self.eid+'/Default_diffuse_color', scene.vray.color.Color(0.77, 0.60, 0.54))
+            diffuse_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_diffuse_color', scene.vray.color.Color(0.77, 0.60, 0.54))
         else:
-            diffuse_color = diffuse_color_ent.get_plugin(scene)
+            diffuse_color = diffuse_color_ent.get_plugin(scene, cook_context)
 
-        diffuse_amount_ent = self.get_sub_entity(scene.cook_context, 'diffuse_amount')
+        diffuse_amount_ent = self.get_sub_entity(cook_context, 'diffuse_amount')
         diffuse_amount = None
         if diffuse_amount_ent is None:
-            diffuse_amount = SN_Color.create_plugin(scene, self.eid+'/Default_diffuse_amount', scene.vray.color.Color(0.0, 0.0, 0.0))
+            diffuse_amount = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_diffuse_amount', scene.vray.color.Color(0.0, 0.0, 0.0))
         else:
-            diffuse_amount = diffuse_amount_ent.get_plugin(scene)
+            diffuse_amount = diffuse_amount_ent.get_plugin(scene, cook_context)
 
-        medium_color_ent = self.get_sub_entity(scene.cook_context, 'medium_color')
+        medium_color_ent = self.get_sub_entity(cook_context, 'medium_color')
         medium_color = None
         if medium_color_ent is None:
-            medium_color = SN_Color.create_plugin(scene, self.eid+'/Default_medium_color', scene.vray.color.Color(0.68, 0.40, 0.13))
+            medium_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_medium_color', scene.vray.color.Color(0.68, 0.40, 0.13))
         else:
-            medium_color = medium_color_ent.get_plugin(scene)
+            medium_color = medium_color_ent.get_plugin(scene, cook_context)
 
-        shallow_color_ent = self.get_sub_entity(scene.cook_context, 'shallow_color')
+        shallow_color_ent = self.get_sub_entity(cook_context, 'shallow_color')
         shallow_color = None
         if shallow_color_ent is None:
-            shallow_color = SN_Color.create_plugin(scene, self.eid+'/Default_shallow_color', scene.vray.color.Color(0.77, 0.60, 0.54))
+            shallow_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_shallow_color', scene.vray.color.Color(0.77, 0.60, 0.54))
         else:
-            shallow_color = shallow_color_ent.get_plugin(scene)
+            shallow_color = shallow_color_ent.get_plugin(scene, cook_context)
 
-        deep_color_ent = self.get_sub_entity(scene.cook_context, 'deep_color')
+        deep_color_ent = self.get_sub_entity(cook_context, 'deep_color')
         deep_color = None
         if deep_color_ent is None:
-            deep_color = SN_Color.create_plugin(scene, self.eid+'/Default_deep_color', scene.vray.color.Color(0.7, 0.038, 0.0))
+            deep_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_deep_color', scene.vray.color.Color(0.7, 0.038, 0.0))
         else:
-            deep_color = deep_color_ent.get_plugin(scene)
+            deep_color = deep_color_ent.get_plugin(scene, cook_context)
 
-        specular_color_ent = self.get_sub_entity(scene.cook_context, 'specular_color')
+        specular_color_ent = self.get_sub_entity(cook_context, 'specular_color')
         specular_color = None
         if specular_color_ent is None:
-            specular_color = SN_Color.create_plugin(scene, self.eid+'/Default_specular_color', scene.vray.color.Color(0.8, 0.8, 0.8))
+            specular_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_specular_color', scene.vray.color.Color(0.8, 0.8, 0.8))
         else:
-            specular_color = specular_color_ent.get_plugin(scene)
+            specular_color = specular_color_ent.get_plugin(scene, cook_context)
 
-        specular_glossiness_ent = self.get_sub_entity(scene.cook_context, 'specular_glossiness')
+        specular_glossiness_ent = self.get_sub_entity(cook_context, 'specular_glossiness')
         specular_glossiness = None
         if specular_glossiness_ent is None:
-            specular_glossiness = SN_Color.create_plugin(scene, self.eid+'/Default_specular_glossiness', scene.vray.color.Color(0.6, 0.6, 0.6))
+            specular_glossiness = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_specular_glossiness', scene.vray.color.Color(0.6, 0.6, 0.6))
         else:
-            specular_glossiness = specular_glossiness_ent.get_plugin(scene)
+            specular_glossiness = specular_glossiness_ent.get_plugin(scene, cook_context)
 
-        sss_amount_ent = self.get_sub_entity(scene.cook_context, 'sss_amount')
+        sss_amount_ent = self.get_sub_entity(cook_context, 'sss_amount')
         sss_amount = None
         if sss_amount_ent is None:
-            sss_amount = SN_Color.create_plugin(scene, self.eid+'/Default_sss_amount', scene.vray.color.Color(1, 1, 1))
+            sss_amount = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_sss_amount', scene.vray.color.Color(1, 1, 1))
         else:
-            sss_amount = sss_amount_ent.get_plugin(scene)
+            sss_amount = sss_amount_ent.get_plugin(scene, cook_context)
 
         vray = scene.vray
 
@@ -1022,13 +1015,13 @@ class Skin_Base(Shader):
 
         # --- Configuration
 
-        normal_ent = self.get_sub_entity(scene.cook_context, 'normal')
+        normal_ent = self.get_sub_entity(cook_context, 'normal')
         normal = None
         if normal_ent is None:
             # normal = scene['normal_file']
             normal = None
         else:
-            normal = normal_ent.get_plugin(scene)
+            normal = normal_ent.get_plugin(scene, cook_context)
 
         defaultUVWGen = VRSceneObject(scene, 'UVWGenChannel', self.eid+'UVWGenChannel')
         defaultUVWGen.set(
@@ -1486,12 +1479,12 @@ class Skin_Base(Shader):
             weights=None,
         )
 
-        bump_ent = self.get_sub_entity(scene.cook_context, 'bump')
+        bump_ent = self.get_sub_entity(cook_context, 'bump')
         bump = None
         if bump_ent is None:
             bump = scene['skin_layeredT@texlayered']
         else:
-            bump = bump_ent.get_plugin(scene)
+            bump = bump_ent.get_plugin(scene, cook_context)
 
         scene['skin_vr_Mtl@bump'].set(
             additional_bump=None,
@@ -1647,39 +1640,13 @@ class Skin_Base(Shader):
             shallow_radius=self.shallow_radius,
         )
 
-
-        self._material = scene['skin_vrBl_Mtl@mtl']
-        self._texture = scene['SkinMtl']
+    def _create_vrscene(self, cook_context):
+        scene = VRScene()
+        self._build_scene(scene, cook_context)
         return scene
-    
-    def _init_vrscene(self, cook_context):
-        vray = cook_context.get_vray()
 
-        with cook_context.log_section('Create ShadNet Scene %r', self.eid):
-
-            self._vrscene = VRScene()
-            self._vrscene.vray = vray
-            self._vrscene.cook_context = cook_context
-
-            try:
-                self._build_scene(self._vrscene)
-            except:
-                import traceback
-                print traceback.print_exc()
-                raise
-            
     def get_material_plugin(self, cook_context):
-        if self._material is None:
-            self._init_vrscene(cook_context)
-        if self._material is None:
-            raise Exception('SN Material %r did not build its material plugin'%(self.eid,))
-
-        return self._material.plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        return self._get_plugin(cook_context, 'skin_vrBl_Mtl@mtl')
 
     def get_texture_plugin(self, cook_context):
-        if self._texture is None:
-            self._init_vrscene(cook_context)
-        if self._texture is None:
-            raise Exception('SN Material %r did not build its texture plugin'%(self.eid,))
-
-        return self._texture.plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        return self._get_plugin(cook_context, 'SkinMtl')

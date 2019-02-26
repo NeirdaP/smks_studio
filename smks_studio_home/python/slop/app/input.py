@@ -17,7 +17,7 @@ class Input(object):
     @staticmethod
     def message_box(app, title, message):
         inputs = Input(title)
-        if '\n' in message and len(message) > 1000:
+        if '\n' in message and len(message) > 2000:
             inputs.add_field('message', 'multiline', message)
         else:
             inputs.add_field('message', 'html', message)

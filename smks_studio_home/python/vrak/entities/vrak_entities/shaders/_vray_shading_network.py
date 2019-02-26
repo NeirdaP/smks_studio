@@ -1,9 +1,5 @@
-'''
-
-
-
-'''
 from ..._base_entities import Shader
+
 
 class VrayShadingNetwork(Shader):
     '''
@@ -57,32 +53,24 @@ class VrayShadingNetwork(Shader):
         plugin_type = self._PLUGINS[name]
         return plugin_type, self._plugin_prefix+'__'+name+'@'+plugin_type
 
-#    def _plugin_ref(self, vray, name, param=None):
-#        _plugin_type, name = self._plugin_info(name)
-#        if vray is None:
-#            return name
-#        if param is None:
-#            return vray.utils.plugin.Plugin(name, check=False)
-#        else:
-#            return vray.utils.PluginOutput(name, param)
-
     def _create(self, vray, name, **params):
         plugin_type, full_name = self._plugin_info(name)
-        #print '------------> CREATE', name, repr(name), plugin_type, repr(plugin_type)
         plugin = vray.utils.create(plugin_type, full_name)
         self._plugins[name] = plugin
         for name, value in params.items():
-            #print '  set', name, value
             plugin.set(name, value)
         return plugin
-    
+
+    def _create_plugins(self, render_context):
+        raise NotImplementedError()
+
     def _get_plugin(self, cook_context, name):
-        if name not in self._plugins:
-            with cook_context.log_section('Create Shading Network %r', self.eid):
-                self._create_plugins(cook_context)
-        plugin = self._plugins.get(name, None)
-        if plugin is None:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
+        if not self._plugins:
+            self._create_plugins(cook_context)
+        try:
+            plugin = self._plugins[name]
+        except KeyError:
+            raise KeyError('Unknown plugin %r in %r' % (name, self.eid))
         return plugin
 
     def get_material_plugin(self, cook_context):
@@ -90,5 +78,3 @@ class VrayShadingNetwork(Shader):
 
     def get_texture_plugin(self, cook_context):
         return self._get_plugin(cook_context, 'texture')
-    
-    

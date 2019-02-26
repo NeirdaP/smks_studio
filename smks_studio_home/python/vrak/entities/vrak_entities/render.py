@@ -45,6 +45,8 @@ class Render(_Render):
                         pass
 
     def cook(self, cook_context):
+        import traceback
+
         cook_context.set_verbose(self.verbose)
 
         with cook_context.log_section('Setting Cook Context user data from Render Entity'):
@@ -65,7 +67,7 @@ class Render(_Render):
 
         etypes = (Settings, Gizmo, Geom, Light, Shader, Util)
         entities = scene.get_typed_entities(self.entities)
-
+        errors = []
         with cook_context.log_section('[Render %r: Pre-Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Pre-Cook %s', etype.__name__):
@@ -73,7 +75,10 @@ class Render(_Render):
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Pre-Cook %r', eid):
-                            entity.pre_cook(cook_context)
+                            try:
+                                entity.pre_cook(cook_context)
+                            except Exception as e:
+                                errors.append('PRECOOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
 
         with cook_context.log_section('[Render %r: Cook]', self.eid):
             for etype in etypes:
@@ -82,7 +87,10 @@ class Render(_Render):
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Cook %r', eid):
-                            entity.cook(cook_context)
+                            try:
+                                entity.cook(cook_context)
+                            except Exception as e:
+                                errors.append('COOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
 
         with cook_context.log_section('[Render %r: Post-Cook]', self.eid):
             for etype in etypes:
@@ -91,54 +99,22 @@ class Render(_Render):
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Post-Cook %r', eid):
-                            entity.post_cook(cook_context)
-        
+                            try:
+                                entity.post_cook(cook_context)
+                            except Exception as e:
+                                errors.append('POSTCOOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
+
         cleanup = self.get_user_params().get('CLEANUP', False)
         if cleanup:
             self._cleanup(cook_context)
-            # with cook_context.log_section('Cleaning Up Shaders'):
-            #     all_nodes = vray.utils.findByType('Node')+vray.utils.findByType('*Light*')+vray.utils.findByType('Light*')
-            #     used_plugins = []
-            #     for node in all_nodes:
-            #         self._collect_upstream_plugins(vray, node, used_plugins)
-            #     used_plugins = dict([ (p.name(), p) for p in used_plugins ])
-            #     used_plugins = used_plugins.values()
-            #     cook_context.log("Got %s connected plugins", len(used_plugins))
 
-            #     all_mtl = vray.utils.findByType('Mtl*')
-            #     cook_context.log("Got %s Mtl* type plugins", len(all_mtl))
-            #     to_delete = []
-            #     for plugin in all_mtl:
-            #         if plugin not in used_plugins:
-            #             cook_context.log("Do not seams to be used (deleting it): %s %r", plugin.type(), plugin.name())
-            #             connected = []
-            #             self._collect_upstream_plugins(vray, plugin, connected)
-            #             cook_context.log("  -> %s plugins()", len(connected))
-            #             to_delete.extend(connected)
-                        
-            #     to_delete = dict([ (p.name(), p) for p in to_delete ])
-            #     with cook_context.log_section('Total to delete: %s', len(to_delete)):
-            #         i = 0
-            #         min = 10
-            #         max = 11
-            #         for name in sorted(to_delete.keys()):
-            #             i += 1
-            #             if i < min:
-            #                 continue
-            #             if i > max:
-            #                 break
-            #             plugin = to_delete[name]
-            #             cook_context.log('%s %r', plugin.type(), plugin.name())
-            #             cook_context.log('-> %r', plugin in used_plugins)
-            #             if 1:
-            #                 vray.utils.delete(plugin.name())
-            #             else:
-            #                 param_names = vray.utils.getPluginParams(plugin, False)
-            #                 cook_context.log('params: %r', param_names)
-            #                 if 'specular_subdivs' in param_names:
-            #                     plugin.set('specular_subdivs', 0)
-            #                 if 'subdivs' in param_names:
-            #                     plugin.set('subdivs', 0)
+        if errors:
+            errors = [error.replace('\n', '<br/>\n') for error in errors]
+            Input.message_box(cook_context.app, "Error when cooking VRAK",
+                              '\n<br/> - '.join(["Following errors have occurred:"] + errors))
+            import maya.mel
+
+            maya.mel.eval('vrayStopIprRender()')
 
     def _cleanup(self, cook_context):
         vray = cook_context.get_vray()

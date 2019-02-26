@@ -36,22 +36,22 @@ class Base(SN_Material):
     def create_Bump_Map(self, exec_context):
         self.create_sub_ent(exec_context, 'Bump', 'SN_BitmapTex')
 
-    def create_diff(self, scene):
-        diff_ent = self.get_sub_entity(scene.cook_context, 'Diffuse')
+    def create_diff(self, scene, cook_context):
+        diff_ent = self.get_sub_entity(cook_context, 'Diffuse')
 
         color = None
         if diff_ent is None:
-            color = SN_Color.create_plugin(scene, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(1, 0, 1))
+            color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(1, 0, 1))
         else:
-            color = diff_ent.get_plugin(scene)
+            color = diff_ent.get_plugin(scene, cook_context)
 
-        velvet_ent = self.get_sub_entity(scene.cook_context, 'Velvet')
+        velvet_ent = self.get_sub_entity(cook_context, 'Velvet')
 
         velvet_color = None
         if velvet_ent is None:
-            velvet_color = SN_Color.create_plugin(scene, self.eid+'/Default_VelvetColor', scene.vray.color.Color(0.5, 0.5, 0.5))
+            velvet_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_VelvetColor', scene.vray.color.Color(0.5, 0.5, 0.5))
         else:
-            velvet_color = velvet_ent.get_plugin(scene)
+            velvet_color = velvet_ent.get_plugin(scene, cook_context)
 
         texlayer_slot_for_ramp = VRSceneObject(scene, 'TexAColorOp', self.eid+'cloth@texlayer_0')
         texlayer_slot_for_color = VRSceneObject(scene, 'TexAColorOp', self.eid+'cloth@texlayer_1')
@@ -242,13 +242,13 @@ class Base(SN_Material):
  
         return diff
 
-    def create_refl(self, scene):
+    def create_refl(self, scene, cook_context):
 
-        refl_ent = self.get_sub_entity(scene.cook_context, 'Reflection')
+        refl_ent = self.get_sub_entity(cook_context, 'Reflection')
         if refl_ent is None:
-            specular_tex_param = SN_Color.create_plugin(scene, self.eid+'/Default_ReflColor', scene.vray.color.Color(1, 1, 1))
+            specular_tex_param = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_ReflColor', scene.vray.color.Color(1, 1, 1))
         else:
-            specular_tex_param = refl_ent.get_plugin(scene)
+            specular_tex_param = refl_ent.get_plugin(scene, cook_context)
         
         tex_with_amount = VRSceneObject(scene, 'TexAColorOp', self.eid+'_tex_with_amount')
         tex_with_amount.set(
@@ -350,14 +350,14 @@ class Base(SN_Material):
         )
         return bump
 
-    def create_bump(self, scene, brdf):
-        bump_ent = self.get_sub_entity(scene.cook_context, 'Bump')
+    def create_bump(self, scene, cook_context, brdf):
+        bump_ent = self.get_sub_entity(cook_context, 'Bump')
 
         bump_map = None
         if bump_ent is None:
             bump_map = self.create_default_bump_map(scene)
         else:
-            bump_map = bump_ent.get_plugin(scene)
+            bump_map = bump_ent.get_plugin(scene, cook_context)
 
         return self.create_bump_with(scene, brdf, bump_map)
 
@@ -925,22 +925,22 @@ class Grass(Base):
     ramptile_v = Param(4)
     ramprotate_uv = Param(0)
 
-    def create_diff(self, scene):
-        diff_ent = self.get_sub_entity(scene.cook_context, 'Diffuse')
+    def create_diff(self, scene, cook_context):
+        diff_ent = self.get_sub_entity(cook_context, 'Diffuse')
 
         color = None
         if diff_ent is None:
-            color = SN_Color.create_plugin(scene, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(0.000000, 0.3, 0.15))
+            color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(0.000000, 0.3, 0.15))
         else:
-            color = diff_ent.get_plugin(scene)
+            color = diff_ent.get_plugin(scene, cook_context)
 
-        velvet_ent = self.get_sub_entity(scene.cook_context, 'Velvet')
+        velvet_ent = self.get_sub_entity(cook_context, 'Velvet')
 
         velvet_color = None
         if velvet_ent is None:
-            velvet_color = SN_Color.create_plugin(scene, self.eid+'/Default_VelvetColor', scene.vray.color.Color(0.1, 0.2, 0.25))
+            velvet_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_VelvetColor', scene.vray.color.Color(0.1, 0.2, 0.25))
         else:
-            velvet_color = velvet_ent.get_plugin(scene)
+            velvet_color = velvet_ent.get_plugin(scene, cook_context)
 
         texlayer_slot_for_ramp = VRSceneObject(scene, 'TexAColorOp', self.eid+'cloth@texlayer_0')
         texlayer_slot_for_color = VRSceneObject(scene, 'TexAColorOp', self.eid+'cloth@texlayer_1')

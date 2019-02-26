@@ -8,7 +8,7 @@ import fur
 import hair
 import hair2
 import hair_direct
-import hair_bake
+import hair_base
 import iris
 import lashes
 import metal

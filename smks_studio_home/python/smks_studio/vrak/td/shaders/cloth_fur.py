@@ -1,5 +1,5 @@
 from vrak.entities.value_types import Color
-from vrak.entities._base_entities import Shader, Param
+from vrak.entities._base_entities import Shader, Param, FileParam
 from vrak.entities.vrak_entities.factory import VRAKShadersFactory
 
 from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
@@ -8,7 +8,7 @@ from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 @VRAKShadersFactory.register
 class ClothFurShader(Shader):
 
-    texture_path = Param('P:/PROJECTS/QUICK/_WORK_/Bank/Paint/Shad/ACTORS/Family2/Hugo/Hugo-Shad-Maps/Hugo-Shad-Maps/GREY.jpg')
+    texture_path = FileParam()
     offset_color = Param(Color( 0, 0, 0))
     transparency = Param(Color(0.540810, 0.540810, 0.540810))
 
@@ -24,10 +24,8 @@ class ClothFurShader(Shader):
         '''
         return ret
 
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-    
-    def _create_vrscene(self, vray):
+    def _create_vrscene(self, cook_context):
+        vray = cook_context.get_vray()
         #--- Converting Material to python script
     
         scene = VRScene()
@@ -181,16 +179,6 @@ class ClothFurShader(Shader):
         )
         
         return scene
-    
-    def _get_plugin(self, cook_context, name):
-        if self._vrscene is None:
-            with cook_context.log_section('Create Python VRay Scene %r', self.eid):
-                self._vrscene = self._create_vrscene(cook_context.get_vray())
-        try:
-            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
-        except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
-        return plugin
 
     def get_material_plugin(self, cook_context):
         return self._get_plugin(cook_context, 'cloth_vr_MtlStats@renderStats')

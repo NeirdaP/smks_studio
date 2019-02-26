@@ -145,28 +145,6 @@ class VRAKEntity(_Entity):
         
         return [ i.strip() for i in patterns.split(' ') ]
 
-#    def _get_asset_patterns(self, asset_name, ids, shape_patterns):
-#        '''
-#        Returns a list of strings usable as wildcard patterns matching
-#        asset shapes.
-#        Arguments:
-#            asset_name:      The name of the asset (no WildCard here!)
-#            ids:             A sting showing an it, an int, or a list of those.
-#                             If possible, the given value will be evaluated first.
-#            shape_patterns:  One or more space separated wildcard patterns matching
-#                             the shape inside the asset.
-#        '''
-#        try:
-#            ids = [ id for id in ids.evaluated() ]
-#        except:
-#            ids = [ids]
-#        patterns = []
-#        shape_patterns = self._get_patterns(shape_patterns)
-#        for id in ids:
-#            for shape_pattern in shape_patterns:
-#                patterns.append('*__'+asset_name+'_For_Cooked_id'+str(id)+'__'+shape_pattern+'@node')
-#        return patterns
-        
     def pre_cook(self, cook_context):
         pass
     
@@ -245,12 +223,32 @@ class EntityWithTargets(TargetingEntity):
 @etype
 class Shader(VRAKEntity, TargetingEntity):
 
-    def get_texture_plugin(self):
-        return 'PLUGIN???'
+    def __init__(self, eid, **param_values):
+        super(Shader, self).__init__(eid, **param_values)
+        self._scene = None
+        self._vrscene = None
 
     @VRAKEntity.exec_name
     def create_shading(self, exec_context):
         self.create_selector(exec_context)
+
+    def _create_vrscene(self, cook_context):
+        raise NotImplementedError()
+
+    def _get_plugin(self, cook_context, name):
+        if self._vrscene is None:
+            self._vrscene = self._create_vrscene(cook_context)
+        try:
+            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        except KeyError:
+            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
+        return plugin
+
+    def get_material_plugin(self, cook_context):
+        raise NotImplementedError()
+
+    def get_texture_plugin(self, cook_context):
+        raise NotImplementedError()
 
     def _create_selector(self, app, path, targets):
         parent_path, name = self.eid.rsplit('/', 1)
@@ -265,6 +263,9 @@ class Shader(VRAKEntity, TargetingEntity):
                                      targets='@./' + os.path.relpath(selector_path, assigner).replace('\\', '/'),
                                      shader=os.path.relpath(self.eid, assigner).replace('\\', '/'))
         return assigner
+
+    def pre_cook(self, cook_context):
+        self._vrscene = None  # refresh scene
 
 
 class GeomWithTargets(Geom, EntityWithTargets):
@@ -306,13 +307,9 @@ class Render(Executable):
 
             maya.cmds.setAttr(
                 name+'.postTranslatePython', 
-                'import vrak.scene; vrak.scene.Scene.get().cook(%r)'%(self.eid,), 
+                'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
                 type='string'
             )
-            # Update ui can be done in mel: scrollField -edit -text "blabla" vrayPostTranslatePythonCallbackControl;
-            # or in python:
-            #if control( "vrayPostTranslatePythonCallbackControl", query=True, ex = True):
-            #    scrollField("vrayPostTranslatePythonCallbackControl", edit = True, text = toAdd)
 
         except Exception as err:
             raise Exception('Error while configuring maya for entity execution:\n%s\n\n(Did you set VRAY as Renderer?)'%(err,))
@@ -335,8 +332,6 @@ class Render(Executable):
                 except Exception as e:
                     print e
                 maya.mel.eval('pgYetiVRayPreRender')
-                #maya.mel.eval('pgYetiMentalRayPreRender')
-            #Max add glm prerender
             if render_params.get('USE_GLM', False):
                 print 'Using Golaem'
                 try:
@@ -351,13 +346,11 @@ class Render(Executable):
                 maya.cmds.setAttr(name+'.globopt_light_doDefaultLights', default_lighting and 1 or 0)
         
         if run_render:
-            #maya.mel.eval('RenderIntoNewWindow')
             camera = self._get_camera()
             if camera:
                 cmd = 'renderWindowRenderCamera("render", "", "%s")'%(self._get_camera(),)
             else:
                 cmd = 'RenderIntoNewWindow'
-            #print '----MEL EVAL:', cmd
             maya.mel.eval(cmd)
 
     @Executable.exec_name

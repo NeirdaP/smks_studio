@@ -16,14 +16,11 @@ class CorneaShader(Shader):
 <p style="padding-left: 30px;"><span style="font-size: medium;">Basic cornea material extracted from QUICK.'</span></p>
 <p style="padding-left: 30px;"><span style="font-size: medium;">Using bump map :'</span></p>
 <p style="padding-left: 60px;"><span style="font-size: medium;">'P:/PROJECTS/QUICK/_WORK_/Bank/Paint/Shad/ACTORS/Family2/Shared/Shared-Shad-Maps/Shared-Shad-Maps/iris_granite-MASK-4K.jpg'</span></p>
-
         '''
         return ret
-
-    def pre_cook(self, exec_context):
-        self._vrscene = None
     
-    def _create_vrscene(self, vray):
+    def _create_vrscene(self, cook_context):
+        vray = cook_context.get_vray()
         #--- Converting Material to python script
     
         scene = VRScene()
@@ -687,16 +684,6 @@ class CorneaShader(Shader):
         )
 
         return scene
-    
-    def _get_plugin(self, cook_context, name):
-        if self._vrscene is None:
-            with cook_context.log_section('Create Python VRay Scene %r', self.eid):
-                self._vrscene = self._create_vrscene(cook_context.get_vray())
-        try:
-            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
-        except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
-        return plugin
 
     def get_material_plugin(self, cook_context):
         return self._get_plugin(cook_context, 'cornea_R_vr_Mtl@material')

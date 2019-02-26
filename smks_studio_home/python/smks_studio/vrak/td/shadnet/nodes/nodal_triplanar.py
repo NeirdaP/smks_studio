@@ -89,13 +89,13 @@ class Nodal_Triplanar(SN_BaseEntity):
 
         return triplanar
 
-    def get_plugin(self, scene):
+    def get_plugin(self, scene, cook_context):
         color = None
-        color_ent = self.get_sub_entity(scene.cook_context, 'color')
+        color_ent = self.get_sub_entity(cook_context, 'color')
         if color_ent is None:
-            color = SN_Color.create_plugin(scene, self.eid+'/Default_color', scene.vray.color.Color(0, 0, 0))
+            color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_color', scene.vray.color.Color(0, 0, 0))
         else:
-            color = color_ent.get_plugin(scene)
+            color = color_ent.get_plugin(scene, cook_context)
 
         random_texture_offset = self.random_texture_offset
         random_texture_rotation = self.random_texture_rotation
@@ -105,7 +105,8 @@ class Nodal_Triplanar(SN_BaseEntity):
         ref_space = self.ref_space
         scale = self.scale
 
-        return self.create_plugin(scene, self.eid, color, random_texture_offset, random_texture_rotation, random_axis, random_frame_rotation, random_mode, scale, ref_space)
+        return self.create_plugin(scene, self.eid, color, random_texture_offset,
+                                  random_texture_rotation, random_axis, random_frame_rotation, random_mode, scale, ref_space)
 
 def install(factory):
 

@@ -38,7 +38,7 @@ class EyeballMapShader(Shader):
         self.create_sub_ent(exec_context, 'diffuse', 'SN_Color')
 
     def get_report(self, app):
-        ret = super(EyeballShader, self).get_report(app)
+        ret = super(EyeballMapShader, self).get_report(app)
         # see http://www.html.am/html-editors/html-text-editor.cfm
         ret += '''
 <p><span style="text-decoration: underline;"><span style="font-size: medium;"><strong>EyeballShader</strong></span></span></p>
@@ -49,25 +49,17 @@ class EyeballMapShader(Shader):
         '''
         return ret
 
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-        self._material = None
-        self._texture = None
-    
-    def _create_vrscene(self, scene):
+    def _create_vrscene(self, cook_context):
+        vray = cook_context.get_vray()
+        scene = VRScene()
 
-        #--- Converting Material to python script
-
-        vray = scene.vray
-
-        # scene = VRScene()
-
-        diffuse_ent = self.get_sub_entity(scene.cook_context, 'diffuse')
+        diffuse_ent = self.get_sub_entity(cook_context, 'diffuse')
         diffuse = None
         if diffuse_ent is None:
-            diffuse = SN_Color.create_plugin(scene, self.eid+'/Default_diffuse', scene.vray.color.Color(0.9, 0.9, 0.9))
+            diffuse = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_diffuse',
+                                             scene.vray.color.Color(0.9, 0.9, 0.9))
         else:
-            diffuse = diffuse_ent.get_plugin(scene)  
+            diffuse = diffuse_ent.get_plugin(scene, cook_context)
 
         #--- Declaration
         VRSceneObject(scene, 'UVWGenMayaPlace2dTexture', 'eyeball_R_2dT1')
@@ -379,35 +371,9 @@ class EyeballMapShader(Shader):
         self._texture = scene['eyeball_R_vr_Mtl1@diffuse']
 
         return scene
-    
-    def _init_vrscene(self, cook_context):
-        vray = cook_context.get_vray()
 
-        with cook_context.log_section('Create ShadNet Scene %r', self.eid):
-
-            self._vrscene = VRScene()
-            self._vrscene.vray = vray
-            self._vrscene.cook_context = cook_context
-
-            try:
-                self._create_vrscene(self._vrscene)
-            except:
-                import traceback
-                print traceback.print_exc()
-                raise
-            
     def get_material_plugin(self, cook_context):
-        if self._material is None:
-            self._init_vrscene(cook_context)
-        if self._material is None:
-            raise Exception('SN Material %r did not build its material plugin'%(self.eid,))
-
-        return self._material.plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        return self._get_plugin(cook_context, 'eyeball_R_vrBl_Mtl1@mtl')
 
     def get_texture_plugin(self, cook_context):
-        if self._texture is None:
-            self._init_vrscene(cook_context)
-        if self._texture is None:
-            raise Exception('SN Material %r did not build its texture plugin'%(self.eid,))
-
-        return self._texture.plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        return self._get_plugin(cook_context, 'eyeball_R_vr_Mtl1@diffuse')

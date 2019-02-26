@@ -1,20 +1,6 @@
-from vrak.entities.vrak_entities import Shader
 from vrak.entities.value_types import Transform, Matrix, Vector
-from vrak.entities.vrak_entities.shadnet import SN_BaseEntity
 from vrak.entities.vrak_entities.shadnet.material import VRSceneObject, SN_Material, SN_BaseMaterial
 from vrak.entities.vrak_entities.shadnet.color import SN_Color, Param
-
-
-def _get_sub_entity(ent, exec_context, sub_name):
-    try:
-        item = exec_context.app.session().stage().scene().get(ent.eid+'/'+sub_name, auto_create=False)
-    except KeyError:
-        return None
-
-    ent = item.entity()
-    if not isinstance(ent, SN_BaseEntity):
-        return None
-    return ent
 
 
 class Blend_Base(SN_BaseMaterial):
@@ -28,7 +14,7 @@ class Blend_Base(SN_BaseMaterial):
     normal_amount = Param(1)
 
     def get_report(self, app):
-        ret = super(Standard_Base, self).get_report(app)
+        ret = super(Blend_Base, self).get_report(app)
         # see http://www.html.am/html-editors/html-text-editor.cfm
         ret += '''
     <h1>
@@ -38,11 +24,6 @@ class Blend_Base(SN_BaseMaterial):
 
             '''
         return ret
-
-    #--- Sub entities fonctions
-
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
 
     def create_sub_ent(self, exec_context, name, type_name):
         eid = self.eid+'/'+name
@@ -65,22 +46,22 @@ class Blend_Base(SN_BaseMaterial):
     def create_normal_Map(self, exec_context):
         self.create_sub_ent(exec_context, 'normal', 'SN_BitmapTex')
 
+    def create_brdf(self, scene, cook_context, base, layer01, layer02):
+        vray = cook_context.get_vray()
 
-    def create_brdf(self, scene, base, layer01, layer02):
-
-        layer01_blendvalue_ent = self.get_sub_entity(scene.cook_context, 'layer01_blendvalue')
+        layer01_blendvalue_ent = self.get_sub_entity(cook_context, 'layer01_blendvalue')
         if layer01_blendvalue_ent is None:
-            layer01_blendvalue_param = SN_Color.create_plugin(scene, self.eid + '/Default_layer01_blendvalue',
-                                                        scene.vray.color.Color(0.5, 0.5, 0.5))
+            layer01_blendvalue_param = SN_Color.create_plugin(scene, cook_context, self.eid + '/Default_layer01_blendvalue',
+                                                              vray.color.Color(0.5, 0.5, 0.5))
         else:
-            layer01_blendvalue_param = layer01_blendvalue_ent.get_plugin(scene)
+            layer01_blendvalue_param = layer01_blendvalue_ent.get_plugin(scene, cook_context)
 
-        layer02_blendvalue_ent = self.get_sub_entity(scene.cook_context, 'layer02_blendvalue')
+        layer02_blendvalue_ent = self.get_sub_entity(cook_context, 'layer02_blendvalue')
         if layer02_blendvalue_ent is None:
-            layer02_blendvalue_param = SN_Color.create_plugin(scene, self.eid + '/Default_layer02_blendvalue',
-                                                              scene.vray.color.Color(0.5, 0.5, 0.5))
+            layer02_blendvalue_param = SN_Color.create_plugin(scene, cook_context, self.eid + '/Default_layer02_blendvalue',
+                                                              vray.color.Color(0.5, 0.5, 0.5))
         else:
-            layer02_blendvalue_param = layer02_blendvalue_ent.get_plugin(scene)
+            layer02_blendvalue_param = layer02_blendvalue_ent.get_plugin(scene, cook_context)
 
         brdfs = [layer02, layer01, base]
         if layer01 is None:
@@ -168,14 +149,13 @@ class Blend_Base(SN_BaseMaterial):
 
         return normal
 
-    def create_normal(self, scene, brdf):
-        normal_ent = self.get_sub_entity(scene.cook_context, 'normal')
+    def create_normal(self, scene, cook_context, brdf):
+        normal_ent = self.get_sub_entity(cook_context, 'normal')
 
-        normal_map = None
         if normal_ent is None:
             normal_map = self.create_default_normal_map(scene)
         else:
-            normal_map = normal_ent.get_plugin(scene)
+            normal_map = normal_ent.get_plugin(scene, cook_context)
 
         return self.create_normal_with(scene, brdf, normal_map)
 
@@ -204,18 +184,16 @@ class Blend_Base(SN_BaseMaterial):
         )
         return bump
 
+    def create_bump(self, scene, cook_context, brdf):
 
-    def create_bump(self, scene, brdf):
+        bump_ent = self.get_sub_entity(cook_context, 'Bump')
 
-        bump_ent = self.get_sub_entity(scene.cook_context, 'Bump')
+        normal = self.create_normal(scene, cook_context, brdf)
 
-        normal = self.create_normal(scene, brdf)
-
-        bump_map = None
         if bump_ent is None:
             bump_map = self.create_default_bump_map(scene)
         else:
-            bump_map = bump_ent.get_plugin(scene)
+            bump_map = bump_ent.get_plugin(scene, cook_context)
 
         return self.create_bump_with(scene, normal, bump_map)
 
@@ -229,21 +207,21 @@ class Blend_Base(SN_BaseMaterial):
         )
         return plugin
 
-    def _build_scene(self, scene):
+    def _build_scene(self, scene, cook_context):
         base, layer01, layer02 = None, None, None
 
         if self.base_mat is not None:
-            base_mtl = self.get_entity_from_path(scene.cook_context.app, self.base_mat)
-            base = base_mtl.get_material_plugin(scene.cook_context)
+            base_mtl = self.get_entity_from_path(cook_context.app, self.base_mat)
+            base = base_mtl.get_material_plugin(cook_context)
         if self.layer01_mat is not None:
-            layer01_mtl = self.get_entity_from_path(scene.cook_context.app, self.layer01_mat)
-            layer01 = layer01_mtl.get_material_plugin(scene.cook_context)
+            layer01_mtl = self.get_entity_from_path(cook_context.app, self.layer01_mat)
+            layer01 = layer01_mtl.get_material_plugin(cook_context)
         if self.layer02_mat is not None:
-            layer02_mtl = self.get_entity_from_path(scene.cook_context.app, self.layer02_mat)
-            layer02 = layer02_mtl.get_material_plugin(scene.cook_context)
+            layer02_mtl = self.get_entity_from_path(cook_context.app, self.layer02_mat)
+            layer02 = layer02_mtl.get_material_plugin(cook_context)
 
-        brdf = self.create_brdf(scene, base, layer01, layer02)
-        bump = self.create_bump(scene, brdf)
+        brdf = self.create_brdf(scene, cook_context, base, layer01, layer02)
+        bump = self.create_bump(scene, cook_context, brdf)
 
         self._material = self.create_mtl(scene, bump)
         self._texture = brdf

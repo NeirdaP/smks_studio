@@ -118,9 +118,6 @@ class metalShader(Shader):
 <p style="padding-left: 30px;"><span style="font-size: medium;">No maps.</span></p>
         '''
         return ret
-
-    def pre_cook(self, exec_context):
-        self._vrscene = None
     
     def _create_vrscene(self, ctx):
         vray = ctx.get_vray()
@@ -243,16 +240,6 @@ class metalShader(Shader):
 
         
         return scene
-    
-    def _get_plugin(self, cook_context, name):
-        if self._vrscene is None:
-            with cook_context.log_section('Create Python VRay Scene %r', self.eid):
-                self._vrscene = self._create_vrscene(cook_context)
-        try:
-            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
-        except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
-        return plugin
 
     def get_material_plugin(self, cook_context):
         return self._get_plugin(cook_context, 'Metal_vr_Mtl@material')

@@ -126,19 +126,19 @@ class Nodal_Bitmap(SN_BaseEntity):
         )
         return tex
 
-    def get_plugin(self, scene):
+    def get_plugin(self, scene, cook_context):
 
-        offset_ent = self.get_sub_entity(scene.cook_context, 'ColorOffset')
+        offset_ent = self.get_sub_entity(cook_context, 'ColorOffset')
 
         if offset_ent is None:
             color_offset_plugin = None
         else:
-            color_offset_plugin = offset_ent.get_plugin(scene)
+            color_offset_plugin = offset_ent.get_plugin(scene, cook_context)
 
         uv_plugin = None
         if self.uv is not None:
-            uv = self.get_entity_from_path(scene.cook_context.app, self.uv)
-            uv_plugin = uv.get_plugin(scene)
+            uv = self.get_entity_from_path(cook_context.app, self.uv)
+            uv_plugin = uv.get_plugin(scene, cook_context)
 
         return self.create_plugin(scene, self.eid, self.filename, self._get_gamma(), uv_plugin, color_offset_plugin)
 

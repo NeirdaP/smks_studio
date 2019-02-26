@@ -38,7 +38,9 @@ class Nodal_ColorCorrect(SN_BaseEntity):
         self.create_sub_ent(exec_context, 'color', 'SN_Color')
 
     @classmethod
-    def create_plugin(cls, scene, namespace, color, hsv_on, hsv_hue_offset, hsv_hue_gain, hsv_saturation_offset, hsv_saturation_gain, hsv_value_offset, hsv_value_gain):
+    def create_plugin(cls, scene, namespace, color, hsv_on, hsv_hue_offset,
+                      hsv_hue_gain, hsv_saturation_offset, hsv_saturation_gain,
+                      hsv_value_offset, hsv_value_gain):
 
         colorcorrect = VRSceneObject(scene, 'ColorCorrect', namespace+'colorcorrect')
         colorcorrect.set(
@@ -94,13 +96,12 @@ class Nodal_ColorCorrect(SN_BaseEntity):
 
         return colorcorrect
 
-    def get_plugin(self, scene):
-        color = None
-        color_ent = self.get_sub_entity(scene.cook_context, 'color')
+    def get_plugin(self, scene, cook_context):
+        color_ent = self.get_sub_entity(cook_context, 'color')
         if color_ent is None:
-            color = SN_Color.create_plugin(scene, self.eid+'/Default_color', scene.vray.color.Color(0, 0, 0))
+            color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_color', scene.vray.color.Color(0, 0, 0))
         else:
-            color = color_ent.get_plugin(scene)
+            color = color_ent.get_plugin(scene, cook_context)
 
         hsv_on = self.hsv_on
         hsv_hue_offset = self.hsv_hue_offset
@@ -110,8 +111,6 @@ class Nodal_ColorCorrect(SN_BaseEntity):
         hsv_value_offset = self.hsv_value_offset
         hsv_value_gain = self.hsv_value_gain
 
-        return self.create_plugin(scene, self.eid, color, hsv_on, hsv_hue_offset, hsv_hue_gain, hsv_saturation_offset, hsv_saturation_gain, hsv_value_offset, hsv_value_gain)
-
-def install(factory):
-
-    factory.add_entity_type(Nodal_ColorCorrect)
+        return self.create_plugin(scene, self.eid, color, hsv_on, hsv_hue_offset,
+                                  hsv_hue_gain, hsv_saturation_offset, hsv_saturation_gain,
+                                  hsv_value_offset, hsv_value_gain)

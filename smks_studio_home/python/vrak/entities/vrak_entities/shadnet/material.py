@@ -30,14 +30,14 @@ class SN_Material(SN_BaseMaterial):
     def create_Reflection_Texture(self, exec_context):
         self.create_sub_ent(exec_context, 'Reflection', 'SN_BitmapTex')
         
-    def create_diff(self, scene):
-        diff_ent = self.get_sub_entity(scene.cook_context, 'Diffuse')
+    def create_diff(self, scene, cook_context):
+        diff_ent = self.get_sub_entity(cook_context, 'Diffuse')
 
         color = None
         if diff_ent is None:
-            color = SN_Color.create_plugin(scene, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(0, 1, 0))
+            color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_DiffuseColor', scene.vray.color.Color(0, 1, 0))
         else:
-            color = diff_ent.get_plugin(scene)
+            color = diff_ent.get_plugin(scene, cook_context)
 
         diff = VRSceneObject(scene, 'BRDFDiffuse', 'Default_BRDFDiffuse')
         diff.set(
@@ -53,17 +53,17 @@ class SN_Material(SN_BaseMaterial):
         )
         return diff
 
-    def create_refl(self, scene):
+    def create_refl(self, scene, cook_context):
         specular_Amount = .5 # Use a param?
         specular_Glossiness = .7 # Use a param?
         specular_subdivision = 20 # use a param?
         refract_ior = 1.6000000238418579 # use a param?
 
-        refl_ent = self.get_sub_entity(scene.cook_context, 'Reflection')
+        refl_ent = self.get_sub_entity(cook_context, 'Reflection')
         if refl_ent is None:
             return None
         
-        specular_tex_param = refl_ent.get_plugin(scene)
+        specular_tex_param = refl_ent.get_plugin(scene, cook_context)
         
         tex_with_amount = VRSceneObject(scene, 'TexAColorOp', self.eid+'_tex_with_amount')
         tex_with_amount.set(
@@ -140,10 +140,10 @@ class SN_Material(SN_BaseMaterial):
         
         return blinn
 
-    def create_refr(self, scene):
+    def create_refr(self, scene, cook_context):
         return None
 
-    def create_brdf(self, scene, diff, refl, refr):
+    def create_brdf(self, scene, cook_context, diff, refl, refr):
         brdfs = []
         if refl is not None:
             brdfs.append(refl)
@@ -167,7 +167,7 @@ class SN_Material(SN_BaseMaterial):
         )
         return plugin
 
-    def create_bump(self, scene, brdf):
+    def create_bump(self, scene, cook_context, brdf):
         return brdf
 
     def create_mtl(self, scene, bump):
@@ -182,15 +182,16 @@ class SN_Material(SN_BaseMaterial):
 
     # -------------------
 
-    def _build_scene(self, scene):
+    def _build_scene(self, scene, cook_context):
         
-        diff = self.create_diff(scene)
-        refl = self.create_refl(scene)
-        refr = self.create_refr(scene)
+        diff = self.create_diff(scene, cook_context)
+        refl = self.create_refl(scene, cook_context)
+        refr = self.create_refr(scene, cook_context)
 
-        brdf = self.create_brdf(scene, diff, refl, refr)
-        bump = self.create_bump(scene, brdf)
+        brdf = self.create_brdf(scene, cook_context, diff, refl, refr)
+        bump = self.create_bump(scene, cook_context, brdf)
 
+        self.create_mtl(scene, bump)
 
-        self._material = self.create_mtl(scene, bump)
-        self._texture = diff
+    def get_texture_plugin(self, cook_context):
+        return self._get_plugin(cook_context, 'Default_BRDFDiffuse')

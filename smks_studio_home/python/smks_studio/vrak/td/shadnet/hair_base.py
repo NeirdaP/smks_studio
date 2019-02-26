@@ -65,53 +65,46 @@ class Hair_Base(Shader):
     def create_root_color(self, exec_context):
         self.create_sub_ent(exec_context, 'root_color', 'SN_Color')
 
-    #--- Core
-
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-        self._material = None
-        self._texture = None
-
-    def _build_scene(self, scene):
+    def _build_scene(self, scene, cook_context):
 
         #--- Preparing sub entites variables
 
-        color_A_ent = self.get_sub_entity(scene.cook_context, 'Color_A')
+        color_A_ent = self.get_sub_entity(cook_context, 'Color_A')
 
         color_A = None
         if color_A_ent is None:
-            color_A = SN_Color.create_plugin(scene, self.eid+'/Default_color_A', scene.vray.color.Color(0.606000, 0.306650, 0.170286))
+            color_A = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_color_A', scene.vray.color.Color(0.606000, 0.306650, 0.170286))
         else:
-            color_A = color_A_ent.get_plugin(scene)
+            color_A = color_A_ent.get_plugin(scene, cook_context)
 
-        color_B_ent = self.get_sub_entity(scene.cook_context, 'Color_B')
+        color_B_ent = self.get_sub_entity(cook_context, 'Color_B')
         color_B = None
         if color_B_ent is None:
-            color_B = SN_Color.create_plugin(scene, self.eid+'/Default_color_B', scene.vray.color.Color(0.417000, 0.196404, 0.084234))
+            color_B = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_color_B', scene.vray.color.Color(0.417000, 0.196404, 0.084234))
         else:
-            color_B = color_B_ent.get_plugin(scene)
+            color_B = color_B_ent.get_plugin(scene, cook_context)
 
-        specular_color_ent = self.get_sub_entity(scene.cook_context, 'Specular_Color')
+        specular_color_ent = self.get_sub_entity(cook_context, 'Specular_Color')
         specular_color = None
         if specular_color_ent is None:
-            specular_color = SN_Color.create_plugin(scene, self.eid+'/Default_specular_color', scene.vray.color.Color(0.417000, 0.228377, 0.170970))
+            specular_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_specular_color', scene.vray.color.Color(0.417000, 0.228377, 0.170970))
         else:
-            specular_color = specular_color_ent.get_plugin(scene)
+            specular_color = specular_color_ent.get_plugin(scene, cook_context)
 
-        transmission_color_ent = self.get_sub_entity(scene.cook_context, 'Transmission_Color')
+        transmission_color_ent = self.get_sub_entity(cook_context, 'Transmission_Color')
         transmission_color = None
         if transmission_color_ent is None:
-            transmission_color = SN_Color.create_plugin(scene, self.eid+'/Default_transmission_color', scene.vray.color.Color(0.417000, 0.228377, 0.170970))
+            transmission_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_transmission_color', scene.vray.color.Color(0.417000, 0.228377, 0.170970))
         else:
-            transmission_color = transmission_color_ent.get_plugin(scene)
+            transmission_color = transmission_color_ent.get_plugin(scene, cook_context)
 
-        root_color_ent = self.get_sub_entity(scene.cook_context, 'root_color')
+        root_color_ent = self.get_sub_entity(cook_context, 'root_color')
 
         root_color = None
         if root_color_ent is None:
-            root_color = SN_Color.create_plugin(scene, self.eid+'/Default_root_color', scene.vray.color.Color(0, 0, 0))
+            root_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_root_color', scene.vray.color.Color(0, 0, 0))
         else:
-            root_color = root_color_ent.get_plugin(scene)
+            root_color = root_color_ent.get_plugin(scene, cook_context)
 
 
         vray = scene.vray
@@ -635,41 +628,15 @@ class Hair_Base(Shader):
             out_transparency=None,
             textures=[scene['layeredTexture3@texlayer_1'], scene['layeredTexture3@texlayer_0']],
         )
-
-
-
-        self._material = scene['hair_vr_MtlHair@mtlsingle']
-        self._texture = scene['hair_vr_MtlHair']
         return scene
     
-    def _init_vrscene(self, cook_context):
-        vray = cook_context.get_vray()
+    def _create_vrscene(self, cook_context):
+        scene = VRScene()
+        self._build_scene(scene, cook_context)
+        return scene
 
-        with cook_context.log_section('Create ShadNet Scene %r', self.eid):
-
-            self._vrscene = VRScene()
-            self._vrscene.vray = vray
-            self._vrscene.cook_context = cook_context
-
-            try:
-                self._build_scene(self._vrscene)
-            except:
-                import traceback
-                print traceback.print_exc()
-                raise
-            
     def get_material_plugin(self, cook_context):
-        if self._material is None:
-            self._init_vrscene(cook_context)
-        if self._material is None:
-            raise Exception('SN Material %r did not build its material plugin'%(self.eid,))
-
-        return self._material.plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        return self._get_plugin(cook_context, 'hair_vr_MtlHair@mtlsingle')
 
     def get_texture_plugin(self, cook_context):
-        if self._texture is None:
-            self._init_vrscene(cook_context)
-        if self._texture is None:
-            raise Exception('SN Material %r did not build its texture plugin'%(self.eid,))
-
-        return self._texture.plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        return self._get_plugin(cook_context, 'hair_vr_MtlHair')

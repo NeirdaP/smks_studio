@@ -101,7 +101,7 @@ class ShaderAssign(GeomWithTargets):
             else:
                 if not ok:
                     raise Exception('The entity %r does not have a get_material_plugin() method.'%(shader,))
-            return '...' # return a positive match
+            return '...'  # return a positive match
         
         return shader
     
@@ -113,8 +113,6 @@ class ShaderAssign(GeomWithTargets):
         try:
             material = shader.get_material_plugin(cook_context)
         except AttributeError, err:
-#            import traceback
-#            traceback.print_exc()
             raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
         
         return shader, material

@@ -38,6 +38,7 @@ def _get_sub_entity(ent, exec_context, sub_name):
         return None
     return ent
 
+
 class Nodal_DisplacementMesh(GeomWithTargets):
     targets = Param('')
 
@@ -69,7 +70,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
         self.create_sub_ent(exec_context, 'displacement_bitmap', 'Nodal_Bitmap')
 
     def get_report(self, app):
-        report = super(SmoothedMesh, self).get_report(app)
+        report = super(Nodal_DisplacementMesh, self).get_report(app)
         report += '<pre>smooth_uv : True = force smooth, False = force no smooth, anything else = do nothing</pre>'
         return report
 
@@ -136,41 +137,6 @@ class Nodal_DisplacementMesh(GeomWithTargets):
             ssm.get('mesh').set('smooth_uv', self.smooth_uv)
 
         self.set_uvchannel(vray)
-
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-        self._material = None
-        self._texture = None
-
-    def _build_scene(self, scene):
-        with scene.cook_context.log_section('Create Displacement'):
-            displacement_bitmap = None
-            displacement_bitmap_ent = self.get_sub_entity(scene.cook_context, 'displacement_bitmap')
-            if displacement_bitmap_ent is None:
-                displacement_bitmap = SN_Color.create_plugin(scene, self.eid + '__Default_displacement_bitmap',
-                                                             scene.vray.color.Color(0, 0, 0))
-            else:
-                displacement_bitmap = displacement_bitmap_ent.get_plugin(scene)
-
-            self._material = displacement_bitmap
-
-    def _init_vrscene(self, cook_context):
-        vray = cook_context.get_vray()
-
-        with cook_context.log_section('Create ShadNet Displacement Scene %r', self.eid):
-
-            self._vrscene = VRScene()
-            self._vrscene.vray = vray
-            self._vrscene.cook_context = cook_context
-
-            try:
-                self._build_scene(self._vrscene)
-            except:
-                import traceback
-                print traceback.print_exc()
-                raise
-
-            return self._material.plugin(self.eid.replace('/', '__'), cook_context.get_vray())
 
     def cook(self, exec_context):
 

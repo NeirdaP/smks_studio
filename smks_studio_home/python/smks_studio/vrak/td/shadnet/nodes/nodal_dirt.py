@@ -69,25 +69,26 @@ class Nodal_Dirt(SN_BaseEntity):
 
         return dirt_tex
 
-    def get_plugin(self, scene):
+    def get_plugin(self, scene, cook_context):
 
         occluded_color = None
-        occluded_color_ent = self.get_sub_entity(scene.cook_context, 'occluded_color')
+        occluded_color_ent = self.get_sub_entity(cook_context, 'occluded_color')
         if occluded_color_ent is None:
-            occluded_color = SN_Color.create_plugin(scene, self.eid+'/Default_occluded_color', scene.vray.color.Color(0, 0, 0))
+            occluded_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_occluded_color', scene.vray.color.Color(0, 0, 0))
         else:
-            occluded_color = occluded_color_ent.get_plugin(scene)
+            occluded_color = occluded_color_ent.get_plugin(scene, cook_context)
 
         unoccluded_color = None
-        unoccluded_color_ent = self.get_sub_entity(scene.cook_context, 'unoccluded_color')
+        unoccluded_color_ent = self.get_sub_entity(cook_context, 'unoccluded_color')
         if unoccluded_color_ent is None:
-            unoccluded_color = SN_Color.create_plugin(scene, self.eid+'/Default_unoccluded_color', scene.vray.color.Color(1, 1, 1))
+            unoccluded_color = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_unoccluded_color', scene.vray.color.Color(1, 1, 1))
         else:
-            unoccluded_color = unoccluded_color_ent.get_plugin(scene)
+            unoccluded_color = unoccluded_color_ent.get_plugin(scene, cook_context)
 
         radius = self.radius
         subdivs = self.subdivs
         invert_normal = self.invert_normal
         work_with_transparency = self.work_with_transparency
 
-        return self.create_plugin(scene, self.eid, occluded_color, unoccluded_color, radius, subdivs, invert_normal, work_with_transparency)
+        return self.create_plugin(scene, self.eid, occluded_color, unoccluded_color,
+                                  radius, subdivs, invert_normal, work_with_transparency)

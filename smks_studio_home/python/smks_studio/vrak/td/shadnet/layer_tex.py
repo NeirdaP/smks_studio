@@ -1,20 +1,7 @@
-
 from vrak.entities.vrak_entities.shadnet.material import VRSceneObject, SN_Material
 from skin_base import Shader, SN_BaseEntity
 from vrak.entities.vrak_entities.shadnet.bitmap_tex import SN_BitmapTex, Param
 from vrak.entities.vrak_entities.shadnet.color import SN_Color
-
-
-def _get_sub_entity(ent, exec_context, sub_name):
-    try:
-        item = exec_context.app.session().stage().scene().get(ent.eid+'/'+sub_name, auto_create=False)
-    except KeyError:
-        return None
-
-    ent = item.entity()
-    if not isinstance(ent, SN_BaseEntity):
-        return None
-    return ent
 
 
 class SN_LayerTex(SN_BaseEntity):
@@ -22,9 +9,6 @@ class SN_LayerTex(SN_BaseEntity):
     layer01_mode = Param(1)
     layer02_mode = Param(1)
     base_mode = Param(0)
-
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
 
     def create_sub_ent(self, exec_context, name, type_name):
         eid = self.eid+'/'+name
@@ -52,7 +36,8 @@ class SN_LayerTex(SN_BaseEntity):
         self.create_sub_ent(exec_context, 'layer02_alpha', 'SN_Color')
 
     @classmethod
-    def create_plugin(cls, scene, namespace, baselayer, layer01, layer02, layer01_mode, layer02_mode, layer01_alpha, layer02_alpha, base_mode):
+    def create_plugin(cls, scene, oook_context, namespace, baselayer, layer01, layer02, layer01_mode,
+                      layer02_mode, layer01_alpha, layer02_alpha, base_mode):
 
         layer02_alpha_to_color = VRSceneObject(scene, 'TexAColorOp', namespace+'SN_layer02_alpha')
         layer02_alpha_to_color.set(
@@ -205,39 +190,37 @@ class SN_LayerTex(SN_BaseEntity):
 
         return tex_layer
 
-    def get_plugin(self, scene):
-
-
-        baselayer = None
-        baselayer_ent = self.get_sub_entity(scene.cook_context, 'baselayer')
+    def get_plugin(self, scene, cook_context):
+        baselayer_ent = self.get_sub_entity(cook_context, 'baselayer')
         if baselayer_ent is None:
             print 'here'
-            baselayer = SN_Color.create_plugin(scene, self.eid+'/Default_baselayer', scene.vray.color.Color(0.0, 1, 0.0))
+            baselayer = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_baselayer', scene.vray.color.Color(0.0, 1, 0.0))
         else:
-            baselayer = baselayer_ent.get_plugin(scene)
+            baselayer = baselayer_ent.get_plugin(scene, cook_context)
 
-        layer01_ent = self.get_sub_entity(scene.cook_context, 'layer01')
+        layer01_ent = self.get_sub_entity(cook_context, 'layer01')
         if layer01_ent is None:
             layer01 = None
         else:
-            layer01 = layer01_ent.get_plugin(scene)
+            layer01 = layer01_ent.get_plugin(scene, cook_context)
 
-        layer02_ent = self.get_sub_entity(scene.cook_context, 'layer02')
+        layer02_ent = self.get_sub_entity(cook_context, 'layer02')
         if layer02_ent is None:
             layer02 = None
         else:
-            layer02 = layer02_ent.get_plugin(scene)
+            layer02 = layer02_ent.get_plugin(scene, cook_context)
 
-        layer01_alpha_ent = self.get_sub_entity(scene.cook_context, 'layer01_alpha')
+        layer01_alpha_ent = self.get_sub_entity(cook_context, 'layer01_alpha')
         if layer01_alpha_ent is None:
-            layer01_alpha = SN_Color.create_plugin(scene, self.eid+'/Default_baselayer', scene.vray.color.Color(1, 1, 1))
+            layer01_alpha = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_baselayer', scene.vray.color.Color(1, 1, 1))
         else:
-            layer01_alpha = layer01_alpha_ent.get_plugin(scene)
+            layer01_alpha = layer01_alpha_ent.get_plugin(scene, cook_context)
 
-        layer02_alpha_ent = self.get_sub_entity(scene.cook_context, 'layer02_alpha')
+        layer02_alpha_ent = self.get_sub_entity(cook_context, 'layer02_alpha')
         if layer02_alpha_ent is None:
-            layer02_alpha = SN_Color.create_plugin(scene, self.eid+'/Default_baselayer', scene.vray.color.Color(1, 1, 1))
+            layer02_alpha = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_baselayer', scene.vray.color.Color(1, 1, 1))
         else:
-            layer02_alpha = layer02_alpha_ent.get_plugin(scene)
+            layer02_alpha = layer02_alpha_ent.get_plugin(scene, cook_context)
 
-        return self.create_plugin(scene, self.eid, baselayer, layer01, layer02, self.layer01_mode, self.layer02_mode, layer01_alpha, layer02_alpha, self.base_mode)
+        return self.create_plugin(scene, cook_context, self.eid, baselayer, layer01, layer02, self.layer01_mode,
+                                  self.layer02_mode, layer01_alpha, layer02_alpha, self.base_mode)

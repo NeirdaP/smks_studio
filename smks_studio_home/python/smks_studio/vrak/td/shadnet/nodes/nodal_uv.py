@@ -87,7 +87,7 @@ class Nodal_Uv(SN_BaseEntity):
 
         return uvwgen
 
-    def get_plugin(self, scene):
+    def get_plugin(self, scene, cook_context):
 
         repeat_u = self.repeat_u
         repeat_v = self.repeat_v
