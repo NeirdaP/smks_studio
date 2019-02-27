@@ -26,14 +26,8 @@ class SN_BaseEntity(VRAKEntity):
     def get_plugin(self, scene, cook_context):
         return self.create_plugin(scene, cook_context)
 
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
-
 
 class SN_BaseMaterial(Shader):
-
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
 
     def _build_scene(self, scene, cook_context):
         '''

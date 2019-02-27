@@ -25,26 +25,21 @@ class Blend_Base(SN_BaseMaterial):
             '''
         return ret
 
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
     @SN_Material.exec_name
     def create_layer01_blendvalue(self, exec_context):
-        self.create_sub_ent(exec_context, 'layer01_blendvalue', 'SN_Color')
+        self.create_sub_entity(exec_context, 'layer01_blendvalue', 'SN_Color')
 
     @SN_Material.exec_name
     def create_layer02_blendvalue(self, exec_context):
-        self.create_sub_ent(exec_context, 'layer02_blendvalue', 'SN_Color')
+        self.create_sub_entity(exec_context, 'layer02_blendvalue', 'SN_Color')
 
     @SN_Material.exec_name
     def create_Bump_Map(self, exec_context):
-        self.create_sub_ent(exec_context, 'Bump', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'Bump', 'SN_BitmapTex')
 
     @SN_Material.exec_name
     def create_normal_Map(self, exec_context):
-        self.create_sub_ent(exec_context, 'normal', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'normal', 'SN_BitmapTex')
 
     def create_brdf(self, scene, cook_context, base, layer01, layer02):
         vray = cook_context.get_vray()

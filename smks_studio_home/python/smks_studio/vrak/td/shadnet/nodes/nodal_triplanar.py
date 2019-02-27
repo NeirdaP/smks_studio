@@ -3,17 +3,6 @@ from vrak.entities._base_entities import Param, BoolParam, ChoiceParam
 from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
 from vrak.pyvrscene.values import Vector, Matrix, Transform
 
-def _get_sub_entity(ent, exec_context, sub_name):
-    try:
-        item = exec_context.app.session().stage().scene().get(ent.eid+'/'+sub_name, auto_create=False)
-    except KeyError:
-        return None
-
-    ent = item.entity()
-    if not isinstance(ent, SN_BaseEntity):
-        return None
-    return ent
-
 
 class Nodal_Triplanar(SN_BaseEntity):
 
@@ -29,17 +18,9 @@ class Nodal_Triplanar(SN_BaseEntity):
 
     random_mode = ChoiceParam(_RANDOM_NAMES, _RANDOM_VALUES[0])
 
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
-
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
     @SN_BaseEntity.exec_name
     def create_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'color', 'SN_Color')
 
     @classmethod
     def create_plugin(cls, scene, namespace, color, random_texture_offset, random_texture_rotation, random_axis, random_frame_rotation, random_mode, scale, ref_space):

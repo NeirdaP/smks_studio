@@ -1,5 +1,5 @@
 ﻿from vrak.entities.vrak_entities.factory import VRAKShadNetFactory
-from vrak.entities._base_entities import ChoiceParam, Param
+from vrak.entities._base_entities import ChoiceParam, Param, FileParam
 from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
 
 from ._sn_entity import SN_BaseEntity
@@ -8,7 +8,7 @@ from ._sn_entity import SN_BaseEntity
 @VRAKShadNetFactory.register
 class SN_BitmapTex(SN_BaseEntity):
     
-    filename = Param('')
+    filename = FileParam()
 
     repeat_u = Param(1.0)
     repeat_v = Param(1.0)

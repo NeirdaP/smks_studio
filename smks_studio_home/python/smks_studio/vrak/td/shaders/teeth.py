@@ -1,16 +1,12 @@
 from vrak.entities._base_entities import Shader
-from vrak.entities.vrak_entities.factory import VRAKShadersFactory
-
 from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 
 
-@VRAKShadersFactory.register
 class TeethShader(Shader):
 
     def _create_vrscene(self, cook_context):
         vray = cook_context.get_vray()
-        #--- Converting Material to python script
-    
+
         scene = VRScene()
 
         #--- Declaration

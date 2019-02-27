@@ -9,26 +9,21 @@ from .color import SN_Color
 @VRAKShadNetFactory.register
 class SN_Material(SN_BaseMaterial):
 
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
     @SN_BaseMaterial.exec_name
     def create_Diffuse_Color(self, exec_context):
-        self.create_sub_ent(exec_context, 'Diffuse', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Diffuse', 'SN_Color')
 
     @SN_BaseMaterial.exec_name
     def create_Diffuse_Texture(self, exec_context):
-        self.create_sub_ent(exec_context, 'Diffuse', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'Diffuse', 'SN_BitmapTex')
         
     @SN_BaseMaterial.exec_name
     def create_Reflection_Color(self, exec_context):
-        self.create_sub_ent(exec_context, 'Reflection', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Reflection', 'SN_Color')
         
     @SN_BaseMaterial.exec_name
     def create_Reflection_Texture(self, exec_context):
-        self.create_sub_ent(exec_context, 'Reflection', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'Reflection', 'SN_BitmapTex')
         
     def create_diff(self, scene, cook_context):
         diff_ent = self.get_sub_entity(cook_context, 'Diffuse')

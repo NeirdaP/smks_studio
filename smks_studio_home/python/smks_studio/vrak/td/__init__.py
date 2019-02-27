@@ -6,8 +6,8 @@ from . import tweaks
 
 
 def install_shaders_factory(factory):
-    factory.register(shaders.metal.metalShader)
-    factory.register(shaders.skin.skinShader)
+    factory.register(shaders.metal.MetalShader)
+    factory.register(shaders.skin.SkinShader)
     factory.register(shaders.hair.HairShader)
     factory.register(shaders.hair2.Hair2Shader)
     factory.register(shaders.cloth_fur.ClothFurShader)
@@ -21,7 +21,7 @@ def install_shaders_factory(factory):
     factory.register(shaders.tongue.TongueShader)
     factory.register(shaders.velvet.VelvetShader)
     factory.register(shaders.eyeball_map.EyeballMapShader)
-    factory.register(shaders.surface_shader_tex.surfaceTexShader)
+    factory.register(shaders.surface_shader_tex.SurfaceTexShader)
 
 
 def install_shadnet_factory(factory):

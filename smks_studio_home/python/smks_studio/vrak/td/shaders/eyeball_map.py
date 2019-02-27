@@ -5,17 +5,6 @@ from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 from vrak.entities.vrak_entities.shadnet._sn_entity import SN_BaseEntity
 from vrak.entities.vrak_entities.shadnet.color import SN_Color
 
-def _get_sub_entity(ent, exec_context, sub_name):
-    try:
-        item = exec_context.app.session().stage().scene().get(ent.eid+'/'+sub_name, auto_create=False)
-    except KeyError:
-        return None
-
-    ent = item.entity()
-    if not isinstance(ent, SN_BaseEntity):
-        return None
-    return ent
-
 
 @VRAKShadersFactory.register
 class EyeballMapShader(Shader):
@@ -25,17 +14,9 @@ class EyeballMapShader(Shader):
     subdivs = Param(150)
     type = Param(1)
 
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
-
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
     @Shader.exec_name
     def create_diffuse(self, exec_context):
-        self.create_sub_ent(exec_context, 'diffuse', 'SN_Color')
+        self.create_sub_entity(exec_context, 'diffuse', 'SN_Color')
 
     def get_report(self, app):
         ret = super(EyeballMapShader, self).get_report(app)
@@ -215,7 +196,7 @@ class EyeballMapShader(Shader):
             saturation_noise_frequency=0.5,
             tile_u=None,
             tile_v=None,
-            type=1,
+            type=self.type,
             u=0.0,
             u_wave=0.0,
             un_noise_phase=0.0,

@@ -1,10 +1,10 @@
 from vrak.entities.vrak_entities.shadnet import SN_BaseEntity
-from vrak.entities._base_entities import ChoiceParam, Param
+from vrak.entities._base_entities import ChoiceParam, Param, FileParam
 from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
 
 
 class Nodal_Bitmap(SN_BaseEntity):
-    filename = Param('')
+    filename = FileParam()
 
     _GAMMA_NAMES = ['Linear', 'sRGB']
     _GAMMA_VALUES = [1, 0.45454543828964233]

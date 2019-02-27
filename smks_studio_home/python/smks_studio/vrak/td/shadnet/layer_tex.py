@@ -10,30 +10,25 @@ class SN_LayerTex(SN_BaseEntity):
     layer02_mode = Param(1)
     base_mode = Param(0)
 
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
     @SN_BaseEntity.exec_name
     def create_baselayer(self, exec_context):
-        self.create_sub_ent(exec_context, 'baselayer', 'SN_Color')
+        self.create_sub_entity(exec_context, 'baselayer', 'SN_Color')
 
     @SN_BaseEntity.exec_name
     def create_layer01(self, exec_context):
-        self.create_sub_ent(exec_context, 'layer01', 'SN_Color')
+        self.create_sub_entity(exec_context, 'layer01', 'SN_Color')
 
     @SN_BaseEntity.exec_name
     def create_layer02(self, exec_context):
-        self.create_sub_ent(exec_context, 'layer02', 'SN_Color')
+        self.create_sub_entity(exec_context, 'layer02', 'SN_Color')
 
     @SN_BaseEntity.exec_name
     def create_layer01_alpha(self, exec_context):
-        self.create_sub_ent(exec_context, 'layer01_alpha', 'SN_Color')
+        self.create_sub_entity(exec_context, 'layer01_alpha', 'SN_Color')
 
     @SN_BaseEntity.exec_name
     def create_layer02_alpha(self, exec_context):
-        self.create_sub_ent(exec_context, 'layer02_alpha', 'SN_Color')
+        self.create_sub_entity(exec_context, 'layer02_alpha', 'SN_Color')
 
     @classmethod
     def create_plugin(cls, scene, oook_context, namespace, baselayer, layer01, layer02, layer01_mode,

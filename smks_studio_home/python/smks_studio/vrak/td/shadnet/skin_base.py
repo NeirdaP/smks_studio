@@ -853,68 +853,58 @@ class Skin_Base(Shader):
     normal_type = Param(1)
     normal_amount = Param(1)
 
-    #--- Sub entities fonctions
-
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
-
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
     #--- Creating sub entities
 
     @Shader.exec_name
     def create_diffuse_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'diffuse_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'diffuse_color', 'SN_Color')
 
     @Shader.exec_name
     def create_diffuse_amount(self, exec_context):
-        self.create_sub_ent(exec_context, 'diffuse_amount', 'SN_Color')
+        self.create_sub_entity(exec_context, 'diffuse_amount', 'SN_Color')
 
     @Shader.exec_name
     def create_medium_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'medium_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'medium_color', 'SN_Color')
 
     @Shader.exec_name
     def create_shallow_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'shallow_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'shallow_color', 'SN_Color')
 
     @Shader.exec_name
     def create_deep_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'deep_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'deep_color', 'SN_Color')
 
     @Shader.exec_name
     def create_specular_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'specular_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'specular_color', 'SN_Color')
 
     @Shader.exec_name
     def create_specular_glossiness(self, exec_context):
-        self.create_sub_ent(exec_context, 'specular_glossiness', 'SN_Color')
+        self.create_sub_entity(exec_context, 'specular_glossiness', 'SN_Color')
 
     @Shader.exec_name
     def create_sss_amount(self, exec_context):
-        self.create_sub_ent(exec_context, 'sss_amount', 'SN_Color')
+        self.create_sub_entity(exec_context, 'sss_amount', 'SN_Color')
 
     @Shader.exec_name
     def create_bump(self, exec_context):
-        self.create_sub_ent(exec_context, 'bump', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'bump', 'SN_BitmapTex')
 
     @Shader.exec_name
     def create_normal(self, exec_context):
-        self.create_sub_ent(exec_context, 'normal', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'normal', 'SN_BitmapTex')
 
     @Shader.exec_name
     def create_All(self, exec_context):
-        self.create_sub_ent(exec_context, 'diffuse_color', 'SN_Color')
-        self.create_sub_ent(exec_context, 'diffuse_amount', 'SN_Color')
-        self.create_sub_ent(exec_context, 'medium_color', 'SN_Color')
-        self.create_sub_ent(exec_context, 'shallow_color', 'SN_Color')
-        self.create_sub_ent(exec_context, 'deep_color', 'SN_Color')
-        self.create_sub_ent(exec_context, 'specular_color', 'SN_Color')
-        self.create_sub_ent(exec_context, 'specular_glossiness', 'SN_Color')
-        self.create_sub_ent(exec_context, 'sss_amount', 'SN_Color')
+        self.create_sub_entity(exec_context, 'diffuse_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'diffuse_amount', 'SN_Color')
+        self.create_sub_entity(exec_context, 'medium_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'shallow_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'deep_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'specular_color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'specular_glossiness', 'SN_Color')
+        self.create_sub_entity(exec_context, 'sss_amount', 'SN_Color')
 
     def _build_scene(self, scene, cook_context):
 

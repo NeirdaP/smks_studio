@@ -30,11 +30,11 @@ class Base(SN_Material):
 
     @SN_Material.exec_name
     def create_velvet_Color(self, exec_context):
-        self.create_sub_ent(exec_context, 'Velvet', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Velvet', 'SN_Color')
 
     @SN_Material.exec_name
     def create_Bump_Map(self, exec_context):
-        self.create_sub_ent(exec_context, 'Bump', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'Bump', 'SN_BitmapTex')
 
     def create_diff(self, scene, cook_context):
         diff_ent = self.get_sub_entity(cook_context, 'Diffuse')

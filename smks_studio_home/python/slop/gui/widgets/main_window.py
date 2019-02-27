@@ -206,7 +206,7 @@ class MainWindow(QtWidgets.QMainWindow):
         stages_to_save = []
         for stage in stages:
             if stage.need_save():
-                stages_to_save.append(stage)
+                stages_to_save.append(stage.uid())
                 break
         if not stages_to_save:
             event.accept()
@@ -219,7 +219,7 @@ class MainWindow(QtWidgets.QMainWindow):
         else:
             event.accept()
             if result == QMessageBox.Yes:
-                self.app.cmds.ctrl.item_opinions.save_stages('', stages_to_save)
+                self.app.cmds.ctrl.item_opinions.save_stages(stages_to_save[0], stages_to_save)
 
     def get_scene_selected_items(self):
         return self._central_view._selected_items_id()

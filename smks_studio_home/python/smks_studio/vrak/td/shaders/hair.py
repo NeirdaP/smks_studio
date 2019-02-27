@@ -1,11 +1,9 @@
 from vrak.entities.value_types import Color
 from vrak.entities._base_entities import Shader, Param
-from vrak.entities.vrak_entities.factory import VRAKShadersFactory
 
 from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 
 
-@VRAKShadersFactory.register
 class HairShader(Shader):
 
     hair_color_light = Param(Color(0.417000, 0.248338, 0.084234))
@@ -28,9 +26,6 @@ class HairShader(Shader):
 <p style="padding-left: 30px;"><span style="font-size: medium;">No maps use.</span></p>
         '''
         return ret
-
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
 
     def _create_vrscene(self, cook_context):
         vray = cook_context.get_vray()

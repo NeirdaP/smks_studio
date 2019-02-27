@@ -31,52 +31,52 @@ class Nodal_Standard(SN_Material):
 
     @SN_Material.exec_name
     def create_Velvet_Color(self, exec_context):
-        self.create_sub_ent(exec_context, 'Velvet_Color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Velvet_Color', 'SN_Color')
 
     @SN_Material.exec_name
     def create_Velvet_Alpha(self, exec_context):
-        self.create_sub_ent(exec_context, 'Velvet_Alpha', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Velvet_Alpha', 'SN_Color')
 
     @SN_Material.exec_name
     def create_Bump_Map(self, exec_context):
-        self.create_sub_ent(exec_context, 'Bump', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'Bump', 'SN_BitmapTex')
 
     @SN_Material.exec_name
     def create_normal_Map(self, exec_context):
-        self.create_sub_ent(exec_context, 'normal', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'normal', 'SN_BitmapTex')
 
     @SN_Material.exec_name
     def create_Reflection_Glossiness(self, exec_context):
-        self.create_sub_ent(exec_context, 'Reflection_Glossiness', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Reflection_Glossiness', 'SN_Color')
 
     @SN_Material.exec_name
     def create_anisotropy(self, exec_context):
-        self.create_sub_ent(exec_context, 'anisotropy', 'SN_Color')
+        self.create_sub_entity(exec_context, 'anisotropy', 'SN_Color')
 
     @SN_Material.exec_name
     def create_anisotropy_rotation(self, exec_context):
-        self.create_sub_ent(exec_context, 'anisotropy_rotation', 'SN_Color')
+        self.create_sub_entity(exec_context, 'anisotropy_rotation', 'SN_Color')
 
     @SN_Material.exec_name
     def create_transparency_tex(self, exec_context):
-        self.create_sub_ent(exec_context, 'transparency_tex', 'SN_Color')
+        self.create_sub_entity(exec_context, 'transparency_tex', 'SN_Color')
 
     @SN_Material.exec_name
     def create_refraction(self, exec_context):
-        self.create_sub_ent(exec_context, 'refraction', 'SN_Color')
+        self.create_sub_entity(exec_context, 'refraction', 'SN_Color')
 
     @SN_Material.exec_name
     def create_Diffuse_Color(self, exec_context):
-        self.create_sub_ent(exec_context, 'Diffuse', 'Nodal_Plug')
+        self.create_sub_entity(exec_context, 'Diffuse', 'Nodal_Plug')
 
     @SN_Material.exec_name
     def create_All(self, exec_context):
-        self.create_sub_ent(exec_context, 'Specular_Glossiness', 'SN_Color')
-        self.create_sub_ent(exec_context, 'Bump', 'SN_BitmapTex')
-        self.create_sub_ent(exec_context, 'Velvet_Alpha', 'SN_Color')
-        self.create_sub_ent(exec_context, 'Velvet_Color', 'SN_Color')
-        self.create_sub_ent(exec_context, 'Diffuse', 'SN_Color')
-        self.create_sub_ent(exec_context, 'Reflection', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Specular_Glossiness', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Bump', 'SN_BitmapTex')
+        self.create_sub_entity(exec_context, 'Velvet_Alpha', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Velvet_Color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Diffuse', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Reflection', 'SN_Color')
 
     def create_diff(self, scene, cook_context):
         diff_ent = self.get_sub_entity(cook_context, 'Diffuse')

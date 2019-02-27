@@ -21,8 +21,6 @@ class CorneaShader(Shader):
     
     def _create_vrscene(self, cook_context):
         vray = cook_context.get_vray()
-        #--- Converting Material to python script
-    
         scene = VRScene()
 
         #--- Declaration

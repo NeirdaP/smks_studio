@@ -84,8 +84,7 @@ class VRAKEntity(_Entity):
             print('Building All SLOP Entities')
             self.app.session().stage().scene().build_all_entities()
             print('SLOP Entities built in %s seconds'%(time.time()-start_t,))
-            
-            
+
     def __init__(self, eid, **param_values):
         super(VRAKEntity, self).__init__(eid, **param_values)
         # FIXEME: this should not be needed anymore: (we should use the slop scene directly to
@@ -113,6 +112,18 @@ class VRAKEntity(_Entity):
             path = os.path.normpath(self.eid+'/'+path).replace('\\', '/')
         return app.session().stage().scene().get(path, auto_create=False).entity()
 
+    def get_sub_entity(self, exec_context, sub_name):
+        try:
+            item = exec_context.app.session().stage().scene().get(self.eid + '/' + sub_name, auto_create=False)
+        except KeyError:
+            return None
+        return item.entity()
+
+    def create_sub_entity(self, exec_context, name, type_name):
+        eid = self.eid + '/' + name
+        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
+        exec_context.app.cmds.item.current.set(eid)
+
     def forget(self):
         super(VRAKEntity, self).forget() # you never know...
         if self._scene is not None:
@@ -120,7 +131,7 @@ class VRAKEntity(_Entity):
   
     def get_report(self, app):
         ret = super(VRAKEntity, self).get_report(app)
-        ret += '<b>etype:</b> %s<br>'%(self.etype.__name__,)
+        ret += '<b>etype:</b> %s<br>' % (self.etype.__name__,)
         return ret
 
     def _get_id_for_pattern(self):
@@ -218,7 +229,6 @@ class EntityWithTargets(TargetingEntity):
         app.cmds.item.set_properties(self.eid, [],
                                      targets='@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/'))
         return selector_path
-
 
 @etype
 class Shader(VRAKEntity, TargetingEntity):

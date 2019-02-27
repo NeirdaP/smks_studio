@@ -1,42 +1,7 @@
-'''
-
-GeomStaticSmoothedMesh AnimBake__head_msh_mesh@mesh5@subdivGeometry {
-  mesh=AnimBake__head_msh_mesh@mesh5;
-  displacement_tex_float=AnimBake__head_msh_mesh@displTexFloat;
-  displacement_amount=1;
-  displacement_shift=-0.5;
-  keep_continuity=0;
-  cache_normals=0;
-  static_subdiv=1;
-  use_globals=0;
-  view_dep=1;
-  edge_length=4;
-  max_subdivs=4;
-  use_bounds=0;
-  preserve_map_borders=1;
-  classic_catmark=0;
-}
-
-'''
 import os
 
 from vrak.entities._base_entities import GeomWithTargets, Param
-from vrak.entities.vrak_entities.shadnet.color import SN_Color
-from vrak.entities.vrak_entities.maya_to_vrak import VRScene  #@UnusedImport for convenient import in modules using this one
-from vrak.entities.vrak_entities.shadnet._sn_entity import SN_BaseEntity
 import fnmatch
-
-
-def _get_sub_entity(ent, exec_context, sub_name):
-    try:
-        item = exec_context.app.session().stage().scene().get(ent.eid+'/'+sub_name, auto_create=False)
-    except KeyError:
-        return None
-
-    ent = item.entity()
-    if not isinstance(ent, SN_BaseEntity):
-        return None
-    return ent
 
 
 class Nodal_DisplacementMesh(GeomWithTargets):
@@ -57,17 +22,9 @@ class Nodal_DisplacementMesh(GeomWithTargets):
     uvw_channel = Param(None)
     use_globals = Param(0)
 
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
-
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
     @GeomWithTargets.exec_name
     def create_displacement_bitmap(self, exec_context):
-        self.create_sub_ent(exec_context, 'displacement_bitmap', 'Nodal_Bitmap')
+        self.create_sub_entity(exec_context, 'displacement_bitmap', 'Nodal_Bitmap')
 
     def get_report(self, app):
         report = super(Nodal_DisplacementMesh, self).get_report(app)

@@ -13,8 +13,10 @@ class Input(object):
         inputs = Input(title)
         if '\n' in message and len(message) > 2000:
             inputs.add_field('message', 'multiline', message)
-        else:
+        elif '<' in message and '>' in message:
             inputs.add_field('message', 'html', message)
+        else:
+            inputs.add_text(message)
         inputs.add_button('Ok', 0)
         if not app.has_gui():
             print "%s: %s" % (title, message)

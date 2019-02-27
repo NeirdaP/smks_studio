@@ -1,4 +1,4 @@
-from vrak.entities._base_entities import Shader, Param
+from vrak.entities._base_entities import Shader, Param, FileParam, ChoiceParam
 from vrak.entities.vrak_entities.factory import VRAKShadersFactory
 
 from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
@@ -7,17 +7,16 @@ from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 @VRAKShadersFactory.register
 class IrisShader(Shader):
 
-    color = Param('blue')
-    iris_color = 'P:/KABARET_PROJECTS/QUICK/WORK/banks/Quick/CHARS/Shared/shad_render/maps/iris_blue-RGB-4K.jpg'
-
     family_color = {
-    'Lila': 'brown',
-    'Lucas': 'brown',
-    'Hugo': 'blue',
-    'Manon': 'blue',
-    'Cathy': 'blue',
-    'Marco': 'brown'
+        'Lila': 'brown',
+        'Lucas': 'brown',
+        'Hugo': 'blue',
+        'Manon': 'blue',
+        'Cathy': 'blue',
+        'Marco': 'brown'
     }
+
+    iris_texture = FileParam('P:/KABARET_PROJECTS/QUICK/WORK/banks/Quick/CHARS/Shared/shad_render/maps/iris_blue-RGB-4K.jpg')
 
     def get_report(self, app):
         ret = super(IrisShader, self).get_report(app)
@@ -33,16 +32,13 @@ class IrisShader(Shader):
         '''
         return ret
 
-    def get_iris_color(self, path):
-        asset = self.eid.replace('/', '__').split('__')[3]
-        if asset in self.family_color.keys():
-            print 'Using value "%s" from main character list'%self.family_color[asset]
-            asset_iris_color = path.replace('blue', self.family_color[asset])
-            return asset_iris_color
-        else:
-            print 'Using value "%s" from parameter'%self.color
-            param_path = path.replace('blue', self.color)
-            return param_path
+    def get_iris_texture(self):
+        eids = self.eid.split('/')
+        path = self.iris_texture.get()
+        for eid in eids:
+            if eid in self.family_color:
+                path = path.replace('blue', self.family_color[eid])
+        return path
 
     def _create_vrscene(self, cook_context):
         vray = cook_context.get_vray()
@@ -235,7 +231,7 @@ class IrisShader(Shader):
         scene['bitmapBuffer_8_gsRGB'].set(
             allow_negative_colors=1,
             color_space=2,
-            file=self.get_iris_color(self.iris_color),
+            file=self.get_iris_texture(),
             filter_blur=1.0,
             filter_type=0,
             frame_number=0,
@@ -272,7 +268,6 @@ class IrisShader(Shader):
             psd_group_name=None,
             use_data_window=None,
         )
-
         return scene
 
     def get_material_plugin(self, cook_context):

@@ -1,20 +1,9 @@
-from vrak.entities.value_types import Color  #@UnusedImport for convenient import in modules using this one
-from vrak.entities._base_entities import Shader, Param     #@UnusedImport for convenient import in modules using this one
+from vrak.entities.value_types import Color
+from vrak.entities._base_entities import Shader, Param
 
-from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject  #@UnusedImport for convenient import in modules using this one
-from vrak.entities.vrak_entities.shadnet._sn_entity import SN_BaseEntity
+from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 from vrak.entities.vrak_entities.shadnet.color import SN_Color
 
-def _get_sub_entity(ent, exec_context, sub_name):
-    try:
-        item = exec_context.app.session().stage().scene().get(ent.eid+'/'+sub_name, auto_create=False)
-    except KeyError:
-        return None
-
-    ent = item.entity()
-    if not isinstance(ent, SN_BaseEntity):
-        return None
-    return ent
 
 class Hair2Shader(Shader):
 
@@ -39,33 +28,21 @@ class Hair2Shader(Shader):
         '''
         return ret
 
-    #--- Sub entities fonctions
-
-    def get_sub_entity(self, exec_context, sub_name):
-        return _get_sub_entity(self, exec_context, sub_name)
-
-    def create_sub_ent(self, exec_context, name, type_name):
-        eid = self.eid+'/'+name
-        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
-        exec_context.app.cmds.item.current.set(eid)
-
-    #--- Creating sub entities
-
     @Shader.exec_name
     def create_color_A(self, exec_context):
-        self.create_sub_ent(exec_context, 'Color_A', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Color_A', 'SN_Color')
 
     @Shader.exec_name
     def create_color_B(self, exec_context):
-        self.create_sub_ent(exec_context, 'Color_B', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Color_B', 'SN_Color')
 
     @Shader.exec_name
     def create_specular_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'Specular_Color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Specular_Color', 'SN_Color')
 
     @Shader.exec_name
     def create_transmission_color(self, exec_context):
-        self.create_sub_ent(exec_context, 'Transmission_Color', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Transmission_Color', 'SN_Color')
 
     def _build_scene(self, scene, cook_context):
 

@@ -1,14 +1,12 @@
 from vrak.entities.value_types import Color
 from vrak.entities._base_entities import Shader, Param
-from vrak.entities.vrak_entities.factory import VRAKShadersFactory
 
 from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 
 import os
 
 
-@VRAKShadersFactory.register
-class skinShader(Shader):
+class SkinShader(Shader):
 
     asset_path = 'P:/PROJECTS/QUICK/_WORK_/Bank/Paint/Shad/ACTORS/Family2/Shared/Shared-Shad-Maps/Shared-Shad-Maps/'
 
@@ -34,6 +32,7 @@ class skinShader(Shader):
     def get_asset_name(self):
         asset_name = self.eid.replace('/', '__').split('__')[3]
         return asset_name
+
     def _create_vrscene(self, cook_context):
         vray = cook_context.get_vray()
         #--- Converting Material to python script
@@ -847,7 +846,6 @@ class skinShader(Shader):
             result_b=None,
             sum=None,
         )
-
 
         return scene
 
