@@ -221,6 +221,9 @@ class MainWindow(QtWidgets.QMainWindow):
             if result == QMessageBox.Yes:
                 self.app.cmds.ctrl.item_opinions.save_stages('', stages_to_save)
 
+    def get_scene_selected_items(self):
+        return self._central_view._selected_items_id()
+
     def add_key_handler(self, key, callback):
         self._central_view.add_key_handler(key, callback)
 

@@ -220,7 +220,12 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         except IndexError:
             selected_items = []
             
-        return (index, current_item, selected_items)
+        return index, current_item, selected_items
+
+    def _selected_items_id(self):
+        selected_items = [i.internalPointer() for i in self.tree.selectionModel().selectedIndexes() if i.column() == 0]
+        selected_item_ids = [i.item_id for i in selected_items]
+        return selected_item_ids
     
     def _build_menu(self, label_and_cmds, current_item_id, selected_item_ids, index=None):
         menu = QtWidgets.QMenu(self)

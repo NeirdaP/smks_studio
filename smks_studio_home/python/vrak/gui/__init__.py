@@ -23,9 +23,24 @@ class VRAKGuiPlugin(_GuiPlugin):
         toolbar.addAction('Check VRAK', self.check_vrak)
 
         main_window.add_key_handler('\x7f', self.delete_item)  # '\x7f' = suppr
+        main_window.add_key_handler('h', self.hide_item)
 
     def delete_item(self):
         self.app.cmds.ctrl.scenes.ui_delete_item(self.app.cmds.item.current.get(), [])
+
+    def hide_item(self):
+        activate = True
+        for item_id in self.main_window.get_scene_selected_items():
+            item = self.app.session().stage().scene().get(item_id)
+            if item.is_active():
+                activate = False
+                break
+        if activate:
+            self.app.cmds.item.activate(self.app.cmds.item.current.get(),
+                                        self.main_window.get_scene_selected_items())
+        else:
+            self.app.cmds.item.desactivate(self.app.cmds.item.current.get(),
+                                           self.main_window.get_scene_selected_items())
 
     def render(self):
         render_eid = self.app.cmds.vrak.ctrl.select_render()
