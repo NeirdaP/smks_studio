@@ -522,7 +522,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
 
         object_patterns = []
         for maya_object in objects:
-            object_patterns.append('*%s*' % maya.cmds.ls(maya_object, sn=True)[0].rsplit(':', 1)[0])
+            object_patterns.append('*%s*' % maya_object.replace('|', ':').rsplit(':', 1)[0])
         if vray_attribute:
             to_change = self.check_vray_attributes(maya, objects, vray_attribute)
             if to_change:
@@ -540,7 +540,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
     def get_all_user_attributes(self, maya):
         list_usr_attr = []
 
-        for node in maya.cmds.ls(shapes=True, transforms=True):
+        for node in maya.cmds.ls(transforms=True):
             try:
                 usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
                 if not usr_attr:
@@ -609,7 +609,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             else:
                 parent = maya_object
 
-            parent_short_name = maya.cmds.ls(parent, sn=True)[0].rsplit(':', 1)[0]
+            parent_short_name = parent.replace('|', ':').rsplit(':', 1)[0]
             if parent_short_name not in parents:
                 parents[parent_short_name] = self._SelectionParent(maya, parent)
             parents[parent_short_name].add_child(maya_object)

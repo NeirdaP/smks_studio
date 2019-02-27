@@ -617,14 +617,9 @@ class Selector_V2(VRAKEntity):
             self.children.append(child)
 
         def compute_pattern(self):
-            import maya.cmds
             if self.patterns:
                 return '(' + ' and '.join(self.patterns) + ')'
-            else:
-                attribute = maya.cmds.ls(self.path, sn=True)[0].rsplit(':', 1)[0]
-                maya.cmds.vray('addAttributesFromGroup', self.path, "vray_user_attributes", 1)
-                maya.cmds.setAttr('%s.vrayUserAttributes' % self.path, '%s=sel' % attribute, type="string")
-                return '$%s*' % attribute
+            return ''
 
     @VRAKEntity.maya_exec_name
     def set_pattern_from_selection(self, exec_context):
@@ -638,22 +633,26 @@ class Selector_V2(VRAKEntity):
         messager = exec_context.debug_log
 
         pattern_list = []
-        selections = maya.cmds.ls(selection=True)
-        selections = maya.cmds.ls(shapes=True, selection=True) \
-                     + maya.cmds.listRelatives(selections, allDescendents=True, type="shape")
+        selections = maya.cmds.ls(transforms=True, selection=True) or []
+        all_shapes = set(selections + (maya.cmds.listRelatives(selections, allDescendents=True, type='transform') or []))
 
-        if not selections:
-            messager("Please select something !")
+        if not all_shapes:
+            Input.message_box(exec_context.app, "Set Pattern From Selection", "Please select something !")
+            return
 
         parents = dict()
-        for selected in selections:
-            parent = maya.cmds.listRelatives(selected, fullPath=True, parent=True) or []
-            if parent:
-                parent = parent[0]
+        for selected in all_shapes:
+            shape_parents = maya.cmds.listRelatives(selected, allParents=True) or []
+            if shape_parents:
+                parent = shape_parents[0]
+                for p in shape_parents:  # in case of instances
+                    if p in selections:
+                        parent = p
+                        break
             else:
                 parent = selected
 
-            parent_short_name = maya.cmds.ls(parent, sn=True)[0].rsplit(':', 1)[0]
+            parent_short_name = parent.replace('|', ':').rsplit(':', 1)[0]
             if parent_short_name not in parents:
                 parents[parent_short_name] = self._SelectionParent(parent)
             parents[parent_short_name].add_child(selected)
@@ -663,8 +662,12 @@ class Selector_V2(VRAKEntity):
             child_patterns = set()
 
             for child in parent.children:
-                child_patterns.add('*%s*' % maya.cmds.ls(child, shortNames=True)[0].rsplit(':', 1)[0])
-            pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
+                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[0])
+            print parent_pattern, child_patterns
+            if parent_pattern:
+                pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
+            else:
+                pattern_list.append(' or '.join(child_patterns))
 
         if pattern_list:
             patterns = ' or '.join(set(pattern_list))
@@ -686,7 +689,7 @@ class Selector_V2(VRAKEntity):
 
         list_usr_attr = []
 
-        for node in maya.cmds.ls(shapes=True, transforms=True):
+        for node in maya.cmds.ls(transforms=True):
             try:
                 usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
                 if not usr_attr:
