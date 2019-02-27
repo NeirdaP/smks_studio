@@ -1,6 +1,6 @@
 import os
 
-from vrak.entities._base_entities import GeomWithTargets, Param
+from vrak.entities._base_entities import GeomWithTargets, Param, FileParam
 from vrak.entities.value_types import Color
 import fnmatch
 
@@ -19,7 +19,7 @@ class DisplacementMesh(GeomWithTargets):
     keep_continuity = Param(1)
     static_subdiv = Param(1)
     cache_normals = Param(0)
-    dipslacement_tex = Param(None)
+    dipslacement_tex = FileParam()
     uvw_channel = Param(None)
     use_globals = Param(0)
     use_bounds = Param(0)
@@ -39,7 +39,7 @@ class DisplacementMesh(GeomWithTargets):
         vray.utils.addSceneContent(scene_file, prefix)
 
         try:
-            tex_file = str(self.dipslacement_tex)
+            tex_file = str(self.dipslacement_tex.get())
         except Exception, err:
             raise Exception('Invalid Value for parameter "intensity" of %r (%s)' % (self.eid, err))
         else:

@@ -284,7 +284,7 @@ class AssignVRSPartitions(GeomWithTargets):
         if self.filename is None:
             raise ValueError('Please give a filename to export material')
         # Correct filename to speed process
-        filename = self.filename.replace('\\', '/')
+        filename = self.filename.get().replace('\\', '/')
         filename = filename.replace('/WORK/', '/System/RVS/Repo/')
         # Check for targets param
         shapes = self.targets

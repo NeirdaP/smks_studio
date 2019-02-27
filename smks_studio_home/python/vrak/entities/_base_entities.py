@@ -209,6 +209,7 @@ class TargetingEntity(object):
             assigner = self._create_selector(app, path, targets)
 
             # Connect the shader with the ShaderAssign
+            app.cmds.item.current.set(assigner)
             app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
             app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
 

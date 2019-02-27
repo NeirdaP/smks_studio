@@ -136,5 +136,5 @@ class SN_BitmapTex(SN_BaseEntity):
         else:
             color_offset_plugin = offset_ent.get_plugin(scene, cook_context)
 
-        return self.create_plugin(scene, self.eid, self.filename, (self.repeat_u, self.repeat_v),
+        return self.create_plugin(scene, self.eid, self.filename.get(), (self.repeat_u, self.repeat_v),
                                   self._get_gamma(), color_offset_plugin)

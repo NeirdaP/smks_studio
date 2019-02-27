@@ -44,7 +44,7 @@ class ClothFurShader(Shader):
         scene['bitmapBuffer_5_gsRGB'].set(
             allow_negative_colors=1,
             color_space=1,
-            file=self.texture_path,
+            file=self.texture_path.get(),
             filter_blur=1.0,
             filter_type=0,
             frame_number=0,

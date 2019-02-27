@@ -23,7 +23,8 @@ class Nodal_Triplanar(SN_BaseEntity):
         self.create_sub_entity(exec_context, 'color', 'SN_Color')
 
     @classmethod
-    def create_plugin(cls, scene, namespace, color, random_texture_offset, random_texture_rotation, random_axis, random_frame_rotation, random_mode, scale, ref_space):
+    def create_plugin(cls, scene, namespace, color, random_texture_offset, random_texture_rotation,
+                      random_axis, random_frame_rotation, random_mode, scale, ref_space):
 
         triplanar_to_color = VRSceneObject(scene, 'TexAColorOp', namespace+'triplanar_to_color')
         triplanar_to_color.set(

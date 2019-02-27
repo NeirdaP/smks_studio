@@ -140,5 +140,5 @@ class Nodal_Bitmap(SN_BaseEntity):
             uv = self.get_entity_from_path(cook_context.app, self.uv)
             uv_plugin = uv.get_plugin(scene, cook_context)
 
-        return self.create_plugin(scene, self.eid, self.filename, self._get_gamma(), uv_plugin, color_offset_plugin)
+        return self.create_plugin(scene, self.eid, self.filename.get(), self._get_gamma(), uv_plugin, color_offset_plugin)
 

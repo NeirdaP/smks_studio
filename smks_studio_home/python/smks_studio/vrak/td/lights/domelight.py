@@ -43,7 +43,7 @@ class DomeLight(Light):
 
         bitmap_plugin_name = prefix+'bitmapBuffer_0_g1_0'
         bitmap_plugin = vray.utils.findByName(bitmap_plugin_name)[0]
-        tex_path = str(self.tex_path.evaluated())
+        tex_path = str(self.tex_path.get())
         bitmap_plugin.set('file', tex_path)
 
     def cook(self, cook_context):
