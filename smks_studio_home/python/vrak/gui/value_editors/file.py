@@ -11,9 +11,10 @@ class FileDialog(PythonValueEditor):
         initial = self._value.evaluated()
         dialog = QtWidgets.QFileDialog(self.parentWidget(), "Select File", initial, "*")
         dialog.setFileMode(QtWidgets.QFileDialog.AnyFile)
-        dialog.exec_()
-        files = dialog.selectedFiles()
+        if not dialog.exec_():
+            return
 
+        files = dialog.selectedFiles()
         if not files:
             return
 
