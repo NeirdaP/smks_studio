@@ -34,22 +34,19 @@ class ChoiceParam(Param):
         # try to find the first that match:
         if isinstance(value, basestring):
             for c in self.choices:
-                try:
-                    if c.lower().startswith(value.lower()):
-                        return c
-                except:
-                    break
+                if c.lower().startswith(value.lower()):
+                    return c
                 
         # try to find by index:
         else:
             try:
                 index = int(value)
-            except:
+            except ValueError:
                 pass
             else:
                 try:
                     return self.choices[index]
-                except:
+                except IndexError:
                     pass
         return self.default
         

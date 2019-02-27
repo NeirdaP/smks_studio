@@ -46,8 +46,8 @@ class _SceneCmd(Cmd):
         if entity is not None:
             # It is useful to see the entity params instead of the 
             # slop property because they have default values...
-            ret = entity.get_params()
-            ret.update([ (k, v) for k, v in item.properties().items() if not k.startswith('__')])
+            ret = item.properties()
+            ret.update([ (k, v) for k, v in entity.get_params().items() if not k.startswith('__')])
             return ret
             
         return item.properties()
