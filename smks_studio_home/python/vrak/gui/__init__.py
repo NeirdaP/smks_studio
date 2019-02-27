@@ -1,10 +1,9 @@
 from slop.app.input import Input
 from slop.edk.gui import GuiPlugin as _GuiPlugin
 
+
 class VRAKGuiPlugin(_GuiPlugin):
-#    def __init__(self):
-#        super(VRAKGuiPlugin, self).__init__()
-        
+
     def install(self, slop_app, main_window):
         super(VRAKGuiPlugin, self).install(slop_app, main_window)
         
@@ -22,6 +21,11 @@ class VRAKGuiPlugin(_GuiPlugin):
         if toolbar is None:
             toolbar = main_window.add_toolbar('VRAK Tools')
         toolbar.addAction('Check VRAK', self.check_vrak)
+
+        main_window.add_key_handler('\x7f', self.delete_item)  # '\x7f' = suppr
+
+    def delete_item(self):
+        self.app.cmds.ctrl.scenes.ui_delete_item(self.app.cmds.item.current.get(), [])
 
     def render(self):
         render_eid = self.app.cmds.vrak.ctrl.select_render()

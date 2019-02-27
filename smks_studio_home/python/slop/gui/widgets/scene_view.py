@@ -84,6 +84,7 @@ class SceneModel(TreeModel):
     def show_entity_params(self):
         return self._show_entity_params
 
+
 class SceneView(_tree_view.TreeView):
 
     def __init__(self, app, parent):

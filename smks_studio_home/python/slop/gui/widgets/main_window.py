@@ -127,6 +127,7 @@ class DockTitleBar(QtWidgets.QWidget):
     def hide_dock(self):
         self.dock.hide()
 
+
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self, app, parent=None, title=None):
         super(MainWindow, self).__init__(parent)
@@ -195,7 +196,34 @@ class MainWindow(QtWidgets.QMainWindow):
         plugin_manager = self.app.plugins()
         plugin_manager._set_gui(self)
         plugin_manager.install_gui()
-    
+
+    def closeEvent(self, event):
+        from qtpy.QtWidgets import QMessageBox
+
+        super(MainWindow, self).closeEvent(event)
+        current_stage = self.app.session().stage()
+        stages = [current_stage] + current_stage.get_included_stages(True)
+        stages_to_save = []
+        for stage in stages:
+            if stage.need_save():
+                stages_to_save.append(stage)
+                break
+        if not stages_to_save:
+            event.accept()
+            return
+        result = QMessageBox.question(self, "Save ?",
+                                      "There is some unsaved changes.\nSave stages before close ?",
+                                      QMessageBox.Cancel | QMessageBox.No | QMessageBox.Yes)
+        if result == QMessageBox.Cancel:
+            event.ignore()
+        else:
+            event.accept()
+            if result == QMessageBox.Yes:
+                self.app.cmds.ctrl.item_opinions.save_stages('', stages_to_save)
+
+    def add_key_handler(self, key, callback):
+        self._central_view.add_key_handler(key, callback)
+
     def _app_message(self, msg):
         print('SLOP Message:', msg)
         self.status_bar.showMessage(msg)

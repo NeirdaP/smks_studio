@@ -61,6 +61,7 @@ class DNDTree(QtWidgets.QTreeView):
         self.setDragDropMode(self.NoDragDrop)
         return super(DNDTree, self).dropEvent(event)
 
+
 class TreeView(QtWidgets.QWidget, ViewMixin):
     def __init__(self, app, parent):
         QtWidgets.QWidget.__init__(self, parent)
@@ -162,16 +163,6 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         self.tree.setExpanded(index, False)
         
     def ensure_current_visible(self, also_expand=False):
-        if 0:
-            # When user clicks an item, the current changes before the
-            # selection changes. If we do this: (ensure selection is visible two)
-            # some weird scroll jumps occur...
-            # Code kept here as a reference.
-            for index in self.tree.selectionModel().selectedRows():
-                self.tree.scrollTo(
-                    index,
-                    self.tree.EnsureVisible
-                )            
         self.tree.scrollTo(
             self.tree.currentIndex(),
             self.tree.EnsureVisible
@@ -296,4 +287,6 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
             inputs = dialog.get_inputs()
             dialog.deleteLater()
             input_request = callback(self.channel(), inputs)
-            
+
+    def add_key_handler(self, key, callback):
+        self._event_filter.set_command(key, callback)
