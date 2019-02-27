@@ -51,8 +51,7 @@ class File(_VrayValueWrapper):
 
     @classmethod
     def default(cls):
-        import os
-        return cls(os.path.expanduser('~'))
+        return cls('')
 
     @classmethod
     def convert_from(cls, other):
