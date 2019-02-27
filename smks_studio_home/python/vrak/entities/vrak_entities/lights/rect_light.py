@@ -62,7 +62,6 @@ class RectLight(Light):
     u_size = Param(1.0)
     units = Param(0)
     use_global_light_level = Param(None)
-    use_rect_tex = Param(0)
     v_size = Param(1.0)
     filename = FileParam()
 
@@ -90,13 +89,14 @@ class RectLight(Light):
         light_plugin = vray.utils.create('LightRectangle', name)
         for name, value in self.iter_params():
             if name == 'filename':
-                if value:
-                    filepath = str(value)
+                filepath = value.get()
+                if filepath:
                     uv = [1, 1]
                     bitmap = SN_BitmapTex.create_plugin(vrscene, 'Default_light_bitmap', filepath, uv, 0.454, None)
                     value = vray.utils.create('TexAColorOp', self.eid + '/Default_light_op')
                     value.set('color_a', bitmap.plugin(self.eid, vray))
                     light_plugin.set('use_rect_tex', 1)
+                    light_plugin.set('rect_tex', value)
                 continue
             try:
                 value = value.to_vray()
