@@ -41,17 +41,7 @@ class PointLight(Light):
     shadowBias = Param(0.02)
     photonSubdivs = Param(500)
     transform = Param(Transform(Matrix(Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)), Vector(0, 3.829690906243119, 0)))
-
-#    channels = Param(List(
-#    ))
-#    channels_raw = Param(List(
-#    ))
-#    channels_diffuse = Param(List(
-#    ))
-#    channels_specular = Param(List(
-#    ))
     storeWithIrradianceMap = Param(0)
-    decay = Param(0)
 
     def __init__(self, eid, **param_values):
         super(PointLight, self).__init__(eid, **param_values)
