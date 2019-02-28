@@ -79,13 +79,8 @@ class ShaderAssign(GeomWithTargets):
         ref = self.shader
         if not ref:
             return None
-
         path = str(ref)
-        if cook_context is not None:
-            cook_context.log('Looking for Shader Entity %r', path)
-        else:
-            print ('#-------- Looking for Shader Entity %r' % (path,))
-            
+
         try:
             shader = self.get_entity_from_path(cook_context.app, path)
         except self._scene.UnknownEntity, err:
@@ -218,10 +213,9 @@ class ShaderAssign(GeomWithTargets):
                         for node in all_nodes:
                             if node.name().endswith(assigned_name):
                                 nodes_to_affect.append(node)
-                                cook_context.log('-> %r matches.'%(node.name(),))
                                 found = True
                         if not found:
-                            cook_context.log('!!! NO MATCH FOUND IN CURRENT SCENE :/')
+                            cook_context.log('Cannot find any node for %r' % assigned_name)
                         
         return nodes_to_affect
     
@@ -798,7 +792,6 @@ class SetObjectID(Util):
                 cook_context.log('ERROR: the existing MtlMaterialID is not connected to the right plugin :/. creating a new one')
                 return self._insert_material_id_after(plugin, param_name, cook_context, suffix=suffix+'_other')
         else:
-            cook_context.log('Creating MtlMaterialID between %r and %r'%(plugin.name(), up))
             mat_id = cook_context.get_vray().utils.create('MtlMaterialID', name)
         mat_id.set('base_mtl', up)
         plugin.set(param_name, mat_id)
@@ -985,7 +978,6 @@ class RenderChannelMultiMatte(Util):
             exec_context.log('No target node found.')
             return
 
-        exec_context.log('Got %i Object ID to distribute in MultiMattes', len(all_ids))
         all_ids = sorted(all_ids)
         vray = exec_context.get_vray()
         plugin_name = 'vrak_'+self.eid.replace('/', '__')+'_%i'
@@ -1027,12 +1019,6 @@ class ExtraTex(Util):
         ref = self.texture
         if not ref:
             return None
-
-        path = str(ref)
-        if cook_context is not None:
-            cook_context.log('Looking for Texture Entity %r', path)
-        else:
-            print('#-------- Looking for Texture Entity %r'%(path,))
             
         try:
             texture = self.get_entity_from_path(cook_context.app, path)

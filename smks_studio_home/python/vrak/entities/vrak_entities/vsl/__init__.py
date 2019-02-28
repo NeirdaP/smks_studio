@@ -117,15 +117,10 @@ class VSL_Export(Render):
                         # The target is a selector
                         selector = self.get_entity_from_path(exec_context.app, pattern[1:])
                         matching_nodes = selector.get_selected_nodes(exec_context)
-                        exec_context.log('%i nodes found'%(len(matching_nodes),))
                     else:
                         if nodes is None:
                             nodes = exec_context.get_vray().utils.findByType('Node')
                         matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                        exec_context.log('%i nodes found'%(len(matching_nodes),))
-                    if exec_context.verbose():
-                        for node in matching_nodes:
-                            exec_context.debug_log(node.name())
                 plugins.extend(matching_nodes)
             return plugins 
         
@@ -215,7 +210,6 @@ class VSL_Export(Render):
                         exported_pattern=name_pattern,
                         scene_type='settings',
                     )
-                    exec_context.log('Converting Setting from node %s'%(node.name(),))
                     load_plugin(vray, scene, node)
 
     def _save_vsl(self, exec_context, scenes, vsl_path):
@@ -454,8 +448,7 @@ class VSL_PluginParam(Util):
                     plugin.set(n, v)
                 except Exception as err:
                     exec_context.log('Error setting param %s=%r (%s)'%(n, v, err))
-                else:
-                    exec_context.log('%s=%r'%(n, v))
+
 
 @VSLFactory.register
 class VSL_Material(Shader, VSL_Plugin_MIXIN):
@@ -809,7 +802,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 continue
 
             if isinstance(value, basestring) and value.startswith('@'):
-                exec_context.log('path evaluation')
+                exec_context.debug_log('path evaluation')
                 entity_path, param_name = os.path.splitext(value[1:])
 
                 if not param_name:
@@ -822,18 +815,18 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 item_params.update(item.get_user_params())
 
                 value = item_params[param_name]
-                exec_context.log('%s.%s evaluation success', entity_path, param_name)
+                exec_context.debug_log('%s.%s evaluation success', entity_path, param_name)
             
-            exec_context.log('%s: %r'%(name, value))
+            exec_context.debug_log('%s: %r'%(name, value))
             try:
                 plugin, exposed_param_name, orig_value = params[name]
             except KeyError:
-                exec_context.log('Skipped un-recognized param %r'%(name,))
+                exec_context.debug_log('Skipped un-recognized param %r'%(name,))
                 continue
             try:
                 float(value)
             except:
-                exec_context.log('Not a float (%r), trying to_vray() conversion'%(value,))
+                exec_context.debug_log('Not a float (%r), trying to_vray() conversion'%(value,))
                 try:
                     value = value.to_vray()
                 except Exception as err:
@@ -842,9 +835,9 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                         import traceback
                         traceback.print_exc()
                 else:
-                    exec_context.log('value converted to_vray(): %r'%(value,))
+                    exec_context.debug_log('value converted to_vray(): %r'%(value,))
             else:
-                exec_context.log('float(able) value found %r: converting to color(v,0,0)'%(value,))
+                exec_context.debug_log('float(able) value found %r: converting to color(v,0,0)'%(value,))
                 value = exec_context.get_vray().utils.Color(value, 0, 0)
 
             plugin.set(exposed_param_name, value)
@@ -880,7 +873,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             infos = scenes.scene_infos(vsl_scene_name)
             displacement_name = infos.get('displacement_name', None)
             if displacement_name is None:
-                exec_context.log('No associated displacement scene...')
                 return
             try:
                 displacement_scene = scenes.get_scene(displacement_name)
@@ -890,7 +882,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             
             displacement_info = scenes.scene_infos(displacement_name)
             smoothed_mesh_params = displacement_info.get('smoothed_mesh_params', {})
-            exec_context.log('Found SmoothedMesh params: %r'%(smoothed_mesh_params))
             displacement_so = displacement_scene[displacement_name] # dont ask...
             
             self.create_and_assign_displacement(exec_context, node_plugin, displacement_so, smoothed_mesh_params)
@@ -900,7 +891,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         print('--------!!!', displacement_so._created_plugins)
         print('--------!!!')
         prefix = self._get_plugin_prefix()
-        exec_context.log('Creating Displacement Network (%s)'%(prefix,))
         vray = exec_context.get_vray()
         displacement_plugin = displacement_so.create(prefix, vray)
         
@@ -926,10 +916,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                         value = _value.to_vray('', vray)
                     except Exception as err:
                         value = _value
-                    exec_context.log('%s = %r' % (name, value))
                     smoothed_mesh.set(name, value)
 
-            exec_context.log('Using VSL Displacement Texture: %r' % (displacement_plugin,))
             smoothed_mesh.set('displacement_tex_float', displacement_plugin)
-        
-        

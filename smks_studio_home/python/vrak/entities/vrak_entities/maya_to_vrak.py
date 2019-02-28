@@ -203,8 +203,8 @@ class ExportMaterial(Exporter):
         with exec_context.log_section('Converting Material to python script'):
             scene = VRScene()
             scene.import_plugin(vray, material)
-            exec_context.log('\n%s', scene.to_script())
-                        
+
+
 @VRAKRenderFactory.register
 class ExportTexture(Exporter):
     texture_name = Param()
@@ -220,7 +220,7 @@ class ExportTexture(Exporter):
         with exec_context.log_section('Converting Texture to python script'):
             scene = VRScene()
             scene.import_plugin(vray, texture)
-            exec_context.log('\n%s', scene.to_script())
+
 
 @VRAKToolsFactory.register
 class PythonShader(Shader):

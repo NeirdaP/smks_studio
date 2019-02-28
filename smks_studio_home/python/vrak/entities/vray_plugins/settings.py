@@ -19,7 +19,6 @@ class _VraySettingEntity(Settings):
             plugin = vray.utils.create(plugin_type_name, 'vrak_'+name_salt+plugin_type_name.lower())
         else:
             plugin = plugins[0]
-            exec_context.log('Plugin found, using %r', plugin.name())
         return plugin
     
     def pre_cook(self, exec_context):
@@ -511,56 +510,44 @@ class EnsureRenderElements(_VraySettingEntity):
             plugins = self._get_render_channel_color_plugins(exec_context)
         
             if self.specular:
-                exec_context.log(' + %s', 'specular')
                 self._update_render_channel_color(exec_context, plugins, 'specular')
     
             if self.reflection:
-                exec_context.log(' + %s', 'reflection')
                 self._update_render_channel_color(exec_context, plugins, 'reflection')
     
             if self.diffuse:
-                exec_context.log(' + %s', 'diffuse')
                 self._update_render_channel_color(exec_context, plugins, 'diffuse')
     
             if self.shadow:
-                exec_context.log(' + %s', 'shadow')
                 self._update_render_channel_color(exec_context, plugins, 'shadow')
     
             if self.raw_shadow:
-                exec_context.log(' + %s', 'raw_shadow')
                 self._update_render_channel_color(exec_context, plugins, 'raw_shadow')
     
             if self.matte_shadow:
-                exec_context.log(' + %s', 'matte_shadow')
                 self._update_render_channel_color(exec_context, plugins, 'matte_shadow')
     
             if self.GI:
-                exec_context.log(' + %s', 'GI')
                 self._update_render_channel_color(exec_context, plugins, 'GI')
     
             if self.SSS:
-                exec_context.log(' + %s', 'SSS')
                 self._update_render_channel_color(exec_context, plugins, 'SSS')
 
             if self.selfIllum:
-                exec_context.log(' + %s', 'selfIllum')
                 self._update_render_channel_color(exec_context, plugins, 'selfIllum')
 
             if self.rawGI:
-                exec_context.log(' + %s', 'rawGI')
                 self._update_render_channel_color(exec_context, plugins, 'rawGI')
 
             if self.rawLight:
-                exec_context.log(' + %s', 'rawLight')
                 self._update_render_channel_color(exec_context, plugins, 'rawLight')
 
             if self.refraction:
-                exec_context.log(' + %s', 'refraction')
                 self._update_render_channel_color(exec_context, plugins, 'refraction')
 
             if self.lighting:
-                exec_context.log(' + %s', 'lighting')
                 self._update_render_channel_color(exec_context, plugins, 'lighting')
+
 
 @VrayPluginFactory.register
 class SettingsEnvironment(_VraySettingEntity):
@@ -578,13 +565,11 @@ class SettingsEnvironment(_VraySettingEntity):
         except KeyError:
             pass
         else:
-            exec_context.log('Using existing TexBitmap %r', plugin.name())
             return plugin
     
         vray = exec_context.get_vray()
         
         place_env = vray.utils.create('UVWGenEnvironment', 'vrak_ENV_PLACE_'+pname)
-        exec_context.log('Creating UVWGenEnvironment %r', place_env.name())
         plugin_params = dict(
             uvw_matrix=Matrix(Vector(0.3302792, -0.9438833, 0), Vector(0, 0, 1), Vector(-0.9438833, -0.3302792, 0)),
             mapping_type="spherical",
@@ -593,7 +578,6 @@ class SettingsEnvironment(_VraySettingEntity):
             place_env.set(k, v)
         
         bitmap_buffer = vray.utils.create('BitmapBuffer', 'vrak_ENV_BITMAPBUFF_'+pname)
-        exec_context.log('Creating Bitmap Buffer %r', bitmap_buffer.name())
         plugin_params = dict(
             filter_type=0,
             filter_blur=1,
@@ -611,7 +595,6 @@ class SettingsEnvironment(_VraySettingEntity):
             bitmap_buffer.set(k, v)
 
         plugin = vray.utils.create('TexBitmap', 'vrak_ENV_TEXBITMAP_'+pname)
-        exec_context.log('Creating TexBitmap %r', plugin.name())
         plugin_params = dict(
             compatibility_with=1,
             alpha_from_intensity=0,
@@ -643,7 +626,6 @@ class SettingsEnvironment(_VraySettingEntity):
             except:
                 bg = self.get_tex_bitmap(bg, exec_context, 'bg')
             plugin.set('bg_tex', bg)
-            exec_context.log('Using bg_tex %s', bg)
 
             gi = self.gi_tex
             try:
@@ -651,22 +633,19 @@ class SettingsEnvironment(_VraySettingEntity):
             except:
                 gi = self.get_tex_bitmap(gi, exec_context, 'gi')
             plugin.set('gi_tex', gi)
-            exec_context.log('Using gi_tex %s', gi)
-            
+
             reflect = self.reflect_tex
             try:
                 reflect = reflect.to_vray()
             except:
                 reflect = self.get_tex_bitmap(reflect, exec_context, 'reflect')
             plugin.set('reflect_tex', reflect)
-            exec_context.log('Using reflect_tex %s', reflect)
-            
+
             refract = self.refract_tex
             try:
                 refract = refract.to_vray()
             except:
                 refract = self.get_tex_bitmap(refract, exec_context, 'refract')
             plugin.set('refract_tex', refract)
-            exec_context.log('Using refract_tex %s', refract)
 
         return plugin

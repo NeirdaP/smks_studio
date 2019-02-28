@@ -26,7 +26,6 @@ class SunLightGizmo(LightGizmo):
         if not plugins:
             exec_context.log('Gizmo Plugin not found: %r (cannot apply it).', plugin_name)
             return None
-        exec_context.log('Gizmos found: %s', plugins)
         return plugins[0]
 
     def _get_light_name(self):

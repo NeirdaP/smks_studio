@@ -178,7 +178,6 @@ class TransformGizmo(MayaGizmo):
         if not plugins:
             exec_context.log('Gizmo Plugin not found: %r (cannot apply it).', plugin_name)
             return None
-        exec_context.log('Gizmos found: %s', plugins)
         return plugins[0]
 
     def apply_from_vrscene(self, exec_context):

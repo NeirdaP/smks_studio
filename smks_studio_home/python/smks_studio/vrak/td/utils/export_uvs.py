@@ -52,7 +52,6 @@ class ExportUV(_Render):
         nodes = self.get_nodes(cook_context, shapes)
         nb = len(nodes)
         for i,node in enumerate(nodes):
-            cook_context.log('Exporting partitions %s/%s %s'%(i, nb, node.name()))
             partitions[node.name()] = None
             geom = node.get('geometry')
             if geom.has('map_channels'):
@@ -74,7 +73,6 @@ class ExportUV(_Render):
                         pass
 
                     print('idx = ' + str(idx))
-                    cook_context.log('Exporting uv channel %i'%channel[0])
                     my_list = []
                     # print dir(channel[1][0])
                     for vec in channel[1]:
@@ -86,4 +84,4 @@ class ExportUV(_Render):
         with open(filename, 'w') as f:
             json.dump(partitions, f, sort_keys=True, indent=4, ensure_ascii=True)
 
-        cook_context.log('File saved :%s'%filename)
+        cook_context.log('File saved :%s' % filename)

@@ -52,7 +52,6 @@ class ExportPartitions(_Render):
         nodes = self.get_nodes(cook_context, shapes)
         nb = len(nodes)
         for i,node in enumerate(nodes):
-            cook_context.log('Exporting partitions %s/%s %s'%(i, nb, node.name()))
             node_partitions = dict(face_mtlIDs=None, mtls_list=None, ids_list=None)
             partitions[node.name()] = node_partitions
             geom = node.get('geometry')
@@ -61,7 +60,6 @@ class ExportPartitions(_Render):
             material = node.get('material')
             if material is not None:
                 if material.has('mtls_list'):
-                    cook_context.log(' Found %s partitions'%len(material.get('mtls_list')))
                     node_partitions['mtls_list'] = [ plugin.name() for plugin in material.get('mtls_list')]
                 if material.has('ids_list'):
                     node_partitions['ids_list'] = material.get('ids_list')

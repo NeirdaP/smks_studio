@@ -40,7 +40,6 @@ class VRAKSky(Light):
 
         sky = cook_context.get_vray().utils.create('TexSky', self.eid+'__VRAKSky')
         sky.set('sun', sun)
-        cook_context.log('Create sky %s connected to sun %s' % (sun, sky))
         for name, value in self.iter_params():
             if 'bg_visibility' not in name:
                 try:
@@ -57,7 +56,6 @@ class VRAKSky(Light):
             env = cook_context.get_vray().utils.create('SettingsEnvironment', self.eid+'__VRAKEnv')
 
         if env:
-            cook_context.log('Setting environment...')
             if self.bg_visibility:
                 env.set('bg_tex', sky)
             env.set('gi_tex', sky)

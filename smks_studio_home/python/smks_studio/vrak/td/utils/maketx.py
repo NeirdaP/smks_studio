@@ -1,22 +1,13 @@
-'''
-
-
-
-'''
-
-
 import os
 import contextlib
 
 from vrak.entities._base_entities import Util, Param, BoolParam
 
-#from .factories import SmksVrakEntityFactory
 
 class GuardedError(ValueError):
     pass
 
 
-#@SmksVrakEntityFactory.register
 class MakeTx(Util):
     MIPMAP_STORE = 'E:/LOCAL_MIPMAP_STORE'
     MIPMAP_SUFFIX = '_MIPMAP.tx'
@@ -168,7 +159,6 @@ class MakeTx(Util):
 
         return mipmap_path
 
-
     def post_cook(self, cook_context):
         '''
         Looks for all maps used in the vray scene and changes them to mipmaped versions if needed.
@@ -185,7 +175,6 @@ class MakeTx(Util):
             nb = len(bitmap_buffers)
             for i, bitmap_buffer in enumerate(bitmap_buffers):
                 path = bitmap_buffer.get('file')
-                cook_context.log('Path %i/%i: %s', i, nb, path)
                 if '.tx' in path:
                     new_path = path
                 elif '<UDIM>' in path:

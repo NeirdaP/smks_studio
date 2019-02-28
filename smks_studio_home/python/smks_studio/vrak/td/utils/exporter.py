@@ -130,7 +130,6 @@ class TD_Render(Render):
         '''
         Right click option to export this render entity to vrscene
         '''
-        exec_context.log('Initializing Execution for entity %r.', self.eid)
         exec_context.build_all_entities()
         # Prepare maya to export render
         file_path, frame_range = self._configure_maya_export_vrscene(exec_context)

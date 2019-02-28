@@ -91,7 +91,6 @@ class TD_LightIgnore(Util):
             else:
                 print 'there'
                 light_linker = self._create_light_linker(cook_context)
-            cook_context.log('Using SettingsLightLinker %r'%(light_linker.name(),))
 
             ignored_lights = light_linker.get('ignored_lights') or []
             ignored_shadow_lights = light_linker.get('ignored_shadow_lights') or []

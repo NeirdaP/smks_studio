@@ -101,10 +101,6 @@ class MultiShaderAssign(GeomWithTargets):
             return None
 
         path = str(ref)
-        if cook_context is not None:
-            cook_context.log('Looking for Shader Entity %r', path)
-        else:
-            print '#-------- Looking for Shader Entity %r'%(path,)
 
         try:
             shader = self.get_entity_from_path(cook_context.app, path)

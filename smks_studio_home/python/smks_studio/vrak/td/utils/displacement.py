@@ -131,7 +131,6 @@ class DisplacementMesh(GeomWithTargets):
             try:
                 if self.dipslacement_tex is not None:
                     disptex = self.create_map(cook_context.get_vray())
-                    cook_context.log('Creating displacement map')
             except Exception, e:
                 print e
 

@@ -18,21 +18,16 @@ class SwitchGPUCache(UtilWithTargets):
             textures_to_import = filename.replace('.vrscene', '_textures.vrscene')
             bitmaps_to_import = filename.replace('.vrscene', '_bitmaps.vrscene')
 
-        if split_scene == False:
-            cook_context.log('Appending whole scene from %s' % filename)
+        if not split_scene:
             cook_context.get_vray().utils.appendSceneContent(filename, prefix)
-        if split_scene == True:
-            cook_context.log('Appending splitted scene from %s' % filename)
+        else:
             cook_context.get_vray().utils.appendSceneContent(nodes_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(geometry_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(materials_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(textures_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(bitmaps_to_import, prefix)
 
-
     def pre_cook(self, cook_context):
-        cook_context.log("Switching VRScene...")
-
         targets = self.targets
         if not targets:
             cook_context.log('No target set. Skipping...')
@@ -66,7 +61,6 @@ class SwitchGPUCache(UtilWithTargets):
                             geom = node_plugin.get('geometry')
                             if 'GeomMeshFile' in geom.type():
                                 file_path = geom.get('file').replace('.abc', '_VRAK.vrscene')
-                                cook_context.log('Looking for %s...'%(file_path))
                                 prefix = file_path.split('.')[0].split('/')[-1]+'vrscene::'
                                 self.get_vrscene(file_path, cook_context, prefix)
                                 cook_context.get_vray().utils.delete(node_plugin)

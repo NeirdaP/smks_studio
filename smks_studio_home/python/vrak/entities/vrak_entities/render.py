@@ -50,13 +50,10 @@ class Render(_Render):
         cook_context.set_verbose(self.verbose)
 
         with cook_context.log_section('Setting Cook Context user data from Render Entity'):
-            cook_context.log('render_eid: %r', self.eid)
             cook_context.set_user_data('render_eid', self.eid)
             for name, value in self.get_params().items():
-                cook_context.log('param %s: %r', name, value)
                 cook_context.set_user_data(name, value)
             for name, value in self.get_user_params().items():
-                cook_context.log('extra param %s: %r', name, value)
                 cook_context.set_user_data(name, value)
             
         scene = cook_context.scene
@@ -112,9 +109,11 @@ class Render(_Render):
             errors = [error.replace('\n', '<br/>\n') for error in errors]
             Input.message_box(cook_context.app, "Error when cooking VRAK",
                               '\n<br/> - '.join(["Following errors have occurred:"] + errors))
-            import maya.mel
-
-            maya.mel.eval('vrayStopIprRender()')
+            vray = cook_context.get_vray()
+            nodes = vray.utils.findByType('Node')
+            for node in nodes:
+                vray.utils.delete(node)
+            raise RuntimeError("Vray Render Abort: ")
 
     def _cleanup(self, cook_context):
         vray = cook_context.get_vray()
@@ -154,10 +153,9 @@ class Render(_Render):
                     if name not in downstream_connections:
                         plugins = vray.utils.findByName(name)
                         if not plugins:
-                            cook_context.log('  -> NOT FOUND??? %s', name)
+                            cook_context.log('Cannot find any plugin for %r', name)
+
                         plugin = plugins.pop()
-                        if plugins:
-                            cook_context.log('  -> FOUND MORE THAN ONE??? (more is %s)', plugins)
                         ptype = plugin.type()
                         if ptype in ('Node', 'RenderView', 'FilterArea', 'CameraDefault'):
                             continue
@@ -174,16 +172,14 @@ class Render(_Render):
 
             with cook_context.log_section('Deleting %s Branches', len(unconnected)):
                 deleted = set()
+
                 def delete(plugin, force=False):
                     if plugin.name() in deleted:
                         return
                     deleted.add(plugin.name())
-                    cook_context.log('   delete %s %r', plugin.type(), plugin.name())
                     if 1 or force:
                         vray.utils.delete(plugin.name())
 
-                
-                # compute all branches BEFORE deleting some plugins
                 branches = {}
                 for plugin in unconnected:
                     branch = []
@@ -195,17 +191,7 @@ class Render(_Render):
                     cook_context.log('%d plugins connected to %s %r'%(len(branch), plugin.type(), plugin.name()))
                     for up in branch:
                         delete(up)
-                        # if up.name() in deleted:
-                        #     continue
-                        # deleted.add(up.name())
-                        # cook_context.log('delete %s %r', up.type(), up.name())
-                        # vray.utils.delete(up.name())
-                    delete(plugin, 0)
-                    # if plugin.name() in deleted:
-                    #     continue
-                    # deleted.add(plugin.name())
-                    # cook_context.log('delete %s %r', plugin.type(), plugin.name())
-                    # vray.utils.delete(plugin.name())
+                    delete(plugin)
 
 
     def _collect_upstream_plugins(self, vray, plugin, collection, param_name=None):
@@ -408,15 +394,11 @@ class RenderMask(_Render):
                 all_nodes = cook_context.get_vray().utils.findByType('Node')
                 for node in all_nodes:
                     node.set('material', black_mat)
-                    if self.verbose:
-                        cook_context.log(node.name())
                         
             with cook_context.log_section('White Surface on Selected shapes'):
                 to_white = selector.get_selected_nodes(cook_context)
                 for node in to_white:
                     node.set('material', white_mat)
-                    if self.verbose:
-                        cook_context.log(node.name())
                 
         with cook_context.log_section('Post-Cook RenderMask Sub-Entities.'):
             black.post_cook(cook_context)

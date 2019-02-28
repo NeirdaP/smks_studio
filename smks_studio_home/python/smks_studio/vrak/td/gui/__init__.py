@@ -15,7 +15,6 @@ class TDToolsGuiPlugin(GuiPlugin):
         if toolbar is None:
             toolbar = main_window.add_toolbar('Tools')
 
-        toolbar.addAction('[SAVE]', self.forced_saving)
         toolbar.addAction('[Vrak Example]', self.render_test)
 
         try:
@@ -129,10 +128,6 @@ class TDToolsGuiPlugin(GuiPlugin):
         if cmds.colorEditor(q=True, result=True):
             values = cmds.colorEditor(q=True, rgb=True)
             self.app.cmds.item.set_properties(item_path, [], **{param_name: Color(*values)})
-
-    def forced_saving(self):
-        self.app.session().save(forced=True)
-    ################################
 
     def render_test(self):
 
