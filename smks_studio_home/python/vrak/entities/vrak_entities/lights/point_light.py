@@ -1,14 +1,9 @@
-'''
-
-
-
-'''
-
 from ..._base_entities import Light, Param
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ..factory import VRAKLightsFactory
 
 from ..gizmo import LightGizmo
+
 
 class PointLightGizmo(LightGizmo):
 
@@ -16,29 +11,37 @@ class PointLightGizmo(LightGizmo):
         maya = exec_context.get_maya()
 
         # Fuck maya: shadingNode command has a "name" arg but maya does not use it...
-        name = maya.cmds.shadingNode("pointLight", name=gizmo_name, asLight=True)
+        name = maya.cmds.shadingNode("VRayLightSphereShape", name=gizmo_name, asLight=True)
+
         if name != gizmo_name:
             # this would not set the requested name if not free, and would not complain :'(
             # but we are sure the gizmo does not exists so... fuck maya!
             maya.cmds.rename(name, gizmo_name)
 
+
 @VRAKLightsFactory.register
 class PointLight(Light):
     # vray type: LightOmni
+
     enabled = Param(1)
-    transform = Param(Transform(Matrix(Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)), Vector(0, 3.829690906243119, 0)))
+
+    affectDiffuse = Param(1)
+    affectSpecular = Param(1)
+    areaSpeculars = Param(False)
+    bumped_below_surface_check = Param(1)
+    causticMult = Param(1)
+    causticSubdivs = Param(1000)
     color = Param(Color(0, 1, 1))
+    cutoffThreshold = Param(0.005)
+    decay = Param(2)
+    diffuseMult = Param(1)
+    intensity = Param(10)
+    nsamples = Param(1)
     shadows = Param(0)
     shadowBias = Param(0.02)
     photonSubdivs = Param(500)
-    causticSubdivs = Param(1000)
-    diffuseMult = Param(1)
-    causticMult = Param(1)
-    cutoffThreshold = Param(0.005)
-    affectDiffuse = Param(1)
-    affectSpecular = Param(1)
-    bumped_below_surface_check = Param(1)
-    nsamples = Param(1)
+    transform = Param(Transform(Matrix(Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)), Vector(0, 3.829690906243119, 0)))
+
 #    channels = Param(List(
 #    ))
 #    channels_raw = Param(List(
@@ -82,4 +85,3 @@ class PointLight(Light):
         if defaultLighting_list:
             for plugin in defaultLighting_list:
                 vray.utils.delete(plugin)
-                

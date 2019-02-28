@@ -8,9 +8,7 @@ class Particles_Base(SN_Material):
 
     reflection_amount = Param(0.5)
     reflection_subdivision = Param(25)
-    # anisotropy = Param(0.0)
-    # anisotropy_rotation = Param(0.0)
-    reflection_ior = Param(1.6000000238418579) # use a param?
+    reflection_ior = Param(1.6000000238418579)
     bump_amount = Param(0.13500000536441803)
     additional_pos_0 = Param(0.0)
     additional_pos_1 = Param(1.0)
