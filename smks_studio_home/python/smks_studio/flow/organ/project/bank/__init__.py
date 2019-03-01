@@ -262,6 +262,7 @@ class Assets(flow.Map, FolderMixin):
     def path_basename(self):
         return ''
 
+
 class Bank(flow.Object, FolderMixin):
 
     _banks = flow.Parent()
@@ -412,6 +413,18 @@ class Banks(flow.Map, FolderMixin):
         if bank is None:
             bank = self.get_mapped('Bank')
         return bank
+
+    def get_default_cam(self):
+        cam = self.default_cam.get()
+        if cam:
+            return cam
+        bank = self.get_default_bank()
+        if bank:
+            for asset in bank.assets.mapped_items():
+                if isinstance(asset, Cam):
+                    self.default_cam.set(asset)
+                    return asset
+        raise RuntimeError("There is no default camera in banks !")
 
     def children_names(self):
         return self.mapped_names()
