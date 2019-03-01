@@ -221,17 +221,17 @@ class CreateManyShots(flow.Action):
     
     _shots = flow.Parent()
 
-    first = flow.Param(1)
-    last = flow.Param(1)
-    step = flow.Param(1)
-    prefix = flow.Param('P')
-    padding = flow.Param(3)
+    first = flow.Param(1).watched()
+    last = flow.Param(1).watched()
+    step = flow.Param(1).watched()
+    prefix = flow.Param('P').watched()
+    padding = flow.Param(3).watched()
     
-    shot_names = flow.Computed([])
+    shot_names = flow.Computed()
     
     def child_value_changed(self, child_value):
         if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
-            self.update_shot_names()
+            self.shot_names.touch()
             
     def _compute_shot_names(self):
         try:
@@ -247,6 +247,12 @@ class CreateManyShots(flow.Action):
             for i in range(first, last+1, step)
         ]
     
+    def compute_child_value(self, child_value):
+        if child_value is self.shot_names:
+            self.update_shot_names()
+        else:
+            super(CreateManyShots, self).compute_child_value(child_value)
+    
     def update_shot_names(self):
         MAX_LEN = 100
         names = ', '.join(self._compute_shot_names())
@@ -257,7 +263,7 @@ class CreateManyShots(flow.Action):
         else:
             names = names[:MAX_LEN]+'...'
         self.shot_names.set(names)
-        
+
     def get_buttons(self):
         self.message.set('BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!!')
         self.update_shot_names()
