@@ -291,6 +291,8 @@ class VSL_Load(Util):
         settings_scene_names = inputs.get_value('Settings')
         for scene_name in settings_scene_names:
             self.add_setting(exec_context, scenes, scene_name, expose_all_params)
+        exec_context.app.cmds.ctrl.scenes.refresh(None, [])
+        exec_context.app.cmds.ctrl.opinions.refresh(None, [])
 
     def add_setting(self, exec_context, scenes, scene_name, expose_all_params):
         with exec_context.log_section('Loading Setting %r'%(scene_name,)):
@@ -315,8 +317,13 @@ class VSL_Load(Util):
             return
         
         material_scene_names = inputs.get_value('Materials')
+        material_eid = ''
         for scene_name in material_scene_names:
-            self.add_material(exec_context, scenes, scene_name)
+            material_eid = self.add_material(exec_context, scenes, scene_name)
+        if material_eid:
+            exec_context.app.cmds.item.current.set(material_eid)
+        exec_context.app.cmds.ctrl.scenes.refresh(None, [])
+        exec_context.app.cmds.ctrl.opinions.refresh(None, [])
     
     def add_material(self, exec_context, scenes, scene_name):
         with exec_context.log_section('Loading Material %r'%(scene_name,)):
@@ -325,6 +332,7 @@ class VSL_Load(Util):
             app = exec_context.app
             app.cmds.item.change_kind(eid, [], None, 'VSL_Material')
             app.cmds.item.set_properties(eid, [], __vsl_scene=scene_name)
+        return eid
 
 class VSL_Plugin_MIXIN(object):
 
@@ -629,7 +637,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         inputs = exec_context.get_inputs(inputs)
         if not inputs.result:
             return
-        
         param_names = inputs.get_value('Params')
         if not param_names:
             return
