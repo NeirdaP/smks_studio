@@ -31,6 +31,11 @@ class Input(object):
         self.entries.append((text, 'text'))
         
     def add_field(self, field_name, field_type, value=None):
+        """
+        :param field_name: name of input parameter
+        :param field_type: One of following string: "hidden", "text", "pick_item", "select_one", "select_list", "label"
+        "book", "multiline", "html", "browse_open", "browse_save"
+        """
         if field_name not in self.values:
             self.entries.append((field_name, field_type))
         self.values[field_name] = value
