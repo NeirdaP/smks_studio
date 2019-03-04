@@ -1,18 +1,18 @@
 
 import fnmatch, os
 
-from ..._base_entities import Settings, Shader, Render, Util, Param, ChoiceParam
+from ..._base_entities import Settings, Shader, Render, Util, Param
 from ..factory import VSLFactory
 
-#from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ... import value_types
 
-from ....pyvrscene.scene import SceneCollection#, VRSceneObject, VRSceneObjectOutput
+from ....pyvrscene.scene import SceneCollection
 from ....pyvrscene import values
 from ....pyvrscene.vray_loader import load_plugin
 
 from slop.app.input import Input
-from vrak.pyvrscene.values import PluginRef
+from smks_studio.vrak.entities.asset_selector import Selector_V2
+
 
 @VSLFactory.register
 class VSL_Export(Render):
@@ -67,7 +67,6 @@ class VSL_Export(Render):
         inputs.add_button('Yes', 1)
         inputs.add_button('No', 0)
         inputs = exec_context.get_inputs(inputs)
-        print('---->', inputs.result)
         return inputs.result == 1
 
     def _kill_render(self, exec_context):
@@ -96,8 +95,12 @@ class VSL_Export(Render):
                     os.makedirs(os.path.dirname(vsl_path))
                     
         scenes = SceneCollection()
-        self._collect_materials(exec_context, scenes, str(self.material_shape_pattern))
-        self._collect_settings(exec_context, scenes, str(self.settings_pattern))
+        self.material_shape_pattern = self.material_shape_pattern.strip()
+        self.settings_pattern = self.settings_pattern.strip()
+        if self.material_shape_pattern:
+            self._collect_materials(exec_context, scenes, str(self.material_shape_pattern))
+        if self.settings_pattern:
+            self._collect_settings(exec_context, scenes, str(self.settings_pattern))
         self._save_vsl(exec_context, scenes, vsl_path)
         self._kill_render(exec_context)
     
@@ -451,6 +454,83 @@ class VSL_PluginParam(Util):
 
 
 @VSLFactory.register
+class VSL_Selector(Selector_V2):
+
+    patterns = Param('')
+
+    @classmethod
+    def get_VSL_shading_pattern(cls):
+        return 'VSL'
+
+    @classmethod
+    def get_pattern_from_hypershade(cls, material_name, catch_vray_attribute):
+        try:
+            import maya
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        if not maya.cmds.objExists(material_name):
+            raise RuntimeError('Cannot find any material with name %r' % material_name)
+
+        objects = cls.get_assigned(maya, material_name)
+        if not objects:
+            raise RuntimeError('Cannot find any object with shader %r' % material_name)
+
+        parents = cls.get_maya_parents(maya, objects, catch_vray_attribute)
+
+        if not parents:
+            parents = objects
+
+        pattern_list = []
+        for parent in parents.values():
+            parent_pattern = parent.compute_pattern()
+            child_patterns = set()
+
+            for child in parent.children:
+                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[-1])
+            if parent_pattern:
+                pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
+            else:
+                pattern_list.append(' or '.join(child_patterns))
+
+        if pattern_list:
+            return ' or '.join(set(pattern_list))
+        else:
+            raise RuntimeError("Pattern building failed")
+
+    @classmethod
+    def select_user_attribute(cls, exec_context):
+        list_usr_attr = cls.get_vray_attributes()
+
+        inputs = Input('Create Shading From Hypershade')
+
+        inputs.add_field('VRAY attribute to match', 'select_one', set(list_usr_attr))
+        inputs.add_text('Or')
+        inputs.add_field('New VRAY attribute to match', 'string')
+
+        inputs.add_button('Cancel', 0)
+        inputs.add_button('Run', 1)
+        inputs = exec_context.get_inputs(inputs)
+        if not inputs.result:
+            return None
+
+        attribute = inputs.get_value('New VRAY attribute to match') or inputs.get_value('VRAY attribute to match') or ''
+        return attribute.strip()
+
+    @classmethod
+    def get_assigned(cls, maya, material_name):
+        maya.cmds.hyperShade(objects=material_name)
+        objects = maya.cmds.ls(selection=True)
+        return objects
+
+    @classmethod
+    def make_create_selector_dialog(cls, main_window):
+        from vrak.gui.selector_dialog import CreateVSLSelectorDialog
+        return CreateVSLSelectorDialog(main_window)
+
+
+@VSLFactory.register
 class VSL_Material(Shader, VSL_Plugin_MIXIN):
     
     def __init__(self, *args, **kwargs):
@@ -472,179 +552,12 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             return
         maya.cmds.select(material_name)
 
-    @Util.exec_name
-    def create_VSL_shading(self, exec_context):
-        with exec_context.log_section('Creating ShaderAssign'):
-            app = exec_context.app
-            path = self.eid
-
-            # Create the ShaderAssign and the Selector:
-            parent_path, name = path.rsplit('/', 1)
-            assigner = self.create_vsl_assign(app, parent_path)
-            app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
-            app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
-
-    @Util.maya_exec_name
-    def create_VSL_shading_from_hypershade(self, exec_context):
-        try:
-            import maya
-            import maya.cmds
-        except ImportError:
-            raise RuntimeError("You must be in maya to execute this action")
-
-        if not exec_context:
-            raise RuntimeError("You should use this function with an ExecContext")
-
-        vray_attribute = self.select_user_attribute(maya, exec_context)
-
-        if vray_attribute is None:
-            return
-
-        app = exec_context.app
-        path = self.eid
-        parent_path, material_name = path.rsplit('/', 1)
-
-        if not maya.cmds.objExists(material_name):
-            Input.message_box(exec_context.app, 'Create Shading From Hypershade',
-                              'Cannot find any material with name %r' % material_name)
-            return
-
-        objects = self.get_assigned(maya, app, material_name)
-        if not objects:
-            return
-
-        object_patterns = []
-        for maya_object in objects:
-            object_patterns.append('*%s*' % maya_object.replace('|', ':').rsplit(':', 1)[0])
-        if vray_attribute:
-            to_change = self.check_vray_attributes(maya, objects, vray_attribute)
-            if to_change:
-                if not self.update_vray_attributes(maya, exec_context, to_change, vray_attribute):
-                    return
-
-        if vray_attribute:
-            pattern = '$%s*' % vray_attribute + ' and (%s)' % ' or '.join(object_patterns)
-        else:
-            pattern = ' or '.join(object_patterns)
-        assigner = self._create_selector(app, parent_path, pattern)
-        app.cmds.ctrl.opinions.refresh(path, [parent_path, assigner])
-        app.cmds.ctrl.scenes.refresh(path, [parent_path, assigner])
-
-    def get_all_user_attributes(self, maya):
-        list_usr_attr = []
-
-        for node in maya.cmds.ls(transforms=True):
-            try:
-                usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
-                if not usr_attr:
-                    continue
-                if not usr_attr.endswith("=sel"):
-                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
-                    list_usr_attr.append(usr_attr)
-                else:
-                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
-            except ValueError:
-                pass
-        return list_usr_attr
-
-    def select_user_attribute(self, maya, exec_context):
-        list_usr_attr = self.get_all_user_attributes(maya)
-
-        inputs = Input('Create Shading From Hypershade')
-
-        inputs.add_field('VRAY attribute to match', 'select_one', set(list_usr_attr))
-        inputs.add_text('Or')
-        inputs.add_field('New VRAY attribute to match', 'string')
-
-        inputs.add_button('Cancel', 0)
-        inputs.add_button('Run', 1)
-        inputs = exec_context.get_inputs(inputs)
-        if not inputs.result:
-            return None
-
-        attribute = inputs.get_value('New VRAY attribute to match') or inputs.get_value('VRAY attribute to match') or ''
-        return attribute.strip()
-
-    def get_assigned(self, maya, app, material_name):
-        maya.cmds.hyperShade(objects=material_name)
-        objects = maya.cmds.ls(selection=True)
-        if not objects:
-            Input.message_box(app, 'Create Shading From Hypershade',
-                              'Cannot find any object with shader %r' % material_name)
-        return objects
-
-    class _SelectionParent:
-
-        def __init__(self, maya, path):
-            self.path = path
-            self.children = []
-            self.attributes = set()
-            parents = [path]
-            while parents:
-                for parent in parents:
-                    try:
-                        attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % parent)
-                        self.attributes.add(attribute.rsplit('=', 1)[0])
-                    except ValueError:
-                        pass
-                parents = (maya.cmds.listRelatives(parents, fullPath=True, parent=True) or [])
-
-        def add_child(self, child):
-            self.children.append(child)
-
-    def check_vray_attributes(self, maya, objects, pattern):
-        to_change = []
-        parents = dict()
-        for maya_object in objects:
-            parent = maya.cmds.listRelatives(maya_object, fullPath=True, parent=True) or []
-            if parent:
-                parent = parent[0]
-            else:
-                parent = maya_object
-
-            parent_short_name = parent.replace('|', ':').rsplit(':', 1)[0]
-            if parent_short_name not in parents:
-                parents[parent_short_name] = self._SelectionParent(maya, parent)
-            parents[parent_short_name].add_child(maya_object)
-
-        for parent in parents.values():
-            if all([pattern != p_attribute for p_attribute in parent.attributes]):
-                for child in parent.children:
-                    try:
-                        if pattern != maya.cmds.getAttr('%s.vrayUserAttributes' % child):
-                            to_change.append(child)
-                    except ValueError:
-                        print "NOT ATTRIBUTES FOUND"
-                        to_change.append(child)
-        return to_change
-
-    def update_vray_attributes(self, maya, exec_context, objects, vray_attribute):
-        inputs = Input('Create Shading From Hypershade')
-        inputs.add_text('These objects does not have vray attributes containing %r:' % vray_attribute)
-        for maya_object in objects:
-            inputs.add_text(' - ' + maya_object)
-        inputs.add_text('Should we change their attributes ?')
-        inputs.add_button('Cancel', 0)
-        inputs.add_button('Skip', 1)
-        inputs.add_button('Modify Their Attributes', 2)
-        inputs.add_button('Modify Parent Attributes', 3)
-        inputs = exec_context.get_inputs(inputs)
-        if not inputs.result:
-            return False
-        if inputs.result == 2:
-            for maya_object in objects:
-                maya.cmds.vray('addAttributesFromGroup', maya_object, "vray_user_attributes", 1)
-                maya.cmds.setAttr(maya_object + '.vrayUserAttributes', vray_attribute + '=sel', type='string')
-        elif inputs.result == 3:
-            for maya_object in objects:
-                parent = maya.cmds.listRelatives(maya_object, fullPath=True, parent=True) or []
-                if parent:
-                    parent = parent[0]
-                else:
-                    parent = maya_object
-                maya.cmds.vray('addAttributesFromGroup', parent, "vray_user_attributes", 1)
-                maya.cmds.setAttr(parent + '.vrayUserAttributes', vray_attribute + '=sel', type='string')
-        return True
+    def _create_selector(self, app, path, targets):
+        assigner = super(VSL_Material, self)._create_selector(app, path, targets)
+        parent_path, name = self.eid.rsplit('/', 1)
+        selector_path = '/'.join((assigner, name + 'Selector'))
+        app.cmds.item.change_kind(selector_path, [], None, 'VSL_Selector')
+        return assigner
 
     def _follow_exposed_param(self, plugin, param, value):
         try:
@@ -695,16 +608,10 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 params[expo_name] = (plugin, exposed_param_name, value)
         return params
 
-    def create_vsl_assign(self, app, path):
-        parent_path, name = self.eid.rsplit('/', 1)
-        assigner = '/'.join((path, name + 'Assign'))
-        app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')
-
-        # Connect the shader with the ShaderAssign
-        app.cmds.item.set_properties(assigner, [],
-                                     targets='VSL',
-                                     shader=os.path.relpath(self.eid, assigner).replace('\\', '/'))
-        return assigner
+    @classmethod
+    def make_create_selector_dialog(cls, main_window):
+        from vrak.gui.selector_dialog import CreateVSLSelectorDialog
+        return CreateVSLSelectorDialog(main_window)
 
     @Util.maya_exec_name
     def expose_param(self, exec_context):
