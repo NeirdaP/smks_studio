@@ -40,7 +40,8 @@ if plugins.has_gui():
     plugins.resources().add_folder('VRay', vrak.gui.icons.vray.__file__)
     import vrak.gui.icons.gui
     plugins.resources().add_folder('vrak.gui', vrak.gui.icons.gui.__file__)
-
+    import vrak.gui.icons.vsl
+    plugins.resources().add_folder('VSL', vrak.gui.icons.vsl.__file__)
     # Add the Vrak ToolBar plugin
     plugins.add_gui_plugin(vrak.gui.VRAKGuiPlugin())
     
