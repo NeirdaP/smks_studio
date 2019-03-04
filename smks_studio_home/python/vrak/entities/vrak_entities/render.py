@@ -262,7 +262,7 @@ class VRSceneInspect(_Render):
         if not inputs.result:
             return
         
-        report_path = inputs.get_value('Save To')
+        report_path = inputs.get_value('Save To').strip()
         self._LAST_REPORT_SAVE_PATH = report_path
         
         report = self.get_report(exec_context.app)

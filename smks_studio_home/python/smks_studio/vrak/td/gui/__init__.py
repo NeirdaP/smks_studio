@@ -58,20 +58,21 @@ class TDToolsGuiPlugin(GuiPlugin):
         if inputs.result != 1:
             return
 
-        if not inputs.get_value('Asset Name'):
-            print 'Error value'
-        else:
-            new_main_entity = current_oid.replace(current_oid, inputs.get_value('Asset Name'))
-            for eid in entities_eid:
-                if not '.' in eid:
-                    item = self.app.session().stage().scene().get(eid)
-                    entity_kind = item.kind()
-                    entity_properties = item.properties()
-                    new_entity = eid.replace(current_oid, new_main_entity)
-                    self.app.cmds.item.change_kind(new_entity, [], '_wathever_', entity_kind)
-                    for prop, value in entity_properties.iteritems():
-                        self.app.cmds.item.set_properties(new_entity, [], **{prop: value})
-            self.app.cmds.item.current.set(new_main_entity)
+        asset_name = str(inputs.get_value('Asset Name').strip())
+        if not asset_name:
+            return
+
+        new_main_entity = current_oid.replace(current_oid, asset_name)
+        for eid in entities_eid:
+            if '.' not in eid:
+                item = self.app.session().stage().scene().get(eid)
+                entity_kind = item.kind()
+                entity_properties = item.properties()
+                new_entity = eid.replace(current_oid, new_main_entity)
+                self.app.cmds.item.change_kind(new_entity, [], '', entity_kind)
+                for prop, value in entity_properties.iteritems():
+                    self.app.cmds.item.set_properties(new_entity, [], **{prop: value})
+        self.app.cmds.item.current.set(new_main_entity)
 
     def init_all_vsl_shading(self):
 
@@ -85,7 +86,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         if inputs.result != 1:
             return
 
-        path = inputs.get_value('Path').split('.', 1)[0]
+        path = inputs.get_value('Path').split('.', 1)[0].strip()
 
         scene = self.app.session().stage().scene(refreshed=True)
 
@@ -196,7 +197,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         if inputs.result != 1:
             return
 
-        self.app.cmds.item.current.set(inputs.get_value('Assets'))
+        self.app.cmds.item.current.set(inputs.get_value('Assets').strip())
 
     ################################
 
@@ -223,9 +224,9 @@ class TDToolsGuiPlugin(GuiPlugin):
         if inputs.get_value('Select one asset type'):
             asset_type = inputs.get_value('Select one asset type')
 
-        asset_name = inputs.get_value('Asset Name')
-        sub_group = inputs.get_value('Sub Group')
-        shading_name = inputs.get_value('Shading Name')
+        asset_name = inputs.get_value('Asset Name').strip()
+        sub_group = inputs.get_value('Sub Group').strip()
+        shading_name = inputs.get_value('Shading Name').strip()
 
         asset_path = ['ASSETS', asset_type, asset_name, 'SHADING']
         if sub_group:

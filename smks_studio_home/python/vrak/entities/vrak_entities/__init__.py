@@ -53,7 +53,7 @@ class ShaderAssign(GeomWithTargets):
             inputs = exec_context.get_inputs(inputs)
             if not inputs.result:
                 return
-            shader_name = inputs.get_value('Shader Name')
+            shader_name = inputs.get_value('Shader Name').strip()
             
             # Create the selector:
             shader_path = path+'/'+shader_name
