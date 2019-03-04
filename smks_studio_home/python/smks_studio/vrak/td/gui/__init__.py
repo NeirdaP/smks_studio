@@ -291,12 +291,12 @@ class TDToolsGuiPlugin(GuiPlugin):
         json_filename = scenename.replace('\\', '/').replace('/_WORK_/', '/System/RVS/Repo/')\
                                  .replace('.ma', '.json').replace('setup/', 'sources/').replace('_setup', '')
 
-        self.app.cmds.item.change_kind('ExportPartitions', [], '_wathever_', 'ExportPartitions')
-        self.app.cmds.item.set_properties('ExportPartitions', [], filename=json_filename)
-        self.app.cmds.item.set_properties('ExportPartitions', [], shapes='*')
+        self.app.cmds.item.change_kind('EXPORTS/ExportPartitions', [], '_wathever_', 'ExportPartitions')
+        self.app.cmds.item.set_properties('EXPORTS/ExportPartitions', [], filename=json_filename)
+        self.app.cmds.item.set_properties('EXPORTS/ExportPartitions', [], shapes='*')
 
         # set it as current selection
-        self.app.cmds.item.current.set('ExportPartitions')
+        self.app.cmds.item.current.set('EXPORTS/ExportPartitions')
 
     def export_uv(self):
 
@@ -306,12 +306,12 @@ class TDToolsGuiPlugin(GuiPlugin):
                                                                                                       '.json').replace(
             'setup/', 'sources/uv_').replace('_setup', '')
 
-        self.app.cmds.item.change_kind('ExportUV', [], '_wathever_', 'ExportUV')
-        self.app.cmds.item.set_properties('ExportUV', [], filename=json_filename)
-        self.app.cmds.item.set_properties('ExportUV', [], shapes='*')
+        self.app.cmds.item.change_kind('EXPORTS/ExportUV', [], '_wathever_', 'ExportUV')
+        self.app.cmds.item.set_properties('EXPORTS/ExportUV', [], filename=json_filename)
+        self.app.cmds.item.set_properties('EXPORTS/ExportUV', [], shapes='*')
 
         # set it as current selection
-        self.app.cmds.item.current.set('ExportUV')
+        self.app.cmds.item.current.set('EXPORTS/ExportUV')
 
 
 def install_to(has_gui, plugins):
