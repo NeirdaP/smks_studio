@@ -19,7 +19,7 @@ class TDToolsGuiPlugin(GuiPlugin):
 
         try:
             import maya.cmds
-            toolbar.addAction('[Color Picker]', self.colorPicker)
+            toolbar.addAction('[Maya Color Picker]', self.colorPicker)
             toolbar.addAction('[Export Partitions]', self.export_partitions)
             toolbar.addAction('[Export UV]', self.export_uv)
         except ImportError:
