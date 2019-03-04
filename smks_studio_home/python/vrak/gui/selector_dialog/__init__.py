@@ -10,7 +10,7 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         super(CreateSelectorDialog, self).__init__(parent, window_flags)
 
         self.setObjectName("Create Selector")
-        self.resize(600, 400)
+        self.resize(600, 200)
 
         self.main_layout = QtWidgets.QVBoxLayout(self)
         self.custom_pattern_option = QtWidgets.QRadioButton(self)
@@ -62,7 +62,7 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         self.ensure_attribute_option.setToolTip("Make sure selected items have the given vray attribute.")
         frame_layout.addWidget(self.ensure_attribute_option)
 
-        self.ensure_attribute_container = QtWidgets.QWidget(self.from_selection_frame)
+        self.ensure_attribute_container = QtWidgets.QWidget()
         sub_layout = QtWidgets.QHBoxLayout(self.ensure_attribute_container)
         sub_layout.setContentsMargins(20, 4, 4, 4)
 
@@ -91,13 +91,12 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         self.new_attribute_edit = QtWidgets.QLineEdit(self.ensure_attribute_frame)
         form_layout.setWidget(2, QtWidgets.QFormLayout.FieldRole, self.new_attribute_edit)
         sub_layout.addWidget(self.ensure_attribute_frame)
-        frame_layout.addWidget(self.ensure_attribute_container)
         layout.addWidget(self.from_selection_frame)
         self.main_layout.addWidget(self.from_selection_option)
         self.main_layout.addWidget(container)
 
-        spacerItem = QtWidgets.QSpacerItem(20, 40, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
-        self.main_layout.addItem(spacerItem)
+        self.space_item = QtWidgets.QSpacerItem(20, 40, QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Maximum)
+        self.main_layout.addSpacerItem(self.space_item)
 
         self.buttonBox = QtWidgets.QDialogButtonBox(self)
         self.buttonBox.setOrientation(QtCore.Qt.Horizontal)
@@ -123,9 +122,11 @@ class CreateSelectorDialog(QtWidgets.QDialog):
             self.vray_attributes_list.addItem(item)
             
     def update_ui(self, button=None):
-        ensure_attribute_parent = self.ensure_attribute_container.parent().layout()
-        item_id = ensure_attribute_parent.indexOf(self.ensure_attribute_container)
-        ensure_attribute_parent.takeAt(item_id)
+        ensure_attribute_parent = self.ensure_attribute_container.parent()
+        if ensure_attribute_parent:
+            ensure_attribute_parent = ensure_attribute_parent.layout()
+            item_id = ensure_attribute_parent.indexOf(self.ensure_attribute_container)
+            ensure_attribute_parent.takeAt(item_id)
         self.custom_pattern_frame.setEnabled(self.custom_pattern_option.isChecked())
         try:
             import maya.cmds
@@ -136,7 +137,8 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         self.from_selection_frame.setEnabled(self.from_selection_option.isChecked())
         if self.from_selection_option.isChecked() and self.ensure_attribute_option.isChecked():
             self.from_selection_frame.layout().addWidget(self.ensure_attribute_container)
-        self.resize(self.width(), 400)
+        self.space_item.invalidate()
+        self.adjustSize()
 
     def showEvent(self, event):
         super(CreateSelectorDialog, self).showEvent(event)
@@ -238,7 +240,8 @@ class CreateVSLSelectorDialog(CreateSelectorDialog):
         self.use_hypershade_frame.setEnabled(self.use_hypershade_targeting_option.isChecked())
         if self.use_hypershade_targeting_option.isChecked() and self.ensure_attribute_hypershade_option.isChecked():
             self.use_hypershade_frame.layout().addWidget(self.ensure_attribute_container)
-        self.resize(self.width(), 400)
+        self.space_item.invalidate()
+        self.adjustSize()
 
     def process_pattern(self, material_name):
         if self.use_hypershade_targeting_option.isChecked():
