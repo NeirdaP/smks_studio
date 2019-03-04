@@ -24,6 +24,7 @@ def show(title='SLOP', parent=None, argv=[]):
         slop_gui_app.on_gui_ready()
     else:
         MAIN_WIN.show()
+        MAIN_WIN.activateWindow()
 
     return MAIN_WIN.app
 
