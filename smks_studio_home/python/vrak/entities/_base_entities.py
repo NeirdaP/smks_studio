@@ -190,20 +190,28 @@ class TargetingEntity(object):
     def __init__(self):
         super(TargetingEntity, self).__init__()
 
+    @classmethod
+    def make_create_selector_dialog(cls, main_window):
+        from vrak.gui.selector_dialog import CreateSelectorDialog
+        return CreateSelectorDialog(main_window)
+
     def create_selector(self, exec_context):
         with exec_context.log_section('Creating Selector'):
             app = exec_context.app
             path = self.eid  # should be in VRAKEntity
 
-            inputs = Input('Create Selector')
-            inputs.add_field('Selector patterns', 'str', '*')
-            inputs.add_button('Create and Connect', 1)
-            inputs.add_button('Cancel', 0)
-            inputs = exec_context.get_inputs(inputs)
-            if not inputs.result:
+            inputs = self.make_create_selector_dialog(app.plugins().get_gui())
+            inputs.set_vray_attributes_list(self.get_vray_attributes())
+            inputs.exec_()
+            if inputs.result() == inputs.Rejected:
                 return
-            targets = inputs.get_value('Selector patterns')
-            parent_path, name = path.rsplit('/', 1)
+
+            parent_path, material_name = path.rsplit('/', 1)
+            try:
+                targets = inputs.process_pattern(material_name)
+            except RuntimeError as e:
+                Input.message_box(exec_context.app, "Create Selector", e.message)
+                return
 
             # Create the ShaderAssign and the Selector:
             assigner = self._create_selector(app, path, targets)
@@ -218,6 +226,29 @@ class TargetingEntity(object):
         Create and return a new Assigner or Selector into path and targeting targets
         """
         raise NotImplementedError()
+
+    @staticmethod
+    def get_vray_attributes():
+        try:
+            import maya.cmds
+        except ImportError:
+            return []
+
+        list_usr_attr = []
+
+        for node in maya.cmds.ls(transforms=True):
+            try:
+                usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
+                if not usr_attr:
+                    continue
+                if not usr_attr.endswith("=sel"):
+                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
+                    list_usr_attr.append(usr_attr)
+                else:
+                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
+            except ValueError:
+                pass
+        return list_usr_attr
 
 
 class EntityWithTargets(TargetingEntity):

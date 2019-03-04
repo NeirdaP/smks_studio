@@ -197,108 +197,6 @@ class Selector(VRAKEntity):
             self._select_lights(cook_context)
         return self._selected_lights
 
-#
-#    ====================================
-#    ==================================== V2 Stuffs
-#    ====================================
-#
-#
-#class Pattern(objectslib):
-#
-#    def __init__(self, pattern):
-#        super(Pattern, self).__init__()
-#        
-#        self._not = False
-#        self._pattern = pattern
-#        self._matcher = self._name_match
-#        
-#        if self._pattern.startswith('$'):
-#            self._pattern = self._pattern[1:]
-#            self._matcher = self._flag_match
-#            
-#    def __str__(self):
-#        if self._matcher == self._name_match:
-#            matcher_name = 'name::'
-#        elif self._matcher == self._flag_match:
-#            matcher_name = 'flag::'
-#        else:
-#            matcher_name = '??::'
-#        return '%s%s%r'%(self._not and 'NOT ' or '', matcher_name, self._pattern)
-#    
-#    def empty(self):
-#        return not self._pattern and True or False
-#    
-#    def negate(self):
-#        self._not = not self._not
-#        
-#    def matches(self, plugin_infos):
-#        if self._not:
-#            return not self._matcher(plugin_infos)
-#        else:
-#            return self._matcher(plugin_infos)
-#    
-#    def _name_match(self, plugin_infos):
-#        return fnmatch.fnmatch(plugin_infos.name(), self._pattern)
-#    
-#    def _flag_match(self, plugin_infos):
-#        for flag in plugin_infos.flags():
-#            if fnmatch.fnmatch(flag, self._pattern):
-#                return True
-#        return False
-#    
-#class _CompositePattern(objectslib):
-#
-#    def __init__(self, patterns):
-#        super(_CompositePattern, self).__init__()
-#        self._match_returned = True
-#        self._patterns = tuple([ p for p in patterns if not p.empty() ])
-#
-#    def __str__(self):
-#        raise NotImplementedError
-#    
-#    def empty(self):
-#        return not self._patterns and True or False
-#
-#    def negate(self):
-#        self._match_returned = not self._match_returned
-#
-#    def matches(self, value):
-#        raise NotImplementedError
-#
-#class Or(_CompositePattern):
-#
-#    def __str__(self):
-#        if not self._patterns:
-#            return '/nothing here/'
-#        if len(self._patterns) == 1:
-#            joined = str(self._patterns[0])
-#        else:
-#            joined = '(%s)'%(' OR '.join([ str(i) for i in self._patterns ]),)
-#        return '%s%s'%(not self._match_returned and ' NOT ' or '', joined,)
-#    
-#    def matches(self, value):
-#        for pattern in self._patterns:
-#            if pattern.matches(value):
-#                return self._match_returned
-#        return not self._match_returned
-#    
-#class And(_CompositePattern):
-#    
-#    def __str__(self):
-#        if self.empty():
-#            return '/empty composite pattern/'
-#        if len(self._patterns) == 1:
-#            joined = str(self._patterns[0])
-#        else:
-#            joined = '(%s)'%(' AND '.join([ str(i) for i in self._patterns ]),)
-#        return '%s%s'%(not self._match_returned and ' NOT ' or '', joined,)
-#    
-#    def matches(self, value):
-#        for pattern in self._patterns:
-#            if not pattern.matches(value):
-#                return not self._match_returned
-#        return self._match_returned
-
 class MatchExpr(object):
     
     def __init__(self, expr):
@@ -413,6 +311,7 @@ class PluginInfos(object):
         self._flags = flags
         return self._flags
 
+
 @VRAKToolsFactory.register
 class Selector_V2(VRAKEntity):
     '''
@@ -448,7 +347,7 @@ class Selector_V2(VRAKEntity):
         patterns = self._get_patterns(self._build_local_patterns())
 
         # Transform maya shape names into plugin name pattern:
-        #FIXEME: this is a bit arch. maybe the match_name should deal with it, so that we can use ':' in flags...
+        # FIXME: this is a bit arch. maybe the match_name should deal with it, so that we can use ':' in flags...
         patterns = [
             n.rsplit('|',1)[-1].replace(':', '__')
             for n in patterns
@@ -471,7 +370,7 @@ class Selector_V2(VRAKEntity):
     def _get_children_pattern(self, cook_context):
         children_patterns = []
         
-        #/!\ we use self.eid+'/*' as eid_filters here because we DONT WANT to hit ourself:
+        # /!\ we use self.eid+'/*' as eid_filters here because we DONT WANT to hit ourself:
         typed_ent_lists = cook_context.scene.get_typed_entities(self.eid+'/*', [self.etype.__name__])
         for etype, path_to_ent in typed_ent_lists.iteritems():
             for selector in path_to_ent.values():
@@ -553,6 +452,29 @@ class Selector_V2(VRAKEntity):
     def get_selected_lights(self, cook_context):
         return self._select(self.iter_lights, cook_context)
 
+    @staticmethod
+    def get_vray_attributes():
+        try:
+            import maya.cmds
+        except ImportError:
+            return []
+
+        list_usr_attr = []
+
+        for node in maya.cmds.ls(transforms=True):
+            try:
+                usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
+                if not usr_attr:
+                    continue
+                if not usr_attr.endswith("=sel"):
+                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
+                    list_usr_attr.append(usr_attr)
+                else:
+                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
+            except ValueError:
+                pass
+        return list_usr_attr
+
     @VRAKEntity.maya_exec_name
     def select_in_maya(self, exec_context):
         try:
@@ -595,50 +517,41 @@ class Selector_V2(VRAKEntity):
                 messager('Match ' + object_name)
         maya.cmds.select(to_select)
 
-    class _SelectionParent:
+    class _MayaParent:
 
-        def __init__(self, path):
+        def __init__(self, path, catch_vray_attribute):
             import maya.cmds
 
             self.path = path
             self.children = []
-            self.patterns = set()
+            self.vray_attributes = set()
             parents = [path]
-            while parents:
-                for parent in parents:
-                    try:
-                        attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % parent)
-                        self.patterns.add('$%s*' % attribute.rsplit('=', 1)[0])
-                    except ValueError:
-                        pass
-                parents = (maya.cmds.listRelatives(parents, fullPath=True, parent=True) or [])
+            if catch_vray_attribute:
+                while parents:
+                    for parent in parents:
+                        try:
+                            attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % parent)
+                            self.vray_attributes.add(attribute.rsplit('=', 1)[0])
+                        except ValueError:
+                            pass
+                    parents = (maya.cmds.listRelatives(parents, fullPath=True, parent=True) or [])
 
         def add_child(self, child):
             self.children.append(child)
 
         def compute_pattern(self):
-            if self.patterns:
-                return '(' + ' and '.join(self.patterns) + ')'
+            if self.vray_attributes:
+                return '(' + ' and '.join(['$%s*' % pattern for pattern in self.vray_attributes]) + ')'
             return ''
 
-    @VRAKEntity.maya_exec_name
-    def set_pattern_from_selection(self, exec_context):
-        try:
-            import maya.cmds
-        except ImportError:
-            raise RuntimeError("You must be in maya to execute this action")
+        def check_attribute(self, vray_attribute):
+            attribute = vray_attribute.rsplit('=', 1)[0]
+            return attribute in self.vray_attributes
 
-        if not exec_context:
-            raise RuntimeError("You should use this function with an ExecContext")
-        messager = exec_context.debug_log
-
-        pattern_list = []
-        selections = maya.cmds.ls(transforms=True, selection=True) or []
-        all_shapes = set(selections + (maya.cmds.listRelatives(selections, allDescendents=True, type='transform') or []))
-
-        if not all_shapes:
-            Input.message_box(exec_context.app, "Set Pattern From Selection", "Please select something !")
-            return
+    @classmethod
+    def get_maya_parents(cls, maya, objects, catch_vray_attribute):
+        all_shapes = maya.cmds.listRelatives(objects, allDescendents=True) or []
+        all_shapes = set(maya.cmds.ls(objects + all_shapes, shapes=True) or [])
 
         parents = dict()
         for selected in all_shapes:
@@ -646,79 +559,100 @@ class Selector_V2(VRAKEntity):
             if shape_parents:
                 parent = shape_parents[0]
                 for p in shape_parents:  # in case of instances
-                    if p in selections:
+                    if p in objects:
                         parent = p
                         break
             else:
                 parent = selected
 
-            parent_short_name = parent.replace('|', ':').rsplit(':', 1)[0]
+            parent_short_name = parent.replace('|', ':').rsplit(':', 1)[-1]
             if parent_short_name not in parents:
-                parents[parent_short_name] = self._SelectionParent(parent)
-            parents[parent_short_name].add_child(selected)
+                parents[parent_short_name] = cls._MayaParent(parent, catch_vray_attribute)
+            parents[parent_short_name].add_child(parent)
+        return parents
 
+    @classmethod
+    def check_vray_attribute(cls, vray_attribute, maya_objects):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        parents = cls.get_maya_parents(maya, maya_objects, True)
+
+        if not parents:
+            raise RuntimeError("Please select valid transforms !")
+
+        not_valid = []
+        for parent in parents.values():
+            if not parent.check_attribute(vray_attribute):
+                not_valid.append(parent.path)
+        return not_valid
+
+    @classmethod
+    def set_vray_attribute(cls, maya_ids, vray_attribute):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        for maya_id in maya_ids:
+            maya.cmds.vray('addAttributesFromGroup', maya_id, "vray_user_attributes", 1)
+            maya.cmds.setAttr(maya_id + '.vrayUserAttributes', vray_attribute + '=sel', type='string')
+
+    @classmethod
+    def get_pattern_from_selection(cls, catch_vray_attribute):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        selections = maya.cmds.ls(selection=True) or []
+        parents = cls.get_maya_parents(maya, selections, catch_vray_attribute)
+
+        if not parents:
+            raise RuntimeError("Please select valid transforms !")
+
+        pattern_list = []
         for parent in parents.values():
             parent_pattern = parent.compute_pattern()
             child_patterns = set()
 
             for child in parent.children:
-                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[0])
-            print parent_pattern, child_patterns
+                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[-1])
             if parent_pattern:
                 pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
             else:
                 pattern_list.append(' or '.join(child_patterns))
 
         if pattern_list:
-            patterns = ' or '.join(set(pattern_list))
-            messager("Final pattern: %r" % patterns)
-            exec_context.app.cmds.item.set_properties(self.eid, [], patterns=patterns)
+            return ' or '.join(set(pattern_list))
         else:
-            messager("Pattern building failed")
+            raise RuntimeError("Pattern building failed")
 
-    @VRAKEntity.maya_exec_name
-    def add_vray_attributes_pattern(self, exec_context):
-        try:
-            import maya.cmds
-        except ImportError:
-            raise RuntimeError("You must be in maya to execute this action")
+    @classmethod
+    def make_create_selector_dialog(cls, main_window):
+        from vrak.gui.selector_dialog import CreateSelectorDialog
+        return CreateSelectorDialog(main_window)
 
-        if not exec_context:
-            raise RuntimeError("You should use this function with an ExecContext")
-        messager = exec_context.debug_log
+    @VRAKEntity.exec_name
+    def change_pattern(self, exec_context):
+        with exec_context.log_section('Change Pattern'):
+            app = exec_context.app
+            path = self.eid  # should be in VRAKEntity
 
-        list_usr_attr = []
+            inputs = self.make_create_selector_dialog(app.plugins().get_gui())
+            inputs.set_vray_attributes_list(self.get_vray_attributes())
+            inputs.exec_()
+            if inputs.result() == inputs.Rejected:
+                return
 
-        for node in maya.cmds.ls(transforms=True):
+            parent_path, selector = path.rsplit('/', 1)
+            material_name = selector.replace('Selector', '')
             try:
-                usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
-                if not usr_attr:
-                    continue
-                if not usr_attr.endswith("=sel"):
-                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
-                    list_usr_attr.append(usr_attr)
-                else:
-                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
-            except ValueError:
-                pass
+                targets = inputs.process_pattern(material_name)
+            except RuntimeError as e:
+                Input.message_box(exec_context.app, "Change Selector", e.message)
+                return
 
-        inputs = Input('Add to ShaderAssign')
-
-        inputs.add_field('VRAY attributes to match', 'select_list', set(list_usr_attr))
-
-        inputs.add_button('Cancel', 0)
-        inputs.add_button('Run', 1)
-        inputs = exec_context.get_inputs(inputs)
-        if not inputs.result:
-            return
-
-        pattern = ' or '.join(['$%s*' % attribute for attribute in inputs.get_value('VRAY attributes to match')])
-        current_targets = exec_context.app.cmds.ctrl.scenes.get_data(self.eid + '.patterns', True)['Value']
-        if current_targets:
-            pattern = ' or '.join(('(%s)' % current_targets, '(%s)' % pattern))
-
-        if pattern:
-            messager("Final pattern: %r" % pattern)
-            exec_context.app.cmds.item.set_properties(self.eid, [], patterns=pattern)
-        else:
-            messager("Pattern building failed")
+            exec_context.app.cmds.item.set_properties(self.eid, [], patterns=targets)
