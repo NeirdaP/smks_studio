@@ -43,14 +43,13 @@ class _SceneCmd(Cmd):
             return item.properties()
         
         entity = item.entity()
+        ret = item.properties()
         if entity is not None:
             # It is useful to see the entity params instead of the 
             # slop property because they have default values...
-            ret = item.properties()
-            ret.update([ (k, v) for k, v in entity.get_params().items() if not k.startswith('__')])
-            return ret
-            
-        return item.properties()
+            ret.update(entity.get_params())
+        ret = dict([(key, value) for key, value in ret.items() if not key.startswith('__')])
+        return ret
     
 class GetColumnLabels(_SceneCmd):
     

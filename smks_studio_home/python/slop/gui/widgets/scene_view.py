@@ -1,8 +1,3 @@
-'''
- 
- 
- 
-'''
 import re
 
 from . import _tree_view
