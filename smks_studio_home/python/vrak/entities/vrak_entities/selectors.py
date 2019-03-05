@@ -632,8 +632,52 @@ class Selector_V2(VRAKEntity):
 
     @classmethod
     def make_create_selector_dialog(cls, main_window):
-        from vrak.gui.selector_dialog import CreateSelectorDialog
-        return CreateSelectorDialog(main_window)
+        from vrak.gui.selector_dialog import ExtendedCreateSelectorDialog
+        return ExtendedCreateSelectorDialog(main_window)
+
+    @classmethod
+    def get_pattern_from_hypershade(cls, material_name, catch_vray_attribute):
+        try:
+            import maya
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        if not maya.cmds.objExists(material_name):
+            raise RuntimeError('Cannot find any material with name %r' % material_name)
+
+        objects = cls.get_assigned(maya, material_name)
+        if not objects:
+            raise RuntimeError('Cannot find any object with shader %r' % material_name)
+
+        parents = cls.get_maya_parents(maya, objects, catch_vray_attribute)
+
+        if not parents:
+            parents = objects
+
+        pattern_list = []
+        for parent in parents.values():
+            parent_pattern = parent.compute_pattern()
+            child_patterns = set()
+
+            for child in parent.children:
+                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[-1])
+            if parent_pattern:
+                pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
+            else:
+                pattern_list.append(' or '.join(child_patterns))
+
+        if pattern_list:
+            return ' or '.join(set(pattern_list))
+        else:
+            raise RuntimeError("Pattern building failed")
+
+
+    @classmethod
+    def get_assigned(cls, maya, material_name):
+        maya.cmds.hyperShade(objects=material_name)
+        objects = maya.cmds.ls(selection=True)
+        return objects
 
     @VRAKEntity.exec_name
     def change_pattern(self, exec_context):

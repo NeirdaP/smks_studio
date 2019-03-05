@@ -246,15 +246,15 @@ class VSL_Load(Util):
         
     def _get_scenes(self, exec_context):
         vsl_path = str(self.vsl_path or '')
-        with exec_context.log_section('Loading VSL File %r'%(vsl_path,)):
+        with exec_context.log_section('Loading VSL File %r' % (vsl_path,)):
             if not os.path.exists(vsl_path):
                 exec_context.log('VSL file not found :/ Failing.')
-                raise Exception('VSL file not found: %r'%(vsl_path,))
+                raise Exception('VSL file not found: %r' % (vsl_path,))
             try:
                 with open(vsl_path, 'r') as fh:
                     script = fh.read()
             except Exception as err:
-                raise Exception('Could not read vsl file: %s'%(err,))
+                raise Exception('Could not read vsl file: %s' % (err,))
             
             vray = exec_context.get_vray()
             scenes = SceneCollection.from_script(
@@ -462,83 +462,6 @@ class VSL_PluginParam(Util):
 
 
 @VSLFactory.register
-class VSL_Selector(Selector_V2):
-
-    patterns = Param('')
-
-    @classmethod
-    def get_VSL_shading_pattern(cls):
-        return 'VSL'
-
-    @classmethod
-    def get_pattern_from_hypershade(cls, material_name, catch_vray_attribute):
-        try:
-            import maya
-            import maya.cmds
-        except ImportError:
-            raise RuntimeError("You must be in maya to execute this action")
-
-        if not maya.cmds.objExists(material_name):
-            raise RuntimeError('Cannot find any material with name %r' % material_name)
-
-        objects = cls.get_assigned(maya, material_name)
-        if not objects:
-            raise RuntimeError('Cannot find any object with shader %r' % material_name)
-
-        parents = cls.get_maya_parents(maya, objects, catch_vray_attribute)
-
-        if not parents:
-            parents = objects
-
-        pattern_list = []
-        for parent in parents.values():
-            parent_pattern = parent.compute_pattern()
-            child_patterns = set()
-
-            for child in parent.children:
-                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[-1])
-            if parent_pattern:
-                pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
-            else:
-                pattern_list.append(' or '.join(child_patterns))
-
-        if pattern_list:
-            return ' or '.join(set(pattern_list))
-        else:
-            raise RuntimeError("Pattern building failed")
-
-    @classmethod
-    def select_user_attribute(cls, exec_context):
-        list_usr_attr = cls.get_vray_attributes()
-
-        inputs = Input('Create Shading From Hypershade')
-
-        inputs.add_field('VRAY attribute to match', 'select_one', set(list_usr_attr))
-        inputs.add_text('Or')
-        inputs.add_field('New VRAY attribute to match', 'string')
-
-        inputs.add_button('Cancel', 0)
-        inputs.add_button('Run', 1)
-        inputs = exec_context.get_inputs(inputs)
-        if not inputs.result:
-            return None
-
-        attribute = inputs.get_value('New VRAY attribute to match') or inputs.get_value('VRAY attribute to match') or ''
-        return attribute.strip()
-
-    @classmethod
-    def get_assigned(cls, maya, material_name):
-        maya.cmds.hyperShade(objects=material_name)
-        objects = maya.cmds.ls(selection=True)
-        return objects
-
-    @classmethod
-    def make_create_selector_dialog(cls, main_window):
-        from vrak.gui.selector_dialog import CreateVSLSelectorDialog
-        return CreateVSLSelectorDialog(main_window)
-
-
-@VSLFactory.register
 class VSL_Material(Shader, VSL_Plugin_MIXIN):
     
     def __init__(self, *args, **kwargs):
@@ -559,13 +482,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                               'Cannot find any material with name %r' % material_name)
             return
         maya.cmds.select(material_name)
-
-    def _create_selector(self, app, path, targets):
-        assigner = super(VSL_Material, self)._create_selector(app, path, targets)
-        parent_path, name = self.eid.rsplit('/', 1)
-        selector_path = '/'.join((assigner, name + 'Selector'))
-        app.cmds.item.change_kind(selector_path, [], None, 'VSL_Selector')
-        return assigner
 
     def _follow_exposed_param(self, plugin, param, value):
         try:
@@ -615,11 +531,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             if plugin is not None:
                 params[expo_name] = (plugin, exposed_param_name, value)
         return params
-
-    @classmethod
-    def make_create_selector_dialog(cls, main_window):
-        from vrak.gui.selector_dialog import CreateVSLSelectorDialog
-        return CreateVSLSelectorDialog(main_window)
 
     @Util.maya_exec_name
     def expose_param(self, exec_context):
