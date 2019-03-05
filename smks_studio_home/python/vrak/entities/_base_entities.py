@@ -192,8 +192,8 @@ class TargetingEntity(object):
 
     @classmethod
     def make_create_selector_dialog(cls, main_window):
-        from vrak.gui.selector_dialog import CreateSelectorDialog
-        return CreateSelectorDialog(main_window)
+        from vrak.gui.selector_dialog import ExtendedCreateSelectorDialog
+        return ExtendedCreateSelectorDialog(main_window)
 
     def create_selector(self, exec_context):
         with exec_context.log_section('Creating Selector'):
@@ -202,13 +202,13 @@ class TargetingEntity(object):
 
             inputs = self.make_create_selector_dialog(app.plugins().get_gui())
             inputs.set_vray_attributes_list(self.get_vray_attributes())
+            inputs.set_vsl_load_items(self.get_vsl_load_items(app))
             inputs.exec_()
             if inputs.result() == inputs.Rejected:
                 return
 
-            parent_path, material_name = path.rsplit('/', 1)
             try:
-                targets = inputs.process_pattern(material_name)
+                targets = inputs.process_pattern(path.rsplit('/', 1)[-1])
             except RuntimeError as e:
                 Input.message_box(exec_context.app, "Create Selector", e.message)
                 return
@@ -249,6 +249,15 @@ class TargetingEntity(object):
             except ValueError:
                 pass
         return list_usr_attr
+
+    @staticmethod
+    def get_vsl_load_items(app):
+        vsl_scenes = dict()
+        scene = app.session().stage().scene(refreshed=True)
+        for item_id, item in scene.iteritems():
+            if item.is_active() and item.is_branch_active() and (item.kind() == 'VSL_Load'):
+                vsl_scenes[item_id] = item
+        return vsl_scenes
 
 
 class EntityWithTargets(TargetingEntity):

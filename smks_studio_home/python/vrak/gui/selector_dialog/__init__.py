@@ -1,7 +1,6 @@
 from qtpy import QtWidgets, QtCore
 
 from smks_studio.vrak.entities.asset_selector import Selector_V2
-from vrak.entities.vrak_entities.vsl import VSL_Selector
 
 
 class CreateSelectorDialog(QtWidgets.QDialog):
@@ -40,7 +39,7 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         self.main_layout.addWidget(container)
         
         self.from_selection_option = QtWidgets.QRadioButton(self)
-        self.from_selection_option.setText("From Selection")
+        self.from_selection_option.setText("From selection")
 
         container = QtWidgets.QWidget(self)
         layout = QtWidgets.QHBoxLayout(container)
@@ -58,7 +57,7 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         frame_layout.addWidget(self.catch_vray_attributes_option)
 
         self.ensure_attribute_option = QtWidgets.QCheckBox(self.from_selection_frame)
-        self.ensure_attribute_option.setText("Ensure Attributes")
+        self.ensure_attribute_option.setText("Ensure attributes")
         self.ensure_attribute_option.setToolTip("Make sure selected items have the given vray attribute.")
         frame_layout.addWidget(self.ensure_attribute_option)
 
@@ -101,7 +100,6 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         self.buttonBox = QtWidgets.QDialogButtonBox(self)
         self.buttonBox.setOrientation(QtCore.Qt.Horizontal)
         self.buttonBox.setStandardButtons(QtWidgets.QDialogButtonBox.Cancel | QtWidgets.QDialogButtonBox.Ok)
-        self.buttonBox.setObjectName("buttonBox")
         self.main_layout.addWidget(self.buttonBox)
 
         self.options = QtWidgets.QButtonGroup()
@@ -120,6 +118,8 @@ class CreateSelectorDialog(QtWidgets.QDialog):
             item = QtWidgets.QListWidgetItem()
             item.setText(attribute)
             self.vray_attributes_list.addItem(item)
+        self.vray_attributes_list.setMaximumHeight(self.vray_attributes_list.sizeHintForRow(0) *
+                                                   (self.vray_attributes_list.count() + 2))
             
     def update_ui(self, button=None):
         ensure_attribute_parent = self.ensure_attribute_container.parent()
@@ -180,21 +180,44 @@ class CreateSelectorDialog(QtWidgets.QDialog):
             return self.pattern_line_edit.text().strip()
     
     
-class CreateVSLSelectorDialog(CreateSelectorDialog):
+class ExtendedCreateSelectorDialog(CreateSelectorDialog):
     
     def __init__(self, parent=None, flags=QtCore.Qt.Dialog):
-        super(CreateVSLSelectorDialog, self).__init__(parent, flags)
+        super(ExtendedCreateSelectorDialog, self).__init__(parent, flags)
 
         buttons_item = self.main_layout.takeAt(self.main_layout.count() - 1)
         space_item = self.main_layout.takeAt(self.main_layout.count() - 1)
 
-        self.use_vray_targeting_option = QtWidgets.QRadioButton(self.from_selection_frame)
-        self.use_vray_targeting_option.setText("Use VSL/Vray targeting")
-        self.use_vray_targeting_option.setToolTip("Use targeting defined in VSL/Vray scene.")
+        self.vsl_load_items = dict()
+
+        self.use_vray_targeting_option = QtWidgets.QRadioButton(self)
+        self.use_vray_targeting_option.setText("From VSL targeting")
+        self.use_vray_targeting_option.setToolTip("Read targeting defined in VSL scene.")
         self.main_layout.addWidget(self.use_vray_targeting_option)
 
-        self.use_hypershade_targeting_option = QtWidgets.QRadioButton(self.from_selection_frame)
-        self.use_hypershade_targeting_option.setText("Use HyperShade targeting")
+        self.use_vray_targeting_container = QtWidgets.QWidget()
+        sub_layout = QtWidgets.QHBoxLayout(self.use_vray_targeting_container)
+        sub_layout.setContentsMargins(20, 4, 4, 4)
+
+        self.use_vray_targeting_frame = QtWidgets.QFrame(self.use_vray_targeting_container)
+        self.use_vray_targeting_frame.setFrameShape(QtWidgets.QFrame.StyledPanel)
+        self.use_vray_targeting_frame.setFrameShadow(QtWidgets.QFrame.Plain)
+
+        form_layout = QtWidgets.QFormLayout(self.use_vray_targeting_frame)
+        form_layout.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        form_layout.setLabelAlignment(QtCore.Qt.AlignLeft)
+
+        label = QtWidgets.QLabel(self.use_vray_targeting_frame)
+        label.setText("VSL scene")
+        form_layout.setWidget(0, QtWidgets.QFormLayout.LabelRole, label)
+        self.vsl_scenes_list = QtWidgets.QListWidget(self.use_vray_targeting_frame)
+        form_layout.setWidget(0, QtWidgets.QFormLayout.FieldRole, self.vsl_scenes_list)
+
+        sub_layout.addWidget(self.use_vray_targeting_frame)
+        self.main_layout.addWidget(self.use_vray_targeting_container)
+
+        self.use_hypershade_targeting_option = QtWidgets.QRadioButton(self)
+        self.use_hypershade_targeting_option.setText("From selection material")
         self.use_hypershade_targeting_option.setToolTip("Target all maya objects which use this shader.")
         self.main_layout.addWidget(self.use_hypershade_targeting_option)
 
@@ -207,14 +230,14 @@ class CreateVSLSelectorDialog(CreateSelectorDialog):
         self.use_hypershade_frame.setFrameShadow(QtWidgets.QFrame.Plain)
 
         frame_layout = QtWidgets.QVBoxLayout(self.use_hypershade_frame)
-        self.catch_vray_attributes_hypershade_option = QtWidgets.QCheckBox(self.from_selection_frame)
+        self.catch_vray_attributes_hypershade_option = QtWidgets.QCheckBox(self.use_hypershade_frame)
         self.catch_vray_attributes_hypershade_option.setText("Catch Vray attributes")
         self.catch_vray_attributes_hypershade_option.setToolTip("Add found vray attributes in the pattern.")
         self.catch_vray_attributes_hypershade_option.setChecked(True)
         frame_layout.addWidget(self.catch_vray_attributes_hypershade_option)
 
         self.ensure_attribute_hypershade_option = QtWidgets.QCheckBox(self.use_hypershade_frame)
-        self.ensure_attribute_hypershade_option.setText("Ensure Attributes")
+        self.ensure_attribute_hypershade_option.setText("Ensure attributes")
         self.ensure_attribute_hypershade_option.setToolTip("Make sure selected items have the given vray attribute.")
         frame_layout.addWidget(self.ensure_attribute_hypershade_option)
 
@@ -229,27 +252,81 @@ class CreateVSLSelectorDialog(CreateSelectorDialog):
 
         self.ensure_attribute_hypershade_option.toggled.connect(self.update_ui)
 
+    def set_vsl_load_items(self, items):
+        self.vsl_scenes_list.clear()
+        self.vsl_load_items = items
+        for item_id in items.keys():
+            item = QtWidgets.QListWidgetItem()
+            item.setText(item_id)
+            self.vsl_scenes_list.addItem(item)
+        if self.vsl_scenes_list.count():
+            self.vsl_scenes_list.setCurrentRow(0)
+        self.vsl_scenes_list.setMaximumHeight(self.vsl_scenes_list.sizeHintForRow(0) * (self.vsl_scenes_list.count()+2))
+
     def update_ui(self, button=None):
-        super(CreateVSLSelectorDialog, self).update_ui(button)
+        super(ExtendedCreateSelectorDialog, self).update_ui(button)
         try:
             import maya.cmds
         except ImportError:
             self.use_hypershade_targeting_option.setEnabled(False)
             self.use_hypershade_targeting_option.setChecked(False)
-            self.use_hypershade_targeting_option.setText("Use HyperShade targeting (Only available in Maya)")
+            self.use_hypershade_targeting_option.setText("From selection material (Only available in Maya)")
+
+        if not self.vsl_scenes_list.count():
+            self.use_vray_targeting_option.setEnabled(False)
+            self.use_vray_targeting_option.setChecked(False)
+            self.use_vray_targeting_option.setText("From VSL targeting (Cannot find any VSL)")
+
         self.use_hypershade_frame.setEnabled(self.use_hypershade_targeting_option.isChecked())
+        self.use_vray_targeting_frame.setEnabled(self.use_vray_targeting_option.isChecked())
+        self.vsl_scenes_list.setVisible(self.use_vray_targeting_option.isChecked())
+
         if self.use_hypershade_targeting_option.isChecked() and self.ensure_attribute_hypershade_option.isChecked():
             self.use_hypershade_frame.layout().addWidget(self.ensure_attribute_container)
         self.space_item.invalidate()
         self.adjustSize()
 
+    def get_assignations_from_vsl(self, vsl_id, material_name):
+        from vrak.pyvrscene.scene import SceneCollection
+
+        vsl_load_item = self.vsl_load_items[vsl_id]
+        vsl_load = vsl_load_item.entity()
+
+        vsl_path = str(vsl_load.vsl_path or '')
+
+        with open(vsl_path, 'r') as fh:
+            script = fh.read()
+
+        scenes = SceneCollection.from_script(
+            script, None,
+        )
+        scene_names = scenes.scene_names()
+        try:
+            selected_index = scene_names.index(material_name)
+        except ValueError:
+            selected_index = 0
+        scene_name, ok = QtWidgets.QInputDialog.getItem(self, 'Pattern from VSL',
+                                                    'Select the material from which you want to get the assignations',
+                                                    scene_names, selected_index, False)
+        if not ok:
+            raise RuntimeError("Aborted.")
+        scene_name = scene_name or material_name
+        patterns = []
+        for node in scenes.scene_infos(scene_name).get('assigned_nodes'):
+            patterns.append('*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*')
+        return ' or '.join(patterns)
+
     def process_pattern(self, material_name):
         if self.use_hypershade_targeting_option.isChecked():
+            import maya.cmds
+            shading_group = maya.cmds.listConnections(maya.cmds.listRelatives(maya.cmds.ls(selection=True), shapes=True),
+                                                      type='shadingEngine')
+            material_name = maya.cmds.ls(maya.cmds.listConnections(shading_group[0]), materials=True)[0]
             if self.ensure_attribute_hypershade_option.isChecked():
                 import maya
-                self.ensure_vray_attributes(VSL_Selector.get_assigned(maya, material_name))
-            return VSL_Selector.get_pattern_from_hypershade(material_name,
+                self.ensure_vray_attributes(Selector_V2.get_assigned(maya, material_name))
+            return Selector_V2.get_pattern_from_hypershade(material_name,
                                                             self.catch_vray_attributes_hypershade_option.isChecked())
         if self.use_vray_targeting_option.isChecked():
-            return VSL_Selector.get_VSL_shading_pattern()
-        return super(CreateVSLSelectorDialog, self).process_pattern(material_name)
+            return self.get_assignations_from_vsl(self.vsl_scenes_list.currentItem().text(), material_name)
+        return super(ExtendedCreateSelectorDialog, self).process_pattern(material_name)
