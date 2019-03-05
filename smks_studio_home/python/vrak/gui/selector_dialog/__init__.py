@@ -300,17 +300,17 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
         scenes = SceneCollection.from_script(
             script, None,
         )
-        scene_names = scenes.scene_names()
+        scene_names = dict([(name.split('@', 1)[0], name) for name in scenes.scene_names()])
         try:
-            selected_index = scene_names.index(material_name)
+            selected_index = scene_names.keys().index(material_name)
         except ValueError:
             selected_index = 0
         scene_name, ok = QtWidgets.QInputDialog.getItem(self, 'Pattern from VSL',
                                                     'Select the material from which you want to get the assignations',
-                                                    scene_names, selected_index, False)
+                                                    scene_names.keys(), selected_index, False)
         if not ok:
             raise RuntimeError("Aborted.")
-        scene_name = scene_name or material_name
+        scene_name = scene_names[scene_name]
         patterns = []
         for node in scenes.scene_infos(scene_name).get('assigned_nodes'):
             patterns.append('*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*')
