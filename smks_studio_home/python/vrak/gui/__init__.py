@@ -1,3 +1,5 @@
+import os
+
 from slop.app.input import Input
 from slop.edk.gui import GuiPlugin as _GuiPlugin
 
@@ -81,14 +83,16 @@ class MyStyle(Style):
 class VRAKGuiPlugin(_GuiPlugin):
 
     def install(self, slop_app, main_window):
-        super(VRAKGuiPlugin, self).install(slop_app, main_window)
-        
+        from qtpy import QtGui
 
+        super(VRAKGuiPlugin, self).install(slop_app, main_window)
 
         try:
             import maya.cmds
         except ImportError:
-            pass
+            style = MyStyle()
+            StylesManager.get().apply_style(MyStyle.STYLE_NAME)
+            style.apply(main_window)
         else:
             toolbar = main_window.get_toolbar('VRAK Render')
             if toolbar is None:
@@ -108,12 +112,7 @@ class VRAKGuiPlugin(_GuiPlugin):
         main_window.add_key_handler('\x7f', self.delete_item)  # '\x7f' = suppr
         main_window.add_key_handler('h', self.hide_item)
 
-        try:
-            import maya.cmds
-        except ImportError:
-            style = MyStyle()
-            StylesManager.get().apply_style(MyStyle.STYLE_NAME)
-            style.apply(main_window)
+        main_window.setWindowIcon(QtGui.QIcon(os.path.join(os.path.dirname(__file__), 'VrakIcon')))
 
     def delete_item(self):
         self.app.cmds.ctrl.scenes.ui_delete_item(self.app.cmds.item.current.get(), [])
