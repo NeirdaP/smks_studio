@@ -66,15 +66,16 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
     def __init__(self, app, parent):
         QtWidgets.QWidget.__init__(self, parent)
         ViewMixin.__init__(self, app)
-        
-        
+
         # Menu
         self.menubar = QtWidgets.QMenuBar(self)
         self.view_menu = self.menubar.addMenu(self.view_title())
+        self.menubar.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Maximum)
 
         # Tools
         self._header_tools = {}
         self._header_tools_layout = QtWidgets.QHBoxLayout()
+
                 
         # Tree
         self.tree = DNDTree(self)
@@ -103,12 +104,15 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         lo.setContentsMargins(0,0,0,0)
         lo.setSpacing(0)
         self.setLayout(lo)
-        hlo = QtWidgets.QHBoxLayout()
-        hlo.setContentsMargins(0,0,0,0)
-        hlo.addWidget(self.menubar)
+
         self._header_widget_layout = QtWidgets.QHBoxLayout()
+        hlo = QtWidgets.QHBoxLayout()
+        hlo.addWidget(self.menubar)
         hlo.addLayout(self._header_widget_layout, 100)
+        space_item = QtWidgets.QSpacerItem(30, 30, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
+        hlo.addSpacerItem(space_item)
         hlo.addLayout(self._header_tools_layout)
+
         lo.addLayout(hlo)
         lo.addWidget(self.tree)
 

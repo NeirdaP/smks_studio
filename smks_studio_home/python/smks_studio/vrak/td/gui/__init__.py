@@ -15,21 +15,21 @@ class TDToolsGuiPlugin(GuiPlugin):
         if toolbar is None:
             toolbar = main_window.add_toolbar('Tools')
 
-        toolbar.addAction('[Vrak Example]', self.render_test)
+        toolbar.addAction('Vrak Example', self.render_test)
 
         try:
             import maya.cmds
-            toolbar.addAction('[Maya Color Picker]', self.colorPicker)
-            toolbar.addAction('[Export Partitions]', self.export_partitions)
-            toolbar.addAction('[Export UV]', self.export_uv)
+            toolbar.addAction('Maya Color Picker', self.colorPicker)
+            toolbar.addAction('Export Partitions', self.export_partitions)
+            toolbar.addAction('Export UV', self.export_uv)
         except ImportError:
             pass
 
-        toolbar.addAction('[Go to Asset]', self.go_to_asset)
-        toolbar.addAction('[Init Shading]', self.init_shading)
-        toolbar.addAction('[File Set]', self.file_set)
-        toolbar.addAction('[Initialize all VSL shading]', self.init_all_vsl_shading)
-        toolbar.addAction('[Duplicate]', self.duplicate)
+        toolbar.addAction('Go to Asset', self.go_to_asset)
+        toolbar.addAction('Init Shading', self.init_shading)
+        toolbar.addAction('File Set', self.file_set)
+        toolbar.addAction('Initialize all VSL shading', self.init_all_vsl_shading)
+        toolbar.addAction('Duplicate', self.duplicate)
 
         toolbar = main_window.get_toolbar('Miscellaneous')
         if toolbar is None:
