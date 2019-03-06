@@ -102,12 +102,27 @@ class CreateSubfolderAction(flow.Action):
         self._browser.touch()
 
 
+class InitializeFolderAction(flow.Action):
+    _browser = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        path = self._browser.get_import_path()
+        if os.path.exists(path):
+            pass
+        os.makedirs(path)
+        self._browser.touch()
+
+
 class Browser(flow.DynamicMap):
 
-    explore = flow.Child(ExploreBrowserAction)
     _show_sequences = flow.Param(True).ui(editor='bool').ui(hidden=True)
+    create = flow.Child(InitializeFolderAction)
     create_subfolder = flow.Child(CreateSubfolderAction)
-    
+    explore = flow.Child(ExploreBrowserAction)
+
     _copy_file_here = flow.Child(CopyFileToFolderConnectAction)
     _move_file_here = flow.Child(MoveFileToFolderConnectAction)
     
