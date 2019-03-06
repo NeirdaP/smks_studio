@@ -83,15 +83,17 @@ class VRAKGuiPlugin(_GuiPlugin):
     def install(self, slop_app, main_window):
         super(VRAKGuiPlugin, self).install(slop_app, main_window)
         
-        toolbar = main_window.get_toolbar('VRAK Render')
-        if toolbar is None:
-            toolbar = main_window.add_toolbar('VRAK Render')
+
 
         try:
             import maya.cmds
         except ImportError:
             pass
         else:
+            toolbar = main_window.get_toolbar('VRAK Render')
+            if toolbar is None:
+                toolbar = main_window.add_toolbar('VRAK Render')
+                
             icon = self.app.plugins().resources().get_icon(('vrak.gui', 'execute'))
             toolbar.addAction(icon, 'Render', self.render)
 
