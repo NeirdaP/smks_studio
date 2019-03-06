@@ -559,7 +559,7 @@ class Selector_V2(VRAKEntity):
 
     @classmethod
     def get_maya_parents(cls, maya, objects, catch_vray_attribute):
-        all_shapes = maya.cmds.listRelatives(objects, allDescendents=True) or []
+        all_shapes = maya.cmds.listRelatives(objects, allDescendents=True, fullPath=True) or []
         all_shapes = set(maya.cmds.ls(objects + all_shapes, shapes=True) or [])
 
         parents = dict()
