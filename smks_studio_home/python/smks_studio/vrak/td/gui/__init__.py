@@ -96,7 +96,7 @@ class TDToolsGuiPlugin(GuiPlugin):
                 to_update.append((item_id, item))
 
         for _, item in to_update:
-            item.entity().create_vsl_assign(self.app, path)
+            item.entity()._create_selector(self.app, path, 'VSL')
 
         to_update = [item_id for item_id, _ in to_update]
         self.app.cmds.ctrl.opinions.refresh('', to_update)
@@ -274,14 +274,14 @@ class TDToolsGuiPlugin(GuiPlugin):
             inputs = self.get_inputs(asker)
             if inputs.result != 1:
                 return
-        fname = QtWidgets.QFileDialog.getOpenFileName(None, 'VRAK File Set', file, '*', None,
+        fname, ok = QtWidgets.QFileDialog.getOpenFileName(None, 'VRAK File Set', file, '*', None,
                                                       QtWidgets.QFileDialog.DontUseNativeDialog)
 
-        if fname:
+        if fname and ok:
             if isinstance(value, File):
-                file = File(fname[0])
+                file = File(fname)
             else:
-                file = fname[0]
+                file = fname
             self.app.cmds.item.set_properties(item_path, [], **{param_name: file})
 
     def export_partitions(self):
