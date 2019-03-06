@@ -35,9 +35,15 @@ class MyStyle(Style):
         palette.setColor(QtGui.QPalette.Highlight, settings.value('highlight', QtGui.QColor(80, 25, 25)))
         palette.setColor(QtGui.QPalette.HighlightedText, settings.value('highlighted_text', QtGui.QColor(220, 240, 240)))
         palette.setColor(QtGui.QPalette.WindowText, settings.value('window_text', QtGui.QColor(210, 210, 210)))
+        palette.setColor(QtGui.QPalette.Disabled, QtGui.QPalette.WindowText,
+                         settings.value('window_text', QtGui.QColor(170, 170, 170)))
         palette.setColor(QtGui.QPalette.Window, settings.value('window', QtGui.QColor(60, 60, 60)))
+        palette.setColor(QtGui.QPalette.Disabled, QtGui.QPalette.Window,
+                         settings.value('window', QtGui.QColor(125, 125, 125)))
         palette.setColor(QtGui.QPalette.Text, settings.value('text', QtGui.QColor(200, 200, 200)))
         palette.setColor(QtGui.QPalette.Base, settings.value('base', QtGui.QColor(42, 42, 42)))
+        palette.setColor(QtGui.QPalette.Disabled, QtGui.QPalette.Base,
+                         settings.value('text', QtGui.QColor(70, 70, 70)))
         palette.setColor(QtGui.QPalette.Dark, settings.value('dark', QtGui.QColor(35, 35, 35)))
         palette.setColor(QtGui.QPalette.Light, settings.value('light', QtGui.QColor(70, 60, 60)))
         palette.setColor(QtGui.QPalette.Mid, settings.value('mid', QtGui.QColor(60, 28, 35)))
