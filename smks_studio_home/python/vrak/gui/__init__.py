@@ -93,7 +93,7 @@ class VRAKGuiPlugin(_GuiPlugin):
             toolbar = main_window.get_toolbar('VRAK Render')
             if toolbar is None:
                 toolbar = main_window.add_toolbar('VRAK Render')
-                
+
             icon = self.app.plugins().resources().get_icon(('vrak.gui', 'execute'))
             toolbar.addAction(icon, 'Render', self.render)
 
@@ -165,5 +165,6 @@ class VRAKGuiPlugin(_GuiPlugin):
                     result.append("Item <b>%s</b> is useless" % (item.path()))
             except Exception as e:
                 result.append("Item <b>%s</b> is not valid:\n%s" % (item.path(), e.message))
-
+        if not result:
+            result = ['No error found']
         Input.message_box(self.app, "Check VRAK", 'Report:' + '<br/>\n - '.join([''] + result))

@@ -475,6 +475,15 @@ class Selector_V2(VRAKEntity):
                 pass
         return list_usr_attr
 
+    @staticmethod
+    def get_vsl_load_items(app):
+        vsl_scenes = dict()
+        scene = app.session().stage().scene(refreshed=True)
+        for item_id, item in scene.iteritems():
+            if item.is_active() and item.is_branch_active() and (item.kind() == 'VSL_Load'):
+                vsl_scenes[item_id] = item
+        return vsl_scenes
+
     @VRAKEntity.maya_exec_name
     def select_in_maya(self, exec_context):
         try:
@@ -687,6 +696,7 @@ class Selector_V2(VRAKEntity):
 
             inputs = self.make_create_selector_dialog(app.plugins().get_gui())
             inputs.set_vray_attributes_list(self.get_vray_attributes())
+            inputs.set_vsl_load_items(self.get_vsl_load_items(app))
             inputs.exec_()
             if inputs.result() == inputs.Rejected:
                 return

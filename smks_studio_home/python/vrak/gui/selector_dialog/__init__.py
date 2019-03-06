@@ -114,7 +114,7 @@ class CreateSelectorDialog(QtWidgets.QDialog):
 
     def set_vray_attributes_list(self, attributes):
         self.vray_attributes_list.clear()
-        for attribute in attributes:
+        for attribute in set(attributes):
             item = QtWidgets.QListWidgetItem()
             item.setText(attribute)
             self.vray_attributes_list.addItem(item)
@@ -124,9 +124,11 @@ class CreateSelectorDialog(QtWidgets.QDialog):
     def update_ui(self, button=None):
         ensure_attribute_parent = self.ensure_attribute_container.parent()
         if ensure_attribute_parent:
-            ensure_attribute_parent = ensure_attribute_parent.layout()
-            item_id = ensure_attribute_parent.indexOf(self.ensure_attribute_container)
-            ensure_attribute_parent.takeAt(item_id)
+            layout = ensure_attribute_parent.layout()
+            item_id = layout.indexOf(self.ensure_attribute_container)
+            layout.takeAt(item_id)
+            self.ensure_attribute_container.setVisible(False)
+
         self.custom_pattern_frame.setEnabled(self.custom_pattern_option.isChecked())
         try:
             import maya.cmds
@@ -137,6 +139,7 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         self.from_selection_frame.setEnabled(self.from_selection_option.isChecked())
         if self.from_selection_option.isChecked() and self.ensure_attribute_option.isChecked():
             self.from_selection_frame.layout().addWidget(self.ensure_attribute_container)
+            self.ensure_attribute_container.setVisible(True)
         self.space_item.invalidate()
         self.adjustSize()
 
@@ -251,6 +254,7 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
         self.options.addButton(self.use_hypershade_targeting_option)
 
         self.ensure_attribute_hypershade_option.toggled.connect(self.update_ui)
+        self.update_ui()
 
     def set_vsl_load_items(self, items):
         self.vsl_scenes_list.clear()
@@ -262,6 +266,7 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
         if self.vsl_scenes_list.count():
             self.vsl_scenes_list.setCurrentRow(0)
         self.vsl_scenes_list.setMaximumHeight(self.vsl_scenes_list.sizeHintForRow(0) * (self.vsl_scenes_list.count()+2))
+        self.update_ui()
 
     def update_ui(self, button=None):
         super(ExtendedCreateSelectorDialog, self).update_ui(button)
@@ -276,6 +281,9 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
             self.use_vray_targeting_option.setEnabled(False)
             self.use_vray_targeting_option.setChecked(False)
             self.use_vray_targeting_option.setText("From VSL targeting (Cannot find any VSL)")
+        else:
+            self.use_vray_targeting_option.setEnabled(True)
+            self.use_vray_targeting_option.setText("From VSL targeting")
 
         self.use_hypershade_frame.setEnabled(self.use_hypershade_targeting_option.isChecked())
         self.use_vray_targeting_frame.setEnabled(self.use_vray_targeting_option.isChecked())
@@ -283,6 +291,7 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
 
         if self.use_hypershade_targeting_option.isChecked() and self.ensure_attribute_hypershade_option.isChecked():
             self.use_hypershade_frame.layout().addWidget(self.ensure_attribute_container)
+            self.ensure_attribute_container.setVisible(True)
         self.space_item.invalidate()
         self.adjustSize()
 
@@ -313,13 +322,14 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
         scene_name = scene_names[scene_name]
         patterns = []
         for node in scenes.scene_infos(scene_name).get('assigned_nodes'):
-            patterns.append('*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*')
+            patterns.append('*' + node.split('@', 1)[0].split('|', 1)[0].rsplit('__', 1)[-1] + '*')
         return ' or '.join(patterns)
 
     def process_pattern(self, material_name):
         if self.use_hypershade_targeting_option.isChecked():
             import maya.cmds
-            shading_group = maya.cmds.listConnections(maya.cmds.listRelatives(maya.cmds.ls(selection=True), shapes=True),
+            shading_group = maya.cmds.listConnections(maya.cmds.listRelatives(maya.cmds.ls(selection=True),
+                                                                              shapes=True, fullPath=True),
                                                       type='shadingEngine')
             material_name = maya.cmds.ls(maya.cmds.listConnections(shading_group[0]), materials=True)[0]
             if self.ensure_attribute_hypershade_option.isChecked():
