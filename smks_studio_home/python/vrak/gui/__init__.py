@@ -151,6 +151,8 @@ class VRAKGuiPlugin(_GuiPlugin):
             self.app.cmds.item.execute(render_eid, [])
 
     def check_vrak(self):
+        from qtpy import QtWidgets, QtCore
+
         result = []
         scene = self.app.session().stage().scene(refreshed=True)
 
@@ -172,4 +174,8 @@ class VRAKGuiPlugin(_GuiPlugin):
                 result.append("Item <b>%s</b> is not valid:\n%s" % (item.path(), e.message))
         if not result:
             result = ['No error found']
-        Input.message_box(self.app, "Check VRAK", 'Report:' + '<br/>\n - '.join([''] + result))
+        messageBox = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "Check Vrak",
+                                           'Report:' + '<br/>\n - '.join([''] + result), QtWidgets.QMessageBox.Ok,
+                                           self.main_window)
+        messageBox.setWindowModality(QtCore.Qt.NonModal)
+        messageBox.show()
