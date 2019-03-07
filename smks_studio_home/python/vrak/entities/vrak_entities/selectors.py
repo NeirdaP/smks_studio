@@ -452,9 +452,11 @@ class Selector_V2(VRAKEntity):
         cook_context.debug_log('Whole Pattern for %r: %s', self.eid, pattern)
         return pattern
             
-    def iter_nodes(self, cook_context):
-        for node in cook_context.get_vray().utils.findByType('Node'):
-            yield node
+    def iter_nodes(self, cook_context, type='Node'):
+        plugin_type_patterns = type.split('|')
+        for plugin_type_pattern in plugin_type_patterns:
+            for node in cook_context.get_vray().utils.findByType(plugin_type_pattern):
+                yield node
     
     def iter_geometry(self, cook_context):
         for node in self.iter_nodes(cook_context):
@@ -497,9 +499,9 @@ class Selector_V2(VRAKEntity):
         report += '<h3>Pattern:</h3><p>%s<br>%s</p>'%(pattern, matcher,)
         return report
     
-    def get_selected_nodes(self, cook_context):
+    def get_selected_nodes(self, cook_context, type='Node'):
         try:
-            return self._select(self.iter_nodes, cook_context)
+            return self._select(lambda context, _type=type: self.iter_nodes(context, _type), cook_context)
         except Exception as err:
             import traceback
             traceback.print_exc()
@@ -736,16 +738,28 @@ class Selector_V2(VRAKEntity):
             parents = objects
 
         pattern_list = []
+        children_by_patterns = dict()
+        root_children = set()
+
         for parent in parents.values():
             parent_pattern = parent.compute_pattern()
             child_patterns = set()
 
             for child in parent.children:
-                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[-1])
+                child_patterns.add('*%s*' % child.rsplit(':', 1)[-1])
+
             if parent_pattern:
-                pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
+                if parent_pattern not in children_by_patterns:
+                    children_by_patterns[parent_pattern] = set()
+                children_by_patterns[parent_pattern].update(child_patterns)
             else:
-                pattern_list.append(' or '.join(child_patterns))
+                root_children.update(child_patterns)
+
+        for pattern, children in children_by_patterns.iteritems():
+            pattern_list.append('(' + pattern + ' and ' + '(' + ' or '.join(children) + '))')
+
+        if root_children:
+            pattern_list.append(' or '.join(child_patterns))
 
         if pattern_list:
             return ' or '.join(set(pattern_list))
@@ -756,7 +770,7 @@ class Selector_V2(VRAKEntity):
     @classmethod
     def get_assigned(cls, maya, material_name):
         maya.cmds.hyperShade(objects=material_name)
-        objects = maya.cmds.ls(selection=True)
+        objects = maya.cmds.ls(selection=True, long=True)
         return objects
 
     @VRAKEntity.exec_name

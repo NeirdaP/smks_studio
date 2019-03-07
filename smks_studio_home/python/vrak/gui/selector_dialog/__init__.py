@@ -176,7 +176,7 @@ class CreateSelectorDialog(QtWidgets.QDialog):
             if self.ensure_attribute_option.isChecked():
                 import maya.cmds
 
-                selections = maya.cmds.ls(transforms=True, selection=True) or []
+                selections = maya.cmds.ls(transforms=True, selection=True, long=True) or []
                 self.ensure_vray_attributes(selections)
             return Selector_V2.get_pattern_from_selection(self.catch_vray_attributes_option.isChecked())
         else:
@@ -322,7 +322,7 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
         scene_name = scene_names[scene_name]
         patterns = []
         for node in scenes.scene_infos(scene_name).get('assigned_nodes'):
-            patterns.append('*' + node.split('@', 1)[0].split('|', 1)[0].rsplit('__', 1)[-1] + '*')
+            patterns.append('*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*')
         return ' or '.join(patterns)
 
     def process_pattern(self, material_name):
