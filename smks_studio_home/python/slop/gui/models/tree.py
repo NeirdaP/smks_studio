@@ -322,7 +322,7 @@ class Item(object):
         #print '>-----+++++>', self.item_id, item_id
         if item_id == self.item_id:
             #print '     +++++> FOUND'
-            return self, self.parent() and self._model.createIndex(self.row(), 0, self) or QtCore.QModelIndex()
+            return self, (self.parent() and self._model.createIndex(self.row(), 0, self)) or QtCore.QModelIndex()
         
         if self.item_id:
             if isinstance(item_id, basestring) and not (
@@ -352,7 +352,10 @@ class Item(object):
                 if item_id[len(self.item_id)] == '.':
                     next_id = item_id
                 else:
-                    next_id = (self.item_id or '')+'/'+item_id[len(self.item_id or ''):].lstrip('/').split('/',1)[0]
+                    next_id = ''
+                    if self.item_id:
+                        next_id = self.item_id + '/'
+                    next_id = next_id + item_id[len(self.item_id):].lstrip('/').split('/', 1)[0]
             else:
                 next_id = item_id
         else:
@@ -428,14 +431,14 @@ class TreeModel(QtCore.QAbstractItemModel):
         return self._root
     
     def clear(self):
-        self._root = self._root_item_type(self, None, None)
+        self._root = self._root_item_type(self, '', None)
         self._column_labels = []
         self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
         super(TreeModel, self).reset()
         
     def reset(self):
         if self._root is None:
-            self._root = self._root_item_type(self, None, None)
+            self._root = self._root_item_type(self, '', None)
         else:
             self._root.reset()
             self._root._load() # needed to have the column labels

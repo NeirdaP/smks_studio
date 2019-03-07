@@ -547,7 +547,7 @@ class CreateUnder(_SceneCmd):
         ent_type_version_patt = '(.+)_V(\d+)$'
         for factory_name, type_names in  item.scene().stage().session().plugins().get_entity_kinds().items():
             for type_name in type_names:
-                type_name_display = type_name
+                type_name_display = type_name or 'Group'
                 if type_name is not None:
                     match = re.match(ent_type_version_patt, type_name_display)
                     if match is not None:
