@@ -28,79 +28,11 @@ class TDToolsGuiPlugin(GuiPlugin):
         toolbar.addAction('Go to Asset', self.go_to_asset)
         toolbar.addAction('Init Shading', self.init_shading)
         toolbar.addAction('File Set', self.file_set)
-        toolbar.addAction('Initialize all VSL shading', self.init_all_vsl_shading)
-        toolbar.addAction('Duplicate', self.duplicate)
 
         toolbar = main_window.get_toolbar('Miscellaneous')
         if toolbar is None:
             toolbar = main_window.add_toolbar('Miscellaneous')
         toolbar.hide()
-
-    def duplicate(self):
-
-        current_oid = self.app.cmds.item.current.get()
-        entities_eid = [current_oid]
-        entities = self.app.session().stage().scene().get_entities(current_oid)
-        print entities
-        for entity in entities:
-            if entity:
-                print entity.eid
-                entities_eid.append(entity.eid)
-        print entities_eid
-
-        inputs = Input('Duplicate')
-        inputs.add_field('Asset Name', 'str', '%s_New' % (current_oid,))
-
-        inputs.add_button('Yes', 1)
-        inputs.add_button('No, Cancel', 0)
-        inputs = self.get_inputs(inputs)
-
-        if inputs.result != 1:
-            return
-
-        asset_name = str(inputs.get_value('Asset Name').strip())
-        if not asset_name:
-            return
-
-        new_main_entity = current_oid.replace(current_oid, asset_name)
-        for eid in entities_eid:
-            if '.' not in eid:
-                item = self.app.session().stage().scene().get(eid)
-                entity_kind = item.kind()
-                entity_properties = item.properties()
-                new_entity = eid.replace(current_oid, new_main_entity)
-                self.app.cmds.item.change_kind(new_entity, [], '', entity_kind)
-                for prop, value in entity_properties.iteritems():
-                    self.app.cmds.item.set_properties(new_entity, [], **{prop: value})
-        self.app.cmds.item.current.set(new_main_entity)
-
-    def init_all_vsl_shading(self):
-
-        asker = Input('Initialize all VSL shading')
-        asker.add_text('Enter the group path where the ShaderAssigns will be stored')
-        asker.add_field('Path', 'string', self.app.cmds.item.current.get())
-        asker.add_button('Create All', 1)
-        asker.add_button('Cancel', 0)
-
-        inputs = self.get_inputs(asker)
-        if inputs.result != 1:
-            return
-
-        path = inputs.get_value('Path').split('.', 1)[0].strip()
-
-        scene = self.app.session().stage().scene(refreshed=True)
-
-        to_update = []
-        for item_id, item in scene.iteritems():
-            if item.kind() == 'VSL_Material':
-                to_update.append((item_id, item))
-
-        for _, item in to_update:
-            item.entity()._create_selector(self.app, path, 'VSL')
-
-        to_update = [item_id for item_id, _ in to_update]
-        self.app.cmds.ctrl.opinions.refresh('', to_update)
-        self.app.cmds.ctrl.scenes.refresh('', to_update)
 
     def colorPicker(self):
         import maya.cmds as cmds

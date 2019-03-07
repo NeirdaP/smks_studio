@@ -263,6 +263,7 @@ class VSL_Load(Util):
 #            for name in scenes.scene_names():
 #                exec_context.log('Loaded scene %r'%(name,))
             return scenes
+
     
     def pre_cook(self, cook_context):
         self._scenes_cache = None
@@ -333,6 +334,38 @@ class VSL_Load(Util):
             app.cmds.item.change_kind(eid, [], None, 'VSL_Material')
             app.cmds.item.set_properties(eid, [], __vsl_scene=scene_name)
         return eid
+
+    @Util.exec_name
+    def init_all_vsl_shading(self, exec_context):
+        app = exec_context.app
+
+        asker = Input('Initialize all VSL shading')
+        asker.add_text('Enter the group path where the ShaderAssigns will be stored')
+        asker.add_field('Path', 'string', app.cmds.item.current.get())
+        asker.add_button('Create All', 1)
+        asker.add_button('Cancel', 0)
+
+        inputs = exec_context.get_inputs(asker)
+        if inputs.result != 1:
+            return
+
+        path = inputs.get_value('Path').split('.', 1)[0].strip()
+
+        scene = app.session().stage().scene(refreshed=True)
+
+        to_update = []
+        for item in scene.get_entities(self.eid + '/*'):
+            if item.kind() == 'VSL_Material':
+                item_id = item.eid
+                to_update.append((item_id, item))
+
+        for _, item in to_update:
+            item.entity()._create_selector(app, path, 'VSL')
+
+        to_update = [item_id for item_id, _ in to_update]
+        app.cmds.ctrl.opinions.refresh('', to_update)
+        app.cmds.ctrl.scenes.refresh('', to_update)
+
 
 class VSL_Plugin_MIXIN(object):
 

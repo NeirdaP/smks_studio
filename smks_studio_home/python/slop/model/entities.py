@@ -135,7 +135,8 @@ class ParamDescriptor(object):
                 return
             
         entity._param_values[self.name] = entity._PARAMS[self.name].validate_value(value)
-        
+
+
 class Entity(object):
     
     __metaclass__ = EntityType
