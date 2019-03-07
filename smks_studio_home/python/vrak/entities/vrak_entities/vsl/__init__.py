@@ -354,9 +354,10 @@ class VSL_Load(Util):
         scene = app.session().stage().scene(refreshed=True)
 
         to_update = []
-        for item in scene.get_entities(self.eid + '/*'):
+        self_item = scene.get(self.eid)
+        for item_id in self_item.children_paths():
+            item = scene.get(item_id)
             if item.kind() == 'VSL_Material':
-                item_id = item.eid
                 to_update.append((item_id, item))
 
         for _, item in to_update:
