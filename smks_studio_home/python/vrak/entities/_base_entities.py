@@ -117,7 +117,9 @@ class VRAKEntity(_Entity):
             item = exec_context.app.session().stage().scene().get(self.eid + '/' + sub_name, auto_create=False)
         except KeyError:
             return None
-        return item.entity()
+        if item.is_branch_active():
+            return item.entity()
+        return None
 
     def create_sub_entity(self, exec_context, name, type_name):
         eid = self.eid + '/' + name
@@ -185,6 +187,66 @@ class Gizmo(VRAKEntity):
     pass
 
 
+class StaticInput(object):
+
+    input_dialog = None
+    current_context = None
+    current_eid = ''
+
+    def __init__(self):
+        super(StaticInput, self).__init__()
+
+    @classmethod
+    def clear(cls):
+        if cls.input_dialog:
+            cls.input_dialog.deleteLater()
+            cls.input_dialog = None
+            cls.current_context = None
+
+    @classmethod
+    def show(cls):
+        if cls.input_dialog:
+            cls.input_dialog.finished.connect(cls.handle_input)
+            cls.input_dialog.show()
+
+    @classmethod
+    def close(cls):
+        if cls.input_dialog:
+            cls.input_dialog.close()
+            cls.clear()
+
+    @classmethod
+    def connect(cls, handler):
+        if cls.input_dialog:
+            cls.input_dialog.finished.connect(handler)
+
+    @classmethod
+    def handle_input(cls, result):
+        from qtpy.QtWidgets import QDialog
+
+        if not cls.input_dialog:
+            return
+        if result != QDialog.Rejected:
+            app = cls.current_context.app
+            path = cls.current_eid  # should be in VRAKEntity
+            item = app.session().stage().scene().get(path)
+
+            try:
+                targets = cls.input_dialog.process_pattern(path.rsplit('/', 1)[-1])
+            except RuntimeError as e:
+                Input.message_box(cls.current_context.app, "Create Selector", e.message)
+                return
+
+            # Create the ShaderAssign and the Selector:
+            assigner = item.entity()._create_selector(app, path, targets)
+
+            # Connect the shader with the ShaderAssign
+            app.cmds.item.current.set(assigner)
+            app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
+            app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
+        cls.clear()
+
+
 class TargetingEntity(object):
 
     def __init__(self):
@@ -196,30 +258,18 @@ class TargetingEntity(object):
         return ExtendedCreateSelectorDialog(main_window)
 
     def create_selector(self, exec_context):
+        StaticInput.close()
+
         with exec_context.log_section('Creating Selector'):
+            StaticInput.current_context = exec_context
             app = exec_context.app
-            path = self.eid  # should be in VRAKEntity
 
-            inputs = self.make_create_selector_dialog(app.plugins().get_gui())
-            inputs.set_vray_attributes_list(self.get_vray_attributes())
-            inputs.set_vsl_load_items(self.get_vsl_load_items(app))
-            inputs.exec_()
-            if inputs.result() == inputs.Rejected:
-                return
+            StaticInput.input_dialog = self.make_create_selector_dialog(app.plugins().get_gui())
+            StaticInput.input_dialog.set_vray_attributes_list(self.get_vray_attributes())
+            StaticInput.input_dialog.set_vsl_load_items(self.get_vsl_load_items(app))
+            StaticInput.current_eid = self.eid
 
-            try:
-                targets = inputs.process_pattern(path.rsplit('/', 1)[-1])
-            except RuntimeError as e:
-                Input.message_box(exec_context.app, "Create Selector", e.message)
-                return
-
-            # Create the ShaderAssign and the Selector:
-            assigner = self._create_selector(app, path, targets)
-
-            # Connect the shader with the ShaderAssign
-            app.cmds.item.current.set(assigner)
-            app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
-            app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
+            StaticInput.show()
 
     def _create_selector(self, app, path, targets):
         """

@@ -312,6 +312,65 @@ class PluginInfos(object):
         return self._flags
 
 
+class StaticInput(object):
+
+    input_dialog = None
+    current_context = None
+    current_eid = ''
+
+    def __init__(self):
+        super(StaticInput, self).__init__()
+
+    @classmethod
+    def clear(cls):
+        if cls.input_dialog:
+            cls.input_dialog.deleteLater()
+            cls.input_dialog = None
+            cls.current_context = None
+
+    @classmethod
+    def show(cls):
+        if cls.input_dialog:
+            cls.input_dialog.finished.connect(cls.handle_input)
+            cls.input_dialog.show()
+
+    @classmethod
+    def close(cls):
+        if cls.input_dialog:
+            cls.input_dialog.close()
+            cls.clear()
+
+    @classmethod
+    def connect(cls, handler):
+        if cls.input_dialog:
+            cls.input_dialog.finished.connect(handler)
+
+    @classmethod
+    def handle_input(cls, result):
+        from qtpy.QtWidgets import QDialog
+
+        if not cls.input_dialog:
+            return
+        if result != QDialog.Rejected:
+            app = cls.current_context.app
+            path = cls.current_eid  # should be in VRAKEntity
+
+            parent_path, selector = path.rsplit('/', 1)
+            material_name = selector.replace('Selector', '')
+            try:
+                targets = cls.input_dialog.process_pattern(material_name)
+            except RuntimeError as e:
+                Input.message_box(app, "Change Selector", e.message)
+                return
+
+            app.cmds.item.set_properties(path, [], patterns=targets)
+
+            # Connect the shader with the ShaderAssign
+            app.cmds.ctrl.opinions.refresh(path, [path])
+            app.cmds.ctrl.scenes.refresh(path, [path])
+        cls.clear()
+
+
 @VRAKToolsFactory.register
 class Selector_V2(VRAKEntity):
     '''
@@ -349,7 +408,7 @@ class Selector_V2(VRAKEntity):
         # Transform maya shape names into plugin name pattern:
         # FIXME: this is a bit arch. maybe the match_name should deal with it, so that we can use ':' in flags...
         patterns = [
-            n.rsplit('|',1)[-1].replace(':', '__')
+            n.replace(':', '__')
             for n in patterns
         ]
         
@@ -577,7 +636,7 @@ class Selector_V2(VRAKEntity):
             parent_short_name = parent.replace('|', ':').rsplit(':', 1)[-1]
             if parent_short_name not in parents:
                 parents[parent_short_name] = cls._MayaParent(parent, catch_vray_attribute)
-            parents[parent_short_name].add_child(parent)
+            parents[parent_short_name].add_child(selected)
         return parents
 
     @classmethod
@@ -623,16 +682,28 @@ class Selector_V2(VRAKEntity):
             raise RuntimeError("Please select valid transforms !")
 
         pattern_list = []
+        children_by_patterns = dict()
+        root_children = set()
+
         for parent in parents.values():
             parent_pattern = parent.compute_pattern()
             child_patterns = set()
 
             for child in parent.children:
-                child_patterns.add('*%s*' % child.replace('|', ':').rsplit(':', 1)[-1])
+                child_patterns.add('*%s*' % child.rsplit(':', 1)[-1])
+
             if parent_pattern:
-                pattern_list.append('(' + parent_pattern + ' and ' + '(' + ' or '.join(child_patterns) + '))')
+                if parent_pattern not in children_by_patterns:
+                    children_by_patterns[parent_pattern] = set()
+                children_by_patterns[parent_pattern].update(child_patterns)
             else:
-                pattern_list.append(' or '.join(child_patterns))
+                root_children.update(child_patterns)
+
+        for pattern, children in children_by_patterns.iteritems():
+            pattern_list.append('(' + pattern + ' and ' + '(' + ' or '.join(children) + '))')
+
+        if root_children:
+            pattern_list.append(' or '.join(child_patterns))
 
         if pattern_list:
             return ' or '.join(set(pattern_list))
@@ -690,23 +761,15 @@ class Selector_V2(VRAKEntity):
 
     @VRAKEntity.exec_name
     def change_pattern(self, exec_context):
+        StaticInput.close()
+
         with exec_context.log_section('Change Pattern'):
+            StaticInput.current_context = exec_context
             app = exec_context.app
-            path = self.eid  # should be in VRAKEntity
 
-            inputs = self.make_create_selector_dialog(app.plugins().get_gui())
-            inputs.set_vray_attributes_list(self.get_vray_attributes())
-            inputs.set_vsl_load_items(self.get_vsl_load_items(app))
-            inputs.exec_()
-            if inputs.result() == inputs.Rejected:
-                return
+            StaticInput.input_dialog = self.make_create_selector_dialog(app.plugins().get_gui())
+            StaticInput.input_dialog.set_vray_attributes_list(self.get_vray_attributes())
+            StaticInput.input_dialog.set_vsl_load_items(self.get_vsl_load_items(app))
+            StaticInput.current_eid = self.eid
 
-            parent_path, selector = path.rsplit('/', 1)
-            material_name = selector.replace('Selector', '')
-            try:
-                targets = inputs.process_pattern(material_name)
-            except RuntimeError as e:
-                Input.message_box(exec_context.app, "Change Selector", e.message)
-                return
-
-            exec_context.app.cmds.item.set_properties(self.eid, [], patterns=targets)
+            StaticInput.show()
