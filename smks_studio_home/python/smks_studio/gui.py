@@ -11,6 +11,7 @@ from kabaret.app.actors.flow.actor import Flow
 from kabaret.app.ui import gui
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 from kabaret.script_view import ScriptView
+from kabaret.app import resources
 
 from smks_studio.news_feed import NewsUtils, can_edit
 
@@ -56,12 +57,39 @@ class SmksHomeRoot(AbstractHomeRoot):
     Home = flow.Child(SmksHome)
 
 
+class SmksSessionToolBar(SessionToolBar):
+
+    SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
+    
+    def __init__(self, *args, **kwargs):
+        from qtpy import QtWidgets, QtCore
+
+        super(SmksSessionToolBar, self).__init__(*args, **kwargs)
+        self.supa_network_btn = QtWidgets.QPushButton(self)
+        icon = resources.get_icon(('icons.gui', 'supa_network'))
+        self.supa_network_btn.setMinimumSize(30, 30)
+
+        actions = self.actions()
+        sep_action = self.insertSeparator(actions[4])
+        self.insertWidget(sep_action, self.supa_network_btn)
+
+        self.supa_network_btn.resize(30, 30)
+        self.supa_network_btn.setIcon(icon)
+        self.supa_network_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
+        self.supa_network_btn.clicked.connect(self.open_supa_network)
+
+    @classmethod
+    def open_supa_network(cls):
+        import webbrowser
+        webbrowser.open(cls.SUPA_NETWORK)
+
+
 class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
     def register_view_types(self):
         super(SmksGuiSession, self).register_view_types()
 
-        type_name = self.register_view_type(SessionToolBar)
+        type_name = self.register_view_type(SmksSessionToolBar)
         self.add_view(type_name)
 
         type_name = self.register_view_type(ScriptView)
