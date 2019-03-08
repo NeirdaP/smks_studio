@@ -7,6 +7,7 @@ from types import NoneType
 
 from ..qt import QtCore, QtWidgets, QtGui
 
+
 class Item(object):
     _DEFAULT_CHILDREN_TYPE = None
     
@@ -359,7 +360,7 @@ class Item(object):
             else:
                 next_id = item_id
         else:
-            if self.item_id is not None and len(item_id) > len(self.item_id):
+            if self.item_id and len(item_id) > len(self.item_id):
                 next_id = item_id[:len(self.item_id)+1]
             else:
                 # NOT UNDER ME?!?
@@ -431,14 +432,14 @@ class TreeModel(QtCore.QAbstractItemModel):
         return self._root
     
     def clear(self):
-        self._root = self._root_item_type(self, '', None)
+        self._root = self._root_item_type(self, None, None)
         self._column_labels = []
         self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
         super(TreeModel, self).reset()
         
     def reset(self):
         if self._root is None:
-            self._root = self._root_item_type(self, '', None)
+            self._root = self._root_item_type(self, None, None)
         else:
             self._root.reset()
             self._root._load() # needed to have the column labels
@@ -582,8 +583,8 @@ class TreeModel(QtCore.QAbstractItemModel):
         
         child_item = index.internalPointer()
         parent_item = child_item.parent()
-        
-        if parent_item == self._root or parent_item is None:
+
+        if parent_item is None:
             return QtCore.QModelIndex()
 
         return self.createIndex(parent_item.row(), 0, parent_item)

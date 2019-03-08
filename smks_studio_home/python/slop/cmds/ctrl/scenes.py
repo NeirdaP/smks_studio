@@ -27,7 +27,7 @@ class _SceneCmd(Cmd):
             return None
 
         if item_id is None:
-            return None #item_id = '' 
+            return None  # item_id = ''
         
         item_id, _property_name = self._get_item_id_and_property_name(item_id)
         return stage.scene().get(item_id)
@@ -142,9 +142,13 @@ class GetData(_SceneCmd):
         root_name = stage.label()
 
         item = self._get_item(stage, item_id)
-        if item is None:
+        if not item:
             # Root data:
-            self._result = {root_name:'items', 'has_children': True}
+            self._result = {
+                root_name: '<Root>',
+                'Kind': None,
+                'has_children': True,  # item._children and True or False
+            }
             return
         
         item_id, property_name = self._get_item_id_and_property_name(item_id)
@@ -226,8 +230,8 @@ class GetChildrenIds(_SceneCmd):
     
     def run(self, item_id, use_entity_params=True):
         stage = self.app.session().stage()
+        self._result = []
         if stage is None:
-            self._result = []
             return
         
         if item_id is None:
@@ -236,9 +240,10 @@ class GetChildrenIds(_SceneCmd):
             return 
         
         item_id, property_name = self._get_item_id_and_property_name(item_id)
-        item = self._get_item(stage, item_id)
-        self._result = sorted(item.children_paths())
         if not property_name:
+            item = self._get_item(stage, item_id)
+            self._result = sorted(item.children_paths())
+
             properties = self._get_properties(item, use_entity_params)
             if use_entity_params and properties is None:
                 properties = self._get_properties(item, False)
@@ -254,12 +259,14 @@ class GetSceneActions(_SceneCmd):
             selected_item_ids[1]
         except:
             has_selection = False
-            
-        if item_id is None:
+
+        ret = []
+
+        if not item_id:
             #
             # Actions for no item
             #
-            self._result = [
+            ret = [
                 ('Refresh', self.app.cmds.ctrl.scenes.refresh),
                 (None, None),
                 ('Save', self.app.cmds.ctrl.scenes.ui_save),
@@ -267,7 +274,14 @@ class GetSceneActions(_SceneCmd):
                 ('Open', self.app.cmds.ctrl.scenes.ui_open),
                 ('New', self.app.cmds.ctrl.scenes.ui_new),
             ]
-        elif has_selection:
+
+            if item_id is not None:
+                ret.append((None, None))
+                ret.append(('Create Here...', self.app.cmds.ctrl.scenes.create_under))
+            self._result = ret
+            return
+
+        if has_selection:
             stage = self.app.session().stage()
             if stage is None:
                 # Actions for no stage (should not happen)
@@ -275,7 +289,6 @@ class GetSceneActions(_SceneCmd):
                 return
             item = self._get_item(stage, item_id)
             
-            ret = [(None, None)]
             if item.is_active():
                 ret.append(('Desactivate', self.app.cmds.item.desactivate))
             else:
@@ -291,8 +304,7 @@ class GetSceneActions(_SceneCmd):
                 return
                     
             item_id, property_name = self._get_item_id_and_property_name(item_id)
-            ret = []
-            
+
             if property_name is not None:
                 #
                 # Actions for Property
