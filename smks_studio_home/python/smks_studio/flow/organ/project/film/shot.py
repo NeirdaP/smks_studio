@@ -202,9 +202,19 @@ class CreateShotAction(flow.Action):
             return self.get_result(close=False)
         
         new_shot = self._shots.add(shot_name)
-        self.message.set('Shot %r created.' % (shot_name,))
-        return self.get_result(goto=new_shot.oid())
-    
+        project = self.root().project()
+        try:
+            cam = project.banks.get_default_cam()
+        except RuntimeError as e:
+            self.message.set("Shot %r created.\n"
+                             "<font color='orange'>WARNING: %s</font>" % (shot_name, e.message))
+            cam = None
+        else:
+            new_shot.casting.add_asset(cam)
+            self.message.set('Shot %r created.' % (shot_name,))
+        return self.get_result(goto=new_shot.oid(), close=cam is not None)
+
+
 class CreateManyShots(flow.Action):
     
     ICON = 'add'
@@ -255,19 +265,29 @@ class CreateManyShots(flow.Action):
     
     def run(self, button):
         existing = set(self._shots.mapped_names())
+        project = self.root().project()
+        try:
+            cam = project.banks.get_default_cam()
+        except RuntimeError as e:
+            self.message.set("<font color='orange'>WARNING: %s</font>" % e.message)
+            cam = None
         for name in self._compute_shot_names():
             if name in existing:
                 self.message.set('Skipping existing shot %r' % (name,))
                 continue
             try:
-                self._shots.add(name)
+                new_shot = self._shots.add(name)
             except Exception as err:
                 self.message.set('Error creating shot %r: %s' % (name, err))
                 raise
             else:
+                if cam:
+                    new_shot.casting.add_asset(cam)
                 self.message.set('Shot %r created.' % (name,))
-                
+
         self._shots.touch()
+        return self.get_result(close=cam is not None)
+
 
 class _CrossProjectShotRef_(Shot.ref_type()):
 

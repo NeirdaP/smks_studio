@@ -5,6 +5,7 @@ main module which run SFR, use --help to know how to use the script
 .. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
 """
 
+
 def get_args_parser():
     import argparse
     parser = argparse.ArgumentParser(
@@ -23,6 +24,7 @@ def get_args_parser():
     )
 
     return parser
+
 
 if __name__ == '__main__':
     import sys, os
@@ -67,7 +69,6 @@ if __name__ == '__main__':
             getattr(module, style_class[1])().apply(window)
         except Exception, e:
             print "Warning: Invalid style argument: %r" % e
-
 
     window.show()
 

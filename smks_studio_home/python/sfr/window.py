@@ -61,10 +61,11 @@ class Window(QtWidgets.QMainWindow):
         self.destination_tree = FileTreeWidget()
         destination_tree_box = self.make_named_box(self.main_widget, self.destination_tree, "Destinations")
 
-
         self.source_viewer = FinderView()
         self.destination_viewer = FinderView(self.source_viewer)
         self.destination_viewer.highlighter.disable_native_highlight = True
+        self.destination_viewer.setPlainText("Run \"Find\" to load the destination file content")
+        self.destination_filled = False
 
         file_viewers = self.setup_file_viewers(self.main_widget)
 
@@ -194,7 +195,6 @@ class Window(QtWidgets.QMainWindow):
         file_viewers.addWidget(self.destination_viewer)
         return file_viewers
 
-
     def process_cloning(self):
         import time
         import shutil
@@ -231,7 +231,6 @@ class Window(QtWidgets.QMainWindow):
             self.progress_bar.reset()
             return True
         return False
-
 
     def _handle_accept(self):
         unresolved = False
@@ -282,8 +281,10 @@ class Window(QtWidgets.QMainWindow):
             self.source_tree.select_file(current_source)
 
     def update_source(self):
-        self.source_viewer.clear()
+        self.source_viewer.document().clear()
         self.destination_viewer.clear()
+        self.destination_viewer.setPlainText("Run \"Find\" to load the destination file content")
+        self.destination_filled = False
         if self.current_source_node:
             self.source_viewer.highlighter.disable = len(self.current_source_node.text())> 50000
             self.source_viewer.load_text(self.current_source_node.text())
@@ -305,10 +306,8 @@ class Window(QtWidgets.QMainWindow):
                     cursor.block().setUserData(_SearchItemsData(item))
                 self.updated_blocks.add(cursor.block().blockNumber())
 
-
     def _update_documents_data(self):
         self.updated_blocks = set()
-        print self.source_viewer, self.destination_viewer
         self._update_document_data(self.source_viewer, self.current_source_node.finder.search_items.values())
         self._update_document_data(self.destination_viewer, self.current_source_node.finder.replace_items.values())
 
@@ -321,20 +320,26 @@ class Window(QtWidgets.QMainWindow):
 
     def ensure_destination_content(self):
         if self.current_source_node:
-            if self.destination_viewer.document().isEmpty() and self.current_source_node.finder:
-                if not self.current_source_node.finder.processed():
-                    self.progress_bar.setLabelText("Process %r ..." % self.current_source_node.name)
-                    self.current_source_node.finder.search(self.set_progress)
-                self.progress_bar.setLabelText("Load result...")
-                self.set_progress(0)
-                self.destination_viewer.setPlainText(self.current_source_node.finder.preview())
-                self.set_progress(0.3)
-                self.source_viewer.ensure_loaded()
-                self.set_progress(0.6)
-                self._update_documents_data()
-                self.set_progress(0.9)
-                self.refresh_highlight()
-                self.set_progress(1)
+            if not self.destination_filled:
+                if self.current_source_node.finder:
+                    if not self.current_source_node.finder.processed():
+                        self.progress_bar.setLabelText("Process %r ..." % self.current_source_node.name)
+                        self.current_source_node.finder.search(self.set_progress)
+                    self.progress_bar.setLabelText("Load result...")
+                    self.set_progress(0)
+                    self.destination_viewer.setPlainText(self.current_source_node.finder.preview())
+                    self.destination_filled = True
+                    self.set_progress(0.3)
+                    self.source_viewer.ensure_loaded()
+                    self.set_progress(0.6)
+                    self._update_documents_data()
+                    self.set_progress(0.9)
+                    self.refresh_highlight()
+                    self.set_progress(1)
+                else:
+                    self.destination_viewer.clear()
+                    self.destination_viewer.setPlainText("Run \"Find\" to load the destination file content")
+                    self.destination_filled = False
 
     def find(self):
         self.updated_blocks = set()
@@ -425,10 +430,10 @@ class Window(QtWidgets.QMainWindow):
             self.go_next_found(self.only_unresolved.isChecked())
 
     def validate_all(self):
-        button =QtWidgets.QMessageBox.warning(self, "Are you sure ?",
+        button = QtWidgets.QMessageBox.warning(self, "Are you sure ?",
                                       "Are you sure to process all replacements of %r !?" % ", ".join([wildcard for wildcard, _ in self.replacement]),
                                       QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Yes)
-        if button ==  QtWidgets.QMessageBox.Yes:
+        if button == QtWidgets.QMessageBox.Yes:
             self.message_box.setText("Processing...")
             self.message_box.show()
 
