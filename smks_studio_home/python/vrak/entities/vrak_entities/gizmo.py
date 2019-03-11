@@ -225,6 +225,8 @@ class TransformGizmo(MayaGizmo):
 @VRAKGizmoFactory.register
 class LightGizmo(TransformGizmo):
 
+    MAYA_TRANSLATE = {}
+
     def _get_light_name(self):
         return self._maya_gizmo_name()
 
@@ -235,7 +237,10 @@ class LightGizmo(TransformGizmo):
 
         gizmo_name = self._get_light_name()
         for attribute, current_value in self.entity.iter_params():
-            maya_attr = gizmo_name + '.' + attribute
+            if attribute in self.MAYA_TRANSLATE:
+                maya_attr = gizmo_name + '.' + self.MAYA_TRANSLATE[attribute]
+            else:
+                maya_attr = gizmo_name + '.' + attribute
             try:
                 type = maya.cmds.getAttr(maya_attr, type=True)
             except Exception:
@@ -263,7 +268,10 @@ class LightGizmo(TransformGizmo):
         gizmo_name = self._get_light_name()
         to_apply = {}
         for attribute, current_value in self.entity.iter_params():
-            maya_attr = gizmo_name + '.' + attribute
+            if attribute in self.MAYA_TRANSLATE:
+                maya_attr = gizmo_name + '.' + self.MAYA_TRANSLATE[attribute]
+            else:
+                maya_attr = gizmo_name + '.' + attribute
             try:
                 type = maya.cmds.getAttr(maya_attr, type=True)
             except Exception:

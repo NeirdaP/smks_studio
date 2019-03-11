@@ -7,8 +7,12 @@ from vrak.entities.vrak_entities.gizmo import LightGizmo
 
 class SunLightGizmo(LightGizmo):
 
+    MAYA_TRANSLATE = {
+        "intensity_multiplier": "intensityMult"
+    }
+
     def _get_target_name(self):
-        return self._maya_gizmo_name() + 'Target'
+        return self._maya_gizmo_name()[1:] + 'Target'
 
     def _get_sun_name(self):
         return self._maya_gizmo_name() + 'Sun'
@@ -36,16 +40,18 @@ class SunLightGizmo(LightGizmo):
 
         # Create a VRay Sun as gizmo:
         sun_root = maya.cmds.createNode('transform', n=self._get_root_name())
-        sun_target = maya.cmds.shadingNode('VRaySunTarget', asLight=True, p=sun_root, n=self._get_target_name())
-        sun_tr = maya.cmds.createNode('VRayGeoSun', n=self._get_sun_name(), p=sun_target)
-        sun = maya.cmds.shadingNode('VRaySunShape', n=self._get_shape_name(), asLight=True, p=sun_tr)
+        sun = maya.cmds.createNode('VRayGeoSun', n=self._get_sun_name(), p=sun_root)
+        sun_shape = maya.cmds.shadingNode('VRaySunShape', n=self._get_shape_name(), asLight=True, p=sun)
+
+        target_tr = maya.cmds.createNode('transform', n=self._get_target_name(), p=sun)
+        target = maya.cmds.shadingNode('VRaySunTarget', asLight=True, p=target_tr, n='SunTarget')
         
-        maya.cmds.connectAttr(sun_target+'.source', sun+'.target', f=True)
-        maya.cmds.setAttr(sun_tr+'.greset', True)
+        maya.cmds.connectAttr(target+'.source', sun+'.target', f=True)
+        maya.cmds.setAttr(sun+'.greset', True)
 
     def apply_from_maya(self, exec_context):
         super(SunLightGizmo, self).apply_from_maya(exec_context)
-        target_name = '|'.join((self._get_root_name(), self._get_target_name()))
+        target_name = self._get_target_name()
 
         maya = exec_context.get_maya()
         maya_matrix = maya.cmds.xform(target_name, q=True, m=True, ws=True)
@@ -55,7 +61,7 @@ class SunLightGizmo(LightGizmo):
 
     def apply_to_maya(self, exec_context):
         super(SunLightGizmo, self).apply_to_maya(exec_context)
-        target_name = '|'.join((self._get_root_name(), self._get_target_name()))
+        target_name = self._get_target_name()
 
         transform = self.entity.target_transform
         m = self.vray_transform_to_maya_matrix(transform.to_vray())
@@ -99,16 +105,16 @@ class SunLight(Light):
     def __init__(self, eid, **param_values):
         super(SunLight, self).__init__(eid, **param_values)
         self._gizmo = SunLightGizmo(self)
-        
+
     @Light.exec_name
     def Show_Gizmo(self, exec_context):
         self._gizmo.apply_to_maya(exec_context)
-        
+
     @Light.exec_name
     def Apply_Gizmo(self, exec_context):
         self._gizmo.apply_from_maya(exec_context)
 
-    def pre_cook(self, cook_context):
+    def apply_gizmo_before_render(self, cook_context):
         self._gizmo.pre_cook(cook_context)
         
     def cook(self, cook_context):
