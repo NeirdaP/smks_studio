@@ -319,6 +319,26 @@ class EntityWithTargets(TargetingEntity):
                                      targets='@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/'))
         return selector_path
 
+    def get_nodes_from_pattern(self, cook_context, patterns, type='Node'):
+        import fnmatch
+
+        plugins = []
+        patterns = self._get_patterns(patterns)
+        for pattern in patterns:
+            matching_nodes = []
+            if pattern.startswith('@'):
+                # The target is a selector
+                selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                matching_nodes = selector.get_selected_nodes(cook_context, type)
+            else:
+                nodes = cook_context.get_vray().utils.findByType(type)
+                for node in nodes:
+                    if fnmatch.fnmatch(node.name(), pattern):
+                        matching_nodes.append(node)
+            cook_context.debug_log("Matching Nodes: %r", [node.name() for node in matching_nodes])
+            plugins.extend(matching_nodes)
+        return plugins
+
 @etype
 class Shader(VRAKEntity, TargetingEntity):
 
@@ -373,25 +393,6 @@ class GeomWithTargets(Geom, EntityWithTargets):
     def create_selector(self, exec_context):
         super(GeomWithTargets, self).create_selector(exec_context)
 
-    def get_nodes_from_pattern(self, cook_context, patterns, type='Node'):
-        import fnmatch
-
-        plugins = []
-        patterns = self._get_patterns(patterns)
-        for pattern in patterns:
-            matching_nodes = []
-            if pattern.startswith('@'):
-                # The target is a selector
-                selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                matching_nodes = selector.get_selected_nodes(cook_context, type)
-            else:
-                nodes = cook_context.get_vray().utils.findByType(type)
-                for node in nodes:
-                    if fnmatch.fnmatch(node.name(), pattern):
-                        matching_nodes.append(node)
-            cook_context.debug_log("Matching Nodes: %r", [node.name() for node in matching_nodes])
-            plugins.extend(matching_nodes)
-        return plugins
 
 @etype
 class Settings(VRAKEntity):

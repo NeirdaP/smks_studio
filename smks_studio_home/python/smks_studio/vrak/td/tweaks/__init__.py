@@ -1,3 +1,9 @@
 import force_raytrace
 import subdiv_tweak
 import bitmap_tweak
+import curves_tweak
+import directory_tweak
+import lightmesh_tweak
+import light_tweak
+import netmarboule_switch
+import proxy_tweak

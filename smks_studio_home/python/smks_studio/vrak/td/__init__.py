@@ -95,6 +95,16 @@ def install_tweak_factory(factory):
     factory.register(tweaks.force_raytrace.ForceRaytrace)
     factory.register(tweaks.subdiv_tweak.SubdivisionTweak)
     factory.register(tweaks.bitmap_tweak.BitmapTweak)
+    factory.register(tweaks.curves_tweak.CurveDelete)
+    factory.register(tweaks.lightmesh_tweak.LightMeshTweak)
+    factory.register(tweaks.directory_tweak.DirectoryTweak)
+    factory.register(tweaks.light_tweak.Light_Tweak)
+    factory.register(tweaks.light_tweak.Light_Rectangle_Tweak)
+    factory.register(tweaks.light_tweak.Maya_Light_Direct_Tweak)
+    factory.register(tweaks.light_tweak.Sun_Light_Tweak)
+    factory.register(tweaks.light_tweak.Light_Sphere_Tweak)
+    factory.register(tweaks.netmarboule_switch.NetmarbouleSwitch)
+    factory.register(tweaks.proxy_tweak.ProxyTweak)
 
 
 def install_lights_factory(factory):
