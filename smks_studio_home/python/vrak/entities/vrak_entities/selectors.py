@@ -607,7 +607,7 @@ class Selector_V2(VRAKEntity):
                     parents = (maya.cmds.listRelatives(parents, fullPath=True, parent=True) or [])
 
         def add_child(self, child):
-            self.children.append(child)
+            self.children.append(child.rsplit(':', 1)[-1])
 
         def compute_pattern(self):
             if self.vray_attributes:
@@ -618,14 +618,17 @@ class Selector_V2(VRAKEntity):
             attribute = vray_attribute.rsplit('=', 1)[0]
             return attribute in self.vray_attributes
 
+        def __repr__(self):
+            return '%s: %r' % (self.path, self.children)
+
     @classmethod
     def get_maya_parents(cls, maya, objects, catch_vray_attribute):
-        all_shapes = maya.cmds.listRelatives(objects, allDescendents=True, fullPath=True) or []
+        all_shapes = maya.cmds.listRelatives(objects, allDescendents=True, path=True) or []
         all_shapes = set(maya.cmds.ls(objects + all_shapes, shapes=True) or [])
 
         parents = dict()
         for selected in all_shapes:
-            shape_parents = maya.cmds.listRelatives(selected, allParents=True) or []
+            shape_parents = maya.cmds.listRelatives(selected, allParents=True, path=True) or []
             if shape_parents:
                 parent = shape_parents[0]
                 for p in shape_parents:  # in case of instances
@@ -635,7 +638,7 @@ class Selector_V2(VRAKEntity):
             else:
                 parent = selected
 
-            parent_short_name = parent.replace('|', ':').rsplit(':', 1)[-1]
+            parent_short_name = parent.rsplit(':', 1)[-1]
             if parent_short_name not in parents:
                 parents[parent_short_name] = cls._MayaParent(parent, catch_vray_attribute)
             parents[parent_short_name].add_child(selected)
@@ -746,7 +749,7 @@ class Selector_V2(VRAKEntity):
             child_patterns = set()
 
             for child in parent.children:
-                child_patterns.add('*%s*' % child.rsplit(':', 1)[-1])
+                child_patterns.add('*%s*' % child)
 
             if parent_pattern:
                 if parent_pattern not in children_by_patterns:
@@ -759,7 +762,7 @@ class Selector_V2(VRAKEntity):
             pattern_list.append('(' + pattern + ' and ' + '(' + ' or '.join(children) + '))')
 
         if root_children:
-            pattern_list.append(' or '.join(child_patterns))
+            pattern_list.append(' or '.join(root_children))
 
         if pattern_list:
             return ' or '.join(set(pattern_list))
