@@ -26,6 +26,7 @@ from . import alembic   # needed to declare the entity types in the factories
 from . import yeti      # needed to declare the entity types in the factories
 from . import vsl       # needed to declare the entity types in the factories
 
+
 @VRAKToolsFactory.register
 class ShaderAssign(GeomWithTargets):
     targets = Param('')
@@ -37,8 +38,8 @@ class ShaderAssign(GeomWithTargets):
         
     @Geom.exec_name
     def create_both(self, exec_context):
-        self.create_selector(exec_context)
         self.create_shader(exec_context)
+        self.create_selector(exec_context)
 
     @Geom.exec_name
     def create_shader(self, exec_context):
@@ -165,7 +166,7 @@ class ShaderAssign(GeomWithTargets):
         if targets.strip() == 'VSL':
             plugins = self._get_target_plugins_from_vsl(cook_context)
         else:
-            plugins = self._get_target_plugins_from_pattern(cook_context, targets)
+            plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
             shader_ent, material = self._get_shader_and_material(cook_context)
@@ -218,28 +219,7 @@ class ShaderAssign(GeomWithTargets):
                             cook_context.log('Cannot find any node for %r' % assigned_name)
                         
         return nodes_to_affect
-    
-    def _get_target_plugins_from_pattern(self, cook_context, targets):
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
-        return plugins
+
  
 @VRAKToolsFactory.register
 class ShapesDelete(Geom):

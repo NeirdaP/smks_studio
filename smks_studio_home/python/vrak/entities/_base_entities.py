@@ -151,12 +151,10 @@ class VRAKEntity(_Entity):
         patterns = str(string).strip()
 
         if '<id>' in patterns:
-            #TODO: ain't that obsolet???
+            # TODO: ain't that obsolet???
             asset_id = self._get_id_for_pattern()
             patterns = patterns.replace('<id>', asset_id)
-        
-        
-        return [ i.strip() for i in patterns.split(' ') ]
+        return [i.strip() for i in patterns.split(' ')]
 
     def pre_cook(self, cook_context):
         pass
@@ -374,6 +372,26 @@ class GeomWithTargets(Geom, EntityWithTargets):
     @VRAKEntity.exec_name
     def create_selector(self, exec_context):
         super(GeomWithTargets, self).create_selector(exec_context)
+
+    def get_nodes_from_pattern(self, cook_context, patterns, type='Node'):
+        import fnmatch
+
+        plugins = []
+        patterns = self._get_patterns(patterns)
+        for pattern in patterns:
+            matching_nodes = []
+            if pattern.startswith('@'):
+                # The target is a selector
+                selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                matching_nodes = selector.get_selected_nodes(cook_context, type)
+            else:
+                nodes = cook_context.get_vray().utils.findByType(type)
+                for node in nodes:
+                    if fnmatch.fnmatch(node.name(), pattern):
+                        matching_nodes.append(node)
+            cook_context.debug_log("Matching Nodes: %r", [node.name() for node in matching_nodes])
+            plugins.extend(matching_nodes)
+        return plugins
 
 @etype
 class Settings(VRAKEntity):
