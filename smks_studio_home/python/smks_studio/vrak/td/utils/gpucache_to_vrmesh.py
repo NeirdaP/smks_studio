@@ -1,27 +1,11 @@
-'''
-
-
-
-'''
-import fnmatch
-import hashlib
-import random
-import json
-
-from slop.app.input import Input
-
-from vrak.entities._base_entities import GeomWithTargets, Light, Shader, Util
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-
-from vrak.entities.vrak_entities.factory import VRAKToolsFactory
-from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
+from vrak.entities._base_entities import GeomWithTargets, Param
 
 
 class GPUCache_Translator(GeomWithTargets):
     targets = Param('')
 
     def get_report(self, app):
-        report = super(IgnorePartitions, self).get_report(app)
+        report = super(GPUCache_Translator, self).get_report(app)
         report += '<br>'.join((
             'Allow to access yeti render options.',
             '',
@@ -31,38 +15,16 @@ class GPUCache_Translator(GeomWithTargets):
         ))
         return report
 
-
-    def get_nodes(self, cook_context, patterns):
-
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
-            return plugins
-
-    def cook(self, cook_context):
-
+    def get_nodes(self, cook_context):
         targets = self.targets
         if not targets:
             cook_context.log('No shape set. Aborting...')
             return
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
+        return plugins
 
-        nodes = self.get_nodes(cook_context, targets)
+    def cook(self, cook_context):
+        nodes = self.get_nodes(cook_context)
         if not nodes:
             cook_context.log('No nodes found. Aborting...')
             return

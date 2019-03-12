@@ -1,5 +1,3 @@
-import fnmatch
-
 from vrak.entities._base_entities import GeomWithTargets
 from vrak.entities._base_entities import Param
 
@@ -8,31 +6,12 @@ class Delete_Geo(GeomWithTargets):
     targets = Param('')
 
     def cook(self, cook_context):
+
         targets = self.targets
         if not targets:
-            cook_context.log('No target set. Skipping...')
+            cook_context.log('No shape set. Aborting...')
             return
-
-        # TODO: this code should be in a base class so that it does not duplicated the ShaderAssign code!
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None  # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [node for node in nodes if fnmatch.fnmatch(node.name(), pattern)]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         if plugins:
             with cook_context.log_section('Deleting %d nodes.', len(plugins)):

@@ -127,32 +127,13 @@ class Volume_material(UtilWithTargets):
     def cook(self, exec_context):
         targets = self.targets
         if not targets:
-            exec_context.log('No target set. Skipping...')
+            exec_context.log('No shape set. Aborting...')
             return
-
-        with exec_context.log_section('Finding target nodes.'):
-            nodes = None  # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with exec_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(exec_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(exec_context)
-                    else:
-                        if nodes is None:
-                            nodes = exec_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [node for node in nodes if fnmatch.fnmatch(node.name(), pattern)]
-                    if exec_context.verbose():
-                        for node in matching_nodes:
-                            exec_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(exec_context, targets)
 
         if plugins:
             exec_context.debug_log('>>Applying volume material to %s nodes.', len(plugins))
-            prefix = self.eid+('__VRAK_Vol_')
+            prefix = self.eid + '__VRAK_Vol_'
             volume_plugin = self.create_volume_plugin(exec_context, prefix)
             dummy_material = self.create_dummy_material(exec_context, prefix)
             for node_plugin in plugins:

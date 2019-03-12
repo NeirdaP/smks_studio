@@ -14,26 +14,12 @@ class AssignVRSPartitions(GeomWithTargets):
     material_uvs = BoolParam(False)
     maya_prefix = Param(None)
 
-    def get_nodes(self, cook_context, patterns):
-        vray = cook_context.get_vray()
-        nodes = None  # cache of node plugins
-        plugins = []
-        patterns = self._get_patterns(patterns)
-        for pattern in patterns:
-            matching_nodes = []
-            with cook_context.log_section('Target: %r', pattern):
-                if pattern.startswith('@'):
-                    # The target is a selector
-                    selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                    matching_nodes = selector.get_selected_nodes(cook_context)
-                else:
-                    if nodes is None:
-                        nodes = vray.utils.findByType('Node')
-                    matching_nodes = [node for node in nodes if fnmatch.fnmatch(node.name(), pattern)]
-                if cook_context.verbose():
-                    for node in matching_nodes:
-                        cook_context.debug_log(node.name())
-            plugins.extend(matching_nodes)
+    def get_nodes(self, cook_context):
+        targets = self.targets
+        if not targets:
+            cook_context.log('No shape set. Aborting...')
+            return
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
         return plugins
 
     def clean_node_name(self, node_name, prefix):
@@ -258,13 +244,9 @@ class AssignVRSPartitions(GeomWithTargets):
         # Correct filename to speed process
         filename = self.filename.get().replace('\\', '/')
         filename = filename.replace('/WORK/', '/System/RVS/Repo/')
-        # Check for targets param
-        shapes = self.targets
-        if not shapes:
-            cook_context.log('No shape set. Aborting...')
-            return
+
         # Check for targets result
-        nodes = self.get_nodes(cook_context, shapes)
+        nodes = self.get_nodes(cook_context)
         if nodes is not None and len(nodes) > 0:
             dirname, basename = os.path.split(filename)
             prefix = 'import_' + self.eid + '__'

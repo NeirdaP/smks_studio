@@ -1,8 +1,3 @@
-'''
-
-
-'''
-
 import pprint
 
 from slop.app.input import Input

@@ -7,6 +7,7 @@ from vrak.entities.value_types import AColor
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam, EntityWithTargets
 from vrak.entities.vrak_entities.factory import VRAKShadersFactory
 
+
 @VRAKShadersFactory.register
 class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
     _PLUGINS = {
@@ -81,27 +82,11 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
     
     def _create_texture(self, cook_context):
 
-      with cook_context.log_section('Finding target nodes.'):
-        nodes = None # cache of node plugins
-        plugins = []
-        patterns = self._get_patterns(self.targets)
-        for pattern in patterns:
-          matching_nodes = []
-          with cook_context.log_section('Target: %r', pattern):
-              if pattern.startswith('@'):
-                  # The target is a selector
-                  selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                  matching_nodes = selector.get_selected_nodes(cook_context)
-              else:
-                  if nodes is None:
-                      nodes = cook_context.get_vray().utils.findByType('Node')
-                  matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-              if cook_context.verbose():
-                  for node in matching_nodes:
-                      cook_context.debug_log(node.name())
-          plugins.extend(matching_nodes)
-
-        print 'plugins :::', plugins
+        targets = self.targets
+        if not targets:
+            cook_context.log('No shape set. Aborting...')
+            return
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         vray = cook_context.get_vray()
         

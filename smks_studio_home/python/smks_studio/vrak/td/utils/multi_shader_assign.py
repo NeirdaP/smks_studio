@@ -1,19 +1,12 @@
-'''
-
-
-
-'''
 import fnmatch
-import hashlib
-import random
+
 
 from slop.app.input import Input
 
-from vrak.entities._base_entities import GeomWithTargets, Light, Shader, Util
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
+from vrak.entities._base_entities import GeomWithTargets
+from vrak.entities._base_entities import Param
 
 from vrak.entities.vrak_entities.factory import VRAKToolsFactory
-from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
 
 from vrak.entities.vrak_entities import shaders   # needed to declare the entity types in the factories
 from vrak.entities.vrak_entities import shadnet   # needed to declare the entity types in the factories
@@ -85,7 +78,7 @@ class MultiShaderAssign(GeomWithTargets):
             app.cmds.item.set_properties(path, [], shader='./'+shader_name)
 
     def get_report(self, app):
-        report = super(ShaderAssign, self).get_report(app)
+        report = super(MultiShaderAssign, self).get_report(app)
         report += '<br>'.join((
             'Assigns shader to a list of nodes.',
             '',
@@ -129,12 +122,9 @@ class MultiShaderAssign(GeomWithTargets):
         try:
             material = shader.get_material_plugin(cook_context)
         except AttributeError, err:
-#            import traceback
-#            traceback.print_exc()
             raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
 
         return material
-
 
     def _filter_nodes(self, nodes, pattern):
         return [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
@@ -218,28 +208,9 @@ class MultiShaderAssign(GeomWithTargets):
     def cook(self, cook_context):
         targets = self.targets
         if not targets:
-            cook_context.log('No target set. Skipping...')
+            cook_context.log('No shape set. Aborting...')
             return
-
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         if plugins:
             material = self._get_material(cook_context)

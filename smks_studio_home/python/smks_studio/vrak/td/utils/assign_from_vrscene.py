@@ -9,28 +9,13 @@ class AssignVRSMaterial(GeomWithTargets):
 
     filename = FileParam()
 
-    def get_nodes(self, cook_context, patterns):
-
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(patterns)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
-            return plugins
+    def get_nodes(self, cook_context):
+        targets = self.targets
+        if not targets:
+            cook_context.log('No shape set. Aborting...')
+            return
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
+        return plugins
 
     def clean_node_name(self, node_name, prefix):
 
@@ -78,12 +63,7 @@ class AssignVRSMaterial(GeomWithTargets):
 
         prefix = 'import_'+self.eid+'__'
 
-        shapes = self.targets
-        if not shapes:
-            cook_context.log('No shape set. Aborting...')
-            return
-
-        nodes = self.get_nodes(cook_context, shapes )
+        nodes = self.get_nodes(cook_context)
         if not split_scene:
             vray.utils.appendSceneContent( filename, prefix )
         else:

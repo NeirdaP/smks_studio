@@ -1,36 +1,7 @@
-'''
-
-RenderChannelObjectSelect vrayRE_Object_select {
-  name="objectSelect";
-  id=0;
-  ids=ListInt(
-    5,7);
-  use_mtl_id=0;
-  affect_matte_objects=1;
-  consider_for_aa=0;
-  invert_selection=0;
-}
-
-'''
-import fnmatch
-import hashlib
-import random
-
-from slop.app.input import Input
-
-from vrak.entities._base_entities import Geom, Light, Shader, UtilWithTargets
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
+from vrak.entities._base_entities import UtilWithTargets
+from vrak.entities._base_entities import Param, BoolParam
 
 from vrak.entities.vrak_entities.factory import VRAKToolsFactory
-from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
-
-from vrak.entities.vrak_entities import shaders  # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import shadnet  # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import group  # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import lights  # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import render  # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import selectors  # needed to declare the entity types in the factories
-from vrak.entities.vrak_entities import alembic  # needed to declare the entity types in the factories
 
 
 @VRAKToolsFactory.register
@@ -60,28 +31,9 @@ class ObjectSelect(UtilWithTargets):
     def post_cook(self, cook_context):
         targets = self.targets
         if not targets:
-            cook_context.log('No target set. Skipping...')
+            cook_context.log('No shape set. Aborting...')
             return
-
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None  # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [node for node in nodes if fnmatch.fnmatch(node.name(), pattern)]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         if plugins:
             self._material_id_plugin_affected = set()

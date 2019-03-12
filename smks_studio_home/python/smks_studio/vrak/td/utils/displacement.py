@@ -2,7 +2,6 @@ import os
 
 from vrak.entities._base_entities import GeomWithTargets, Param, FileParam
 from vrak.entities.value_types import Color
-import fnmatch
 
 
 class DisplacementMesh(GeomWithTargets):
@@ -51,7 +50,6 @@ class DisplacementMesh(GeomWithTargets):
                 plugins[0].set('file', tex_file)
                 return vray.utils.findByName(prefix + 'max_displTexFloat')[0]
 
-
     def set_uvchannel(self, vray):
         uvw_channel = self.uvw_channel
         if uvw_channel is not None:
@@ -59,7 +57,6 @@ class DisplacementMesh(GeomWithTargets):
             tex_placement = vray.utils.findByName(prefix+'disp_place2dTexture2')
             for tex in tex_placement:
                 tex.set('uvw_channel', uvw_channel)
-
 
     def _insert_static_smoothed_mesh(self, vray, node, disptex):
         mesh = node.get('geometry')
@@ -101,29 +98,9 @@ class DisplacementMesh(GeomWithTargets):
     def cook(self, cook_context):
         targets = self.targets
         if not targets:
-            cook_context.log('No target set. Skipping...')
+            cook_context.log('No shape set. Aborting...')
             return
-
-        # TODO: this code should be in a base class so that it does not duplicated the ShaderAssign code!
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None  # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [node for node in nodes if fnmatch.fnmatch(node.name(), pattern)]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(cook_context, targets, 'Light*|*Light')
 
         # disptex = cook_context.get_vray().utils.findByName('*max_displTexFloat')
         if plugins:
