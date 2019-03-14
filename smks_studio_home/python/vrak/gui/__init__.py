@@ -170,6 +170,8 @@ class VRAKGuiPlugin(_GuiPlugin):
                     result.append("Item <b>%s</b> is not valid: It doesn't have any scene" % (item.path()))
                 if not item.kind() and not item.children_paths:
                     result.append("Item <b>%s</b> is useless" % (item.path()))
+                if 'shapes' in item.properties():
+                    result.append("Warning: Item <b>%s</b> has the property \"shapes\", should be targets" % (item.path()))
             except Exception as e:
                 result.append("Item <b>%s</b> is not valid:\n%s" % (item.path(), e.message))
         if not result:

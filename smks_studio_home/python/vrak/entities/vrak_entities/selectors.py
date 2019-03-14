@@ -483,18 +483,8 @@ class Selector_V2(VRAKEntity):
                     
     def get_report(self, app):
         report = super(Selector_V2, self).get_report(app)
-
-        #FIXME: we should have an exec_context to get the scene.
-        # For now, the get_report does not gives an exec_context so we 
-        # do this ugly stuff:
-        class FakeCookContext:
-            @classmethod
-            def debug_log(self, text, *formats):
-                print(text%formats)
-        FakeCookContext.app = app
-        FakeCookContext.scene = self._scene
         
-        pattern = self._get_pattern(FakeCookContext)
+        pattern = self._get_pattern(self.ExecContext(app))
         matcher = MatchExpr(pattern)
         report += '<h3>Pattern:</h3><p>%s<br>%s</p>'%(pattern, matcher,)
         return report

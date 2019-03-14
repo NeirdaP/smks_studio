@@ -98,41 +98,26 @@ class VSL_Export(Render):
         self.material_shape_pattern = self.material_shape_pattern.strip()
         self.settings_pattern = self.settings_pattern.strip()
         if self.material_shape_pattern:
-            self._collect_materials(exec_context, scenes, str(self.material_shape_pattern))
+            self._collect_materials(exec_context, scenes)
         if self.settings_pattern:
             self._collect_settings(exec_context, scenes, str(self.settings_pattern))
         self._save_vsl(exec_context, scenes, vsl_path)
         self._kill_render(exec_context)
     
-    def _get_material_export_nodes(self, exec_context, node_name_pattern):
-        if not node_name_pattern:
-            exec_context.log('No material_shape_pattern set. Material export skipped...')
-            return []
-        
-        with exec_context.log_section('Finding node for material export.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(node_name_pattern)
-            for pattern in patterns:
-                matching_nodes = []
-                with exec_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(exec_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(exec_context)
-                    else:
-                        if nodes is None:
-                            nodes = exec_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                plugins.extend(matching_nodes)
-            return plugins 
-        
-    def _collect_materials(self, exec_context, scenes, node_name_pattern):
+    def _get_material_export_nodes(self, exec_context):
+        targets = self.material_shape_pattern
+        if not targets:
+            exec_context.log('No shape set. Aborting...')
+            return
+        plugins = self.get_nodes_from_pattern(exec_context, targets)
+        return plugins
+
+    def _collect_materials(self, exec_context, scenes):
         with exec_context.log_section('Exporting Material to VSL'):
             
             vray = exec_context.get_vray()
             
-            nodes = self._get_material_export_nodes(exec_context, node_name_pattern)
+            nodes = self._get_material_export_nodes(exec_context)
             for node in nodes:                
                 material = node.get('material')
                 if material is None:

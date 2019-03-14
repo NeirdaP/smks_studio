@@ -1,55 +1,9 @@
-'''
-
-MtlSingleBRDF VRayMtl1@material {
-  brdf=VRayMtl1@brdflayered;
-  double_sided=1;
-  allow_negative_colors=1;
-}
-
-EnvironmentFog VRayEnvironmentFog1 {
-  gizmos=List(
-  );
-  color=Color(0.85, 0.85, 0.85);
-  emission=Color(0, 0, 0);
-  emission_mult=1;
-  distance=10;
-  density=1;
-  subdivs=8;
-  height=100;
-  yup=1;
-  deep_output=0;
-  ior=1;
-  fade_out_mode=0;
-  fade_out_radius=0;
-  per_object_fade_out_radius=0;
-  scatter_gi=0;
-  scatter_bounces=1;
-  simplify_gi=0;
-  step_size=1;
-  max_steps=1000;
-  tex_samples=4;
-  cutoff_threshold=0.001;
-  light_mode=1;
-  affect_background=1;
-  affect_reflections=1;
-  affect_refractions=1;
-  affect_shadows=1;
-  affect_gi=1;
-  affect_camera=1;
-}
-
-'''
-import fnmatch
-import hashlib
-import random
-
-from slop.app.input import Input
-
-from vrak.entities._base_entities import Geom, Light, Shader, UtilWithTargets
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
+from vrak.entities._base_entities import UtilWithTargets
+from vrak.entities._base_entities import Param
 
 from vrak.entities.vrak_entities.factory import VRAKToolsFactory
-from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
+from vrak.entities.value_types import Color
+
 
 @VRAKToolsFactory.register
 class Volume_material(UtilWithTargets):

@@ -5,7 +5,7 @@ from slop.app.input import Input
 from ..value_types import AColor
 
 from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param
-from .._base_entities import Render as _Render
+from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
 
@@ -341,18 +341,27 @@ class VRSceneInspect(_Render):
 
 
 @VRAKRenderFactory.register
-class RenderMask(_Render):
+class RenderMask(_Render, EntityWithTargets):
 
-    shapes = Param(None)
+    targets = Param("")
     verbose = Param(True)
 
     extra_entities = Param(None)
 
     camera = Param()
-    
+
+    @_Render.exec_name
+    def create_selector(self, exec_context):
+        EntityWithTargets.create_selector(self, exec_context)
+
     def cook(self, cook_context):
         from .shaders.surface_shader import BlackHole, SurfaceShader
         from .selectors import Selector
+
+        targets = self.targets
+        if not targets:
+            cook_context.log('No shape set. Aborting...')
+            return
         
         if self.extra_entities:
             with cook_context.log_section('Init RenderMask Extra Entities and Cook them'):
@@ -375,12 +384,6 @@ class RenderMask(_Render):
             )
             white.pre_cook(cook_context)
         
-            selector = Selector(
-                self.eid+'::Selector',
-                patterns=self.shapes
-            )
-            selector.pre_cook(cook_context)
-        
         with cook_context.log_section('Assigning RenderMask Materials'):
             black_mat = black.get_material_plugin(cook_context)
             white_mat = white.get_material_plugin(cook_context)
@@ -389,15 +392,14 @@ class RenderMask(_Render):
                 all_nodes = cook_context.get_vray().utils.findByType('Node')
                 for node in all_nodes:
                     node.set('material', black_mat)
-                        
+
+            nodes = self.get_nodes_from_pattern(cook_context, targets)
             with cook_context.log_section('White Surface on Selected shapes'):
-                to_white = selector.get_selected_nodes(cook_context)
-                for node in to_white:
+                for node in nodes:
                     node.set('material', white_mat)
                 
         with cook_context.log_section('Post-Cook RenderMask Sub-Entities.'):
             black.post_cook(cook_context)
             white.post_cook(cook_context)
-            selector.post_cook(cook_context)
-            
+
 
