@@ -488,16 +488,20 @@ class UiDuplicateItem(_SceneCmd):
         self.app.cmds.ctrl.opinions.refresh(item_id, selected_item_ids)
         self.app.cmds.ctrl.scenes.refresh(item_id, selected_item_ids)
 
+
 class UiDeleteItem(_SceneCmd):
     
     def run(self, item_id, selected_item_ids):
-        inputs = Input('Delete Item')
-        if '.' in item_id:
+        if not item_id or '.' in item_id:
             raise Exception('Invalid item_id')
+
+        selected_item_ids = set([item_id] + selected_item_ids)
+
+        inputs = Input('Delete Item')
         
         stage = self.app.session().stage()
-        item = self._get_item(stage, item_id)
-        
+
+        inputs.add_text("You are about to remove <br/>\n - %s" % '<br/>\n - '.join(selected_item_ids))
         inputs.add_field('Confirm delete ?', 'bool', False)
         inputs.add_button('Yes', 1)
         inputs.add_button('Nope', 0)
@@ -508,43 +512,48 @@ class UiDeleteItem(_SceneCmd):
         confirmed = inputs.get_value('Confirm delete ?')
         if not confirmed:
             return
-        
-        stages = set([ o.stage() for o in item.get_opinions(branch=True) ])
-        label_to_stage = [ (s.label(), s) for s in stages ]
-        if len(stages) > 1:
-            inputs = Input('Delete Branch')
-            inputs.add_text('<h2>-= DELTE THIS ITEM AND ALL SUB ITEMS =-</h2>')
-            inputs.add_text(
-                'There are several stages participating in the construction of this Item or its children.\n'
-                'Please Select the stages you want to alter:'
-            )
-            inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
-            inputs.add_button('Ok', 1)
-            inputs.add_button('Cancel', 0)
-            inputs = self.get_inputs(inputs)
-            if not inputs.result:
-                return
-            stages = []
-            labels_to_modify = inputs.get_value('Stages to modify')
-            for label, stage in label_to_stage:
-                if label in labels_to_modify:
-                    stages.append(stage)
-        
-        if not stages:
-            inputs = Input('Delete Item')
-            inputs.add_text('No stage allowed for modification.\nCannot delete Item.')
-            inputs.add_button('Mmmmkay!', 0)
-            self.get_inputs(inputs)
-            return
-        parent_id = item_id.rsplit('/', 1 )[0]
-        self.app.cmds.item.delete(item_id, stages)
+
+        for selected in selected_item_ids:
+            item = self._get_item(stage, selected)
+            stages = set([o.stage() for o in item.get_opinions(branch=True)])
+            label_to_stage = [(s.label(), s) for s in stages]
+            if len(stages) > 1:
+                inputs = Input('Delete Branch')
+                inputs.add_text('<h2>-= DELTE THIS ITEM AND ALL SUB ITEMS =-</h2>')
+                inputs.add_text(
+                    'There are several stages participating in the construction of %r or its children.\n'
+                    'Please Select the stages you want to alter:' % selected
+                )
+                inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
+                inputs.add_button('Ok', 1)
+                inputs.add_button('Cancel', 0)
+                inputs = self.get_inputs(inputs)
+                if not inputs.result:
+                    continue
+                stages = []
+                labels_to_modify = inputs.get_value('Stages to modify')
+                for label, stage in label_to_stage:
+                    if label in labels_to_modify:
+                        stages.append(stage)
+
+            if not stages:
+                inputs = Input('Delete Item')
+                inputs.add_text('No stage allowed for modification.\nCannot delete Item %s.' % selected)
+                inputs.add_button('Mmmmkay!', 0)
+                self.get_inputs(inputs)
+                continue
+            self.app.cmds.item.delete(selected, stages)
+
+        parent_id = item_id.rsplit('/', 1)[0]
         self.app.cmds.ctrl.opinions.refresh(parent_id, [parent_id])
-        #self.app.cmds.ctrl.scenes.refresh(parent_id, [parent_id])
-        
+        self.app.cmds.ctrl.scenes.refresh(parent_id, [parent_id])
+
+
 class GetDoubleClickedAction(_SceneCmd):
     
     def run(self, item_id, column=0):
         self._result = None
+
 
 class CreateUnder(_SceneCmd):
     
