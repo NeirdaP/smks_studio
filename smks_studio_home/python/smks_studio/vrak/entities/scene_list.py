@@ -31,4 +31,3 @@ class SceneList(Util):
         with cook_context.log_section('SCENE LIST BY NAME(%i plugins)', len(plugins)):
             for plugin in plugins:
                 cook_context.log('   %s (%s)', plugin.name(), plugin.type())
-        

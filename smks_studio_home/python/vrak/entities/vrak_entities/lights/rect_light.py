@@ -1,27 +1,24 @@
-'''
-
-
-
-'''
-
-from ..._base_entities import Light, Param
+from ..._base_entities import Light, Param, FileParam
+from ..shadnet import SN_BitmapTex
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ..factory import VRAKLightsFactory
+from ..maya_to_vrak import VRScene
 
-from ..gizmo import TransformGizmo
+from ..gizmo import LightGizmo
 
 
-class RectLightGizmo(TransformGizmo):
+class RectLightGizmo(LightGizmo):
 
     def _create_maya_gizmo(self, exec_context, gizmo_name):
         maya = exec_context.get_maya()
 
         # Fuck maya: shadingNode command has a "name" arg but maya does not use it...
         name = maya.cmds.shadingNode('VRayLightRectShape', name=gizmo_name, asLight=True)
-        if name != gizmo_name: 
+        if name != gizmo_name:
             # this would not set the requested name if not free, and would not complain :'(
             # but we are sure the gizmo does not exists so... fuck maya!
             maya.cmds.rename(name, gizmo_name)
+
 
 @VRAKLightsFactory.register
 class RectLight(Light):
@@ -52,7 +49,6 @@ class RectLight(Light):
     nsamples = Param(1)
     objectID = Param(0)
     photonSubdivs = Param(500)
-    rect_tex = Param(Color(1.000000, 1.000000, 1.000000))
     shadowBias = Param(0.019999999552965164)
     shadowColor = Param(AColor(0.000000, 0.000000, 0.000000, 1.000000))
     shadowColor_tex = Param(None)
@@ -66,8 +62,8 @@ class RectLight(Light):
     u_size = Param(1.0)
     units = Param(0)
     use_global_light_level = Param(None)
-    use_rect_tex = Param(0)
     v_size = Param(1.0)
+    filename = FileParam()
 
     def __init__(self, eid, **param_values):
         super(RectLight, self).__init__(eid, **param_values)
@@ -76,7 +72,7 @@ class RectLight(Light):
     @Light.exec_name
     def Show_Gizmo(self, exec_context):
         self._gizmo.apply_to_maya(exec_context)
-    
+
     @Light.exec_name
     def Apply_Gizmo(self, exec_context):
         self._gizmo.apply_from_maya(exec_context)
@@ -85,20 +81,31 @@ class RectLight(Light):
         self._gizmo.pre_cook(cook_context)
         
     def cook(self, cook_context):
+
         vray = cook_context.get_vray()
-        name = 'VRAK_LightRectangle_'+self.eid.replace('/', '_')
+        vrscene = VRScene()
+
+        name = 'VRAK_LightRectangle_' + self.eid.replace('/', '_')
         light_plugin = vray.utils.create('LightRectangle', name)
         for name, value in self.iter_params():
+            if name == 'filename':
+                filepath = value.get()
+                if filepath:
+                    uv = [1, 1]
+                    bitmap = SN_BitmapTex.create_plugin(vrscene, 'Default_light_bitmap', filepath, uv, 0.454, None)
+                    value = vray.utils.create('TexAColorOp', self.eid + '/Default_light_op')
+                    value.set('color_a', bitmap.plugin(self.eid, vray))
+                    light_plugin.set('use_rect_tex', 1)
+                    light_plugin.set('rect_tex', value)
+                continue
             try:
                 value = value.to_vray()
             except AttributeError:
                 pass
-            cook_context.debug_log('setting %s: %r', name, value) 
             light_plugin.set(name, value)
-        
+
         # We must delete the default lighting since we added one light:
-        defaultLighting_list = vray.utils.findByName('defaultLighting')
-        if defaultLighting_list:
-            for plugin in defaultLighting_list:
+        default_lights = vray.utils.findByName('defaultLighting')
+        if default_lights:
+            for plugin in default_lights:
                 vray.utils.delete(plugin)
-                

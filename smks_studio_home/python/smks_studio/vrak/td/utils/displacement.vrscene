@@ -1,0 +1,57 @@
+TexFloat max_displTexFloat {
+  input=disp_file@disp_place2dTexture2@color::red;
+}
+
+UVWGenMayaPlace2dTexture disp_place2dTexture2 {
+  uvw_channel=0;
+  coverage_u=1;
+  coverage_v=1;
+  translate_frame_u=0;
+  translate_frame_v=0;
+  rotate_frame=0;
+  mirror_u=0;
+  mirror_v=0;
+  wrap_u=1;
+  wrap_v=1;
+  stagger=0;
+  repeat_u=1;
+  repeat_v=1;
+  offset_u=0;
+  offset_v=0;
+  rotate_uv=0;
+  noise_u=0;
+  noise_v=0;
+  nsamples=1;
+}
+
+BitmapBuffer disp_bitmapBuffer {
+  filter_type=0;
+  filter_blur=1;
+  color_space=0;
+  gamma=1;
+  maya_compatible=1;
+  allow_negative_colors=1;
+  file="L:/IMAGESBANK/TEXTURE/___TOTAL TEXTURE___/ttex_v01-r2 - General Textures/maps/stone_16m.jpg";
+  load_file=1;
+  ifl_start_frame=0;
+  ifl_playback_rate=1;
+  ifl_end_condition=0;
+}
+
+TexBitmap disp_file@disp_place2dTexture2 {
+  compatibility_with=1;
+  alpha_from_intensity=0;
+  invert=0;
+  color_mult=AColor(1, 1, 1, 1);
+  color_offset=AColor(0, 0, 0, 1);
+  alpha_mult=1;
+  alpha_offset=0;
+  nouvw_color=AColor(0.5, 0.5, 0.5, 1);
+  uvwgen=disp_place2dTexture2;
+  tile=1;
+  bitmap=disp_bitmapBuffer;
+}
+
+TexAColorOp disp_file@disp_place2dTexture2@color {
+  color_a=disp_file@disp_place2dTexture2;
+}

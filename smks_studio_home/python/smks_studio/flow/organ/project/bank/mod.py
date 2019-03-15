@@ -17,50 +17,30 @@ from ...event_log import EventLog
 class InitializeModAction(flow.Action):
     
     SHOW_IN_PARENT_INLINE = False
-    CANCEL_BTN = 'Cancel'
+    CANCEL, OK, RESET = 'Cancel', 'Create', 'Reset'
 
     _mod = flow.Parent()
-    _publish_message = flow.Param('Initialization.')
-    
+
     def get_buttons(self):
-        self.message.set('')
         if self._mod.scene.exists.get():
             self.message.set('Mod Scene exists! Reset?')
-            return ['Reset the Mod scene', InitializeModAction.CANCEL_BTN]
+            return [self.CANCEL, self.RESET]
         else:
-            return ['Create the Mod scene']
+            return [self.OK]
 
     def needs_dialog(self):
         if self._mod.scene.exists.get():
-            self.message.set('Mod Scene exists! Reset?')
             return True
         else:
             return False
         
     def run(self, button):
-        if button != InitializeModAction.CANCEL_BTN:
-            self._mod.log.add_entry('Initialize', 'Running Mod scene initialization.')
-            assets_module.init_maya_scene(self._mod.scene.filename.get(), self._publish_message.get(), self.message.set)
-            self._mod.scene.touch()
-        
-#class UpdateSetupAction(flow.Action):
-#    
-#    _mod = flow.Parent()
-#    
-#    def get_buttons(self):
-#        setup_scene = self._mod.asset.setup.scene
-#        if setup_scene.exists.get():
-#            self.message.set('Setup exists! You may lose some work.')
-#            return ['Overwrite the setup scene.']
-#        else:
-#            return ['Run']
-#            
-#    def run(self, button):
-#        import smks_studio.flow.organ.organ_procs.assets as assets
-#        mod_filename = self._mod.scene.filename.get()
-#        setup_filename = self._mod.asset.setup.scene.filename.get()
-#        publish_message = 'Updated from Mod scene %r' % (self._mod.scene.oid(),)
-#        assets.update_setup(mod_filename, setup_filename, publish_message, self.message.set)
+        if button == self.CANCEL:
+            return
+
+        assets_module.init_maya_scene(self._mod.scene.filename.get(), 'Initialisation', self.message.set)
+        self._mod.scene.touch()
+
 
 class MayaContextTools(flow.Object):
 

@@ -1,8 +1,3 @@
-'''
- 
- 
- 
-'''
 import re
 
 from . import _tree_view
@@ -84,16 +79,17 @@ class SceneModel(TreeModel):
     def show_entity_params(self):
         return self._show_entity_params
 
+
 class SceneView(_tree_view.TreeView):
 
     def __init__(self, app, parent):
         super(SceneView, self).__init__(app, parent)
-        self.set_view_title('Scenes')
+        self.set_view_title('[Scenes]')
 
         w = QtWidgets.QWidget(self)
         w.setLayout(QtWidgets.QHBoxLayout())
-        w.layout().setContentsMargins(0,0,0,0)
-        w.layout().setSpacing(0)
+        w.layout().setContentsMargins(5, 2, 5, 2)
+        w.layout().setSpacing(2)
         
         self._show_entity_params_cb = QtWidgets.QCheckBox(self)
         if self.tree.model() is not None:
@@ -116,8 +112,8 @@ class SceneView(_tree_view.TreeView):
         
         self._path_le = QtWidgets.QLineEdit(w)
         self._path_le.returnPressed.connect(self._on_path_edited)
+        self._path_le.setMinimumWidth(150)
         w.layout().addWidget(self._path_le)
-
         self._add_header_widget(w)
 
     def _create_model(self):
@@ -169,8 +165,8 @@ class SceneView(_tree_view.TreeView):
         self.app.cmds.item.current.set(item.item_id)
 
     def _on_selection_changed(self, selected, deselected):
-        pass #print selected
-        pass #print deselected
+        pass # print selected
+        pass # print deselected
 
     def _on_context_menu(self, point):
         current_index, current_item, selected_items = self._get_items(point)

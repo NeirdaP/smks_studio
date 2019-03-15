@@ -17,9 +17,12 @@ class TreeViewEventFilter(QtCore.QObject):
         self._keys = {}
         
     def eventFilter(self, tree_view, event):
+        from qtpy import QtGui
+
         if event.type() == event.KeyPress:
             key = event.text()
-            print('Key:', key)
+            if not key:
+                key = QtGui.QKeySequence(event.key()).toString(QtGui.QKeySequence.NativeText)
             if key == 'f':
                 self.view.ensure_current_visible(also_expand=True)
                 return True
@@ -61,19 +64,21 @@ class DNDTree(QtWidgets.QTreeView):
         self.setDragDropMode(self.NoDragDrop)
         return super(DNDTree, self).dropEvent(event)
 
+
 class TreeView(QtWidgets.QWidget, ViewMixin):
     def __init__(self, app, parent):
         QtWidgets.QWidget.__init__(self, parent)
         ViewMixin.__init__(self, app)
-        
-        
+
         # Menu
         self.menubar = QtWidgets.QMenuBar(self)
         self.view_menu = self.menubar.addMenu(self.view_title())
+        self.menubar.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Maximum)
 
         # Tools
         self._header_tools = {}
         self._header_tools_layout = QtWidgets.QHBoxLayout()
+
                 
         # Tree
         self.tree = DNDTree(self)
@@ -102,12 +107,15 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         lo.setContentsMargins(0,0,0,0)
         lo.setSpacing(0)
         self.setLayout(lo)
-        hlo = QtWidgets.QHBoxLayout()
-        hlo.setContentsMargins(0,0,0,0)
-        hlo.addWidget(self.menubar)
+
         self._header_widget_layout = QtWidgets.QHBoxLayout()
+        hlo = QtWidgets.QHBoxLayout()
+        hlo.addWidget(self.menubar)
         hlo.addLayout(self._header_widget_layout, 100)
+        space_item = QtWidgets.QSpacerItem(30, 30, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
+        hlo.addSpacerItem(space_item)
         hlo.addLayout(self._header_tools_layout)
+
         lo.addLayout(hlo)
         lo.addWidget(self.tree)
 
@@ -162,16 +170,6 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         self.tree.setExpanded(index, False)
         
     def ensure_current_visible(self, also_expand=False):
-        if 0:
-            # When user clicks an item, the current changes before the
-            # selection changes. If we do this: (ensure selection is visible two)
-            # some weird scroll jumps occur...
-            # Code kept here as a reference.
-            for index in self.tree.selectionModel().selectedRows():
-                self.tree.scrollTo(
-                    index,
-                    self.tree.EnsureVisible
-                )            
         self.tree.scrollTo(
             self.tree.currentIndex(),
             self.tree.EnsureVisible
@@ -229,7 +227,12 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         except IndexError:
             selected_items = []
             
-        return (index, current_item, selected_items)
+        return index, current_item, selected_items
+
+    def _selected_items_id(self):
+        selected_items = [i.internalPointer() for i in self.tree.selectionModel().selectedIndexes() if i.column() == 0]
+        selected_item_ids = [i.item_id for i in selected_items]
+        return selected_item_ids
     
     def _build_menu(self, label_and_cmds, current_item_id, selected_item_ids, index=None):
         menu = QtWidgets.QMenu(self)
@@ -252,8 +255,10 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
                     values = label[name]
                     sub_menu = menu.addMenu(name or '') # in case it's None...
                     for value in values:
+                        sub_label = value or repr(value)
+                        sub_label = sub_label.replace('_', ' ').title()
                         sub_menu.addAction(
-                            value or repr(value), # in case it's None...
+                            sub_label, # in case it's None...
                             lambda cmd=cmd, current_item_id=current_item_id, selected_item_ids=selected_item_ids, name=name, value=value: self._do_cmd(cmd, current_item_id, selected_item_ids, name, value)
                         )
             elif isinstance(cmd, (tuple,list)):
@@ -294,4 +299,6 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
             inputs = dialog.get_inputs()
             dialog.deleteLater()
             input_request = callback(self.channel(), inputs)
-            
+
+    def add_key_handler(self, key, callback):
+        self._event_filter.set_command(key, callback)

@@ -35,7 +35,7 @@ class GetColumnLabels(_ItemOpinionsCmd):
     
     def run(self):
         item_id, _property_name = self._get_current_item_id_and_property_name()
-        if item_id is None:
+        if not item_id:
             name = 'No Current Item'
         else:
             name = item_id.rsplit('/',1)[-1]
@@ -53,7 +53,7 @@ class GetOpinionsData(_ItemOpinionsCmd):
     def run(self, branch):
         item_id, property_name = self._get_current_item_id_and_property_name()
         #TODO: filter on the current property??? 
-        if item_id is None:
+        if not item_id:
             self._result = []
             return
 
@@ -85,7 +85,7 @@ class GetOpinionData(_ItemOpinionsCmd):
     
     def run(self, opinion_id, one_liner):
         item_id, _property_name = self._get_current_item_id_and_property_name()
-        if item_id is None:
+        if not item_id:
             root_name = 'No Current Item'
         else:
             root_name = item_id.rsplit('/',1)[-1]
@@ -346,7 +346,7 @@ class SaveStages(_ItemOpinionsCmd):
             inputs = Input('Save Stages')
             inputs.add_text('Confirm save')
             inputs.add_field('File Names', 'select_list', [ stage.filename() for stage in stages ])
-            inputs.add_field('Allow File Overwrite', 'bool', False)
+            inputs.add_field('Allow File Overwrite', 'bool', True)
             inputs.add_button('Save All', 1)
             inputs.add_button('Save Selected Only', 2)
             inputs.add_button('Cancel', 0)

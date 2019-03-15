@@ -93,7 +93,7 @@ class OpinionModel(TreeModel):
         self._h3_color = h3
         
     def update_highlights(self, item_id=None):
-        if item_id is None:
+        if not item_id:
             highlighted_1_item_ids = []
             highlighted_2_item_ids = []
         else:
@@ -115,7 +115,7 @@ class OpinionView(_tree_view.TreeView):
         super(OpinionView, self).__init__(app, parent)
         
     def _update_menus(self):
-        self.set_view_title('Opinions')
+        self.set_view_title('[Opinions]')
         self.view_menu.clear()
         
         action = self.view_menu.addAction('One Line Details')

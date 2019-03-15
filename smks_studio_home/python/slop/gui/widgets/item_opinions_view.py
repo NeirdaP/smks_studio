@@ -122,7 +122,7 @@ class ItemOpinionView(_tree_view.TreeView):
         return self.tree.model().shows_branch()
     
     def _update_menus(self):
-        self.set_view_title('Item Opinions')
+        self.set_view_title('[Item Opinions]')
         self.view_menu.clear()
 
         action = self.view_menu.addAction('One Line Details')

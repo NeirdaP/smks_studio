@@ -1,9 +1,3 @@
-'''
-
-
-
-'''
-
 from slop.edk import Value
 
 try:
@@ -18,6 +12,7 @@ else:
     import vray.vector 
     #import vray.pluginoutput
 
+
 def from_vray_value(value):
     ctx = {
         'AColor': AColor,
@@ -25,6 +20,7 @@ def from_vray_value(value):
         'Matrix': Matrix,
         'Transform': Transform,
         'Vector': Vector,
+        'File': File
     }
     in_my_types = eval(repr(value), ctx)
     return in_my_types
@@ -46,7 +42,47 @@ class _VrayValueWrapper(Value):
     
     def to_edit_value(self):
         raise self.NotEditableError
-    
+
+
+class File(_VrayValueWrapper):
+
+    def __init__(self, filepath=None):
+        super(File, self).__init__(filepath if filepath is not None else File.default())
+
+    @classmethod
+    def default(cls):
+        return ''
+
+    @classmethod
+    def convert_from(cls, other):
+        if isinstance(other, str):
+            return cls(str)
+        if isinstance(other, cls):
+            return cls(other.evaluated())
+        raise ValueError
+
+    def evaluated(self):
+        return str(self._args[0])
+
+    def to_vray(self):
+        return self.evaluated()
+
+    def get_editor_type(self):
+        return 'VRAK_FileDialog'
+
+    def to_edit_value(self):
+        return self
+
+    def to_string(self):
+        return self.evaluated()
+
+    def get(self):
+        return self.evaluated()
+
+    def __nonzero__(self):
+        return len(self._args[0]) > 0
+
+
 class AColor(_VrayValueWrapper): 
 
     def __init__(self, r, g, b=None, a=None):
@@ -175,5 +211,5 @@ def get_value_types():
         'VRAK.Matrix': Matrix,
         'VRAK.Transform': Transform,
         'VRAK.Vector': Vector,
+        'VRAK.File': File
     }
-    
