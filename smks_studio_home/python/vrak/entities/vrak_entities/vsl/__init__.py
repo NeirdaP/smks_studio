@@ -320,6 +320,31 @@ class VSL_Load(Util):
             app.cmds.item.set_properties(eid, [], __vsl_scene=scene_name)
         return eid
 
+    @staticmethod
+    def get_assignations_from_vsl_entity(exec_context, vsl_id, entity_name):
+        from vrak.pyvrscene.scene import SceneCollection
+
+        vsl_load_item = exec_context.app.session().stage().scene().get(vsl_id)
+        vsl_load = vsl_load_item.entity()
+
+        vsl_path = str(vsl_load.vsl_path or '')
+
+        with open(vsl_path, 'r') as fh:
+            script = fh.read()
+
+        scenes = SceneCollection.from_script(
+            script, None,
+        )
+        scene_names = dict([(name.split('@', 1)[0], name) for name in scenes.scene_names()])
+
+        if entity_name not in scene_names:
+            raise RuntimeError("Cannot find scene entity with name %r." % entity_name)
+
+        patterns = []
+        for node in scenes.scene_infos(scene_names[entity_name]).get('assigned_nodes'):
+            patterns.append('*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*')
+        return ' or '.join(patterns)
+
     @Util.exec_name
     def init_all_vsl_shading(self, exec_context):
         app = exec_context.app
@@ -345,8 +370,21 @@ class VSL_Load(Util):
             if item.kind() == 'VSL_Material':
                 to_update.append((item_id, item))
 
+        error_messages = []
         for _, item in to_update:
-            item.entity()._create_selector(app, path, 'VSL')
+
+            material_name = item.path().rsplit('/', 1)[-1]
+            try:
+                pattern = self.get_assignations_from_vsl_entity(exec_context, self.eid, material_name)
+            except RuntimeError as e:
+                error_messages.append(e.message)
+                item.entity()._create_selector(app, path, 'VSL')
+            else:
+                item.entity()._create_selector(app, path, pattern)
+
+        if error_messages:
+            Input.message_box(app, "Error occurred", "Automatic pattern didn't run correctly:" +
+                              '<br/>\n - '.join([''] + error_messages))
 
         to_update = [item_id for item_id, _ in to_update]
         app.cmds.ctrl.opinions.refresh('', to_update)

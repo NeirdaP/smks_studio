@@ -84,7 +84,7 @@ class SceneView(_tree_view.TreeView):
 
     def __init__(self, app, parent):
         super(SceneView, self).__init__(app, parent)
-        self.set_view_title('Scenes')
+        self.set_view_title('[Scenes]')
 
         w = QtWidgets.QWidget(self)
         w.setLayout(QtWidgets.QHBoxLayout())

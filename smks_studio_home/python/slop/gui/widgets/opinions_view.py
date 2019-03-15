@@ -115,7 +115,7 @@ class OpinionView(_tree_view.TreeView):
         super(OpinionView, self).__init__(app, parent)
         
     def _update_menus(self):
-        self.set_view_title('Opinions')
+        self.set_view_title('[Opinions]')
         self.view_menu.clear()
         
         action = self.view_menu.addAction('One Line Details')
