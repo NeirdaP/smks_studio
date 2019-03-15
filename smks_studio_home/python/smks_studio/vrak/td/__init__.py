@@ -68,7 +68,7 @@ def install_utils_factory(factory):
     factory.register(utils.grabber.Grabber)
     factory.register(utils.light_linker.TD_LightIgnore)
     factory.register(utils.localize.Localize)
-    factory.register(utils.maketx.Util)
+    factory.register(utils.maketx.MakeTx)
     factory.register(utils.object_select.ObjectSelect)
     factory.register(utils.proxy_shader_assign.ProxyShaderAssign)
     factory.register(utils.proxy_to_local.ProxyToLocal)
