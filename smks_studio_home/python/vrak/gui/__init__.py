@@ -117,11 +117,18 @@ class VRAKGuiPlugin(_GuiPlugin):
 
         main_window.add_key_handler('\x7f', self.delete_item)  # '\x7f' = suppr
         main_window.add_key_handler('h', self.hide_item)
+        main_window.add_key_handler('F5', self.refresh_item)
 
         main_window.setWindowIcon(QtGui.QIcon(os.path.join(os.path.dirname(__file__), 'VrakIcon')))
 
     def delete_item(self):
-        self.app.cmds.ctrl.scenes.ui_delete_item(self.app.cmds.item.current.get(), [])
+        self.app.cmds.ctrl.scenes.ui_delete_item(self.app.cmds.item.current.get(),
+                                                 self.main_window.get_scene_selected_items())
+
+    def refresh_item(self):
+        self.app.cmds.ctrl.opinions.refresh(self.app.cmds.item.current.get(), self.main_window.get_scene_selected_items())
+        self.app.cmds.ctrl.scenes.refresh(self.app.cmds.item.current.get(), self.main_window.get_scene_selected_items())
+        self.app.cmds.ctrl.item_opinions.refresh(self.app.cmds.item.current.get(), self.main_window.get_scene_selected_items())
 
     def hide_item(self):
         activate = True
@@ -179,5 +186,6 @@ class VRAKGuiPlugin(_GuiPlugin):
         messageBox = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "Check Vrak",
                                            'Report:' + '<br/>\n - '.join([''] + result), QtWidgets.QMessageBox.Ok,
                                            self.main_window)
+        messageBox.setWindowFlags(QtCore.Qt.Window | QtCore.Qt.CustomizeWindowHint)
         messageBox.setWindowModality(QtCore.Qt.NonModal)
         messageBox.show()
