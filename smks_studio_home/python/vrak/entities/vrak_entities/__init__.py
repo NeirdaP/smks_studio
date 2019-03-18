@@ -879,7 +879,8 @@ class ExtraTex(Util):
         ref = self.texture
         if not ref:
             return None
-            
+
+        path = str(ref)
         try:
             texture = self.get_entity_from_path(cook_context.app, path)
         except self._scene.UnknownEntity, err:
