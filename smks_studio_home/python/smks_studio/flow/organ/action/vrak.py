@@ -21,7 +21,6 @@ class VrakEnv(object):
         self.project_source_path = project_source_path
         self._set_up = False
 
-
     def get_env(self):
         if not self._set_up:
             self.setup()
@@ -88,10 +87,6 @@ class VrakEdit(EditAction):
             '-c', (
                 'import sys, os; '
                 'sys.path = [ p for p in sys.path if "Maya" not in p ]; ' # ugly workaround for Flak to work after maya launched
-#                'sys.path.insert(0, os.environ["SMKS_ADMIN_PATH"]); '
-#                'import auto_activate; '
-#                'import sys, pprint; '
-#                'pprint.pprint(sys.path); '
                 'import slop.gui.standalone as GUI; '
                 'GUI.main("Vrak", %r)' % (
                     [self._get_edited_path(button)]

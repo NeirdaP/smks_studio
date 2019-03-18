@@ -7,6 +7,7 @@ from types import NoneType
 
 from ..qt import QtCore, QtWidgets, QtGui
 
+
 class Item(object):
     _DEFAULT_CHILDREN_TYPE = None
     
@@ -322,7 +323,7 @@ class Item(object):
         #print '>-----+++++>', self.item_id, item_id
         if item_id == self.item_id:
             #print '     +++++> FOUND'
-            return self, self.parent() and self._model.createIndex(self.row(), 0, self) or QtCore.QModelIndex()
+            return self, (self.parent() and self._model.createIndex(self.row(), 0, self)) or QtCore.QModelIndex()
         
         if self.item_id:
             if isinstance(item_id, basestring) and not (
@@ -352,11 +353,14 @@ class Item(object):
                 if item_id[len(self.item_id)] == '.':
                     next_id = item_id
                 else:
-                    next_id = (self.item_id or '')+'/'+item_id[len(self.item_id or ''):].lstrip('/').split('/',1)[0]
+                    next_id = ''
+                    if self.item_id:
+                        next_id = self.item_id + '/'
+                    next_id = next_id + item_id[len(self.item_id):].lstrip('/').split('/', 1)[0]
             else:
                 next_id = item_id
         else:
-            if self.item_id is not None and len(item_id) > len(self.item_id):
+            if self.item_id and len(item_id) > len(self.item_id):
                 next_id = item_id[:len(self.item_id)+1]
             else:
                 # NOT UNDER ME?!?
@@ -579,8 +583,8 @@ class TreeModel(QtCore.QAbstractItemModel):
         
         child_item = index.internalPointer()
         parent_item = child_item.parent()
-        
-        if parent_item == self._root or parent_item is None:
+
+        if parent_item is None:
             return QtCore.QModelIndex()
 
         return self.createIndex(parent_item.row(), 0, parent_item)

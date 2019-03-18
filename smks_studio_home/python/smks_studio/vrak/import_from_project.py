@@ -19,7 +19,7 @@ def import_from_project(module_name, do_reload=True, raise_on_fail=False):
         sys.path.insert(0, project_python_path)
     
     try:
-        #import project_vrak_entity_factories
+        # import project_vrak_entity_factories
         module = __import__(module_name)
     except ImportError:
         if raise_on_fail:

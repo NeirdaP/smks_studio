@@ -474,7 +474,7 @@ class InputDialog(QtWidgets.QDialog):
 
             elif field_type == 'html':
                 w = log_widget.LogWidget(self)
-                w.setMinimumSize(QtCore.QSize(800, 800))
+                w.setMinimumSize(QtCore.QSize(400, 400))
                 value = input_request.values.get(field_name)
                 if not isinstance(value, basestring):
                     if value is None:
@@ -484,6 +484,7 @@ class InputDialog(QtWidgets.QDialog):
                 w.set_html(value)
                 w.get_value = lambda w=w, v=value: value
                 self._add_to_layout(w, field_name)
+                w.resize(w.sizeHint())
 
             elif field_type == 'browse_open':
                 w = FileSelectorWidget(self, app, input_request.values.get(field_name))

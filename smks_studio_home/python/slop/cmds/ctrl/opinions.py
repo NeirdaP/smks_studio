@@ -91,7 +91,7 @@ class GetItemOpinions(_OpinionCmd):
         except (TypeError, ValueError):
             property_name = None
             
-        if item_id is None:
+        if not item_id:
             self._result = []
             return
 
@@ -114,7 +114,7 @@ class GetBranchOpinions(_OpinionCmd):
             self._result = []
             return
 
-        if item_id is None:
+        if not item_id:
             self._result = []
             return
 
@@ -166,26 +166,36 @@ class GetOpinionActions(_OpinionCmd):
             selected_opinion_ids[1]
         except:
             has_selection = False
-            
-        if opinion_id is None:
+
+        ret = []
+        if not opinion_id:
             #
             # Actions for no item
             #
-            self._result = [
+            ret = [
                 ('Refresh', self.app.cmds.ctrl.opinions.refresh),
                 ('Add Layer', self.app.cmds.ctrl.opinions.add_layer),
             ]
-        elif has_selection:
-            self._result = [
-                ('Group %s Opinions'%(len(selected_opinion_ids,)), self.app.cmds.ctrl.opinions.group_opinions),
-                (None, None),
-                ('Delete %s Opinions'%(len(selected_opinion_ids,)), self.app.cmds.ctrl.opinions.delete_opinions),
-            ]
-            
         else:
-            self._result = [
-                ('Delete Opinions', self.app.cmds.ctrl.opinions.delete_opinions),
-            ]
+            if not opinion_id[1]:
+                ret = [
+                    ('Refresh', self.app.cmds.ctrl.opinions.refresh),
+                    ('Add Layer', self.app.cmds.ctrl.opinions.add_layer),
+                    (None, None)
+                ]
+            if has_selection:
+                ret += [
+                    ('Group %s Opinions'%(len(selected_opinion_ids,)), self.app.cmds.ctrl.opinions.group_opinions),
+                    (None, None),
+                    ('Delete %s Opinions'%(len(selected_opinion_ids,)), self.app.cmds.ctrl.opinions.delete_opinions),
+                ]
+
+            else:
+                ret += [
+                    ('Delete Opinions', self.app.cmds.ctrl.opinions.delete_opinions),
+                ]
+        self._result = ret
+
             
 class GetDoubleClickedAction(_OpinionCmd):
 

@@ -137,11 +137,9 @@ class Delete(_ItemCmd):
     '''
     
     def run(self, item_id, stages_allowed_to_modify=None):
-        if not '/' in item_id:
-            raise Exception('Cannot delete root item :/')
         
         item = self._get_item(item_id)
-        parent_id = item_id.rsplit('/',1)[0]
+        parent_id = item_id.rsplit('/', 1)[0]
         
         opinions = item.get_opinions(branch=True)
         for opinion in opinions:
@@ -153,14 +151,13 @@ class Delete(_ItemCmd):
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print('WARNING: an opinion does not have a path starting with the deleted item path.' )
                 continue
-            print('delete opinion', path)
             opinion.drop()
 
         item.scene().refresh()
         self._notify_update(parent_id)
         self.app.cmds.item.current.set(parent_id)
+
 
 class AddNote(_ItemCmd):
     

@@ -1,11 +1,7 @@
-'''
+from vrak.entities._base_entities import Render, Shader, Param
 
+from vrak.entities.vrak_entities.factory import VRAKRenderFactory, VRAKToolsFactory
 
-'''
-
-from ..._base_entities import Render, Shader, Param
-
-from ..factory import VRAKRenderFactory, VRAKToolsFactory
 
 class VRSceneObjectBase(object):
     def __init__(self):
@@ -19,7 +15,8 @@ class VRSceneObjectBase(object):
             return self._plugin
         self._plugin = self._create_plugin(prefix, vray)
         return self._plugin
-    
+
+
 class VRSceneObjectOutput(VRSceneObjectBase):
     def __init__(self, scene_object, output_name):
         super(VRSceneObjectOutput, self).__init__()
@@ -29,7 +26,8 @@ class VRSceneObjectOutput(VRSceneObjectBase):
     def _create_plugin(self, prefix, vray):
         ref_plugin = self.scene_object.plugin(prefix, vray)
         return ref_plugin.output(self.output_name)
-            
+
+
 class VRSceneObject(VRSceneObjectBase):
 
     def __init__(self, scene, plugin_type, plugin_name, **params):
@@ -65,34 +63,47 @@ class VRSceneObject(VRSceneObjectBase):
         for k, v in self._params.items():
             vray_params[k] = to_vray(v)
         
-        #print 'CREATING VRAY PLUGIN', self.plugin_type, self.plugin_name
         plugin = vray.utils.create(self.plugin_type, prefix+'_'+self.plugin_name)
         for k, v in vray_params.items():
             plugin.set(k, v)
         
         return plugin 
-    
+
+
 class VRScene(object):
     @classmethod
     def from_script(cls, script):
-        context = {cls.__name__:cls, 'VRSceneObject':VRSceneObject, 'VRSceneObjectOutput':VRSceneObjectOutput}
+        context = {
+            cls.__name__: cls,
+            'VRSceneObject': VRSceneObject,
+            'VRSceneObjectOutput':VRSceneObjectOutput,
+            'scene': None
+        }
         try:
             exec(script, context, context)
         except:
-            print('############ Exception in VRScene.from_script (BEGIN)' )
+            print('VRScene.from_script Error:')
             import traceback
             traceback.print_exc()
-            print('############ (END)' )
             raise
-        try:
-            scene = context['scene']
-        except:
+
+        scene = context['scene']
+        if not scene:
             raise Exception('No scene found in script! (you must define a "scene" variable name)')
         return scene
     
-    def __init__(self):
+    def __init__(self, vray=None):
         super(VRScene, self).__init__()
         self._objects = {} # plugin name to plugin
+        if vray:
+            self.vray = vray
+        else:
+            try:
+                import vray
+            except ImportError:
+                self.vray = None
+            else:
+                self.vray = vray
     
     def import_plugin(self, vray, plugin):
         try:
@@ -104,7 +115,6 @@ class VRScene(object):
         o = VRSceneObject(self, plugin.type(), plugin.name())
         
         def value_to_object(value):
-            iv = value
             if isinstance(value, vray.plugin.Plugin):
                 value = self.import_plugin(vray, value)
             elif isinstance(value, vray.pluginoutput.PluginOutput):
@@ -112,7 +122,6 @@ class VRScene(object):
                 value = ref[value.param]
             elif isinstance(value, list):
                 value = [ value_to_object(i) for i in value ]
-            #print '--------value_to_object', iv, '->', value
             return value
         
         params = {}
@@ -194,8 +203,8 @@ class ExportMaterial(Exporter):
         with exec_context.log_section('Converting Material to python script'):
             scene = VRScene()
             scene.import_plugin(vray, material)
-            exec_context.log('\n%s', scene.to_script())
-                        
+
+
 @VRAKRenderFactory.register
 class ExportTexture(Exporter):
     texture_name = Param()
@@ -211,7 +220,7 @@ class ExportTexture(Exporter):
         with exec_context.log_section('Converting Texture to python script'):
             scene = VRScene()
             scene.import_plugin(vray, texture)
-            exec_context.log('\n%s', scene.to_script())
+
 
 @VRAKToolsFactory.register
 class PythonShader(Shader):
@@ -226,23 +235,9 @@ class PythonShader(Shader):
         script = self.scene_script
         scene = VRScene.from_script(script)
         return scene
-    
-    def _get_plugin(self, cook_context, name):
-        if self._vrscene is None:
-            with cook_context.log_section('Create Python VRay Scene %r', self.eid):
-                self._vrscene = self._create_scene(cook_context.get_vray())
-        try:
-            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
-        except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
-        return plugin
 
     def get_material_plugin(self, cook_context):
         return self._get_plugin(cook_context, self.material_name)
 
     def get_texture_plugin(self, cook_context):
         return self._get_plugin(cook_context, self.texture_name)
-
-
-        
-

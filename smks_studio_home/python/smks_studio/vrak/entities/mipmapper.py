@@ -163,7 +163,6 @@ class MipMapper(Util):
             nb = len(bitmap_buffers)
             for i, bitmap_buffer in enumerate(bitmap_buffers):
                 path = bitmap_buffer.get('file')
-                cook_context.log('Path %i/%i: %s', i, nb, path)
                 new_path = self.prepare_map(path)
 #                print '?', path
 #                print '>', new_path

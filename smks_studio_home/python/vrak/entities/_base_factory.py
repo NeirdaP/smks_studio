@@ -29,4 +29,3 @@ class _BaseFactory(EntityFactory):
         entity = super(_BaseFactory, self).create(kind, eid, properties)
         scene.add_entity(entity)
         return entity
-    
