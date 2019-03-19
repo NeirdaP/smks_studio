@@ -269,15 +269,18 @@ class SmoothedMesh(GeomWithTargets):
             with cook_context.log_section('Setting SmoothedMesh on %d nodes.', len(plugins)):
                 for plugin in plugins:
                     self._insert_static_smoothed_mesh(
-                        cook_context.get_vray(), plugin, 
+                        cook_context, cook_context.get_vray(), plugin,
                     )
         else:
             cook_context.log('No target node found to set render stats.')
 
-    def _insert_static_smoothed_mesh(self, vray, node):
-        mesh = node.get('geometry')
+    def _insert_static_smoothed_mesh(self, exec_context, vray, node):
+        try:
+            mesh = node.get('geometry')
+        except Exception:
+            mesh = None
         if mesh is None:
-            print("WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s"%(node.type(), node.name()))
+            exec_context.debug_log("WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s"%(node.type(), node.name()))
             return
         elif mesh.type() == 'GeomStaticSmoothedMesh':
             ssm = mesh
@@ -285,6 +288,7 @@ class SmoothedMesh(GeomWithTargets):
             ssm = vray.utils.create('GeomStaticSmoothedMesh', mesh.name()+'_for_'+node.name()+'@subdivGeom_by_VRAK')
             ssm.set('mesh', mesh)
             node.set('geometry', ssm)
+
 
         for param_name, value in self.get_params().iteritems():
             if param_name in ('targets', 'smooth_uv'):

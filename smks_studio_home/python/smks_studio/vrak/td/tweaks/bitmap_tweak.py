@@ -3,11 +3,11 @@ import shutil
 import os
 import glob
 
-from vrak.entities._base_entities import Geom
+from vrak.entities._base_entities import GeomWithTargets
 from vrak.entities._base_entities import Param, BoolParam
 
 
-class BitmapTweak(Geom):
+class BitmapTweak(GeomWithTargets):
 
     extension = Param()
     auto_find = BoolParam(False)
@@ -116,12 +116,11 @@ class BitmapTweak(Geom):
         use_cache = self.use_cache
         filter_map = self.filter_map
 
+        targets = self.targets
         if not targets:
             cook_context.log('No shape set. Aborting...')
             return
-
-        bitmap_buffers = cook_context.get_vray().utils.findByType('BitmapBuffer')
-        nodes = [bitmap for bitmap in bitmap_buffers if fnmatch.fnmatch(bitmap.name(), targets)]
+        nodes = self.get_nodes_from_pattern(cook_context, targets, 'BitmapBuffer')
 
         if nodes:
             for node in nodes:
@@ -138,7 +137,7 @@ class BitmapTweak(Geom):
 
                     found_ext = None
                     for possible_ext in possible_extensions:
-                        if '<' in pre:
+                        if '<' in pre and '>' in pre:
                             if self.find_files_from_vray_path(pre + '.' + possible_ext):
                                 found_ext = possible_ext
                                 break
