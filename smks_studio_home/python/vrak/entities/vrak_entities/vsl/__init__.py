@@ -1,7 +1,7 @@
 
 import fnmatch, os
 
-from ..._base_entities import Settings, Shader, Render, Util, Param
+from ..._base_entities import Settings, Shader, Render, Util, Param, EntityWithTargets
 from ..factory import VSLFactory
 
 from ... import value_types
@@ -15,11 +15,24 @@ from smks_studio.vrak.entities.asset_selector import Selector_V2
 
 
 @VSLFactory.register
-class VSL_Export(Render):
+class VSL_Export(Render, EntityWithTargets):
     
     vsl_path = Param()
     material_shape_pattern = Param('*')
     settings_pattern = Param('')
+
+    @Render.exec_name
+    def create_material_selector(self, exec_context):
+        super(VSL_Export, self).create_selector(exec_context)
+
+    def _create_selector(self, app, path, targets):
+        parent_path, name = self.eid.rsplit('/', 1)
+        selector_path = '/'.join((path, name + 'Selector'))
+        app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
+        app.cmds.item.set_properties(selector_path, [], patterns=targets)
+        app.cmds.item.set_properties(self.eid, [],
+                                     material_shape_pattern='@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/'))
+        return selector_path
     
     @Render.exec_name
     def reset_node_editor_tools(self, exec_context):

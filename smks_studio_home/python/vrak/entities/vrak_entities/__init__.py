@@ -896,7 +896,7 @@ class ExtraTex(Util):
             else:
                 if not ok:
                     raise Exception('The entity %r does not have a get_texture_plugin() method.'%(texture,))
-            return '...' # return a positive match
+            return '...'  # return a positive match
         
         try:
             texture = texture.get_texture_plugin(cook_context)
