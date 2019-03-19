@@ -58,10 +58,13 @@ class DisplacementMesh(GeomWithTargets):
             for tex in tex_placement:
                 tex.set('uvw_channel', uvw_channel)
 
-    def _insert_static_smoothed_mesh(self, vray, node, disptex):
-        mesh = node.get('geometry')
+    def _insert_static_smoothed_mesh(self, exec_context, vray, node, disptex):
+        try:
+            mesh = node.get('geometry')
+        except Exception:
+            mesh = None
         if mesh is None:
-            print "WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s" % (node.type(), node.name())
+            exec_context.debug_log("WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s"%(node.type(), node.name()))
             return
         elif mesh.type() == 'GeomStaticSmoothedMesh':
             ssm = mesh
@@ -114,7 +117,7 @@ class DisplacementMesh(GeomWithTargets):
             with cook_context.log_section('Setting SmoothedMesh on %d nodes.', len(plugins)):
                 for plugin in plugins:
                     self._insert_static_smoothed_mesh(
-                        cook_context.get_vray(), plugin, disptex,
+                        cook_context, cook_context.get_vray(), plugin, disptex,
                     )
         else:
             cook_context.log('No target node found to set render stats.')

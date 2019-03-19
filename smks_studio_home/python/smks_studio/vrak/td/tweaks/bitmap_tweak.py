@@ -24,7 +24,8 @@ class BitmapTweak(GeomWithTargets):
     def find_files_from_vray_path(path):
         parts = path.split('<')
         pattern = [parts[0]]
-        for part in parts:
+        for part in parts[1:]:
+            print part
             tail, head = part.split('>', 1)
             pattern.append(head)
             pattern = '*'.join(pattern)
