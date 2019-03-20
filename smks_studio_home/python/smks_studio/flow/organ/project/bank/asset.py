@@ -222,6 +222,49 @@ class Asset(flow.Object, FolderMixin):
 #    def get_render_camera_name(self):
 #        return None
 
+    def _sync_with_disk(self, logger, recursive=False):
+        self.usable.set(True)
+        self._sync_bank_settings(logger)
+        logger('   Synced', self.oid())
+
+    def _sync_bank_settings(self, logger):
+        import re
+        resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
+        frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
+        to_value = {
+            'game': 15,
+            'film': 24,
+            'pal': 25,
+            'ntsc': 30,
+            'show': 48,
+            'palf': 50,
+            'ntscf': 60,
+        }
+        if self.shad_anim.for_anim_scene.exists.get():
+            with open(self.shad_anim.for_anim_scene.path()) as fd:
+                content = fd.read()
+                match = resolution_pattern.search(content)
+                if not match:
+                    logger("Cannot find resolution info in maya for %r" % self.name())
+                    return
+                self.bank.settings.image.width.set(match.group(1))
+                self.bank.settings.image.height.set(match.group(2))
+                match = frame_rate_pattern.search(content)
+                if not match:
+                    logger("Cannot find frame_rate info in maya for %r" % self.name())
+                    return
+                self.bank.settings.image.frame_rate.set(to_value.get(match.group(1), 25))
+
+        try:
+            self.asset_cofig
+        except Exception:
+            pass
+        else:
+            self.asset_cofig.has_hair.set(self.hair.scene.exists.get())
+
+        logger(" Sync Settings of", self.oid(), "done")
+
+
 class _CrossProjectAssetRef_(Asset.ref_type()):
 
     def _assert_source_compatible(self, object):
