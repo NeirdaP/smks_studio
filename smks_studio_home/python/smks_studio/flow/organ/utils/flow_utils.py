@@ -14,6 +14,7 @@ class ParentLoggedFuncAction(flow.Action):
     _parent = flow.Parent()
 
     recursive = flow.BoolParam(False)
+    print_progress = flow.BoolParam(False)
 
     def __init__(self, *args, **kwargs):
         super(ParentLoggedFuncAction, self).__init__(*args, **kwargs)
@@ -76,7 +77,8 @@ class ParentLoggedFuncAction(flow.Action):
         message = ' '.join(
             str(i) for i in (stamp,)+txt
         )+'\n'
-        print message
+        if self.print_progress.get():
+            print message
         self._log_fh.write(message)
 
 

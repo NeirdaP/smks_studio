@@ -262,4 +262,5 @@ class Layout(Task):
                 self.log.add_entry('Validate Scene', 'Configured to not submit split...')
 
     def _sync_with_disk(self, logger, recursive=False):
-        logger(' No Layout disk sync for now...')
+        self.casting._sync_with_disk(logger, self.scene.path())
+        logger('Done syncing', self.oid(), '(recursive=%r)' % (recursive,))

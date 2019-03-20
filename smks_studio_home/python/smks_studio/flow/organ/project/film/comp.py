@@ -685,6 +685,33 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         self.comp.layers.touch()
         return job_ids
 
+    def _sync_from_last_job(self, logger):
+        if self.jobs.mapped_names():
+            last_job = self.jobs.mapped_items()[-1]
+            settings = last_job.settings.get()
+
+            if not settings or 'render.render_node_names' not in settings:
+                logger('Sync of ', self.oid(), ' failed, cannot find settings')
+                return
+
+            render_node_names = settings['render.render_node_names']
+
+            extension = settings.get('sequence.extension')
+            pools = settings.get('job.pool')
+            priority = settings.get('job.priority')
+            packet_size = settings.get('job.packet_size')
+            paused = settings.get('job.paused')
+
+            self.submit.job_settings.pool.set(pools)
+            self.submit.job_settings.priority.set(priority)
+            self.submit.job_settings.packet_size.set(packet_size)
+            self.submit.job_settings.paused.set(paused)
+
+            self.submit.render_settings.render_node_names.set(render_node_names)
+            self.submit.sequence_settings.extension.set(extension)
+
+            logger('Sync', self.oid(), 'Done')
+
 
 class NukeShotTaskScript(NukeScript):
 
@@ -899,3 +926,5 @@ class Comp(ShotTask):
     def summary(self):
         return self.script.summary()
 
+    def _sync_with_disk(self, logger, recursive=False):
+        self.muster_render_jobs._sync_from_last_job(logger)

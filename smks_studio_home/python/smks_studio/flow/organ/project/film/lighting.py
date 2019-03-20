@@ -1048,3 +1048,6 @@ class Lighting(ShotTask):
         else:
             self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+
+    def _sync_with_disk(self, logger, recursive=False):
+        self.render._sync_from_last_job(logger)

@@ -184,43 +184,11 @@ class Shot(GenericShot):#, NamedConfigProvider):
         return self.sequence.film.settings
 
     def _sync_with_disk(self, logger, recursive=False):
-        self._sync_casting_from_anim(logger)
+        self.casting._sync_with_disk(logger, self.anim.scene.path())
+        self.lighting._sync_with_disk(logger, recursive)
+        self.comp._sync_with_disk(logger, recursive)
         self._sync_montage_from_anim(logger)
         self._sync_film_settings(logger)
-
-    def _sync_casting_from_anim(self, logger):
-        import re
-        namespace_pattern = re.compile("-rfn \"(.*)RN\"")
-        file_pattern = re.compile("\"P:/KABARET_PROJECTS(.*).ma\"")
-        if self.anim.scene.exists.get():
-            self.casting.clear()
-            with open(self.anim.scene.path()) as fd:
-                for line in fd:
-                    if 'setAttr' in line:
-                        break
-                    if not line.startswith('file -rdi'):
-                        continue
-                    namespace = namespace_pattern.search(line)
-                    if not namespace:
-                        logger("Cannot find namespace in maya referencing for %r" % self.name())
-                        continue
-                    filename = file_pattern.search(line)
-                    if not filename:
-                        logger("Cannot find file path in maya referencing for %r" % self.name())
-                        continue
-                    namespace = namespace.group(1)
-                    filename = filename.group(1)
-                    oid = filename.replace('/WORK', '').split('/shad', 1)[0]
-                    for asset_type in ['CAMS', 'PROPS', 'CHARS', 'SETS', 'LIGHTSETS']:
-                        if asset_type in oid:
-                            oid = oid.replace(asset_type, 'assets')
-                    try:
-                        asset = self.root().session().get_actor('Flow').get_object(oid)
-                    except flow.MappedNameError:
-                        logger("Setting casting: ", oid, "does not exist, this asset has been skipped")
-                    else:
-                        self.casting.add_asset(asset, cast_id=int(namespace.split('id', 1)[-1]))
-        logger(" Sync Casting of", self.oid(), "done")
 
     def _sync_montage_from_anim(self, logger):
         import re
@@ -230,7 +198,7 @@ class Shot(GenericShot):#, NamedConfigProvider):
                 content = fd.read()
                 match = montage_pattern.search(content)
                 if not match:
-                    raise RuntimeError("Cannot find montage info in maya for %r" % self.name())
+                    logger("Cannot find montage info in maya for %r" % self.name())
                 self.montage.first.set(int(match.group(1)))
                 self.montage.last.set(int(match.group(2)))
         logger(" Sync Montage of", self.oid(), "done")
