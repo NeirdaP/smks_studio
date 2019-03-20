@@ -185,9 +185,85 @@ class Shot(GenericShot):#, NamedConfigProvider):
 
     def _sync_with_disk(self, logger, recursive=False):
         self._sync_casting_from_anim(logger)
+        self._sync_montage_from_anim(logger)
+        self._sync_film_settings(logger)
 
     def _sync_casting_from_anim(self, logger):
-        logger(' !!! sync casting not ready')
+        import re
+        namespace_pattern = re.compile("-rfn \"(.*)RN\"")
+        file_pattern = re.compile("\"P:/KABARET_PROJECTS(.*).ma\"")
+        if self.anim.scene.exists.get():
+            self.casting.clear()
+            with open(self.anim.scene.path()) as fd:
+                for line in fd:
+                    if 'setAttr' in line:
+                        break
+                    if not line.startswith('file -rdi'):
+                        continue
+                    namespace = namespace_pattern.search(line)
+                    if not namespace:
+                        logger("Cannot find namespace in maya referencing for %r" % self.name())
+                        continue
+                    filename = file_pattern.search(line)
+                    if not filename:
+                        logger("Cannot find file path in maya referencing for %r" % self.name())
+                        continue
+                    namespace = namespace.group(1)
+                    filename = filename.group(1)
+                    oid = filename.replace('/WORK', '').split('/shad', 1)[0]
+                    for asset_type in ['CAMS', 'PROPS', 'CHARS', 'SETS', 'LIGHTSETS']:
+                        if asset_type in oid:
+                            oid = oid.replace(asset_type, 'assets')
+                    try:
+                        asset = self.root().session().get_actor('Flow').get_object(oid)
+                    except flow.MappedNameError:
+                        logger("Setting casting: ", oid, "does not exist, this asset has been skipped")
+                    else:
+                        self.casting.add_asset(asset, cast_id=int(namespace.split('id', 1)[-1]))
+        logger(" Sync Casting of", self.oid(), "done")
+
+    def _sync_montage_from_anim(self, logger):
+        import re
+        montage_pattern = re.compile("playbackOptions -min (\d+) -max (\d+)")
+        if self.anim.scene.exists.get():
+            with open(self.anim.scene.path()) as fd:
+                content = fd.read()
+                match = montage_pattern.search(content)
+                if not match:
+                    raise RuntimeError("Cannot find montage info in maya for %r" % self.name())
+                self.montage.first.set(int(match.group(1)))
+                self.montage.last.set(int(match.group(2)))
+        logger(" Sync Montage of", self.oid(), "done")
+
+    def _sync_film_settings(self, logger):
+        import re
+        resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
+        frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
+        to_value = {
+            'game': 15,
+            'film': 24,
+            'pal': 25,
+            'ntsc': 30,
+            'show': 48,
+            'palf': 50,
+            'ntscf': 60,
+        }
+        if self.anim.scene.exists.get():
+            with open(self.anim.scene.path()) as fd:
+                content = fd.read()
+                match = resolution_pattern.search(content)
+                if not match:
+                    logger("Cannot find resolution info in maya for %r" % self.name())
+                    return
+                self.sequence.film.settings.image.width.set(match.group(1))
+                self.sequence.film.settings.image.height.set(match.group(2))
+                match = frame_rate_pattern.search(content)
+                if not match:
+                    logger("Cannot find frame_rate info in maya for %r" % self.name())
+                    return
+                self.sequence.film.settings.image.frame_rate.set(to_value.get(match.group(1), 25))
+        logger(" Sync Settings of", self.oid(), "done")
+
 
 class CreateShotAction(flow.Action):
 
