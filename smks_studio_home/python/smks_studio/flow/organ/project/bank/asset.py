@@ -254,6 +254,14 @@ class Asset(flow.Object, FolderMixin):
                     logger("Cannot find frame_rate info in maya for %r" % self.name())
                     return
                 self.bank.settings.image.frame_rate.set(to_value.get(match.group(1), 25))
+
+        try:
+            self.asset_cofig
+        except Exception:
+            pass
+        else:
+            self.asset_cofig.has_hair.set(self.hair.scene.exists.get())
+
         logger(" Sync Settings of", self.oid(), "done")
 
 

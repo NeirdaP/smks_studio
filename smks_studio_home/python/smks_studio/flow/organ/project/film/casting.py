@@ -766,11 +766,14 @@ class Casting(flow.Map):
                             oid = oid.replace(asset_type, 'assets')
                     try:
                         asset = self.root().session().get_actor('Flow').get_object(oid)
-                    except flow.MappedNameError:
+                    except (flow.MappedNameError, flow.MissingRelationError):
                         logger("Setting casting: ", oid, "does not exist, this asset has been skipped")
                     else:
                         if namespace not in self.mapped_names():
-                            self.add_asset(asset, cast_id=int(namespace.split('_id', 1)[-1]))
+                            try:
+                                self.add_asset(asset, cast_id=int(namespace.split('_id', 1)[-1]))
+                            except ValueError:
+                                logger("Setting casting: ", namespace, " already exists, this asset has been skipped")
                         else:
                             logger("Setting casting: ", namespace, " already exists, this asset has been skipped")
         logger(" Sync Casting of", self.oid(), "done")
