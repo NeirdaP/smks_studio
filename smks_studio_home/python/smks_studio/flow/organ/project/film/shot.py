@@ -20,6 +20,7 @@ from .polish import Polish
 
 from .shot_summaries import Summaries
 
+from ...utils.flow_utils import SyncWithDiskAction
 
 class Montage(flow.Object):
 
@@ -182,6 +183,11 @@ class Shot(GenericShot):#, NamedConfigProvider):
     def get_settings(self):
         return self.sequence.film.settings
 
+    def _sync_with_disk(self, logger, recursive=False):
+        self._sync_casting_from_anim(logger)
+
+    def _sync_casting_from_anim(self, logger):
+        logger(' !!! sync casting not ready')
 
 class CreateShotAction(flow.Action):
 
@@ -351,7 +357,9 @@ class Shots(flow.Map, FolderMixin):
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
     edit_image_settings = flow.Child(EditImageSettings)
-    
+
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         return Shot
@@ -363,3 +371,31 @@ class Shots(flow.Map, FolderMixin):
 
     def path_basename(self):
         return ''
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.path()
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                name
+                and '-' not in name
+                and '.' not in name
+                and name not in ('layout', )
+                and os.path.isdir(path + '/' + name)
+            )
+        ]
+        for name in sorted(folders):
+            if name not in self.mapped_names():
+                logger('Adding Shot', self.oid(), name)
+                self.create_shot.shot_name.set(name)
+                self.create_shot.run(None)
+            else:
+                logger(' skipping creation of', self.oid(), name, '(already exists)')
+            if recursive:
+                shot = self.get_mapped(name)
+                shot._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)' % (recursive,))

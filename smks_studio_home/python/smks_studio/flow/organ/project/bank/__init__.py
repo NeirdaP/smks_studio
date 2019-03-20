@@ -8,6 +8,7 @@ from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
 from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
+from ...utils.flow_utils import SyncWithDiskAction
 
 class _CreateAssetAction(flow.Action):
 
@@ -245,7 +246,9 @@ class Assets(flow.Map, FolderMixin):
     create_multi = flow.Child(CreateMultiAction)
     create_from = flow.Child(CreateFromAction)
     remove_assets = flow.Child(RemoveAssetsAction)
-        
+
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         #return Film
@@ -262,6 +265,49 @@ class Assets(flow.Map, FolderMixin):
     def path_basename(self):
         return ''
 
+    def _sync_with_disk(self, logger, recursive=False):
+        asset_type_names = (
+            'char',
+            'prop',
+            'set',
+            'lightset',
+            'cam',
+        )
+        for type_name in asset_type_names:
+            self._sync_assets_with_disk(type_name, logger, recursive)
+
+        logger('Done syncing', self.oid())
+
+    def _sync_assets_with_disk(self, asset_type_name, logger, recursive):
+        import os
+
+        path = self.path()+'/'+(asset_type_name+'s').upper()
+        if not os.path.isdir(path):
+            logger('No', asset_type_name, 'found on disk')
+            return
+
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                '.' not in name
+                and '-' not in name
+                and os.path.isdir(path+'/'+name)
+            )
+        ]
+        for name in folders:
+            if name in self.mapped_names():
+                logger(' skipping', name, '(already exists)')
+            else:
+                logger('Adding', asset_type_name, name)
+                action = getattr(self, 'create_'+asset_type_name)
+                action.asset_name.set(name)
+                action.run(None)
+            if recursive:
+                asset = self.get_mapped(name)
+                asset._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid())
 
 class Bank(flow.Object, FolderMixin):
 
@@ -287,7 +333,11 @@ class Bank(flow.Object, FolderMixin):
     def get_settings(self):
         return self.settings
 
-    
+    def _sync_with_disk(self, logger, recursive):
+        self.shared_vsl._sync_with_disk(logger, recursive)
+        self.assets._sync_with_disk(logger, recursive)
+
+
 class FilmBank(Bank):
 
     def is_project_bank(self):
@@ -394,6 +444,8 @@ class Banks(flow.Map, FolderMixin):
     create_bank = flow.Child(CreateBankAction)
     remove_bank = flow.Child(RemoveBankAction)
 
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         return Bank
@@ -428,4 +480,30 @@ class Banks(flow.Map, FolderMixin):
 
     def children_names(self):
         return self.mapped_names()
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.path()
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                '.' not in name
+                and '-' not in name
+                and os.path.isdir(path+'/'+name)
+            )
+        ]
+        for name in folders:
+            if name not in self.mapped_names():
+                logger('Adding Bank', name)
+                self.create_bank.bank_name.set(name)
+                self.create_bank.run(None)
+            else:
+                logger(' skipping creation of', name, '(already exists)')
+            if recursive:
+                bank = self.get_mapped(name)
+                bank._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
 

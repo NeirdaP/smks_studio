@@ -222,6 +222,10 @@ class Asset(flow.Object, FolderMixin):
 #    def get_render_camera_name(self):
 #        return None
 
+    def _sync_with_disk(self, logger, recursive=False):
+        self.usable.set(True)
+        logger('   Synced', self.oid())
+
 class _CrossProjectAssetRef_(Asset.ref_type()):
 
     def _assert_source_compatible(self, object):
