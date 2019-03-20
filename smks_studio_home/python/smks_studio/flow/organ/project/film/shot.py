@@ -199,6 +199,7 @@ class Shot(GenericShot):#, NamedConfigProvider):
                 match = montage_pattern.search(content)
                 if not match:
                     logger("Cannot find montage info in maya for %r" % self.name())
+                    return
                 self.montage.first.set(int(match.group(1)))
                 self.montage.last.set(int(match.group(2)))
         logger(" Sync Montage of", self.oid(), "done")
