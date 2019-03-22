@@ -317,6 +317,7 @@ class StaticInput(object):
     input_dialog = None
     current_context = None
     current_eid = ''
+    append = False
 
     def __init__(self):
         super(StaticInput, self).__init__()
@@ -329,8 +330,9 @@ class StaticInput(object):
             cls.current_context = None
 
     @classmethod
-    def show(cls):
+    def show(cls, append=False):
         if cls.input_dialog:
+            cls.append = append
             cls.input_dialog.finished.connect(cls.handle_input)
             cls.input_dialog.show()
 
@@ -362,7 +364,9 @@ class StaticInput(object):
             except RuntimeError as e:
                 Input.message_box(app, "Change Selector", e.message)
                 return
-
+            if cls.append:
+                old_pattern = app.cmds.ctrl.scenes.get_data(path + '.patterns', True)['Value']
+                targets = '(%s)' % targets + " and " + '(%s)' % old_pattern
             app.cmds.item.set_properties(path, [], patterns=targets)
 
             # Connect the shader with the ShaderAssign
@@ -780,3 +784,18 @@ class Selector_V2(VRAKEntity):
             StaticInput.current_eid = self.eid
 
             StaticInput.show()
+
+    @VRAKEntity.exec_name
+    def append_pattern(self, exec_context):
+        StaticInput.close()
+
+        with exec_context.log_section('Change Pattern'):
+            StaticInput.current_context = exec_context
+            app = exec_context.app
+
+            StaticInput.input_dialog = self.make_create_selector_dialog(app.plugins().get_gui())
+            StaticInput.input_dialog.set_vray_attributes_list(self.get_vray_attributes())
+            StaticInput.input_dialog.set_vsl_load_items(self.get_vsl_load_items(app))
+            StaticInput.current_eid = self.eid
+
+            StaticInput.show(append=True)
