@@ -104,7 +104,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
         plugins = self.get_nodes_from_pattern(exec_context, targets)
 
         if plugins:
-            displacement_bitmap = self._init_vrscene(exec_context)
+            displacement_bitmap = self._create_vrscene(exec_context)
             displacement_TexAColorOp = exec_context.get_vray().utils.create('TexAColorOp', self.eid + '__displacement_TexAColorOp')
             displacement_TexFloat = exec_context.get_vray().utils.create('TexFloat', self.eid + '__displacement_TexFloat')
             displacement_TexAColorOp.set('color_a', displacement_bitmap)
