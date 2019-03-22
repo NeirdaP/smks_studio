@@ -1,6 +1,8 @@
 import os
 
 from vrak.entities._base_entities import GeomWithTargets, Param
+from vrak.entities.vrak_entities.maya_to_vrak import VRScene
+from vrak.entities.vrak_entities.shadnet import SN_Color
 
 
 class Nodal_DisplacementMesh(GeomWithTargets):
@@ -102,9 +104,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
         plugins = self.get_nodes_from_pattern(exec_context, targets)
 
         if plugins:
-
             displacement_bitmap = self._init_vrscene(exec_context)
-            print displacement_bitmap
             displacement_TexAColorOp = exec_context.get_vray().utils.create('TexAColorOp', self.eid + '__displacement_TexAColorOp')
             displacement_TexFloat = exec_context.get_vray().utils.create('TexFloat', self.eid + '__displacement_TexFloat')
             displacement_TexAColorOp.set('color_a', displacement_bitmap)
@@ -117,3 +117,24 @@ class Nodal_DisplacementMesh(GeomWithTargets):
                     )
         else:
             exec_context.log('No target node found to set render stats.')
+
+    def _build_scene(self, scene, cook_context):
+        displacement_bitmap_ent = self.get_sub_entity(cook_context, 'displacement_bitmap')
+        if displacement_bitmap_ent is None:
+            displacement_bitmap = SN_Color.create_plugin(scene, self.eid + '__Default_displacement_bitmap',
+                                                         scene.vray.color.Color(0, 0, 0))
+        else:
+            displacement_bitmap = displacement_bitmap_ent.get_plugin(scene)
+
+        self._material = displacement_bitmap
+
+    def _create_vrscene(self, cook_context):
+        scene = VRScene()
+        self._build_scene(scene, cook_context)
+        return scene
+
+    def get_material_plugin(self, cook_context):
+        return self._get_plugin(cook_context, self.eid + '_material')
+
+    def get_texture_plugin(self, cook_context):
+        return self._get_plugin(cook_context, self.eid + '_texture')
