@@ -331,7 +331,9 @@ class EntityWithTargets(TargetingEntity):
                 selector = self.get_entity_from_path(cook_context.app, pattern[1:])
                 matching_nodes = selector.get_selected_nodes(cook_context, type)
             else:
-                nodes = cook_context.get_vray().utils.findByType(type)
+                nodes = []
+                for node_type in type.split('|'):
+                    nodes = nodes + cook_context.get_vray().utils.findByType(node_type)
                 for node in nodes:
                     if fnmatch.fnmatch(node.name(), pattern):
                         matching_nodes.append(node)
