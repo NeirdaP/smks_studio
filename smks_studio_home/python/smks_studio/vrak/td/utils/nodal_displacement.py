@@ -121,10 +121,10 @@ class Nodal_DisplacementMesh(GeomWithTargets):
     def _build_scene(self, scene, cook_context):
         displacement_bitmap_ent = self.get_sub_entity(cook_context, 'displacement_bitmap')
         if displacement_bitmap_ent is None:
-            displacement_bitmap = SN_Color.create_plugin(scene, self.eid + '__Default_displacement_bitmap',
+            displacement_bitmap = SN_Color.create_plugin(scene, cook_context, self.eid + '__Default_displacement_bitmap',
                                                          scene.vray.color.Color(0, 0, 0))
         else:
-            displacement_bitmap = displacement_bitmap_ent.get_plugin(scene)
+            displacement_bitmap = displacement_bitmap_ent.get_plugin(scene, cook_context)
 
         self._material = displacement_bitmap
 
