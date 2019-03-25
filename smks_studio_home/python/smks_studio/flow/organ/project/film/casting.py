@@ -659,7 +659,7 @@ class Casting(flow.Map):
 
     def get_maya_namespaces(self, for_dept=None):
         '''
-        Used by the Bake jobs.
+        Used by the Bake files.
         The for_dept param can be None or a string like 'Anim' (used by the old pipe)
         '''
         ret = []
@@ -744,6 +744,7 @@ class Casting(flow.Map):
         namespace_pattern = re.compile("-rfn \"(.*)RN\"")
         file_pattern = re.compile("\"P:/KABARET_PROJECTS(.*).ma\"")
         if os.path.isfile(maya_scene_path):
+            self.clear()
             with open(maya_scene_path) as fd:
                 for line in fd:
                     if 'setAttr' in line:
