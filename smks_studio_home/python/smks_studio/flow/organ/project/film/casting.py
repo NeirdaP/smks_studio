@@ -741,7 +741,7 @@ class Casting(flow.Map):
         import re
         import os
 
-        namespace_pattern = re.compile("-rfn \"(.*)RN\"")
+        namespace_pattern = re.compile("\"\w+\d+\" -rfn \"(.*)RN\"")
         file_pattern = re.compile("\"P:/KABARET_PROJECTS(.*).ma\"")
         if os.path.isfile(maya_scene_path):
             self.clear()
