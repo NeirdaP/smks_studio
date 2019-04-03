@@ -78,7 +78,7 @@ class EmptyNukeContext(flow.Object):
 
 class OpenEmptyNukeAction(NukeEdit):
 
-    _empty_maya_context = flow.Child(EmptyNukeContext)
+    _empty_nuke_context = flow.Child(EmptyNukeContext)
     
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
@@ -86,7 +86,7 @@ class OpenEmptyNukeAction(NukeEdit):
         return [executable]
 
     def _get_nuke_context_node(self):
-        return self._empty_maya_context
+        return self._empty_nuke_context
 
 
 class OpenEmptyNatronAction(NatronEdit):
@@ -224,6 +224,12 @@ class OpenMariAction(_NullableNoArgExecution):
     EXES = (
         r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe',
     )
+
+    def _get_child_env(self, button):
+        import os
+        env = os.environ.copy()
+        env['foundry_LICENSE'] = '4101@supafarm01'
+        return env
 
 class OpenToonzAction(_NullableNoArgExecution):
     ICON = 'open_toonz'
