@@ -268,6 +268,12 @@ class OpenMariAction(EditAction):
 
 
 
+    def _get_child_env(self, button):
+        import os
+        env = os.environ.copy()
+        env['foundry_LICENSE'] = '4101@supafarm01'
+        return env
+
 class OpenToonzAction(_NullableNoArgExecution):
     ICON = 'open_toonz'
     EXES = (
