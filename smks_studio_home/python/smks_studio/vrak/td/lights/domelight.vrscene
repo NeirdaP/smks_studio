@@ -1,0 +1,81 @@
+LightDome VRayLightDomeShape1 {
+  enabled=1;
+  transform=TransformHex("0000000000000000FEFF7F3FFFFF7F3F000000000000000000000000FFFF7F3F0000000000000000000000000000000000000000000000000000000000000000");
+  color=Color(1, 1, 1);
+  shadows=1;
+  shadowColor=Color(0, 0, 0);
+  shadowBias=0.02;
+  photonSubdivs=500;
+  causticSubdivs=1000;
+  diffuseMult=1;
+  causticMult=1;
+  cutoffThreshold=0.001;
+  affectDiffuse=1;
+  affectSpecular=1;
+  bumped_below_surface_check=1;
+  nsamples=1;
+  diffuse_contribution=1;
+  specular_contribution=1;
+  channels=List(
+  );
+  channels_raw=List(
+  );
+  channels_diffuse=List(
+  );
+  channels_specular=List(
+  );
+  intensity=1;
+  subdivs=32;
+  storeWithIrradianceMap=0;
+  invisible=1;
+  affectReflections=1;
+  useMIS=1;
+  dome_tex=light_pixar_file1@light_pixar_VRayPlaceEnvTex1@lightTexAlpha;
+  use_dome_tex=1;
+  tex_resolution=512;
+  dome_targetRadius=100;
+  dome_emitRadius=150;
+  dome_spherical=1;
+  tex_adaptive=1;
+  dome_rayDistance=100000;
+  dome_rayDistanceMode=0;
+  affect_alpha=1;
+}
+
+UVWGenEnvironment light_pixar_VRayPlaceEnvTex1 {
+  uvw_matrix=Matrix(Vector(0.7071068, 0.7071068, 0), Vector(0, 0, 1), Vector(0.7071068, -0.7071068, 0));
+  mapping_type="spherical";
+  ground_on=0;
+}
+
+BitmapBuffer bitmapBuffer_0_g1_0 {
+  filter_type=0;
+  filter_blur=1;
+  color_space=0;
+  gamma=1;
+  maya_compatible=1;
+  allow_negative_colors=1;
+  file="L:/IMAGESBANK/TEXTURE/_ENV/HDRI/Luxo-Jr_4000x2000.exr";
+  load_file=1;
+  ifl_start_frame=0;
+  ifl_playback_rate=1;
+  ifl_end_condition=0;
+}
+
+TexBitmap light_pixar_file1@light_pixar_VRayPlaceEnvTex1 {
+  compatibility_with=1;
+  alpha_from_intensity=0;
+  invert=0;
+  color_mult=AColor(1, 1, 1, 1);
+  color_offset=AColor(0, 0, 0, 1);
+  alpha_mult=1;
+  alpha_offset=0;
+  nouvw_color=AColor(0.5, 0.5, 0.5, 1);
+  uvwgen=light_pixar_VRayPlaceEnvTex1;
+  bitmap=bitmapBuffer_0_g1_0;
+}
+
+TexAColorOp light_pixar_file1@light_pixar_VRayPlaceEnvTex1@lightTexAlpha {
+  color_a=light_pixar_file1@light_pixar_VRayPlaceEnvTex1;
+  result_alpha=1;
+}

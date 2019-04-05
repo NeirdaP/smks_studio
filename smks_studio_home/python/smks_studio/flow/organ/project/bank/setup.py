@@ -29,13 +29,14 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
     def _get_log(self):
         return self._setup.log
 
+
 class InitializeSetupAction(flow.Action):
     
     SHOW_IN_PARENT_INLINE = False
 
     _setup = flow.Parent()
     
-    INIT_EMTPY_TXT = 'Initialize with Empty scene'
+    INIT_EMTPY_TXT = 'Create an empty scene'
     INIT_FROM_MOD_TXT = 'Initialize from Mod scene'
 
     RESET_EMPTY_TXT = 'Reset to Empty scene'
@@ -50,7 +51,7 @@ class InitializeSetupAction(flow.Action):
         else:
             if self._setup.scene.exists.get():
                 self.message.set('Setup scene exists.\nConfirm initialization?')
-                return [self.RESET_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
+                return [self.RESET_FROM_MOD_TXT, self.RESET_EMPTY_TXT]
             else:
                 return [self.INIT_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
 
@@ -59,9 +60,9 @@ class InitializeSetupAction(flow.Action):
         
     def run(self, button):
         if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):
-            self.do_empty(button==self.RESET_EMPTY_TXT)
+            self.do_empty(button == self.RESET_EMPTY_TXT)
         elif button in (self.INIT_FROM_MOD_TXT, self.RESET_FROM_MOD_TXT):
-            self.do_init_from_mod(button==self.RESET_FROM_MOD_TXT)
+            self.do_init_from_mod(button == self.RESET_FROM_MOD_TXT)
         else:
             self.message.set('Where the hell does that button comes from?!? %r' % (button,))
     

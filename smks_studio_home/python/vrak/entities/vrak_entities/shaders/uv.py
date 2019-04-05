@@ -3,7 +3,7 @@
 
 '''
 
-from ._maya_to_vrak import VRScene, VRSceneObject, VRSceneObjectOutput
+from vrak.entities.vrak_entities.maya_to_vrak import VRScene, VRSceneObject
 
 from ..._base_entities import Shader
 from ..factory import VRAKShadersFactory
@@ -11,10 +11,8 @@ from ..factory import VRAKShadersFactory
 @VRAKShadersFactory.register
 class UVRefractShader(Shader):
 
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-    
-    def _create_vrscene(self, vray):
+    def _create_vrscene(self, cook_context):
+        vray = cook_context.get_vray()
         scene = VRScene()
         
         #--- Declaration
@@ -192,16 +190,6 @@ class UVRefractShader(Shader):
 
         
         return scene
-    
-    def _get_plugin(self, cook_context, name):
-        if self._vrscene is None:
-            with cook_context.log_section('Create Python VRay Scene %r', self.eid):
-                self._vrscene = self._create_vrscene(cook_context.get_vray())
-        try:
-            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
-        except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
-        return plugin
 
     def get_material_plugin(self, cook_context):
         return self._get_plugin(cook_context, 'XTRAPASS__UVREFRACT_ss@material')
@@ -213,10 +201,8 @@ class UVRefractShader(Shader):
 @VRAKShadersFactory.register
 class UVShader(Shader):
 
-    def pre_cook(self, exec_context):
-        self._vrscene = None
-    
-    def _create_vrscene(self, vray):
+    def _create_vrscene(self, cook_context):
+        vray = cook_context.get_vray()
         scene = VRScene()
         
         #--- Declaration
@@ -383,16 +369,6 @@ class UVShader(Shader):
             sum=None,
         )
         return scene
-    
-    def _get_plugin(self, cook_context, name):
-        if self._vrscene is None:
-            with cook_context.log_section('Create Python VRay Scene %r', self.eid):
-                self._vrscene = self._create_vrscene(cook_context.get_vray())
-        try:
-            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
-        except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
-        return plugin
 
     def get_material_plugin(self, cook_context):
         return self._get_plugin(cook_context, 'XTRAPASS__UV_ss@material')

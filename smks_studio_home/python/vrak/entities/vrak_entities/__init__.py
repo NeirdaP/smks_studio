@@ -1,15 +1,10 @@
-'''
-
-
-
-'''
 import fnmatch
 import hashlib
 import random 
 
 from slop.app.input import Input
 
-from .._base_entities import Geom, Light, Shader, Util
+from .._base_entities import Geom, Light, Shader, Util, GeomWithTargets, UtilWithTargets
 from .._base_entities import Param, ChoiceParam, BoolParam
 
 from .factory import VRAKToolsFactory
@@ -26,9 +21,10 @@ from . import alembic   # needed to declare the entity types in the factories
 from . import yeti      # needed to declare the entity types in the factories
 from . import vsl       # needed to declare the entity types in the factories
 
+
 @VRAKToolsFactory.register
-class ShaderAssign(Geom):
-    targets = Param()
+class ShaderAssign(GeomWithTargets):
+    targets = Param('')
     shader = Param()
 
     @Geom.exec_name
@@ -37,31 +33,8 @@ class ShaderAssign(Geom):
         
     @Geom.exec_name
     def create_both(self, exec_context):
-        self.create_selector(exec_context)
         self.create_shader(exec_context)
-    
-    @Geom.exec_name
-    def create_selector(self, exec_context):
-        with exec_context.log_section('Creating Selector'):
-            app = exec_context.app
-            path = self.eid
-            
-            inputs = Input('Create Selector')
-            inputs.add_field('Selector patterns', 'str', str(self.targets))
-            inputs.add_button('Create and Connect', 1)
-            inputs.add_button('Cancel', 0)
-            inputs = exec_context.get_inputs(inputs)
-            if not inputs.result:
-                return
-            targets = inputs.get_value('Selector patterns')
-            
-            # Create the selector:
-            selector_path = path+'/Shapes'
-            app.cmds.item.change_kind(selector_path, [], None, 'Selector')
-            app.cmds.item.set_properties(selector_path, [], patterns=targets)
-                
-            # Use the selector
-            app.cmds.item.set_properties(path, [], targets='@'+selector_path)
+        self.create_selector(exec_context)
 
     @Geom.exec_name
     def create_shader(self, exec_context):
@@ -76,7 +49,7 @@ class ShaderAssign(Geom):
             inputs = exec_context.get_inputs(inputs)
             if not inputs.result:
                 return
-            shader_name = inputs.get_value('Shader Name')
+            shader_name = inputs.get_value('Shader Name').strip()
             
             # Create the selector:
             shader_path = path+'/'+shader_name
@@ -102,13 +75,8 @@ class ShaderAssign(Geom):
         ref = self.shader
         if not ref:
             return None
-
         path = str(ref)
-        if cook_context is not None:
-            cook_context.log('Looking for Shader Entity %r', path)
-        else:
-            print ('#-------- Looking for Shader Entity %r' % (path,))
-            
+
         try:
             shader = self.get_entity_from_path(cook_context.app, path)
         except self._scene.UnknownEntity, err:
@@ -124,7 +92,7 @@ class ShaderAssign(Geom):
             else:
                 if not ok:
                     raise Exception('The entity %r does not have a get_material_plugin() method.'%(shader,))
-            return '...' # return a positive match
+            return '...'  # return a positive match
         
         return shader
     
@@ -136,8 +104,6 @@ class ShaderAssign(Geom):
         try:
             material = shader.get_material_plugin(cook_context)
         except AttributeError, err:
-#            import traceback
-#            traceback.print_exc()
             raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
         
         return shader, material
@@ -195,7 +161,7 @@ class ShaderAssign(Geom):
         if targets.strip() == 'VSL':
             plugins = self._get_target_plugins_from_vsl(cook_context)
         else:
-            plugins = self._get_target_plugins_from_pattern(cook_context, targets)
+            plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
             shader_ent, material = self._get_shader_and_material(cook_context)
@@ -243,37 +209,16 @@ class ShaderAssign(Geom):
                         for node in all_nodes:
                             if node.name().endswith(assigned_name):
                                 nodes_to_affect.append(node)
-                                cook_context.log('-> %r matches.'%(node.name(),))
                                 found = True
                         if not found:
-                            cook_context.log('!!! NO MATCH FOUND IN CURRENT SCENE :/')
+                            cook_context.log('Cannot find any node for %r' % assigned_name)
                         
         return nodes_to_affect
-    
-    def _get_target_plugins_from_pattern(self, cook_context, targets):
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
-        return plugins
+
  
 @VRAKToolsFactory.register
-class ShapesDelete(Geom):
+class ShapesDelete(GeomWithTargets):
+
     targets = Param()
 
     def cook(self, cook_context):
@@ -281,27 +226,8 @@ class ShapesDelete(Geom):
         if not targets:
             cook_context.log('No target set. Skipping...')
             return
-        
-        #TODO: this code should be in a base class so that it does not duplicated the ShaderAssign code!        
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
             with cook_context.log_section('Deleting %d nodes.', len(plugins)):
@@ -315,7 +241,7 @@ class ShapesDelete(Geom):
 
 
 @VRAKToolsFactory.register
-class SmoothedMesh(Geom):
+class SmoothedMesh(GeomWithTargets):
     
     targets = Param()
 
@@ -337,40 +263,24 @@ class SmoothedMesh(Geom):
             cook_context.log('No target set. Skipping...')
             return
         
-        #TODO: this code should be in a base class so that it does not duplicated the ShaderAssign code!        
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
             with cook_context.log_section('Setting SmoothedMesh on %d nodes.', len(plugins)):
                 for plugin in plugins:
                     self._insert_static_smoothed_mesh(
-                        cook_context.get_vray(), plugin, 
+                        cook_context, cook_context.get_vray(), plugin,
                     )
         else:
             cook_context.log('No target node found to set render stats.')
 
-    def _insert_static_smoothed_mesh(self, vray, node):
-        mesh = node.get('geometry')
+    def _insert_static_smoothed_mesh(self, exec_context, vray, node):
+        try:
+            mesh = node.get('geometry')
+        except Exception:
+            mesh = None
         if mesh is None:
-            print("WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s"%(node.type(), node.name()))
+            exec_context.debug_log("WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s"%(node.type(), node.name()))
             return
         elif mesh.type() == 'GeomStaticSmoothedMesh':
             ssm = mesh
@@ -378,6 +288,7 @@ class SmoothedMesh(Geom):
             ssm = vray.utils.create('GeomStaticSmoothedMesh', mesh.name()+'_for_'+node.name()+'@subdivGeom_by_VRAK')
             ssm.set('mesh', mesh)
             node.set('geometry', ssm)
+
 
         for param_name, value in self.get_params().iteritems():
             if param_name in ('targets', 'smooth_uv'):
@@ -392,7 +303,7 @@ class SmoothedMesh(Geom):
             ssm.get('mesh').set('smooth_uv', self.smooth_uv)
 
 @VRAKToolsFactory.register
-class ObjectProperties(Geom):
+class ObjectProperties(GeomWithTargets):
     
     targets = Param()
 
@@ -418,30 +329,10 @@ class ObjectProperties(Geom):
     def cook(self, cook_context):
         targets = self.targets
         if not targets:
-            cook_context.log('No target set. Skipping...')
+            cook_context.log('No shape set. Aborting...')
             return
-        
-        #TODO: this code should be in a base class so that it does not duplicated the ShaderAssign code!        
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
-           
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
+
         if plugins:
             with cook_context.log_section('Setting MtlWrapper on %d nodes.', len(plugins)):
                 for plugin in plugins:
@@ -530,9 +421,8 @@ class ObjectProperties(Geom):
         }
         
 @VRAKToolsFactory.register
-class RenderStats(Geom):
-    
-    targets = Param()
+class RenderStats(GeomWithTargets):
+    targets = Param('')
     
     camera_visibility = Param(1)
     reflections_visibility = Param(1)
@@ -544,29 +434,9 @@ class RenderStats(Geom):
     def cook(self, cook_context):
         targets = self.targets
         if not targets:
-            cook_context.log('No target set. Skipping...')
+            cook_context.log('No shape set. Aborting...')
             return
-        
-        #TODO: this code should be in a base class so that it does not duplicated the ShaderAssign code!        
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
             with cook_context.log_section('Setting RenderStats on %d nodes.', len(plugins)):
@@ -777,7 +647,8 @@ class ParamOverride(Util):
                     cook_context.log('Error setting %r on plugin %r (a %r): %s'%(param_name, plugin.name(), plugin.type(), err))
 
 @VRAKToolsFactory.register
-class SetObjectID(Util):
+class SetObjectID(UtilWithTargets):
+
     object_id = Param('AUTO')
     targets = Param()
     auto_increment = BoolParam(False)
@@ -800,17 +671,19 @@ class SetObjectID(Util):
         return report
 
     def _make_object_id(self, unique_string):
-        #TODO: we should deal here with the epic "Shape"->"ShapeDeformed" mess of maya...
+        # TODO: we should deal here with the epic "Shape"->"ShapeDeformed" mess of maya...
+
         int_hash = int(hashlib.md5(unique_string).hexdigest(), 16)
         random.seed(int_hash)
-        object_id = random.randint(0,1000000)
+        object_id = random.randint(0, 1000000)
         return object_id
     
     def _insert_material_id_after(self, plugin, param_name, cook_context, suffix=''):
         up = plugin.get(param_name)
         if up is None:
             # There is no point creating a material ID without material...
-            cook_context.log('There in nothing connected to %s.%s, Aborting MtlMaterialID creation...'%(plugin.name(), param_name))
+            cook_context.log('There in nothing connected to %s.%s, Aborting MtlMaterialID creation...' %
+                             (plugin.name(), param_name))
             return None
         
         name = 'VRAK_'+up.name()+'@mtlid'+suffix
@@ -818,13 +691,14 @@ class SetObjectID(Util):
         # Find an existing one:
         plugins = cook_context.get_vray().utils.findByName(name)
         if plugins:
-            cook_context.log('MtlMaterialID between %r and %r already exist (%r). Skipping creation'%(plugin.name(), up.name(), plugins))
+            cook_context.debug_log('MtlMaterialID between %r and %r already exist (%r). Skipping creation' %
+                                   (plugin.name(), up.name(), plugins))
             mat_id = plugins[0]
-            if mat_id.get('base_mtl') != plugin.get(param_name):
-                cook_context.log('ERROR: the existing MtlMaterialID is not connected to the right plugin :/. creating a new one')
+            if mat_id.get('base_mtl') != up:
+                cook_context.debug_log('ERROR: the existing MtlMaterialID is not connected to the right plugin :/.'
+                                       ' Creating a new one')
                 return self._insert_material_id_after(plugin, param_name, cook_context, suffix=suffix+'_other')
         else:
-            cook_context.log('Creating MtlMaterialID between %r and %r'%(plugin.name(), up))
             mat_id = cook_context.get_vray().utils.create('MtlMaterialID', name)
         mat_id.set('base_mtl', up)
         plugin.set(param_name, mat_id)
@@ -835,7 +709,8 @@ class SetObjectID(Util):
         Returns the plugin on which to set material_id by following the node material upstreams.
         (If no MtlMaterialID node exists, one will be created and inserted)
         '''
-        def do_it(plugink, cook_context):
+
+        with cook_context.log_section('search MtlMaterialID from %s', plugin.name()):
             pt = plugin.type()
             if pt == 'Node':
                 up = plugin.get('material')
@@ -846,28 +721,17 @@ class SetObjectID(Util):
                         return up
                 # create and insert it here
                 return self._insert_material_id_after(plugin, 'material', cook_context)
-                    
+
             if pt == 'MtlRenderStats':
                 up = plugin.get('base_mtl')
                 if up is not None and up.type() == 'MtlMaterialID':
                     return up
                 # create and insert it here
                 return self._insert_material_id_after(plugin, 'base_mtl', cook_context)
-            
-            raise Exception("ERROR in SetObjectID._get_material_id_plugin: unhandled Type %r"%(pt,))
 
-        if cook_context.verbose():
-            with cook_context.log_section('search MtlMaterialID from %s', plugin.name()):
-                return do_it(plugin, cook_context)
-        else:
-            return do_it(plugin, cook_context)
+            raise Exception("ERROR in SetObjectID._get_material_id_plugin: unhandled Type %r" % (pt,))
             
     def cook(self, cook_context):
-        targets = self.targets
-        if not targets:
-            cook_context.log('No target set. Skipping...')
-            return
-
         auto_increment = False
         auto_id = False        
         object_id = self.object_id
@@ -887,25 +751,11 @@ class SetObjectID(Util):
         
             auto_increment = self.auto_increment and True or False
             
-        with cook_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with cook_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(cook_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(cook_context)
-                    else:
-                        if nodes is None:
-                            nodes = cook_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if cook_context.verbose():
-                        for node in matching_nodes:
-                            cook_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        targets = self.targets
+        if not targets:
+            cook_context.log('No shape set. Aborting...')
+            return
+        plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
             self._material_id_plugin_affected = set()
@@ -937,7 +787,7 @@ class SetObjectID(Util):
             cook_context.log('No target node found.')
 
 @VRAKToolsFactory.register
-class RenderChannelMultiMatte(Util):
+class RenderChannelMultiMatte(UtilWithTargets):
     targets = Param()
     name = Param("multimatte_#")
     use_mtl_id = Param(False)
@@ -965,28 +815,9 @@ class RenderChannelMultiMatte(Util):
     def post_cook(self, exec_context):
         targets = self.targets
         if not targets:
-            exec_context.log('No target set. Skipping...')
+            exec_context.log('No shape set. Aborting...')
             return
-
-        with exec_context.log_section('Finding target nodes.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(targets)
-            for pattern in patterns:
-                matching_nodes = []
-                with exec_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(exec_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(exec_context)
-                    else:
-                        if nodes is None:
-                            nodes = exec_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                    if exec_context.verbose():
-                        for node in matching_nodes:
-                            exec_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
+        plugins = self.get_nodes_from_pattern(exec_context, targets)
         
         all_ids = set()
         if plugins:
@@ -1011,7 +842,6 @@ class RenderChannelMultiMatte(Util):
             exec_context.log('No target node found.')
             return
 
-        exec_context.log('Got %i Object ID to distribute in MultiMattes', len(all_ids))
         all_ids = sorted(all_ids)
         vray = exec_context.get_vray()
         plugin_name = 'vrak_'+self.eid.replace('/', '__')+'_%i'
@@ -1055,11 +885,6 @@ class ExtraTex(Util):
             return None
 
         path = str(ref)
-        if cook_context is not None:
-            cook_context.log('Looking for Texture Entity %r', path)
-        else:
-            print('#-------- Looking for Texture Entity %r'%(path,))
-            
         try:
             texture = self.get_entity_from_path(cook_context.app, path)
         except self._scene.UnknownEntity, err:
@@ -1075,7 +900,7 @@ class ExtraTex(Util):
             else:
                 if not ok:
                     raise Exception('The entity %r does not have a get_texture_plugin() method.'%(texture,))
-            return '...' # return a positive match
+            return '...'  # return a positive match
         
         try:
             texture = texture.get_texture_plugin(cook_context)

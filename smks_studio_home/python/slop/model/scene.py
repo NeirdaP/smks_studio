@@ -1,9 +1,3 @@
-'''
-
-
-
-'''
-
 import os
 import fnmatch
 
@@ -296,11 +290,16 @@ class Scene(object):
     def __init__(self, stage):
         self._stage = stage
         self._items = {}
+        self._root = None
         
     def stage(self):
         return self._stage
     
     def get(self, item_path, auto_create=True):
+        if not item_path:
+            if not self._root and auto_create:
+                self._root = self._create_item(item_path)
+            return self._root
         try:
             item = self._items[item_path]
         except KeyError:
@@ -310,13 +309,15 @@ class Scene(object):
         return item
 
     def all_paths(self):
-        return sorted(self._items.keys())
+       return sorted(self._items.keys())
     
     def _create_item(self, path):
         return Item(self, path)
 
     def _add_item(self, item):
         path = item.path()
+        if not path:
+            self._root = item
         if path in self._items:
             raise Exception('Item %r already known.'%(path,))
 
@@ -328,6 +329,7 @@ class Scene(object):
         
         self.forget_all_entities()
         self._items = {}
+        self._root = None
         self._stage.clear_affected_items()
         
         v = visitors.GetPathsOpinions(self)
@@ -335,20 +337,16 @@ class Scene(object):
         print('Scene refresh time:', time.time()-t)
 
     def create_entity_for(self, item):
-        #print '###--- CREATE ENT FOR', item.path(), item.kind(), item.path(), item.properties()
-        
         # We finally not apply this filter
         # (the ui needs to show the entity to be useful, and 
         # the build_all_entities() method will forget the 
         # entities in un-active branches.)
         if 0 and not item.is_branch_active():
             return None
-        
-        kind = item.kind()
+
         ret = self._stage.session().create_entity(
-            kind, item.path(), item.properties()
+            item.kind(), item.path(), item.properties()
         )
-        #print '###--- USING ENT:', ret
         return ret
     
     def pprint(self):

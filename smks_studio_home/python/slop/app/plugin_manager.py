@@ -202,5 +202,3 @@ class PluginManager(object):
             if not installed:
                 self._gui_plugins[gui_plugin] = True
                 gui_plugin.install(self._app, self._gui_main_window)
-                
-                

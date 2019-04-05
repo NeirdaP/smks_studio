@@ -1,8 +1,3 @@
-'''
-
-
-'''
-
 import pprint
 
 from slop.app.input import Input
@@ -10,7 +5,7 @@ from slop.app.input import Input
 from ..value_types import AColor
 
 from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param
-from .._base_entities import Render as _Render
+from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
 
@@ -45,16 +40,15 @@ class Render(_Render):
                         pass
 
     def cook(self, cook_context):
-        cook_context.set_verbose(self.verbose and True or False)
+        import traceback
+
+        cook_context.set_verbose(self.verbose)
 
         with cook_context.log_section('Setting Cook Context user data from Render Entity'):
-            cook_context.log('render_eid: %r', self.eid)
             cook_context.set_user_data('render_eid', self.eid)
             for name, value in self.get_params().items():
-                cook_context.log('param %s: %r', name, value)
                 cook_context.set_user_data(name, value)
             for name, value in self.get_user_params().items():
-                cook_context.log('extra param %s: %r', name, value)
                 cook_context.set_user_data(name, value)
             
         scene = cook_context.scene
@@ -65,7 +59,7 @@ class Render(_Render):
 
         etypes = (Settings, Gizmo, Geom, Light, Shader, Util)
         entities = scene.get_typed_entities(self.entities)
-
+        errors = []
         with cook_context.log_section('[Render %r: Pre-Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Pre-Cook %s', etype.__name__):
@@ -73,7 +67,10 @@ class Render(_Render):
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Pre-Cook %r', eid):
-                            entity.pre_cook(cook_context)
+                            try:
+                                entity.pre_cook(cook_context)
+                            except Exception as e:
+                                errors.append('PRECOOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
 
         with cook_context.log_section('[Render %r: Cook]', self.eid):
             for etype in etypes:
@@ -82,7 +79,10 @@ class Render(_Render):
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Cook %r', eid):
-                            entity.cook(cook_context)
+                            try:
+                                entity.cook(cook_context)
+                            except Exception as e:
+                                errors.append('COOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
 
         with cook_context.log_section('[Render %r: Post-Cook]', self.eid):
             for etype in etypes:
@@ -91,54 +91,24 @@ class Render(_Render):
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Post-Cook %r', eid):
-                            entity.post_cook(cook_context)
-        
+                            try:
+                                entity.post_cook(cook_context)
+                            except Exception as e:
+                                errors.append('POSTCOOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
+
         cleanup = self.get_user_params().get('CLEANUP', False)
         if cleanup:
             self._cleanup(cook_context)
-            # with cook_context.log_section('Cleaning Up Shaders'):
-            #     all_nodes = vray.utils.findByType('Node')+vray.utils.findByType('*Light*')+vray.utils.findByType('Light*')
-            #     used_plugins = []
-            #     for node in all_nodes:
-            #         self._collect_upstream_plugins(vray, node, used_plugins)
-            #     used_plugins = dict([ (p.name(), p) for p in used_plugins ])
-            #     used_plugins = used_plugins.values()
-            #     cook_context.log("Got %s connected plugins", len(used_plugins))
 
-            #     all_mtl = vray.utils.findByType('Mtl*')
-            #     cook_context.log("Got %s Mtl* type plugins", len(all_mtl))
-            #     to_delete = []
-            #     for plugin in all_mtl:
-            #         if plugin not in used_plugins:
-            #             cook_context.log("Do not seams to be used (deleting it): %s %r", plugin.type(), plugin.name())
-            #             connected = []
-            #             self._collect_upstream_plugins(vray, plugin, connected)
-            #             cook_context.log("  -> %s plugins()", len(connected))
-            #             to_delete.extend(connected)
-                        
-            #     to_delete = dict([ (p.name(), p) for p in to_delete ])
-            #     with cook_context.log_section('Total to delete: %s', len(to_delete)):
-            #         i = 0
-            #         min = 10
-            #         max = 11
-            #         for name in sorted(to_delete.keys()):
-            #             i += 1
-            #             if i < min:
-            #                 continue
-            #             if i > max:
-            #                 break
-            #             plugin = to_delete[name]
-            #             cook_context.log('%s %r', plugin.type(), plugin.name())
-            #             cook_context.log('-> %r', plugin in used_plugins)
-            #             if 1:
-            #                 vray.utils.delete(plugin.name())
-            #             else:
-            #                 param_names = vray.utils.getPluginParams(plugin, False)
-            #                 cook_context.log('params: %r', param_names)
-            #                 if 'specular_subdivs' in param_names:
-            #                     plugin.set('specular_subdivs', 0)
-            #                 if 'subdivs' in param_names:
-            #                     plugin.set('subdivs', 0)
+        if errors:
+            errors = [error.replace('\n', '<br/>\n') for error in errors]
+            Input.message_box(cook_context.app, "Error when cooking VRAK",
+                              '\n<br/> - '.join(["Following errors have occurred:"] + errors))
+            vray = cook_context.get_vray()
+            nodes = vray.utils.findByType('Node')
+            for node in nodes:
+                vray.utils.delete(node)
+            raise RuntimeError("Vray Render Abort: ")
 
     def _cleanup(self, cook_context):
         vray = cook_context.get_vray()
@@ -178,10 +148,9 @@ class Render(_Render):
                     if name not in downstream_connections:
                         plugins = vray.utils.findByName(name)
                         if not plugins:
-                            cook_context.log('  -> NOT FOUND??? %s', name)
+                            cook_context.log('Cannot find any plugin for %r', name)
+
                         plugin = plugins.pop()
-                        if plugins:
-                            cook_context.log('  -> FOUND MORE THAN ONE??? (more is %s)', plugins)
                         ptype = plugin.type()
                         if ptype in ('Node', 'RenderView', 'FilterArea', 'CameraDefault'):
                             continue
@@ -198,16 +167,14 @@ class Render(_Render):
 
             with cook_context.log_section('Deleting %s Branches', len(unconnected)):
                 deleted = set()
+
                 def delete(plugin, force=False):
                     if plugin.name() in deleted:
                         return
                     deleted.add(plugin.name())
-                    cook_context.log('   delete %s %r', plugin.type(), plugin.name())
                     if 1 or force:
                         vray.utils.delete(plugin.name())
 
-                
-                # compute all branches BEFORE deleting some plugins
                 branches = {}
                 for plugin in unconnected:
                     branch = []
@@ -219,17 +186,7 @@ class Render(_Render):
                     cook_context.log('%d plugins connected to %s %r'%(len(branch), plugin.type(), plugin.name()))
                     for up in branch:
                         delete(up)
-                        # if up.name() in deleted:
-                        #     continue
-                        # deleted.add(up.name())
-                        # cook_context.log('delete %s %r', up.type(), up.name())
-                        # vray.utils.delete(up.name())
-                    delete(plugin, 0)
-                    # if plugin.name() in deleted:
-                    #     continue
-                    # deleted.add(plugin.name())
-                    # cook_context.log('delete %s %r', plugin.type(), plugin.name())
-                    # vray.utils.delete(plugin.name())
+                    delete(plugin)
 
 
     def _collect_upstream_plugins(self, vray, plugin, collection, param_name=None):
@@ -300,7 +257,7 @@ class VRSceneInspect(_Render):
         if not inputs.result:
             return
         
-        report_path = inputs.get_value('Save To')
+        report_path = inputs.get_value('Save To').strip()
         self._LAST_REPORT_SAVE_PATH = report_path
         
         report = self.get_report(exec_context.app)
@@ -384,18 +341,27 @@ class VRSceneInspect(_Render):
 
 
 @VRAKRenderFactory.register
-class RenderMask(_Render):
+class RenderMask(_Render, EntityWithTargets):
 
-    shapes = Param(None)
+    targets = Param("")
     verbose = Param(True)
 
     extra_entities = Param(None)
 
     camera = Param()
-    
+
+    @_Render.exec_name
+    def create_selector(self, exec_context):
+        EntityWithTargets.create_selector(self, exec_context)
+
     def cook(self, cook_context):
         from .shaders.surface_shader import BlackHole, SurfaceShader
         from .selectors import Selector
+
+        targets = self.targets
+        if not targets:
+            cook_context.log('No shape set. Aborting...')
+            return
         
         if self.extra_entities:
             with cook_context.log_section('Init RenderMask Extra Entities and Cook them'):
@@ -418,12 +384,6 @@ class RenderMask(_Render):
             )
             white.pre_cook(cook_context)
         
-            selector = Selector(
-                self.eid+'::Selector',
-                patterns=self.shapes
-            )
-            selector.pre_cook(cook_context)
-        
         with cook_context.log_section('Assigning RenderMask Materials'):
             black_mat = black.get_material_plugin(cook_context)
             white_mat = white.get_material_plugin(cook_context)
@@ -432,19 +392,14 @@ class RenderMask(_Render):
                 all_nodes = cook_context.get_vray().utils.findByType('Node')
                 for node in all_nodes:
                     node.set('material', black_mat)
-                    if self.verbose:
-                        cook_context.log(node.name())
-                        
+
+            nodes = self.get_nodes_from_pattern(cook_context, targets)
             with cook_context.log_section('White Surface on Selected shapes'):
-                to_white = selector.get_selected_nodes(cook_context)
-                for node in to_white:
+                for node in nodes:
                     node.set('material', white_mat)
-                    if self.verbose:
-                        cook_context.log(node.name())
                 
         with cook_context.log_section('Post-Cook RenderMask Sub-Entities.'):
             black.post_cook(cook_context)
             white.post_cook(cook_context)
-            selector.post_cook(cook_context)
-            
+
 

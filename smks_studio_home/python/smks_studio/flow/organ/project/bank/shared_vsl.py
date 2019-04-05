@@ -58,6 +58,31 @@ class ExtraVSLFiles(flow.Map, FolderMixin):
         self.touch() #TODO: this should occur automaticaly!!! >:/
         return vsl
 
+    def _sync_with_disk(self, logger, recursive):
+        import os
+
+        path = self.path()
+        if os.path.exists(path):
+            folders = [
+                name.rsplit('.')[0] for name in
+                os.listdir(path)
+                if (
+                    '=' not in name
+                    and
+                    name.endswith('.vsl')
+                    and
+                    os.path.isfile(path+'/'+name)
+                )
+            ]
+            for name in folders:
+                if name not in self.mapped_names():
+                    logger('Adding Extra Vsl', self.oid(), name)
+                    self.do_create_vsl(name)
+                else:
+                    logger(' skipping creation of', name, '(already exists)')
+
+        logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
+
 
 class BankVSLFolder(Folder):
     pass
@@ -76,3 +101,6 @@ class SharedVSL(flow.Object, FolderMixin):
             self.extra.get_mapped(_name).filename.get()
             for _name in self.extra.mapped_names()
         ]
+
+    def _sync_with_disk(self, logger, recursive):
+        self.extra._sync_with_disk(logger, recursive)

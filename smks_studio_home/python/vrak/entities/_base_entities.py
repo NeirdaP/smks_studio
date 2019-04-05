@@ -1,20 +1,29 @@
-'''
-
-
-
-'''
-
 import os
-import contextlib
 
 from slop.app.input import Input
 
 from slop.edk import Entity as _Entity
-from slop.edk import Param, ChoiceParam, BoolParam # used by modules importing this one.
+from slop.edk import Param, ChoiceParam, BoolParam  # used by modules importing this one.
+
+from .value_types import File
+
 
 def etype(klass):
     klass.etype = klass
     return klass
+
+
+class FileParam(Param):
+
+    def __init__(self, default=None, enabled=True):
+        if default is None or isinstance(default, basestring):
+            default = File(default)
+        super(FileParam, self).__init__(default, enabled)
+
+    def validate_value(self, value):
+        if value is None or isinstance(value, basestring):
+            value = File(value)
+        return value
 
 @etype
 class VRAKEntity(_Entity):
@@ -75,14 +84,23 @@ class VRAKEntity(_Entity):
             print('Building All SLOP Entities')
             self.app.session().stage().scene().build_all_entities()
             print('SLOP Entities built in %s seconds'%(time.time()-start_t,))
-            
-            
+
     def __init__(self, eid, **param_values):
         super(VRAKEntity, self).__init__(eid, **param_values)
-        #FIXEME: this should not be needed anymore: (we should use the slop scene directly to
-        #access the entities, and the exec_context to access methods)
+        # FIXEME: this should not be needed anymore: (we should use the slop scene directly to
+        # access the entities, and the exec_context to access methods)
         self._scene = None
-    
+
+    @classmethod
+    def maya_exec_name(cls, method):
+        try:
+            import maya.cmds
+        except ImportError:
+            pass
+        else:
+            cls.exec_name(method)
+        return method
+
     def _after_scene_set(self):
         '''
         Called after the entity is correctly registered in the scene (self._scene is not None anymore)
@@ -94,6 +112,20 @@ class VRAKEntity(_Entity):
             path = os.path.normpath(self.eid+'/'+path).replace('\\', '/')
         return app.session().stage().scene().get(path, auto_create=False).entity()
 
+    def get_sub_entity(self, exec_context, sub_name):
+        try:
+            item = exec_context.app.session().stage().scene().get(self.eid + '/' + sub_name, auto_create=False)
+        except KeyError:
+            return None
+        if item.is_branch_active():
+            return item.entity()
+        return None
+
+    def create_sub_entity(self, exec_context, name, type_name):
+        eid = self.eid + '/' + name
+        exec_context.app.cmds.item.change_kind(eid, [], None, type_name)
+        exec_context.app.cmds.item.current.set(eid)
+
     def forget(self):
         super(VRAKEntity, self).forget() # you never know...
         if self._scene is not None:
@@ -101,7 +133,7 @@ class VRAKEntity(_Entity):
   
     def get_report(self, app):
         ret = super(VRAKEntity, self).get_report(app)
-        ret += '<b>etype:</b> %s<br>'%(self.etype.__name__,)
+        ret += '<b>etype:</b> %s<br>' % (self.etype.__name__,)
         return ret
 
     def _get_id_for_pattern(self):
@@ -119,35 +151,11 @@ class VRAKEntity(_Entity):
         patterns = str(string).strip()
 
         if '<id>' in patterns:
-            #TODO: ain't that obsolet???
+            # TODO: ain't that obsolet???
             asset_id = self._get_id_for_pattern()
             patterns = patterns.replace('<id>', asset_id)
-        
-        
-        return [ i.strip() for i in patterns.split(' ') ]
+        return [i.strip() for i in patterns.split(' ')]
 
-#    def _get_asset_patterns(self, asset_name, ids, shape_patterns):
-#        '''
-#        Returns a list of strings usable as wildcard patterns matching
-#        asset shapes.
-#        Arguments:
-#            asset_name:      The name of the asset (no WildCard here!)
-#            ids:             A sting showing an it, an int, or a list of those.
-#                             If possible, the given value will be evaluated first.
-#            shape_patterns:  One or more space separated wildcard patterns matching
-#                             the shape inside the asset.
-#        '''
-#        try:
-#            ids = [ id for id in ids.evaluated() ]
-#        except:
-#            ids = [ids]
-#        patterns = []
-#        shape_patterns = self._get_patterns(shape_patterns)
-#        for id in ids:
-#            for shape_pattern in shape_patterns:
-#                patterns.append('*__'+asset_name+'_For_Cooked_id'+str(id)+'__'+shape_pattern+'@node')
-#        return patterns
-        
     def pre_cook(self, cook_context):
         pass
     
@@ -176,42 +184,218 @@ class Light(VRAKEntity):
 class Gizmo(VRAKEntity):
     pass
 
-@etype
-class Shader(VRAKEntity):
 
-    def get_texture_plugin(self):
-        return 'PLUGIN???'
+class StaticInput(object):
 
-    @Geom.exec_name
-    def create_selector(self, exec_context):
-        with exec_context.log_section('Creating Selector'):
-            app = exec_context.app
-            path = self.eid
+    input_dialog = None
+    current_context = None
+    current_eid = ''
 
-            inputs = Input('Create Selector')
-            inputs.add_field('Selector patterns', 'str', '*')
-            inputs.add_button('Create and Connect', 1)
-            inputs.add_button('Cancel', 0)
-            inputs = exec_context.get_inputs(inputs)
-            if not inputs.result:
+    def __init__(self):
+        super(StaticInput, self).__init__()
+
+    @classmethod
+    def clear(cls):
+        if cls.input_dialog:
+            cls.input_dialog.deleteLater()
+            cls.input_dialog = None
+            cls.current_context = None
+
+    @classmethod
+    def show(cls):
+        if cls.input_dialog:
+            cls.input_dialog.finished.connect(cls.handle_input)
+            cls.input_dialog.show()
+
+    @classmethod
+    def close(cls):
+        if cls.input_dialog:
+            cls.input_dialog.close()
+            cls.clear()
+
+    @classmethod
+    def connect(cls, handler):
+        if cls.input_dialog:
+            cls.input_dialog.finished.connect(handler)
+
+    @classmethod
+    def handle_input(cls, result):
+        from qtpy.QtWidgets import QDialog
+
+        if not cls.input_dialog:
+            return
+        if result != QDialog.Rejected:
+            app = cls.current_context.app
+            path = cls.current_eid  # should be in VRAKEntity
+            item = app.session().stage().scene().get(path)
+
+            try:
+                targets = cls.input_dialog.process_pattern(path.rsplit('/', 1)[-1])
+            except RuntimeError as e:
+                Input.message_box(cls.current_context.app, "Create Selector", e.message)
                 return
-            targets = inputs.get_value('Selector patterns')
 
             # Create the ShaderAssign and the Selector:
-            parent_path, name = path.rsplit('/', 1)
-            assigner = '/'.join((parent_path, name + 'Assign'))
-            selector_path = '/'.join((assigner, name + 'Selector'))
-            app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')
-            app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
-            app.cmds.item.set_properties(selector_path, [], patterns=targets)
+            assigner = item.entity()._create_selector(app, path, targets)
 
             # Connect the shader with the ShaderAssign
-            app.cmds.item.set_properties(assigner, [],
-                                         targets='@./' + name + 'Selector',
-                                         shader=os.path.relpath(path, assigner).replace('\\', '/'))
-            app.cmds.ctrl.opinions.refresh(path, [path, assigner])
-            app.cmds.ctrl.scenes.refresh(path, [path, assigner])
-    
+            app.cmds.item.current.set(assigner)
+            app.cmds.ctrl.opinions.refresh(assigner, [path, assigner])
+            app.cmds.ctrl.scenes.refresh(assigner, [path, assigner])
+        cls.clear()
+
+
+class TargetingEntity(object):
+
+    def __init__(self):
+        super(TargetingEntity, self).__init__()
+
+    @classmethod
+    def make_create_selector_dialog(cls, main_window):
+        from vrak.gui.selector_dialog import ExtendedCreateSelectorDialog
+        return ExtendedCreateSelectorDialog(main_window)
+
+    def create_selector(self, exec_context):
+        StaticInput.close()
+
+        with exec_context.log_section('Creating Selector'):
+            StaticInput.current_context = exec_context
+            app = exec_context.app
+
+            StaticInput.input_dialog = self.make_create_selector_dialog(app.plugins().get_gui())
+            StaticInput.input_dialog.set_vray_attributes_list(self.get_vray_attributes())
+            StaticInput.input_dialog.set_vsl_load_items(self.get_vsl_load_items(app))
+            StaticInput.current_eid = self.eid
+
+            StaticInput.show()
+
+    def _create_selector(self, app, path, targets):
+        """
+        Create and return a new Assigner or Selector into path and targeting targets
+        """
+        raise NotImplementedError()
+
+    @staticmethod
+    def get_vray_attributes():
+        try:
+            import maya.cmds
+        except ImportError:
+            return []
+
+        list_usr_attr = []
+
+        for node in maya.cmds.ls(transforms=True):
+            try:
+                usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
+                if not usr_attr:
+                    continue
+                if not usr_attr.endswith("=sel"):
+                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
+                    list_usr_attr.append(usr_attr)
+                else:
+                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
+            except ValueError:
+                pass
+        return list_usr_attr
+
+    @staticmethod
+    def get_vsl_load_items(app):
+        vsl_scenes = dict()
+        scene = app.session().stage().scene(refreshed=True)
+        for item_id, item in scene.iteritems():
+            if item.is_active() and item.is_branch_active() and (item.kind() == 'VSL_Load'):
+                vsl_scenes[item_id] = item
+        return vsl_scenes
+
+
+class EntityWithTargets(TargetingEntity):
+
+    def _create_selector(self, app, path, targets):
+        parent_path, name = self.eid.rsplit('/', 1)
+        selector_path = '/'.join((path, name + 'Selector'))
+        app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
+        app.cmds.item.set_properties(selector_path, [], patterns=targets)
+        app.cmds.item.set_properties(self.eid, [],
+                                     targets='@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/'))
+        return selector_path
+
+    def get_nodes_from_pattern(self, cook_context, patterns, type='Node'):
+        import fnmatch
+
+        plugins = []
+        patterns = self._get_patterns(patterns)
+        for pattern in patterns:
+            matching_nodes = []
+            if pattern.startswith('@'):
+                # The target is a selector
+                selector = self.get_entity_from_path(cook_context.app, pattern[1:])
+                matching_nodes = selector.get_selected_nodes(cook_context, type)
+            else:
+                nodes = []
+                for node_type in type.split('|'):
+                    nodes = nodes + cook_context.get_vray().utils.findByType(node_type)
+                for node in nodes:
+                    if fnmatch.fnmatch(node.name(), pattern):
+                        matching_nodes.append(node)
+            cook_context.debug_log("Matching Nodes: %r", [node.name() for node in matching_nodes])
+            plugins.extend(matching_nodes)
+        return plugins
+
+@etype
+class Shader(VRAKEntity, TargetingEntity):
+
+    def __init__(self, eid, **param_values):
+        super(Shader, self).__init__(eid, **param_values)
+        self._scene = None
+        self._vrscene = None
+
+    @VRAKEntity.exec_name
+    def create_shading(self, exec_context):
+        self.create_selector(exec_context)
+
+    def _create_vrscene(self, cook_context):
+        raise NotImplementedError()
+
+    def _get_plugin(self, cook_context, name):
+        if self._vrscene is None:
+            self._vrscene = self._create_vrscene(cook_context)
+        try:
+            plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
+        except KeyError:
+            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
+        return plugin
+
+    def get_material_plugin(self, cook_context):
+        raise NotImplementedError()
+
+    def get_texture_plugin(self, cook_context):
+        raise NotImplementedError()
+
+    def _create_selector(self, app, path, targets):
+        parent_path, name = self.eid.rsplit('/', 1)
+        if path == self.eid:
+            path = parent_path
+        assigner = '/'.join((path, name + 'Assign'))
+        selector_path = '/'.join((assigner, name + 'Selector'))
+        app.cmds.item.change_kind(assigner, [], None, 'ShaderAssign')
+        app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
+        app.cmds.item.set_properties(selector_path, [], patterns=targets)
+        app.cmds.item.set_properties(assigner, [],
+                                     targets='@./' + os.path.relpath(selector_path, assigner).replace('\\', '/'),
+                                     shader=os.path.relpath(self.eid, assigner).replace('\\', '/'))
+        return assigner
+
+    def pre_cook(self, cook_context):
+        self._vrscene = None  # refresh scene
+
+
+class GeomWithTargets(Geom, EntityWithTargets):
+
+    @VRAKEntity.exec_name
+    def create_selector(self, exec_context):
+        super(GeomWithTargets, self).create_selector(exec_context)
+
+
 @etype
 class Settings(VRAKEntity):
     pass
@@ -245,13 +429,9 @@ class Render(Executable):
 
             maya.cmds.setAttr(
                 name+'.postTranslatePython', 
-                'import vrak.scene; vrak.scene.Scene.get().cook(%r)'%(self.eid,), 
+                'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
                 type='string'
             )
-            # Update ui can be done in mel: scrollField -edit -text "blabla" vrayPostTranslatePythonCallbackControl;
-            # or in python:
-            #if control( "vrayPostTranslatePythonCallbackControl", query=True, ex = True):
-            #    scrollField("vrayPostTranslatePythonCallbackControl", edit = True, text = toAdd)
 
         except Exception as err:
             raise Exception('Error while configuring maya for entity execution:\n%s\n\n(Did you set VRAY as Renderer?)'%(err,))
@@ -274,8 +454,6 @@ class Render(Executable):
                 except Exception as e:
                     print e
                 maya.mel.eval('pgYetiVRayPreRender')
-                #maya.mel.eval('pgYetiMentalRayPreRender')
-            #Max add glm prerender
             if render_params.get('USE_GLM', False):
                 print 'Using Golaem'
                 try:
@@ -290,13 +468,11 @@ class Render(Executable):
                 maya.cmds.setAttr(name+'.globopt_light_doDefaultLights', default_lighting and 1 or 0)
         
         if run_render:
-            #maya.mel.eval('RenderIntoNewWindow')
             camera = self._get_camera()
             if camera:
                 cmd = 'renderWindowRenderCamera("render", "", "%s")'%(self._get_camera(),)
             else:
                 cmd = 'RenderIntoNewWindow'
-            #print '----MEL EVAL:', cmd
             maya.mel.eval(cmd)
 
     @Executable.exec_name
@@ -328,3 +504,9 @@ Magic Extra Parameters you can use on the Renderers:
 class Util(VRAKEntity):
     pass
 
+
+class UtilWithTargets(Util, EntityWithTargets):
+
+    @VRAKEntity.exec_name
+    def create_selector(self, exec_context):
+        super(UtilWithTargets, self).create_selector(exec_context)

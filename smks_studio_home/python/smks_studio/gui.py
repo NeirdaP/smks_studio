@@ -6,7 +6,7 @@ from qtpy import QtCore
 
 from kabaret import flow
 
-from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot
+from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, ProjectsMap, CreateProjectAction
 from kabaret.app.actors.flow.actor import Flow
 from kabaret.app.ui import gui
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
@@ -37,10 +37,19 @@ else:
     got_ingrid = True
 
 
+class CreateOrganProjectAction(CreateProjectAction):
+
+    project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
+
+class OrganProjectMap(ProjectsMap):
+
+    create_organ_project = flow.Child(CreateOrganProjectAction)
+
+
 class SmksHome(Home):
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
-    projects = Home.projects
+    projects = flow.Child(OrganProjectMap)
     sep = flow.Separator()
     news = flow.Computed().ui(editor="label", label='')
     sep2 = flow.Separator()
@@ -118,7 +127,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 def configuration_from_preset(preset_name):
     host = "192.168.1.215"
     port = "6379"
-    cluster = "SMKS_DEV"
+    cluster = "SMKS"
     session = "Supamonks"
     password = None
     database = '0'

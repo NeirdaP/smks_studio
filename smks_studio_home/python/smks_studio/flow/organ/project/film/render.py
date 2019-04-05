@@ -557,3 +557,32 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
         return job_id
+
+    def _sync_from_last_job(self, logger):
+        if self.jobs.mapped_names():
+            last_job = self.jobs.mapped_items()[-1]
+            settings = last_job.settings.get()
+
+            if not settings or 'render.cam_names' not in settings:
+                logger('Sync of ', self.oid(), ' failed, cannot find settings')
+                return
+
+            cam_names = settings['render.cam_names']
+            vrak_render_eids = settings['render.vrak_render_eids']
+
+            extension = settings.get('sequence.extension')
+            pools = settings.get('job.pool')
+            priority = settings.get('job.priority')
+            packet_size = settings.get('job.packet_size')
+            paused = settings.get('job.paused')
+
+            self.submit.job_settings.pool.set(pools)
+            self.submit.job_settings.priority.set(priority)
+            self.submit.job_settings.packet_size.set(packet_size)
+            self.submit.job_settings.paused.set(paused)
+
+            self.submit.render_settings.cam_names.set(cam_names)
+            self.submit.render_settings.vrak_render_eids.set(vrak_render_eids)
+            self.submit.sequence_settings.extension.set(extension)
+
+            logger('Sync', self.oid(), 'done')

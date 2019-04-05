@@ -13,9 +13,7 @@ class Environment(Settings):
         env_plugins = vray.utils.findByType('SettingsEnvironment')
         if not env_plugins:
             name = 'VRAK_SettingsEnvironment'
-            exec_context.log('Creating SettingEnvironment %r'%(name,))
             env_plugin = vray.utils.create('SettingsEnvironment', name)
             return env_plugin
 
-        exec_context.log('Using existsing SettingEnvironment %r'%(env_plugins[0],))
         return env_plugins[0]

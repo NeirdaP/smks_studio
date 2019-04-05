@@ -9,6 +9,8 @@ from ...file.path import FolderMixin
 from .shot import Shots
 from .layout import Layout
 
+from ...utils.flow_utils import SyncWithDiskAction
+
 
 class RemoveThisSequenceAction(flow.Action):
 
@@ -93,6 +95,10 @@ class Sequence(flow.Object, FolderMixin):
     override_stage = flow.Child(SeqVrakStage)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
+    def _sync_with_disk(self, logger, recursive=False):
+        self.layout._sync_with_disk(logger, recursive)
+        self.shots._sync_with_disk(logger, recursive)
+
 
 class CreateSequenceAction(flow.Action):
 
@@ -119,6 +125,7 @@ class Sequences(flow.Map, FolderMixin):
     film = flow.Parent()
 
     create_sequence = flow.Child(CreateSequenceAction)
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
     @classmethod
     def mapped_type(cls):
@@ -131,3 +138,30 @@ class Sequences(flow.Map, FolderMixin):
 
     def path_basename(self):
         return ''
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.path()
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                '.' not in name
+                and '-' not in name
+                and name != 'bank'
+                and os.path.isdir(path+'/'+name)
+            )
+        ]
+        for name in sorted(folders):
+            if name not in self.mapped_names():
+                logger('Adding Sequence', self.oid(), name)
+                self.create_sequence.sequence_name.set(name)
+                self.create_sequence.run(None)
+            else:
+                logger(' skipping creation of', name, '(already exists)')
+            if recursive:
+                seq = self.get_mapped(name)
+                seq._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))

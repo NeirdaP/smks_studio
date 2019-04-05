@@ -659,7 +659,7 @@ class Casting(flow.Map):
 
     def get_maya_namespaces(self, for_dept=None):
         '''
-        Used by the Bake jobs.
+        Used by the Bake files.
         The for_dept param can be None or a string like 'Anim' (used by the old pipe)
         '''
         ret = []
@@ -736,3 +736,45 @@ class Casting(flow.Map):
         ret = {}
         [ ret.update(casting_item.get_namespaced_static_caches()) for casting_item in self.mapped_items() ]
         return ret
+
+    def _sync_with_disk(self, logger, maya_scene_path):
+        import re
+        import os
+
+        namespace_pattern = re.compile("\"\w+\d+\" -rfn \"(.*)RN\"")
+        file_pattern = re.compile("\"P:/KABARET_PROJECTS(.*).ma\"")
+        if os.path.isfile(maya_scene_path):
+            self.clear()
+            with open(maya_scene_path) as fd:
+                for line in fd:
+                    if 'setAttr' in line:
+                        break
+                    if not line.startswith('file -rdi'):
+                        continue
+                    namespace = namespace_pattern.search(line)
+                    if not namespace:
+                        logger("Cannot find namespace in maya referencing for %r" % self.name())
+                        continue
+                    filename = file_pattern.search(line)
+                    if not filename:
+                        logger("Cannot find file path in maya referencing for %r" % self.name())
+                        continue
+                    namespace = namespace.group(1)
+                    filename = filename.group(1)
+                    oid = filename.replace('/WORK', '').split('/shad', 1)[0]
+                    for asset_type in ['CAMS', 'PROPS', 'CHARS', 'SETS', 'LIGHTSETS']:
+                        if asset_type in oid:
+                            oid = oid.replace(asset_type, 'assets')
+                    try:
+                        asset = self.root().session().get_actor('Flow').get_object(oid)
+                    except (flow.MappedNameError, flow.MissingRelationError):
+                        logger("Setting casting: ", oid, "does not exist, this asset has been skipped")
+                    else:
+                        if namespace not in self.mapped_names():
+                            try:
+                                self.add_asset(asset, cast_id=int(namespace.split('_id', 1)[-1]))
+                            except ValueError:
+                                logger("Setting casting: ", namespace, " already exists, this asset has been skipped")
+                        else:
+                            logger("Setting casting: ", namespace, " already exists, this asset has been skipped")
+        logger(" Sync Casting of", self.oid(), "done")

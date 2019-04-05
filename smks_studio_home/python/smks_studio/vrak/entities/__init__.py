@@ -1,17 +1,16 @@
-
-
-
 from . import factories
 
+
 def get_factories():
-    # import module defining entities so that they are registered in the factory:
-    # NB: this must be done before instantiating the factory.
-    #OBSOLETE: from . import asset_selector
-    from . import smedge_submit
-    from . import scene_list
-    from . import mipmapper
-    
+    # project_factory = factories.ProjectVrakEntityFactory()
+
     smks_factory = factories.SmksVrakEntityFactory()
-    project_factory = factories.ProjectVrakEntityFactory()
-    
-    return [smks_factory, project_factory]
+    td_factory = factories.TDVrakEntityFactory()
+    td_shadnet_factory = factories.TDShadnetVrakEntityFactory()
+    td_bds_factory = factories.TDBDSShadnetVrakEntityFactory()
+    td_utils_factory = factories.TDUtilsVrakEntityFactory()
+    td_overrides_factory = factories.TDTweakVrakEntityFactory()
+    td_lights_factory = factories.TDLightVrakEntityFactory()
+
+    return [smks_factory, td_factory, td_shadnet_factory, td_bds_factory,
+            td_utils_factory, td_overrides_factory, td_lights_factory]

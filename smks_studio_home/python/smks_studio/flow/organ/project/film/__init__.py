@@ -10,6 +10,7 @@ from ...file.path import FolderMixin
 from .shared_vrak import SharedVraks
 from .sequence import Sequences
 
+from ...utils.flow_utils import SyncWithDiskAction
 
 class CreateEditCutAction(flow.Action):
 
@@ -94,7 +95,9 @@ class Films(flow.Map, FolderMixin):
 
     create_film = flow.Child(CreateFilmAction)
     _remove_film = flow.Child(RemoveFilmAction)
-    
+
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         return Film
@@ -108,3 +111,26 @@ class Films(flow.Map, FolderMixin):
 
     def _fill_row_cells(self, row, item):
         row['Name'] = item.name()
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.path()
+        folders = [
+            name for name in
+            os.listdir(path)
+            if os.path.isdir(path+'/'+name)
+        ]
+        for name in folders:
+            if name not in self.mapped_names():
+                logger('Adding Film', name)
+                self.create_film.film_name.set(name)
+                self.create_film.run(None)
+            else:
+                logger(' skipping creation of', name, '(already exists)')
+            if recursive:
+                film = self.get_mapped(name)
+                film.bank._sync_with_disk(logger, recursive)
+                film.sequences._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))

@@ -1,11 +1,14 @@
-﻿
-from ._sn_entity import VRAKShadNetFactory, SN_BaseEntity, Param, VRSceneObject
-from ..._base_entities import ChoiceParam
+﻿from vrak.entities.vrak_entities.factory import VRAKShadNetFactory
+from vrak.entities._base_entities import ChoiceParam, Param, FileParam
+from vrak.entities.vrak_entities.maya_to_vrak import VRSceneObject
+
+from ._sn_entity import SN_BaseEntity
+
 
 @VRAKShadNetFactory.register
 class SN_BitmapTex(SN_BaseEntity):
     
-    filename = Param('')
+    filename = FileParam()
 
     repeat_u = Param(1.0)
     repeat_v = Param(1.0)
@@ -24,6 +27,7 @@ class SN_BitmapTex(SN_BaseEntity):
 
     @classmethod
     def create_plugin(cls, scene, namespace, filename, repeat_uv, gamma_value, color_offset_plugin=None):
+        import vray
         gamma = gamma_value
 
         bitmap_plugin = VRSceneObject(scene, 'BitmapBuffer', 'bitmapBuffer_'+namespace)
@@ -124,14 +128,13 @@ class SN_BitmapTex(SN_BaseEntity):
         )
         return tex
 
-    def get_plugin(self, scene):
-        offset_ent = self.get_sub_entity(scene.cook_context, 'ColorOffset')
+    def get_plugin(self, scene, cook_context):
+        offset_ent = self.get_sub_entity(cook_context, 'ColorOffset')
 
         if offset_ent is None:
             color_offset_plugin = None
         else:
-            color_offset_plugin = offset_ent.get_plugin(scene)
+            color_offset_plugin = offset_ent.get_plugin(scene, cook_context)
 
-
-        return self.create_plugin(scene, self.eid, self.filename, (self.repeat_u, self.repeat_v), self._get_gamma(), color_offset_plugin)
-
+        return self.create_plugin(scene, self.eid, self.filename.get(), (self.repeat_u, self.repeat_v),
+                                  self._get_gamma(), color_offset_plugin)

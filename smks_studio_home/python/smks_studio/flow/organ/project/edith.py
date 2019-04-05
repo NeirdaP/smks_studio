@@ -6,6 +6,7 @@ from ..file.browsing.browser import FolderBrowser
 from ..file.path import FolderMixin
 from ..file.reversion_file import ReversionFile
 
+from ..utils.flow_utils import SyncWithDiskAction
 
 class ExploreFolderMixinEditAction(ExploreEditAction):
     
@@ -49,7 +50,10 @@ class Cut(flow.Object, FolderMixin):
 
     def on_validate(self, rvs_file):
         pass
-    
+
+    def _sync_with_disk(self, logger, recursive=False):
+        logger('  Not Disk Sync for Cuts...')
+
 class CreateCutAction(flow.Action):
 
     _edit = flow.Parent()
@@ -77,10 +81,38 @@ class Cuts(flow.Map, FolderMixin):
     explore = flow.Child(ExploreFolderMixinEditAction)
     create_cut = flow.Child(CreateCutAction)
 
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         return Cut
-        
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.edit.path() # !!! BEWARE: not using self.path() here...
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                '.' not in name
+                and '-' not in name
+                and os.path.isdir(path+'/'+name)
+            )
+        ]
+        for name in folders:
+            if name not in self.mapped_names():
+                logger('Adding Cut', self.oid(), name)
+                self.create_cut.cut_name.set(name)
+                self.create_cut.run(None)
+            else:
+                logger(' skipping creation of', name, '(already exists)')
+            if recursive:
+                cut = self.get_mapped(name)
+                cut._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
+
 class Edit(flow.Object, FolderMixin):
     
     edith = flow.Parent(2)
@@ -88,6 +120,9 @@ class Edit(flow.Object, FolderMixin):
     
 #    def _get_path_folder_object(self):
 #        return self.edith
+
+    def _sync_with_disk(self, logger, recursive=False):
+        self.cuts._sync_with_disk(logger, recursive)
 
 class CreateEditAction(flow.Action):
 
@@ -114,7 +149,9 @@ class Edith(flow.Map, FolderMixin):
     project = flow.Parent()
 
     create_edit = flow.Child(CreateEditAction)
-    
+
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         return Edit
@@ -126,3 +163,28 @@ class Edith(flow.Map, FolderMixin):
             edit = self.add(edit_name)
             self.touch()
         return edit
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.path()
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                '.' not in name
+                and '-' not in name
+                and os.path.isdir(path+'/'+name)
+            )
+        ]
+        for name in folders:
+            if name not in self.mapped_names():
+                logger('Adding Edit', name)
+                edit = self.get_or_create_edit(name)
+            else:
+                logger(' skipping creation of', name, '(already exists)')
+                edit = self.get_mapped(name)
+            if recursive:
+                edit._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))

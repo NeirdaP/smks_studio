@@ -1,8 +1,3 @@
-'''
-
-
-'''
-
 from vrak.entities.vrak_entities import Param, ChoiceParam
 from vrak.entities.vrak_entities.selectors import Selector, Selector_V2
 
@@ -11,11 +6,11 @@ from .factories import SmksVrakEntityFactory
 @SmksVrakEntityFactory.register
 class AssetSelector(Selector):
 
-    asset_name = flow.Param('')
-    ids = flow.Param('*')
-    shape_patterns = flow.Param('')
+    asset_name = Param('')
+    ids = Param('*')
+    shape_patterns = Param('')
     composition_mode = ChoiceParam(['Remove', 'Add'], 'Add')
-    _use_cache = flow.Param(False)
+    _use_cache = Param(False)
     
     def _get_plugin_patterns(self):
         return self._get_asset_patterns()
@@ -49,9 +44,9 @@ class AssetSelector(Selector):
 @SmksVrakEntityFactory.register
 class AssetSelector_V2(Selector_V2):
 
-    asset_name = flow.Param('')
-    ids = flow.Param('*')
-    shape_patterns = flow.Param('')
+    asset_name = Param('')
+    ids = Param('*')
+    shape_patterns = Param('')
     
     def _build_local_patterns(self):
         return self._get_asset_patterns()

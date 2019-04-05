@@ -422,8 +422,10 @@ class SendVrakToBank(flow.Action):
             self.message.set("Cannot find lighting vrak stage %r :o !" % lighting_stage_path)
             return self.get_result(close=False)
 
+        asset_path = 'ASSETS/%s/%s' % (asset.asset_type_name(), asset.name())
         for opinion in opinions:
-            if opinion.owner() == lighting_stage and opinion not in root_opinions:
+            if opinion.owner() == lighting_stage and opinion not in root_opinions\
+                    and opinion.path().startswith(asset_path):
                 opinion.change_owner(asset_stage)
 
         lighting_stage.save(True)
@@ -1048,3 +1050,6 @@ class Lighting(ShotTask):
         else:
             self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+
+    def _sync_with_disk(self, logger, recursive=False):
+        self.render._sync_from_last_job(logger)

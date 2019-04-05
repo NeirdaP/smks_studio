@@ -175,7 +175,6 @@ class AlembicLoader(Geom):
         try:
             mesh = self._make_mesh(cook_context)
             node = self._make_node(mesh, cook_context)
-            cook_context.log('Created Alembic Proxy: %r'%(node.name(),))
         except:
             import traceback
             traceback.print_exc()

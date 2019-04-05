@@ -97,4 +97,3 @@ class AbstractApp(object):
         for view in self._views:
             if view.accept_event(event):
                 view.receive_event(event)
-                
