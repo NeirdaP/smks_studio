@@ -986,60 +986,19 @@ class PlayBlastPanel(QtWidgets.QWidget):
             )
             raise
 
-    def watch_process(self, process, on_process_ended):
-        import time
-        import sys
-
-        try:
-            while process and process.returncode is None:
-                time.sleep(2)
-                line = process.stdout.readline()
-                while line:
-                    if 'FATAL' in line.upper():
-                        raise RuntimeError(line)
-                    sys.stdout.write(line)
-                    line = process.stdout.readline()
-                process.stdin.write(' \n')  # check if process is yet available
-        except (OSError, IOError, RuntimeError):
-            if process and process.returncode is None:
-                process.terminate()
-            on_process_ended()
-            raise
-        on_process_ended()
-
     def _blast_async(self, params):
-        import sys
-        import subprocess
-        import maya.cmds
-        import threading
+        import playblast_async
 
-        import smks_studio.flow.organ.organ_procs.maya.playblast_async as playblast_async  # check module
-
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
-        type = params.pop('type')
-        blast = playblast_manager.BlastInfos.create(self.manager.local_path, tmp_file, **params)
-        blast_info_path = os.path.join(blast.path, blast.info_name())
-        mayapy = os.getenv('MAYAPY')
-        if not mayapy:
-            mayapy = os.path.join(os.path.dirname(sys.executable), 'mayapy')
-
-        current_selection = maya.cmds.ls(selection=True)
-        to_export = maya.cmds.ls(selection=True, textures=True, transforms=True)
-        if not to_export:
-            to_export = maya.cmds.ls(textures=True, transforms=True)
-        maya.cmds.select(to_export)
-
-        maya.cmds.file(tmp_file, exportSelected=True, force=True, type='mayaAscii')
-        maya.cmds.select(current_selection)
-
-        process = subprocess.Popen([mayapy, '-u', '-m', playblast_async.__name__, blast_info_path, tmp_file, type],
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        watcher = threading.Thread(target=self.watch_process, args=(process, lambda _blast=blast: self._on_blast_ended(_blast)))
-        watcher.start()
-        return blast
+        params['blast_folder'] = self.manager.local_path
+        params['copy_scene'] = True
+        params['scene_path'] = self.manager.scene_path
+        params['on_blast_ended'] = lambda success, blast: self._on_blast_ended(blast)
+        return playblast_async.launch_playblast_from_maya(**params)
 
     def _on_blast_ended(self, blast):
         blast.check_results()
+        if self.manager.scene_path != blast.scene_path:
+            os.remove(blast.scene_path)
         self.history_panel.on_refresh()
         if blast.has_seq:
             self.history_panel.on_view_sequence(blast)
