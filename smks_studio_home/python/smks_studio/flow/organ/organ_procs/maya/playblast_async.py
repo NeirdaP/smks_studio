@@ -161,7 +161,7 @@ if __name__ == '__main__':
         type = sys.argv[3]
         auto_framing = bool(sys.argv[4]) if (len(sys.argv) > 4) else False
 
-        print "BLAST:", blast_info_path, scene, type
+        print("BLAST:", blast_info_path, scene, type)
         run(blast_info_path, scene, type, auto_framing)
     except Exception as e:
         import traceback
