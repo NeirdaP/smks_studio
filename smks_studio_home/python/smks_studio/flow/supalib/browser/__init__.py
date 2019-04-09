@@ -451,7 +451,7 @@ class ModelsList(AssetList):
         playblast_async.launch_playblast(path, playblast_manager.SEQ, 'persp', False, 0, 0, 256, 256,
                                          1, (160, 160, 160), False, '', [], {},
                                          lambda success, blast, scene_path=path, models=self:
-                                            models._on_blast_ended(success, blast, scene_path), True)
+                                            models._on_blast_ended(success, blast, scene_path), copy_scene=True)
         time.sleep(2.0)
 
     def _on_blast_ended(self, success, blast, scene_path):
