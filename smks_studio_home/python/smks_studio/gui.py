@@ -20,13 +20,11 @@ from smks_studio.resources import flow as _  # register our icons.flow resourses
 
 
 try:
-    from kabaret.jobs import jobs_view
-    from kabaret.jobs import jobs_actor
+    from kabaret.files import files_view
 except ImportError:
-    got_jobs = False
-    print '!!!!!! COULD NOT IMPORT kabaret.jobs !!!!!!!!'
+    got_files = False
 else:
-    got_jobs = True
+    got_files = True
 
 try:
     from kabaret.ingrid import ingrid_view
@@ -104,8 +102,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         type_name = self.register_view_type(ScriptView)
         self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
-        if got_jobs:
-            type_name = self.register_view_type(jobs_view.JobsView)
+        if got_files:
+            type_name = self.register_view_type(files_view.FilesView)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_ingrid:
@@ -119,9 +117,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         replace default ones.
         '''
         Flow(self, CustomHomeRootType=SmksHomeRoot)
-
-        if got_jobs:
-            jobs_actor.Jobs(self)
 
 
 def configuration_from_preset(preset_name):
