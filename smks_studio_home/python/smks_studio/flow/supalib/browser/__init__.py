@@ -1,7 +1,6 @@
 import glob
 import os
 import random
-import pymongo
 import sqlite3
 from collections import OrderedDict
 
@@ -560,11 +559,6 @@ class Files(flow.DynamicMap):
             self.cursor.execute("ALTER TABLE files ADD COLUMN author varchar(32)")
             self.connection.commit()
 
-        self.mongo_client = pymongo.MongoClient()
-        self.mongo_db = self.mongo_client['supalib']
-        if not self.mongo_db.files.find({}).count():
-            self.mongo_db.files.create_index([('path', pymongo.TEXT)])
-
         self.assets = OrderedDict()
         self.assets[self.MODEL] = self.models
         self.assets[self.IMAGE] = self.images
@@ -626,7 +620,6 @@ class Files(flow.DynamicMap):
         self.cursor.execute("DELETE FROM files")
         self.cursor.execute("DELETE FROM files_tags")
         self.connection.commit()
-        self.mongo_db.files.remove({})
         for assets in self.assets.values():
             assets.clear()
 
@@ -696,15 +689,6 @@ class Files(flow.DynamicMap):
         for row in self.cursor.fetchall():
             result[row[0]] = {'path': row[1], 'tags': row[2].split(',') if row[2] else []}
         return result
-
-    def mongo_all_files(self):
-        return self.mongo_db.files.find()
-
-    def mongo_find_files(self, filter):
-        return self.mongo_db.files.find({'$text': {'$search': filter}})
-
-    def mongo_find_files_from_tag(self, tag):
-        return self.mongo_db.files.find({'tags': { '$regex': '[^\\s]*%s[^\\n]*' % tag, '$options': "i" }})
 
     def redis_all_files(self):
         files = []
@@ -840,48 +824,6 @@ class SQLSpeedTestAction(flow.Action):
             count = len(all_files)
             for item in all_files:
                 path = item
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total count: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n" % (count, first_duration, total_duration))
-
-        return self.get_result(close=False)
-
-
-class MongoSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the mongo database and "
-                         "measure the actual time taken to read all file entries")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-        start = time.time()
-        all_files = self._folder.files.mongo_all_files()
-        count = all_files.count()
-        for item in all_files:
-            path = item['path']
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            all_files = self._folder.files.mongo_all_files()
-            count = all_files.count()
-            for item in all_files:
-                path = item['path']
             end = time.time()
             total_duration = total_duration + (end - start)
         total_duration = total_duration / 100
@@ -1062,50 +1004,6 @@ class SQLSearchSpeedTestAction(flow.Action):
         return self.get_result(close=False)
 
 
-class MongoSearchSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    filter = flow.Param('mov')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the sql database and "
-                         "measure the actual time taken to search a file corresponding to the filter")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        filter = self.filter.get()
-
-        start = time.time()
-        files = self._folder.files.mongo_find_files(filter)
-        count = files.count()
-        found_items = list(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.files.mongo_find_files(filter)
-            count = files.count()
-            found_items = list(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (first_duration, total_duration, len(found_items)))
-
-        return self.get_result(close=False)
-
-
 class FileSystemSearchSpeedTestAction(flow.Action):
     _folder = flow.Parent()
     filter = flow.Param('mov')
@@ -1275,50 +1173,6 @@ class RedisSearchTagSpeedTestAction(flow.Action):
         return self.get_result(close=False)
 
 
-class MongoSearchTagSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    tag = flow.Param('free')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the sql database and "
-                         "measure the actual time taken to search a file with the given tag")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        tag = self.tag.get()
-
-        start = time.time()
-        files = self._folder.files.mongo_find_files_from_tag(tag)
-        count = files.count()
-        found_items = list(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.files.mongo_find_files_from_tag(tag)
-            count = files.count()
-            found_items = list(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (first_duration, total_duration, len(found_items)))
-        print found_items
-        return self.get_result(close=False)
-
-
 class FileSystemSearchTagSpeedTestAction(flow.Action):
 
     _folder = flow.Parent()
@@ -1380,10 +1234,6 @@ class Folder(flow.Object):
     sql_speed_test = flow.Child(SQLSpeedTestAction)
     sql_search_speed_test = flow.Child(SQLSearchSpeedTestAction)
     sql_tag_seach_speed_test = flow.Child(SQLSearchTagSpeedTestAction)
-
-    mongo_speed_test = flow.Child(MongoSpeedTestAction)
-    mongo_search_speed_test = flow.Child(MongoSearchSpeedTestAction)
-    mongo_tag_seach_speed_test = flow.Child(MongoSearchTagSpeedTestAction)
 
     file_system_speed_test = flow.Child(FileSystemSpeedTestAction)
     file_system_search_speed_test = flow.Child(FileSystemSearchSpeedTestAction)
