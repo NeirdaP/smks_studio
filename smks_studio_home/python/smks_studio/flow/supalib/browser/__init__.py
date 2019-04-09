@@ -1389,8 +1389,6 @@ class Folder(flow.Object):
     file_system_search_speed_test = flow.Child(FileSystemSearchSpeedTestAction)
     file_system_tag_seach_speed_test = flow.Child(FileSystemSearchTagSpeedTestAction)
 
-    _add_file_action = flow.Child(AddFlowFileAction)
-
     def add(self, file_path, category=None):
         return self.files.add(file_path, category)
 

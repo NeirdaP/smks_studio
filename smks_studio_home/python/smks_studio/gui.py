@@ -1,6 +1,5 @@
 import sys
 import getpass
-import traceback
 
 from qtpy import QtCore
 
@@ -20,7 +19,7 @@ from smks_studio.resources import flow as _  # register our icons.flow resourses
 
 
 try:
-    from kabaret.files import files_view
+    from files_view.view import FilesView
 except ImportError:
     got_files = False
 else:
@@ -103,7 +102,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_files:
-            type_name = self.register_view_type(files_view.FilesView)
+            type_name = self.register_view_type(FilesView)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_ingrid:
