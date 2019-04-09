@@ -139,6 +139,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         type_name = self.register_view_type(ScriptView)
         self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
+        if got_files:
+            type_name = self.register_view_type(files_view.FilesView)
+            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
         if script_view:
             type_name = self.register_view_type(script_view)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
