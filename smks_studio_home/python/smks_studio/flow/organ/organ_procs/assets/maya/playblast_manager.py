@@ -511,7 +511,7 @@ class PlayBlastManager(object):
     def _get_maya(self):
         try:
             import maya.cmds  # @UnusedImport
-            import maya.mel   # @UnusedImport
+            import maya
         except ImportError:
             raise PlayblastError("You cannot blast outside of Maya.")
         return maya
@@ -635,8 +635,8 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         
         if camera:
-            maya_cameras = maya.cmds.ls(camera + '*', type='camera') \
-                           + maya.cmds.listRelatives(camera, children=True, type='camera')
+            maya_cameras = (maya.cmds.ls(camera + '*', type='camera') or []) \
+                           + (maya.cmds.listRelatives(camera, children=True, type='camera') or [])
             if maya_cameras:
                 camera = maya_cameras[0]
             else:
