@@ -10,30 +10,27 @@ from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, Pr
 from kabaret.app.actors.flow.actor import Flow
 from kabaret.app.ui import gui
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
+from kabaret.script_view import ScriptView
 from kabaret.app import resources
+
+from smks_studio.news_feed import NewsUtils, can_edit
 
 from smks_studio.resources import gui as _ # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
 
-try:
-    from kabaret.script_view import ScriptView
-except ImportError:
-    script_view = None
-else:
-    script_view = ScriptView
 
 try:
-    from kabaret.jobs import jobs_view
-    from kabaret.jobs import jobs_actor
+    from kabaret.files import files_view
 except ImportError:
-    got_jobs = False
+    got_files = False
 else:
-    got_jobs = True
+    got_files = True
 
 try:
     from kabaret.ingrid import ingrid_view
 except ImportError:
     got_ingrid = False
+    print '!!!!!! COULD NOT IMPORT kabaret.ingrid !!!!!!!!'
 else:
     got_ingrid = True
 
@@ -41,7 +38,6 @@ else:
 class CreateOrganProjectAction(CreateProjectAction):
 
     project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
-
 
 class OrganProjectMap(ProjectsMap):
 
@@ -52,16 +48,16 @@ class SmksHome(Home):
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap)
-    # sep = flow.Separator()
-    # news = flow.Computed().ui(editor="label", label='')
-    # sep2 = flow.Separator()
-    # news_utils = flow.Child(NewsUtils).ui(hidden=not can_edit())
-    #
-    # def compute_child_value(self, child_value):
-    #     if child_value is self.news:
-    #         self.news.set(self.news_utils._read_news())
-    #     else:
-    #         return super(SmksHome, self).compute_child_value(child_value)
+    sep = flow.Separator()
+    news = flow.Computed().ui(editor="label", label='')
+    sep2 = flow.Separator()
+    news_utils = flow.Child(NewsUtils).ui(hidden=not can_edit())
+
+    def compute_child_value(self, child_value):
+        if child_value is self.news:
+            self.news.set(self.news_utils._read_news())
+        else:
+            return super(SmksHome, self).compute_child_value(child_value)
 
 
 class SmksHomeRoot(AbstractHomeRoot):
@@ -73,66 +69,26 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     
     def __init__(self, *args, **kwargs):
+        from qtpy import QtWidgets, QtCore
+
         super(SmksSessionToolBar, self).__init__(*args, **kwargs)
-        self.supa_network_btn = None
-        self.init_supa_network_btn()
-
-        self.launcher_btn = None
-        self.launcher_dialog = None
-
-        self.init_launcher_btn()
-
-        actions = self.actions()
-        sep_action = self.insertSeparator(actions[4])
-        self.insertWidget(sep_action, self.launcher_btn)
-        self.insertWidget(sep_action, self.supa_network_btn)
-
-    def flow_view(self):
-        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
-        return self.session.find_view(FlowView.view_type_name())
-
-    def init_supa_network_btn(self):
-        from qtpy import QtWidgets
-
         self.supa_network_btn = QtWidgets.QPushButton(self)
         icon = resources.get_icon(('icons.gui', 'supa_network'))
         self.supa_network_btn.setMinimumSize(30, 30)
+
+        actions = self.actions()
+        sep_action = self.insertSeparator(actions[4])
+        self.insertWidget(sep_action, self.supa_network_btn)
 
         self.supa_network_btn.resize(30, 30)
         self.supa_network_btn.setIcon(icon)
         self.supa_network_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.supa_network_btn.clicked.connect(self.open_supa_network)
 
-    def init_launcher_btn(self):
-        from qtpy import QtWidgets
-
-        self.launcher_btn = QtWidgets.QPushButton(self)
-        icon = resources.get_icon(('icons.gui', 'apps'))
-        self.launcher_btn.setMinimumSize(30, 30)
-
-        self.launcher_btn.resize(30, 30)
-        self.launcher_btn.setIcon(icon)
-        self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
-        self.launcher_btn.clicked.connect(self.open_launcher)
-
     @classmethod
     def open_supa_network(cls):
         import webbrowser
         webbrowser.open(cls.SUPA_NETWORK)
-
-    def open_launcher(self):
-        from qtpy import QtWidgets
-
-        from smks_studio import launcher_dialog
-
-        if self.launcher_dialog:
-            self.launcher_dialog.close()
-
-        try:
-            self.launcher_dialog = launcher_dialog.LauncherDialog(self, self.session)
-            self.launcher_dialog.show()
-        except RuntimeError as e:
-            QtWidgets.QMessageBox.critical(self, "Launcher error", e.message)
 
 
 class SmksGuiSession(gui.KabaretStandaloneGUISession):
@@ -143,12 +99,11 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         type_name = self.register_view_type(SmksSessionToolBar)
         self.add_view(type_name)
 
-        if script_view:
-            type_name = self.register_view_type(script_view)
-            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
+        type_name = self.register_view_type(ScriptView)
+        self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
-        if got_jobs:
-            type_name = self.register_view_type(jobs_view.JobsView)
+        if got_files:
+            type_name = self.register_view_type(files_view.FilesView)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_ingrid:
@@ -162,9 +117,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         replace default ones.
         '''
         Flow(self, CustomHomeRootType=SmksHomeRoot)
-
-        if got_jobs:
-            jobs_actor.Jobs(self)
 
 
 def configuration_from_preset(preset_name):
