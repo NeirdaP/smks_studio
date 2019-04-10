@@ -19,7 +19,7 @@ from smks_studio.resources import flow as _  # register our icons.flow resourses
 
 
 try:
-    from files_view.view import FilesView
+    from browser_view.view import BrowserView
 except ImportError:
     got_files = False
 else:
@@ -102,7 +102,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_files:
-            type_name = self.register_view_type(FilesView)
+            type_name = self.register_view_type(BrowserView)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_ingrid:

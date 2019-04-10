@@ -12,9 +12,61 @@ except ImportError:
 from kabaret.app import resources
 from ..resources import gui  # icon resources
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
-from kabaret.app.ui.gui.widgets.flow.navigation_control import NavigationOIDControls, NavigationHistoryControls
+from kabaret.app.ui.gui.widgets.flow.navigation_control import NavigationOIDControls
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowDialogView
-from kabaret.app.ui.gui.widgets.editors import editor_factory
+
+from .layout import FlowLayout
+from .file_viewer import FileViewer
+
+def _add_menu_action(menu, session, label, data, enabled, icon_ref, action_callback):
+    action_oid = data['oid']
+    action = menu.addAction(label, lambda oid=action_oid: action_callback(oid))
+    if not enabled:
+        action.setEnabled(False)
+    if icon_ref and icon_ref[1]:
+        try:
+            icon = resources.get_icon(icon_ref)
+        except resources.NotFoundError as err:
+            session.log_debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
+        else:
+            action.setIcon(icon)
+    return action
+
+
+def _build_menu_from_flow_object(menu, session, flow_object, run_action):
+        actions = session.cmds.Flow.get_object_actions(flow_object.oid())
+
+        last_group = None
+
+        for index, group, path, data in actions:
+            enabled = data.get('ui', {}).get('enabled', True)
+            icon_name = data.get('action_icon', 'action')
+            if isinstance(icon_name, basestring):
+                icon_ref = ('icons.flow', icon_name)
+            else:
+                icon_ref = icon_name
+            label = data.get('ui', {}).get('label')
+            if len(path) > 1 or label is None:
+                label = ' > '.join(
+                    name.strip('_').replace('_', ' ').title()
+                    for name in path
+                )
+            if last_group != group:
+                menu.addSeparator()
+                last_group = group
+            _add_menu_action(menu, session, label, data, enabled, icon_ref, run_action)
+
+
+def _get_icon(icon_name, resource_folder, for_widget=None):
+    if isinstance(icon_name, basestring):
+        icon_ref = (resource_folder, icon_name)
+    else:
+        icon_ref = icon_name
+    try:
+        icon = resources.get_icon(icon_ref, for_widget)
+    except resources.NotFoundError:
+        return None
+    return icon
 
 
 class SelectionBehavior(object):
@@ -57,16 +109,17 @@ class ScrollArea(QtWidgets.QScrollArea):
         pass
 
 
-class ItemButton(QtWidgets.QWidget):
+class FileItem(QtWidgets.QWidget):
     image_missing = None
     scaled_image_missing = None
 
     def __init__(self, parent, browser, category, file, tags):
-        super(ItemButton, self).__init__(parent)
+        super(FileItem, self).__init__(parent)
 
         file_dir, file_name = os.path.split(file)
 
         self.browser = browser
+
         layout = QtWidgets.QVBoxLayout()
         layout.setSpacing(0)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -91,11 +144,7 @@ class ItemButton(QtWidgets.QWidget):
         self.file = file
         self.category = category
 
-        if not self.image_missing:
-            image_path = resources.get('icons.gui', 'image_missing')
-            self.image_missing = QtGui.QPixmap(image_path).scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding)
-            self.scaled_image_missing = self.image_missing.scaled(200, 200, QtCore.Qt.KeepAspectRatioByExpanding)
-        self.orgPix = self.image_missing
+        self.orgPix = self.get_missing_pixmap()
         self.pixmap = self.scaled_image_missing
         self.thumb.setPixmap(self.pixmap)
 
@@ -119,26 +168,30 @@ class ItemButton(QtWidgets.QWidget):
         self.thumb.setAutoFillBackground(True)
         self.label.setAutoFillBackground(True)
 
-    def update_thumbnail(self):
-        # TODO: ask thumbnail to flow
-        file_dir, file_name = os.path.split(self.file)
+    @classmethod
+    def get_missing_pixmap(cls):
+        if not cls.image_missing:
+            image_path = resources.get('icons.gui', 'image_missing')
+            cls.image_missing = QtGui.QPixmap(image_path).scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding)
+            cls.scaled_image_missing = cls.image_missing.scaled(200, 200, QtCore.Qt.KeepAspectRatioByExpanding)
+        return cls.image_missing
 
-        image_file = os.path.join(file_dir, '.thumbs', file_name + '.png')
-        if not os.path.isfile(image_file):
-            image_file = os.path.join(file_dir, file_name + '.png')
-            if not os.path.isfile(image_file):
-                return
-        if image_file is None:
+    def update_thumbnail(self):
+        current_object = self.browser.view.current_object()
+        file_object = current_object.get_file(self.category, self.file)
+
+        thumbnail_path = file_object.get_thumbnail_path()
+        if thumbnail_path is None:
             pixmap = QtGui.QPixmap(self.file)
         else:
-            pixmap = QtGui.QPixmap(image_file)
+            pixmap = QtGui.QPixmap(thumbnail_path)
         if pixmap and not pixmap.isNull() and pixmap != self.orgPix:
             self.orgPix = pixmap
             self.pixmap = self.orgPix.scaled(self.width(), self.width(), QtCore.Qt.KeepAspectRatioByExpanding)
             self.thumb.setPixmap(self.pixmap)
 
     def showEvent(self, event):
-        super(ItemButton, self).showEvent(event)
+        super(FileItem, self).showEvent(event)
         self.update_thumbnail()
 
     def enterEvent(self, event):
@@ -158,57 +211,21 @@ class ItemButton(QtWidgets.QWidget):
         session = self.browser.view.session
         current_object = self.browser.view.current_object()
         file_object = current_object.get_file(self.category, self.file)
-        actions = session.cmds.Flow.get_object_actions(file_object.oid())
-
-        last_group = None
-
-        for index, group, path, data in actions:
-            enabled = data.get('ui', {}).get('enabled', True)
-            icon_name = data.get('action_icon', 'action')
-            if isinstance(icon_name, basestring):
-                icon_ref = ('icons.flow', icon_name)
-            else:
-                icon_ref = icon_name
-            label = data.get('ui', {}).get('label')
-            if len(path) > 1 or label is None:
-                label = ' > '.join(
-                    name.strip('_').replace('_', ' ').title()
-                    for name in path
-                )
-            if last_group != group:
-                self.menu.addSeparator()
-                last_group = group
-            self.add_menu_action(label, data, enabled, icon_ref, self.run_action)
-
-    def add_menu_action(self, label, data, enabled, icon_ref, action_callback):
-        session = self.browser.view.session
-
-        action_oid = data['oid']
-        action = self.menu.addAction(label, lambda oid=action_oid: action_callback(oid))
-        if not enabled:
-            action.setEnabled(False)
-        if icon_ref and icon_ref[1]:
-            try:
-                icon = resources.get_icon(icon_ref, self)
-            except resources.NotFoundError as err:
-                session.log_debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
-            else:
-                action.setIcon(icon)
-        return action
+        _build_menu_from_flow_object(self.menu, session, file_object, self.run_action)
 
     def run_action(self, action_oid):
         k_view = self.browser.view
         session = k_view.session
 
         if not session.cmds.Flow.action_needs_dialog(action_oid):
-            result = session.cmds.Flow.run_action(action_oid, None)
+            session.cmds.Flow.run_action(action_oid, None)
             return
 
         k_view.show_action_dialog(action_oid)
 
     def mousePressEvent(self, event):
         self.browser.item_pressed(self)
-        super(ItemButton, self).mousePressEvent(event)
+        super(FileItem, self).mousePressEvent(event)
 
     def eventFilter(self, target, event):
         handled = False
@@ -219,7 +236,7 @@ class ItemButton(QtWidgets.QWidget):
                 if event.modifiers() == QtCore.Qt.CTRL:
                     behavior = 0
                 elif event.button() == QtCore.Qt.RightButton:
-                    if self.browser.isSelected(self):
+                    if self.browser.is_selected(self):
                         behavior = 0
 
                 if event.button() == QtCore.Qt.LeftButton:
@@ -231,7 +248,7 @@ class ItemButton(QtWidgets.QWidget):
                     behavior = behavior | SelectionBehavior.SELECT
                 self.browser.select(self, behavior)
                 handled = True
-        super(ItemButton, self).eventFilter(target, event)
+        super(FileItem, self).eventFilter(target, event)
         return handled
 
     def set_thumb_size(self, size):
@@ -251,19 +268,16 @@ class FileBrowser(ScrollArea):
         self.cbxList = []
         self.flowLayout = FlowLayout()
         self.flowLayout.setContentsMargins(5, 5, 5, 5)
-        self.flowLayout.setContentsMargins(5, 5, 5, 5)
-        self.setContentsMargins(6, 6, 6, 6)
 
         self.filter = ''
-
         self.category = 'M'
 
         self.files = []
         self._current_item = None
-        self.pressed_item = None
+        self._pressed_item = None
         self._selected = set()
 
-        self.loading_index = 0
+        self._loading_index = 0
         self.page_count = 20
 
         self.thumb_size = 150
@@ -271,16 +285,15 @@ class FileBrowser(ScrollArea):
         self.context_menu = QtWidgets.QMenu(self)
         self.context_menu.addAction('Refresh', self.refresh)
 
-        mainWidget = QtWidgets.QWidget()
-        mainWidget.setLayout(self.flowLayout)
+        main_widget = QtWidgets.QWidget()
+        main_widget.setLayout(self.flowLayout)
 
         self.setWidgetResizable(True)
-        self.setWidget(mainWidget)
+        self.setWidget(main_widget)
 
         self.status_label = QtWidgets.QLabel("No result found")
         self.status_label.setAlignment(QtCore.Qt.AlignCenter)
-        self.status_label.setStyleSheet("QLabel{background:none;border:none; color:white;font-size:14pt}")
-        self.status_label.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding)
+        self.status_label.setStyleSheet("QLabel{background:none;border:none;font-size:14pt}")
         self.flowLayout.addWidget(self.status_label)
         self.status_label.hide()
 
@@ -355,7 +368,7 @@ class FileBrowser(ScrollArea):
         self.files = []
         self._current_item = None
         self._selected = set()
-        self.loading_index = 0
+        self._loading_index = 0
 
     def clear_and_refresh_buttons(self):
         self.clear()
@@ -363,21 +376,21 @@ class FileBrowser(ScrollArea):
         self.update_size(self.size())
 
     def load_file_items(self):
-        files = self.files[self.loading_index:self.loading_index + self.page_count]
+        files = self.files[self._loading_index:self._loading_index + self.page_count]
         for file in files:
             path = file[0]
             file = file[1]
             filePath = path
 
             # File Thumbnail
-            imageBtn = ItemButton(self.widget(), self, self.category, filePath, file['tags'])
+            imageBtn = FileItem(self.widget(), self, self.category, filePath, file['tags'])
             imageBtn.set_thumb_size(self.thumb_size)
 
             self.flowLayout.addWidget(imageBtn)
-            self.loading_index = self.loading_index + 1
 
         self.setCursor(QtCore.Qt.ArrowCursor)
-        if self.loading_index < len(self.files):
+        self._loading_index = self._loading_index + self.page_count
+        if self._loading_index < len(self.files):
             self.setCursor(QtCore.Qt.WaitCursor)
             QtCore.QTimer.singleShot(60, self.ensure_page_filled)
 
@@ -422,7 +435,7 @@ class FileBrowser(ScrollArea):
             self._current_item = None
             self.current_changed.emit()
 
-    def isSelected(self, item):
+    def is_selected(self, item):
         return item in self._selected
 
     def selected_items(self):
@@ -431,7 +444,13 @@ class FileBrowser(ScrollArea):
     def current_item(self):
         return self._current_item
 
+    def rebuild_menu(self):
+        self.context_menu.clear()
+        self.context_menu.addAction('Refresh', self.refresh)
+        self.context_menu.addMenu(self.view.object_menu)
+
     def popup_context_menu(self, pos):
+        self.rebuild_menu()
         if not self._current_item:
             m = self.context_menu
             m.exec_(self.viewport().mapToGlobal(pos))
@@ -444,12 +463,6 @@ class FileBrowser(ScrollArea):
             self.load_file_items()
         else:
             self.setCursor(QtCore.Qt.ArrowCursor)
-
-    def _unpause(self, item):
-        self.session.cmds.Jobs.set_job_paused(item.jid(), False)
-
-    def _delete(self, item):
-        self.session.cmds.Jobs.delete_job(item.jid())
 
     def dragEnterEvent(self, event):
         md = {}
@@ -478,15 +491,16 @@ class FileBrowser(ScrollArea):
         )
 
         if not connection_targets:
-            if self.view.current_oid() and self.view.current_oid() != '/Home':
-                m = QtWidgets.QMenu(self)
-                a = m.addAction('Show %r' % oids[0])
-                a.triggered.connect(
-                    lambda toggled=None: self.view.goto(oids[0])
-                )
-                m.exec_(QtGui.QCursor.pos())
-            else:
-                self.view.goto(oids[0])
+            if self.view.can_goto(oids[0]):
+                if self.view.current_oid() and self.view.current_oid() != '/Home':
+                    m = QtWidgets.QMenu(self)
+                    a = m.addAction('Show %r' % oids[0])
+                    a.triggered.connect(
+                        lambda toggled=None: self.view.goto(oids[0])
+                    )
+                    m.exec_(QtGui.QCursor.pos())
+                else:
+                    self.view.goto(oids[0])
             return
 
         m = QtWidgets.QMenu(self)
@@ -496,21 +510,10 @@ class FileBrowser(ScrollArea):
                 lambda toggled=None, _target_oid=target_oid, _oids=oids, _urls=urls:
                     self.run_drop_action(_target_oid, _oids, _urls)
             )
-            icon = self._get_icon(icon_name)
+            icon = _get_icon(icon_name ,'icons.flow', self)
             if icon is not None:
                 a.setIcon(icon)
         m.exec_(QtGui.QCursor.pos())
-
-    def _get_icon(self, icon_name, resource_folder='icons.flow'):
-        if isinstance(icon_name, basestring):
-            icon_ref = (resource_folder, icon_name)
-        else:
-            icon_ref = icon_name
-        try:
-            icon = resources.get_icon(icon_ref, self)
-        except resources.NotFoundError:
-            return None
-        return icon
 
     def run_drop_action(self, action_oid, oids, urls):
         k_view = self.view
@@ -534,7 +537,7 @@ class FileBrowser(ScrollArea):
             self.status_label.setMinimumSize(size)
 
     def item_pressed(self, item):
-        self.pressed_item = item
+        self._pressed_item = item
 
     def mousePressEvent(self, event):
         if event.button() == QtCore.Qt.LeftButton:
@@ -543,7 +546,7 @@ class FileBrowser(ScrollArea):
         super(FileBrowser, self).mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
-        if self.drag_position is not None and self.drag_action is None and self.pressed_item:
+        if self.drag_position is not None and self.drag_action is None and self._pressed_item:
             if (event.pos() - self.drag_position).manhattanLength() > QtWidgets.QApplication.startDragDistance():
                 self.start_drag()
         super(FileBrowser, self).mouseMoveEvent(event)
@@ -552,8 +555,8 @@ class FileBrowser(ScrollArea):
         if self.view.allow_drag:
             drag = QtGui.QDrag(self)
             data = QtCore.QMimeData()
-            data.setText(self.pressed_item.file.replace('\\', '/'))
-            selected = {self.pressed_item}
+            data.setText(self._pressed_item.file.replace('\\', '/'))
+            selected = {self._pressed_item}
             selected.update(self._selected)
             data.setUrls([QtCore.QUrl.fromLocalFile(item.file) for item in selected])
             drag.setMimeData(data)
@@ -569,7 +572,7 @@ class FileBrowser(ScrollArea):
 
     def eventFilter(self, target, event):
         if event.type() == QtCore.QEvent.MouseButtonRelease:
-            self.pressed_item = None
+            self._pressed_item = None
             if target is self:
                 if event.button() == QtCore.Qt.LeftButton:
                     event.accept()
@@ -605,337 +608,11 @@ class FileBrowser(ScrollArea):
         return pixmap
 
 
-class Form(QtWidgets.QFrame):
-
-    def __init__(self, parent):
-        super(Form, self).__init__(parent)
-
-        self.form_layout = FlowLayout(self)
-        # self.form_layout.setVerticalSpacing(10)
-        # self.form_layout.setHorizontalSpacing(20)
-        self.setLayout(self.form_layout)
-        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
-
-    def clear(self):
-        while self.form_layout.count():
-            item = self.form_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-    def addWidget(self, widget):
-        self.form_layout.addWidget(widget)
-
-    def addItem(self, item):
-        self.form_layout.addItem(item)
-
-
-class FileViewer(QtWidgets.QFrame):
-
-    class Editor(QtWidgets.QWidget):
-
-        def __init__(self, parent, session, oid, editor_type, ui_config):
-            super(FileViewer.Editor, self).__init__(parent)
-            # self.setFlags(QtCore.Qt.ItemIsEnabled)  # not selectable
-
-            self.ui_config = ui_config
-            self.session = session
-            self.oid = oid
-
-            lo = QtWidgets.QHBoxLayout()
-            self.setLayout(lo)
-            lo.setSpacing(0)
-            lo.setContentsMargins(0,0,0,0)
-
-            self._editor = editor_factory().create(
-                self, editor_type, self.ui_config
-            )
-
-            getter = self._get_value
-            if self._editor.needs_choices():
-                getter = self._get_value_and_choices
-            self._editor.configure(getter, self._set_value)
-
-            self._editor.set_editable(self.ui_config.get('editable', True))
-
-            self._editor.setToolTip(self.ui_config.get('tooltip', None))
-
-            self.layout().addWidget(self._editor, stretch=100)
-            self.layout().addStretch()
-
-            self._editor.update()
-
-        def _get_value_and_choices(self):
-            value = self._get_value()
-            choices = self.session.cmds.Flow.get_value_choices(self.oid)
-            return value, choices
-
-        def _get_value(self):
-            return self.session.cmds.Flow.get_value(self.oid)
-
-        def _set_value(self, new_value):
-            self.session.cmds.Flow.set_value(self.oid, new_value)
-            self._editor.update()
-
-    def __init__(self, parent, session, view):
-        super(FileViewer, self).__init__(parent)
-        self.session = session
-        self.view = view
-        self.file = None
-        self.file_path = ''
-
-        self.main_layout = QtWidgets.QVBoxLayout(self)
-        self.setLayout(self.main_layout)
-
-        self.hide_button = QtWidgets.QPushButton("hide")
-        self.hide_button.clicked.connect(self.hide)
-        self.main_layout.addWidget(self.hide_button)
-
-        layout = QtWidgets.QHBoxLayout(self)
-        self.layout().addLayout(layout)
-
-        self.image_lbl = QtWidgets.QLabel(self)
-        self.image_lbl.setMinimumSize(256, 256)
-        self.image_lbl.setAlignment(QtCore.Qt.AlignCenter)
-        self.image_lbl.setStyleSheet("QLabel {"
-                                     " background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0.5, "
-                                     " stop: 0 rgb(60,85,90), stop: 1.0 rgb(90,100,120));"
-                                     " color: #080305;"
-                                     " border: 2px solid rgb(200, 180, 170); margin: 0; "
-                                     " padding: 2px;"
-                                     " border-radius: 0;"
-                                     "}")
-
-        self.path_lbl = QtWidgets.QLabel(self)
-        self.path_lbl.setMargin(8)
-
-        self.form = Form(self)
-        self.width_step = 350
-        self.form.setMinimumWidth(self.width_step)
-        self.form.setMaximumWidth(self.width_step*1.1)
-
-        self.buttons_layout = QtWidgets.QHBoxLayout()
-
-        v_layout = QtWidgets.QVBoxLayout(self)
-        v_layout.addWidget(self.path_lbl, 10)
-        v_layout.addWidget(self.form, 80)
-        v_layout.addLayout(self.buttons_layout, 10)
-        v_layout.addStretch()
-
-        layout.addWidget(self.image_lbl, 30)
-        layout.addLayout(v_layout, 60)
-        layout.addStretch(10)
-
-        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
-
-    def set_item(self, category, path):
-        session = self.view.session
-        current_object = self.view.current_object()
-
-        self.file = current_object.get_file(category, path)
-        self.file_path = self.file.path.get()
-        oid = self.file.oid()
-        self.image_lbl.setPixmap(QtGui.QPixmap(self.file.get_thumbnail_path()))
-
-        self.form.clear()
-
-        relations, mapped_names = session.cmds.Flow.ls(oid, context='Flow.details', show_hidden=False)
-
-        action_btns = []
-
-        self.reformat_path_label()
-
-        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
-            child_oid = oid + '/' + relation_name
-            text = ui_config.get('label')
-            if text is None:
-                text = relation_name
-            if is_action:
-                editor = QtWidgets.QPushButton(text)
-                editor.clicked.connect(lambda _oid=child_oid: self.run_action(_oid))
-                action_btns.append(editor)
-                continue
-            if relation_type in ('Param', 'Computed'):
-                widget = QtWidgets.QWidget(self)
-                hl = QtWidgets.QHBoxLayout(widget)
-                hl.setContentsMargins(0, 0, 0, 0)
-                widget.setLayout(hl)
-                if text:
-                    label = QtWidgets.QLabel(widget)
-                    label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
-                    label.setFixedHeight(30)
-                    label.setMargin(5)
-                    label.setText(text)
-
-                    hl.addWidget(label, 20, QtCore.Qt.AlignTop)
-                editor = self.Editor(widget, session, child_oid,
-                                     ui_config.get('editor_type'), ui_config)
-                hl.addWidget(editor, 80, QtCore.Qt.AlignTop)
-                hl.addItem(QtWidgets.QSpacerItem(10, 10))
-                widget.setMaximumWidth(self.width_step)
-                widget.setMinimumWidth(self.width_step*0.95)
-
-                self.form.addWidget(widget)
-
-        while self.buttons_layout.count():
-            item = self.buttons_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-        if action_btns:
-            widget = QtWidgets.QWidget(self)
-            vl = FlowLayout(widget)
-            widget.setLayout(vl)
-            vl.setSpacing(1)
-            vl.setContentsMargins(10,10,10,10)
-
-            for editor in action_btns:
-                editor.setFixedWidth(150)
-                vl.addWidget(editor)
-
-            self.buttons_layout.addWidget(widget)
-        self.update_size()
-
-    def reset(self):
-        self.image_lbl.setPixmap(QtGui.QPixmap())
-
-    def resizeEvent(self, event):
-        self.form.setMaximumWidth(self.width())
-        super(FileViewer, self).resizeEvent(event)
-        self.update_size()
-
-    def update_size(self):
-        if self.image_lbl.width() > self.image_lbl.height():
-            width = min(350, self.image_lbl.width())
-            self.image_lbl.setMaximumSize(width, width)
-
-        self.reformat_path_label()
-
-        width = self.form.width()
-        leftover = float(width % self.width_step)
-        if 0.1 < leftover/float(self.width_step) < 0.9:
-            size = (int(width / self.width_step)) * self.width_step
-            size = max(self.width_step, size)
-            self.form.setMaximumWidth(size * 1.1)
-
-    def reformat_path_label(self):
-        path = self.file_path.split('/')
-        self.path_lbl.setText("<h4 style='font-weight: bold; color: #EE88A0'>%s</h4>" % self.file_path)
-        if len(path) > 4 and self.path_lbl.sizeHint().width() > self.width() * 0.6:
-            path = path[:2] + [folder if len(folder) < 8 else '...' for folder in path[2:-2]] + path[-2:]
-            squeezed = False
-            new_path = []
-            for p in path:
-                if p == '...':
-                    if not squeezed:
-                        new_path.append(p)
-                    squeezed = True
-                else:
-                    new_path.append(p)
-                    squeezed = False
-            self.path_lbl.setText("<h4 style='font-weight: bold; color: #EE88A0'>%s</h4>" % '/'.join(new_path))
-
-
-    def run_action(self, action_oid):
-        k_view = self.view
-        session = k_view.session
-
-        if not session.cmds.Flow.action_needs_dialog(action_oid):
-            result = session.cmds.Flow.run_action(action_oid, None)
-            result = result or {}
-            return
-
-        k_view.show_action_dialog(action_oid)
-
-
-class FlowLayout(QtWidgets.QLayout):
-
-    def __init__(self, parent=None):
-        super(FlowLayout, self).__init__(parent)
-        self.itemList = []
-
-    def __del__(self):
-        item = self.takeAt(0)
-        while item:
-            item = self.takeAt(0)
-
-    def addItem(self, item):
-        self.itemList.append(item)
-
-    def count(self):
-        return len(self.itemList)
-
-    def itemAt(self, index):
-        if index >= 0 and index < len(self.itemList):
-            return self.itemList[index]
-        return None
-
-    def takeAt(self, index):
-        if index >= 0 and index < len(self.itemList):
-            return self.itemList.pop(index)
-        return None
-
-    def expandingDirections(self):
-        return QtCore.Qt.Orientations(QtCore.Qt.Orientation(0))
-
-    def hasHeightForWidth(self):
-        return True
-
-    def heightForWidth(self, width):
-        height = self.doLayout(QtCore.QRect(0, 0, width, 0), True)
-        return height
-
-    def setGeometry(self, rect):
-        super(FlowLayout, self).setGeometry(rect)
-        self.doLayout(rect, False)
-
-    def sizeHint(self):
-        return self.minimumSize()
-
-    def minimumSize(self):
-        size = QtCore.QSize()
-        for item in self.itemList:
-            size = size.expandedTo(item.minimumSize())
-        size += QtCore.QSize(2 * self.contentsMargins().top(), 2 * self.contentsMargins().top())
-        return size
-
-    def doLayout(self, rect, testOnly):
-        x = rect.x() + self.contentsMargins().left()
-        y = rect.y() + self.contentsMargins().top()
-        lineHeight = 0
-
-        for item in self.itemList:
-            widget = item.widget()
-            if widget:
-                if widget.isHidden():
-                    continue
-                spaceX = self.spacing() + widget.style().layoutSpacing(QtWidgets.QSizePolicy.PushButton,
-                                                                       QtWidgets.QSizePolicy.PushButton,
-                                                                       QtCore.Qt.Horizontal)
-                spaceY = self.spacing() + widget.style().layoutSpacing(QtWidgets.QSizePolicy.PushButton,
-                                                                       QtWidgets.QSizePolicy.PushButton,
-                                                                       QtCore.Qt.Vertical)
-            else:
-                spaceX = spaceY = 0
-            nextX = x + item.sizeHint().width() + spaceX
-            if nextX - spaceX > rect.right() and lineHeight > 0:
-                x = rect.x() + self.contentsMargins().left()
-                y = y + lineHeight + spaceY
-                nextX = x + item.sizeHint().width() + spaceX
-                lineHeight = 0
-
-            if not testOnly:
-                item.setGeometry(QtCore.QRect(QtCore.QPoint(x, y), item.sizeHint()))
-
-            x = nextX
-            lineHeight = max(lineHeight, item.sizeHint().height())
-
-        return y + lineHeight - rect.y()
-
-
-class FilesView(DockedView):
+class BrowserView(DockedView):
 
     @classmethod
     def view_type_name(cls):
-        return 'Files'
+        return 'Browser'
 
     def __init__(self, *args, **kwargs):
         self._filter_edit = None
@@ -944,8 +621,9 @@ class FilesView(DockedView):
         self.categories_buttons = None
         self._start_oid = ''
         self.categories = {}
+        self._oid_navigation_enabled = False
 
-        super(FilesView, self).__init__(*args, **kwargs)
+        super(BrowserView, self).__init__(*args, **kwargs)
 
     def _build(self, top_parent, top_layout, main_parent, header_parent, header_layout):
         self.categories_buttons = QtWidgets.QButtonGroup(self)
@@ -970,11 +648,15 @@ class FilesView(DockedView):
         )
         self._navigator.add_on_current_changed(self._on_nav_changed)
 
-        self.nav_ctrl = NavigationHistoryControls(top_parent, self._navigator)
         self.nav_oid = NavigationOIDControls(top_parent, self._navigator)
-
-        top_layout.addWidget(self.nav_ctrl)
-        top_layout.addWidget(self.nav_oid, 100)
+        self.nav_oid.setStyleSheet(
+            "QToolButton:disabled {"
+            "   font: lighter 9px;"
+            "   text-decoration: none;"
+            "}"
+        )
+        top_layout.addStretch(5)
+        top_layout.addWidget(self.nav_oid, 95)
 
         lo = QtWidgets.QVBoxLayout()
         lo.setContentsMargins(15, 10, 15, 10)
@@ -992,7 +674,7 @@ class FilesView(DockedView):
 
         main_parent.setLayout(lo)
 
-        self.view_menu.setTitle('Files')
+        self.view_menu.setTitle('Browser')
         a = self.view_menu.addAction('Refresh', self.refresh)
         a.setShortcut(
             QtGui.QKeySequence(
@@ -1000,13 +682,26 @@ class FilesView(DockedView):
             )
         )
 
+        a = self.view_menu.addAction('Enable Navigation')
+        a.setCheckable(True)
+        a.setChecked(False)
+        a.toggled.connect(self.enable_oid_navigation)
+
+        self.object_menu = self.menubar.addMenu('*')
+
         self.allow_drag = False
+        self.enable_oid_navigation(False)
 
     def _on_filter_change(self):
         self._file_list.set_filter(self._filter_edit.text().lower())
 
+    def enable_oid_navigation(self, enabled=True):
+        self._oid_navigation_enabled = enabled
+        self.nav_oid.setEnabled(enabled)
+
     def refresh(self):
         self.update_categories()
+        self.update_object_actions()
         if self._file_list:
             self._file_list.refresh()
 
@@ -1052,6 +747,20 @@ class FilesView(DockedView):
         self.buttons_layout.addStretch(10)
         self.categories_buttons.button(0).setChecked(True)
 
+    def update_object_actions(self):
+        flow_obj = self.current_object()
+        try:
+            flow_obj.get_categories()
+        except AttributeError:
+            self.object_menu.menuAction().setVisible(False)
+            return
+        self.object_menu.setTitle(flow_obj.name())
+
+        self.object_menu.clear()
+        session = self.session
+        _build_menu_from_flow_object(self.object_menu, session, flow_obj, self.run_action)
+        self.object_menu.menuAction().setVisible(True)
+
     def category_changed(self):
         self._file_list.set_category(self.categories[self.categories_buttons.checkedId()]['id'])
 
@@ -1063,13 +772,17 @@ class FilesView(DockedView):
             self._viewer.reset()
             self._viewer.hide()
 
+    def can_goto(self, oid):
+        return self._oid_navigation_enabled
+
     def goto(self, oid):
-        self._navigator.goto(oid, new_view=False)
+        if self.can_goto(oid):
+            self._navigator.goto(oid, new_view=False)
 
     def _on_nav_changed(self):
-        view_title = self._navigator.current_oid()
-        self.set_view_title('Files @ %s' % (view_title,))
         self.nav_oid.update()
+        view_title = self._navigator.current_oid()
+        self.set_view_title('Browser @ %s' % (view_title,))
         self.refresh()
 
     def current_oid(self):
@@ -1084,20 +797,21 @@ class FilesView(DockedView):
         self.refresh()
 
     def receive_event(self, event, data):
-        if not self.isVisible():
+        return
+
+    def run_action(self, action_oid):
+        k_view = self
+        session = k_view.session
+
+        if not session.cmds.Flow.action_needs_dialog(action_oid):
+            session.cmds.Flow.run_action(action_oid, None)
             return
 
-        if event == 'joblist_touched':
-            self.refresh()
+        self.show_action_dialog(action_oid)
 
-        elif event == 'job_touched':
-            jid = data['jid']
-            self.refresh_job(jid)
-
-    # This func name is needed by actions created by self._mapped_action_manager
     def show_action_dialog(self, action_oid):
         if not self.session.cmds.Flow.action_needs_dialog(action_oid):
-            self.run_action(action_oid, None)
+            self.run_action(action_oid)
             return
 
         dialog = FlowDialogView(
