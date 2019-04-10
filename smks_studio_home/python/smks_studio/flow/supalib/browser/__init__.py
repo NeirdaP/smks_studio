@@ -1,7 +1,5 @@
-import glob
 import os
 import random
-import sqlite3
 from collections import OrderedDict
 
 import kabaret.flow as flow
@@ -527,7 +525,6 @@ class Files(flow.DynamicMap):
 
     _folder = flow.Parent()
     path = flow.Computed()
-    sqlite_DB_path = flow.Computed()
 
     models = flow.Child(ModelsList)
     shaders = flow.Child(ShadersList)
@@ -540,24 +537,6 @@ class Files(flow.DynamicMap):
         super(Files, self).__init__(parent, name)
         self.sql_path = os.path.join(self._folder.path.get(), 'files.db')
         initialized = os.path.isfile(self.sql_path)
-        self.connection = sqlite3.connect(self.sql_path)
-        self.cursor = self.connection.cursor()
-        self.connection.execute("PRAGMA read_uncommitted = true;")
-        if not initialized:
-            self.cursor.execute("CREATE TABLE files (id INTEGER PRIMARY KEY AUTOINCREMENT, path varchar(512), "
-                                "author varchar(32))")
-            self.cursor.execute("CREATE TABLE files_tags "
-                                "(file_id INTEGER, tag_name varchar(32), "
-                                "FOREIGN KEY(file_id) REFERENCES files(id))")
-            self.cursor.execute("CREATE UNIQUE INDEX file_index "
-                                "on files (path)")
-            self.connection.commit()
-
-        try:
-            self.cursor.execute("SELECT author FROM files")
-        except sqlite3.OperationalError:
-            self.cursor.execute("ALTER TABLE files ADD COLUMN author varchar(32)")
-            self.connection.commit()
 
         self.assets = OrderedDict()
         self.assets[self.MODEL] = self.models
@@ -583,14 +562,8 @@ class Files(flow.DynamicMap):
     def _configure_child(self, child):
         child.path.set(self.map_data[child.name()])
 
-    def __del__(self):
-        self.connection.commit()
-        self.connection.close()
-
     def compute_child_value(self, child_value):
-        if child_value is self.sqlite_DB_path:
-            self.sqlite_DB_path.set(self.sql_path)
-        elif child_value is self.path:
+        if child_value is self.path:
             self.path.set(self._folder.path.get())
         else:
             super(Files, self).compute_child_value(child_value)
@@ -611,15 +584,7 @@ class Files(flow.DynamicMap):
     def _fill_row_cells(self, row, item):
         row['File'] = item.path.get().replace(self._folder.path.get(), '')
 
-    def touch(self):
-        super(Files, self).touch()
-        self.connection.commit()
-
     def clear(self):
-        self.connection.commit()
-        self.cursor.execute("DELETE FROM files")
-        self.cursor.execute("DELETE FROM files_tags")
-        self.connection.commit()
         for assets in self.assets.values():
             assets.clear()
 
@@ -656,58 +621,6 @@ class Files(flow.DynamicMap):
         file_data['tags'] = ' '.join([tag.lower() for tag in tags])
         self.assets[category].set(file_path, file_data)
 
-    def update_file_tags(self, file):
-        if file.category.get() and file.category.get() != '?':
-            path = file.path.get()
-            file_doc = self.assets[file.category.get()].get(path)
-            file_doc['tags'] = ' '.join([tag.lower() for tag in file.tags.get()])
-            self.assets[file.category.get()].set(path, file_doc)
-
-    def sql_all_files(self):
-        self.cursor.execute('SELECT id, path, GROUP_CONCAT(tag_name)'
-                            ' FROM files LEFT JOIN files_tags ON id=file_id GROUP BY id')
-        result = dict()
-        for row in self.cursor.fetchall():
-            result[row[0]] = {'path': row[1], 'tags': row[2].split(',') if row[2] else []}
-        return result
-
-    def sql_find_files(self, filter):
-        if not filter:
-            self.cursor.execute('SELECT path FROM files')
-        else:
-            self.cursor.execute('SELECT path FROM files WHERE path like ? GROUP BY id', ('%'+filter+'%',))
-        return [row[0] for row in self.cursor.fetchall()]
-
-    def sql_find_files_from_tag(self, tag, file_filter=''):
-        if not file_filter and not tag:
-            self.cursor.execute('SELECT id, path, GROUP_CONCAT(tag_name) FROM files LEFT JOIN files_tags ON id=file_id '
-                                ' GROUP BY id')
-        else:
-            self.cursor.execute('SELECT id, path, GROUP_CONCAT(tag_name) FROM files LEFT JOIN files_tags ON id=file_id '
-                                ' WHERE tag_name like ? AND path like ? GROUP BY id', ('%'+tag+'%', '%'+file_filter+'%'))
-        result = dict()
-        for row in self.cursor.fetchall():
-            result[row[0]] = {'path': row[1], 'tags': row[2].split(',') if row[2] else []}
-        return result
-
-    def redis_all_files(self):
-        files = []
-        for asset in self.assets.values():
-            files += asset.get_all()
-        return files
-
-    def redis_find_files(self, filter):
-        files = []
-        for asset in self.assets.values():
-            files += asset.find_files(filter)
-        return files
-
-    def redis_find_files_from_tag(self, tag, file_filter=''):
-        files = []
-        for asset in self.assets.values():
-            files += asset.find_files_by_tag(tag, file_filter)
-        return files
-
     def get_assets_list(self, category):
         return self.assets[category]
 
@@ -715,529 +628,12 @@ class Files(flow.DynamicMap):
         return self.assets.keys()
 
 
-class SpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the database and "
-                         "measure the actual time taken to read all file entries")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-        start = time.time()
-        count = len(self._folder.files)
-        for item in self._folder.files.mapped_items():
-            path = item.path.get()
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            count = len(self._folder.files)
-            for item in self._folder.files.mapped_items():
-                path = item.path.get()
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total count: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n" % (count, first_duration, total_duration))
-
-        return self.get_result(close=False)
-
-
-class RedisSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the database and "
-                         "measure the actual time taken to read all file entries")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-        start = time.time()
-        files = self._folder.files.redis_all_files()
-        count = len(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.files.redis_all_files()
-            count = len(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total count: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n" % (count, first_duration, total_duration))
-
-        return self.get_result(close=False)
-
-
-class SQLSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the sql database and "
-                         "measure the actual time taken to read all file entries")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-        start = time.time()
-        all_files = self._folder.files.sql_all_files()
-        count = len(all_files)
-        for item in all_files:
-            path = item
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            all_files = self._folder.files.sql_all_files()
-            count = len(all_files)
-            for item in all_files:
-                path = item
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total count: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n" % (count, first_duration, total_duration))
-
-        return self.get_result(close=False)
-
-
-class FileSystemSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the database and "
-                         "measure the actual time taken to read all file entries from the file system")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-        max_files = len(self._folder.files) - 2
-
-        start = time.time()
-        files = self._folder.get_all_files_from_filesystem(max_files)
-        count = len(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.get_all_files_from_filesystem(max_files)
-            count = len(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total count: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n" % (count, first_duration, total_duration))
-
-        return self.get_result(close=False)
-
-
-class SearchSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    filter = flow.Param('mov')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the redis database and "
-                         "measure the actual time taken to search a file corresponding to the filter")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        filter = self.filter.get()
-
-        start = time.time()
-        count = len(self._folder.files)
-        found_items = [item for item in self._folder.files.mapped_items() if filter in item.path.get()]
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            count = len(self._folder.files)
-            found_items = [item for item in self._folder.files.mapped_items() if filter in item.path.get()]
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total count: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (count, first_duration, total_duration, len(found_items)))
-
-        return self.get_result(close=False)
-
-
-class RedisSearchSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    filter = flow.Param('mov')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the redis database and "
-                         "measure the actual time taken to search a file corresponding to the filter")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        filter = self.filter.get()
-
-        start = time.time()
-        found_items = self._folder.files.redis_find_files(filter)
-        count = len(found_items)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            found_items = self._folder.files.redis_find_files(filter)
-            count = len(found_items)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (first_duration, total_duration, len(found_items)))
-
-        return self.get_result(close=False)
-
-
-class SQLSearchSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    filter = flow.Param('mov')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the sql database and "
-                         "measure the actual time taken to search a file corresponding to the filter")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        filter = self.filter.get()
-
-        start = time.time()
-        files = self._folder.files.sql_find_files(filter)
-        count = len(files)
-        found_items = files
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.files.sql_find_files(filter)
-            count = len(files)
-            found_items = files
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (first_duration, total_duration, len(found_items)))
-
-        return self.get_result(close=False)
-
-
-class FileSystemSearchSpeedTestAction(flow.Action):
-    _folder = flow.Parent()
-    filter = flow.Param('mov')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the sql database and "
-                         "measure the actual time taken to search a file corresponding to the filter by searching in"
-                         " the file system")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-        max_files = len(self._folder.files) - 2
-        filter = self.filter.get()
-
-        start = time.time()
-        files = self._folder.find_files_from_filesystem(filter, max_files)
-        count = len(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.find_files_from_filesystem(filter, max_files)
-            count = len(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total matched items: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n" % (count, first_duration, total_duration))
-
-        return self.get_result(close=False)
-
-
-class SearchTagSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    tag = flow.Param('free')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the redis database and "
-                         "measure the actual time taken to search a file with the given tag")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        tag = self.tag.get()
-
-        start = time.time()
-        count = len(self._folder.files)
-        found_items = [item for item in self._folder.files.mapped_items() if tag in item.tags.get()]
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            count = len(self._folder.files)
-            found_items = [item for item in self._folder.files.mapped_items() if tag in item.tags.get()]
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total count: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (count, first_duration, total_duration, len(found_items)))
-
-        return self.get_result(close=False)
-
-
-class SQLSearchTagSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    tag = flow.Param('free')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the redis database and "
-                         "measure the actual time taken to search a file with the given tag")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        tag = self.tag.get()
-
-        start = time.time()
-        files = self._folder.files.sql_find_files_from_tag(tag)
-        count = len(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.files.sql_find_files_from_tag(tag)
-            count = len(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (first_duration, total_duration, count))
-
-        return self.get_result(close=False)
-
-
-class RedisSearchTagSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    tag = flow.Param('free')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will ask the redis database and "
-                         "measure the actual time taken to search a file with the given tag")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        tag = self.tag.get()
-
-        start = time.time()
-        files = self._folder.files.redis_find_files_from_tag(tag)
-        count = len(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.files.redis_find_files_from_tag(tag)
-            count = len(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("First request duration: %rs\n"
-                         "one request average duration: %rs\n"
-                         "Total matched items: %r" % (first_duration, total_duration, count))
-
-        return self.get_result(close=False)
-
-
-class FileSystemSearchTagSpeedTestAction(flow.Action):
-
-    _folder = flow.Parent()
-    tag = flow.Param('free')
-
-    CANCEL, OK = 'Quit', 'Run'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will measure the actual time taken to search a file with the given tag from "
-                         "filesystem")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-
-        tag = self.tag.get()
-        max_files = len(self._folder.files) - 2
-
-        start = time.time()
-        files = self._folder.find_files_tag_from_filesystem(tag, max_files)
-        count = len(files)
-        end = time.time()
-        first_duration = end - start
-
-        total_duration = 0
-        for i in range(100):
-            start = time.time()
-            files = self._folder.find_files_tag_from_filesystem(tag, max_files)
-            count = len(files)
-            end = time.time()
-            total_duration = total_duration + (end - start)
-        total_duration = total_duration / 100
-
-        self.message.set("Total matched items: %r items\n"
-                         "First request duration: %rs\n"
-                         "one request average duration: %rs\n" % (count, first_duration, total_duration))
-
-        return self.get_result(close=False)
-
-
-class Folder(flow.Object):
+class Library(flow.Object):
 
     path = flow.Param('').ui(editable=False)
     explore = flow.Child(ExploreBrowserAction)
     files = flow.Child(Files)
     reload = flow.Child(ReloadFolderAction)
-
-    flow_speed_test = flow.Child(SpeedTestAction)
-    flow_search_speed_test = flow.Child(SearchSpeedTestAction)
-    flow_tag_seach_speed_test = flow.Child(SearchTagSpeedTestAction)
-
-    redis_speed_test = flow.Child(RedisSpeedTestAction)
-    redis_search_speed_test = flow.Child(RedisSearchSpeedTestAction)
-    redis_tag_seach_speed_test = flow.Child(RedisSearchTagSpeedTestAction)
-
-    sql_speed_test = flow.Child(SQLSpeedTestAction)
-    sql_search_speed_test = flow.Child(SQLSearchSpeedTestAction)
-    sql_tag_seach_speed_test = flow.Child(SQLSearchTagSpeedTestAction)
-
-    file_system_speed_test = flow.Child(FileSystemSpeedTestAction)
-    file_system_search_speed_test = flow.Child(FileSystemSearchSpeedTestAction)
-    file_system_tag_seach_speed_test = flow.Child(FileSystemSearchTagSpeedTestAction)
 
     def add(self, file_path, category=None):
         return self.files.add(file_path, category)
@@ -1331,6 +727,9 @@ class Folder(flow.Object):
                 break
         return files
 
+    def import_file(self, path):
+        pass
+
 
 class InitializeFolderAction(flow.Action):
 
@@ -1356,16 +755,16 @@ class InitializeFolderAction(flow.Action):
         self._browser.touch()
 
 
-class Browser(flow.Map):
+class LibBrowser(flow.Map):
 
-    add_folder = flow.Child(InitializeFolderAction)
+    _parent = flow.Parent()
 
     @classmethod
     def mapped_type(cls):
-        return Folder
+        return Library
 
     def __init__(self, parent, name):
-        super(Browser, self).__init__(parent, name)
+        super(LibBrowser, self).__init__(parent, name)
 
     def has_folder(self, folder_path):
         folder_path = folder_path.replace('\\', '/')
@@ -1374,14 +773,15 @@ class Browser(flow.Map):
                 return True
         return False
 
-    def columns(self):
-        return ['Folder']
+    def get_lib(self, library_name):
+        if self.has_mapped_name(library_name):
+            return self.get_mapped(library_name)
+        return self.add(library_name)
 
-    def _fill_row_cells(self, row, item):
-        row['Folder'] = item.path.get()
-
-    def add(self, path, object_type=None):
-        item_id = len(self) + 1
-        item_name = 'Entry%03d' % item_id
-        folder = super(Browser, self).add(item_name, object_type)
-        folder.path.set(path.replace('\\', '/'))
+    def add(self, library_name, object_type=None):
+        if os.path.isdir(self._parent.path.get()):
+            raise RuntimeError("%s path is not valid ! (%r)" % (self._parent.name(), self._parent.path.get()))
+        library_path = os.path.join(self._parent.path.get(), library_name)
+        library = super(LibBrowser, self).add(library_name, object_type)
+        library.path.set(library_path.replace('\\', '/'))
+        return library
