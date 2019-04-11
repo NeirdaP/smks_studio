@@ -1,4 +1,3 @@
-
 # lib imports
 import os
 
@@ -17,7 +16,6 @@ from ..file.browsing.browser import PDPlayer
 
 
 class InitMayaSettings(flow.Action):
-
     _maya_edit = flow.Parent(2)
 
     def needs_dialog(self):
@@ -28,24 +26,23 @@ class InitMayaSettings(flow.Action):
 
         def messager(message):
             print message
+
         apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
 
 
 class EmptyMayaContext(flow.Object):
-
     message = flow.Label('<h4><font color="orange">Empty Maya disconnected from any Assets or Shots</font></h4>')
     init_settings = flow.Child(InitMayaSettings)
 
 
 class OpenEmptyMayaAction(MayaEdit):
-
     _empty_maya_context = flow.Child(EmptyMayaContext)
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
-    
+
     def _get_child_env(self, button):
         '''Overridden to not use any context node'''
         env = MayaEnv2015(os.environ.copy())
@@ -63,7 +60,8 @@ class OpenEmptyMaxAction(MaxEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
-    
+
+
 #    def _get_child_env(self, button):
 #        '''Overridden to not use any context node'''
 #        env = MayaEnv2015(os.environ.copy())
@@ -90,25 +88,28 @@ class OpenEmptyNukeAction(NukeEdit):
 
 
 class OpenEmptyNatronAction(NatronEdit):
-    
+
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
+
 
 class OpenEmpytPDPlayer(PDPlayer):
-    
+
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
 
+
 class OpenEmptyResolveAction(ResolveEdit):
-    
+
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
+
 
 class OpenEmptyAEAction(AfterFXEdit):
 
@@ -116,15 +117,17 @@ class OpenEmptyAEAction(AfterFXEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable, '-m']
-        
+
+
 class OpenTextEditorAction(TextEditorsAction):
 
     def _get_edited_path(self, button):
         return ''
 
-class _NoArgExecution(EditAction):
 
+class _NoArgExecution(EditAction):
     EXE = None
+
     def _get_executable(self, button):
         return self.EXE
 
@@ -133,7 +136,6 @@ class _NoArgExecution(EditAction):
 
 
 class _NullableNoArgExecution(_NoArgExecution):
-
     EXES = ()
     CANCEL = 'Cancel'
 
@@ -143,7 +145,7 @@ class _NullableNoArgExecution(_NoArgExecution):
             if os.path.exists(p):
                 return p
         return None
-    
+
     def needs_dialog(self):
         if self.find_exe() is None:
             return True
@@ -153,26 +155,25 @@ class _NullableNoArgExecution(_NoArgExecution):
         if self.find_exe() is None:
             self.message.set("Sorry this application is not available")
             return [self.CANCEL]
-        return super(_NullableNoArgExecution, self).needs_dialog()
+        return super(_NullableNoArgExecution, self).get_buttons()
 
     def _get_executable(self, button):
         exe = self.find_exe()
         if exe:
             return exe
         raise ValueError('Could not find any of %r to execute' % (self.EXES,))
-    
+
     def run(self, button):
         if button != self.CANCEL:
             return super(_NullableNoArgExecution, self).run(button)
 
 
 class OpenSmedgeAction(_NoArgExecution):
-    
     ICON = 'smedge'
     EXE = r'I:\bin\Smedge3\SmedgeGui.exe'
-    
+
+
 class OpenPhotoshopAction(_NullableNoArgExecution):
-    
     ICON = 'photoshop'
     EXES = (
         r'D:\Adobe\Adobe Photoshop CS6 (64 Bit)\Photoshop.exe',
@@ -181,11 +182,22 @@ class OpenPhotoshopAction(_NullableNoArgExecution):
 
 
 class OpenGuerillaAction(_NullableNoArgExecution):
-    
     ICON = 'guerilla'
     EXES = (
-        r'I:\bin\GuerillaRender\guerilla.exe',
+        r'I:\bin\GuerillaRender\2.1.0b19_smks\guerilla.exe',
     )
+
+    def _get_child_env(self, button):
+        import os
+        import sys
+        env = os.environ.copy()
+        env['PATH'] += ';' + r'I:\bin\_TMP\Yeti\Yeti-v2.0.25_Maya2015\bin'
+        env['RLM_License'] = '5053@SUPAFARM01'
+        env['GUERILLA'] = os.path.dirname(self.find_exe())
+        env['GUERILLA_PYTHON_LIBRARY'] = r"I:\bin\Python273_KBR\python27.dll"
+        env['SAMPLES'] = os.path.join(os.path.dirname(os.path.dirname(self.find_exe())), "samples").replace('\\', '/')
+        env['PYTHONHOME'] = sys
+        return env
 
 
 class OpenKritaAction(_NullableNoArgExecution):
@@ -219,17 +231,13 @@ class OpenSubstanceAction(_NullableNoArgExecution):
         r'I:\bin\Allegorithmic\Substance Painter\Substance Painter.exe'
     )
 
+
 class OpenMariAction(_NullableNoArgExecution):
     ICON = 'mari'
     EXES = (
         r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe',
     )
 
-    def _get_child_env(self, button):
-        import os
-        env = os.environ.copy()
-        env['foundry_LICENSE'] = '4101@supafarm01'
-        return env
 
 class OpenToonzAction(_NullableNoArgExecution):
     ICON = 'open_toonz'
@@ -237,11 +245,13 @@ class OpenToonzAction(_NullableNoArgExecution):
         r'I:\bin\OpenToonz\OpenToonz.exe',
     )
 
+
 class OpenHoudiniAction(_NullableNoArgExecution):
     ICON = 'houdini'
     EXES = (
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinifx.exe',
     )
+
 
 class OpenHoudiniCoreAction(_NullableNoArgExecution):
     ICON = 'houdini'
@@ -249,14 +259,15 @@ class OpenHoudiniCoreAction(_NullableNoArgExecution):
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
     )
 
+
 class OpenMusterAction(OpenMusterConsoleAction):
 
     def run(self, button):
         self._muster = self.root().project().muster
         super(OpenMusterAction, self).run(button)
 
+
 class Launchers(flow.Object):
-    
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
     guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.find_exe() is None)
@@ -264,7 +275,7 @@ class Launchers(flow.Object):
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.find_exe() is None)
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.find_exe() is None)
     mari = flow.Child(OpenMariAction).ui(group='3D', hidden=OpenMariAction.find_exe() is None)
-    
+
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
     pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
@@ -274,9 +285,9 @@ class Launchers(flow.Object):
 
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
-    
+
     text_editor = flow.Child(OpenTextEditorAction).ui(group='Text')
-    
+
     smedge = flow.Child(OpenSmedgeAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.find_exe() is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.find_exe() is None)
