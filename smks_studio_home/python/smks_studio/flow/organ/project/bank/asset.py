@@ -250,8 +250,8 @@ class Asset(flow.Object, FolderMixin):
                 if not match:
                     logger("Cannot find resolution info in maya for %r" % self.name())
                     return
-                self.bank.settings.image.width.set(match.group(1))
-                self.bank.settings.image.height.set(match.group(2))
+                self.bank.settings.image.width.set(int(match.group(1)))
+                self.bank.settings.image.height.set(int(match.group(2)))
                 match = frame_rate_pattern.search(content)
                 if not match:
                     logger("Cannot find frame_rate info in maya for %r" % self.name())
