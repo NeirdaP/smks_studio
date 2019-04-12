@@ -5,7 +5,7 @@ import smks_studio.flow.organ.organ_procs.assets as assets_module
 # smks_studio.flow.organ imports
 from .asset_task import AssetTask, MayaTaskScene
 from ...action.maya_client_actions import (
-    MayaContext, OpenLibraryBrowserAction,
+    MayaContext, OpenLibraryBrowserAction, ExportToLibAction,
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
 )
