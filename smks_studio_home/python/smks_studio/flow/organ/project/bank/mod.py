@@ -5,8 +5,10 @@ import smks_studio.flow.organ.organ_procs.assets as assets_module
 # smks_studio.flow.organ imports
 from .asset_task import AssetTask, MayaTaskScene
 from ...action.maya_client_actions import (
+    MayaContext,
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
+    OpenLibraryBrowserAction, ExportToLibAction
 )
 from ...event_log import EventLog
 
@@ -47,15 +49,15 @@ class InitializeModAction(flow.Action):
         self._mod.scene.touch()
 
 
-class MayaContextTools(flow.Object):
-
-    ICON = 'maya_tools'
+class MayaContextTools(MayaContext):
 
     supa_save = flow.Child(SupaSaveClientAction)
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
+    open_library = flow.Child(OpenLibraryBrowserAction)
+    export_to_lib = flow.Child(ExportToLibAction)
 
 
 class OnValidateParams(flow.Object):
