@@ -12,9 +12,9 @@ from ...event_log import EventLog
 from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
+from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, \
+    MayaToolActionScript, SupaSaveClientAction
 from ...muster.submit import ImageSettingsGroup, VrakSettingsGroup, VrakRenderEidsValue, SettingValue
-
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit
 
@@ -529,13 +529,14 @@ class ExportHairToAssetAction(HairToolAction):
         return 'Export the Hair to the asset.'
 
         
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
     
     vrak_tools = flow.Child(MayaContextVrakTools)
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaWorkCaseContextTools(MayaContextTools):

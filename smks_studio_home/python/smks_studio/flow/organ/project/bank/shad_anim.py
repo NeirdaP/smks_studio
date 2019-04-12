@@ -14,7 +14,8 @@ import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction,\
+    MayaToolActionScript, SupaSaveClientAction
 
 # smks_studio.flow.organ imports
 
@@ -352,13 +353,13 @@ class CheckSceneClientAction(MayaToolActionScript):
     def get_bksn_set_name(self):
         return self._shad_anim.asset.asset_config.bksn_set_name.get()
 
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
     check_scene = flow.Child(CheckSceneClientAction)
-
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 class ActorStaticCache(AlembicArchive):
 

@@ -17,6 +17,8 @@ from ..file.path import FolderMixin
 from ..muster import Muster
 from .environment_manager import EnvironmentManager
 
+from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
+
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
 
@@ -36,6 +38,9 @@ class OrganProject(flow.Object, FolderMixin):
 
     edith = flow.Child(Edith)
 
+    open_library = flow.Child(OpenLibraryBrowserAction)
+    library = flow.Child(LibraryView).ui(hidden=True)
+
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
     muster = flow.Child(Muster)
 
@@ -53,6 +58,9 @@ class OrganProject(flow.Object, FolderMixin):
                 os.listdir(self.path_dirname())
             except:
                 raise RuntimeError('Access not allowed to project %r'%self.name())
+
+    def get_library(self):
+        return self.library
 
     def get_launcher_oid(self):
         return self.open.oid()

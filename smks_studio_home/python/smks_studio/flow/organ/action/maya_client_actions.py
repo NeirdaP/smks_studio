@@ -322,14 +322,3 @@ class OpenLibraryBrowserAction(flow.Action):
         view = BrowserView(self.root().session(), oid=self._context.oid())
         view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         view.show()
-
-
-class ExportToLibAction(flow.Action):
-    _scene = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.supalib.browser.file_dialog import FileForm
-        return
