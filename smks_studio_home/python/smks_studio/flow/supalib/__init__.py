@@ -6,7 +6,7 @@ import kabaret.flow as flow
 
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
-from browser import LibBrowser
+from browser import LibraryBrowser
 
 
 class ChangeLibraryPath(flow.Action):
@@ -17,7 +17,7 @@ class ChangeLibraryPath(flow.Action):
     CANCEL, OK = 'Cancel', 'Let me change this library !'
 
     def allow_context(self, context):
-        return getpass.getuser() in ('firegreen', 'dee', 'safran', 'mranchon')
+        return getpass.getuser() in ('firegreen', 'dee', 'max', 'zwib')
 
     def needs_dialog(self):
         return True
@@ -40,7 +40,7 @@ class SupalibProject(flow.Object):
     path = flow.Param('UNDEFINED').ui(editable=False)
     change_library_path = flow.Child(ChangeLibraryPath)
 
-    browser = flow.Child(LibBrowser)
+    browser = flow.Child(LibraryBrowser)
 
     def __init__(self, *args, **kwargs):
         super(SupalibProject, self).__init__(*args, **kwargs)
