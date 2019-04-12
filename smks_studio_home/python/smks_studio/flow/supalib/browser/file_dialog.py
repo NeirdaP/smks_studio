@@ -1,0 +1,222 @@
+import os
+import getpass
+
+from qtpy import QtWidgets, QtGui, QtCore
+
+
+def update_style(widget, field, value, validation_function):
+    ok, message = validation_function(value)
+    field.setProperty('valid', ok)
+    field.setToolTip(message)
+    widget.style().unpolish(field)
+    widget.style().polish(field)
+    field.update()
+
+
+class FileForm(QtWidgets.QWidget):
+
+    no_thumb_pixmap = None
+
+    def __init__(self, library, parent=None):
+        super(FileForm, self).__init__(parent)
+
+        self.library = library
+
+        self.thumbnail_label = QtWidgets.QLabel(self)
+        self.name_edit = QtWidgets.QLineEdit(self)
+        self.author_edit = QtWidgets.QLineEdit(self)
+        self.category_box = QtWidgets.QComboBox(self)
+        self.editor_box = QtWidgets.QComboBox(self)
+        self.tags_edit = QtWidgets.QLineEdit(self)
+        self.brief_edit = QtWidgets.QTextEdit(self)
+
+        self.user_thumbnail = False
+
+        self.build_ui()
+        self.fill_data()
+        self.connect_actions()
+
+    def build_ui(self):
+        main_layout = QtWidgets.QVBoxLayout(self)
+        main_layout.addWidget(self.thumbnail_label, 0, QtCore.Qt.AlignCenter)
+        if not self.no_thumb_pixmap:
+            self.no_thumb_pixmap = QtGui.QPixmap(os.path.join(os.path.dirname(__file__), 'resources', 'no_thumb.png'))
+        self.thumbnail_label.setPixmap(self.no_thumb_pixmap)
+        self.thumbnail_label.setFixedSize(128, 128)
+        self.thumbnail_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.thumbnail_label.setStyleSheet("border: 2px solid white;")
+        form_layout = QtWidgets.QFormLayout()
+        form_layout.addRow('Name:', self.name_edit)
+        form_layout.addRow('Author:', self.author_edit)
+        form_layout.addRow('Category:', self.category_box)
+        form_layout.addRow('Editor:', self.editor_box)
+        form_layout.addRow('Tags:', self.tags_edit)
+        self.category_box.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding)
+        self.editor_box.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding)
+        main_layout.addLayout(form_layout)
+        main_layout.addWidget(QtWidgets.QLabel('Brief:'))
+        main_layout.addWidget(self.brief_edit)
+        self.brief_edit.setAutoFormatting(QtWidgets.QTextEdit.AutoAll)
+        self.setStyleSheet('QWidget[valid="true"] {border: 1px solid green;}\n'
+                           'QWidget[valid="false"] {border: 1px solid red;}')
+
+    def fill_data(self):
+        self.clear()
+        if not self.author_edit.text():
+            self.author_edit.setText(getpass.getuser())
+
+    def connect_actions(self):
+        pass
+
+    def clear(self):
+        self.category_box.clear()
+        self.editor_box.clear()
+        self.editor_box.addItem('', None)
+        self.category_box.setProperty('valid', None)
+        self.editor_box.setProperty('valid', None)
+
+    def set_name(self, name):
+        self.name_edit.setText(name)
+
+    def set_categories(self, categories):
+        for category_name, value in categories:
+            self.category_box.addItem(category_name, value)
+
+    def set_editors(self, editors):
+        for editor_name, value in editors:
+            self.editor_box.addItem(editor_name, value)
+
+    def set_thumbnail(self, thumb_image):
+        pixmap = QtGui.QPixmap(thumb_image).scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
+        self.thumbnail_label.setPixmap(pixmap)
+        self.user_thumbnail = True
+
+    def reset_thumbnail(self):
+        self.thumbnail_label.setPixmap(self.no_thumb_pixmap)
+        self.user_thumbnail = False
+
+    def update_brief(self):
+        import re
+        text = self.brief_edit.toPlainText()
+        if re.search('<\w+>', text):
+            self.brief_edit.setHtml(self.brief_edit.toPlainText())
+
+    def get_data(self):
+        self.update_brief()
+        brief = self.brief_edit.toHtml().split('<body', 1)[-1]
+        brief = '<body' + brief
+        thumbnail = ''
+        if self.user_thumbnail:
+            thumbnail = self.thumbnail_label.pixmap()
+        return {
+            'name': self.name_edit.text(),
+            'author': self.author_edit.text(),
+            'thumbnail': thumbnail,
+            'category': self.category_box.itemData(self.category_box.currentIndex()),
+            'editor': self.editor_box.itemData(self.editor_box.currentIndex()),
+            'tags': self.tags_edit.text(),
+            '#brief': brief
+        }
+
+
+class ImportDialog(QtWidgets.QDialog):
+
+    def __init__(self, library, parent=None, validation_function=None):
+        super(ImportDialog, self).__init__(parent)
+
+        self.library = library
+        self.validation_function = validation_function
+
+        self.file_edit = QtWidgets.QLineEdit(self)
+        self.file_browse_btn = QtWidgets.QPushButton(self)
+        self.file_form = FileForm(library, self)
+        self.cancel_btn = QtWidgets.QPushButton(self)
+        self.validate_btn = QtWidgets.QPushButton(self)
+
+        self.build_ui()
+        self.fill_data()
+        self.connect_actions()
+
+    @classmethod
+    def validate_file(cls, path):
+        if os.path.isfile(path):
+            return True, '%s exists' % path
+        return False, '%s does not exists !' % path
+
+    def build_ui(self):
+        main_layout = QtWidgets.QVBoxLayout(self)
+        file_layout = QtWidgets.QHBoxLayout()
+        file_layout.addWidget(self.file_edit,90)
+        file_layout.addWidget(self.file_browse_btn,10)
+        self.file_edit.setPlaceholderText('File To Import')
+        self.file_browse_btn.setMaximumSize(50, 50)
+        self.file_browse_btn.setText('...')
+        main_layout.addLayout(file_layout)
+        main_layout.addWidget(self.file_form)
+        button_layout = QtWidgets.QHBoxLayout()
+        button_layout.addWidget(self.cancel_btn)
+        button_layout.addWidget(self.validate_btn)
+        self.cancel_btn.setText('Cancel')
+        self.validate_btn.setText('Import')
+        main_layout.addLayout(button_layout)
+
+        self.setStyleSheet('QWidget[valid="true"] {border: 1px solid green;}\n'
+                           'QWidget[valid="false"] {border: 1px solid red;}')
+
+        self.resize(500,500)
+
+    def fill_data(self):
+        self.file_form.fill_data()
+        file_path = self.file_edit.text()
+        if file_path:
+            self.file_form.set_name(os.path.basename(self.file_edit.text()).split('.')[0].split('=')[0])
+            self.file_form.set_categories(self.library.get_categories_for(file_path))
+            if not self.file_form.category_box.currentText():
+                update_style(self.file_form, self.file_form.category_box, '',
+                             lambda x: (False, 'Cannot find any category for this file !'))
+            self.file_form.set_editors(self.library.get_editors_for(file_path))
+            update_style(self, self.file_edit, self.file_edit.text(), self.validate_file)
+
+            thumb = QtGui.QImage(file_path)
+            if not thumb.isNull():
+                self.file_form.set_thumbnail(thumb)
+            else:
+                self.file_form.reset_thumbnail()
+
+    def connect_actions(self):
+        self.file_edit.editingFinished.connect(self.fill_data)
+        self.file_browse_btn.clicked.connect(self.browse_file)
+        self.validate_btn.clicked.connect(self.check_and_accept)
+        self.cancel_btn.clicked.connect(self.reject)
+
+    def check_and_accept(self):
+        if not self.file_edit.text():
+            update_style(self, self.file_edit, '', lambda x: (False, 'Please select a file'))
+            return
+        if not os.path.isfile(self.file_edit.text()):
+            update_style(self, self.file_edit, '', lambda x: (False, 'This file is not valid !'))
+            return
+        if not self.file_form.category_box.currentText():
+            update_style(self.file_form, self.file_form.category_box, '', lambda x: (False, 'Please select a category'))
+            return
+        if self.validation_function:
+            ok, message = self.validation_function(self.get_data())
+            if not ok:
+                QtWidgets.QMessageBox.warning(self, 'Error', message)
+                return
+        self.accept()
+
+    def keyReleaseEvent(self, event):
+        if event.modifiers() & QtCore.Qt.CTRL and event.key() == QtCore.Qt.Key_Return:
+            self.file_form.update_brief()
+
+    def browse_file(self):
+        filename, ok = QtWidgets.QFileDialog.getOpenFileName(self, "Import File...", "")
+        if ok:
+            self.file_edit.setText(filename)
+            self.fill_data()
+
+    def get_data(self):
+        data = self.file_form.get_data()
+        data['path'] = self.file_edit.text()
+        return data
