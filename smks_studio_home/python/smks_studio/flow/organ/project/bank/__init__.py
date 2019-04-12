@@ -333,6 +333,8 @@ class Bank(flow.Object, FolderMixin):
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
     sources = flow.Child(Sources)
     settings = flow.Child(Settings)
+    open_library = flow.Child(OpenLibraryBrowserAction)
+    library = flow.Child(LibraryView).ui(hidden=True)
     for_anim_script = flow.Param('')
 
     def get_asset_count(self):
@@ -349,6 +351,9 @@ class Bank(flow.Object, FolderMixin):
 
     def get_settings(self):
         return self.settings
+
+    def get_library(self):
+        return self.library
 
     def _sync_with_disk(self, logger, recursive):
         self.shared_vsl._sync_with_disk(logger, recursive)

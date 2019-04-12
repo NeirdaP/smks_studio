@@ -53,3 +53,4 @@ class AssetTask(Task):
 
     def env_namespace(self):
         return self.name().title()
+
