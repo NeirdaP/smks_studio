@@ -1,13 +1,13 @@
 '''
-
     smks_studio.organ Maya Startup Stuff
-
 '''
 
 import os
 import logging
 
+
 _MWW = None
+
 
 def install_kabaret_client():
     from kabaret.app.ui.gui.embedded import MayaEmbeddedSession
@@ -23,7 +23,7 @@ def install_kabaret_client():
 
         def show_kabaret_context(self):
             from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
-            view = self.main_window_manager.find_view(FlowContextView.view_type_name())
+            view = self.find_view(FlowContextView.view_type_name())
             view.parent().show()
             view.show()
 
@@ -42,8 +42,8 @@ def install_kabaret_client():
                 raise
 
         def register_view_types(self):
-            type_name = self.main_window_manager.register_view_type(FlowContextView)
-            self.main_window_manager.add_view(type_name)
+            type_name = self.register_view_type(FlowContextView)
+            self.add_view(type_name)
 
             self.install_kabaret_menu()
 
