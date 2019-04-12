@@ -35,3 +35,6 @@ class AssetTask(Task):
 
     def get_image_settings(self):
         return self.get_settings().image
+
+    def get_library(self):
+        return self.asset.get_library()
