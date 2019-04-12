@@ -1,12 +1,12 @@
 '''
-
     smks_studio.organ Maya Startup Stuff
-
 '''
 
 import os
 import logging
 
+
+_MWW = None
 _SESSION = None
 
 
