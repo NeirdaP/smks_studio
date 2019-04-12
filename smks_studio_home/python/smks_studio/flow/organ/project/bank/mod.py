@@ -5,10 +5,9 @@ import smks_studio.flow.organ.organ_procs.assets as assets_module
 # smks_studio.flow.organ imports
 from .asset_task import AssetTask, MayaTaskScene
 from ...action.maya_client_actions import (
-    MayaContext,
+    MayaContext, OpenLibraryBrowserAction,
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
-    OpenLibraryBrowserAction, ExportToLibAction
 )
 from ...event_log import EventLog
 
@@ -57,7 +56,6 @@ class MayaContextTools(MayaContext):
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
-    export_to_lib = flow.Child(ExportToLibAction)
 
 
 class OnValidateParams(flow.Object):

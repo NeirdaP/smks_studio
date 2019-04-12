@@ -18,6 +18,8 @@ from ..file.browsing.browser import Browser
 from ..muster import Muster
 from .environment_manager import EnvironmentManager
 
+from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
+
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
 
@@ -62,6 +64,9 @@ class OrganProject(flow.Object, FolderMixin):
 
     edith = flow.Child(Edith)
 
+    open_library = flow.Child(OpenLibraryBrowserAction)
+    library = flow.Child(LibraryView).ui(hidden=True)
+
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
     local_store = flow.SessionParam(None).ui(hidden=True)
 
@@ -87,6 +92,9 @@ class OrganProject(flow.Object, FolderMixin):
         if not self.local_store.get():
             self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
 
+
+    def get_library(self):
+        return self.library
 
     def get_launcher_oid(self):
         return self.open.oid()

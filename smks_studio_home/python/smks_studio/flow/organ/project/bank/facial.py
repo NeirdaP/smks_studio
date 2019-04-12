@@ -6,7 +6,7 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import SupaSaveClientAction
+from ...action.maya_client_actions import SupaSaveClientAction, MayaContext, OpenLibraryBrowserAction
 
 # smks_studio.organ imports
 
@@ -19,11 +19,11 @@ class InitializeFacialAction(flow.Action):
 
     _facial = flow.Parent()
     
-    INIT_EMTPY_TXT = 'Initialize with Empty scene'
+    INIT_EMTPY_TXT = 'Create an empty scene'
     INIT_FROM_MOD_TXT = 'Initialize from Mod scene'
 
     RESET_EMPTY_TXT = 'Reset to Empty scene'
-    RESET_FROM_MOD_TXT = 'Reset to Mod scene'
+    RESET_FROM_MOD_TXT = 'Reset from Mod scene'
     
     def get_buttons(self):
         self.message.set('')
@@ -84,11 +84,12 @@ class InitializeFacialAction(flow.Action):
         self._facial.scene.trigger_on_validate()
 
 
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 class OnValidateParams(flow.Object):
 

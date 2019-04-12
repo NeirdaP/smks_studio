@@ -323,17 +323,6 @@ class OpenLibraryBrowserAction(flow.Action):
         view.show()
 
 
-class ExportToLibAction(flow.Action):
-    _scene = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.supalib.browser.file_dialog import FileForm
-        return
-
-
 class ExportToAssetMod(flow.Action):
     _task = flow.Parent(2)
 

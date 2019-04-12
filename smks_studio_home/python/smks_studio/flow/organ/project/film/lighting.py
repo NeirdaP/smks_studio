@@ -524,7 +524,7 @@ class ExportHairToAssetAction(HairToolAction):
         return 'Export the Hair to the asset.'
 
         
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
@@ -533,6 +533,7 @@ class MayaContextTools(flow.Object):
     export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
 
     vrak_tools = flow.Child(MayaContextVrakTools)
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaWorkCaseContextTools(MayaContextTools):

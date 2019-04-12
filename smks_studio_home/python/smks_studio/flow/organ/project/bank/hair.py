@@ -6,7 +6,7 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import SupaSaveClientAction
+from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
 
 from ...objectslib import cases
 from .shad_render import VrakTaskStage
@@ -99,11 +99,13 @@ class InitializeHairAction(flow.Action):
             return
         self.run('Create Scene and Create Stage')
 
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
     supa_save  = flow.Child(SupaSaveClientAction)
+    open_library = flow.Child(OpenLibraryBrowserAction)
+
 
 class OnValidateParams(flow.Object):
 
