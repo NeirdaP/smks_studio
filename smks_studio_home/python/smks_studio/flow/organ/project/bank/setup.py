@@ -278,7 +278,7 @@ class InitializeTemplateAction(InitializeSetupAction):
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
 
 
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
@@ -286,7 +286,7 @@ class MayaContextTools(flow.Object):
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 class OnValidateParams(flow.Object):
     ICON = 'rvs_valid'

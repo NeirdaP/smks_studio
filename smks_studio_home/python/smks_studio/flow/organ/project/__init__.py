@@ -105,6 +105,9 @@ class OrganProject(flow.Object, FolderMixin):
     def get_launcher_oid(self):
         return self.open.oid()
 
+    def get_library(self):
+        return self.library
+
     def path_dirname(self):
         return os.path.join(self.store.get(), self.name())
 

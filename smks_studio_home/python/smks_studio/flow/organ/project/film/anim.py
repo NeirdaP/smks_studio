@@ -494,7 +494,7 @@ class CreateCFXExportSetsAction(MayaToolActionScript):
         return self.get_result(close=True)
 
 
-class BaseMayaContextTools(flow.Object):
+class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     update_range = flow.Child(UpdateRangeClientAction)

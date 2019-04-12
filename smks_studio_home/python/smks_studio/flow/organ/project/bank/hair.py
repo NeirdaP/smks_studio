@@ -104,6 +104,8 @@ class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     supa_save  = flow.Child(SupaSaveClientAction)
+    open_library = flow.Child(OpenLibraryBrowserAction)
+
 
 
 class OnValidateParams(flow.Object):

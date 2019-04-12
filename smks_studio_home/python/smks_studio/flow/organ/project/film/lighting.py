@@ -534,6 +534,7 @@ class MayaContextTools(MayaContext):
     export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
 
     vrak_tools = flow.Child(MayaContextVrakTools)
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaWorkCaseContextTools(MayaContextTools):
