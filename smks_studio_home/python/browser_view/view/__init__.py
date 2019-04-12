@@ -18,6 +18,7 @@ from kabaret.app.ui.gui.widgets.flow.flow_view import FlowDialogView
 from .layout import FlowLayout
 from .file_viewer import FileViewer
 
+
 def _add_menu_action(menu, session, label, data, enabled, icon_ref, action_callback):
     action_oid = data['oid']
     action = menu.addAction(label, lambda oid=action_oid: action_callback(oid))
@@ -35,7 +36,6 @@ def _add_menu_action(menu, session, label, data, enabled, icon_ref, action_callb
 
 def _build_menu_from_flow_object(menu, session, flow_object, run_action):
         actions = session.cmds.Flow.get_object_actions(flow_object.oid())
-
         last_group = None
 
         for index, group, path, data in actions:
@@ -316,7 +316,7 @@ class FileBrowser(ScrollArea):
             "QScrollArea {"
             "background-color: rgb(40, 45, 44);"
             "border: 1px solid white;"
-            "margin: 2px"
+            "margin: 2px;"
             "}"
         )
         self.current_changed = Signal()
@@ -327,6 +327,7 @@ class FileBrowser(ScrollArea):
         self.installEventFilter(self)
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.popup_context_menu)
+        self.setAutoFillBackground(True)
 
     def set_filter(self, filter):
         if filter != self.filter:
@@ -345,13 +346,12 @@ class FileBrowser(ScrollArea):
 
         item = self.view.current_object()
         self.update_size(self.size())
-        if not hasattr(item, 'path') or not hasattr(item, 'files'):
+        if not hasattr(item, 'find_files'):
             return
         self.status_label.setText("Loading ...")
         self.status_label.show()
 
         self.files = item.find_files(self.category, self.filter)
-
         if self.files:
             self.status_label.hide()
             self.setCursor(QtCore.Qt.WaitCursor)
@@ -359,6 +359,13 @@ class FileBrowser(ScrollArea):
         else:
             self.status_label.setText("No result found :(")
             self.status_label.show()
+
+    def set_status(self, message):
+        if message:
+            self.status_label.setText(message)
+            self.status_label.show()
+        else:
+            self.status_label.hide()
 
     def clear(self):
         if self.files:
@@ -612,29 +619,35 @@ class BrowserView(DockedView):
 
     @classmethod
     def view_type_name(cls):
-        return 'Browser'
+        return 'LibraryBrowserView'
 
-    def __init__(self, *args, **kwargs):
+    @classmethod
+    def get_context_oid(cls):
+        return os.environ.get('KABARET_CONTEXT_OID')
+
+    def __init__(self, session, view_id=None, hidden=False, area=None, oid=None):
         self._filter_edit = None
         self._file_list = None
         self._viewer = None
         self.categories_buttons = None
-        self._start_oid = ''
+        self._start_oid = oid
         self.categories = {}
         self._oid_navigation_enabled = False
 
-        super(BrowserView, self).__init__(*args, **kwargs)
+        super(BrowserView, self).__init__(session, view_id, hidden, area)
 
     def _build(self, top_parent, top_layout, main_parent, header_parent, header_layout):
         self.categories_buttons = QtWidgets.QButtonGroup(self)
         buttons_box = QtWidgets.QWidget(main_parent)
         self.buttons_layout = QtWidgets.QHBoxLayout()
+        self.buttons_layout.setContentsMargins(0,0,0,0)
         buttons_box.setLayout(self.buttons_layout)
 
         self.categories_buttons.buttonClicked.connect(self.category_changed)
 
         self._filter_edit = QtWidgets.QLineEdit(main_parent)
         self._filter_edit.setMaximumWidth(500)
+        self._filter_edit.setMinimumHeight(30)
         self._filter_edit.setPlaceholderText('Filter assets...')
         self._filter_edit.editingFinished.connect(self._on_filter_change)
 
@@ -643,9 +656,7 @@ class BrowserView(DockedView):
 
         self._file_list.current_changed.connect(self.on_current_change)
 
-        self._navigator = Navigator(
-            self.session, None,
-        )
+        self._navigator = Navigator(self.session, self._start_oid)
         self._navigator.add_on_current_changed(self._on_nav_changed)
 
         self.nav_oid = NavigationOIDControls(top_parent, self._navigator)
@@ -668,8 +679,9 @@ class BrowserView(DockedView):
         ho.addStretch(10)
         lo.addWidget(buttons_box, 10)
         lo.addLayout(ho, 10)
+        lo.addSpacerItem(QtWidgets.QSpacerItem(10,10))
         lo.addWidget(self._file_list, 60)
-        lo.addWidget(self._viewer, 20)
+        lo.addWidget(self._viewer, 15)
         self._viewer.hide()
 
         main_parent.setLayout(lo)
@@ -692,6 +704,23 @@ class BrowserView(DockedView):
         self.allow_drag = False
         self.enable_oid_navigation(False)
 
+        buttons_box.setAttribute(QtCore.Qt.WA_StyledBackground)
+        buttons_box.setObjectName("categories")
+        buttons_box.setContentsMargins(5, 2, 5, 2)
+        buttons_box.setStyleSheet("QWidget#categories{"
+                                  "background-color:#282828;"
+                                  "}"
+                                  "QPushButton{"
+                                  "margin:0;border:0;border-radius:0;"
+                                  "background-color:#3B3B3B;"
+                                  "}"
+                                  "QPushButton:checked{"
+                                  "border:2px solid #FF888B;"
+                                  "background-color:#404540;"
+                                  "}"
+                                  )
+        buttons_box.setFixedHeight(80)
+
     def _on_filter_change(self):
         self._file_list.set_filter(self._filter_edit.text().lower())
 
@@ -702,15 +731,15 @@ class BrowserView(DockedView):
     def refresh(self):
         self.update_categories()
         self.update_object_actions()
+        self._file_list.set_filter(self._filter_edit.text().lower())
         if self._file_list:
             self._file_list.refresh()
 
     def update_categories(self):
         flow_obj = self.current_object()
         try:
-            self.categories = flow_obj.get_categories()
+            self.categories = flow_obj.get_browser_categories()
         except AttributeError:
-            print("%r does not support this view" % flow_obj.__class__)
             self.categories = [
                 {
                     'id': 'M',
@@ -739,7 +768,7 @@ class BrowserView(DockedView):
         self.buttons_layout.addStretch(10)
         for btn in self.categories_buttons.buttons():
             btn.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-            btn.setMaximumSize(100, 100)
+            btn.setMaximumSize(75, 75)
             if not btn.text():
                 btn.setIconSize(btn.maximumSize() * 0.8)
             self.buttons_layout.addWidget(btn, 30)
@@ -750,7 +779,7 @@ class BrowserView(DockedView):
     def update_object_actions(self):
         flow_obj = self.current_object()
         try:
-            flow_obj.get_categories()
+            flow_obj.get_browser_categories()
         except AttributeError:
             self.object_menu.menuAction().setVisible(False)
             return
@@ -779,10 +808,14 @@ class BrowserView(DockedView):
         if self.can_goto(oid):
             self._navigator.goto(oid, new_view=False)
 
+    def goto_request(self, oid):
+        self._navigator.goto(oid, new_view=False)
+
     def _on_nav_changed(self):
         self.nav_oid.update()
         view_title = self._navigator.current_oid()
         self.set_view_title('Browser @ %s' % (view_title,))
+        self.check_current_object()
         self.refresh()
 
     def current_oid(self):
@@ -791,9 +824,21 @@ class BrowserView(DockedView):
     def current_object(self):
         oid = self.current_oid()
         item = self.session.get_actor('Flow').get_object(oid)
+        try:
+            item = item.get_library() or item
+        except AttributeError:
+            pass
         return item
 
+    def check_current_object(self):
+        flow_obj = self.current_object()
+        for attribute in ['get_browser_categories', 'get_file', 'find_files']:
+            if not hasattr(flow_obj, attribute):
+                raise RuntimeError('%r does not support this view\n'
+                                   '%r method is not defined' % (flow_obj, attribute))
+
     def on_show(self):
+        self.check_current_object()
         self.refresh()
 
     def receive_event(self, event, data):

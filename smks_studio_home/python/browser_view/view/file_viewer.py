@@ -1,0 +1,250 @@
+from qtpy import QtWidgets, QtCore, QtGui
+
+from kabaret.app.ui.gui.widgets.editors import editor_factory
+
+from .layout import FlowLayout
+
+
+class Form(QtWidgets.QFrame):
+
+    def __init__(self, parent):
+        super(Form, self).__init__(parent)
+
+        self.form_layout = FlowLayout(self)
+        self.setLayout(self.form_layout)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
+
+    def clear(self):
+        while self.form_layout.count():
+            item = self.form_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+    def addWidget(self, widget):
+        self.form_layout.addWidget(widget)
+
+    def addItem(self, item):
+        self.form_layout.addItem(item)
+
+
+class FileViewer(QtWidgets.QFrame):
+
+    class Editor(QtWidgets.QWidget):
+
+        def __init__(self, parent, session, oid, editor_type, ui_config):
+            super(FileViewer.Editor, self).__init__(parent)
+            # self.setFlags(QtCore.Qt.ItemIsEnabled)  # not selectable
+
+            self.ui_config = ui_config
+            self.session = session
+            self.oid = oid
+
+            lo = QtWidgets.QHBoxLayout()
+            self.setLayout(lo)
+            lo.setSpacing(0)
+            lo.setContentsMargins(0,0,0,0)
+
+            self._editor = editor_factory().create(
+                self, editor_type, self.ui_config
+            )
+
+            getter = self._get_value
+            if self._editor.needs_choices():
+                getter = self._get_value_and_choices
+            self._editor.configure(getter, self._set_value)
+
+            self._editor.set_editable(self.ui_config.get('editable', True))
+
+            self._editor.setToolTip(self.ui_config.get('tooltip', None))
+
+            self.layout().addWidget(self._editor, stretch=100)
+            self.layout().addStretch()
+
+            self._editor.update()
+
+        def _get_value_and_choices(self):
+            value = self._get_value()
+            choices = self.session.cmds.Flow.get_value_choices(self.oid)
+            return value, choices
+
+        def _get_value(self):
+            return self.session.cmds.Flow.get_value(self.oid)
+
+        def _set_value(self, new_value):
+            self.session.cmds.Flow.set_value(self.oid, new_value)
+            self._editor.update()
+
+    def __init__(self, parent, session, view):
+        super(FileViewer, self).__init__(parent)
+        self.session = session
+        self.view = view
+        self.file = None
+        self.file_path = ''
+
+        self.main_layout = QtWidgets.QVBoxLayout()
+        self.setLayout(self.main_layout)
+
+        self.hide_button = QtWidgets.QPushButton("hide")
+        self.hide_button.clicked.connect(self.hide)
+        self.main_layout.addWidget(self.hide_button)
+
+        layout = QtWidgets.QHBoxLayout()
+        self.layout().addLayout(layout)
+
+        self.image_lbl = QtWidgets.QLabel(self)
+        self.image_lbl.setMinimumSize(200, 200)
+        self.image_lbl.setAlignment(QtCore.Qt.AlignCenter)
+        self.image_lbl.setStyleSheet("QLabel {"
+                                     " background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0.5, "
+                                     " stop: 0 rgb(60,85,90), stop: 1.0 rgb(90,100,120));"
+                                     " color: #080305;"
+                                     " border: 2px solid rgb(200, 180, 170); margin: 0; "
+                                     " padding: 2px;"
+                                     " border-radius: 0;"
+                                     "}")
+
+        self.path_lbl = QtWidgets.QLabel(self)
+        self.path_lbl.setMargin(8)
+
+        self.form = Form(self)
+        self.width_step = 250
+        self.form.setMinimumWidth(self.width_step)
+        self.form.setMaximumWidth(self.width_step*1.1)
+
+        self.buttons_layout = QtWidgets.QHBoxLayout()
+
+        v_layout = QtWidgets.QVBoxLayout(self)
+        v_layout.addWidget(self.path_lbl, 10)
+        v_layout.addWidget(self.form, 80)
+        v_layout.addLayout(self.buttons_layout, 10)
+        v_layout.addStretch()
+
+        layout.addWidget(self.image_lbl, 20)
+        layout.addLayout(v_layout, 70)
+        layout.addStretch(10)
+
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
+
+    def set_item(self, category, path):
+        session = self.view.session
+        current_object = self.view.current_object()
+
+        self.file = current_object.get_file(category, path)
+        self.file_path = self.file.path.get()
+        oid = self.file.oid()
+        self.image_lbl.setPixmap(QtGui.QPixmap(self.file.get_thumbnail_path()))
+
+        self.form.clear()
+
+        relations, mapped_names = session.cmds.Flow.ls(oid, context='Flow.details', show_hidden=False)
+
+        action_btns = []
+
+        self.reformat_path_label()
+
+        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+            child_oid = oid + '/' + relation_name
+            text = ui_config.get('label')
+            if text is None:
+                text = relation_name
+            if is_action:
+                editor = QtWidgets.QPushButton(text)
+                editor.clicked.connect(lambda _oid=child_oid: self.run_action(_oid))
+                action_btns.append(editor)
+            else:
+                self.make_field(child_oid, relation_type, ui_config, text, session)
+
+        self.update_actions(action_btns)
+        self.update_size()
+
+    def make_field(self, oid, relation_type, ui_config, text, session):
+        if relation_type in ('Param', 'Computed'):
+            widget = QtWidgets.QWidget(self)
+            hl = QtWidgets.QHBoxLayout(widget)
+            hl.setContentsMargins(0, 0, 0, 0)
+            widget.setLayout(hl)
+            if text:
+                label = QtWidgets.QLabel(widget)
+                label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
+                label.setFixedHeight(30)
+                label.setMargin(5)
+                label.setText(text)
+
+                hl.addWidget(label, 20, QtCore.Qt.AlignTop)
+            editor = self.Editor(widget, session, oid,
+                                 ui_config.get('editor_type'), ui_config)
+            hl.addWidget(editor, 80, QtCore.Qt.AlignTop)
+            hl.addItem(QtWidgets.QSpacerItem(10, 10))
+            widget.setMaximumWidth(self.width_step)
+            widget.setMinimumWidth(self.width_step * 0.95)
+
+            self.form.addWidget(widget)
+
+    def update_actions(self, actions_buttons):
+        while self.buttons_layout.count():
+            item = self.buttons_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        if actions_buttons:
+            widget = QtWidgets.QWidget(self)
+            vl = FlowLayout(widget)
+            widget.setLayout(vl)
+            vl.setSpacing(1)
+            vl.setContentsMargins(10,10,10,10)
+
+            for button in actions_buttons:
+                button.setFixedWidth(150)
+                vl.addWidget(button)
+
+            self.buttons_layout.addWidget(widget)
+
+    def reset(self):
+        self.image_lbl.setPixmap(QtGui.QPixmap())
+
+    def resizeEvent(self, event):
+        self.form.setMaximumWidth(self.width())
+        super(FileViewer, self).resizeEvent(event)
+        self.update_size()
+
+    def update_size(self):
+        if self.image_lbl.width() > self.image_lbl.height():
+            width = min(self.width_step, self.image_lbl.width())
+            self.image_lbl.setMaximumSize(width, width)
+
+        self.reformat_path_label()
+
+        width = self.form.width()
+        leftover = float(width % self.width_step)
+        if 0.1 < leftover/float(self.width_step) < 0.9:
+            size = (int(width / self.width_step)) * self.width_step
+            size = max(self.width_step, size)
+            self.form.setMaximumWidth(size * 1.1)
+
+    def reformat_path_label(self):
+        path = self.file_path.split('/')
+        self.path_lbl.setText("<h4 style='font-weight: bold; color: #EE88A0'>%s</h4>" % self.file_path)
+        self.path_lbl.setToolTip(self.file_path)
+        if len(path) > 4 and self.path_lbl.sizeHint().width() > self.width() * 0.6:
+            path = path[:2] + [folder if len(folder) < 8 else '...' for folder in path[2:-2]] + path[-2:]
+            squeezed = False
+            new_path = []
+            for p in path:
+                if p == '...':
+                    if not squeezed:
+                        new_path.append(p)
+                    squeezed = True
+                else:
+                    new_path.append(p)
+                    squeezed = False
+            self.path_lbl.setText("<h4 style='font-weight: bold; color: #EE88A0'>%s</h4>" % '/'.join(new_path))
+
+    def run_action(self, action_oid):
+        k_view = self.view
+        session = k_view.session
+
+        if not session.cmds.Flow.action_needs_dialog(action_oid):
+            result = session.cmds.Flow.run_action(action_oid, None)
+            return
+
+        k_view.show_action_dialog(action_oid)
+
