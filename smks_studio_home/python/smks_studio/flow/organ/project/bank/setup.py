@@ -7,6 +7,7 @@ import kabaret.flow as flow
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...action.maya_client_actions import (
+    MayaContext, OpenLibraryBrowserAction,
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction
 )
@@ -103,7 +104,7 @@ class InitializeSetupAction(flow.Action):
         self._setup.scene.trigger_on_validate()
         
 
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
@@ -112,7 +113,7 @@ class MayaContextTools(flow.Object):
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 class OnValidateParams(flow.Object):
 

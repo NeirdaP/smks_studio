@@ -12,7 +12,8 @@ from ...utils.python import get_call_script
 
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction,\
+    MayaToolActionScript, SupaSaveClientAction
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -471,7 +472,7 @@ class CreateCFXExportSetsAction(MayaToolActionScript):
         return self.get_result(close=True)
 
 
-class BaseMayaContextTools(flow.Object):
+class BaseMayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
@@ -482,10 +483,12 @@ class BaseMayaContextTools(flow.Object):
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     supa_save = flow.Child(SupaSaveClientAction)
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
-class CFXContextTools(flow.Object):
+class CFXContextTools(MayaContext):
     create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction)
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaContextTools(BaseMayaContextTools):
