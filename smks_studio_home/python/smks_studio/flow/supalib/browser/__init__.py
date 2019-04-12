@@ -1,5 +1,6 @@
 import os
-import random
+import shutil
+from datetime import date
 from collections import OrderedDict
 
 import kabaret.flow as flow
@@ -14,78 +15,6 @@ class ExploreBrowserAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         return self._folder.path.get().replace('/', '\\')
-
-
-class ReloadFolderAction(ExploreEditAction):
-    _folder = flow.Parent()
-
-    get_subfolder_files = flow.Param(False).ui(editor='bool')
-    max_files = flow.Param('')
-
-    CANCEL, OK = 'Cancel', 'Reload'
-
-    TAGS = [
-        'HD',
-        '8K',
-        'QUICK',
-        'normal',
-        'free',
-        'commercial',
-        'smks',
-        'yolo'
-    ]
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will detect all files at path %r" % self._folder.path.get())
-        return [self.CANCEL, self.OK]
-
-    @classmethod
-    def random_tags(cls):
-        tags = set()
-        for i in range(random.randint(1, len(cls.TAGS) / 2)):
-            tags.add(cls.TAGS[random.randint(0, len(cls.TAGS) - 1)])
-        return tags
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-        if self.max_files.get():
-            max_files = int(self.max_files.get())
-        else:
-            max_files = -1
-        self._folder.files.clear()
-        if self.get_subfolder_files.get():
-            i = 0
-            for root, dirnames, filenames in os.walk(self._folder.path.get()):
-                dirnames[:] = [d for d in dirnames if not d[0] == '.']
-                if os.path.basename(root).startswith('.'):
-                    continue
-                filenames = [f for f in filenames if not f[0] == '.']
-                for filename in filenames:
-                    if filename.startswith('.'):
-                        continue
-                    category, path = self._folder.add(os.path.join(root, filename))
-                    if category:
-                        self._folder.set_tags(category, path, self.random_tags())
-                    i = i + 1
-                if 0 <= max_files < i:
-                    break
-                self._folder.touch()
-                self._folder.files.touch()
-        else:
-            root = self._folder.path.get()
-            for filename in os.listdir(root):
-                path = os.path.join(root, filename)
-                if os.path.isfile(path):
-                    category, path = self._folder.add(os.path.join(root, filename))
-                    if category:
-                        self._folder.set_tags(category, path, self.random_tags())
-
-        self._folder.touch()
-        self._folder.files.touch()
 
 
 class AddTagAction(flow.Action):
@@ -150,19 +79,20 @@ class OpenFileAction(flow.Action):
         return self._file.open()
 
 
-class File(flow.Object):
+class LibraryFile(flow.Object):
 
     _files = flow.Parent()
 
     path = flow.Param('').ui(editable=False, hidden=True)
     author = flow.Param('').watched()
+    editor = flow.Param('').watched()
     explore_action = flow.Child(ExploreFileAction).ui(label="Explore")
     open_action = flow.Child(OpenFileAction).ui(label="Open")
 
     tags = flow.Param(FileTags.get_default(), FileTags).watched()
 
     def __init__(self, parent, name):
-        super(File, self).__init__(parent, name)
+        super(LibraryFile, self).__init__(parent, name)
         self._set = False
 
     def add_tag(self, tag):
@@ -197,15 +127,6 @@ class File(flow.Object):
             tags = tags.split(' ')
         self.tags.set(tags)
         self._set = True
-
-
-class ModelFile(File):
-
-    editor = flow.Param('').watched()
-
-    def configure(self, data):
-        self.editor.set(data.get('editor'))
-        super(ModelFile, self).configure(data)
 
 
 class AddExtensionValueAction(flow.Action):
@@ -264,26 +185,53 @@ class AssetList(flow.DynamicMap):
 
     CATEGORY = '?'
 
-    @classmethod
-    def default_extensions(cls):
-        return []
-
     def __init__(self, parent, name):
         super(AssetList, self).__init__(parent, name)
         if not self.extensions.get():
             self.extensions.set(self.default_extensions())
             self.extensions.defaults.set(self.extensions.get())
         self.mapping = {}
+        self.mapped_types = {}
+
+    @classmethod
+    def default_extensions(cls):
+        return []
+
+    @classmethod
+    def default_editors(cls):
+        return []
+
+    @classmethod
+    def mapped_type(cls):
+        return LibraryFile
+
+    @classmethod
+    def _search_info_from(cls, data):
+        search_info = []
+        for key, value in data.iteritems():
+            if not key.startswith('_') and not key.startswith('#'):
+                search_info.append(str(value).lower())
+        return ' '.join(search_info)
 
     def clear(self):
         self.paths.revert_to_default()
         self.files.set({})
         self.mapping.clear()
+        self.mapped_types.clear()
+
+    def accept(self, path):
+        _, file_ext = os.path.splitext(path)
+        file_ext = file_ext.lower()
+        for extension in self.extensions.get():
+            if file_ext == extension:
+                return True
+        return False
 
     def add(self, path, file_document, process_thumb=False):
         path = path.replace('\\', '/')
         self.paths.add(path, 0)
         file_document['_category'] = self.CATEGORY
+        file_document['_search_info_'] = self._search_info_from(file_document)
         self.files.set_key(path, file_document)
         if process_thumb:
             self.update_thumbnail(path)
@@ -291,18 +239,32 @@ class AssetList(flow.DynamicMap):
     def mapped_names(self, page_num=0, page_size=None):
         return self.mapping.values()
 
-    def get_file(self, path):
-        if path not in self.mapping:
-            self.mapping[path] = "F%04d" % len(self.mapping)
-            file = self.get_mapped(self.mapping[path])
+    def _get_mapped_item_type(self, name):
+        return self.mapped_types.get(name) or self.mapped_type()
+
+    def get_file(self, path, file_type=None):
+        mapped_name = self.mapping.get(path)
+        if not mapped_name:
+            mapped_name = "F%04d" % len(self.mapping)
+            if file_type:
+                self.mapped_types[mapped_name] = file_type
+            self.mapping[path] = mapped_name
+            file = self.get_mapped(mapped_name)
             file.path.set(path)
             self._configure_child(file)
             return file
-        return self.get_mapped(self.mapping[path])
+        if file_type:
+            if self.mapped_types.get(mapped_name) != file_type:
+                self.remove(mapped_name)
+                self.mapped_types[mapped_name] = file_type
+        return self.get_mapped(mapped_name)
 
-    @classmethod
-    def mapped_type(cls):
-        return File
+    def remove(self, name):
+        try:
+            self._mng.destroy_child(name)
+        except flow.MissingChildError:
+            # was not yet instantiated, nothing to destroy
+            pass
 
     def _configure_child(self, child):
         if child.path.get():
@@ -334,11 +296,23 @@ class AssetList(flow.DynamicMap):
     def set(self, path, file_document):
         return self.files.set_key(path, file_document)
 
-    def update_file(self, file, param, value):
-        path = file.path.get()
+    def update(self, path, **values):
+        data = self.files.get_key(path)
+        data.update(values)
+        data['_search_info_'] = self._search_info_from(data)
+        self.set(path, data)
+
+    def update_file(self, file_object, param, value):
+        path = file_object.path.get()
         file_doc = self.get(path)
         file_doc[param] = value
+        file_doc['_search_info_'] = self._search_info_from(file_doc)
         self.set(path, file_doc)
+
+    def _update_search_info(self, path):
+        data = self.files.get_key(path)
+        data['_search_info_'] = self._search_info_from(data)
+        self.set(path, data)
 
     class MatchPath(object):
 
@@ -386,7 +360,7 @@ class AssetList(flow.DynamicMap):
                 else:
                     matcher = self.MatchFile(attribute, value)
             else:
-                matcher = self.MatchPath(value)
+                matcher = self.MatchFile('_search_info_', value)
             matchers.append(matcher)
             attribute, value = None, None
         return matchers
@@ -414,18 +388,6 @@ class AssetList(flow.DynamicMap):
                     continue
         return result
 
-    def find_files_by_tag(self, tags, file_filter=''):
-        file_filter = file_filter.lower()
-        files = []
-        lower_tags = [tag.lower() for tag in tags]
-        for entry in [file for file in self.files.get() if file_filter in file[0].lower()]:
-            for tag in lower_tags:
-                for value in entry[1].values():
-                    if tag in value:
-                        files.append(entry)
-                        break
-        return files
-
 
 class ModelsList(AssetList):
 
@@ -435,6 +397,10 @@ class ModelsList(AssetList):
     @classmethod
     def default_extensions(cls):
         return ['.ma', '.fbx', '.3ds', '.obj', '.blend']
+
+    @classmethod
+    def default_editors(cls):
+        return ['Maya 2015', 'Blender']
 
     def update_thumbnail(self, path):
         from smks_studio.flow.organ.organ_procs.maya import playblast_async  # check module
@@ -472,8 +438,6 @@ class ModelsList(AssetList):
         blast_path = os.path.join(blast.path, 'SEQ', blast_path)
         blast_img = QtGui.QImage(blast_path)
 
-        print(scene_path, blast_path, blast.path, blast_img)
-
         if not blast_img.isNull():
             thumb = QtGui.QImage(blast_img.width(), blast_img.height(), QtGui.QImage.Format_ARGB32)
             thumb.fill(QtGui.QColor(QtCore.Qt.transparent))
@@ -491,20 +455,20 @@ class ModelsList(AssetList):
         shutil.rmtree(blast.path)
 
     def mapped_type(cls):
-        return ModelFile
+        return LibraryFile
 
     def _configure_child(self, child):
         super(ModelsList, self)._configure_child(child)
-        if child.path.get() and child.path.get().endswith('ma'):
-            child.editor.set("Maya 2015")
-        else:
-            child.editor.set("?")
 
 
 class ShadersList(AssetList):
 
     CATEGORY = 'S'
     ICON = 'shader'
+
+    @classmethod
+    def default_editors(cls):
+        return ['Maya 2015', 'Blender']
 
     @classmethod
     def default_extensions(cls):
@@ -517,6 +481,10 @@ class ImagesList(AssetList):
     ICON = 'image'
 
     @classmethod
+    def default_editors(cls):
+        return ['Photoshop', 'Illustrator', 'After FX', 'Nuke']
+
+    @classmethod
     def default_extensions(cls):
         return ['.jpg', '.jpeg', '.png', '.raw', '.bmp', '.gif']
 
@@ -525,6 +493,8 @@ class Files(flow.DynamicMap):
 
     _folder = flow.Parent()
     path = flow.Computed()
+
+    _next_id = flow.IntParam(1)
 
     models = flow.Child(ModelsList)
     shaders = flow.Child(ShadersList)
@@ -535,8 +505,6 @@ class Files(flow.DynamicMap):
 
     def __init__(self, parent, name):
         super(Files, self).__init__(parent, name)
-        self.sql_path = os.path.join(self._folder.path.get(), 'files.db')
-        initialized = os.path.isfile(self.sql_path)
 
         self.assets = OrderedDict()
         self.assets[self.MODEL] = self.models
@@ -569,14 +537,7 @@ class Files(flow.DynamicMap):
             super(Files, self).compute_child_value(child_value)
 
     def mapped_type(cls):
-        return File
-
-    def has_file(self, file_path):
-        file_path = file_path.replace('\\', '/')
-        for file in self.mapped_items():
-            if file.path() == file_path:
-                return True
-        return False
+        return LibraryFile
 
     def columns(self):
         return ['File']
@@ -588,7 +549,7 @@ class Files(flow.DynamicMap):
         for assets in self.assets.values():
             assets.clear()
 
-    def add(self, path, category=None):
+    def add(self, path, category=None, data={}):
         if not os.path.isfile(path):
             raise RuntimeError("%r is not a valid file !" % path)
         if not category:
@@ -601,25 +562,64 @@ class Files(flow.DynamicMap):
             if not category:
                 return None, None
 
-        author = str(os.stat(path).st_uid)
         uni_path = path.replace('\\', '/')
+        assets_list = self.assets[category]
         if not uni_path.startswith(self.path.get().replace('\\', '/')):
-            import shutil
-
-            imported_folder = os.path.join(self.path.get(), '_Imported_')
-            if not os.path.exists(imported_folder):
-                os.makedirs(imported_folder)
-            new_path = os.path.join(imported_folder, os.path.basename(path).split('=')[-1])
-            shutil.copyfile(path, new_path)
-            uni_path = new_path.replace('\\', '/')
-        file_document = {'filename':  os.path.basename(uni_path), 'tags': '', 'author': author}
-        self.assets[category].add(uni_path, file_document, True)
+            uni_path = self.import_file(category, path, data.get('name'), self.next_id()).replace('\\', '/')
+        file_document = {
+            'filename':  os.path.basename(uni_path),
+            'tags': '',
+            'author': 'Unknown',
+            '_original_path': path,
+            '_imported_date': date.today().strftime('%A %d. %B %Y')
+        }
+        file_document.update(data)
+        assets_list.add(uni_path, file_document)
         return category, uni_path
 
-    def set_tags(self, category, file_path, tags):
-        file_data = self.assets[category].get(file_path)
-        file_data['tags'] = ' '.join([tag.lower() for tag in tags])
-        self.assets[category].set(file_path, file_data)
+    def import_file(self, category, path, name, file_id):
+        assets_list = self.assets[category]
+        imported_folder = os.path.join(self.path.get(), assets_list.name().title())
+        filename = os.path.basename(path)
+        base, ext = os.path.splitext(filename)
+        if name:
+            base = name
+            if base.endswith(ext):
+                base = base[:-len(ext)]
+        base = '%05d_%s' % (file_id, base)
+        filename = base + ext
+
+        if not os.path.exists(imported_folder):
+            os.makedirs(imported_folder)
+        new_path = os.path.join(imported_folder, filename)
+        shutil.copyfile(path, new_path)
+        return new_path
+
+    def update_file_thumbnail(self, category, path, thumbnail):
+        if isinstance(thumbnail, basestring):
+            uni_path = path.replace('\\', '/')
+            if not uni_path.startswith(self.path.get().replace('\\', '/')):
+                raise RuntimeError("%r is not in this library" % path)
+            if not os.path.isfile(thumbnail):
+                raise RuntimeError("%r is not a vaild thumbnail" % thumbnail)
+
+        thumbnail_path = self.import_thumbnail_for_file(category, path, thumbnail)
+        self.assets[category].update(path, _thumbnail_path=thumbnail_path)
+
+    def import_thumbnail_for_file(self, category, file_path, thumbnail):
+        from qtpy import QtGui, QtCore
+
+        file_thumbnail_path = self.assets[category].get_thumbnail_path(file_path)
+        if isinstance(thumbnail, basestring):
+            thumb = QtGui.QImage(thumbnail)
+            if thumb.isNull():
+                raise RuntimeError("%r is not a vaild thumbnail" % thumb)
+        else:
+            thumb = thumbnail
+        thumb = thumb.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
+        thumb.save(file_thumbnail_path, "PNG")
+
+        return file_thumbnail_path
 
     def get_assets_list(self, category):
         return self.assets[category]
@@ -627,21 +627,51 @@ class Files(flow.DynamicMap):
     def categories(self):
         return self.assets.keys()
 
+    def next_id(self):
+        new_id = self._next_id.get()
+        self._next_id.incr()
+        return new_id
+
+
+class ImportFileAction(flow.Action):
+
+    _library = flow.Parent()
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if not self.root().session().is_gui():
+            return
+        from .file_dialog import ImportDialog
+        dialog = ImportDialog(self._library, parent=self.root().session().main_window_manager.main_window)
+        dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
+        dialog.show()
+
+    def handle_import(self, dialog):
+        data = dialog.get_data()
+        path = data.pop('path')
+        category = data.pop('category')
+        thumbnail = data.pop('thumbnail')
+        category, file = self._library.add_file(path, category, data)
+        if thumbnail:
+            self._library.update_file_thumbnail(category, file, thumbnail)
+
 
 class Library(flow.Object):
 
     path = flow.Param('').ui(editable=False)
     explore = flow.Child(ExploreBrowserAction)
+    import_file_action = flow.Child(ImportFileAction).ui(label="Import File")
     files = flow.Child(Files)
-    reload = flow.Child(ReloadFolderAction)
 
-    def add(self, file_path, category=None):
-        return self.files.add(file_path, category)
+    def add_file(self, file_path, category=None, data={}):
+        return self.files.add(file_path, category, data)
 
-    def set_tags(self, category, file_path, tags):
-        self.files.set_tags(category, file_path, tags)
-
-    def get_categories(self):
+    def get_browser_categories(self):
         categories = []
         for category in self.files.categories():
             cat = {'id': category, 'style': {}, 'name': ""}
@@ -654,81 +684,31 @@ class Library(flow.Object):
             categories.append(cat)
         return categories
 
+    def get_categories_for(self, file_path):
+        categories = []
+        for category in self.files.categories():
+            asset_list = self.files.get_assets_list(category)
+            if asset_list.accept(file_path):
+                categories.append((asset_list.name().title(), asset_list.CATEGORY))
+        return categories
+
+    def get_editors_for(self, file_path):
+        categories = []
+        for category in self.files.categories():
+            asset_list = self.files.get_assets_list(category)
+            if asset_list.accept(file_path):
+                for editor in asset_list.default_editors():
+                    categories.append((editor.title(), editor))
+        return categories
+
     def find_files(self, category, filter):
         return self.files.get_assets_list(category).find_files(filter)
 
-    def get_file(self, category, path):
-        return self.files.get_assets_list(category).get_file(path)
+    def get_file(self, category, path, file_type=None):
+        return self.files.get_assets_list(category).get_file(path, file_type)
 
-    def get_all_files_from_filesystem(self, max_files=-1):
-        path = self.path.get()
-        i = 0
-        files = []
-        for root, dirnames, filenames in os.walk(path):
-            dirnames[:] = [d for d in dirnames if not d[0] == '.']
-            if os.path.basename(root).startswith('.'):
-                continue
-            filenames = [f for f in filenames if not f[0] == '.']
-            for filename in filenames:
-                if filename.startswith('.'):
-                    continue
-                files.append(os.path.join(root, filename))
-                i = i + 1
-            if 0 <= max_files < i:
-                break
-        return files
-
-    def find_files_from_filesystem(self, filter, max_files=-1):
-        import fnmatch
-        path = self.path.get()
-        i = 0
-        files = []
-        filter = '*%s*' % filter
-        for root, dirnames, filenames in os.walk(path):
-            dirnames[:] = [d for d in dirnames if not d[0] == '.']
-            if os.path.basename(root).startswith('.'):
-                continue
-            filenames = [f for f in filenames if not f[0] == '.']
-            for filename in filenames:
-                if filename.startswith('.'):
-                    continue
-                if fnmatch.fnmatch(filename, filter):
-                    files.append(os.path.join(root, filename))
-                i = i + 1
-            if 0 <= max_files < i:
-                break
-        return files
-
-    def find_files_tag_from_filesystem(self, tag_filter, max_files=-1):
-        path = self.path.get()
-        i = 0
-        files = []
-        for root, dirnames, filenames in os.walk(path):
-            dirnames[:] = [d for d in dirnames if not d[0] == '.']
-            if os.path.basename(root).startswith('.'):
-                continue
-            filenames = [f for f in filenames if not f[0] == '.']
-            for filename in filenames:
-                if filename.startswith('.'):
-                    continue
-                try:
-                    meta_path = os.path.join(root, '.meta', filename)
-                except OSError:
-                    continue
-                meta_files = os.listdir(meta_path)
-                for meta_file in meta_files:
-                    if meta_file.startswith('tags'):
-                        file_tag = meta_file.rsplit('=', 1)[1]
-                        if tag_filter in file_tag:
-                            files.append(os.path.join(root, filename))
-                            break
-                i = i + 1
-            if 0 <= max_files < i:
-                break
-        return files
-
-    def import_file(self, path):
-        pass
+    def update_file_thumbnail(self, category, path, thumbnail):
+        return self.files.update_file_thumbnail(category, path, thumbnail)
 
 
 class InitializeFolderAction(flow.Action):
@@ -755,7 +735,7 @@ class InitializeFolderAction(flow.Action):
         self._browser.touch()
 
 
-class LibBrowser(flow.Map):
+class LibraryBrowser(flow.Map):
 
     _parent = flow.Parent()
 
@@ -764,7 +744,7 @@ class LibBrowser(flow.Map):
         return Library
 
     def __init__(self, parent, name):
-        super(LibBrowser, self).__init__(parent, name)
+        super(LibraryBrowser, self).__init__(parent, name)
 
     def has_folder(self, folder_path):
         folder_path = folder_path.replace('\\', '/')
@@ -773,15 +753,77 @@ class LibBrowser(flow.Map):
                 return True
         return False
 
-    def get_lib(self, library_name):
+    def get_library(self, library_name):
         if self.has_mapped_name(library_name):
             return self.get_mapped(library_name)
         return self.add(library_name)
 
     def add(self, library_name, object_type=None):
-        if os.path.isdir(self._parent.path.get()):
-            raise RuntimeError("%s path is not valid ! (%r)" % (self._parent.name(), self._parent.path.get()))
+        if not os.path.isdir(self._parent.path.get()):
+            raise RuntimeError("%s path is not valid ! (%s)" % (self._parent.name(), self._parent.path.get()))
         library_path = os.path.join(self._parent.path.get(), library_name)
-        library = super(LibBrowser, self).add(library_name, object_type)
+        library = super(LibraryBrowser, self).add(library_name, object_type)
         library.path.set(library_path.replace('\\', '/'))
         return library
+
+
+class OpenLibraryBrowserAction(flow.Action):
+
+    _parent = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            self._parent.get_library()
+        except:
+            import logging
+            logging.getLogger('kabaret.smks_studio').warning('get_library() is not implemented in %r, '
+                                                             'cannot allow OpenLibraryBrowserAction' % self._parent)
+            return False
+        return self.root().session().is_gui()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from browser_view.view import BrowserView
+        return self.get_result(goto=self._parent.get_library().oid(), goto_target_type=BrowserView.view_type_name())
+
+
+class LibraryView(flow.Object):
+    library_browser = flow.Param('/Supalib/browser')
+
+    def __init__(self, parent, name):
+        super(LibraryView, self).__init__(parent, name)
+        self.library_root_object = None
+
+    @classmethod
+    def file_type(cls):
+        return None  # get Library default type
+
+    def get_library(self):
+        if not self.library_browser.get():
+            raise RuntimeError('No library root defined ! Please set the LibraryBrowser to use.')
+        if not self.library_root_object:
+            self.library_root_object = self.root().session().get_actor('Flow').get_object(self.library_browser.get())
+            if not isinstance(self.library_root_object, LibraryBrowser):
+                raise RuntimeError('Object<%s> is not a LibraryBrowser, we can\'t use it !')
+        return self.library_root_object.get_library(self.root().project().name())
+
+    def get_browser_categories(self):
+        return self.get_library().get_browser_categories()
+
+    def get_categories_for(self, file_path):
+        return self.get_library().get_categories_for(file_path)
+
+    def get_editors_for(self, file_path):
+        return self.get_library().get_editors_for(file_path)
+
+    def find_files(self, category, filter):
+        return self.get_library().find_files(category, filter)
+
+    def get_file(self, category, path, file_type=None):
+        print file_type or self.file_type()
+        return self.get_library().get_file(category, path, file_type or self.file_type())
+
+    def add_file(self, file_path, category=None, data={}):
+        return self.get_library().add_file(file_path, category, data)
