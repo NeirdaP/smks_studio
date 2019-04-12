@@ -2,8 +2,6 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
-
 from ...file.path import FolderMixin
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
@@ -319,8 +317,6 @@ class Bank(flow.Object, FolderMixin):
     shared_vsl = flow.Child(SharedVSL)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
     settings = flow.Child(Settings)
-    open_library = flow.Child(OpenLibraryBrowserAction)
-    library = flow.Child(LibraryView).ui(hidden=True)
     for_anim_script = flow.Param('')
 
     def get_asset_count(self):
@@ -337,9 +333,6 @@ class Bank(flow.Object, FolderMixin):
 
     def get_settings(self):
         return self.settings
-
-    def get_library(self):
-        return self.library
 
     def _sync_with_disk(self, logger, recursive):
         self.shared_vsl._sync_with_disk(logger, recursive)
