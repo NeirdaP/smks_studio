@@ -40,7 +40,7 @@ class FileForm(QtWidgets.QWidget):
         main_layout = QtWidgets.QVBoxLayout(self)
         main_layout.addWidget(self.thumbnail_label, 0, QtCore.Qt.AlignCenter)
         if not self.no_thumb_pixmap:
-            self.no_thumb_pixmap = QtGui.QPixmap(os.path.join(os.path.dirname(__file__), 'resources', 'no_thumb.png'))
+            self.no_thumb_pixmap = QtGui.QPixmap(os.path.join(os.path.dirname(__file__), 'resources', 'no_thumb2.png'))
         self.thumbnail_label.setPixmap(self.no_thumb_pixmap)
         self.thumbnail_label.setFixedSize(128, 128)
         self.thumbnail_label.setAlignment(QtCore.Qt.AlignCenter)
