@@ -478,7 +478,7 @@ class FileBrowser(ScrollArea):
             md[format] = mime_data.data(format).data()
         oids, urls = self.session.cmds.Flow.from_mime_data(md)
 
-        if oids:
+        if oids or urls:
             event.acceptProposedAction()
 
     def dropEvent(self, event):
@@ -491,13 +491,13 @@ class FileBrowser(ScrollArea):
             md[format] = mime_data.data(format).data()
         oids, urls = self.session.cmds.Flow.from_mime_data(md)
 
-        if not oids:
+        if not oids and not urls:
             return super(FileBrowser, self).dropEvent(event)
         connection_targets = self.session.cmds.Flow.get_connection_targets(
             self.view.current_oid(), oids, urls
         )
 
-        if not connection_targets:
+        if not connection_targets and oids:
             if self.view.can_goto(oids[0]):
                 if self.view.current_oid() and self.view.current_oid() != '/Home':
                     m = QtWidgets.QMenu(self)
@@ -645,6 +645,13 @@ class BrowserView(DockedView):
 
         self.categories_buttons.buttonClicked.connect(self.category_changed)
 
+        self.object_menu = self.menubar.addMenu('*')
+        self.object_toolbar = QtWidgets.QToolBar()
+        self.object_toolbar.setMinimumHeight(50)
+        self.object_toolbar.setIconSize(QtCore.QSize(40, 40))
+        self.object_toolbar.setContentsMargins(5,5,5,5)
+        self.object_toolbar.setStyleSheet("border-bottom: 1px solid #555555;")
+
         self._filter_edit = QtWidgets.QLineEdit(main_parent)
         self._filter_edit.setMaximumWidth(500)
         self._filter_edit.setMinimumHeight(30)
@@ -672,6 +679,8 @@ class BrowserView(DockedView):
         lo = QtWidgets.QVBoxLayout()
         lo.setContentsMargins(15, 10, 15, 10)
         lo.setSpacing(5)
+        lo.addWidget(self.object_toolbar)
+        lo.addStretch(2)
         ho = QtWidgets.QHBoxLayout()
         ho.setSpacing(3)
         ho.addStretch(10)
@@ -699,8 +708,6 @@ class BrowserView(DockedView):
         a.setChecked(False)
         a.toggled.connect(self.enable_oid_navigation)
 
-        self.object_menu = self.menubar.addMenu('*')
-
         self.allow_drag = False
         self.enable_oid_navigation(False)
 
@@ -726,7 +733,7 @@ class BrowserView(DockedView):
 
     def enable_oid_navigation(self, enabled=True):
         self._oid_navigation_enabled = enabled
-        self.nav_oid.setEnabled(enabled)
+        self.nav_oid.setVisible(enabled)
 
     def refresh(self):
         self.update_categories()
@@ -789,6 +796,9 @@ class BrowserView(DockedView):
         session = self.session
         _build_menu_from_flow_object(self.object_menu, session, flow_obj, self.run_action)
         self.object_menu.menuAction().setVisible(True)
+        self.object_toolbar.clear()
+        for action in self.object_menu.actions():
+            self.object_toolbar.addAction(action)
 
     def category_changed(self):
         self._file_list.set_category(self.categories[self.categories_buttons.checkedId()]['id'])
@@ -819,10 +829,10 @@ class BrowserView(DockedView):
         self.refresh()
 
     def current_oid(self):
-        return self._navigator.current_oid()
+        return self.current_object().oid()
 
     def current_object(self):
-        oid = self.current_oid()
+        oid = self._navigator.current_oid()
         item = self.session.get_actor('Flow').get_object(oid)
         try:
             item = item.get_library() or item
