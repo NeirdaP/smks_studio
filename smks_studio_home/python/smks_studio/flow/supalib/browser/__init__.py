@@ -486,7 +486,20 @@ class ImagesList(AssetList):
 
     @classmethod
     def default_extensions(cls):
-        return ['.jpg', '.jpeg', '.png', '.raw', '.bmp', '.gif']
+        return ['.jpg', '.jpeg', '.png', '.raw', '.bmp', '.gif', '.exr']
+
+
+class HDRIList(ImagesList):
+    CATEGORY = 'H'
+    ICON = 'hdri'
+
+    @classmethod
+    def default_editors(cls):
+        return ['Photoshop', 'Illustrator', 'After FX', 'Nuke']
+
+    @classmethod
+    def default_extensions(cls):
+        return ['.jpg', '.jpeg', '.png', '.exr']
 
 
 class Files(flow.DynamicMap):
@@ -499,6 +512,7 @@ class Files(flow.DynamicMap):
     models = flow.Child(ModelsList)
     shaders = flow.Child(ShadersList)
     images = flow.Child(ImagesList)
+    hdri = flow.Child(HDRIList).ui(label='HDRI')
     favorites = flow.Child(AssetList)
 
     MODEL, IMAGE, SHADER, LIGHTS, HDR, FAVORITE = 'M', 'I', 'S', 'L', 'H', 'F'
@@ -510,6 +524,7 @@ class Files(flow.DynamicMap):
         self.assets[self.MODEL] = self.models
         self.assets[self.IMAGE] = self.images
         self.assets[self.SHADER] = self.shaders
+        self.assets[self.HDR] = self.hdri
         self.assets[self.FAVORITE] = self.favorites
 
         self.map_data = dict()
@@ -635,20 +650,55 @@ class Files(flow.DynamicMap):
 
 class ImportFileAction(flow.Action):
 
+    ICON = 'import_into_lib'
+
     _library = flow.Parent()
 
     def allow_context(self, context):
+        try:
+            self.root().session().main_window_manager
+        except AttributeError:
+            return False
         return True
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        if not self.root().session().is_gui():
-            return
         from .file_dialog import ImportDialog
         dialog = ImportDialog(self._library, parent=self.root().session().main_window_manager.main_window)
         dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
+        dialog.show()
+
+    def handle_import(self, dialog):
+        data = dialog.get_data()
+        path = data.pop('path')
+        category = data.pop('category')
+        thumbnail = data.pop('thumbnail')
+        category, file = self._library.add_file(path, category, data)
+        if thumbnail:
+            self._library.update_file_thumbnail(category, file, thumbnail)
+
+
+class ImportFileConnectAction(flow.ConnectAction):
+
+    _library = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        return "Import %r" % urls[0].split('///', 1)[-1]
+
+    def run(self, objects, urls):
+        if not self.root().session().is_gui():
+            return
+        if not urls:
+            return
+        from .file_dialog import ImportDialog
+        from qtpy import QtCore
+        url = QtCore.QUrl(urls[0])
+
+        dialog = ImportDialog(self._library, parent=self.root().session().main_window_manager.main_window)
+        dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
+        dialog.file_edit.setText(url.toLocalFile())
         dialog.show()
 
     def handle_import(self, dialog):
@@ -666,6 +716,7 @@ class Library(flow.Object):
     path = flow.Param('').ui(editable=False)
     explore = flow.Child(ExploreBrowserAction)
     import_file_action = flow.Child(ImportFileAction).ui(label="Import File")
+    _import_file_action = flow.Child(ImportFileConnectAction)
     files = flow.Child(Files)
 
     def add_file(self, file_path, category=None, data={}):
@@ -689,7 +740,8 @@ class Library(flow.Object):
         for category in self.files.categories():
             asset_list = self.files.get_assets_list(category)
             if asset_list.accept(file_path):
-                categories.append((asset_list.name().title(), asset_list.CATEGORY))
+                name = asset_list.name().title()
+                categories.append((name, asset_list.CATEGORY))
         return categories
 
     def get_editors_for(self, file_path):
@@ -822,7 +874,6 @@ class LibraryView(flow.Object):
         return self.get_library().find_files(category, filter)
 
     def get_file(self, category, path, file_type=None):
-        print file_type or self.file_type()
         return self.get_library().get_file(category, path, file_type or self.file_type())
 
     def add_file(self, file_path, category=None, data={}):
