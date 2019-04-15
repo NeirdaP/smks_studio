@@ -103,6 +103,7 @@ class FileViewer(QtWidgets.QFrame):
                                      " border-radius: 0;"
                                      "}")
 
+
         self.path_lbl = QtWidgets.QLabel(self)
         self.path_lbl.setMargin(8)
 

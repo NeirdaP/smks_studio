@@ -1,6 +1,8 @@
 import os
 import getpass
 
+from kabaret.app.resources import get_pixmap
+
 from qtpy import QtWidgets, QtGui, QtCore
 
 
@@ -13,9 +15,18 @@ def update_style(widget, field, value, validation_function):
     field.update()
 
 
+def reset_style(widget, field):
+    field.setProperty('valid', None)
+    field.setToolTip('')
+    widget.style().unpolish(field)
+    widget.style().polish(field)
+    field.update()
+
+
 class FileForm(QtWidgets.QWidget):
 
     no_thumb_pixmap = None
+    submenu_pixmap = None
 
     def __init__(self, library, parent=None):
         super(FileForm, self).__init__(parent)
@@ -23,6 +34,7 @@ class FileForm(QtWidgets.QWidget):
         self.library = library
 
         self.thumbnail_label = QtWidgets.QLabel(self)
+        self.thumbnail_edit_btn = QtWidgets.QLabel(self.thumbnail_label)
         self.name_edit = QtWidgets.QLineEdit(self)
         self.author_edit = QtWidgets.QLineEdit(self)
         self.category_box = QtWidgets.QComboBox(self)
@@ -40,11 +52,26 @@ class FileForm(QtWidgets.QWidget):
         main_layout = QtWidgets.QVBoxLayout(self)
         main_layout.addWidget(self.thumbnail_label, 0, QtCore.Qt.AlignCenter)
         if not self.no_thumb_pixmap:
-            self.no_thumb_pixmap = QtGui.QPixmap(os.path.join(os.path.dirname(__file__), 'resources', 'no_thumb2.png'))
+            self.no_thumb_pixmap = get_pixmap('icons.flow', 'no_thumb')
         self.thumbnail_label.setPixmap(self.no_thumb_pixmap)
         self.thumbnail_label.setFixedSize(128, 128)
         self.thumbnail_label.setAlignment(QtCore.Qt.AlignCenter)
         self.thumbnail_label.setStyleSheet("border: 2px solid white;")
+
+        if not self.submenu_pixmap:
+            self.submenu_pixmap = get_pixmap('icons.gui', 'submenu').scaled(32, 32)
+        self.thumbnail_edit_btn.setPixmap(self.submenu_pixmap)
+        self.thumbnail_edit_btn.setMaximumHeight(40)
+        self.thumbnail_edit_btn.setAlignment(QtCore.Qt.AlignRight)
+        self.thumbnail_edit_btn.installEventFilter(self)
+        self.thumbnail_edit_btn.setStyleSheet("border: none;")
+        self.thumbnail_edit_btn.setCursor(QtCore.Qt.PointingHandCursor)
+
+        layout = QtWidgets.QVBoxLayout()
+        layout.addStretch(70)
+        layout.addWidget(self.thumbnail_edit_btn,30)
+        self.thumbnail_label.setLayout(layout)
+
         form_layout = QtWidgets.QFormLayout()
         form_layout.addRow('Name:', self.name_edit)
         form_layout.addRow('Author:', self.author_edit)
@@ -72,8 +99,8 @@ class FileForm(QtWidgets.QWidget):
         self.category_box.clear()
         self.editor_box.clear()
         self.editor_box.addItem('', None)
-        self.category_box.setProperty('valid', None)
-        self.editor_box.setProperty('valid', None)
+        reset_style(self, self.editor_box)
+        reset_style(self, self.category_box)
 
     def set_name(self, name):
         self.name_edit.setText(name)
@@ -87,7 +114,9 @@ class FileForm(QtWidgets.QWidget):
             self.editor_box.addItem(editor_name, value)
 
     def set_thumbnail(self, thumb_image):
-        pixmap = QtGui.QPixmap(thumb_image).scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
+        if not isinstance(thumb_image, QtGui.QPixmap):
+            thumb_image = QtGui.QPixmap(thumb_image)
+        pixmap = thumb_image.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
         self.thumbnail_label.setPixmap(pixmap)
         self.user_thumbnail = True
 
@@ -118,6 +147,32 @@ class FileForm(QtWidgets.QWidget):
             '#brief': brief
         }
 
+    def eventFilter(self, source, event):
+        if source is self.thumbnail_edit_btn:
+            if isinstance(event, QtGui.QMouseEvent):
+                if event.type() == QtGui.QMouseEvent.MouseButtonRelease:
+                    m = QtWidgets.QMenu(self)
+
+                    m.addAction('Take Snapshot', self.update_thumbnail_from_snapshot)
+                    m.addAction('Choose local image...', self.update_thumnail_from_filedialog)
+                    m.popup(QtGui.QCursor.pos())
+                    return False
+        return super(FileForm, self).eventFilter(source, event)
+
+    def update_thumbnail_from_snapshot(self):
+        from kabaret.app.ui.gui.widgets.editors.thumbnail import ScreenGrabDialog
+        dialog = ScreenGrabDialog(self, hide_window=False)
+        result = dialog.exec_()
+        if result == dialog.Accepted:
+            pix = dialog.get_croped_pix()
+            if pix is not None:
+                self.set_thumbnail(pix)
+
+    def update_thumnail_from_filedialog(self):
+        filename, ok = QtWidgets.QFileDialog.getOpenFileName(self, "Import File...", "")
+        if ok:
+            self.set_thumbnail(filename)
+
 
 class ImportDialog(QtWidgets.QDialog):
 
@@ -134,7 +189,6 @@ class ImportDialog(QtWidgets.QDialog):
         self.validate_btn = QtWidgets.QPushButton(self)
 
         self.build_ui()
-        self.fill_data()
         self.connect_actions()
 
     @classmethod
@@ -182,6 +236,9 @@ class ImportDialog(QtWidgets.QDialog):
                 self.file_form.set_thumbnail(thumb)
             else:
                 self.file_form.reset_thumbnail()
+
+    def showEvent(self, event):
+        self.fill_data()
 
     def connect_actions(self):
         self.file_edit.editingFinished.connect(self.fill_data)
