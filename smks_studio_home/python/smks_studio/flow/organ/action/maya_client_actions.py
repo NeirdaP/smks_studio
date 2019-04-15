@@ -7,7 +7,7 @@ import traceback
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, ShadersList, ImagesList
+from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, ShadersList, ImagesList, ImportFileAction
 
 
 def _do_add_selection_to_set(name):
@@ -64,10 +64,16 @@ class MayaToolActionScript(flow.Action):
         logging.getLogger('kabaret.smks_studio.maya').debug("WARNING: MayaToolActionScript should not be used anymore")
 
 
-class ImportFromSelectionAction(flow.Action):
+class ImportSelectionAction(flow.Action):
 
     _library = flow.Parent()
     _context = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(ImportSelectionAction, self).__init__(parent, name)
+
+    def category(self):
+        raise NotImplementedError()
 
     def allow_context(self, context):
         try:
@@ -95,9 +101,13 @@ class ImportFromSelectionAction(flow.Action):
 
         main_window = self._context.get_main_window()
         dialog = ImportDialog(self._library, main_window, self.validate_import)
+        dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
+
         dialog.file_edit.setEnabled(False)
+        dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True))
         dialog.fill_data()
+        dialog.show()
         info = cmds.fileInfo(query=True)
         editor = None
         for i, item in enumerate(info):
@@ -110,8 +120,10 @@ class ImportFromSelectionAction(flow.Action):
                 dialog.file_form.editor_box.insertItem(0, editor, editor)
                 index = 0
             dialog.file_form.editor_box.setCurrentIndex(index)
-        dialog.show()
-        dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
+
+        index = dialog.file_form.category_box.findData(self.category())
+        dialog.file_form.category_box.setCurrentIndex(index)
+
 
     def handle_import(self, dialog):
         import maya.cmds as cmds
@@ -119,7 +131,9 @@ class ImportFromSelectionAction(flow.Action):
         import os
 
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
-        cmds.file(tmp_file, force=True, exportSelected=True, type="mayaAscii")
+        current_selection = cmds.ls(selection=True)
+        self.export(tmp_file, current_selection)
+        cmds.select(current_selection)
 
         data = dialog.get_data()
         path = tmp_file
@@ -130,8 +144,50 @@ class ImportFromSelectionAction(flow.Action):
             self._library.update_file_thumbnail(category, file, thumbnail)
         os.remove(tmp_file)
 
+    def export(self, destination_file, maya_objects):
+        raise NotImplementedError()
 
-class ImportFileAction(flow.Action):
+
+class ImportSelectionAsModelAction(ImportSelectionAction):
+
+    ICON = 'import_model_into_lib'
+
+    def category(self):
+        return ModelsList.CATEGORY
+
+    def export(self, destination_file, maya_objects):
+        import maya.cmds as cmds
+        cmds.select(cmds.ls(maya_objects, shapes=True, geometry=True, transforms=True))
+        cmds.file(destination_file, options="v=0;", force=True, exportSelected=True,
+                  shader=False, constraints=False, constructionHistory=False, type="mayaAscii")
+
+
+class ImportSelectionAsShaderAction(ImportSelectionAction):
+
+    ICON = 'import_shader_into_lib'
+
+    def category(self):
+        return ShadersList.CATEGORY
+
+    def export(self, destination_file, maya_objects):
+        import maya.cmds as cmds
+
+        shaders = []
+        for shape in cmds.listRelatives(maya_objects, shapes=True):
+            shading = cmds.listConnections(shape, type='shadingEngine')
+            if shading:
+                connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
+                if connections:
+                    shaders += connections
+
+        if not shaders:
+            raise RuntimeError("Cannot find any shaders !")
+        cmds.select(shaders)
+        cmds.file(destination_file, options="v=0;", force=True, exportSelected=True, shader=True,
+                  constraints=False, constructionHistory=False, type="mayaAscii")
+
+
+class ImportIntoSceneAction(flow.Action):
 
     _file = flow.Parent()
 
@@ -154,21 +210,19 @@ class ImportFileAction(flow.Action):
         elif isinstance(self._file._files, ImagesList):
             file_node = cmds.shadingNode('file', asTexture=True)
             cmds.setAttr(file_node + '.fileTextureName', path, type='string')
-            shader = cmds.shadingNode("blinn", asShader=True)
-            shading_group = cmds.sets(renderable=True, noSurfaceShader=True, empty=True)
-            cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % shading_group)
-            cmds.connectAttr('%s.outColor' % file_node, '%s.color' % shader)
 
 
 class MayaFile(LibraryFile):
 
-    import_action = flow.Child(ImportFileAction).ui(label='Import into current scene')
+    import_action = flow.Child(ImportIntoSceneAction).ui(label='Import into current scene')
 
 
 class MayaLibraryView(LibraryView):
 
     _asset_task = flow.Parent(2)
-    import_from_selection = flow.Child(ImportFromSelectionAction)
+    import_selection_geom_into_library = flow.Child(ImportSelectionAsModelAction)
+    import_selection_shader_into_library = flow.Child(ImportSelectionAsShaderAction)
+    import_file_into_library = flow.Child(ImportFileAction)
 
     def __init__(self, parent, name):
         super(MayaLibraryView, self).__init__(parent, name)
