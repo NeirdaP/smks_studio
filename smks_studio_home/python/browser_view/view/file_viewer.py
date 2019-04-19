@@ -1,6 +1,7 @@
 from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret.app.ui.gui.widgets.editors import editor_factory
+from kabaret.app.resources import get_icon
 
 from .layout import FlowLayout
 
@@ -80,6 +81,8 @@ class FileViewer(QtWidgets.QFrame):
         self.view = view
         self.file = None
         self.file_path = ''
+        self.width_step = 300
+        self._current_oid = ''
 
         self.main_layout = QtWidgets.QVBoxLayout()
         self.setLayout(self.main_layout)
@@ -92,7 +95,8 @@ class FileViewer(QtWidgets.QFrame):
         self.layout().addLayout(layout)
 
         self.image_lbl = QtWidgets.QLabel(self)
-        self.image_lbl.setMinimumSize(200, 200)
+        self.image_lbl.setMinimumSize(self.width_step*0.8, self.width_step*0.8)
+        self.image_lbl.setMaximumSize(self.width_step, self.width_step)
         self.image_lbl.setAlignment(QtCore.Qt.AlignCenter)
         self.image_lbl.setStyleSheet("QLabel {"
                                      " background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0.5, "
@@ -103,12 +107,12 @@ class FileViewer(QtWidgets.QFrame):
                                      " border-radius: 0;"
                                      "}")
 
-
         self.path_lbl = QtWidgets.QLabel(self)
         self.path_lbl.setMargin(8)
 
         self.form = Form(self)
-        self.width_step = 250
+        self.form.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding)
+        self.form.layout().setSpacing(2)
         self.form.setMinimumWidth(self.width_step)
         self.form.setMaximumWidth(self.width_step*1.1)
 
@@ -126,37 +130,53 @@ class FileViewer(QtWidgets.QFrame):
 
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
 
+    def current_oid(self):
+        return self._current_oid
+
     def set_item(self, category, path):
-        session = self.view.session
         current_object = self.view.current_object()
 
         self.file = current_object.get_file(category, path)
         self.file_path = self.file.path.get()
-        oid = self.file.oid()
+        self._current_oid = self.file.oid()
+        self.rebuild_form()
+
+    def rebuild_form(self):
+        session = self.view.session
+        self.form.clear()
+        if not self._current_oid:
+            return
         self.image_lbl.setPixmap(QtGui.QPixmap(self.file.get_thumbnail_path()))
 
-        self.form.clear()
-
-        relations, mapped_names = session.cmds.Flow.ls(oid, context='Flow.details', show_hidden=False)
-
-        action_btns = []
+        relations, mapped_names = session.cmds.Flow.ls(self._current_oid, context='Flow.details', show_hidden=False)
 
         self.reformat_path_label()
 
         for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
-            child_oid = oid + '/' + relation_name
+            child_oid = self._current_oid + '/' + relation_name
             text = ui_config.get('label')
             if text is None:
-                text = relation_name
-            if is_action:
-                editor = QtWidgets.QPushButton(text)
-                editor.clicked.connect(lambda _oid=child_oid: self.run_action(_oid))
-                action_btns.append(editor)
-            else:
-                self.make_field(child_oid, relation_type, ui_config, text, session)
+                text = ' '.join(relation_name.split('_'))
+                text = text.title()
+            self.make_field(child_oid, relation_type, ui_config, text, session)
+
+        actions = session.cmds.Flow.get_object_actions(self._current_oid)
+        action_btns = []
+        for index, group, path, data in actions:
+            text = data.get('ui', {}).get('label')
+            if text is None:
+                text = ' '.join(path[-1].split('_'))
+                text = text.title()
+            editor = QtWidgets.QPushButton(text)
+            icon = data.get('action_icon')
+            if icon:
+                if not isinstance(icon, tuple):
+                    icon = ('icons.flow', icon)
+                editor.setIcon(get_icon(icon))
+            editor.clicked.connect(lambda _oid=data['oid']: self.run_action(_oid))
+            action_btns.append(editor)
 
         self.update_actions(action_btns)
-        self.update_size()
 
     def make_field(self, oid, relation_type, ui_config, text, session):
         if relation_type in ('Param', 'Computed'):
@@ -167,18 +187,18 @@ class FileViewer(QtWidgets.QFrame):
             if text:
                 label = QtWidgets.QLabel(widget)
                 label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
-                label.setFixedHeight(30)
+                label.setMinimumHeight(20)
+                label.setMinimumWidth(100)
                 label.setMargin(5)
                 label.setText(text)
 
                 hl.addWidget(label, 20, QtCore.Qt.AlignTop)
             editor = self.Editor(widget, session, oid,
                                  ui_config.get('editor_type'), ui_config)
+            editor.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding)
             hl.addWidget(editor, 80, QtCore.Qt.AlignTop)
-            hl.addItem(QtWidgets.QSpacerItem(10, 10))
-            widget.setMaximumWidth(self.width_step)
-            widget.setMinimumWidth(self.width_step * 0.95)
-
+            hl.addItem(QtWidgets.QSpacerItem(20, 20))
+            widget.setMinimumWidth(self.width_step)
             self.form.addWidget(widget)
 
     def update_actions(self, actions_buttons):
@@ -190,38 +210,37 @@ class FileViewer(QtWidgets.QFrame):
             widget = QtWidgets.QWidget(self)
             vl = FlowLayout(widget)
             widget.setLayout(vl)
-            vl.setSpacing(1)
+            vl.setSpacing(4)
             vl.setContentsMargins(10,10,10,10)
 
             for button in actions_buttons:
-                button.setFixedWidth(150)
+                button.setFixedWidth(self.width_step/2)
                 vl.addWidget(button)
 
             self.buttons_layout.addWidget(widget)
+
+    def refresh(self):
+        self.rebuild_form()
 
     def reset(self):
         self.image_lbl.setPixmap(QtGui.QPixmap())
 
     def resizeEvent(self, event):
-        self.form.setMaximumWidth(self.width())
         super(FileViewer, self).resizeEvent(event)
         self.update_size()
 
     def update_size(self):
-        if self.image_lbl.width() > self.image_lbl.height():
-            width = min(self.width_step, self.image_lbl.width())
-            self.image_lbl.setMaximumSize(width, width)
-
         self.reformat_path_label()
 
-        width = self.form.width()
+        width = self.width() - self.image_lbl.width()
         leftover = float(width % self.width_step)
-        if 0.1 < leftover/float(self.width_step) < 0.9:
+        if 0.05 < leftover/float(self.width_step) < 0.95:
             size = (int(width / self.width_step)) * self.width_step
             size = max(self.width_step, size)
             self.form.setMaximumWidth(size * 1.1)
 
     def reformat_path_label(self):
+        self.path_lbl.setMaximumWidth(self.width())
         path = self.file_path.split('/')
         self.path_lbl.setText("<h4 style='font-weight: bold; color: #EE88A0'>%s</h4>" % self.file_path)
         self.path_lbl.setToolTip(self.file_path)
