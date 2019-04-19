@@ -69,6 +69,18 @@ def _get_icon(icon_name, resource_folder, for_widget=None):
     return icon
 
 
+def get_html_from_value(value):
+    if not value:
+        return ''
+    if isinstance(value, list):
+        html = ['<ul>']
+        for item in value:
+            html.append('<li>%s</li>' % get_html_from_value(item))
+        html.append('</ul>')
+        return ' '.join(html)
+    return str(value)
+
+
 class SelectionBehavior(object):
     CLEAR = 2
     SELECT = 4
@@ -113,10 +125,16 @@ class FileItem(QtWidgets.QWidget):
     image_missing = None
     scaled_image_missing = None
 
-    def __init__(self, parent, browser, category, file, tags):
+    COLORS = {
+        'tags': '#A8B2C8',
+    }
+
+    def __init__(self, parent, browser, category, file_path, data):
         super(FileItem, self).__init__(parent)
 
-        file_dir, file_name = os.path.split(file)
+        self.file = file_path
+        self.category = category
+        file_dir, file_name = os.path.split(file_path)
 
         self.browser = browser
 
@@ -129,7 +147,8 @@ class FileItem(QtWidgets.QWidget):
         self.thumb.setProperty("thumb", True)
         self.thumb.setAlignment(QtCore.Qt.AlignCenter)
 
-        text = os.path.splitext(file_name)[0]
+        text = data.get('filename') or data.get('name') or file_name
+        text = os.path.splitext(text)[0]
         if len(text) > 15:
             text = text[:15] + '...'
         self.label = QtWidgets.QLabel(text)
@@ -141,20 +160,25 @@ class FileItem(QtWidgets.QWidget):
         layout.addWidget(self.thumb)
         layout.addWidget(self.label)
 
-        self.file = file
-        self.category = category
-
         self.orgPix = self.get_missing_pixmap()
         self.pixmap = self.scaled_image_missing
         self.thumb.setPixmap(self.pixmap)
 
-        if len(file) > 60:
-            file_parts = file.replace('\\', '/').split('/')
+        tooltip_file_path = file_path
+        if len(file_path) > 60:
+            file_parts = file_path.replace('\\', '/').split('/')
             if len(file_parts) > 5:
-                file = '/'.join(file_parts[:2] + ['...'] + file_parts[-3:])
-        self.setToolTip("<font color='#FED0AF'><h4>Path:</h4></font><p>%s</p>"
-                        "<font color='#AEA0FF'><h4>Tags:</h4></font><p><ul>%s</ul></p>" %
-                        (file, ' '.join("<li>%s</li>" % tag for tag in tags.split(' '))))
+                tooltip_file_path = '/'.join(file_parts[:2] + ['...'] + file_parts[-3:])
+        tooltip = ["<p><font color='#FED0AF' style='font-weight:bold;'>%s</font></p>" % tooltip_file_path]
+        for key, value in data.iteritems():
+            if key[0].isalpha():
+                value_text = get_html_from_value(value)
+                if value_text:
+                    tooltip.append("<font color='%s' style='font-weight:bold;'>%s:</font>"
+                                   % (self.COLORS.get(key, '#A89685'), key.title()))
+                    tooltip.append(value_text+"\n<br/>")
+
+        self.setToolTip('\n'.join(tooltip))
 
         # Context Menu
         self.menu = QtWidgets.QMenu()
@@ -178,13 +202,9 @@ class FileItem(QtWidgets.QWidget):
 
     def update_thumbnail(self):
         current_object = self.browser.view.current_object()
-        file_object = current_object.get_file(self.category, self.file)
+        thumbnail_path = current_object.get_file_thumbnail(self.category, self.file)
 
-        thumbnail_path = file_object.get_thumbnail_path()
-        if thumbnail_path is None:
-            pixmap = QtGui.QPixmap(self.file)
-        else:
-            pixmap = QtGui.QPixmap(thumbnail_path)
+        pixmap = QtGui.QPixmap(thumbnail_path)
         if pixmap and not pixmap.isNull() and pixmap != self.orgPix:
             self.orgPix = pixmap
             self.pixmap = self.orgPix.scaled(self.width(), self.width(), QtCore.Qt.KeepAspectRatioByExpanding)
@@ -268,10 +288,12 @@ class FileBrowser(ScrollArea):
         self.cbxList = []
         self.flowLayout = FlowLayout()
         self.flowLayout.setContentsMargins(5, 5, 5, 5)
+        self.flowLayout.setSpacing(5)
 
         self.filter = ''
         self.category = 'M'
 
+        self._current_lib = None
         self.files = []
         self._current_item = None
         self._pressed_item = None
@@ -344,14 +366,16 @@ class FileBrowser(ScrollArea):
         if not self.filter:
             return
 
-        item = self.view.current_object()
+        current_lib = self.view.current_object()
+        if current_lib != self._current_lib:
+            self._current_lib = current_lib
         self.update_size(self.size())
-        if not hasattr(item, 'find_files'):
+        if not hasattr(current_lib, 'find_files'):
             return
         self.status_label.setText("Loading ...")
         self.status_label.show()
 
-        self.files = item.find_files(self.category, self.filter)
+        self.files = current_lib.find_files(self.category, self.filter)
         if self.files:
             self.status_label.hide()
             self.setCursor(QtCore.Qt.WaitCursor)
@@ -384,13 +408,9 @@ class FileBrowser(ScrollArea):
 
     def load_file_items(self):
         files = self.files[self._loading_index:self._loading_index + self.page_count]
-        for file in files:
-            path = file[0]
-            file = file[1]
-            filePath = path
-
+        for path, data in files:
             # File Thumbnail
-            imageBtn = FileItem(self.widget(), self, self.category, filePath, file['tags'])
+            imageBtn = FileItem(self.widget(), self, self.category, path, data)
             imageBtn.set_thumb_size(self.thumb_size)
 
             self.flowLayout.addWidget(imageBtn)
@@ -633,6 +653,7 @@ class BrowserView(DockedView):
         self._start_oid = oid
         self.categories = {}
         self._oid_navigation_enabled = False
+        self._block_refresh = False
 
         super(BrowserView, self).__init__(session, view_id, hidden, area)
 
@@ -650,7 +671,7 @@ class BrowserView(DockedView):
         self.object_toolbar.setMinimumHeight(50)
         self.object_toolbar.setIconSize(QtCore.QSize(40, 40))
         self.object_toolbar.setContentsMargins(5,5,5,5)
-        self.object_toolbar.setStyleSheet("border-bottom: 1px solid #555555;")
+        self.object_toolbar.setStyleSheet("QToolBar{border-bottom: 1px solid #555555;}")
 
         self._filter_edit = QtWidgets.QLineEdit(main_parent)
         self._filter_edit.setMaximumWidth(500)
@@ -736,18 +757,22 @@ class BrowserView(DockedView):
         self.nav_oid.setVisible(enabled)
 
     def refresh(self):
+        if self._block_refresh:
+            return
+        self._block_refresh = False
         self.update_categories()
         self.update_object_actions()
         self._file_list.set_filter(self._filter_edit.text().lower())
         if self._file_list:
             self._file_list.refresh()
+        self._block_refresh = False
 
     def update_categories(self):
         flow_obj = self.current_object()
         try:
-            self.categories = flow_obj.get_browser_categories()
+            categories = flow_obj.get_browser_categories()
         except AttributeError:
-            self.categories = [
+            categories = [
                 {
                     'id': 'M',
                     'style': {'icon': resources.get('icons.gui', "model")},
@@ -755,6 +780,11 @@ class BrowserView(DockedView):
                 }
             ]
 
+        categories_id = set([category['id'] for category in categories])
+        current_categories = set([category['id'] for category in self.categories])
+        if not categories_id.difference(current_categories):
+            return
+        self.categories = categories
         while self.buttons_layout.count():
             item = self.buttons_layout.takeAt(0)
             if item.widget():
@@ -852,7 +882,11 @@ class BrowserView(DockedView):
         self.refresh()
 
     def receive_event(self, event, data):
-        return
+        if self.current_oid() and event == "flow_touched":
+            if self._viewer.current_oid() and self._viewer.current_oid() in data['oid']:
+                self._viewer.refresh()
+            if self._file_list and self.current_oid() in data['oid']:
+                self._file_list.refresh()
 
     def run_action(self, action_oid):
         k_view = self
