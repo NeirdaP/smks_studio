@@ -751,6 +751,8 @@ class PlayBlastManager(object):
         return display_options_instances
     
     def _apply_background_overrides(self, bg_color):
+        if not bg_color:
+            return {}
         maya = self._get_maya()
         
         background_params = ['background', 'backgroundTop', 'backgroundBottom']
@@ -965,7 +967,8 @@ class PlayBlastManager(object):
                 pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
 
     @contextlib.contextmanager
-    def _blast_context(self, cam, start, end, display_types, bg_color, supa_distord_compatible, display_options, hud_options):
+    def _blast_context(self, cam, start, end, display_types,
+                       bg_color, supa_distord_compatible, display_options, hud_options):
         maya = self._get_maya()
         is_gui = not maya.cmds.about(batch=True)
         cam = cam or self.default_camera
@@ -977,7 +980,7 @@ class PlayBlastManager(object):
         restore_data.update(self._apply_cam_overrides(supa_distord_compatible))
         restore_data.update(self._apply_display_overrides())
 
-        if is_gui:
+        if is_gui and hud_options is not None:
             restore_data.update(self._add_playblast_hud(cam, start, end, hud_options))
             maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");')
 
