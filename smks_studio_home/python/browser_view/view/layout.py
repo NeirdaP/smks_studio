@@ -62,12 +62,8 @@ class FlowLayout(QtWidgets.QLayout):
             if widget:
                 if widget.isHidden():
                     continue
-                spaceX = self.spacing() + widget.style().layoutSpacing(QtWidgets.QSizePolicy.PushButton,
-                                                                       QtWidgets.QSizePolicy.PushButton,
-                                                                       QtCore.Qt.Horizontal)
-                spaceY = self.spacing() + widget.style().layoutSpacing(QtWidgets.QSizePolicy.PushButton,
-                                                                       QtWidgets.QSizePolicy.PushButton,
-                                                                       QtCore.Qt.Vertical)
+                spaceX = self.spacing()
+                spaceY = self.spacing()
             else:
                 spaceX = spaceY = 0
             nextX = x + item.sizeHint().width() + spaceX
