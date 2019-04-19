@@ -63,14 +63,22 @@ class FileForm(QtWidgets.QWidget):
         self.thumbnail_edit_btn.setPixmap(self.submenu_pixmap)
         self.thumbnail_edit_btn.setMaximumHeight(40)
         self.thumbnail_edit_btn.setAlignment(QtCore.Qt.AlignRight)
-        self.thumbnail_edit_btn.installEventFilter(self)
         self.thumbnail_edit_btn.setStyleSheet("border: none;")
         self.thumbnail_edit_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.thumbnail_edit_btn.installEventFilter(self)
 
         layout = QtWidgets.QVBoxLayout()
         layout.addStretch(70)
         layout.addWidget(self.thumbnail_edit_btn,30)
         self.thumbnail_label.setLayout(layout)
+
+        self.thumbnail_label.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
+        thumbnail_action = QtWidgets.QAction('Take Snapshot', self.thumbnail_label)
+        thumbnail_action.triggered.connect(self.update_thumbnail_from_snapshot)
+        self.thumbnail_label.addAction(thumbnail_action)
+        thumbnail_action = QtWidgets.QAction('Choose local image...', self.thumbnail_label)
+        thumbnail_action.triggered.connect(self.update_thumnail_from_filedialog)
+        self.thumbnail_label.addAction(thumbnail_action)
 
         form_layout = QtWidgets.QFormLayout()
         form_layout.addRow('Name:', self.name_edit)
@@ -98,7 +106,6 @@ class FileForm(QtWidgets.QWidget):
     def clear(self):
         self.category_box.clear()
         self.editor_box.clear()
-        self.editor_box.addItem('', None)
         reset_style(self, self.editor_box)
         reset_style(self, self.category_box)
 
@@ -106,16 +113,22 @@ class FileForm(QtWidgets.QWidget):
         self.name_edit.setText(name)
 
     def set_categories(self, categories):
+        self.category_box.clear()
         for category_name, value in categories:
             self.category_box.addItem(category_name, value)
 
     def set_editors(self, editors):
+        self.editor_box.clear()
+        self.editor_box.addItem('', None)
         for editor_name, value in editors:
             self.editor_box.addItem(editor_name, value)
 
     def set_thumbnail(self, thumb_image):
         if not isinstance(thumb_image, QtGui.QPixmap):
-            thumb_image = QtGui.QPixmap(thumb_image)
+            path = thumb_image
+            thumb_image = QtGui.QPixmap(path)
+            if thumb_image.isNull():
+                raise RuntimeError("Cannot use %r as thumbnail", path)
         pixmap = thumb_image.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
         self.thumbnail_label.setPixmap(pixmap)
         self.user_thumbnail = True
@@ -138,7 +151,7 @@ class FileForm(QtWidgets.QWidget):
         if self.user_thumbnail:
             thumbnail = self.thumbnail_label.pixmap()
         return {
-            'name': self.name_edit.text(),
+            'filename': self.name_edit.text(),
             'author': self.author_edit.text(),
             'thumbnail': thumbnail,
             'category': self.category_box.itemData(self.category_box.currentIndex()),
@@ -151,11 +164,9 @@ class FileForm(QtWidgets.QWidget):
         if source is self.thumbnail_edit_btn:
             if isinstance(event, QtGui.QMouseEvent):
                 if event.type() == QtGui.QMouseEvent.MouseButtonRelease:
-                    m = QtWidgets.QMenu(self)
-
-                    m.addAction('Take Snapshot', self.update_thumbnail_from_snapshot)
-                    m.addAction('Choose local image...', self.update_thumnail_from_filedialog)
-                    m.popup(QtGui.QCursor.pos())
+                    menu = QtWidgets.QMenu(self.thumbnail_label)
+                    menu.addActions(self.thumbnail_label.actions())
+                    menu.exec_(event.globalPos())
                     return False
         return super(FileForm, self).eventFilter(source, event)
 
