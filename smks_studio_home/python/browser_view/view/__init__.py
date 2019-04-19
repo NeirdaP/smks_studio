@@ -809,6 +809,7 @@ class BrowserView(DockedView):
         self._file_list.set_filter(self._filter_edit.text().lower())
         if self._file_list:
             self._file_list.refresh()
+        self._block_refresh = False
 
         self._block_refresh = False
 
