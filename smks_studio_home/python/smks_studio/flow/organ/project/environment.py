@@ -89,7 +89,7 @@ class AddMayaEnvironments(flow.Action):
 
     _environments = flow.Parent()
     environment_name = flow.SessionParam("")
-    version = flow.SessionParam("")
+    maya_version = flow.SessionParam("")
 
     CANCEL, OK = "Cancel", "Create"
 
@@ -103,11 +103,11 @@ class AddMayaEnvironments(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
-        if not self.name.get():
+        if not self.environment_name.get():
             self.message.set("Please define the environment name")
             return self.get_result(close=False)
 
-        version = self.version.get()
+        version = self.maya_version.get()
         if not version:
             self.message.set("Please define the version of Maya")
             return self.get_result(close=False)
