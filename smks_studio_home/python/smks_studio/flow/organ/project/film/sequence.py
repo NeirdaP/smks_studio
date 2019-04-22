@@ -115,9 +115,18 @@ class CreateSequenceAction(flow.Action):
     def run(self, button):
         seq_name = str(self.sequence_name.get()) # cannot use unicode in **kwargs :/
         new_seq = self._sequences.add(seq_name)
+        project = self.root().project()
+        try:
+            cam = project.banks.get_default_cam()
+        except RuntimeError as e:
+            self.message.set("Shot %r created.\n"
+                             "<font color='orange'>WARNING: %s</font>" % (seq_name, e.message))
+            cam = None
+        else:
+            new_seq.layout.casting.add_asset(cam)
+            self.message.set('Sequence %r created.' % (seq_name,))
         self._sequences.touch()
-        self.message.set('Sequence %r created.' % (seq_name,))
-        return self.get_result(goto=new_seq.oid())
+        return self.get_result(goto=new_seq.oid(), close=cam is not None)
 
 
 class Sequences(flow.Map, FolderMixin):

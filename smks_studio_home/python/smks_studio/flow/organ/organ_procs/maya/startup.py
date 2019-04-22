@@ -42,8 +42,8 @@ def install_kabaret_client():
                 raise
 
         def register_view_types(self):
-            type_name = self.main_window_manager.register_view_type(FlowContextView)
-            self.main_window_manager.add_view(type_name)
+            type_name = self.register_view_type(FlowContextView)
+            self.add_view(type_name)
 
             self.install_kabaret_menu()
 
