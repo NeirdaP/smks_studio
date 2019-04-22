@@ -43,13 +43,6 @@ class OpenEmptyMayaAction(MayaEdit):
         executable = self._get_executable(button)
         return [executable]
 
-    def _get_child_env(self, button):
-        '''Overridden to not use any context node'''
-        env = MayaEnv2015(os.environ.copy())
-        context_node = self._get_maya_context_node()
-        env.set_context_oid(context_node.oid())
-        return env.get_env()
-
     def _get_maya_context_node(self):
         return self._empty_maya_context
 

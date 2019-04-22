@@ -191,11 +191,12 @@ class MayaEnv2015(object):
         for p in self._env['PYTHONPATH'].split(';'):
             logging.getLogger('kabaret.smks_studio.maya').debug('\t' + p)
 
+
 class MayaEdit(EditAction):
 
     ICON = 'maya'
 
-    EDITOR_NAME = 'Maya2015'
+    EDITOR_NAME = 'Maya'
 
     _scene = flow.Parent()
 
@@ -223,38 +224,18 @@ class MayaEdit(EditAction):
         return context_node
     
     def _get_child_env(self, button):
-        env = MayaEnv2015(os.environ.copy())
-        context_node = self._get_maya_context_node()
-        env.set_context_oid(context_node.oid())
-
-        project = context_node.root().project()
-        project_tools_path = project.get_tools_path()
-        env.set_project_tools_path(project_tools_path)
-        maya_project_path = self.get_maya_settings().project_path.get()
-        env.set_maya_project_path(maya_project_path)
-        
-        return env.get_env()
+        env = self.root().project().get_environment("Maya")
+        return env.get_env(os.environ.copy(), self._get_maya_context_node())
     
     def _get_edited_path(self, button):
         return self._scene.filename.get()
 
     def _get_executable(self, button):
-        return MayaEnv2015.find_maya_exe()
+        return self.root().project().get_environment("Maya").get_editor()
 
     def get_render_env(self):
-        env = MayaEnv2015({})
-        context_node = self._get_maya_context_node()
-        env.set_context_oid(context_node.oid())
-
-        project = context_node.root().project()
-        project_tools_path = project.get_tools_path()
-        env.set_project_tools_path(project_tools_path)
-        maya_project_path = self.get_maya_settings().project_path.get()
-        env.set_maya_project_path(maya_project_path)
-        
-        ret = env.get_env()
-        ret['_SMKS_FOR_RENDER_ENV_'] = 'TRUE'
-        return ret
+        env = self.root().project().get_environment("Maya")
+        return env.get_env({"_SMKS_FOR_RENDER_ENV_": 'TRUE'}, self._get_maya_context_node())
 
     def get_maya_settings(self):
         parent = self._mng.parent
