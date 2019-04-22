@@ -204,11 +204,10 @@ class LocalJob(flow.Action):
 class MayaLocalJob(LocalJob):
 
     def submit(self):
-        env = MayaEnv2015(os.environ.copy())
+        env = self.root().project().get_environment("Maya")
     
-        #mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
         command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
-        env_dict = env.get_env()
+        env_dict = env.get_env(os.environ.copy(), self)
 
         creationflags = 0  # <- NOT USED, replaced by 'start cmd...' and shell=True
         shell = False
@@ -311,6 +310,7 @@ class Jobs(flow.Map):
     
     def _update_stats(self, message):
         message.set('No Statistic for this job collection :/')
+
 
 class RunJobAction(flow.Action):
 
