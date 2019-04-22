@@ -37,8 +37,12 @@ class InitializeModAction(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
+        import smks_studio.flow.organ.organ_procs.utils as utils
 
-        assets_module.init_maya_scene(self._mod.scene.filename.get(), 'Initialisation', self.message.set)
+        env = self.root().project().get_environment("Maya")
+        filename = self._mod.scene.filename.get()
+        file_content = env.empty_file_content(filename)
+        utils.ensure_file_content(filename, file_content, add_to_reversion=True, force='Reset' in button)
         self._mod.scene.touch()
 
 
