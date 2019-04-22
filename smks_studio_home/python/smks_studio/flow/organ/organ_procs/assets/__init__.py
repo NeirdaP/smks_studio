@@ -27,20 +27,17 @@ def init_file(filename, publish_message, file_content=None, messager=None):
 
 def default_maya_content(scene_filename):
     file_content = \
-    '''//Maya ASCII 2015 scene
-//Name: %s
-//Last modified: %s
-//Codeset: 1252
-requires maya "2015";''' % (
-        scene_filename,
-        datetime.datetime.now().isoformat().replace('T', ' ')
-    )
-    return file_content
+        "//Maya ASCII 2015 scene" \
+        "//Name: %s" \
+        "//Last modified: %s" \
+        "//Codeset: 1252" \
+        "requires maya \"2015\";"
+    return file_content % (scene_filename, datetime.datetime.now().isoformat().replace('T', ' '))
 
 
 def init_maya_scene(scene_filename, publish_message, messager=None):
-    return init_file(scene_filename, publish_message, default_maya_content(scene_filename), messager)
-
+    default_content = default_maya_content(scene_filename)
+    return init_file(scene_filename, publish_message, default_content, messager)
 
 def update_facial(mod_filename, facial_filename, publish_message, messager=None):
     messager = messager or print_message

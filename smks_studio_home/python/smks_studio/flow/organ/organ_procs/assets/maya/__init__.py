@@ -310,7 +310,6 @@ def remove_selection_from_set(name, messager):
         maya.cmds.sets(name=name)
 
 
-
 def add_reference(ref_scene_path, namespace, messager):
     messager('Adding Reference to (%s:)%s' % (namespace, ref_scene_path,))
 
