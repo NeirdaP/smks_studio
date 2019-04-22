@@ -115,7 +115,7 @@ class AddMayaEnvironments(flow.Action):
             version = int(version)
         except ValueError:
             version = int(version.lower().replace("maya", "").strip())
-        env = self._environments.add(self.name.get().replace(' ', "_"))
+        env = self._environments.add(self.environment_name.get().replace(' ', "_"))
         env.maya_version.set(version)
         self._environments.touch()
         return self.get_result(goto=env.oid())
