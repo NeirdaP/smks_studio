@@ -561,12 +561,20 @@ class GoToRenderSettingsAction(flow.Action):
         return self.get_result(goto=self.render.submit.oid())
 
 
+class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
+
+    padding = flow.Param('', muster_submit.ImageSettingsGroup.padding.related_type).ui(hidden=True)
+    pixel_aspect_ratio = flow.Param('', muster_submit.ImageSettingsGroup.pixel_aspect_ratio.related_type).ui(hidden=True)
+    frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
+
+
 class CompSubmitAction(muster_submit.SubmitAction):
 
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
 
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+    image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
@@ -589,6 +597,7 @@ class CompSubmitAction(muster_submit.SubmitAction):
         self.job_settings.reset()
         self.render_settings.reset()
         self.sequence_settings.reset()
+        self.image_settings.reset()
         self.version.reset()
 
     def as_dict(self):
@@ -598,30 +607,8 @@ class CompSubmitAction(muster_submit.SubmitAction):
         settings.update(self.job_settings.as_dict('job'))
         settings.update(self.render_settings.as_dict('render'))
         settings.update(self.sequence_settings.as_dict('sequence'))
+        settings.update(self.image_settings.as_dict('image'))
         return settings
-
-
-class SubmitMusterAction(muster_submit.SubmitMusterAction):
-
-    _muster_group = flow.Parent()
-
-    def get_buttons(self):
-        buttons = super(SubmitMusterAction, self).get_buttons()
-        if 'render' in os.listdir(self._muster_group.comp.path()):
-            self.message.set(self.message.get() + '\n<br><font color="orange">Warning a "render" folder exists, '
-                                                  'this new render will be stored in</font> '
-                                                  '<font color="#2085A2">"layers/&lt;shot_name&gt;-Render_&lt;layer_name&gt;"</font>'
-                                                  '<font color="orange">, '
-                                                  '<b>think to update references of polish or edith</b></font>')
-        return buttons
-
-    def run(self, button):
-        if button == 'Submit':
-            comp_path = self._muster_group.comp.path()
-            if 'render' in os.listdir(comp_path):
-                os.renames(os.path.join(comp_path, 'render'),
-                           os.path.join(comp_path, 'OBSOLETE_render_please_use_the_layers_folder'))
-        return super(SubmitMusterAction, self).run(button)
 
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
@@ -633,6 +620,9 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
     def get_settings(self):
         return self.submit
+
+    def get_image_settings(self):
+        return self.comp.shot.sequence.film.get_settings().image
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.render_node_names'):
@@ -667,6 +657,8 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
         image_extension = settings_dict['sequence.extension']
+        width = settings_dict['image.width']
+        height = settings_dict['image.height']
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
@@ -679,7 +671,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             script_object, output_path, version,
             render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
-            env=env,
+            width=width, height=height, env=env,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
         self.comp.layers.touch()
