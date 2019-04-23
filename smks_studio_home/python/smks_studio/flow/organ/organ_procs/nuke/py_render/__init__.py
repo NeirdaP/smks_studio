@@ -9,6 +9,7 @@
     pfewww!
      
 '''
+from __future__ import print_function
 
 import sys
 import os
@@ -131,9 +132,29 @@ def render(nuke_exe, script_path, supa_write_node, out_sequence, out_file_config
     _run(nuke_exe, args, env)
 
 
+def set_resolution(write_node, width, height):
+    import nuke
+
+    nuke.selectAll()
+    nuke.invertSelection()
+
+    if not write_node.inputs():
+        raise RuntimeError("Write Node is disconnected")
+    input = write_node.input(0)
+    if input.Class() == "Reformat":
+        reformat = input
+    else:
+        input.setSelected(True)
+        reformat = nuke.createNode("Reformat")
+    reformat['type'].setValue("to box")
+    reformat['box_width'].setValue(int(width))
+    reformat['box_height'].setValue(int(height))
+    reformat['box_fixed'].setValue(True)
+
+
 def prepare_write_node(write_node):
     print('Organ preparing Write Node', write_node.name())
-    
+
     out_sequence = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE')
     out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
     if out_sequence is None:
@@ -141,22 +162,20 @@ def prepare_write_node(write_node):
     
     out_sequence = out_sequence.replace('#', '%04d')
     print('Organ setting output path:', out_sequence)
-    # Set the 'file' knob before applying the config so that the fucked up 
-    # dynamic knob list of the write node is updated.
-    if 0:
-        # This does not work, mostly because nuke has been coded with the left foot
-        # and specifically because setting the knob does not trigger all the callbacks.
-        write_node['file'].setValue(render_path(render_name, layer_name, file_type, checked=checked))
-    else:
-        # We have to use this in order to be sure that nuke does its job of
-        # updating the format dependant knob list.
-        write_node['file'].fromUserText(out_sequence)
-    
+    write_node['file'].fromUserText(out_sequence)
+
+    width = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH')
+    height = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT')
+    if width and height:
+        print('Organ applying out resolution: %rx%r' % (width, height))
+        set_resolution(write_node, width, height)
+
     from .out_config import OutConfig
     out_config_name = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
     config = OutConfig.get_config(out_config_name)
     print('Organ applying out config:', config.name)
     config.apply(write_node)
+
 
 def get_main_script():
     ret = __file__
