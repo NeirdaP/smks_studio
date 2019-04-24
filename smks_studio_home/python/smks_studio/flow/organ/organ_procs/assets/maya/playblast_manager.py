@@ -261,6 +261,8 @@ class BlastInfos(object):
         'hud_options',
         'timestamp',
         'published_version',
+        'meta_file',
+        'sound_file'
     )
 
     @classmethod
@@ -343,6 +345,7 @@ class BlastInfos(object):
         self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
         self.bg_color = (160, 160, 160)
         self.display_types = self.camera = self.sound = ''
+        self.sound_file = self.meta_file = None
         self.display_options = []
         self.hud_options = {}
         self.published_version = None
@@ -370,6 +373,8 @@ class BlastInfos(object):
         self.has_mov = False
         self.has_seq = False
         self.scene_path = ''
+        self.sound_file = None
+        self.meta_file = None
 
     def info_name(self):
         return 'infos.py'
@@ -383,7 +388,11 @@ class BlastInfos(object):
     
     def seq_pattern(self, frame_pattern='*'):
         return os.path.basename(os.path.dirname(self.path))+('.%s.png' % (frame_pattern,))
-    
+
+    def seq_meta_file_path(self):
+        filename = self.seq_pattern().split('.', 1)[0] + '.meta'
+        return os.path.join(self.seq_path(), filename)
+
     def seq_path(self):
         '''this is the abs path of the sequence folder'''
         return os.path.join(self.path, 'SEQ')
@@ -963,6 +972,40 @@ class PlayBlastManager(object):
 
             self._restore_camera(restore_data)
 
+    def _make_meta_data_file(self, blast):
+        import shutil
+        from json import dump
+        from . import get_maya_frame_rate
+
+        maya = self._get_maya()
+
+        unit = maya.cmds.currentUnit(q=True, time=True)
+        frame_count = (blast.end - blast.start)
+        meta_data = {
+            "frame_rate": get_maya_frame_rate(unit),
+            "frame_count": frame_count
+        }
+        meta_file = blast.seq_meta_file_path()
+        directory = os.path.dirname(meta_file)
+        if blast.sound:
+            sound_file = maya.cmds.sound(blast.sound, q=True, file=True)
+            filename = os.path.basename(sound_file)
+            dest_sound_file = os.path.join(directory, filename)
+            shutil.copyfile(sound_file, dest_sound_file)
+            source_start = maya.cmds.sound(blast.sound, q=True, sourceStart=True)
+            meta_data["sound"] = {
+                "filename": filename,
+                "offset": maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start,
+                "source_start": source_start,
+                "source_end": source_start + frame_count
+            }
+            blast.sound_file = dest_sound_file
+        blast.meta_file = meta_file
+        with open(meta_file, 'w') as fp:
+            dump(meta_data, fp)
+        blast.write_info(True)
+        return meta_file
+
     def _do_blast(self, type, blast):
         '''
         type must be one of .cmds.MOV / .cmds.SEQ
@@ -983,7 +1026,9 @@ class PlayBlastManager(object):
                 dir = blast.seq_path()
                 if not os.path.exists(dir):
                     os.makedirs(dir)
-                path = dir+'/'+blast.seq_pattern().split('.')[0]
+                filename = blast.seq_pattern().split('.')[0]
+                path = dir+'/'+filename
+                self._make_meta_data_file(blast)
             
             path = path.replace('\\', '/')
 
@@ -1100,7 +1145,9 @@ class PlayBlastManager(object):
             'publish_message': publish_message,
             'validate': validate,
             'blast_path': blast.seq_path(),
-            'blast_pattern': blast.seq_pattern()
+            'blast_pattern': blast.seq_pattern(),
+            'meta_file': blast.meta_file,
+            'sound_file': blast.sound_file,
         }
 
         blast.published_version = '(publish in progress)'
