@@ -125,9 +125,9 @@ class MusterConfig(flow.Object):
     
     def compute_child_value(self, child_value):
         if child_value is self.install_path:
-            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.5')
+            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.12')
         elif child_value is self.sdk_path:
-            self.sdk_path.set(r'I:\bin\MUSTER9\Muster-9.0.5-sdk-x64\libs\win64\python27')
+            self.sdk_path.set(r'I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64\python27')
         else:
             super(MusterConfig, self).compute_child_value(child_value)
 
@@ -568,11 +568,11 @@ class Muster(flow.Object):
     def submit_nuke_job(
             self,  
             dept, project_tools_path,
-            script_object, output_path, version,
-            render_node_names,
-            first, last, step, image_extension, env,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]
-        ):
+            script_object, output_path, version, render_node_names,
+            first, last, step, image_extension,
+            width, height, env,
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+    ):
         '''
         NB: output_path must be in WORK and a versionned folder, each revision will contain sub folder per write node.
         '''
@@ -616,6 +616,7 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('version     : %r' % version)
         logging.getLogger('kabaret.smks_studio.muster').info('render nodes: %r' % render_node_names)
         logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
+        logging.getLogger('kabaret.smks_studio.muster').info('resolution  : %r, %r' % (width, height))
         logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
         logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % str(len(env)))
         logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
@@ -668,9 +669,6 @@ class Muster(flow.Object):
                 newJob.attributeSetString('memo', notes)
             newJob.attributeSetString('job_file', script_path)
             newJob.attributeSetString('output_folder', output_folder)
-            # Muster parameters for Maya VRay template have changed from start/end_frame to frames_range
-            # newJob.attributeSetFloat('start_frame', first)
-            # newJob.attributeSetFloat('end_frame', last)
             newJob.attributeSetString('frames_range', '%r-%r' % (first, last))
             newJob.attributeSetFloat('by_frame', step)
             newJob.attributeSetInt('step_by', step)
@@ -678,13 +676,15 @@ class Muster(flow.Object):
 
             image_name = os.path.join(output_folder, img_basename)+'.%04d.'+image_extension
 
-            this_env = env.copy()            
+            this_env = env.copy()
+            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
+            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
             env_str = self.dict_to_env_str(this_env)
             newJob.attributeSetString('environmental_variables', env_str)
             
-            extra = '-X '+render_node_name
+            extra = '-X %s' % render_node_name
             newJob.attributeSetString('ADD_FLAGS', str(extra))
             
             newJob.attributeSetInt('overridestatus', paused and 2 or 1)
