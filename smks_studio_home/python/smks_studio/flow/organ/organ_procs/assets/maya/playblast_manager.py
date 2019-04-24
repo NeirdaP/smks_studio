@@ -996,16 +996,18 @@ class PlayBlastManager(object):
             dest_sound_file = os.path.join(directory, filename)
             shutil.copyfile(sound_file, dest_sound_file)
             source_start = maya.cmds.sound(blast.sound, q=True, sourceStart=True)
+            source_end = maya.cmds.sound(blast.sound, q=True, sourceEnd=True)
+            offset = maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start
             meta_data["sound"] = {
                 "filename": filename,
-                "offset": maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start,
+                "offset": offset,
                 "source_start": source_start,
-                "source_end": source_start + frame_count
+                "source_end": source_end
             }
             blast.sound_file = dest_sound_file
-        blast.meta_file = meta_file
         with open(meta_file, 'w') as fp:
             dump(meta_data, fp)
+        blast.meta_file = meta_file
         blast.write_info(True)
         return meta_file
 
