@@ -46,6 +46,8 @@ def render_blast(
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
         file_pattern = blast.seq_pattern()
+        meta_file = blast.meta_file if os.path.isfile(blast.meta_file) else None
+        sound_file = blast.sound_file if os.path.isfile(blast.sound_file) else None
     except Exception:
         maya_assets_module.close_current_scene(worker.message)
         shutil.rmtree(_tmp_directory)
@@ -58,7 +60,12 @@ def render_blast(
     for name in to_copy:
         print('Copying %s -> %s' % ('%s/%s' % (blast_path, name), output_folder))
         shutil.copyfile('%s/%s' % (blast_path, name), '%s/%s' % (output_folder, name))
-
+    if meta_file:
+        print('Copying %s -> %s' % (blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file))))
+        shutil.copyfile(blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file)))
+        if sound_file:
+            print('Copying %s -> %s' % (blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
+            shutil.copyfile(blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file)))
     worker.set_progress(9, NB_STEPS, 'Cleaning')
     shutil.rmtree(_tmp_directory)
     worker.set_progress(NB_STEPS, NB_STEPS, 'Ended.')
@@ -348,6 +355,20 @@ class BlastParams(flow.Object):
 
             def get_render_size(self):
                 return int(_submit_.width.get_default_value()), int(_submit_.height.get_default_value())
+
+            def get_available_audios(self):
+                import re
+                audio_node_pattern = re.compile("createNode audio -n\s+\"(\w+)\"")
+                audios = []
+                with open(self.scene_path) as fp:
+                    line = fp.readline()
+                    while line:
+                        if line.startswith("create"):
+                            match = audio_node_pattern.search(line)
+                            if match:
+                                audios.append(match.group(1))
+                        line = fp.readline()
+                return audios
 
         dialog = QtWidgets.QDialog()
         dialog.manager = StandalonePlayBlastManager(self.range, None, None, None, None, None,
