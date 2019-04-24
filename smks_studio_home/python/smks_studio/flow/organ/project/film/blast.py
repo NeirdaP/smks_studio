@@ -624,7 +624,7 @@ class PublishBlastAction(flow.Action):
             validate: <bool, should the blast and the scene be validated to trigger pipeline actions>
             blast_path: <path to the local store blast folder>,
             blast_pattern: <pattern to select all the blast files inside blast_path>,
-            
+            meta_file: sequence meta data file
         The returned value is a dict like:
             version: the name of the version added to the new blast (and anim scene)
             published_path: the path of the published folder
@@ -640,6 +640,12 @@ class PublishBlastAction(flow.Action):
         validate = blast_info['validate']
         src_path = blast_info['blast_path']
         src_pattern = blast_info['blast_pattern']
+        meta_file = blast_info.get('meta_file')
+        if meta_file and not os.path.isfile(meta_file):
+            meta_file = None
+        sound_file = blast_info.get('sound_file')
+        if sound_file and not os.path.isfile(sound_file):
+            sound_file = None
 
         blast_folder = self._blast.folder
         versions = blast_folder.get_incremental_versions()
@@ -682,6 +688,10 @@ class PublishBlastAction(flow.Action):
         log.info('Listing Blast files to copy:')
         log.info(src_path)
         log.info(src_pattern)
+        if meta_file:
+            log.info(meta_file)
+            if sound_file:
+                log.info(sound_file)
 
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         import glob, shutil
@@ -689,7 +699,12 @@ class PublishBlastAction(flow.Action):
         for name in to_copy:
             print('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
             shutil.copy('%s/%s' % (src_path, name), dst)
-
+        if meta_file:
+            print('Copying %s -> %s' % (meta_file, dst))
+            shutil.copy(meta_file, dst)
+            if sound_file:
+                print('Copying %s -> %s' % (sound_file, dst))
+                shutil.copy(sound_file, dst)
         # trigger validation pipeline if needed:
         if validate:
             anim_scene.trigger_on_validate()
