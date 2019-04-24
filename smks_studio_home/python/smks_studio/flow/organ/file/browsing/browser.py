@@ -288,16 +288,19 @@ class PDPlayer(EditAction):
         executable = self._get_executable(button)
         if os.path.isdir(filename):
             directory = filename
-            basename = os.listdir(directory)[0]
+            meta_files = glob.glob1(directory, "*.meta")
+            meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
         else:
             directory, basename = os.path.split(filename)
-        meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
+            meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
         command = [executable]
         data = {}
+        print "Loading meta: %r" % meta_file
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
                 data = json.load(fp)
             sound = data.get("sound")
+            print "Loading sound: %r" % sound
             if sound:
                 sound_path = os.path.join(directory, sound["filename"])
                 command += [sound_path, "--begin=%s" % sound["offset"],
