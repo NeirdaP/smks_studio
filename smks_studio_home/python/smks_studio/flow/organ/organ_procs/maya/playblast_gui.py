@@ -557,7 +557,6 @@ class PlayBlastParams(CtrlWidget):
         try:
             s, e = self.playblast_panel.manager.get_selected_frame_range()
         except playblast_manager.PlayblastError:
-            traceback.print_exc()
             return self.on_set_size_from_playback()
         self.set_range(s, e)
         return True
