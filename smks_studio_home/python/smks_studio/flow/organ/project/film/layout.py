@@ -1,7 +1,7 @@
 # lib imports
 
 import kabaret.flow as flow
-from .anim import PlayBlastGroup, BaseMayaContextTools, InitializeGroup
+from .anim import BaseMayaContextTools, InitializeGroup
 from .casting import Casting
 from .layout_split import SplitGroup
 from .shot import Montage
@@ -9,6 +9,8 @@ from ...action.maya_client_actions import MayaToolActionScript
 from ...event_log import EventLog
 from ...file.maya import MayaScene
 from ...task import Task
+
+from .blast import PlayBlastGroup, BlastSubmitJobs
 
 
 # smks_studio.flow.neopipe imports
@@ -81,12 +83,21 @@ class LayoutPlayBlastGroup(PlayBlastGroup):
     def get_shot(self):
         return self._layout
 
-        
+
+class LayoutBlastSubmitJobs(BlastSubmitJobs):
+
+    _layout = flow.Parent()
+
+    def get_shot(self):
+        return self._layout
+
+
 class Layout(Task):
     
     sequence = flow.Parent()
     
     scene = flow.Child(LayoutScene)
+    submit_blast = flow.Child(LayoutBlastSubmitJobs)
     blast = flow.Child(LayoutPlayBlastGroup)
     
     tools = flow.Child(MayaContextTools).ui(hidden=True)

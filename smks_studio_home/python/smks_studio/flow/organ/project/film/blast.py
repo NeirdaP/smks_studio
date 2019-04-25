@@ -46,8 +46,8 @@ def render_blast(
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
         file_pattern = blast.seq_pattern()
-        meta_file = blast.meta_file if os.path.isfile(blast.meta_file) else None
-        sound_file = blast.sound_file if os.path.isfile(blast.sound_file) else None
+        meta_file = blast.meta_file if os.path.isfile(blast.meta_file or '') else None
+        sound_file = blast.sound_file if os.path.isfile(blast.sound_file or '') else None
     except Exception:
         maya_assets_module.close_current_scene(worker.message)
         shutil.rmtree(_tmp_directory)
