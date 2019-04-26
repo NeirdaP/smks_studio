@@ -10,10 +10,9 @@ from smks_studio.vrak.td import gui as td_gui
 from smks_studio.vrak import gui
 import smks_studio.vrak.gui.icons
 
-global plugins
-
 
 def install():
+    global plugins
     # --- Install the entity plugin
     for factory in get_factories():
         plugins.add_entity_factory(factory)

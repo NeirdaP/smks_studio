@@ -1,11 +1,6 @@
-from . import shaders
-from . import utils
-from . import shadnet
-from . import lights
-from . import tweaks
-
-
 def install_shaders_factory(factory):
+    from . import shaders
+
     factory.register(shaders.metal.MetalShader)
     factory.register(shaders.skin.SkinShader)
     factory.register(shaders.hair.HairShader)
@@ -25,6 +20,8 @@ def install_shaders_factory(factory):
 
 
 def install_shadnet_factory(factory):
+    from . import shadnet
+
     factory.register(shadnet.standard_base.Standard_Base)
     factory.register(shadnet.particles_base.Particles_Base)
     factory.register(shadnet.hair_base.Hair_Base)
@@ -39,6 +36,8 @@ def install_shadnet_factory(factory):
 
 
 def install_bds_shadnet_factory(factory):
+    from . import shadnet
+
     factory.register(shadnet.bds.base.Cloth)
     factory.register(shadnet.bds.base.Base)
     factory.register(shadnet.bds.base.Brows)
@@ -52,6 +51,8 @@ def install_bds_shadnet_factory(factory):
 
 
 def install_utils_factory(factory):
+    from . import utils
+
     factory.register(utils.partitions.ExportPartitions)
     factory.register(utils.export_uvs.ExportUV)
     factory.register(utils.exporter.TD_Render)
@@ -92,6 +93,8 @@ def install_utils_factory(factory):
 
 
 def install_tweak_factory(factory):
+    from . import tweaks
+
     factory.register(tweaks.force_raytrace.ForceRaytrace)
     factory.register(tweaks.subdiv_tweak.SubdivisionTweak)
     factory.register(tweaks.bitmap_tweak.BitmapTweak)
@@ -108,5 +111,7 @@ def install_tweak_factory(factory):
 
 
 def install_lights_factory(factory):
+    from . import lights
+
     factory.register(lights.procedural_vrsky.VRAKSky)
     factory.register(lights.domelight.DomeLight)

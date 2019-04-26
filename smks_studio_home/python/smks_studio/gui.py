@@ -1,3 +1,27 @@
+"""This module run a configured session of Kabaret GUI
+
+Usage
+++++++
+``python -m smks_studio.gui [<PRESET>]``
+
+The default configuration run a session:
+
+* connected with the server **192.168.1.215:6379**
+* using the database **0**
+* using the **"SMKS"** cluster
+* with the session name **"Supamonks"**
+
+**Options**
+
+* PRESET: name of the preset to use. Available presets:
+
+   * BETA: define debug flag and set session name to "TEST_BETA"
+
+.. moduleauthor:: Damien "Dee" Coureau <dee_mail>
+
+
+"""
+
 import sys
 import getpass
 import traceback
@@ -17,6 +41,11 @@ from smks_studio.news_feed import NewsUtils, can_edit
 
 from smks_studio.resources import gui as _ # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
+
+__SMKS_DOC__ = \
+"""
+Launcher of SMKS Studio
+"""
 
 
 try:

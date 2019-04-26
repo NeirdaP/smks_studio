@@ -13,6 +13,7 @@ from . import uv # needed to register the UVShader and UVRefract entities
 from . import facing_ratio # needed to register the FacingRatioShader entity
 from . import normals # needed to register the CNormShader entity
 
+
 @VRAKShadersFactory.register
 class SyntheticShader(VrayShadingNetwork):
     '''
