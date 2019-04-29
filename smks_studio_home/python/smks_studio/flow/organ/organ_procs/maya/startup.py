@@ -106,3 +106,15 @@ def generic_init():
             print('  ERROR: SUPA_TOOLS_ROOT (set to %r) does not have a supa_tools_install.py file')
     else:
         print('  WARNING: SUPA_TOOLS_ROOT not defined in environ' )
+
+    bcs_path = "T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS/1.3.3"
+    os.environ["MAYA_MODULE_PATH"] = os.getenv("MAYA_MODULE_PATH", '') + bcs_path + ';'
+    os.environ["MAYA_SCRIPT_PATH"] = os.getenv("MAYA_SCRIPT_PATH", '') + bcs_path + "/DPK_bcs/scripts;"
+    os.environ["MAYA_PLUG_IN_PATH"] = os.getenv("MAYA_PLUG_IN_PATH", '') + bcs_path + "/DPK_bcs/plugin/2015/win64;"
+
+    maya.utils.executeDeferred(
+        "import maya.cmds as cmds\n"
+        "if not cmds.pluginInfo('DPK_bcs', loaded=True, q=True):\n"
+        "\tprint('Loading DPK_bcs Plugin...')\n"
+        "\tcmds.loadPlugin('DPK_bcs.mll')"
+    )
