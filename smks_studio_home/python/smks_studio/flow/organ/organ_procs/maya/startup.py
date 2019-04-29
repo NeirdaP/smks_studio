@@ -1,13 +1,13 @@
 '''
+
     smks_studio.organ Maya Startup Stuff
+
 '''
 
 import os
 import logging
 
-
 _MWW = None
-
 
 def install_kabaret_client():
     from kabaret.app.ui.gui.embedded import MayaEmbeddedSession
@@ -23,7 +23,7 @@ def install_kabaret_client():
 
         def show_kabaret_context(self):
             from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
-            view = self.find_view(FlowContextView.view_type_name())
+            view = self.main_window_manager.find_view(FlowContextView.view_type_name())
             view.parent().show()
             view.show()
 
@@ -54,67 +54,44 @@ def install_kabaret_client():
     session.start()
 
 
+def install_env():
+    from kabaret.app.session import KabaretSession
+    from kabaret.app.session import Cluster
+
+    import maya  # @UnresolvedImport
+
+    class InstallEnvSession(KabaretSession):
+
+        def __init__(self, session_name='MayaInitialisation'):
+            # create this before base init bc self.log might be called uppon init
+            super(InstallEnvSession, self).__init__(session_name)
+            self._cluster_actor = Cluster(self)
+
+        def log(self, context, *words):
+            pass
+
+    session = InstallEnvSession()
+    session.cmds.Cluster.connect_from_env()
+    environment = session.get_actor('Flow').get_object(os.environ['KABARET_ENVIRONMENT_OID'])
+    environment.install(maya)
+    session.close()
+
+
 def generic_init():
     '''
     Perform the generic init job.
     '''
     print("\n-= smks_studio organ maya =-\n")
 
-    import maya.mel   #@UnresolvedImport
-    
-    print("Pre-Loading Alembic Plugins for everybody (to be able to reference abc files)")
-    if not maya.cmds.pluginInfo('AbcImport', loaded=True, q=True):
-        print('Loading AbcImport Plugin...')
-        maya.cmds.loadPlugin('AbcImport')
-    if not maya.cmds.pluginInfo('AbcExport', loaded=True, q=True):
-        print('Loading AbcExport Plugin...')
-        maya.cmds.loadPlugin('AbcExport')
+    import maya.mel  # @UnresolvedImport
 
-    if not maya.cmds.pluginInfo('cgfxShader', loaded=True, q=True):
-        print('Loading cgfxShader Plugin...')
-        maya.cmds.loadPlugin('cgfxShader')
+    install_env()
 
-    print("VRay LAN Installation...")
-    vray_setup_path = 'I:/bin/_OFFICIALVRAY/vraySetup.py'
-    try:
-        execfile(vray_setup_path)
-    except:
-        import traceback
-        traceback.print_exc() 
-        print('\nError Installing VRay from', vray_setup_path, '\n\n')
-
-    print("Using SMKS_MAYA_PROJECT_PATH env var to set maya project...")
-    try:
-        maya_project = os.environ['SMKS_MAYA_PROJECT_PATH']
-    except KeyError:
-        print("env var not found :/ Using default.")
-    else:
-        print(' ->', maya_project)
-        maya.mel.eval('setProject("%s")' % (maya_project,))
+    for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
+        if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
+            print('Loading %s Plugin...' % plugin)
+            maya.cmds.loadPlugin(plugin)
 
     print("Deferred Kabaret Client installation...")
     maya.utils.executeDeferred('import %s as startup; startup.install_kabaret_client()' % (__name__,) )
 
-    print("Deferred SmkS Tools Installation...")
-    tools_root = os.environ.get('SUPA_TOOLS_ROOT')
-    if tools_root is not None:
-        if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
-            import sys
-            sys.path.append(tools_root)
-            maya.utils.executeDeferred('import supa_tools_install; supa_tools_install.install()' )
-        else:
-            print('  ERROR: SUPA_TOOLS_ROOT (set to %r) does not have a supa_tools_install.py file')
-    else:
-        print('  WARNING: SUPA_TOOLS_ROOT not defined in environ' )
-
-    bcs_path = "T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS/1.3.3"
-    os.environ["MAYA_MODULE_PATH"] = os.getenv("MAYA_MODULE_PATH", '') + bcs_path + ';'
-    os.environ["MAYA_SCRIPT_PATH"] = os.getenv("MAYA_SCRIPT_PATH", '') + bcs_path + "/DPK_bcs/scripts;"
-    os.environ["MAYA_PLUG_IN_PATH"] = os.getenv("MAYA_PLUG_IN_PATH", '') + bcs_path + "/DPK_bcs/plugin/2015/win64;"
-
-    maya.utils.executeDeferred(
-        "import maya.cmds as cmds\n"
-        "if not cmds.pluginInfo('DPK_bcs', loaded=True, q=True):\n"
-        "\tprint('Loading DPK_bcs Plugin...')\n"
-        "\tcmds.loadPlugin('DPK_bcs.mll')"
-    )

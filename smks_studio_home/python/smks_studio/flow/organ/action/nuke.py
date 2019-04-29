@@ -8,8 +8,6 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
-from ..organ_procs.nuke.env import NukeEnv
-
 
 class NukeEdit(EditAction):
 
@@ -41,34 +39,18 @@ class NukeEdit(EditAction):
         return project.get_nuke_project_tools_path()
     
     def _get_child_env(self, button):
-        env = NukeEnv(os.environ.copy())
-        
-        context_node = self._get_nuke_context_node()
-        env.set_context_oid(context_node.oid())
-        
-        project_tools_path = self._get_project_tools_path()
-        env.set_project_nuke_tools_path(project_tools_path)
-        
-        return env.get_env()
+        env = self.root().project().get_environment("Nuke")
+        return env.get_env(os.environ.copy(), self._get_nuke_context_node())
 
     def _get_edited_path(self, button):
         return self._script.filename.get()
 
     def _get_executable(self, button):
-        return NukeEnv.find_nuke_exe()
+        return self.root().project().get_environment("Nuke").get_editor()
 
     def get_render_env(self):
-        env = NukeEnv({})
-
-        context_node = self._get_nuke_context_node()
-        env.set_context_oid(context_node.oid())
-        
-        project_tools_path = self._get_project_tools_path()
-        env.set_project_nuke_tools_path(project_tools_path)
-        
-        ret = env.get_env()
-        ret['_SMKS_FOR_RENDER_ENV_'] = 'TRUE' # not used by nuke render but anyway...
-        return ret
+        env = self.root().project().get_environment("Nuke")
+        return env.get_env({'_SMKS_FOR_RENDER_ENV_'}, self._get_nuke_context_node())
 
 
 @ExtensionBasedEditAction.add_editor
@@ -81,7 +63,7 @@ class NukeEditor(AbstractEditor):
         return extension in ('nk',)
 
     def get_executable(self):
-        return NukeEnv.find_nuke_exe()
+        return self.root().project().get_environment("Nuke").get_editor()
 
     def _get_nuke_context_node(self, edited_object):
         parent = edited_object._mng.parent
@@ -105,12 +87,6 @@ class NukeEditor(AbstractEditor):
         return project.get_nuke_project_tools_path()
 
     def get_child_env(self):
-        env = NukeEnv(os.environ.copy())
-
         script = self._action._get_edited_object()
-        context_node = self._get_nuke_context_node(script)
-        env.set_context_oid(context_node.oid())
-        project_tools_path = self._get_project_tools_path(script)
-        env.set_project_nuke_tools_path(project_tools_path)
-
-        return env.get_env()
+        env = self.root().project().get_environment("Nuke")
+        return env.get_env(os.environ.copy(), self._get_nuke_context_node(script))
