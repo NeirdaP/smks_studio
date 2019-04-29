@@ -12,7 +12,7 @@ from .launchers import Launchers
 # smks_studio.flow.organ imports
 from ..file.path import FolderMixin
 from ..muster import Muster
-from environment import MayaEnvironments
+from .environment_manager import EnvironmentManager
 
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
@@ -34,7 +34,7 @@ class OrganProject(flow.Object, FolderMixin):
     muster = flow.Child(Muster)
 
     admin = flow.Child(Admin)
-    maya_environments = flow.Child(MayaEnvironments)
+    environments = flow.Child(EnvironmentManager)
     
     def __init__(self, *args, **kwargs):
         super(OrganProject, self).__init__(*args, **kwargs)
@@ -94,16 +94,7 @@ class OrganProject(flow.Object, FolderMixin):
         return settings_dict
 
     def get_environment(self, env_name):
-        try:
-            env, sub_env = env_name
-        except (ValueError, TypeError):
-            env, sub_env = env_name, ''
-        if env.lower() == "maya":
-            if not sub_env:
-                return self.maya_environments.get_default()
-            else:
-                return self.maya_environments.get(sub_env)
-        raise NotImplementedError()
+        return self.environments.get_environment(env_name)
     
     def get_repo_path(self, abs_work_path):
         '''

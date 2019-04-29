@@ -258,7 +258,7 @@ class MayaEditor(AbstractEditor):
         return extension in ('ma', 'mb')
 
     def get_executable(self):
-        return MayaEnv2015.find_maya_exe()
+        return self.root().project().get_environment("Maya").get_editor()
 
     def _get_maya_context_node(self, edited_object):
         parent = edited_object._mng.parent
@@ -277,19 +277,9 @@ class MayaEditor(AbstractEditor):
         return context_node
     
     def get_child_env(self):
-        env = MayaEnv2015(os.environ.copy())
-
         scene = self._action._get_edited_object()
-        context_node = self._get_maya_context_node(scene)
-        env.set_context_oid(context_node.oid())
-        
-        project = context_node.root().project()
-        project_tools_path = project.get_tools_path()
-        env.set_project_tools_path(project_tools_path)
-        maya_project_path = self.get_maya_settings(scene).project_path.get()
-        env.set_maya_project_path(maya_project_path)
-
-        return env.get_env()
+        env = self.root().project().get_environment("Maya")
+        return env.get_env(os.environ.copy(), self._get_maya_context_node(scene))
 
     def get_maya_settings(self, edited_object):
         parent = edited_object._mng.parent
