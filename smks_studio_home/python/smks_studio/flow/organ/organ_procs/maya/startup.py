@@ -7,13 +7,17 @@
 import os
 import logging
 
-_MWW = None
+_SESSION = None
+
 
 def install_kabaret_client():
+    import maya.utils
     from kabaret.app.ui.gui.embedded import MayaEmbeddedSession
 
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
     from smks_studio.flow.organ.utils.python import get_call_script
+
+    global _SESSION
 
     class SmksMayaSession(MayaEmbeddedSession):
 
@@ -47,34 +51,20 @@ def install_kabaret_client():
 
             self.install_kabaret_menu()
 
-    logging.getLogger('kabaret.smks_studio.client').info('Installing Kabaret Embedded Session')
+    logging.getLogger('kabaret.smks_studio.maya').info('Installing Kabaret Embedded Session')
 
-    session = SmksMayaSession(session_name="SmksMaya")
-    session.cmds.Cluster.connect_from_env()
-    session.start()
+    _SESSION = SmksMayaSession(session_name="SmksMaya")
+    _SESSION.cmds.Cluster.connect_from_env()
+
+    maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
 
 
 def install_env():
-    from kabaret.app.session import KabaretSession
-    from kabaret.app.session import Cluster
+    if not _SESSION:
+        logging.getLogger('kabaret.smks_studio.maya').warning("No Kabaret session found !")
+        return
 
-    import maya  # @UnresolvedImport
-
-    class InstallEnvSession(KabaretSession):
-
-        def __init__(self, session_name='MayaInitialisation'):
-            # create this before base init bc self.log might be called uppon init
-            super(InstallEnvSession, self).__init__(session_name)
-            self._cluster_actor = Cluster(self)
-
-        def log(self, context, *words):
-            pass
-
-    session = InstallEnvSession()
-    session.cmds.Cluster.connect_from_env()
-    environment = session.get_actor('Flow').get_object(os.environ['KABARET_ENVIRONMENT_OID'])
-    environment.install(maya)
-    session.close()
+    _SESSION.cmds.Flow.call(os.environ['KABARET_ENVIRONMENT_OID'], 'install', (), {})
 
 
 def generic_init():
@@ -85,13 +75,10 @@ def generic_init():
 
     import maya.mel  # @UnresolvedImport
 
-    install_env()
-
     for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
         if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
             print('Loading %s Plugin...' % plugin)
             maya.cmds.loadPlugin(plugin)
 
-    print("Deferred Kabaret Client installation...")
-    maya.utils.executeDeferred('import %s as startup; startup.install_kabaret_client()' % (__name__,) )
-
+    install_kabaret_client()
+    install_env()

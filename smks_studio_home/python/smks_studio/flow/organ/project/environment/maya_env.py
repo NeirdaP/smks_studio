@@ -354,14 +354,19 @@ class MayaEnvironment(Environment):
         self.log_env()
         super(MayaEnvironment, self).setup(context)
 
-    def install(self, maya):
+    def install_supa_tools(self):
+        import supa_tools_install  # @UnresolvedImport
+        supa_tools_install.install(self.root().session(), self.oid(), os.environ.get('KABARET_CONTEXT_OID'))
 
+    def install(self):
+        import maya  # @UnresolvedImport
+
+        logger = logging.getLogger('kabaret.smks_studio.maya')
         try:
             maya_project = self.maya_project_path.get()
         except KeyError:
-            print("env var not found :/ Using default.")
+            logger.warning("env var not found :/ Using default.")
         else:
-            print(' ->', maya_project)
             maya.mel.eval('setProject("%s")' % (maya_project,))
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
@@ -370,16 +375,16 @@ class MayaEnvironment(Environment):
              plugin.install(maya_version)
 
         tools_root = os.environ.get('SUPA_TOOLS_ROOT')
-        print("Deferred SmkS Tools Installation: %s..." % tools_root)
         if tools_root is not None:
             if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
                 import sys
                 sys.path.append(tools_root)
-                maya.utils.executeDeferred('import supa_tools_install; supa_tools_install.install()' )
+                maya.utils.executeDeferred(self.install_supa_tools)
+                # supa_tools_install.install(self.root().session(), self, os.environ.get('KABARET_CONTEXT_OID'))
             else:
-                print('  ERROR: SUPA_TOOLS_ROOT (set to %r) does not have a supa_tools_install.py file')
+                logger.error('%r does not have supa_tools_install.py file' % tools_root)
         else:
-            print('  WARNING: SUPA_TOOLS_ROOT not defined in environ')
+            logger.warning('SUPA_TOOLS_ROOT not defined in environ')
 
     def empty_file_content(self, filename):
         import datetime
