@@ -58,6 +58,7 @@ class VrayEnvironment(PluginEnvironment):
 
     vray_root = flow.Param('I:/bin/_OFFICIALVRAY')
     vray_version = flow.Param('36005_01')
+    custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
     def install(self, maya_version):
 
@@ -74,7 +75,7 @@ class VrayEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
         self.add_environment_path('VRAY_FOR_MAYA%s_MAIN_x64' % (maya_version,), get_vray_path('maya_vray'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_vray_path('maya_vray/vrayplugins'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), 'T:/TOOLZ/vray/custom_plugins/;')
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), self.custom_plugins_path.get())
         self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('vray/bin'))
         self.add_environment_path('VRAY_OSL_PATH_MAYA%s_x64' % (maya_version,), get_vray_path('vray/opensl'))
         self.add_environment_path('VRAY_AUTH_CLIENT_FILE_PATH', self.vray_root.get())
