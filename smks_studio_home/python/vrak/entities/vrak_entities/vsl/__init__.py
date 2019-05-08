@@ -370,14 +370,20 @@ class VSL_Load(Util):
             return
         objects = maya.cmds.ls("*:%s" % pattern)
         patterns = set()
-        for object in objects:
-            try:
-                maya.cmds.select(object)
-                attribute = maya.cmds.getAttr(".vrayUserAttributes")
-            except ValueError:
-                pass
-            else:
-                patterns.add("$" + attribute.split("=", 1)[0] + "*")
+        for obj in objects:
+            parent = obj
+            attributes = set()
+            print "-" * 6
+            while parent:
+                try:
+                    attribute = maya.cmds.getAttr("%s.vrayUserAttributes" % parent)
+                except ValueError:
+                    pass
+                else:
+                    attributes.add("$" + attribute.split("=", 1)[0] + "*")
+                parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
+            if attributes:
+                patterns.add(' and '.join(attributes))
         if patterns:
             return "(%s) and %s" % (' or '.join(patterns), pattern)
         return pattern
