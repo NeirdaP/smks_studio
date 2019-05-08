@@ -356,7 +356,7 @@ class StaticInput(object):
 
         separator = "and"
         if cls.append:
-            separator, ok = QInputDialog.getText(cls.input_dialog, "Append Pattern", "Separator", text=separator)
+            separator, ok = QInputDialog.getItem(cls.input_dialog, "Append Pattern", "Separator", ["and", "or", ""])
             if not ok:
                 return
         if result != QDialog.Rejected:
