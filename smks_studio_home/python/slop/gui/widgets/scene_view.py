@@ -159,14 +159,25 @@ class SceneView(_tree_view.TreeView):
             self.ensure_current_visible(also_expand=changed)
 
     def _on_current_changed(self, current, previous):
-        if not current.isValid():
-            return
-        item = current.internalPointer()
-        self.app.cmds.item.current.set(item.item_id)
+        pass
 
     def _on_selection_changed(self, selected, deselected):
-        pass # print selected
-        pass # print deselected
+        with self.selection_lock:
+            if not selected:
+                self.app.cmds.item.current.set(None)
+                return
+            selected = [item for item in selected.indexes() if item.column() == 0]
+            deselected = [item for item in deselected.indexes() if item.column() == 0]
+            for index in deselected:
+                if not index.isValid():
+                    continue
+                item = index.internalPointer()
+                self.app.cmds.item.current.unset(item.item_id)
+            for index in selected:
+                if not index.isValid():
+                    continue
+                item = index.internalPointer()
+                self.app.cmds.item.current.set(item.item_id, append=True)
 
     def _on_context_menu(self, point):
         current_index, current_item, selected_items = self._get_items(point)

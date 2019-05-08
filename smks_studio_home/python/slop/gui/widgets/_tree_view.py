@@ -66,6 +66,21 @@ class DNDTree(QtWidgets.QTreeView):
 
 
 class TreeView(QtWidgets.QWidget, ViewMixin):
+
+    class EventLock(object):
+
+        def __init__(self):
+            self._locked = False
+
+        def locked(self):
+            return self._locked
+
+        def __enter__(self):
+            self._locked = True
+
+        def __exit__(self, *args):
+            self._locked = False
+
     def __init__(self, app, parent):
         QtWidgets.QWidget.__init__(self, parent)
         ViewMixin.__init__(self, app)
@@ -124,6 +139,8 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         self.delegate = item_delegate.ItemDelegate(self.app, self)
         self.tree.setItemDelegate(self.delegate)
 
+        self.selection_lock = self.EventLock()
+
     def die(self):
         super(TreeView, self).die()
         self.path_view.die()
@@ -178,6 +195,8 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
             self.tree.setExpanded(self.tree.currentIndex(), True)
 
     def _ensure_item_current(self, item_id):
+        if self.selection_lock.locked():
+            return False
         selection_model = self.tree.selectionModel()
         model = self.tree.model()
         
@@ -191,13 +210,14 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         
         # Requesting the index for the item_id will create the
         # item in the model if it does not exists yet:
-        new_current_index = model.index_from_item_id(item_id)
-        if new_current_index is None:
-            raise Exception('This happens to much... DEAL WITH IT!!!')
-        selection_model.setCurrentIndex(
-            new_current_index, 
-            selection_model.ClearAndSelect | selection_model.Rows
-        )
+        if item_id:
+            new_current_index = model.index_from_item_id(item_id)
+            if new_current_index is None:
+                raise Exception('This happens to much... DEAL WITH IT!!!')
+            selection_model.setCurrentIndex(
+                new_current_index,
+                selection_model.ClearAndSelect | selection_model.Rows
+            )
         return True # We updated the current item
     
     def _on_current_changed(self, current, previous):
