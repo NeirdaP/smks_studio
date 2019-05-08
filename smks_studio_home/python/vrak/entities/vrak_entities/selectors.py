@@ -316,7 +316,7 @@ class StaticInput(object):
 
     input_dialog = None
     current_context = None
-    current_eid = ''
+    current_eids = []
     append = False
 
     def __init__(self):
@@ -349,29 +349,35 @@ class StaticInput(object):
 
     @classmethod
     def handle_input(cls, result):
-        from qtpy.QtWidgets import QDialog
+        from qtpy.QtWidgets import QDialog, QInputDialog
 
         if not cls.input_dialog:
             return
+
+        separator = "and"
+        if cls.append:
+            separator, ok = QInputDialog.getText(cls.input_dialog, "Append Pattern", "Separator", text=separator)
+            if not ok:
+                return
         if result != QDialog.Rejected:
             app = cls.current_context.app
-            path = cls.current_eid  # should be in VRAKEntity
+            for path in cls.current_eids:
 
-            parent_path, selector = path.rsplit('/', 1)
-            material_name = selector.replace('Selector', '')
-            try:
-                targets = cls.input_dialog.process_pattern(material_name)
-            except RuntimeError as e:
-                Input.message_box(app, "Change Selector", e.message)
-                return
-            if cls.append:
-                old_pattern = app.cmds.ctrl.scenes.get_data(path + '.patterns', True)['Value']
-                targets = '(%s)' % targets + " and " + '(%s)' % old_pattern
-            app.cmds.item.set_properties(path, [], patterns=targets)
+                parent_path, selector = path.rsplit('/', 1)
+                material_name = selector.replace('Selector', '')
+                try:
+                    targets = cls.input_dialog.process_pattern(material_name)
+                except RuntimeError as e:
+                    Input.message_box(app, "Change Selector", e.message)
+                    return
+                if cls.append:
+                    old_pattern = app.cmds.ctrl.scenes.get_data(path + '.patterns', True)['Value']
+                    targets = '(%s)' % targets + " %s " % separator.strip() + '(%s)' % old_pattern
+                app.cmds.item.set_properties(path, [], patterns=targets)
 
-            # Connect the shader with the ShaderAssign
-            app.cmds.ctrl.opinions.refresh(path, [path])
-            app.cmds.ctrl.scenes.refresh(path, [path])
+                # Connect the shader with the ShaderAssign
+                app.cmds.ctrl.opinions.refresh(path, [path])
+                app.cmds.ctrl.scenes.refresh(path, [path])
         cls.clear()
 
 
@@ -781,7 +787,7 @@ class Selector_V2(VRAKEntity):
             StaticInput.input_dialog = self.make_create_selector_dialog(app.plugins().get_gui())
             StaticInput.input_dialog.set_vray_attributes_list(self.get_vray_attributes())
             StaticInput.input_dialog.set_vsl_load_items(self.get_vsl_load_items(app))
-            StaticInput.current_eid = self.eid
+            StaticInput.current_eids = app.cmds.item.current.get_all()
 
             StaticInput.show()
 
@@ -796,6 +802,6 @@ class Selector_V2(VRAKEntity):
             StaticInput.input_dialog = self.make_create_selector_dialog(app.plugins().get_gui())
             StaticInput.input_dialog.set_vray_attributes_list(self.get_vray_attributes())
             StaticInput.input_dialog.set_vsl_load_items(self.get_vsl_load_items(app))
-            StaticInput.current_eid = self.eid
+            StaticInput.current_eids = app.cmds.item.current.get_all()
 
             StaticInput.show(append=True)
