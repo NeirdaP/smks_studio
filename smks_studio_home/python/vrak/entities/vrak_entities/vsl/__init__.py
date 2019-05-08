@@ -334,7 +334,7 @@ class VSL_Load(Util):
         return eid
 
     @staticmethod
-    def get_assignations_from_vsl_entity(exec_context, vsl_id, entity_name):
+    def get_assignations_from_vsl_entity(exec_context, vsl_id, entity_name, modifier=None):
         from vrak.pyvrscene.scene import SceneCollection
 
         vsl_load_item = exec_context.app.session().stage().scene().get(vsl_id)
@@ -354,9 +354,33 @@ class VSL_Load(Util):
             raise RuntimeError("Cannot find scene entity with name %r." % entity_name)
 
         patterns = []
+        if not modifier:
+            modifier = lambda x: x
         for node in scenes.scene_infos(scene_names[entity_name]).get('assigned_nodes'):
-            patterns.append('*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*')
+            pattern = '*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*'
+            pattern = modifier(pattern)
+            patterns.append(pattern)
         return ' or '.join(patterns)
+
+    def add_user_attributes_in_pattern(self, pattern):
+        try:
+            import maya.cmds
+        except ImportError:
+            print "WARNING: using add_user_attributes_in_pattern while maya.cmds is not available"
+            return
+        objects = maya.cmds.ls(pattern)
+        patterns = set()
+        for object in objects:
+            try:
+                maya.cmds.select(object)
+                attribute = maya.cmds.getAttr(".vrayUserAttributes")
+            except ValueError:
+                pass
+            else:
+                patterns.add("$" + attribute.split("=", 1)[0] + "*")
+        if patterns:
+            return "(%s) and %s" % (' or '.join(patterns), pattern)
+        return pattern
 
     @Util.exec_name
     def init_all_vsl_shading(self, exec_context):
@@ -364,6 +388,12 @@ class VSL_Load(Util):
 
         asker = Input('Initialize all VSL shading')
         asker.add_text('Enter the group path where the ShaderAssigns will be stored')
+        try:
+            import maya.cmds
+        except ImportError:
+            asker.add_text('Catch User Attributes: (Not Available Without Maya)')
+        else:
+            asker.add_field('Catch User Attributes:', 'bool', True)
         asker.add_field('Path', 'string', app.cmds.item.current.get())
         asker.add_button('Create All', 1)
         asker.add_button('Cancel', 0)
@@ -373,6 +403,7 @@ class VSL_Load(Util):
             return
 
         path = inputs.get_value('Path').split('.', 1)[0].strip()
+        catch_user_attributes = inputs.get_value('Catch User Attributes:')
 
         scene = app.session().stage().scene(refreshed=True)
 
@@ -388,12 +419,16 @@ class VSL_Load(Util):
 
             material_name = item.path().rsplit('/', 1)[-1]
             try:
-                pattern = self.get_assignations_from_vsl_entity(exec_context, self.eid, material_name)
+                modifier = None
+                if catch_user_attributes:
+                    modifier = self.add_user_attributes_in_pattern
+                pattern = self.get_assignations_from_vsl_entity(exec_context, self.eid, material_name, modifier)
             except RuntimeError as e:
                 error_messages.append(e.message)
                 item.entity()._create_selector(app, path, 'VSL')
             else:
                 item.entity()._create_selector(app, path, pattern)
+
 
         if error_messages:
             Input.message_box(app, "Error occurred", "Automatic pattern didn't run correctly:" +
