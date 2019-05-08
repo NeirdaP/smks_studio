@@ -368,7 +368,7 @@ class VSL_Load(Util):
         except ImportError:
             print "WARNING: using add_user_attributes_in_pattern while maya.cmds is not available"
             return
-        objects = maya.cmds.ls(pattern)
+        objects = maya.cmds.ls("*:%s" % pattern)
         patterns = set()
         for object in objects:
             try:
@@ -428,7 +428,6 @@ class VSL_Load(Util):
                 item.entity()._create_selector(app, path, 'VSL')
             else:
                 item.entity()._create_selector(app, path, pattern)
-
 
         if error_messages:
             Input.message_box(app, "Error occurred", "Automatic pattern didn't run correctly:" +
