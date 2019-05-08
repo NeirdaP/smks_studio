@@ -217,7 +217,7 @@ class Execute(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, exec_name=None):
         print('Executing Entity', item_id, exec_label, exec_name)
-        
+
         item = self._get_item(item_id)
         entity = item.entity()
         
@@ -261,4 +261,3 @@ class ItemCmds(CmdCollection):
     def __init__(self, app):
         super(ItemCmds, self).__init__(app)
         self.add_cmds('current', current.CurrentPathCmds)
-        
