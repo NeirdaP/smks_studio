@@ -153,7 +153,7 @@ class Environment(flow.Object):
 
     def __init__(self, parent, name):
         super(Environment, self).__init__(parent, name)
-        self._set_up = False
+        self._configured_context = None
         self._env = {}
 
     def compute_child_value(self, child_value):
@@ -196,10 +196,10 @@ class Environment(flow.Object):
         raise RuntimeError("Cannot find executable")
 
     def get_env(self, os_environment, context):
-        if not self._set_up:
+        if self._configured_context != context:
             self._env = os_environment
             self.setup(context)
-            self._set_up = True
+            self._configured_context = context
         return self._env
 
     def setup_context_oid(self, context_oid):
