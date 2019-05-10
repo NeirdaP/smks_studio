@@ -291,7 +291,7 @@ class Environment(flow.Object):
                 break
             logger.debug('    Missing.')
         if install_path is None:
-            raise Exception('Could not find installation path')
+            raise RuntimeError('Could not find installation path')
         return install_path
 
     def find_exe(self):
