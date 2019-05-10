@@ -93,20 +93,15 @@ class VrayEnvironment(PluginEnvironment):
         import sys
         sys.path.append(get_vray_path('maya_vray/scripts'))
 
-    def status(self):
+    def status(self, editor_version):
         vray_build = self.vray_version.get()
-        vray_folder = 'vray_adv_%s_maya' % vray_build
-        vray_dir = None
-        for folder in os.listdir(self.vray_root.get()):
-            if vray_folder in folder:
-                vray_dir = os.path.join(self.vray_root.get(), folder)
-                break
+        vray_folder = os.path.join(vray_build, 'vray_adv_%s_maya%s' % (vray_build, editor_version))
 
-        if not vray_dir or not os.path.exists(vray_dir):
-            return False, "Cannot find %r" % vray_dir
+        if not vray_folder or not os.path.exists(vray_folder):
+            return False, "Cannot find %r" % vray_folder
 
         def get_vray_path(vray_filename):
-            path = os.path.join(vray_dir, vray_filename)
+            path = os.path.join(vray_folder, vray_filename)
             if not os.path.exists(path):
                 return ''
             return path
@@ -114,7 +109,7 @@ class VrayEnvironment(PluginEnvironment):
         if not get_vray_path('maya_vray'):
             return False, "Cannot find %r" % get_vray_path('maya_vray')
 
-        return True, "Ready (Directory: %s)" % vray_dir
+        return True, "Ready (Directory: %s)" % vray_folder
 
 
 class BCSEnvironment(PluginEnvironment):
@@ -139,7 +134,7 @@ class BCSEnvironment(PluginEnvironment):
 
         self.load_plugin("DPK_bcs.mll")
 
-    def status(self):
+    def status(self, editor_version):
         bcs_version = self.bcs_version.get()
         bcs_root = os.path.join(self.bcs_root.get(), bcs_version)
 
@@ -224,14 +219,8 @@ class YetiEnvironment(PluginEnvironment):
 
         os.environ['PEREGRINEL_LICENSE'] = 'I:/bin/_TMP/Yeti/rlm/yeti.lic'
 
-    def status(self):
-        yeti_folder = 'v%s_Maya' % self.yeti_version.get()
-
-        yeti_dir = None
-        for folder in os.listdir(self.yeti_root.get()):
-            if yeti_folder in folder:
-                yeti_dir = os.path.join(self.yeti_root.get(), folder)
-                break
+    def status(self, editor_version):
+        yeti_dir = os.path.join(self.yeti_root.get(), 'v%s_Maya%s' % (self.yeti_version.get(), editor_version))
 
         if not yeti_dir or not os.path.exists(yeti_dir):
             return False, "Cannot find %r" % yeti_dir
@@ -465,7 +454,7 @@ class MayaEnvironment(Environment):
         plugins_valid = []
         plugins_status = []
         for plugin in self.plugins.mapped_items():
-            valid, status = plugin.status()
+            valid, status = plugin.status(self.version.get())
             plugins_valid.append(valid)
             plugins_status.append(plugin.name() + ": " + status)
         ok, status_message = super(MayaEnvironment, self).status()

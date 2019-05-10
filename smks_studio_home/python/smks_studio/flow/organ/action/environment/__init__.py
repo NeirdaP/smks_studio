@@ -222,7 +222,7 @@ class PluginEnvironment(flow.Object):
     def install(self, maya_version):
         raise NotImplementedError()
 
-    def status(self):
+    def status(self, editor_version):
         return True, "Ready"
 
 
