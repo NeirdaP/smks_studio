@@ -93,6 +93,9 @@ class VrayEnvironment(PluginEnvironment):
         import sys
         sys.path.append(get_vray_path('maya_vray/scripts'))
 
+        if self.active.get():
+            self.load_plugin("vrayformaya")
+
     def status(self, editor_version):
         vray_build = self.vray_version.get()
         vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, editor_version))
@@ -132,7 +135,8 @@ class BCSEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_SCRIPT_PATH', get_bcs_path('DPK_bcs/scripts'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_bcs_path("DPK_bcs/plugin/%s/win64" % maya_version))
 
-        self.load_plugin("DPK_bcs.mll")
+        if self.active.get():
+            self.load_plugin("DPK_bcs.mll")
 
     def status(self, editor_version):
         bcs_version = self.bcs_version.get()
@@ -218,6 +222,10 @@ class YetiEnvironment(PluginEnvironment):
         self.add_environment_path('YETI_TMP', tempfile.mkdtemp())
 
         os.environ['PEREGRINEL_LICENSE'] = 'I:/bin/_TMP/Yeti/rlm/yeti.lic'
+
+        if self.active.get():
+            self.load_plugin('pgYetiMaya.mll')
+            self.load_plugin('pgYetiVRayMaya.mll')
 
     def status(self, editor_version):
         yeti_dir = os.path.join(self.yeti_root.get(), 'v%s_Maya%s' % (self.yeti_version.get(), editor_version))

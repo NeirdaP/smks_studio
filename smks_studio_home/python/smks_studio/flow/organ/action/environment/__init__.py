@@ -201,6 +201,7 @@ class RemovePluginAction(flow.Action):
 class PluginEnvironment(flow.Object):
 
     remove_action = flow.Child(RemovePluginAction).ui(hidden=True)
+    active = flow.Param(False).ui(editor="bool")
 
     @staticmethod
     def add_environment_path(key, value):
@@ -216,7 +217,7 @@ class PluginEnvironment(flow.Object):
         maya.utils.executeDeferred(
             "import maya.cmds as cmds\n"
             "if not cmds.pluginInfo('%(plugin_file)s', loaded=True, q=True):\n"
-            "\tprint('Loading DPK_bcs Plugin...')\n"
+            "\tprint('Loading %(plugin_file)s Plugin...')\n"
             "\tcmds.loadPlugin('%(plugin_file)s')" % {'plugin_file': plugin_file}
         )
 
