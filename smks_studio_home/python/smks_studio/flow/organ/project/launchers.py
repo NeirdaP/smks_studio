@@ -43,7 +43,7 @@ class OpenEmptyMayaAction(MayaEdit):
         executable = self._get_executable(button)
         return [executable]
 
-    def _get_maya_context_node(self):
+    def _get_context_node(self, button):
         return self._empty_maya_context
 
 
@@ -76,7 +76,7 @@ class OpenEmptyNukeAction(NukeEdit):
         executable = self._get_executable(button)
         return [executable]
 
-    def _get_nuke_context_node(self):
+    def _get_context_node(self, button):
         return self._empty_nuke_context
 
 
@@ -121,8 +121,9 @@ class OpenTextEditorAction(TextEditorsAction):
 class _NoArgExecution(EditAction):
     EXE = None
 
-    def _get_executable(self, button):
-        return self.EXE
+    @classmethod
+    def get_default_executable(cls, button):
+        return cls.EXE
 
     def _get_command_args(self, button):
         return [self._get_executable(button)]
@@ -133,28 +134,22 @@ class _NullableNoArgExecution(_NoArgExecution):
     CANCEL = 'Cancel'
 
     @classmethod
-    def find_exe(cls):
+    def get_default_executable(cls, button):
         for p in cls.EXES:
             if os.path.exists(p):
                 return p
         return None
 
     def needs_dialog(self):
-        if self.find_exe() is None:
+        if self.get_default_executable('') is None:
             return True
         return super(_NullableNoArgExecution, self).needs_dialog()
 
     def get_buttons(self):
-        if self.find_exe() is None:
+        if self.get_default_executable('') is None:
             self.message.set("Sorry this application is not available")
             return [self.CANCEL]
         return super(_NullableNoArgExecution, self).get_buttons()
-
-    def _get_executable(self, button):
-        exe = self.find_exe()
-        if exe:
-            return exe
-        raise ValueError('Could not find any of %r to execute' % (self.EXES,))
 
     def run(self, button):
         if button != self.CANCEL:
@@ -167,6 +162,8 @@ class OpenSmedgeAction(_NoArgExecution):
 
 
 class OpenPhotoshopAction(_NullableNoArgExecution):
+    EDITOR_NAME = "Photoshop"
+
     ICON = 'photoshop'
     EXES = (
         r'D:\Adobe\Adobe Photoshop CS6 (64 Bit)\Photoshop.exe',
@@ -175,6 +172,8 @@ class OpenPhotoshopAction(_NullableNoArgExecution):
 
 
 class OpenGuerillaAction(_NullableNoArgExecution):
+    EDITOR_NAME = "Guerilla"
+
     ICON = 'guerilla'
     EXES = (
         r'I:\bin\GuerillaRender\2.1.0b19_smks\guerilla.exe',
@@ -186,10 +185,10 @@ class OpenGuerillaAction(_NullableNoArgExecution):
         env = os.environ.copy()
         env['PATH'] += ';' + r'I:\bin\_TMP\Yeti\Yeti-v2.0.25_Maya2015\bin'
         env['RLM_License'] = '5053@SUPAFARM01'
-        env['GUERILLA'] = os.path.dirname(self.find_exe())
+        env['GUERILLA'] = os.path.dirname(self.get_default_executable(''))
         env['GUERILLA_PYTHON_LIBRARY'] = r"I:\bin\Python273_KBR\python27.dll"
-        env['SAMPLES'] = os.path.join(os.path.dirname(os.path.dirname(self.find_exe())), "samples").replace('\\', '/')
-        env['PYTHONHOME'] = sys
+        env['SAMPLES'] = os.path.join(os.path.dirname(os.path.dirname(self.get_default_executable(''))), "samples").replace('\\', '/')
+        env['PYTHONHOME'] = os.path.dirname(sys.executable)
         return env
 
 
@@ -263,18 +262,18 @@ class OpenMusterAction(OpenMusterConsoleAction):
 class Launchers(flow.Object):
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
-    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.find_exe() is None)
-    z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.find_exe() is None)
-    substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.find_exe() is None)
-    blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.find_exe() is None)
-    mari = flow.Child(OpenMariAction).ui(group='3D', hidden=OpenMariAction.find_exe() is None)
+    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.get_default_executable('') is None)
+    z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.get_default_executable('') is None)
+    substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
+    blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
+    mari = flow.Child(OpenMariAction).ui(group='3D', hidden=OpenMariAction.get_default_executable('') is None)
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
     pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
-    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.find_exe() is None)
-    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.find_exe() is None)
-    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.find_exe() is None)
+    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
+    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
+    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
 
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
@@ -282,6 +281,6 @@ class Launchers(flow.Object):
     text_editor = flow.Child(OpenTextEditorAction).ui(group='Text')
 
     smedge = flow.Child(OpenSmedgeAction).ui(group='Others')
-    houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.find_exe() is None)
-    houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.find_exe() is None)
+    houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
+    houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Dispatcher')
