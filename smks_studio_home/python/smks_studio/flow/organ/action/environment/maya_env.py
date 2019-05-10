@@ -325,9 +325,7 @@ class MayaEnvironment(Environment):
 
     def update_paths(self):
         if not self.additionnal_python_path.get():
-            self.additionnal_python_path.set(
-                ['P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages' % self.version.get()]
-            )
+            pass # 'P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages'
         if not self.script_root_path.get():
             self.script_root_path.set("T:/TOOLZ/SCRIPT/Maya/MAYA_%s" % self.version.get())
 
@@ -360,7 +358,7 @@ class MayaEnvironment(Environment):
         logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             path for path in PYTHONPATH
-            if python_dir not in path
+            if python_dir not in path or 'site-packages' in python_dir
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
