@@ -37,7 +37,7 @@ class AddMayaEnvironment(flow.Action):
         except ValueError:
             version = int(version.lower().replace("maya", "").strip())
         env = self._environments.add(self.environment_name.get().replace(' ', "_"))
-        env.maya_version.set(version)
+        env.version.set(str(version))
         self._environments.touch()
         return self.get_result(goto=env.oid())
 
@@ -50,7 +50,7 @@ class MayaEnvironments(EditorEnvironments):
 
     def add_default_environment(self):
         env = self.add("Default")
-        env.maya_version.set("2018")
+        env.version.set("2018")
         self.touch()
 
 
@@ -93,6 +93,29 @@ class VrayEnvironment(PluginEnvironment):
         import sys
         sys.path.append(get_vray_path('maya_vray/scripts'))
 
+    def status(self):
+        vray_build = self.vray_version.get()
+        vray_folder = 'vray_adv_%s_maya' % vray_build
+        vray_dir = None
+        for folder in os.listdir(self.vray_root.get()):
+            if vray_folder in folder:
+                vray_dir = os.path.join(self.vray_root.get(), folder)
+                break
+
+        if not vray_dir or not os.path.exists(vray_dir):
+            return False, "Cannot find %r" % vray_dir
+
+        def get_vray_path(vray_filename):
+            path = os.path.join(vray_dir, vray_filename)
+            if not os.path.exists(path):
+                return ''
+            return path
+
+        if not get_vray_path('maya_vray'):
+            return False, "Cannot find %r" % get_vray_path('maya_vray')
+
+        return True, "Ready (Directory: %s)" % vray_dir
+
 
 class BCSEnvironment(PluginEnvironment):
 
@@ -116,6 +139,24 @@ class BCSEnvironment(PluginEnvironment):
 
         self.load_plugin("DPK_bcs.mll")
 
+    def status(self):
+        bcs_version = self.bcs_version.get()
+        bcs_root = os.path.join(self.bcs_root.get(), bcs_version)
+
+        if not bcs_root or not os.path.exists(bcs_root):
+            return False, "Cannot find %r" % bcs_root
+
+        def get_bcs_path(filename):
+            path = os.path.join(bcs_root, filename)
+            if not os.path.exists(path):
+                print("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        if not get_bcs_path('DPK_bcs'):
+            return False, "Cannot find %r" % get_bcs_path('DPK_bcs')
+
+        return True, "Ready (Directory: %s)" % bcs_root
 
 class GolaemEnvironment(PluginEnvironment):
 
@@ -183,6 +224,29 @@ class YetiEnvironment(PluginEnvironment):
 
         os.environ['PEREGRINEL_LICENSE'] = 'I:/bin/_TMP/Yeti/rlm/yeti.lic'
 
+    def status(self):
+        yeti_folder = 'v%s_Maya' % self.yeti_version.get()
+
+        yeti_dir = None
+        for folder in os.listdir(self.yeti_root.get()):
+            if yeti_folder in folder:
+                yeti_dir = os.path.join(self.yeti_root.get(), folder)
+                break
+
+        if not yeti_dir or not os.path.exists(yeti_dir):
+            return False, "Cannot find %r" % yeti_dir
+
+        def get_yeti_path(vray_filename):
+            path = os.path.join(yeti_dir, vray_filename)
+            if not os.path.exists(path):
+                return ''
+            return path
+
+        if not get_yeti_path('bin'):
+            return False, "Cannot find %r" % get_yeti_path('bin')
+
+        return True, "Ready (Directory: %s)" % yeti_dir
+
 
 class PluginChoices(flow.values.ChoiceValue):
 
@@ -237,7 +301,7 @@ class MayaPlugins(PluginEnvironments):
 
 class MayaEnvironment(Environment):
 
-    maya_version = flow.Param("").watched()
+    version = flow.Param("2018", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param("")
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()
@@ -248,14 +312,8 @@ class MayaEnvironment(Environment):
 
     def __init__(self, parent, name):
         super(MayaEnvironment, self).__init__(parent, name)
-        if self.maya_version.get():
+        if self.version.get():
             self.update_paths()
-
-    def get_install_paths(self):
-        install_disks = ["C:\\", "D:\\", "E:\\"]
-        maya_name = "Maya%s" % self.maya_version.get()
-        mayas = [os.path.join(path, "Autodesk", maya_name) for path in install_disks]
-        return mayas
 
     def compute_child_value(self, child_value):
         if child_value is self.project_tools_path:
@@ -271,7 +329,7 @@ class MayaEnvironment(Environment):
             super(MayaEnvironment, self).compute_child_value(child_value)
 
     def child_value_changed(self, child_value):
-        if child_value is self.maya_version and self.maya_version.get():
+        if child_value is self.version and self.version.get():
             self.update_paths()
             return
         return super(MayaEnvironment, self).child_value_changed(child_value)
@@ -279,10 +337,13 @@ class MayaEnvironment(Environment):
     def update_paths(self):
         if not self.additionnal_python_path.get():
             self.additionnal_python_path.set(
-                ['P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages' % self.maya_version.get()]
+                ['P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages' % self.version.get()]
             )
         if not self.script_root_path.get():
-            self.script_root_path.set("T:/TOOLZ/SCRIPT/Maya/MAYA_%s" % self.maya_version.get())
+            self.script_root_path.set("T:/TOOLZ/SCRIPT/Maya/MAYA_%s" % self.version.get())
+
+    def install_folder_name(self):
+        return "Autodesk/Maya"
 
     def executable_name(self):
         return 'maya.exe'
@@ -342,7 +403,7 @@ class MayaEnvironment(Environment):
             script_root_path+"/AE",
             script_root_path+"/Scripts/others",
         ])
-        if int(self.maya_version.get()) >= 2018:
+        if int(self.version.get()) >= 2018:
             self._env['QT_API'] = 'pyside2'
 
     def setup(self, context):
@@ -395,7 +456,17 @@ class MayaEnvironment(Environment):
             "//Last modified: %s\n" \
             "//Codeset: 1252\n" \
             "requires maya \"%s\";\n"
-        file_content = file_content % (self.maya_version.get(), filename,
+        file_content = file_content % (self.version.get(), filename,
                                        datetime.datetime.now().isoformat().replace('T', ' '),
-                                       self.maya_version.get())
+                                       self.version.get())
         return file_content
+
+    def status(self):
+        plugins_valid = []
+        plugins_status = []
+        for plugin in self.plugins.mapped_items():
+            valid, status = plugin.status()
+            plugins_valid.append(valid)
+            plugins_status.append(plugin.name() + ": " + status)
+        ok, status_message = super(MayaEnvironment, self).status()
+        return (ok and all(plugins_valid)), '\n'.join(["Maya: " + status_message] + plugins_status)

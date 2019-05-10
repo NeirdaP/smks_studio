@@ -200,7 +200,7 @@ class MayaEdit(EditAction):
 
     _scene = flow.Parent()
 
-    def _get_maya_context_node(self):
+    def _get_context_node(self, button):
         try:
             return self._scene.get_maya_context()
         except:
@@ -223,19 +223,8 @@ class MayaEdit(EditAction):
             context_node = scene_parent
         return context_node
     
-    def _get_child_env(self, button):
-        env = self.root().project().get_environment("Maya")
-        return env.get_env(os.environ.copy(), self._get_maya_context_node())
-    
     def _get_edited_path(self, button):
         return self._scene.filename.get()
-
-    def _get_executable(self, button):
-        return self.root().project().get_environment("Maya").get_editor()
-
-    def get_render_env(self):
-        env = self.root().project().get_environment("Maya")
-        return env.get_env({"_SMKS_FOR_RENDER_ENV_": 'TRUE'}, self._get_maya_context_node())
 
     def get_maya_settings(self):
         parent = self._mng.parent
@@ -252,34 +241,23 @@ class MayaEdit(EditAction):
 class MayaEditor(AbstractEditor):
     
     LABEL = 'Maya (2015)'
+    EDITOR_NAME = 'Maya'
 
     @classmethod
     def accepts_extension(cls, extension):
         return extension in ('ma', 'mb')
 
-    def get_executable(self):
-        return self.root().project().get_environment("Maya").get_editor()
-
-    def _get_maya_context_node(self, edited_object):
+    def _get_context_node(self, edited_object):
         parent = edited_object._mng.parent
         try:
             context_node = parent.get_maya_context()
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.maya').warning('No _maya_context node found')
-            logging.getLogger('kabaret.smks_studio.maya').warning('\n'.join((
-                '<<<<<-------',
-                traceback.format_exc(),
-                '>>>>>-------'
-            )))
+            logging.getLogger('kabaret.smks_studio.maya').warning('No Maya context found for %s<%r>'
+                                                                  % (edited_object.name(), edited_object))
             context_node = self._action._no_context
         return context_node
-    
-    def get_child_env(self):
-        scene = self._action._get_edited_object()
-        env = self.root().project().get_environment("Maya")
-        return env.get_env(os.environ.copy(), self._get_maya_context_node(scene))
 
     def get_maya_settings(self, edited_object):
         parent = edited_object._mng.parent
@@ -289,4 +267,4 @@ class MayaEditor(AbstractEditor):
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
         print "WARNING: There is no maya settings defined. Default settings will be used..."
-        return edited_object.root().project().get_default_settings().maya
+        return self._project.get_default_settings().maya

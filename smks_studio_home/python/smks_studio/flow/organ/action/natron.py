@@ -137,7 +137,7 @@ class NatronEdit(EditAction):
 
     _script = flow.Parent()
 
-    def _get_natron_context_node(self):
+    def _get_context_node(self, button):
         script_parent = self._script._mng.parent
         try:
             context_node = script_parent.get_natron_context()
@@ -155,36 +155,10 @@ class NatronEdit(EditAction):
     def _get_project_tools_path(self):
         project = self.root().project()
         return os.path.join(project.get_tools_path(), 'NATRON')
-    
-    def _get_child_env(self, button):
-        env = NatronEnv(os.environ.copy())
-        
-        context_node = self._get_natron_context_node()
-        env.set_context_oid(context_node.oid())
-        
-        project_tools_path = self._get_project_tools_path()
-        env.set_project_natron_tools_path(project_tools_path)
-        
-        return env.get_env()
 
     def _get_edited_path(self, button):
         return self._script.filename.get()
 
-    def _get_executable(self, button):
-        return NatronEnv.find_natron_exe()
-
-    def get_render_env(self):
-        env = NatronEnv({})
-
-        context_node = self._get_natron_context_node()
-        env.set_context_oid(context_node.oid())
-        
-        project_tools_path = self._get_project_tools_path()
-        env.set_project_natron_tools_path(project_tools_path)
-        
-        ret = env.get_env()
-        ret['_SMKS_FOR_RENDER_ENV_'] = 'TRUE' # not used by natron render but anyway...
-        return ret
 
 @ExtensionBasedEditAction.add_editor
 class NatronEditor(AbstractEditor):
@@ -198,7 +172,7 @@ class NatronEditor(AbstractEditor):
     def get_executable(self):
         return NatronEnv.find_natron_exe()
 
-    def _get_natron_context_node(self, edited_object):
+    def _get_context_node(self, edited_object):
         parent = edited_object._mng.parent
         try:
             context_node = parent.get_natron_context()
@@ -218,17 +192,3 @@ class NatronEditor(AbstractEditor):
     def _get_project_tools_path(self, edited_object):
         project = self.root().project()
         return os.path.join(project.get_tools_path(), 'NATRON')
-
-    def get_child_env(self):
-        env = NatronEnv(os.environ.copy())
-
-        script = self._action._get_edited_object()
-        context_node = self._get_natron_context_node(script)
-        env.set_context_oid(context_node.oid())
-        project_tools_path = self._get_project_tools_path(script)
-        env.set_project_natron_tools_path(project_tools_path)
-
-        return env.get_env()
-
-    
-    

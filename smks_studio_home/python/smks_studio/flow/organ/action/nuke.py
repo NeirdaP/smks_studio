@@ -17,7 +17,7 @@ class NukeEdit(EditAction):
 
     _script = flow.Parent()
 
-    def _get_nuke_context_node(self):
+    def _get_context_node(self, button):
         script_parent = self._script._mng.parent
         try:
             context_node = script_parent.get_nuke_context()
@@ -37,20 +37,9 @@ class NukeEdit(EditAction):
     def _get_project_tools_path(self):
         project = self.root().project()
         return project.get_nuke_project_tools_path()
-    
-    def _get_child_env(self, button):
-        env = self.root().project().get_environment("Nuke")
-        return env.get_env(os.environ.copy(), self._get_nuke_context_node())
 
     def _get_edited_path(self, button):
         return self._script.filename.get()
-
-    def _get_executable(self, button):
-        return self.root().project().get_environment("Nuke").get_editor()
-
-    def get_render_env(self):
-        env = self.root().project().get_environment("Nuke")
-        return env.get_env({'_SMKS_FOR_RENDER_ENV_'}, self._get_nuke_context_node())
 
 
 @ExtensionBasedEditAction.add_editor
@@ -62,10 +51,7 @@ class NukeEditor(AbstractEditor):
     def accepts_extension(cls, extension):
         return extension in ('nk',)
 
-    def get_executable(self):
-        return self.root().project().get_environment("Nuke").get_editor()
-
-    def _get_nuke_context_node(self, edited_object):
+    def _get_context_node(self, edited_object):
         parent = edited_object._mng.parent
         try:
             context_node = parent.get_nuke_context()
@@ -85,8 +71,3 @@ class NukeEditor(AbstractEditor):
     def _get_project_tools_path(self, edited_object):
         project = edited_object.root().project()
         return project.get_nuke_project_tools_path()
-
-    def get_child_env(self):
-        script = self._action._get_edited_object()
-        env = self.root().project().get_environment("Nuke")
-        return env.get_env(os.environ.copy(), self._get_nuke_context_node(script))
