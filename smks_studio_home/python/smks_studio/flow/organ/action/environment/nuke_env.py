@@ -32,7 +32,7 @@ class AddNukeEnvironment(flow.Action):
             self.message.set("Please define the version of Nuke")
             return self.get_result(close=False)
         env = self._environments.add(self.environment_name.get().replace(' ', "_"))
-        env.nuke_version.set(version)
+        env.version.set(str(version))
         self._environments.touch()
         return self.get_result(goto=env.oid())
 
@@ -45,12 +45,13 @@ class NukeEnvironments(EditorEnvironments):
 
     def add_default_environment(self):
         env = self.add("Default")
-        env.nuke_version.set("10.0v1")
+        env.version.set("10.0v1")
         self.touch()
 
 
 class NukeEnvironment(Environment):
-    nuke_version = flow.Param("").watched()
+
+    version = flow.Param("10.0v1", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param("")
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()
@@ -60,14 +61,8 @@ class NukeEnvironment(Environment):
 
     def __init__(self, parent, name):
         super(NukeEnvironment, self).__init__(parent, name)
-        if self.nuke_version.get():
+        if self.version.get():
             self.update_paths()
-
-    def get_install_paths(self):
-        install_disks = ["C:\\", "D:\\", "I:\\bin"]
-        nuke_name = "Nuke%s" % self.nuke_version.get()
-        nukes = [os.path.join(path, "TheFoundry", nuke_name) for path in install_disks]
-        return nukes
 
     def compute_child_value(self, child_value):
         if child_value is self.project_tools_path:
@@ -83,7 +78,7 @@ class NukeEnvironment(Environment):
             super(NukeEnvironment, self).compute_child_value(child_value)
 
     def child_value_changed(self, child_value):
-        if child_value is self.nuke_version and self.nuke_version.get():
+        if child_value is self.version and self.version.get():
             self.update_paths()
             return
         return super(NukeEnvironment, self).child_value_changed(child_value)
@@ -92,13 +87,16 @@ class NukeEnvironment(Environment):
         if not self.additionnal_python_path.get():
             self.additionnal_python_path.set(
                 ['P:\DEV\Releases\SupaOpt\current\Nuke\Nuke%s\python\lib\site-packages' %
-                 self.nuke_version.get().split("v", 1)[0]]
+                 self.version.get().split("v", 1)[0]]
             )
         if not self.script_root_path.get():
             self.script_root_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
+    def install_folder_name(self):
+        return "TheFoundry/Nuke"
+
     def executable_name(self):
-        return 'nuke%s.exe' % self.nuke_version.get().split('v',1)[0]
+        return 'nuke%s.exe' % self.version.get().split('v',1)[0]
 
     def setup_project_tools_path(self):
         self._env['SMKS_PROJECT_TOOLS_PATH'] = str(self.project_tools_path.get())
@@ -168,7 +166,7 @@ class NukeEnvironment(Environment):
             "//Last modified: %s\n" \
             "//Codeset: 1252\n" \
             "requires nuke \"%s\";\n"
-        file_content = file_content % (self.nuke_version.get(), filename,
+        file_content = file_content % (self.version.get(), filename,
                                        datetime.datetime.now().isoformat().replace('T', ' '),
-                                       self.nuke_version.get())
+                                       self.version.get())
         return file_content

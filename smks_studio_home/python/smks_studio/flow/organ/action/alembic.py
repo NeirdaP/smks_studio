@@ -50,15 +50,13 @@ class AlembitchEdit(EditAction):
 
     _alembic_archive = flow.Parent()
 
-    def _get_child_env(self, button):
-        env = AlembitchEnv(os.environ.copy())
-        return env.get_env()
+    @classmethod
+    def get_default_executable(cls, button):
+        return 'I:/bin/SMKS_BIN/AlembicPlayer-1.0/AlembicPlayer-1.0.bat'
 
     def _get_edited_path(self, button):
         return self._alembic_archive.filename.get()
 
-    def _get_executable(self, button):
-        return 'I:/bin/SMKS_BIN/AlembicPlayer-1.0/AlembicPlayer-1.0.bat'
     
     
 @ExtensionBasedEditAction.add_editor

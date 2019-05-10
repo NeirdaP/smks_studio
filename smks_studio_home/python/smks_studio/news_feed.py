@@ -52,11 +52,12 @@ class EditNewsAction(EditAction):
 
     OK, CANCEL = 'Ok', 'Cancel'
 
+    @classmethod
+    def get_default_executable(cls, button):
+        return SublimeTextEditor.get_default_executable('')
+
     def needs_dialog(self):
         return True
-
-    def _get_executable(self, button):
-        return SublimeTextEditor('', self).get_executable()
 
     def _get_edited_path(self, button):
         return os.path.join(self._parent.NEWS_FOLDER, self.at_date.get())
@@ -72,6 +73,7 @@ class EditNewsAction(EditAction):
     def run(self, button):
         if button != self.CANCEL:
             return super(EditNewsAction, self).run(button)
+
 
 class EnableNews(flow.Action):
     _parent = flow.Parent()

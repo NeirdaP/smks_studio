@@ -15,27 +15,53 @@ class EditAction(flow.Action):
         super(EditAction, self).__init__(parent, name)
         self.popen = None
 
+    @classmethod
+    def get_default_executable(cls, button):
+        raise NotImplementedError()
+
     def _get_edited_object(self):
         raise NotImplementedError()
 
     def _get_edited_path(self, button):
         raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
 
+    def _get_context_node(self, button):
+        return None
+
+    def _get_child_env(self, button):
+        env = self.root().project().get_environment(self.EDITOR_NAME)
+        if env:
+            return env.get_env(os.environ.copy(), self._get_context_node(button))
+        return os.environ.copy()
+
+    def get_render_env(self):
+        env = self.root().project().get_environment(self.EDITOR_NAME)
+        if env:
+            result = env.get_env(os.environ.copy(), self._get_context_node(''))
+        else:
+            result = os.environ.copy()
+        result['_SMKS_FOR_RENDER_ENV_'] = 'True'
+        return result
+
     def _get_executable(self, button):
-        raise NotImplementedError()
+        env = self.root().project().get_environment(self.EDITOR_NAME)
+        if env:
+            return self.root().project().get_environment(self.EDITOR_NAME).get_editor()
+        try:
+            return self.get_default_executable(button)
+        except NotImplementedError:
+            raise RuntimeError("Cannot find this application. No environment has been set for %r. "
+                               "Please refer to your lead." % self.EDITOR_NAME)
 
     def _get_command_args(self, button):
         '''
         Subclasses may return None here to cancel the command.
         '''
-        filename = self._get_edited_path(button)
+        filename = os.path.normpath(self._get_edited_path(button))
         executable = self._get_executable(button)
 #        if len(filename) > 256 and not filename.startswith('\\\\?\\'):
 #            filename = '\\\\?\\' + filename
         return [executable, filename]
-
-    def _get_child_env(self, button):
-        return os.environ.copy()
 
     def is_running(self):
         if self.popen is None:
@@ -48,7 +74,7 @@ class EditAction(flow.Action):
 
     def get_buttons(self):
         if self.is_running():
-            self.message.set('%s is already open.' % (self.EDITOR_NAME,))
+            self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
             return ['Open another one...']
         else:
             return []
@@ -64,7 +90,7 @@ class EditAction(flow.Action):
             if button != 'Open another one...':
                 self.message.set(self.message.get() + '!!')
                 return
-        self.message.set('Running the %s.' % (self.EDITOR_NAME,))
+        self.message.set('Running the %s.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
 
         command_args = self._get_command_args(button)
         if command_args is None:
@@ -84,23 +110,36 @@ class EditAction(flow.Action):
 
 class AbstractEditor(object):
     LABEL = '!!!Abstract Editor!!!'
+    EDITOR_NAME = 'Editor'
 
     @classmethod
     def accepts_extension(cls, extension):
         return True
 
-    def __init__(self, filename, action):
+    def __init__(self, project, filename, action):
         super(AbstractEditor, self).__init__()
         self._filename = filename
         self._action = action
+        self._project = project
 
     def get_executable(self):
-        raise NotImplementedError()
+        env = self._project.get_environment(self.EDITOR_NAME)
+        if env:
+            return self._project.get_environment(self.EDITOR_NAME).get_editor()
+        raise RuntimeError("Cannot find this application. No environment has been set for %r. Please refer to your lead"
+                           % self.EDITOR_NAME)
+
+    def _get_context_node(self, edited_object):
+        return None
 
     def get_command_args(self):
         return [self.get_executable(), self._filename]
 
     def get_child_env(self):
+        edited_object = self._action._get_edited_object()
+        env = edited_object.root().project().get_environment(self.EDITOR_NAME)
+        if env:
+            return env.get_env(os.environ.copy(), self._get_context_node(edited_object))
         return os.environ.copy()
 
 
@@ -160,7 +199,7 @@ class ExtensionBasedEditAction(EditAction):
 
     def _get_editor(self, button):
         editor_type = self._get_editor_type(button)
-        return editor_type and editor_type(self._get_edited_path(button), self) or None
+        return editor_type and editor_type(self.root().project(), self._get_edited_path(button), self) or None
 
     def _get_command_args(self, button):
         editor = self._get_editor(button)
@@ -205,7 +244,7 @@ class TextEditorsAction(ExtensionBasedEditAction):
     ICON = 'notepad'
 
     TRACK_PROCESS = False
-    EDITOR_NAME = 'Text Editor'
+    EDITOR_NAME = 'TextEditor'
 
     _DEFAULT_EDITORS = [DefaultEditor]
     _EDITORS = []
@@ -242,16 +281,18 @@ class TextEditorsAction(ExtensionBasedEditAction):
 class TextPadEditor(AbstractEditor):
     LABEL = 'TextPad'
 
-    def get_executable(self):
-        return r"I:\bin\TextPad\TextPad.exe"
+    @classmethod
+    def get_default_executable(cls, button):
+        return 'explorer.exe'
 
 
 @TextEditorsAction.add_editor
 class SublimeTextEditor(AbstractEditor):
     LABEL = 'SublimeText'
 
-    def get_executable(self):
-        return r'I:\bin\SublimeText\current\sublime_text.exe'
+    @classmethod
+    def get_default_executable(cls, button):
+        return 'explorer.exe'
 
 
 class ExploreEditAction(EditAction):
@@ -261,6 +302,10 @@ class ExploreEditAction(EditAction):
     EDITOR_NAME = 'Explorer'
 
     _file = flow.Parent()
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return 'explorer.exe'
 
     def _get_raw_path(self):
         return self._file.filename.get()
@@ -283,49 +328,4 @@ class ExploreEditAction(EditAction):
 
     def needs_dialog(self):
         return False
-
-    def _get_executable(self, button):
-        return 'explorer.exe'
-
-# class TextEditAction(EditAction):
-#
-#    ICON = 'notepad'
-#
-#    TRACK_PROCESS = False
-#    EDITOR_NAME = 'Text Editor'
-#
-#    EDITORS = dict(
-#        Gedit=r"I:\bin\gedit\bin\gedit.exe",
-#        SublimeText=r'I:\bin\SublimeText\current\sublime_text.exe',
-#        TextPad=r"I:\bin\TextPad\TextPad.exe",
-#    )
-#
-#    _file = flow.Parent()
-#
-#    def __init__(self, parent, name):
-#        super(TextEditAction, self).__init__(parent, name)
-#        self._edit_buttons = ['TextPad', 'SublimeText', 'Gedit'] # to enforce order
-#        self._cancel_buttons = ['Ok :/']
-#        return self._edit_buttons
-#
-#    def _get_edited_path(self, button):
-#        path = self._file.filename.get()
-#        return path.replace('/', '\\')
-#
-#    def _get_executable(self, button):
-#        return self.EDITORS.get(button) or self.EDITORS['SublimeText']
-#
-#    def get_buttons(self):
-#        path = self._get_edited_path(None)
-#        if path is None:
-#            self.message.set('Sorry, no filename defined.')
-#            return self._cancel_buttons
-#        else:
-#            self.message.set('Choose an editor for %s' % (os.path.basename(self._get_edited_path(None))))
-#            return self._edit_buttons
-#
-#    def run(self, button):
-#        if button in self._cancel_buttons:
-#            return
-#        super(TextEditAction, self).run(button)
 

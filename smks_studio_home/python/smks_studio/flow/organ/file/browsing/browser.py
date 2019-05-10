@@ -263,9 +263,7 @@ class PDPlayer(EditAction):
     @classmethod
     def get_default_executable(cls, button):
         return 'I:/bin/Pdplayer/pdplayer.exe'
-        
-    def _get_executable(self, button):
-        return self.get_default_executable(button)
+
 
 class PDPlayerVersions(PDPlayer):
     '''
@@ -374,17 +372,19 @@ class Hannah(EditAction):
 
     _item = flow.Parent()
 
+    @classmethod
+    def get_default_executable(cls, button):
+        return r'I:\bin\SMKS_BIN\HannaH\latest\hannah.exe'
+
     def _get_edited_path(self, button):
         path = self._item.full_path.get()
         return path
-
-    def _get_executable(self, button):
-        return r'I:\bin\SMKS_BIN\HannaH\latest\hannah.exe'
 
     def _get_command_args(self, button):
         filename = self._get_edited_path(button)
         executable = self._get_executable(button)
         return [executable, '-m', filename]
+
 
 class SpeedGrade(EditAction):
 
@@ -394,13 +394,13 @@ class SpeedGrade(EditAction):
 
     _item = flow.Parent()
 
-    def _get_edited_path(self, button):
-        path = self._item.get_first_frame_full_path()
-        path = path.replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
+    @classmethod
+    def get_default_executable(cls, button):
         return 'I:/bin/SpeedGrade/bin/SpeedGradeDI.exe',
+
+    def _get_edited_path(self, button):
+        return self._item.get_first_frame_full_path()
+
 
 class MrViewer(EditAction):
 
@@ -410,17 +410,8 @@ class MrViewer(EditAction):
     
     _item = flow.Parent()
 
-    def _get_child_env(self, button):
-        env = super(MrViewer, self)._get_child_env(button)
-
-        project = self.root().project()
-        home = str(os.path.join(project.get_system_path(), 'MrViewer_Home'))
-        if not os.path.exists(home):
-            os.makedirs(home)
-        env['HOME'] = home
-        return env
-
-    def _get_executable(self, button):
+    @classmethod
+    def get_default_executable(cls, button):
         return 'I:/bin/mrViewer-v3.7.0-Windows-64/bin/mrViewer.exe'
     
     def _get_to_open(self, button):
@@ -441,6 +432,7 @@ class MrViewer(EditAction):
                 parent = parent._mng.parent
         print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().admin.default_settings.maya
+
 
 class MrViewerReels(MrViewer):
     
@@ -701,31 +693,32 @@ class MediaPlayerClassic(EditAction):
     EDITOR_NAME = 'Media Player Classic'
     
     _item = flow.Parent()
-    
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
 
-    def _get_executable(self, button):
+    @classmethod
+    def get_default_executable(cls, button):
         return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
+
+    def _get_edited_path(self, button):
+        return self._item.full_path.get()
+
 
 class VLC(EditAction):
     
     EDITOR_NAME = 'VLC'
     
     _item = flow.Parent()
-    
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
 
-    def _get_executable(self, button):
+    @classmethod
+    def get_default_executable(cls, button):
         p = r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe'
         if os.path.exists(p):
             return p
-
         p = r"C:\Program Files\VideoLAN\VLC\vlc.exe"
         return p
+
+    def _get_edited_path(self, button):
+        return self._item.full_path.get()
+
 
 class QuickTime(EditAction):
 
@@ -735,15 +728,15 @@ class QuickTime(EditAction):
 
     _item = flow.Parent()
 
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
+    @classmethod
+    def get_default_executable(cls, button):
         path = r'C:\Program Files (x86)\(x86)\QuickTime\QuickTimePlayer.exe'
         if not os.path.exists(path):
             path = r'C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe'
         return path
+
+    def _get_edited_path(self, button):
+        return self._item.full_path.get()
 
 
 class BrowserItem(flow.Object):
