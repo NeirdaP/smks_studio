@@ -85,10 +85,9 @@ class NukeEnvironment(Environment):
 
     def update_paths(self):
         if not self.additionnal_python_path.get():
-            self.additionnal_python_path.set(
-                ['P:\DEV\Releases\SupaOpt\current\Nuke\Nuke%s\python\lib\site-packages' %
-                 self.version.get().split("v", 1)[0]]
-            )
+            # 'P:\DEV\Releases\SupaOpt\current\Nuke\Nuke%s\python\lib\site-packages'
+            # % self.version.get().split("v", 1)[0]
+            pass
         if not self.script_root_path.get():
             self.script_root_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
@@ -106,13 +105,12 @@ class NukeEnvironment(Environment):
 
     def setup_python_path(self):
         import sys
-        PYTHONPATH = self._env.get('PYTHONPATH', '').split(';')
 
         python_dir = os.path.dirname(sys.executable)
         logging.getLogger('kabaret.smks_studio.nuke').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
-            path for path in PYTHONPATH
-            if python_dir not in path
+            path for path in sys.path
+            if python_dir not in path or 'site-packages' in python_dir
         ]
 
         for path in self.additionnal_python_path.get():
