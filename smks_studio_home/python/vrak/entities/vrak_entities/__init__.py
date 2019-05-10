@@ -905,7 +905,14 @@ class ExtraTex(Util):
         try:
             texture = texture.get_texture_plugin(cook_context)
         except Exception as err:
-            raise Exception('There was an error in the get_texture_plugin() method of %r (%s).'%(texture, err))
+            import traceback
+            message = [
+                'There was an error in the get_texture_plugin() method of %r (%r).' % (texture, err),
+                "-" * 6 + " TRACEBACK " + "-" * 6,
+                traceback.format_exc(),
+                "-" * 6 + "           " + "-" * 6,
+            ]
+            raise Exception('\n'.join(message))
         
         return texture
 

@@ -85,7 +85,7 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
         targets = self.targets
         if not targets:
             cook_context.log('No shape set. Aborting...')
-            return
+            raise RuntimeError('No target set. Aborting...')
         plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         vray = cook_context.get_vray()
@@ -124,6 +124,7 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
             color_a=dirt,
             result_alpha=1,
         )
+        cook_context.log(repr(self._plugins))
 
     def _create_plugins(self, cook_context):
         if 'texture' not in self._plugins:
