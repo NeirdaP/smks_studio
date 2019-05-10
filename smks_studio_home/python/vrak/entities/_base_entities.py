@@ -323,6 +323,8 @@ class EntityWithTargets(TargetingEntity):
         import fnmatch
 
         plugins = []
+        if not patterns:
+            patterns = '*'
         patterns = self._get_patterns(patterns)
         for pattern in patterns:
             matching_nodes = []

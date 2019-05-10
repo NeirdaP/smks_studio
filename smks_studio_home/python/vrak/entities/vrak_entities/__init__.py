@@ -328,9 +328,6 @@ class ObjectProperties(GeomWithTargets):
 
     def cook(self, cook_context):
         targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
         plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         if plugins:
@@ -433,9 +430,6 @@ class RenderStats(GeomWithTargets):
     
     def cook(self, cook_context):
         targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
         plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
@@ -752,9 +746,6 @@ class SetObjectID(UtilWithTargets):
             auto_increment = self.auto_increment and True or False
             
         targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
         plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
@@ -908,10 +899,13 @@ class ExtraTex(Util):
             import traceback
             message = [
                 'There was an error in the get_texture_plugin() method of %r (%r).' % (texture, err),
-                "-" * 6 + " TRACEBACK " + "-" * 6,
-                traceback.format_exc(),
-                "-" * 6 + "           " + "-" * 6,
             ]
+            if cook_context.verbose:
+                message += [
+                    "-" * 6 + " TRACEBACK " + "-" * 6,
+                    traceback.format_exc(),
+                    "-" * 6 + "           " + "-" * 6
+                ]
             raise Exception('\n'.join(message))
         
         return texture

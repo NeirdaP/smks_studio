@@ -83,9 +83,6 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
     def _create_texture(self, cook_context):
 
         targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            raise RuntimeError('No target set. Aborting...')
         plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         vray = cook_context.get_vray()

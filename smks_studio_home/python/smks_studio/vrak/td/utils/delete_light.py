@@ -8,9 +8,6 @@ class Delete_Light(GeomWithTargets):
     def pre_cook(self, cook_context):
 
         targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
         plugins = self.get_nodes_from_pattern(cook_context, targets, 'Light*|*Light')
 
         if plugins:

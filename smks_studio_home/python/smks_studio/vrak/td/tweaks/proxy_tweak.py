@@ -21,15 +21,6 @@ class ProxyTweak(UtilWithTargets):
 
     def cook(self, cook_context):
         targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
-
-        targets = self.targets
-        if not targets:
-            cook_context.debug_log('No shape set. Aborting...')
-            return
-
         nodes = self.get_nodes_from_pattern(cook_context, targets, 'GeomMeshFile')
 
         if nodes:
