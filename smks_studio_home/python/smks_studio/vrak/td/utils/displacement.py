@@ -100,9 +100,6 @@ class DisplacementMesh(GeomWithTargets):
 
     def cook(self, cook_context):
         targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
         plugins = self.get_nodes_from_pattern(cook_context, targets)
 
         # disptex = cook_context.get_vray().utils.findByName('*max_displTexFloat')

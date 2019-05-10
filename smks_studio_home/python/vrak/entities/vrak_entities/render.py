@@ -70,7 +70,7 @@ class Render(_Render):
                             try:
                                 entity.pre_cook(cook_context)
                             except Exception as e:
-                                errors.append('PRECOOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
+                                errors.append('PRECOOK %s:\n%s' % (eid, e.message))
 
         with cook_context.log_section('[Render %r: Cook]', self.eid):
             for etype in etypes:
@@ -82,7 +82,7 @@ class Render(_Render):
                             try:
                                 entity.cook(cook_context)
                             except Exception as e:
-                                errors.append('COOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
+                                errors.append('COOK %s:\n%s' % (eid, e.message))
 
         with cook_context.log_section('[Render %r: Post-Cook]', self.eid):
             for etype in etypes:
@@ -94,7 +94,7 @@ class Render(_Render):
                             try:
                                 entity.post_cook(cook_context)
                             except Exception as e:
-                                errors.append('POSTCOOK: %s: %s' % (eid, traceback.format_exc()+'\n'))
+                                errors.append('POSTCOOK %s:\n%s' % (eid, e.message))
 
         cleanup = self.get_user_params().get('CLEANUP', False)
         if cleanup:

@@ -117,10 +117,6 @@ class BitmapTweak(GeomWithTargets):
         use_cache = self.use_cache
         filter_map = self.filter_map
 
-        targets = self.targets
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
         nodes = self.get_nodes_from_pattern(cook_context, targets, 'BitmapBuffer')
 
         if nodes:

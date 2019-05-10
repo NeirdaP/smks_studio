@@ -21,10 +21,6 @@ class Delete_Toon(GeomWithTargets):
 
     def cook(self, cook_context):
         targets = self.targets
-        if not targets:
-            cook_context.log('No target set. Skipping...')
-            return
-        # TODO: this code should be in a base class so that it does not duplicated the ShaderAssign code!
         with cook_context.log_section('Finding target nodes.'):
             nodes = None  # cache of node plugins
             if nodes is None:
