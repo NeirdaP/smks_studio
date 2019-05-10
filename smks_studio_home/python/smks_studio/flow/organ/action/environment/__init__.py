@@ -102,6 +102,7 @@ class RemoveEnvironmentsAction(flow.Action):
             self.message.set("Nice try but <font color='red' weight='bold'>this is not the right password</font>")
             return self.get_result(close=False)
         self._environments.environments.remove(self.env_name.get())
+        self._environments.environments.touch()
 
 
 class EditorEnvironments(flow.Object):
