@@ -124,9 +124,40 @@ class AddCustomEnvironment(flow.Action):
         return self.get_result(goto=custom_env.oid())
 
 
+class RemoveCustomEnvironment(flow.Action):
+
+    _environments = flow.Parent()
+
+    environment_name = flow.Param('')
+    password = flow.Param("").ui(editor="password")
+
+    CANCEL, OK = "Cancel", "Ok"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Remove environment:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if not self.environment_name.get():
+            self.message.set("<font color='red'>Please set an environment name !</font>")
+            return self.get_result(close=False)
+        if self.password.get() != "FUCKIT":
+            self.message.set("Nice try but <font color='red'>This is not the right password !</font>")
+            return self.get_result(close=False)
+        self._environments.environments.remove_custom(self.environment_name.get())
+        self._environments.touch()
+        self._environments.environments.touch()
+
+
 class EnvironmentManager(flow.Object):
 
     add_custom_environment = flow.Child(AddCustomEnvironment)
+    remove_custom_environment = flow.Child(RemoveCustomEnvironment).ui(hidden=True)
     environments = flow.Child(EnvironmentsMap)
 
     def get_environment(self, environment_name):
