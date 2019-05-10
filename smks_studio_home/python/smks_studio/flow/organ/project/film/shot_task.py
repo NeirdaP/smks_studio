@@ -1,4 +1,4 @@
-# lib imports
+import os
 
 import kabaret.flow as flow
 
@@ -7,11 +7,33 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from smks_studio.flow.organ.task import Task
-from ...file.maya import MayaScene
+from ...file.maya import MayaScene, MayaEdit
+
+
+class ShotMayaEdit(MayaEdit):
+
+    _task = flow.Parent(2)
+
+    def _get_child_env(self, button):
+        env = self.root().project().get_environment((self.EDITOR_NAME, self._task.name().title()))
+        if env:
+            return env.get_env(os.environ.copy(), self._get_context_node(button))
+        return super(ShotMayaEdit, self)._get_child_env(button)
+
+    def get_render_env(self):
+        env = self.root().project().get_environment((self.EDITOR_NAME, self._task.name().title()))
+        if env:
+            result = env.get_env(os.environ.copy(), self._get_context_node(''))
+            result['_SMKS_FOR_RENDER_ENV_'] = 'True'
+            return result
+        return super(ShotMayaEdit, self).get_render_env()
+
 
 class MayaShotTaskScene(MayaScene):
     
     _shot_task = flow.Parent()
+
+    maya_edit = flow.Child(ShotMayaEdit).ui(label='Open in Maya')
     
     def path_basename(self):
         ext = self.path_extension()
