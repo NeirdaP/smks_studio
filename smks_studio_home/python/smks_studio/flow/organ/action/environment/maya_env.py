@@ -95,13 +95,13 @@ class VrayEnvironment(PluginEnvironment):
 
     def status(self, editor_version):
         vray_build = self.vray_version.get()
-        vray_folder = os.path.join(vray_build, 'vray_adv_%s_maya%s' % (vray_build, editor_version))
+        vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, editor_version))
 
-        if not vray_folder or not os.path.exists(vray_folder):
-            return False, "Cannot find %r" % vray_folder
+        if not vray_dir or not os.path.exists(vray_dir):
+            return False, "Cannot find %r" % vray_dir
 
         def get_vray_path(vray_filename):
-            path = os.path.join(vray_folder, vray_filename)
+            path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
                 return ''
             return path
@@ -109,7 +109,7 @@ class VrayEnvironment(PluginEnvironment):
         if not get_vray_path('maya_vray'):
             return False, "Cannot find %r" % get_vray_path('maya_vray')
 
-        return True, "Ready (Directory: %s)" % vray_folder
+        return True, "Ready (Directory: %s)" % vray_dir
 
 
 class BCSEnvironment(PluginEnvironment):
