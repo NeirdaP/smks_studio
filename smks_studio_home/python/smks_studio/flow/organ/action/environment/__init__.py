@@ -41,6 +41,22 @@ class Environments(flow.Map):
     def mapped_type(cls):
         return Environment
 
+    def columns(self):
+        return ['Name', 'Status']
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Status'] = item.status()[1]
+
+    def _fill_row_style(self, style, item, row):
+        if not item.status()[0]:
+            style['background-color'] = (100, 80, 50)
+            style['icon'] = ('icons.status', 'WARN')
+
+        else:
+            style['background-color'] = (20, 100, 50)
+            style['icon'] = ('icons.status', 'DONE')
+
     def get_default(self):
         if not self._default:
             items = self.mapped_items()
@@ -60,9 +76,38 @@ class Environments(flow.Map):
             self._default.is_default.set(True)
 
 
+class RemoveEnvironmentsAction(flow.Action):
+
+    _environments = flow.Parent()
+
+    env_name = flow.SessionParam("")
+    password = flow.SessionParam("").ui(editor="password")
+
+    CANCEL, OK = "Cancel", "DELETE IT !!"
+    __PASSWORD = "FUCKIT"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if not self.env_name.get():
+            self.message.set("Please enter the environment to remove")
+            return self.get_result(close=False)
+        if self.password.get() != self.__PASSWORD:
+            self.message.set("Nice try but <font color='red' weight='bold'>this is not the right password</font>")
+            return self.get_result(close=False)
+        self._environments.environments.remove(self.env_name.get())
+
+
 class EditorEnvironments(flow.Object):
 
     environments = flow.Child(Environments)
+    _remove_env = flow.Child(RemoveEnvironmentsAction)
 
     def __init__(self, parent, name):
         super(EditorEnvironments, self).__init__(parent, name)
@@ -84,10 +129,29 @@ class EditorEnvironments(flow.Object):
             environment_type = self.environment_type()
         return self.environments.add(environment_name, environment_type)
 
-    def get(self, envirnoment_name, default=None):
-        if not self.environments.has_mapped_name(envirnoment_name):
+    def get(self, environment_name, default=None):
+        if not self.environments.has_mapped_name(environment_name):
             return default or self.get_default()
-        return self.environments.get_mapped(envirnoment_name)
+        return self.environments.get_mapped(environment_name)
+
+
+class CustomEnvironments(EditorEnvironments):
+
+    executable_folder = flow.Param('').ui(editable=False)
+    executable = flow.Param('').ui(editable=False)
+
+    def add_default_environment(self):
+        self.add("Default")
+        self.touch()
+
+    def environment_type(self):
+        return CustomEnvironment
+
+    def add(self, environment_name, environment_type=None):
+        env = super(CustomEnvironments, self).add(environment_name, environment_type)
+        env.executable_folder.set(self.executable_folder.get())
+        env.executable.set(self.executable.get())
+        return env
 
 
 class MakeDefaultAction(flow.Action):
@@ -111,7 +175,31 @@ class MakeDefaultAction(flow.Action):
         self._editor_environments.set_default(self._env.name())
 
 
+class RemovePluginAction(flow.Action):
+
+    _plugin = flow.Parent()
+    _plugins = flow.Parent(2)
+
+    CANCEL, OK = "Cancel", "Yes Do It !"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Are you sur you want to delete %r" % self._plugin.name())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        plugins_oid = self._plugins.oid()
+        self._plugins.remove(self._plugin.name())
+        return self.get_result(goto=plugins_oid)
+
+
 class PluginEnvironment(flow.Object):
+
+    remove_action = flow.Child(RemovePluginAction).ui(hidden=True)
 
     @staticmethod
     def add_environment_path(key, value):
@@ -134,6 +222,9 @@ class PluginEnvironment(flow.Object):
     def install(self, maya_version):
         raise NotImplementedError()
 
+    def status(self):
+        return True, "Ready"
+
 
 class PluginEnvironments(flow.Map):
 
@@ -147,6 +238,7 @@ class PluginEnvironments(flow.Map):
 
 class Environment(flow.Object):
 
+    version = flow.Param("")
     make_default = flow.Child(MakeDefaultAction).ui(hidden=True)
     is_default = flow.Param(False).ui(editor='bool', editable=False)
     install_path = flow.Computed()
@@ -162,8 +254,24 @@ class Environment(flow.Object):
         else:
             super(Environment, self).compute_child_value(child_value)
 
+    def install_folder_name(self):
+        """
+        :return: the folder name which we should find the executable or the list of versions,
+        example for Maya: "Autodesk/Maya"
+        """
+        raise NotImplementedError()
+
     def get_install_paths(self):
-        return []
+        install_disks = ["C:\\", "D:\\", "E:\\", "I:\\bin"]
+        mayas = []
+        for disk in install_disks:
+            disk_path = os.path.join(disk, self.install_folder_name())
+            mayas += [
+                disk_path + self.version.get(),
+                disk_path + ' ' + self.version.get(),
+                os.path.join(disk_path, self.version.get())
+            ]
+        return mayas
 
     def get_editor(self):
         return self.find_exe()
@@ -238,3 +346,38 @@ class Environment(flow.Object):
         for key, value in self._env.iteritems():
             if not isinstance(value, str):
                 self._env[key] = str(value)
+
+    def status(self):
+        try:
+            executable = self.find_exe()
+        except RuntimeError as e:
+            return False, "%r" % e
+        if not os.access(executable, os.X_OK):
+            return False, "Cannot execute %r !" % executable
+        return True, "Ready"
+
+
+class CustomEnvironment(Environment):
+
+    executable_folder = flow.Param('').ui(editable=False)
+    executable = flow.Param('').ui(editable=False)
+
+    environment_variables = flow.Param({})
+
+    def install_folder_name(self):
+        return self.executable_folder.get()
+
+    def executable_name(self):
+        return self.executable.get()
+
+    def setup_editor_variable(self):
+        for key, value in self.environment_variables.get():
+            self._env[key] = value
+
+    def empty_file_content(self, filename):
+        import datetime
+        file_content = \
+            "//Name: %s\n" \
+            "//Last modified: %s\n"
+        file_content = file_content % (filename, datetime.datetime.now().isoformat().replace('T', ' '))
+        return file_content
