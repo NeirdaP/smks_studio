@@ -360,12 +360,13 @@ class MayaEnvironment(Environment):
 
     def setup_python_path(self):
         import sys
-        PYTHONPATH = self._env.get('PYTHONPATH', '').split(';')
+        import socket  # socket is imported from native Lib
 
-        python_dir = os.path.dirname(sys.executable)
+        python_dir = os.path.dirname(os.path.dirname(socket.__file__))
+
         logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
-            path for path in PYTHONPATH
+            path for path in sys.path
             if (python_dir not in path) or ('site-packages' in path)
         ]
 
