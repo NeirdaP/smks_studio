@@ -370,8 +370,9 @@ class VSL_Load(Util):
             print "WARNING: using add_user_attributes_in_pattern while maya.cmds is not available"
             return
         objects = maya.cmds.ls("*:%s" % pattern)
+        print pattern, objects, maya.cmds.listRelatives(objects, allParents=True, type="transform")
         if objects:
-            maya.cmds.select(maya.cmds.listRelatives(objects, type="transform"))
+            maya.cmds.select((maya.cmds.listRelatives(objects, allParents=True, type="transform") or []) + objects)
             return Selector_V2.get_pattern_from_selection(True)
         return pattern
 
