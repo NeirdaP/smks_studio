@@ -105,8 +105,9 @@ class NukeEnvironment(Environment):
 
     def setup_python_path(self):
         import sys
+        import socket  # socket is imported from native Lib
 
-        python_dir = os.path.dirname(sys.executable)
+        python_dir = os.path.dirname(os.path.dirname(socket.__file__))
         logging.getLogger('kabaret.smks_studio.nuke').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             path for path in sys.path
