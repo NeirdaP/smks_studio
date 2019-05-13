@@ -364,29 +364,14 @@ class VSL_Load(Util):
 
     def add_user_attributes_in_pattern(self, pattern):
         try:
+            import maya
             import maya.cmds
         except ImportError:
             print "WARNING: using add_user_attributes_in_pattern while maya.cmds is not available"
             return
         objects = maya.cmds.ls("*:%s" % pattern)
-        patterns = set()
-        for obj in objects:
-            parent = obj
-            attributes = set()
-            print "-" * 6
-            while parent:
-                try:
-                    attribute = maya.cmds.getAttr("%s.vrayUserAttributes" % parent)
-                except ValueError:
-                    pass
-                else:
-                    attributes.add("$" + attribute.split("=", 1)[0] + "*")
-                parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
-            if attributes:
-                patterns.add(' and '.join(attributes))
-        if patterns:
-            return "(%s) and %s" % (' or '.join(patterns), pattern)
-        return pattern
+        maya.cmds.select(objects)
+        return Selector_V2.get_pattern_from_selection(True)
 
     @Util.exec_name
     def init_all_vsl_shading(self, exec_context):
