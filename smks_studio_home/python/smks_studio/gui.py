@@ -9,7 +9,6 @@ from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, Pr
 from kabaret.app.actors.flow.actor import Flow
 from kabaret.app.ui import gui
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
-from kabaret.script_view import ScriptView
 from kabaret.app import resources
 
 from smks_studio.news_feed import NewsUtils, can_edit
@@ -17,6 +16,12 @@ from smks_studio.news_feed import NewsUtils, can_edit
 from smks_studio.resources import gui as _ # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
 
+try:
+    from kabaret.script_view import ScriptView
+except ImportError:
+    script_view = None
+else:
+    script_view = ScriptView
 
 try:
     from browser_view.view import BrowserView
@@ -29,7 +34,6 @@ try:
     from kabaret.ingrid import ingrid_view
 except ImportError:
     got_ingrid = False
-    print '!!!!!! COULD NOT IMPORT kabaret.ingrid !!!!!!!!'
 else:
     got_ingrid = True
 
@@ -37,6 +41,7 @@ else:
 class CreateOrganProjectAction(CreateProjectAction):
 
     project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
+
 
 class OrganProjectMap(ProjectsMap):
 
@@ -101,6 +106,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         type_name = self.register_view_type(ScriptView)
         self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
+        if script_view:
+            type_name = self.register_view_type(script_view)
+            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
         if got_files:
             type_name = self.register_view_type(BrowserView)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
