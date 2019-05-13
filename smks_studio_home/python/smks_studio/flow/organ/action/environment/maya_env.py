@@ -187,6 +187,9 @@ class GolaemEnvironment(PluginEnvironment):
         sys.path.append(get_golaem_path('bin'))
         sys.path.append(get_golaem_path('script'))
 
+        if self.active.get():
+            self.load_plugin('glmCrowd.mll')
+
 
 class YetiEnvironment(PluginEnvironment):
 
@@ -299,7 +302,7 @@ class MayaPlugins(PluginEnvironments):
 class MayaEnvironment(Environment):
 
     version = flow.Param("2018", value_type=Environment.version.related_type).watched()
-    script_root_path = flow.Param("")
+    script_root_path = flow.Param(r"P:\DEV\dev\maya_tools")
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()
     maya_project_path = flow.Computed()
@@ -334,8 +337,6 @@ class MayaEnvironment(Environment):
     def update_paths(self):
         if not self.additionnal_python_path.get():
             pass # 'P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages'
-        if not self.script_root_path.get():
-            self.script_root_path.set("T:/TOOLZ/SCRIPT/Maya/MAYA_%s" % self.version.get())
 
     def install_folder_name(self):
         return "Autodesk/Maya"
