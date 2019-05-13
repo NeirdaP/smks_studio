@@ -372,7 +372,8 @@ class VSL_Load(Util):
         objects = maya.cmds.ls("*:%s" % pattern)
         print pattern, objects, maya.cmds.listRelatives(objects, allParents=True, type="transform")
         if objects:
-            maya.cmds.select((maya.cmds.listRelatives(objects, allParents=True, type="transform") or []) + objects)
+            to_select = set((maya.cmds.listRelatives(objects, allParents=True, type="transform") or []) + objects)
+            maya.cmds.select(list(to_select))
             return Selector_V2.get_pattern_from_selection(True)
         return pattern
 
