@@ -23,6 +23,7 @@ class MayaTaskScene(MayaScene):
         asset_name = self._asset_task.asset.name()
         return asset_name+'_'+task_name+ext 
 
+
 class AssetTask(Task):
     
     asset = flow.Parent()
@@ -35,6 +36,9 @@ class AssetTask(Task):
 
     def get_image_settings(self):
         return self.get_settings().image
+
+    def env_namespace(self):
+        return self.name().title()
 
     def get_library(self):
         return self.asset.get_library()

@@ -55,10 +55,12 @@ class TaskStatus(Status):
     def inc_retake_count(self):
         self.retake_count.incr()
 
+
 class Task(flow.Object, FolderMixin):
     ICON = 'task'
 
     status = flow.Param(None, TaskStatus)
+    environment_namespace = flow.Computed()
 
     def on_validate(self, rvs_file):
         '''
@@ -66,6 +68,15 @@ class Task(flow.Object, FolderMixin):
         Default is to do nothing, subclasses can react by overriding.
         '''
         pass
+
+    def compute_child_value(self, child_value):
+        if child_value is self.environment_namespace:
+            child_value.set(self.env_namespace())
+        else:
+            super(Task, self).compute_child_value(child_value)
+
+    def env_namespace(self):
+        return 'Default'
 
     def summary(self):
         return self.status.get()
