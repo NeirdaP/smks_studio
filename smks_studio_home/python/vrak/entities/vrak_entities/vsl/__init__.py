@@ -370,8 +370,10 @@ class VSL_Load(Util):
             print "WARNING: using add_user_attributes_in_pattern while maya.cmds is not available"
             return
         objects = maya.cmds.ls("*:%s" % pattern)
-        maya.cmds.select(objects)
-        return Selector_V2.get_pattern_from_selection(True)
+        if objects:
+            maya.cmds.select(maya.cmds.listRelatives(objects, type="transform"))
+            return Selector_V2.get_pattern_from_selection(True)
+        return pattern
 
     @Util.exec_name
     def init_all_vsl_shading(self, exec_context):
