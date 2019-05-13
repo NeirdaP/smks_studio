@@ -366,7 +366,7 @@ class MayaEnvironment(Environment):
         logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             path for path in PYTHONPATH
-            if python_dir not in path or 'site-packages' in python_dir
+            if (python_dir not in path) or ('site-packages' in path)
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\

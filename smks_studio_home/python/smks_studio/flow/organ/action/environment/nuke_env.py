@@ -110,9 +110,8 @@ class NukeEnvironment(Environment):
         logging.getLogger('kabaret.smks_studio.nuke').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             path for path in sys.path
-            if python_dir not in path or 'site-packages' in python_dir
+            if (python_dir not in path) or ('site-packages' in path)
         ]
-
         for path in self.additionnal_python_path.get():
             PYTHONPATH.append(path)
         self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
