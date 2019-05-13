@@ -413,6 +413,12 @@ class MayaEnvironment(Environment):
         super(MayaEnvironment, self).setup(context)
 
     def install_supa_tools(self):
+        import sys
+
+        tools_root = os.environ.get('SUPA_TOOLS_ROOT')
+        if tools_root is not None and tools_root not in sys.path:
+            sys.path.append(tools_root)
+
         import supa_tools_install  # @UnresolvedImport
         supa_tools_install.install(self.root().session(), self.oid(), os.environ.get('KABARET_CONTEXT_OID'))
 
