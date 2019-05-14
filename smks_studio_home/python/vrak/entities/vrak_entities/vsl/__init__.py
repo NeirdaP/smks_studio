@@ -354,13 +354,15 @@ class VSL_Load(Util):
             raise RuntimeError("Cannot find scene entity with name %r." % entity_name)
 
         patterns = []
-        if not modifier:
-            modifier = lambda x: x
+
         for node in scenes.scene_infos(scene_names[entity_name]).get('assigned_nodes'):
             pattern = '*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*'
-            pattern = modifier(pattern)
             patterns.append(pattern)
-        return ' or '.join(patterns)
+
+        pattern = ' or '.join(patterns)
+        if modifier:
+            pattern = modifier(pattern)
+        return pattern
 
     def add_user_attributes_in_pattern(self, pattern):
         try:
@@ -369,11 +371,9 @@ class VSL_Load(Util):
         except ImportError:
             print "WARNING: using add_user_attributes_in_pattern while maya.cmds is not available"
             return
-        objects = maya.cmds.ls("*:%s" % pattern)
-        print pattern, objects, maya.cmds.listRelatives(objects, allParents=True, type="transform")
+        Selector_V2.select_from_pattern(pattern)
+        objects = maya.cmds.ls(selection=True)
         if objects:
-            to_select = set((maya.cmds.listRelatives(objects, allParents=True, type="transform") or []) + objects)
-            maya.cmds.select(list(to_select))
             return Selector_V2.get_pattern_from_selection(True)
         return pattern
 
