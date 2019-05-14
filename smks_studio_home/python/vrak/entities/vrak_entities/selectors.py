@@ -547,45 +547,8 @@ class Selector_V2(VRAKEntity):
 
     @VRAKEntity.maya_exec_name
     def select_in_maya(self, exec_context):
-        try:
-            import maya.cmds
-        except ImportError:
-            raise RuntimeError("You must be in maya to execute this action")
-
-        if exec_context:
-            messager = exec_context.debug_log
-        else:
-            def messager(message):
-                print message
-
-        to_select = []
         patterns = str(self.patterns).strip()
-
-        matcher = MatchExpr(patterns)
-
-        def matches(object_name):
-            def match_flag(pattern, obj=object_name):
-                    parent = obj
-                    while parent:
-                        try:
-                            if fnmatch.fnmatch(maya.cmds.getAttr('%s.vrayUserAttributes' % parent), pattern):
-                                return True
-                        except:
-                            pass
-                        parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
-                    return False
-
-            context = dict(
-                match_flag=match_flag,
-                match_name=lambda pattern, obj=object_name: fnmatch.fnmatch(maya.cmds.ls(obj, shortNames=True)[0], pattern),
-            )
-            return eval(matcher.code(), context, context)
-        messager('STARTING SELECTION pattern: %s' % matcher)
-        for object_name in maya.cmds.ls():
-            if matches(object_name):
-                to_select.append(object_name)
-                messager('Match ' + object_name)
-        maya.cmds.select(to_select)
+        self.select_from_pattern(patterns)
 
     class _MayaParent:
 
@@ -620,6 +583,38 @@ class Selector_V2(VRAKEntity):
 
         def __repr__(self):
             return '%s: %r' % (self.path, self.children)
+
+    @classmethod
+    def select_from_pattern(cls, pattern):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+
+        matcher = MatchExpr(pattern)
+        to_select = []
+
+        def matches(object_name):
+            def match_flag(pattern, obj=object_name):
+                    parent = obj
+                    while parent:
+                        try:
+                            if fnmatch.fnmatch(maya.cmds.getAttr('%s.vrayUserAttributes' % parent), pattern):
+                                return True
+                        except:
+                            pass
+                        parent = (maya.cmds.listRelatives(parent, fullPath=True, parent=True) or [''])[0]
+                    return False
+
+            context = dict(
+                match_flag=match_flag,
+                match_name=lambda pattern, obj=object_name: fnmatch.fnmatch(maya.cmds.ls(obj, shortNames=True)[0], pattern),
+            )
+            return eval(matcher.code(), context, context)
+        for object_name in maya.cmds.ls():
+            if matches(object_name):
+                to_select.append(object_name)
+        maya.cmds.select(to_select)
 
     @classmethod
     def get_maya_parents(cls, maya, objects, catch_vray_attribute):
