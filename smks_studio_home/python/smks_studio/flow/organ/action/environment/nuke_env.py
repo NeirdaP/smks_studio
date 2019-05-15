@@ -111,13 +111,13 @@ class NukeEnvironment(Environment):
         logging.getLogger('kabaret.smks_studio.nuke').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             path for path in sys.path
-            if (python_dir not in path) or ('site-packages' in path)
+            if python_dir not in path
         ]
         for path in self.additionnal_python_path.get():
             PYTHONPATH.append(path)
         self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
 
-    def setup_editor_variable(self):
+    def setup_editor_variable(self, for_rendering):
         self._env['foundry_LICENSE'] = self.license_server.get()
         self._env['NUKE'] = self.get_editor()
 
@@ -131,7 +131,7 @@ class NukeEnvironment(Environment):
 
         self._env['NUKE_PATH'] = ';'.join(NUKE_PATH)
 
-    def setup(self, context):
+    def setup(self, context, for_rendering):
         self.setup_python_path()
         self.setup_nuke_project_path()
         self.setup_project_tools_path()
@@ -139,7 +139,7 @@ class NukeEnvironment(Environment):
         # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.nuke.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.script_root_path.get()
         self.log_env()
-        super(NukeEnvironment, self).setup(context)
+        super(NukeEnvironment, self).setup(context, for_rendering)
 
     def install(self, nuke):
 
