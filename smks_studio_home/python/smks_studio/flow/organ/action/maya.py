@@ -199,7 +199,6 @@ class MayaEdit(EditAction):
     EDITOR_NAME = 'Maya'
 
     _scene = flow.Parent()
-    _task = flow.Parent(2)
 
     def _get_context_node(self, button):
         try:
@@ -239,26 +238,6 @@ class MayaEdit(EditAction):
                 parent = parent._mng.parent
         print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().get_default_settings().maya
-
-    def _get_child_env(self, button):
-        namespace = self.EDITOR_NAME
-        if self._task.env_namespace():
-            namespace = (self.EDITOR_NAME, self._task.env_namespace())
-        env = self.root().project().get_environment(namespace)
-        if env:
-            return env.get_env(os.environ.copy(), self._get_context_node(button))
-        return super(MayaEdit, self)._get_child_env(button)
-
-    def get_render_env(self):
-        namespace = self.EDITOR_NAME
-        if self._task.env_namespace():
-            namespace = (self.EDITOR_NAME, self._task.env_namespace())
-        env = self.root().project().get_environment(namespace)
-        if env:
-            result = env.get_env(os.environ.copy(), self._get_context_node(''))
-            result['_SMKS_FOR_RENDER_ENV_'] = 'True'
-            return result
-        return super(MayaEdit, self).get_render_env()
 
 
 @ExtensionBasedEditAction.add_editor
