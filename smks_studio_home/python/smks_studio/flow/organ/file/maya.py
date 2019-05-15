@@ -11,6 +11,7 @@ from .reversion_file import ReversionFile
 from ..action.maya import MayaEdit
 from ..action.edit_action import TextEditorsAction
 
+
 class MayaSceneMayaProcs(flow.Object):
     
     scene = flow.Parent()
@@ -158,7 +159,8 @@ class MayaSceneMayaProcs(flow.Object):
     def set_playback_range(self, job, first, last):
         if job.add_progress('Set Playbakc Range'):
             self.set_playback_range_script(job.show_message, first, last)
-            
+
+
 class MayaScene(ReversionFile):
 
     ICON = 'maya'
@@ -169,6 +171,7 @@ class MayaScene(ReversionFile):
 
     def path_extension(self):
         return 'ma'
+
 
 class MayaEdits(ReversionFile):
     

@@ -12,6 +12,7 @@ import kabaret.flow as flow
 from ...task import Task
 from ...file.maya import MayaScene
 
+
 class MayaTaskScene(MayaScene):
     
     _asset_task = flow.Parent()
@@ -21,7 +22,10 @@ class MayaTaskScene(MayaScene):
         ext = ext and ('.'+ext) or ''
         task_name = self._asset_task.name()
         asset_name = self._asset_task.asset.name()
-        return asset_name+'_'+task_name+ext 
+        return asset_name+'_'+task_name+ext
+
+    def get_environment_namespace(self):
+        return self._asset_task.env_namespace()
 
 
 class AssetTask(Task):
