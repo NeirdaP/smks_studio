@@ -110,7 +110,7 @@ def install_env():
 
 def generic_init():
     import maya.mel  # @UnresolvedImport
-    from smks_studio.flow.organ.action.environment import install_python_environment
+    from smks_studio.flow.organ.utils.python.install_env import install_python_environment
 
     print "-" * 6 + " SMKS INITIALISATION " + "-" * 6
 
