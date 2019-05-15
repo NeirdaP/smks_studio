@@ -53,6 +53,6 @@ class MaxEditor(AbstractEditor):
     def get_executable(self):
         return MaxEdit.get_default_executable()
     
-    def get_child_env(self):
+    def get_environment_dict(self, for_rendering=False):
         env = MaxEnv(os.environ.copy())
         return env.get_env()

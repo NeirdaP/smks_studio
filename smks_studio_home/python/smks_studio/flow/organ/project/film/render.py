@@ -327,7 +327,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        env = scene_object.maya_edit.get_render_env()
+        env = scene_object.maya_edit.get_environment_dict('', for_rendering=True)
 
         job_id = muster.submit_vray_job(
             dept, project_tools_path,

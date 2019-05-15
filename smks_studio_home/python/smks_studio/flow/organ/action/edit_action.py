@@ -28,20 +28,30 @@ class EditAction(flow.Action):
     def _get_context_node(self, button):
         return None
 
-    def _get_child_env(self, button):
-        env = self.root().project().get_environment(self.EDITOR_NAME)
-        if env:
-            return env.get_env(os.environ.copy(), self._get_context_node(button))
-        return os.environ.copy()
+    def get_env_namespace(self):
+        to_edit = self._get_edited_object()
+        if not to_edit:
+            return None
+        try:
+            return to_edit.get_environment_namespace()
+        except AttributeError:
+            return None
 
-    def get_render_env(self):
-        env = self.root().project().get_environment(self.EDITOR_NAME)
-        if env:
-            result = env.get_env(os.environ.copy(), self._get_context_node(''))
+    def get_environment_dict(self, button, for_rendering=False):
+        object_namespace = self.get_env_namespace()
+        if object_namespace:
+            namespace = (self.EDITOR_NAME, object_namespace)
         else:
-            result = os.environ.copy()
-        result['_SMKS_FOR_RENDER_ENV_'] = 'True'
-        return result
+            namespace = self.EDITOR_NAME
+        env = self.root().project().get_environment(namespace)
+        base_environment = {}
+        if not for_rendering:
+            base_environment = os.environ.copy()
+        if env:
+            return env.get_env(self._get_context_node(button),
+                               for_rendering=for_rendering,
+                               base_environment=base_environment)
+        return os.environ.copy()
 
     def _get_executable(self, button):
         env = self.root().project().get_environment(self.EDITOR_NAME)
@@ -95,7 +105,7 @@ class EditAction(flow.Action):
         command_args = self._get_command_args(button)
         if command_args is None:
             return
-        env = self._get_child_env(button)
+        env = self.get_environment_dict(button)
 
         logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
             '',
@@ -135,11 +145,16 @@ class AbstractEditor(object):
     def get_command_args(self):
         return [self.get_executable(), self._filename]
 
-    def get_child_env(self):
+    def get_environment_dict(self, for_rendering=False):
         edited_object = self._action._get_edited_object()
         env = edited_object.root().project().get_environment(self.EDITOR_NAME)
+        base_environment = {}
+        if not for_rendering:
+            base_environment = os.environ.copy()
         if env:
-            return env.get_env(os.environ.copy(), self._get_context_node(edited_object))
+            return env.get_env(self._get_context_node(edited_object),
+                               for_rendering=for_rendering,
+                               base_environment=base_environment)
         return os.environ.copy()
 
 
@@ -205,9 +220,9 @@ class ExtensionBasedEditAction(EditAction):
         editor = self._get_editor(button)
         return editor.get_command_args()
 
-    def _get_child_env(self, button):
+    def get_environment_dict(self, button):
         editor = self._get_editor(button)
-        return editor.get_child_env()
+        return editor.get_environment_dict()
 
     def get_buttons(self):
         path = self._get_edited_path(None)

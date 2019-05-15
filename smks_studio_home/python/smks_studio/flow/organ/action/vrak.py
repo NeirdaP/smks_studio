@@ -74,7 +74,7 @@ class VrakEdit(EditAction):
         exe = os.environ.get('python_exe', exe) or exe
         return exe
 
-    def _get_child_env(self, button):
+    def get_environment_dict(self, button, for_rendering=False):
         project = self.root().project()
         project_source_path = project.get_tools_path()
         env = VrakEnv(os.environ.copy(), project.name(), project_source_path)
@@ -111,7 +111,7 @@ class VrakEditor(AbstractEditor):
         exe = os.environ.get('python_exe', exe) or exe
         return exe
         
-    def get_child_env(self):
+    def get_environment_dict(self, for_rendering=False):
         project = self._action.root().project()
         project_source_path = project.get_tools_path()
         env = VrakEnv(os.environ.copy(), project.name(), project_source_path)
