@@ -63,12 +63,6 @@ class AfterFXEnvironment(Environment):
     def executable_name(self):
         return os.path.join('Support Files', 'AfterFX.exe')
 
-    def setup_editor_variable(self):
-        pass
-
-    def setup(self, context):
-        super(AfterFXEnvironment, self).setup(context)
-
     def install(self):
         print "Nothing to install"
 

@@ -157,6 +157,7 @@ class BCSEnvironment(PluginEnvironment):
 
         return True, "Ready (Directory: %s)" % bcs_root
 
+
 class GolaemEnvironment(PluginEnvironment):
 
     golaem_root = flow.Param('I:/bin/Golaem/Golaem')
@@ -368,7 +369,7 @@ class MayaEnvironment(Environment):
         logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             path for path in sys.path
-            if (python_dir not in path) or ('site-packages' in path)
+            if python_dir not in path
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
@@ -380,7 +381,8 @@ class MayaEnvironment(Environment):
             PYTHONPATH.append(path)
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
-    def setup_editor_variable(self):
+    def setup_editor_variable(self, for_rendering):
+        super(MayaEnvironment, self).setup_editor_variable(for_rendering)
         self._env['MAYA'] = self.get_maya_exe()
         self._env['MAYABATCH'] = self.get_maya_batch()
         self._env['MAYAPY'] = self.get_mayapy()
@@ -403,7 +405,7 @@ class MayaEnvironment(Environment):
         if int(self.version.get()) >= 2018:
             self._env['QT_API'] = 'pyside2'
 
-    def setup(self, context):
+    def setup(self, context, for_rendering):
         self.setup_python_path()
         self.setup_maya_project_path()
         self.setup_project_tools_path()
@@ -411,17 +413,21 @@ class MayaEnvironment(Environment):
         # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.script_root_path.get()
         self.log_env()
-        super(MayaEnvironment, self).setup(context)
+        super(MayaEnvironment, self).setup(context, for_rendering)
 
     def install_supa_tools(self):
         import sys
+
+        logger = logging.getLogger('kabaret.smks_studio.maya')
 
         tools_root = os.environ.get('SUPA_TOOLS_ROOT')
         if tools_root is not None and tools_root not in sys.path:
             sys.path.append(tools_root)
 
         import supa_tools_install  # @UnresolvedImport
+        logger.info('%r installation' % tools_root)
         supa_tools_install.install(self.root().session(), self.oid(), os.environ.get('KABARET_CONTEXT_OID'))
+        logger.info('%r successfully installed' % tools_root)
 
     def install(self):
         import maya  # @UnresolvedImport
@@ -437,7 +443,10 @@ class MayaEnvironment(Environment):
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
         for plugin in self.plugins.mapped_items():
-             plugin.install(maya_version)
+            plugin.install(maya_version)
+
+        if os.getenv(self.SMKS_RENDER_ENV):
+            return
 
         tools_root = os.environ.get('SUPA_TOOLS_ROOT')
         if tools_root is not None:
@@ -445,7 +454,6 @@ class MayaEnvironment(Environment):
                 import sys
                 sys.path.append(tools_root)
                 maya.utils.executeDeferred(self.install_supa_tools)
-                # supa_tools_install.install(self.root().session(), self, os.environ.get('KABARET_CONTEXT_OID'))
             else:
                 logger.error('%r does not have supa_tools_install.py file' % tools_root)
         else:

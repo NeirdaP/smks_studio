@@ -4,6 +4,16 @@ import logging
 from kabaret import flow
 
 
+def install_python_environment():
+    system_python_dir = os.getenv("PYTHONDIR", r"I:\bin\PythonKBR")
+    virtual_env_path = os.path.join(system_python_dir, "smks_env", "Scripts")
+    if os.path.isdir(virtual_env_path):
+        activate_this = os.path.join(virtual_env_path, "activate_this.py")
+        exec (open(activate_this).read(), {'__file__': activate_this})
+    else:
+        print "=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20
+
+
 class CreateEnvAction(flow.Action):
 
     _environments = flow.Parent()
@@ -46,15 +56,18 @@ class Environments(flow.Map):
 
     def _fill_row_cells(self, row, item):
         row['Name'] = item.name()
-        row['Status'] = item.status()[1]
+        row['Status'] = '\n' + item.status()[1] + '\n'
 
     def _fill_row_style(self, style, item, row):
+        style['background-color'] = (50, 45, 50)
         if not item.status()[0]:
-            style['background-color'] = (100, 80, 50)
+            style['Status_background-color'] = (130, 85, 70)
+            style['Status_foreground-color'] = (200, 200, 187)
             style['icon'] = ('icons.status', 'WARN')
 
         else:
-            style['background-color'] = (20, 100, 50)
+            style['Status_background-color'] = (80, 130, 75)
+            style['Status_foreground-color'] = (200, 210, 208)
             style['icon'] = ('icons.status', 'DONE')
 
     def get_default(self):
@@ -245,6 +258,8 @@ class Environment(flow.Object):
     is_default = flow.Param(False).ui(editor='bool', editable=False)
     install_path = flow.Computed()
 
+    SMKS_RENDER_ENV = "_SMKS_RENDER_ENV_"
+
     def __init__(self, parent, name):
         super(Environment, self).__init__(parent, name)
         self._env = {}
@@ -304,17 +319,21 @@ class Environment(flow.Object):
             return exe
         raise RuntimeError("Cannot find executable")
 
-    def get_env(self, os_environment, context):
-        self._env = os_environment
-        self.setup(context)
+    def get_env(self, context, for_rendering=False, base_environment=None):
+        if base_environment:
+            self._env = base_environment
+        else:
+            self._env = dict()
+        self.setup(context, for_rendering)
         return self._env
 
     def setup_context_oid(self, context_oid):
         self._env['KABARET_CONTEXT_OID'] = str(context_oid)
         self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
 
-    def setup_editor_variable(self):
-        pass
+    def setup_editor_variable(self, for_rendering):
+        if for_rendering:
+            self._env[self.SMKS_RENDER_ENV] = True
 
     def get_smks_studio_home(self):
         import smks_studio
@@ -338,10 +357,10 @@ class Environment(flow.Object):
     def empty_file_content(self, filename):
         raise NotImplementedError()
 
-    def setup(self, context):
+    def setup(self, context, for_rendering):
         self.setup_context_oid(context.oid())
         self.setup_smks_studio_home()
-        self.setup_editor_variable()
+        self.setup_editor_variable(for_rendering)
         for key, value in self._env.iteritems():
             if not isinstance(value, str):
                 self._env[key] = str(value)
@@ -353,7 +372,7 @@ class Environment(flow.Object):
             return False, "%r" % e
         if not os.access(executable, os.X_OK):
             return False, "Cannot execute %r !" % executable
-        return True, "Ready"
+        return True, "Ready (exec: %s)" % executable
 
 
 class CustomEnvironment(Environment):
@@ -361,7 +380,7 @@ class CustomEnvironment(Environment):
     executable_folder = flow.Param('').ui(editable=False)
     executable = flow.Param('').ui(editable=False)
 
-    environment_variables = flow.Param({})
+    environment_variables = flow.HashParam()
 
     def install_folder_name(self):
         return self.executable_folder.get()
@@ -369,9 +388,10 @@ class CustomEnvironment(Environment):
     def executable_name(self):
         return self.executable.get()
 
-    def setup_editor_variable(self):
+    def setup_editor_variable(self, for_rendering):
+        super(CustomEnvironment, self).setup_editor_variable(for_rendering)
         for key, value in self.environment_variables.get():
-            self._env[key] = value
+            self._env[key] = str(value)
 
     def empty_file_content(self, filename):
         import datetime
