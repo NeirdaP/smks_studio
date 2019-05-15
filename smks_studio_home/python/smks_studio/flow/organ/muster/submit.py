@@ -354,7 +354,7 @@ class UpdateEidsFromVrakAction(flow.Action):
         eids = []
         stage_path = stage.get_valid_filename()
         if os.path.isfile(stage_path):
-            env = stage.vrak_edit._get_child_env('')
+            env = stage.vrak_edit.get_environment_dict('')
             def_script, call_script = get_call_script(get_render_eids_from_vrak, vrak_path=stage_path, result_flag=RESULT_FLAG)
             try:
                 result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
