@@ -63,6 +63,6 @@ class ResolveEditor(AbstractEditor):
     def get_executable(self):
         return ResolveEdit.get_default_executable()
     
-    def get_child_env(self):
+    def get_environment_dict(self, for_rendering=False):
         env = ResolveEnv(os.environ.copy())
         return env.get_env()
