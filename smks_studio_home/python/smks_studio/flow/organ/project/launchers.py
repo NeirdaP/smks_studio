@@ -46,6 +46,9 @@ class OpenEmptyMayaAction(MayaEdit):
     def _get_context_node(self, button):
         return self._empty_maya_context
 
+    def _get_edited_object(self):
+        return None
+
 
 class OpenEmptyMaxAction(MaxEdit):
 
@@ -55,7 +58,7 @@ class OpenEmptyMaxAction(MaxEdit):
         return [executable]
 
 
-#    def _get_child_env(self, button):
+#    def _get_environment_dict(self, button):
 #        '''Overridden to not use any context node'''
 #        env = MayaEnv2015(os.environ.copy())
 #        #context_node = self._get_maya_context_node()
@@ -178,18 +181,6 @@ class OpenGuerillaAction(_NullableNoArgExecution):
     EXES = (
         r'I:\bin\GuerillaRender\2.1.0b19_smks\guerilla.exe',
     )
-
-    def _get_child_env(self, button):
-        import os
-        import sys
-        env = os.environ.copy()
-        env['PATH'] += ';' + r'I:\bin\_TMP\Yeti\Yeti-v2.0.25_Maya2015\bin'
-        env['RLM_License'] = '5053@SUPAFARM01'
-        env['GUERILLA'] = os.path.dirname(self.get_default_executable(''))
-        env['GUERILLA_PYTHON_LIBRARY'] = r"I:\bin\Python273_KBR\python27.dll"
-        env['SAMPLES'] = os.path.join(os.path.dirname(os.path.dirname(self.get_default_executable(''))), "samples").replace('\\', '/')
-        env['PYTHONHOME'] = os.path.dirname(sys.executable)
-        return env
 
 
 class OpenKritaAction(_NullableNoArgExecution):

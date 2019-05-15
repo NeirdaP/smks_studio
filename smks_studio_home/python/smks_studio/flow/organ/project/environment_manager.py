@@ -13,7 +13,8 @@ class EnvironmentsMap(flow.DynamicMap):
     PREDEFINED = {
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
-        'AfterFX': AfterFXEnvironments
+        'AfterFX': AfterFXEnvironments,
+        'Guerilla': CustomEnvironments
     }
 
     def __init__(self, parent, name):
