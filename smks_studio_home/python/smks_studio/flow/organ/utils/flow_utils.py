@@ -9,7 +9,7 @@ from kabaret import flow
 class ParentLoggedFuncAction(flow.Action):
 
     FUNC_NAME = None # define this in subclasses
-    AUTORIZED_USERS = ['dee', 'firegreen', 'max', 'zwib']
+    AUTORIZED_USERS = ['dee', 'firegreen', 'max', 'zwib', 'simon']
 
     _parent = flow.Parent()
 
