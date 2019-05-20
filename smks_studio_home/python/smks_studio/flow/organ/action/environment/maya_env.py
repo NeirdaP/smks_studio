@@ -377,7 +377,7 @@ class MayaEnvironment(Environment):
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(userSetup_path)
 
-        for path in self.additionnal_python_path.get():
+        for path in self.get_value(self.additionnal_python_path):
             PYTHONPATH.append(path)
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
@@ -389,7 +389,7 @@ class MayaEnvironment(Environment):
 
         #
         # CONFIGURE MAYA ENV VARS
-        script_root_path = self.script_root_path.get()
+        script_root_path = self.get_value(self.script_root_path)
         self._env['MAYA_FILE_ICON_PATH'] = script_root_path+"/Icons"
         self._env['MAYA_PLUG_IN_PATH'] = script_root_path+"/Plugins"
         self._env['MAYA_MRFM_SHOW_CUSTOM_SHADERS'] = '1'
@@ -402,7 +402,7 @@ class MayaEnvironment(Environment):
             script_root_path+"/AE",
             script_root_path+"/Scripts/others",
         ])
-        if int(self.version.get()) >= 2018:
+        if int(self.get_value(self.version)) >= 2018:
             self._env['QT_API'] = 'pyside2'
 
     def setup(self, context, for_rendering):
@@ -467,16 +467,16 @@ class MayaEnvironment(Environment):
             "//Last modified: %s\n" \
             "//Codeset: 1252\n" \
             "requires maya \"%s\";\n"
-        file_content = file_content % (self.version.get(), filename,
+        file_content = file_content % (self.get_value(self.version), filename,
                                        datetime.datetime.now().isoformat().replace('T', ' '),
-                                       self.version.get())
+                                       self.get_value(self.version))
         return file_content
 
     def status(self):
         plugins_valid = []
         plugins_status = []
         for plugin in self.plugins.mapped_items():
-            valid, status = plugin.status(self.version.get())
+            valid, status = plugin.status(self.get_value(self.version))
             plugins_valid.append(valid)
             plugins_status.append(plugin.name() + ": " + status)
         ok, status_message = super(MayaEnvironment, self).status()
