@@ -388,7 +388,8 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def setup(self, context, for_rendering):
-        self.setup_context_oid(context.oid())
+        if context:
+            self.setup_context_oid(context.oid())
         self.setup_smks_studio_home()
         self.setup_editor_variable(for_rendering)
         for key, value in self._env.iteritems():
