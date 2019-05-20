@@ -33,7 +33,7 @@ class AddAfterFXEnvironment(flow.Action):
             self.message.set("Please define the version of After Effects")
             return self.get_result(close=False)
         env = self._environments.add(self.environment_name.get().replace(' ', "_"))
-        env.maya_version.set(version)
+        env.version.set(version)
         self._environments.touch()
         return self.get_result(goto=env.oid())
 
