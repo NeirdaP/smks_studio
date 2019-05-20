@@ -411,7 +411,7 @@ class MayaEnvironment(Environment):
         self.setup_project_tools_path()
 
         # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
-        self._env['SUPA_TOOLS_ROOT'] = self.script_root_path.get()
+        self._env['SUPA_TOOLS_ROOT'] = self.get_value(self.script_root_path)
         self.log_env()
         super(MayaEnvironment, self).setup(context, for_rendering)
 
