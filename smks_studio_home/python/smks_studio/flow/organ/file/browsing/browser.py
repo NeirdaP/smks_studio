@@ -229,6 +229,112 @@ class ExploreItem(ExploreEditAction):
         return path
 
 
+class ConversionPreset(flow.values.ChoiceValue):
+
+    def choices(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.mapped_names()
+
+    def get_preset(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.get_mapped(self.get())
+
+    def default(self):
+        return self.choices()[0]
+
+
+class ConvertVideoAction(EditAction):
+
+    _item = flow.Parent()
+
+    conversion_preset = flow.Param("", ConversionPreset)
+    export_path = flow.Param("")
+    export_name = flow.Param("")
+
+    CANCEL, OK = "Hmmm finally, Don't do that", "Time to Export !"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        import os
+
+        if not self.conversion_preset.get():
+            self.conversion_preset.set(self.conversion_preset.default())
+
+        preset = self.conversion_preset.get_preset()
+
+        path = self._item.full_path.get()
+        if not self.export_name.get():
+            mins, seconds = "<minutes>", "<seconds>"
+            if os.path.isdir(path):
+                frame_rate = preset.frame_rate.get()
+                try:
+                    seconds = len([filename for filename in os.listdir(path)
+                                   if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+                except OSError:
+                    seconds = 0
+                mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+
+            self.export_name.set("%s[<Width>x<Height>_%smin%s].%s" % (
+                                     os.path.basename(path),
+                                     mins, seconds, preset.output_video_format.get_format().lower()
+                                 ))
+        self.export_path.set(os.path.dirname(path))
+        self.message.set("Convert %r to:" % path)
+        return [self.CANCEL, self.OK]
+
+    def allow_context(self, context):
+        import os
+        import getpass
+        path = self._item.full_path.get()
+
+        if getpass.getuser() not in ('firegreen', 'max', 'zwib'):
+            return False
+
+        return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
+
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get()
+        return path
+
+    @classmethod
+    def get_default_executable(cls, button):
+        from ..video import ConvertVideo
+        return ConvertVideo.executable()
+
+    def _get_executable(self, button):
+        return self.get_default_executable(button)
+
+    def _get_command_args(self, button):
+        from ..video import ConvertVideo
+        from datetime import datetime
+
+        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
+                                   self.export_name.get())
+        preset = self.conversion_preset.get_preset()
+
+        args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
+        print args
+        return args
+
+    def run(self, button):
+        import subprocess
+
+        if '<' in self.export_name.get() or '>' in self.export_name.get():
+            self.message.set("<font color='red'>Please set a valid filename !</font>")
+            return self.get_result(close=False)
+
+        self.message.set('Running the %s.' % (self.EDITOR_NAME,))
+
+        command_args = self._get_command_args(button)
+        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
+        if self.TRACK_PROCESS:
+            self.popen = popen
+
+
+
 class PDPlayer(EditAction):
 
     TRACK_PROCESS = False
@@ -349,7 +455,8 @@ class PDPlayerVersions(PDPlayer):
         ]
         
         return [self.get_default_executable(button)]+args
-        
+
+
 class Hannah(EditAction):
 
     TRACK_PROCESS = False
@@ -693,7 +800,8 @@ class BrowserItem(flow.Object):
     open = flow.Child(OpenAction).ui(label='Open...', group='Select Action')
     text_edit = flow.Child(TextEditAction).ui(label='Text Edit...', group='Select Action')
     explore = flow.Child(ExploreItem).ui(group='More Actions')
-    
+    convert = flow.Child(ConvertVideoAction).ui(label='Convert to Video...', group='More Actions')
+
     full_path = flow.Computed()
     root_path = flow.Computed().ui(hidden=True)
     dirname = flow.Computed().ui(hidden=True)

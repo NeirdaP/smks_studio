@@ -68,7 +68,24 @@ class ConvertVideoFormat(flow.values.ChoiceValue):
         return self.formats
 
     def get_format(self):
-        return self.get().replace('\t', ' ').split(' ', 1)[0]
+        return self.get().split(':', 1)[0].lower()
+
+
+class ConvertPixelFormat(flow.values.ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(ConvertPixelFormat, self).__init__(parent, name)
+        self.formats = []
+        if not self.get():
+            self.set(self.choices()[0])
+
+    def choices(self):
+        if not self.formats:
+            self.formats = ConvertVideo.available_pixel_formats()
+        return self.formats
+
+    def get_format(self):
+        return self.get().lower()
 
 
 class ConvertVideoCodec(flow.values.ChoiceValue):
@@ -81,11 +98,52 @@ class ConvertVideoCodec(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.codecs:
-            self.codecs = ConvertVideo.available_codecs()
+            self.codecs = ConvertVideo.available_video_codecs()
         return self.codecs
 
     def get_codec(self):
-        return self.get().replace('\t', ' ').split(' ', 1)[0]
+        return self.get().split(':', 1)[0].lower()
+
+
+class ConvertAudioCodec(flow.values.ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(ConvertAudioCodec, self).__init__(parent, name)
+        self.codecs = []
+        if not self.get():
+            self.set(self.choices()[0])
+
+    def choices(self):
+        if not self.codecs:
+            self.codecs = ConvertVideo.available_audio_codecs()
+        return self.codecs
+
+    def get_codec(self):
+        return self.get().split(':', 1)[0].lower()
+
+
+class ConversionParameters(flow.Object):
+
+    output_video_format = flow.Param("-------------", ConvertVideoFormat)
+    output_video_codec = flow.Param("-------------", ConvertVideoCodec)
+    output_pixel_format = flow.Param("-------------", ConvertPixelFormat)
+    frame_rate = flow.Param(25)
+    video_bits_rate = flow.Param(0).ui(label="Video bits rate (in Kbits/s)")
+    output_audio_codec = flow.Param("-------------", ConvertAudioCodec)
+    audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
+    audio_bits_rate = flow.Param(0).ui(label="Audio bits rate (in Kbits/s)")
+
+    def get_parameters(self):
+        return dict(
+            output_video_format=self.output_video_format.get_format(),
+            output_video_codec=self.output_video_codec.get_codec(),
+            output_pixel_format=self.output_pixel_format.get_format(),
+            frame_rate=self.frame_rate.get(),
+            video_bits_rate=self.video_bits_rate.get(),
+            output_audio_codec=self.output_audio_codec.get_codec(),
+            audio_sampling_frequency=self.audio_sampling_frequency.get(),
+            audio_bits_rate=self.audio_bits_rate.get(),
+        )
 
 
 class ConvertVideo(EditAction):
@@ -95,21 +153,11 @@ class ConvertVideo(EditAction):
     _item = flow.Parent()
 
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
+    AUDIO_EXT = ['.wav', '.mp3', '.flac']
 
     @classmethod
     def executable(cls):
         return r"I:\bin\ffmpeg\20190519-fbdb3aa-win64-static\bin\ffmpeg.exe"
-
-    @classmethod
-    def convert(cls, source_path, destination_path, output_format='mp4', sound_file=""):
-        import subprocess
-        args = [cls.executable(), '-i', source_path, '-map', '0:v']
-        if sound_file:
-            args += ['-i', sound_file, '-map', '1:a']
-        if not destination_path.endswith(output_format):
-            destination_path += output_format
-        args.append(destination_path)
-        subprocess.check_call(args)
 
     @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
@@ -127,29 +175,58 @@ class ConvertVideo(EditAction):
 
 
     @classmethod
-    def convert_sequences(cls, source_path, frame_rate, destination_path, output_format='mp4',
-                          output_codec='', sound_file=""):
-        import subprocess
-        args = [cls.executable()]
-        args += ['-f', 'image2', '-framerate', str(frame_rate)]
-        pattern = cls.get_pattern_from_sequence_directory(source_path)
-        if not pattern:
-            raise RuntimeError("Cannot find images in %r" % source_path)
-        args += ['-i', os.path.join(source_path, pattern)]
+    def find_audio_file(cls, source_path):
+        for file in os.listdir(source_path):
+            for ext in cls.AUDIO_EXT:
+                if file.lower().endswith(ext):
+                    return os.path.join(source_path, file)
+        return None
+
+    @classmethod
+    def build_command_args(cls, source_path, destination_path, output_video_format, frame_rate,
+                            sound_file="", output_video_codec="", output_pixel_format="",
+                           video_bits_rate=0, output_audio_codec="",
+                            audio_sampling_frequency=0, audio_bits_rate=0):
+
+        args = [cls.executable(), '-framerate', str(frame_rate)]
+        if os.path.isdir(source_path):
+            args += ['-f', 'image2']
+            pattern = cls.get_pattern_from_sequence_directory(source_path)
+            if not pattern:
+                raise RuntimeError("Cannot find images in %r" % source_path)
+            if not sound_file:
+                sound_file = cls.find_audio_file(source_path)
+            source_path = os.path.join(source_path, pattern)
+
+        args += ['-i', source_path]
         if sound_file:
             args += ['-i', sound_file, '-map', '1:a']
         args += ['-map', '0:v']
-        args += ['-f', output_format]
-        if output_codec:
-            args += ['-c:v', output_codec]
-        if not destination_path.endswith(output_format):
-            destination_path += '.' + output_format
+        args += ['-f', output_video_format]
+
+        if output_video_codec:
+            args += ['-c:v', output_video_codec]
+        if output_audio_codec:
+            args += ['-c:a', output_audio_codec]
+        if output_pixel_format:
+            args += ['-pix_fmt', output_pixel_format]
+        if video_bits_rate:
+            args += ['-b:v', '%sk' % video_bits_rate, "-maxrate:v",
+                     '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75)]
+        if audio_bits_rate:
+            args += ['-b:a', '%sk' % audio_bits_rate]
+        if audio_sampling_frequency:
+            args += ['-ar:a', str(audio_sampling_frequency)]
+
+        args += ['-threads', '0']
+        if not destination_path.endswith(output_video_format):
+            destination_path += '.' + output_video_format
         args.append(destination_path)
         try:
             os.makedirs(os.path.dirname(destination_path))
         except OSError:
             pass
-        subprocess.check_call(args)
+        return args
 
     @classmethod
     def available_formats(cls):
@@ -165,11 +242,33 @@ class ConvertVideo(EditAction):
         for format in formats:
             format = format.lower()
             if 'video' in format or 'mpeg' in format or 'mov' in format:
-                result.append(format)
+                format = format.replace('\t', ' ').strip().split(' ')
+                format = [c for c in format if c]
+                result.append(format[0].upper() + ':\t' + ' '.join(format[1:]))
         return result
 
+
     @classmethod
-    def available_codecs(cls):
+    def available_pixel_formats(cls):
+        """
+        :return: all formats which can be read and exported by ffmpeg ('DE' = Demuxing/Muxing)
+        """
+        import subprocess
+        args = [cls.executable(), '-pix_fmts']
+        out = subprocess.check_output(args)
+        formats = [format for format in out.replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
+        formats = [format.strip().split(' ', 1)[1] for format in formats]
+        result = []
+        for format in formats:
+            format = format.lower()
+            if 'rgb' in format or 'yuv' in format:
+                format = format.replace('\t', ' ').strip().split(' ')
+                format = [c for c in format if c]
+                result.append(format[0].upper())
+        return sorted(result)
+
+    @classmethod
+    def available_video_codecs(cls):
         """
         :return: all video codecs which can be exported by ffmpeg ('EV' = Encoding video)
         """
@@ -182,7 +281,28 @@ class ConvertVideo(EditAction):
         for codec in codecs:
             codec = codec.lower()
             if 'video' in codec or 'h26' in codec or 'apple' in codec:
-                result.append(codec)
+                codec = codec.replace('\t', ' ').strip().split(' ')
+                codec = [c for c in codec if c]
+                result.append(codec[0].upper() + ':\t' + ' '.join(codec[1:]))
+        return result
+
+    @classmethod
+    def available_audio_codecs(cls):
+        """
+        :return: all video codecs which can be exported by ffmpeg ('EV' = Encoding video)
+        """
+        import subprocess
+        args = [cls.executable(), '-codecs']
+        out = subprocess.check_output(args)
+        codecs = [codec for codec in out.replace('\r', '').split('\n') if 'DEA' in codec]
+        codecs = [codec.strip().split(' ', 1)[1] for codec in codecs]
+        result = []
+        for codec in codecs:
+            codec = codec.lower()
+            if 'audio' in codec or 'h26' in codec or 'apple' in codec:
+                codec = codec.replace('\t', ' ').strip().split(' ')
+                codec = [c for c in codec if c]
+                result.append(codec[0].upper() + ':\t' + ' '.join(codec[1:]))
         return result
 
     def needs_dialog(self):
