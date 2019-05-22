@@ -5,12 +5,10 @@ import os
 
 import kabaret.flow as flow
 
-# kabaret.flow.objects imports
-from .settings import Settings
-
 # smks_studio.flow.organ imports
 from ..action.edit_action import TextEditorsAction
 from ..file.file import File
+from ..file.video import ConversionParameters
 
 
 class CreateMountScriptAction(flow.Action):
@@ -262,6 +260,34 @@ class ProjectMonkeyPatch(File):
             print('!!! Project Monkey Patch Failed.')
         else:
             print('>>> Project Monkey Patch Done.')
+
+
+class AddExportPresetAction(flow.Action):
+
+    _presets = flow.Parent()
+
+    preset_name = flow.SessionParam("")
+
+    CANCEL, OK = "Cancel", "Add"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("New preset:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        preset = self._presets.add(self.preset_name.get())
+        return self.get_result(goto=preset.oid())
+
+
+class ConversionPresets(flow.Map):
+
+    add_preset = flow.Child(AddExportPresetAction)
+
+    def mapped_type(cls):
+        return ConversionParameters
             
         
 class Admin(flow.Object):
@@ -271,6 +297,7 @@ class Admin(flow.Object):
     create_folders = flow.Child(CreateFoldersAction)
     reversion = flow.Child(ReversionAdmin)
     organ = flow.Child(OrganActions)
+    conversion_presets = flow.Child(ConversionPresets)
 
     # We start kabaret2.0 without MonkeyPatch support
     # We'll re-activate them or get ride of them for good after a testing period...
