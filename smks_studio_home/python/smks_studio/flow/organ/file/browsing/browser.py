@@ -11,6 +11,7 @@ from ..path import FolderMixin
 
 # smks_studio.flow.neopipe imports
 from ...action.edit_action import EditAction, ExploreEditAction, ExtensionBasedEditAction, TextEditorsAction
+from ..video import VLC, QuickTime, MediaPlayerClassic
 
 
 class ExploreBrowserAction(ExploreEditAction):
@@ -33,32 +34,13 @@ class _ConnectFileToFolderConnectAction(flow.ConnectAction):
         if [ url for url in urls if os.path.exists(url) ]:
             return 'Drop %i File(s) here' % (len(urls))
 
-    # def accepts(self, source):
-    #     files = source.get('files')
-    #     return [ i for i in files if os.path.exists(i) ]
-    #
-    # def action_label(self, source):
-    #     paths = source.get('files')
-    #     name = ''
-    #     try:
-    #         paths[1]
-    #     except IndexError:
-    #         name = os.path.basename(paths[0])
-    #     else:
-    #         name = '%s files' % (len(paths),)
-    #
-    #     return '%s %s to %s' % (
-    #         self.ACTION_NAME,
-    #         name,
-    #         os.path.basename(self._browser.get_import_path()),
-    #     )
-
     def run(self, objects, urls):
         self._do_it(urls)
 
     def _do_it(self, urls):
         raise NotImplementedError
-    
+
+
 class CopyFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
 
     ACTION_NAME = 'Copy'
@@ -67,7 +49,8 @@ class CopyFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
         for path in urls:
             self._browser.copy_file_here(path)
         self._browser._refresh()
-         
+
+
 class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
     
     ACTION_NAME = 'Move'
@@ -76,6 +59,7 @@ class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
         for path in urls:
             self._browser.move_file_here(path)
         self._browser._refresh()
+
 
 class CreateSubfolderAction(flow.Action):
     
@@ -695,55 +679,6 @@ class MrViewerBABs(MrViewer):
         if self.use_5_shots.get():
             return [bab3, bab5]
         return [bab3]
-    
-class MediaPlayerClassic(EditAction):
-    
-    EDITOR_NAME = 'Media Player Classic'
-    
-    _item = flow.Parent()
-    
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
-
-class VLC(EditAction):
-    
-    EDITOR_NAME = 'VLC'
-    
-    _item = flow.Parent()
-    
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        p = r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe'
-        if os.path.exists(p):
-            return p
-
-        p = r"C:\Program Files\VideoLAN\VLC\vlc.exe"
-        return p
-
-class QuickTime(EditAction):
-
-    ICON = 'quicktime'
-
-    EDITOR_NAME = 'QuickTime'
-
-    _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        path = r'C:\Program Files (x86)\(x86)\QuickTime\QuickTimePlayer.exe'
-        if not os.path.exists(path):
-            path = r'C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe'
-        return path
 
 
 class BrowserItem(flow.Object):

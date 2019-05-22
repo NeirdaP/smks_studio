@@ -8,10 +8,14 @@ from ..file.reversion_file import ReversionFile
 
 from ..utils.flow_utils import SyncWithDiskAction
 
+from smks_studio.flow.organ.file.video import ConvertVideo, ConvertVideoFormat, ConvertVideoCodec
+
+
 class ExploreFolderMixinEditAction(ExploreEditAction):
     
     def _get_raw_path(self):
         return self._file.path()
+
 
 class CutComp(ReversionFile):
     
@@ -113,10 +117,60 @@ class Cuts(flow.Map, FolderMixin):
 
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
 
+
+class ExportDeliveryAction(flow.Action):
+
+    _edit = flow.Parent()
+
+    to_export = flow.Param("")
+    frame_rate = flow.Param(24)
+    sound_file = flow.Param("")
+    export_folder = flow.Param("")
+    export_name = flow.Param("")
+    output_format = flow.Param("-------------", ConvertVideoFormat)
+    output_codec = flow.Param("-------------", ConvertVideoCodec)
+
+    CANCEL, OK = "Hmmm finally, Don't do that", "Time to Export !"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        from datetime import datetime
+
+        self.message.set("Make a delivery package from:")
+        self.export_folder.set(datetime.now().strftime("Export_%y_%m_%d__%H_%M"))
+        if not self.export_name.get():
+            self.export_name.set(self._edit.name())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        import os
+
+        if button == self.CANCEL:
+            return
+
+        folder = os.path.join(self._edit.export_folder.path.get(), self.export_folder.get())
+        export_path = os.path.join(folder, self.export_name.get())
+        ConvertVideo.convert_sequences(self.to_export.get(), self.frame_rate.get(), export_path,
+                                       output_format=self.output_format.get_format(),
+                                       output_codec=self.output_codec.get_codec(),
+                                       sound_file=self.sound_file.get())
+        self._edit.export_folder.touch()
+
+
+class ExportFolder(FolderBrowser):
+
+    def path_basename(self):
+        return "Export"
+
+
 class Edit(flow.Object, FolderMixin):
     
     edith = flow.Parent(2)
     cuts = flow.Child(Cuts)
+    export = flow.Child(ExportDeliveryAction)
+    export_folder = flow.Child(ExportFolder)
     
 #    def _get_path_folder_object(self):
 #        return self.edith
