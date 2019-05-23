@@ -187,7 +187,7 @@ class ConvertVideo(EditAction):
     def build_command_args(cls, source_path, destination_path, output_video_format, frame_rate,
                             sound_file="", output_video_codec="", output_pixel_format="",
                            video_bits_rate=0, output_audio_codec="",
-                            audio_sampling_frequency=0, audio_bits_rate=0):
+                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
 
         args = [cls.executable(), '-framerate', str(frame_rate)]
         if os.path.isdir(source_path):
@@ -202,6 +202,9 @@ class ConvertVideo(EditAction):
         args += ['-i', source_path]
         if sound_file:
             args += ['-i', sound_file, '-map', '1:a']
+            if double_audio:
+                args += ['-filter_complex', '[1:a]channelsplit']
+            args += ['-metadata:s:a', 'language=fra']
         args += ['-map', '0:v']
         args += ['-f', output_video_format]
 
@@ -218,6 +221,8 @@ class ConvertVideo(EditAction):
             args += ['-b:a', '%sk' % audio_bits_rate]
         if audio_sampling_frequency:
             args += ['-ar:a', str(audio_sampling_frequency)]
+        if double_audio:
+            args += ['-ac', '2']
 
         args += ['-threads', '0']
         if not destination_path.endswith(output_video_format):
