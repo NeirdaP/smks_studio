@@ -164,14 +164,15 @@ class ConvertVideo(EditAction):
         for file in os.listdir(source_path):
             for img_ext in cls.IMG_EXT:
                 if file.lower().endswith(img_ext):
-                    filename_parts = file.rsplit('0', 1)
-                    if len(filename_parts) > 1:
-                        i = 0
-                        for character in filename_parts[-1]:
-                            if not character.isdigit():
-                                break
-                            i = i + 1
-                        return filename_parts[0] + '%' + '0%dd' % (i+1) + filename_parts[1][i:]
+                    start_number, end_number = -1, -1
+                    for i in range(len(file)-1, 0, -1):
+                        if file[i].isdigit():
+                            end_number = start_number = i
+                            while file[start_number].isdigit():
+                                start_number = start_number - 1
+                            break
+                    if start_number > 0:
+                        return file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
 
 
     @classmethod
