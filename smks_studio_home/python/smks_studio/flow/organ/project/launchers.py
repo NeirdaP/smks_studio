@@ -228,7 +228,9 @@ class OpenSubstanceAction(_NullableNoArgExecution):
     ICON = 'substance'
     EXES = (
         r'D:\Allegorithmic\Substance Painter\Substance Painter.exe',
-        r'I:\bin\Allegorithmic\Substance Painter\Substance Painter.exe'
+        r'D:\Allegorithmic\Substance Painter 2\Substance Painter.exe',
+        r'I:\bin\Allegorithmic\Substance Painter\Substance Painter.exe',
+        r'I:\bin\Allegorithmic\Substance Painter 2\Substance Painter.exe'
     )
 
 
