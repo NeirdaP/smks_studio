@@ -9,10 +9,104 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.action.maya import MayaEnv2015
+from ..utils.python import get_call_script
 
 from ..organ_procs import utils
 
 from ..event_log import EventLog
+
+
+def submit_job(session_params, template_id, parent_id, job_name, priority, packet_size, pools,
+               project_name, dept, job_file, job_project, output_folder, frames, env, paused,
+               specific_params=dict(), extra='', notes=''):
+    import sys
+
+    import MClientAPI
+    import MTemplateAPI
+
+    def get_session():
+        err = MClientAPI.InitializeLibrary("")
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+        session = MClientAPI.InitializeSession()
+
+        address = str(session_params['host'])
+        port = int(session_params['port'])
+
+        err = MClientAPI.Connect(session, address, port)
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+
+        username, password = str(session_params['username']), str(session_params['password'])
+        err = MClientAPI.Authenticate(session, username, password)
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+        sys.stdout.flush()
+        return session
+
+    def dict_to_env_str(env):
+        def nice(v):
+            r = v
+            for c in '\\;=':
+                r = r.replace(c, '\\'+c)
+            return r
+        return ';'.join(['%s=%s' % (k, nice(v)) for k,v in sorted(env.items())])
+
+    session = None
+    try:
+        session = get_session()
+        newJob = MClientAPI.MJob()
+        newJob.setName(str(job_name))
+
+        newJob.setParentId(-1)
+        newJob.setDependMode(MClientAPI.MJob.kJobDependSuccess)
+        newJob.setJobType(MClientAPI.MJob.kJobTypeJob)
+
+        newJob.setPriority(priority)
+        newJob.setPacketType(MTemplateAPI.kTemplateMultiframe)
+        newJob.setPacketSize(packet_size)
+
+        newJob.setTemplateID(template_id)  # this is maya-vray
+        # newJob.setMaximumNodes(4)
+        newJob.setIncludedPools(pools)  # like "pool1,pool2"
+        newJob.setProject(project_name)
+        newJob.setDepartment(dept)
+        newJob.attributeSetInt('overridestatus', paused and 2 or 1)
+
+        ''' Template specific attributes '''
+        if notes:
+            newJob.attributeSetString('memo', notes)
+        newJob.attributeSetString('job_file', job_file)
+        newJob.attributeSetString('job_project', job_project)
+        newJob.attributeSetString('output_folder', output_folder)
+        newJob.attributeSetString('frames_range', '%r-%r' % (frames[0], frames[1]))
+        newJob.attributeSetFloat('by_frame', frames[2])
+        newJob.attributeSetInt('step_by', frames[2])
+
+        for key, value in specific_params.items():
+            getattr(newJob, "attributeSet%s" % value[0].title())(key, value[1])
+
+        print("Job: %r" % newJob)
+        env_str = dict_to_env_str(env)
+        newJob.attributeSetString('environmental_variables', env_str)
+
+        if extra:
+            newJob.attributeSetString('ADD_FLAGS', str(extra))
+
+        if parent_id is not None:
+            newJob.setParentId(parent_id)
+        print("Sending Job %r" % newJob)
+        err = MClientAPI.ActionSendJob(session, newJob)
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+        print("Success !")
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    if session:
+        MClientAPI.Disconnect(session)
+        MClientAPI.ShutdownLibrary()
+    exit(0)
 
 
 class TestConnectAction(flow.Action):
@@ -41,6 +135,7 @@ class TestConnectAction(flow.Action):
             self.message.set('Connection successful!')
         return self.get_result(close=False)
 
+
 class OverridPasswordAction(flow.Action):
     
     _v = flow.Parent()
@@ -58,7 +153,8 @@ class OverridPasswordAction(flow.Action):
         password = self.new_password.get().strip()
         self._v.set_use_overridden(password)
         self.new_password.set('')
-        
+
+
 class UseDefaultPasswordAction(flow.Action):
     
     _v = flow.Parent()
@@ -125,9 +221,9 @@ class MusterConfig(flow.Object):
     
     def compute_child_value(self, child_value):
         if child_value is self.install_path:
-            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.5')
+            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.13')
         elif child_value is self.sdk_path:
-            self.sdk_path.set(r'I:\bin\MUSTER9\Muster-9.0.5-sdk-x64\libs\win64\python27')
+            self.sdk_path.set(r'I:\bin\MUSTER9\Muster9.0.13\sdk\libs\win64\python27')
         else:
             super(MusterConfig, self).compute_child_value(child_value)
 
@@ -139,6 +235,7 @@ class Log(EventLog):
     @classmethod
     def _create_value_store(cls, parent, name):
         return flow.MemoryValueStore()
+
 
 class OpenMusterConsoleAction(flow.Action):
     
@@ -153,6 +250,7 @@ class OpenMusterConsoleAction(flow.Action):
         return False
 
     def run(self, button):
+        session = self._muster.get_session()
         config = self._muster.config
         username, password = config.get_user_and_password()
         cmd = [config.get_console_exe()]
@@ -199,34 +297,34 @@ class Muster(flow.Object):
         self._log('Error', 'Could not submit job for %s: %s' % (scene_oid, err_description))
         
     def _configure(self):
+        import socket  # native lib
         #print('>>>> CONFIGURE')
         self._log('Configure', 'Configuring MUSTER environment.')
-        
+
+
         install_path = str(self.config.install_path.get())
         os.environ['MUSTER'] = install_path
         os.environ['MUSTER9'] = install_path
         
-        PATH = os.environ.get('PATH', '').split(';')
+        PATH = []
         sdk_path = str(self.config.sdk_path.get())
-        if install_path not in PATH:
-            PATH.append(install_path)
         if sdk_path not in PATH:
             PATH.append(sdk_path)
+        if install_path not in PATH:
+            PATH.append(r"I:\bin\MUSTER9\Muster9DLLs")
         os.environ['PATH'] = ';'.join(PATH)
 
         if sdk_path not in sys.path:
             sys.path.append(sdk_path)
 
 
-        #print('>>>> CLIENT API')
         import MClientAPI #@UnresolvedImport
+        print PATH, MClientAPI
         self._MClientAPI = MClientAPI
-        #print('>>>> CLIENT API:'), self._MClientAPI
-        
-        #print('>>>> TEMPLATE API')
+
         import MTemplateAPI #@UnresolvedImport
+        print PATH, MTemplateAPI
         self._MTemplateAPI = MTemplateAPI
-        #print('>>>> TEMPLATE API:'), self._MTemplateAPI
 
         self._log('Configure', 'Initializing Libraries')
 
@@ -237,6 +335,15 @@ class Muster(flow.Object):
             self._MClientAPI = None
             self._MTemplateAPI = None
         #print('OK')
+
+    def get_session_params(self):
+        username, password = self.config.get_user_and_password()
+        return {
+            'host': str(self.config.server_address.get()),
+            'port': int(self.config.server_port.get()),
+            'username': str(username),
+            'password': str(password)
+        }
         
     def get_session(self):
         if self._MClientAPI is None:
@@ -397,6 +504,54 @@ class Muster(flow.Object):
             env_str = ';'.join(['%s=%s'%(k,nice(v)) for k,v in sorted(env.items()) ])
         return env_str
 
+    @classmethod
+    def process_killer(cls, process):
+        import time
+        import logging
+
+        time.sleep(25)
+
+        if process and process.poll() is None:
+            logging.getLogger('kabaret.smks_studio.muster').warn("Process %r too long, killing it" % process)
+            process.terminate()
+            time.sleep(2)
+            try:
+                process.kill()
+            except OSError:
+                pass
+        else:
+            logging.getLogger('kabaret.smks_studio.muster').warn("Process %r exit normaly with code %r" %
+                                                                 (process, process.returncode))
+
+    @classmethod
+    def watch_process(cls, process):
+        import time
+        import threading
+
+        threading.Thread(target=cls.process_killer, args=[process]).start()
+
+        try:
+            while process and process.returncode is None:
+                time.sleep(0.2)
+                line = process.stdout.readline()
+                while line:
+                    if 'FATAL' in line.upper():
+                        raise RuntimeError(line)
+                    sys.stdout.write(line)
+                    line = process.stdout.readline()
+                process.poll()
+        except (OSError, IOError, RuntimeError):
+            pass
+
+    def run_mypython(self, script):
+        muster_env = dict((key, value) for key, value in os.environ.iteritems()
+                          if 'python' not in key.lower() or 'python' not in value.lower())
+        muster_env = dict((key, value) for key, value in muster_env.iteritems()
+                          if 'muster' not in key.lower() or 'muster' not in value.lower())
+        process = subprocess.Popen([os.path.join(self.config.install_path.get(), "MPython"), '-c', script],
+                                   env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.watch_process(process)
+
     def submit_vray_job(
             self,  
             dept, project_tools_path,
@@ -405,9 +560,7 @@ class Muster(flow.Object):
             first, last, step, image_extension, image_width, image_height, env,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True
         ):
-        '''
-        NB: output_path must be in WORK and not a versionned folder, it will contain versionned folder.
-        '''
+        import subprocess
         from . import maya_render_vrak_hooker
 
         from smks_studio.flow.organ.organ_procs import utils
@@ -436,6 +589,7 @@ class Muster(flow.Object):
         scene_path = str(scene_object.filename.get())
         scene_path = utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
         notes = utils.get_version_message(scene_path, version='VALID', messager=messager)
+        notes = ''
         if notes:
             # The \n char is not allowed in string fields :/ 
             notes = notes.replace('\n', ' | ')
@@ -445,39 +599,6 @@ class Muster(flow.Object):
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
 
-        logging.getLogger('kabaret.smks_studio.muster').info('-------------- VRay Job --------')
-        logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % dept)
-        logging.getLogger('kabaret.smks_studio.muster').info('scene_path  : %r' % scene_path)
-        logging.getLogger('kabaret.smks_studio.muster').info('vrak_path   : %r' % vrak_path)
-        logging.getLogger('kabaret.smks_studio.muster').info('output_path : %r' % output_path)
-        logging.getLogger('kabaret.smks_studio.muster').info('version     : %r' % version)
-        logging.getLogger('kabaret.smks_studio.muster').info('maya_project_path: %r' % maya_project_path)
-        logging.getLogger('kabaret.smks_studio.muster').info('cam names   : %r' % cam_names)
-        logging.getLogger('kabaret.smks_studio.muster').info('vrak render layer: %r' % vrak_render_layer)
-        logging.getLogger('kabaret.smks_studio.muster').info('render eids : %r' % render_eids)
-        logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
-        logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
-        logging.getLogger('kabaret.smks_studio.muster').info('width       : %r' % image_width)
-        logging.getLogger('kabaret.smks_studio.muster').info('height      : %r' % image_height)
-        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % len(env))
-        logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
-        logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % priority)
-        logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % packet_size)
-        logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % paused)
-        logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
-
-#        for k in (
-#                'HOMEDRIVE', 'HOMEPATH', 
-#                'APPDATA', 'LOCALAPPDATA', 
-#                'COMPUTERNAME', 'SESSIONNAME', 
-#                'TEMP', 'TMP',
-#                'USERDOMAIN', 'USERDNSDOMAIN', 'USERDOMAIN_ROAMINGPROFILE', 'USERNAME', 'USERPROFILE',
-#            ):
-#            try:
-#                del env[k]
-#            except KeyError:
-#                pass
-        #env_str = ','.join(['%s=%s' % (k,v) for k,v in sorted(env.items()) ])
         env_str = self.dict_to_env_str(env)
 
         job_ids = []
@@ -490,48 +611,16 @@ class Muster(flow.Object):
                 output_folder = os.path.join(output_path, img_basename)
                 destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
                 destination_folder = utils.get_in_repo(destination_folder, messager)
-                
+
                 job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_name)
                 logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
-                newJob = self._MClientAPI.MJob()
-                newJob.setName(str(job_name))
-                
-                newJob.setParentId(-1)
-                newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
-                newJob.setJobType(self._MClientAPI.MJob.kJobTypeJob)
-                
-                newJob.setPriority(priority)
-                newJob.setPacketType(self._MTemplateAPI.kTemplateMultiframe)
-                newJob.setPacketSize(packet_size)
-                
-                newJob.setTemplateID(37) # this is maya-vray
-                #newJob.setMaximumNodes(4)
-                newJob.setIncludedPools(pools) # like "pool1,pool2"
-                newJob.setProject(project_name)
-                newJob.setDepartment(dept)
 
-                ''' Template specific attributes '''
-                if notes:
-                    newJob.attributeSetString('memo', notes)
-                newJob.attributeSetString('job_file', scene_path)
-                newJob.attributeSetString('job_project', maya_project_path)
-                newJob.attributeSetString('output_folder', destination_folder)
-                # Muster parameters for Maya VRay template have changed from start/end_frame to frames_range
-                # newJob.attributeSetFloat('start_frame', first)
-                # newJob.attributeSetFloat('end_frame', last)
-                newJob.attributeSetString('frames_range', '%r-%r' % (first, last))
-                newJob.attributeSetFloat('by_frame', step)
-                newJob.attributeSetInt('step_by', step)
-                newJob.attributeSetInt('MAYADIGITS', 1)
-                
-                newJob.attributeSetString('environmental_variables', env_str)
-                
+                specific_params = {'MAYADIGITS': ('int', 1)}
                 image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
 
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
                 )
-                #pre_render_cmd = '"python \\"import sys; import pprint; pprint.pprint(sys.path)\\"'
                 extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
                     vrak_render_layer,
                     image_name,
@@ -541,28 +630,20 @@ class Muster(flow.Object):
                     cam_name,
                     pre_render_cmd,
                 )
-                #extra = extra.replace('/', '\\')
-                newJob.attributeSetString('ADD_FLAGS', str(extra))
-                
-                # this is not the correct way:
-#                if paused:
-#                    newJob.setPaused(True)
-                # this is:
-                newJob.attributeSetInt('overridestatus', paused and 2 or 1)
+                def_script, call_script = get_call_script(
+                    submit_job,
+                    session_params=self.get_session_params(), template_id=37,
+                    parent_id=parent_id, job_name=job_name, priority=priority,
+                    packet_size=packet_size, pools=pools, project_name=project_name,
+                    dept=dept, job_file=scene_path, job_project=maya_project_path, paused=paused,
+                    specific_params=specific_params,
+                    output_folder=destination_folder, frames=(first, last, step), env=env, extra=extra.replace('\\', '\\\\'),
+                    notes=notes
+                )
+                script = def_script + '\n' + call_script
 
-                if parent_id is not None:
-                    newJob.setParentId(parent_id)
-
-                err = self._MClientAPI.ActionSendJob(session, newJob)
-                if err.getErrorCode() != 0:
-                    self.submit_error(scene_oid, err.getDescription())
-                else:
-                    job_id = newJob.getJobId()
-                    logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + str(job_id))
-                    self._log('Job Submitted', 'ID=%r (%s)' % (job_id, scene_oid))
-                    job_ids.append(job_id)
-                
-        self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), scene_oid))
+                self.run_mypython(script)
+                self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), scene_oid))
         return job_ids
 
     def submit_nuke_job(
@@ -646,62 +727,28 @@ class Muster(flow.Object):
                 version, 
                 render_node_name
             )
-            logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
-            newJob = self._MClientAPI.MJob()
-            newJob.setName(str(job_name))
-
-            newJob.setParentId(-1)
-            newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
-            newJob.setJobType(self._MClientAPI.MJob.kJobTypeJob)
-
-            newJob.setPriority(priority)
-            newJob.setPacketType(self._MTemplateAPI.kTemplateMultiframe)
-            newJob.setPacketSize(packet_size)
-
-            newJob.setTemplateID(40) # this is nuke
-            newJob.setIncludedPools(pools) # like "pool1,pool2"
-            newJob.setProject(project_name)
-            newJob.setDepartment(dept)
-            
-            ''' Template specific attributes '''
-            if notes:
-                newJob.attributeSetString('memo', notes)
-            newJob.attributeSetString('job_file', script_path)
-            newJob.attributeSetString('output_folder', output_folder)
-            # Muster parameters for Maya VRay template have changed from start/end_frame to frames_range
-            # newJob.attributeSetFloat('start_frame', first)
-            # newJob.attributeSetFloat('end_frame', last)
-            newJob.attributeSetString('frames_range', '%r-%r' % (first, last))
-            newJob.attributeSetFloat('by_frame', step)
-            newJob.attributeSetInt('step_by', step)
-            newJob.attributeSetInt('MAYADIGITS', 1)
-
             image_name = os.path.join(output_folder, img_basename)+'.%04d.'+image_extension
 
             this_env = env.copy()            
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
-            env_str = self.dict_to_env_str(this_env)
-            newJob.attributeSetString('environmental_variables', env_str)
-            
+
             extra = '-X '+render_node_name
-            newJob.attributeSetString('ADD_FLAGS', str(extra))
-            
-            newJob.attributeSetInt('overridestatus', paused and 2 or 1)
 
-            if parent_id is not None:
-                newJob.setParentId(parent_id)
+            def_script, call_script = get_call_script(
+                submit_job,
+                session_params=self.get_session_params(), template_id=40,
+                parent_id=parent_id, job_name=job_name, priority=priority,
+                packet_size=packet_size, pools=pools, project_name=project_name,
+                dept=dept, job_file=script_path, job_project='', paused=paused,
+                output_folder=output_folder, frames=(first, last, step), env=this_env,
+                extra=extra.replace('\\', '\\\\'),
+                notes=notes
+            )
+            script = def_script + '\n' + call_script
+            self.run_mypython(script)
 
-            err = self._MClientAPI.ActionSendJob(session, newJob)
-            if err.getErrorCode() != 0:
-                self.submit_error(script_oid, err.getDescription())
-            else:
-                job_id = newJob.getJobId()
-                logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + str(job_id))
-                self._log('Job Submitted', 'ID=%r (%s)' % (job_id, script_oid))
-                job_ids.append(job_id)
-                
-        self._log('Submited', '%i Nuke Job(s) for %s' % (len(job_ids), script_oid))
+            self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), script_path))
         return job_ids
 
     def submit_script_job(self, cmd, flags, dept, parent, env=None, pools='SUPA_ALL',
@@ -739,54 +786,27 @@ class Muster(flow.Object):
             ' '.join(parent.oid().split('/')[3:-1])
         )
 
-        logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
-        newJob = self._MClientAPI.MJob()
-        newJob.setName(str(job_name))
-
-        newJob.setParentId(-1)
-        newJob.setDependMode(self._MClientAPI.MJob.kJobDependSuccess)
-        newJob.setJobType(self._MClientAPI.MJob.kJobTypeJob)
-
-        newJob.setPriority(priority)
-        newJob.setPacketType(self._MTemplateAPI.kTemplateSingleCommand)
-        newJob.setPacketSize(packet_size)
-
-        newJob.setTemplateID(42)  # this is shell script
-        newJob.setIncludedPools(pools)  # like "pool1,pool2"
-        newJob.setProject(project_name)
-        newJob.setDepartment(dept)
-
-        newJob.attributeSetString('job_file', str(cmd.replace('/', '\\')))
-        newJob.attributeSetString('SCRIPTFLAGS', str(flags))
+        specific_params = {'SCRIPTFLAGS': ('string', str(flags))}
 
         env_dict = env
         if 'COMPUTERNAME' in env_dict:
-            # Dont override the computer name ! 
             del env_dict['COMPUTERNAME']
         for k, v in env_dict.items():
             if v.lower().startswith('e:'):
-                # Dont override stuff about e: (it's system stuff and it's different on OMARS)
                 del env_dict[k]
-        # env_dict['SMKS_WORKER_LOG'] = parent.get_log_filename()
-        env_str = self.dict_to_env_str(env_dict)
-        newJob.attributeSetString('environmental_variables', str(env_str))
 
-        newJob.attributeSetInt('overridestatus', paused and 2 or 1)
-        parent_id = self.ensure_folder_exists(session, parent, dept)
-        if parent_id is not None:
-            newJob.setParentId(parent_id)
+        def_script, call_script = get_call_script(
+            submit_job,
+            session_params=self.get_session_params(), template_id=42,
+            parent_id=None, job_name=job_name, priority=priority,
+            packet_size=packet_size, pools=pools, project_name=project_name, specific_params=specific_params,
+            dept=dept, job_file=str(cmd.replace('/', '\\')), job_project='', paused=paused,
+            output_folder='', frames=(0,0,0), env=env_dict,
+        )
+        script = def_script + '\n' + call_script
+        self.run_mypython(script)
 
-        err = self._MClientAPI.ActionSendJob(session, newJob)
-        if err.getErrorCode() != 0:
-            self.submit_error(job_oid, err.getDescription())
-        else:
-            job_id = newJob.getJobId()
-            logging.getLogger('kabaret.smks_studio.muster').info('  -> ' + str(job_id))
-            self._log('Job Submitted', 'ID=%r (%s)' % (job_id, job_oid))
-            job_ids.append(job_id)
-                
-        self._log('Submited', '%i Kabaret MayaPy Job(s) for %s' % (len(job_ids), job_oid))
-
+        self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), str(cmd.replace('/', '\\'))))
         return job_ids
     
     

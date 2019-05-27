@@ -24,14 +24,19 @@
 
 import os
 
+
 def _clean_path(path):
     return os.path.normpath(path).replace('\\', '/')
 
+
 def get_muster_pre_render_cmd(stage_path, render_eid, project_name, project_python_path):
+    import kabaret
+
     hooker_path = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/')
     hooker_name = __name__.rsplit('.', 1)[-1]
-    KABARET_HOME = os.environ['KABARET_HOME'] # this is set up by kabaret.install()
-    import smks_studio # !! this import cannot be in module scope so we put it here
+    KABARET_HOME = os.path.dirname(kabaret.__file__)
+
+    import smks_studio  # !! this import cannot be in module scope so we put it here
     SMKS_STUDIO_HOME = os.path.dirname(os.path.dirname(smks_studio.__file__)).replace('\\', '/')
     PROJECT_NAME = project_name
     PROJECT_PYTHON_PATH = project_python_path
@@ -49,6 +54,7 @@ def get_muster_pre_render_cmd(stage_path, render_eid, project_name, project_pyth
         )
     )
     return pre_render_cmd
+
 
 def vrak_pre_render_cmd(stage_path, render_eid, kabaret_home, smks_studio_home, project_name, project_python_path):
     print(10*'#\n')

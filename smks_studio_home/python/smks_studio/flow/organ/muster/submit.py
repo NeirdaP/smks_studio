@@ -838,7 +838,6 @@ class MusterSubmitGroup(flow.Object):
         print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().get_default_settings().maya
 
-    
     def do_submit(self):
         project = self.root().project()
         muster = project.muster
