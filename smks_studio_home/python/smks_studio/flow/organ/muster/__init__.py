@@ -322,11 +322,9 @@ class Muster(flow.Object):
 
 
         import MClientAPI #@UnresolvedImport
-        print PATH, MClientAPI
         self._MClientAPI = MClientAPI
 
         import MTemplateAPI #@UnresolvedImport
-        print PATH, MTemplateAPI
         self._MTemplateAPI = MTemplateAPI
 
         self._log('Configure', 'Initializing Libraries')

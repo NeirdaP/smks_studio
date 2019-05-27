@@ -368,17 +368,17 @@ class MayaEnvironment(Environment):
 
         logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
-            path for path in sys.path
+            os.path.abspath(path) for path in sys.path
             if python_dir not in path
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
         import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
         userSetup_path = os.path.dirname(maya_startup.__file__)
-        PYTHONPATH.append(userSetup_path)
+        PYTHONPATH.append(os.path.abspath(userSetup_path))
 
         for path in self.get_value(self.additionnal_python_path):
-            PYTHONPATH.append(path)
+            PYTHONPATH.append(os.path.abspath(path))
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
     def setup_editor_variable(self, for_rendering):

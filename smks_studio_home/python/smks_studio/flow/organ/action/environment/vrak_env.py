@@ -96,7 +96,7 @@ class VrakEnvironment(Environment):
 
         logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
-            path for path in sys.path
+            os.path.abspath(path) for path in sys.path
             if python_dir not in path
         ]
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
