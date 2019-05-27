@@ -327,14 +327,14 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        env = scene_object.maya_edit.get_environment_dict('', for_rendering=True)
+        environment = scene_object.maya_edit.get_environment()
 
         job_id = muster.submit_vray_job(
             dept, project_tools_path,
             scene_object, vrak_object, output_path, version, maya_project_path,
             render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
             first=first, last=last, step=step, image_extension=image_extension,
-            image_width=image_width, image_height=image_height, env=env,
+            image_width=image_width, image_height=image_height, environment=environment,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
         return job_id

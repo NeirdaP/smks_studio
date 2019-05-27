@@ -8,7 +8,6 @@ import logging
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.organ.action.maya import MayaEnv2015
 from ..utils.python import get_call_script
 
 from ..organ_procs import utils
@@ -20,6 +19,8 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
                project_name, dept, job_file, job_project, output_folder, frames, env, paused,
                specific_params=dict(), extra='', notes=''):
     import sys
+    import os
+    import smks_studio
 
     import MClientAPI
     import MTemplateAPI
@@ -85,6 +86,8 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
 
         for key, value in specific_params.items():
             getattr(newJob, "attributeSet%s" % value[0].title())(key, value[1])
+
+        newJob.attributeSetString('SMKS_STUDIO_HOME', os.path.dirname(os.path.dirname(smks_studio.__file__)))
 
         print("Job: %r" % newJob)
         env_str = dict_to_env_str(env)
@@ -311,7 +314,7 @@ class Muster(flow.Object):
         if sdk_path not in PATH:
             PATH.append(sdk_path)
         if install_path not in PATH:
-            PATH.append(r"I:\bin\MUSTER9\Muster9DLLs")
+            PATH.append(install_path)
         os.environ['PATH'] = ';'.join(PATH)
 
         if sdk_path not in sys.path:
@@ -544,10 +547,13 @@ class Muster(flow.Object):
             pass
 
     def run_mypython(self, script):
+        import smks_studio
+
         muster_env = dict((key, value) for key, value in os.environ.iteritems()
                           if 'python' not in key.lower() or 'python' not in value.lower())
         muster_env = dict((key, value) for key, value in muster_env.iteritems()
                           if 'muster' not in key.lower() or 'muster' not in value.lower())
+        muster_env['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
         process = subprocess.Popen([os.path.join(self.config.install_path.get(), "MPython"), '-c', script],
                                    env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.watch_process(process)
@@ -557,10 +563,10 @@ class Muster(flow.Object):
             dept, project_tools_path,
             scene_object, vrak_object, output_path, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
-            first, last, step, image_extension, image_width, image_height, env,
+            first, last, step, image_extension, image_width, image_height, environment,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True
         ):
-        import subprocess
+        import json
         from . import maya_render_vrak_hooker
 
         from smks_studio.flow.organ.organ_procs import utils
@@ -598,9 +604,6 @@ class Muster(flow.Object):
         vrak_path = utils.set_version_on_version(vrak_path, to_set=version, on_version='VALID', messager=messager)
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
-
-        env_str = self.dict_to_env_str(env)
-
         job_ids = []
         parent_id = self.ensure_folder_exists(session, scene_object, dept)
 
@@ -615,7 +618,11 @@ class Muster(flow.Object):
                 job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_name)
                 logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
 
-                specific_params = {'MAYADIGITS': ('int', 1)}
+                specific_params = {
+                    'MAYADIGITS': ('int', 1),
+                    'KABARET_CLUSTER_ARGS': ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+                    'ENV_OID': ('string', environment.oid()),
+                }
                 image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
 
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
@@ -637,7 +644,9 @@ class Muster(flow.Object):
                     packet_size=packet_size, pools=pools, project_name=project_name,
                     dept=dept, job_file=scene_path, job_project=maya_project_path, paused=paused,
                     specific_params=specific_params,
-                    output_folder=destination_folder, frames=(first, last, step), env=env, extra=extra.replace('\\', '\\\\'),
+                    output_folder=destination_folder, frames=(first, last, step),
+                    env=environment.get_env(None, for_rendering=True),
+                    extra=extra.replace('\\', '\\\\'),
                     notes=notes
                 )
                 script = def_script + '\n' + call_script
@@ -808,5 +817,3 @@ class Muster(flow.Object):
 
         self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), str(cmd.replace('/', '\\'))))
         return job_ids
-    
-    
