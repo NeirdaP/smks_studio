@@ -20,10 +20,13 @@ class EditAction(flow.Action):
         raise NotImplementedError()
 
     def _get_edited_object(self):
-        raise NotImplementedError()
+        raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
 
     def _get_edited_path(self, button):
-        raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
+        try:
+            return self._get_edited_object().filename.get()  # expecting that edited object is a File object
+        except AttributeError:
+            raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
 
     def _get_context_node(self, button):
         return None
@@ -212,17 +215,21 @@ class ExtensionBasedEditAction(EditAction):
                 return editor_type
         return None
 
-    def _get_editor(self, button):
+    def get_editor(self, button):
         editor_type = self._get_editor_type(button)
         return editor_type and editor_type(self.root().project(), self._get_edited_path(button), self) or None
 
     def _get_command_args(self, button):
-        editor = self._get_editor(button)
+        editor = self.get_editor(button)
         return editor.get_command_args()
 
-    def get_environment_dict(self, button):
-        editor = self._get_editor(button)
-        return editor.get_environment_dict()
+    def get_environment_dict(self, button, for_rendering=False):
+        editor = self.get_editor(button)
+        return editor.get_environment_dict(for_rendering)
+
+    def _get_executable(self, button):
+        editor = self.get_editor(button)
+        return editor._get_executable(button)
 
     def get_buttons(self):
         path = self._get_edited_path(None)

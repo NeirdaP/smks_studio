@@ -221,9 +221,9 @@ class MusterConfig(flow.Object):
     
     def compute_child_value(self, child_value):
         if child_value is self.install_path:
-            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.13')
+            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.12')
         elif child_value is self.sdk_path:
-            self.sdk_path.set(r'I:\bin\MUSTER9\Muster9.0.13\sdk\libs\win64\python27')
+            self.sdk_path.set(r'I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64\python27')
         else:
             super(MusterConfig, self).compute_child_value(child_value)
 

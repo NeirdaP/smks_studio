@@ -4,6 +4,7 @@ from smks_studio.flow.organ.action.environment import EditorEnvironments, Custom
 from smks_studio.flow.organ.action.environment.maya_env import MayaEnvironments
 from smks_studio.flow.organ.action.environment.nuke_env import NukeEnvironments
 from smks_studio.flow.organ.action.environment.afterfx_env import AfterFXEnvironments
+from smks_studio.flow.organ.action.environment.vrak_env import VrakEnvironments
 
 
 class EnvironmentsMap(flow.DynamicMap):
@@ -14,7 +15,8 @@ class EnvironmentsMap(flow.DynamicMap):
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
         'AfterFX': AfterFXEnvironments,
-        'Guerilla': CustomEnvironments
+        'Guerilla': CustomEnvironments,
+        'Vrak': VrakEnvironments
     }
 
     def __init__(self, parent, name):

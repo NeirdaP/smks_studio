@@ -247,18 +247,57 @@ class Environment(flow.Object):
     make_default = flow.Child(MakeDefaultAction).ui(hidden=True)
     is_default = flow.Param(False).ui(editor='bool', editable=False)
     install_path = flow.Computed()
+    user_override = flow.SessionParam({}).watched(True).ui(hidden=True)
+    _users_override = flow.HashParam()
 
     SMKS_RENDER_ENV = "_SMKS_RENDER_ENV_"
 
     def __init__(self, parent, name):
+
         super(Environment, self).__init__(parent, name)
         self._env = {}
+        current_user_override = self.get_user_overrides()
+        session = self.root().session()
+        oid = self.oid()
+        relations, mapped_names = session.cmds.Flow.ls(oid)
+        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+            if relation_name == self.user_override.name():
+                continue
+            if relation_type == 'Param' and relation_name not in current_user_override:
+                current_user_override[relation_name] = ""
+        self.user_override.set(current_user_override)
+
+    def get_user_overrides(self):
+        import getpass
+        if self._users_override.has_key(getpass.getuser()):
+            return self._users_override.get_key(getpass.getuser())
+        return dict()
 
     def compute_child_value(self, child_value):
         if child_value is self.install_path:
             self.install_path.set(self.find_install_path())
         else:
             super(Environment, self).compute_child_value(child_value)
+
+    def child_value_changed(self, child_value):
+        import getpass
+
+        if child_value is self.user_override:
+            current_user_override = self.get_user_overrides()
+            changed = False
+            for key, value in self.user_override.get().iteritems():
+                if value != current_user_override.get(key, ""):
+                    current_user_override[key] = value
+                    changed = True
+            if changed:
+                self._users_override.set_key(getpass.getuser(), current_user_override)
+                self.touch()
+
+    def get_value(self, param):
+        """
+        return the current value of the flow.Param or the user override if exists
+        """
+        return self.user_override.get().get(param.name()) or param.get()
 
     def install_folder_name(self):
         """
@@ -270,12 +309,13 @@ class Environment(flow.Object):
     def get_install_paths(self):
         install_disks = ["C:\\", "D:\\", "E:\\", "I:\\bin"]
         mayas = []
+        version = self.get_value(self.version)
         for disk in install_disks:
             disk_path = os.path.join(disk, self.install_folder_name())
             mayas += [
-                disk_path + self.version.get(),
-                disk_path + ' ' + self.version.get(),
-                os.path.join(disk_path, self.version.get())
+                disk_path + version,
+                disk_path + ' ' + version,
+                os.path.join(disk_path, version)
             ]
         return mayas
 
@@ -348,7 +388,8 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def setup(self, context, for_rendering):
-        self.setup_context_oid(context.oid())
+        if context:
+            self.setup_context_oid(context.oid())
         self.setup_smks_studio_home()
         self.setup_editor_variable(for_rendering)
         for key, value in self._env.iteritems():

@@ -60,6 +60,7 @@ class VrakEnv(object):
         for p in self._env['PYTHONPATH'].split(';'):
             logging.getLogger('kabaret.smks_studio.resolve').debug('\t' + p)
 
+
 class VrakEdit(EditAction):
 
     ICON = 'vrak'
@@ -74,14 +75,8 @@ class VrakEdit(EditAction):
         exe = os.environ.get('python_exe', exe) or exe
         return exe
 
-    def get_environment_dict(self, button, for_rendering=False):
-        project = self.root().project()
-        project_source_path = project.get_tools_path()
-        env = VrakEnv(os.environ.copy(), project.name(), project_source_path)
-        return env.get_env()
-
-    def _get_edited_path(self, button):
-        return self._stage.filename.get()
+    def _get_edited_object(self):
+        return self._stage
 
     def _get_command_args(self, button):
         args = [
