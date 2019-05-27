@@ -309,7 +309,7 @@ class Environment(flow.Object):
     def get_install_paths(self):
         install_disks = ["C:\\", "D:\\", "E:\\", "I:\\bin"]
         mayas = []
-        version = self.get_value(self.version)
+        version = str(self.get_value(self.version))
         for disk in install_disks:
             disk_path = os.path.join(disk, self.install_folder_name())
             mayas += [
