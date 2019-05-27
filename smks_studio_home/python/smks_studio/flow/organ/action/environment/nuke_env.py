@@ -110,11 +110,11 @@ class NukeEnvironment(Environment):
         python_dir = os.path.dirname(os.path.dirname(socket.__file__))
         logging.getLogger('kabaret.smks_studio.nuke').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
-            path for path in sys.path
+            os.path.abspath(path) for path in sys.path
             if python_dir not in path
         ]
         for path in self.additionnal_python_path.get():
-            PYTHONPATH.append(path)
+            PYTHONPATH.append(os.path.abspath(path))
         self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
 
     def setup_editor_variable(self, for_rendering):
