@@ -32,21 +32,21 @@ class EditAction(flow.Action):
         return None
 
     def get_env_namespace(self):
+        namespace = self.EDITOR_NAME
         to_edit = self._get_edited_object()
-        if not to_edit:
-            return None
-        try:
-            return to_edit.get_environment_namespace()
-        except AttributeError:
-            return None
+        if to_edit:
+            try:
+                namespace = (self.EDITOR_NAME, to_edit.get_env_namespace())
+            except AttributeError:
+                pass
+        return namespace
+
+    def get_environment(self):
+        namespace = self.get_env_namespace()
+        return self.root().project().get_environment(namespace)
 
     def get_environment_dict(self, button, for_rendering=False):
-        object_namespace = self.get_env_namespace()
-        if object_namespace:
-            namespace = (self.EDITOR_NAME, object_namespace)
-        else:
-            namespace = self.EDITOR_NAME
-        env = self.root().project().get_environment(namespace)
+        env = self.get_environment()
         base_environment = {}
         if not for_rendering:
             base_environment = os.environ.copy()
@@ -57,9 +57,9 @@ class EditAction(flow.Action):
         return os.environ.copy()
 
     def _get_executable(self, button):
-        env = self.root().project().get_environment(self.EDITOR_NAME)
+        env = self.get_environment()
         if env:
-            return self.root().project().get_environment(self.EDITOR_NAME).get_editor()
+            return env.get_editor()
         try:
             return self.get_default_executable(button)
         except NotImplementedError:
