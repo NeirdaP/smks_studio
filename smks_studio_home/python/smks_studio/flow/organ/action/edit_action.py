@@ -36,7 +36,7 @@ class EditAction(flow.Action):
         to_edit = self._get_edited_object()
         if to_edit:
             try:
-                namespace = (self.EDITOR_NAME, to_edit.get_env_namespace())
+                namespace = (self.EDITOR_NAME, to_edit.get_environment_namespace())
             except AttributeError:
                 pass
         return namespace
