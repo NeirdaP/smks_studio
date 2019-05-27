@@ -644,7 +644,7 @@ class Muster(flow.Object):
                     specific_params=specific_params,
                     output_folder=destination_folder, frames=(first, last, step),
                     env=environment.get_env(None, for_rendering=True),
-                    extra=extra.replace('\\', '\\\\'),
+                    extra=extra,
                     notes=notes
                 )
                 script = def_script + '\n' + call_script
@@ -749,7 +749,7 @@ class Muster(flow.Object):
                 packet_size=packet_size, pools=pools, project_name=project_name,
                 dept=dept, job_file=script_path, job_project='', paused=paused,
                 output_folder=output_folder, frames=(first, last, step), env=this_env,
-                extra=extra.replace('\\', '\\\\'),
+                extra=extra,
                 notes=notes
             )
             script = def_script + '\n' + call_script

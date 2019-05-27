@@ -346,19 +346,19 @@ class MayaEnvironment(Environment):
         return 'maya.exe'
 
     def get_maya_exe(self):
-        return os.path.join(self.install_path.get(), 'bin', 'maya.exe')
+        return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'maya.exe'))
 
     def get_maya_batch(self):
-        return os.path.join(self.install_path.get(), 'bin', 'mayabatch.exe')
+        return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'mayabatch.exe'))
 
     def get_mayapy(self):
-        return os.path.join(self.install_path.get(), 'bin', 'mayapy.exe')
+        return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'mayapy.exe'))
 
     def setup_project_tools_path(self):
-        self._env['SMKS_PROJECT_TOOLS_PATH'] = str(self.project_tools_path.get())
+        self._env['SMKS_PROJECT_TOOLS_PATH'] = os.path.abspath(str(self.project_tools_path.get()))
 
     def setup_maya_project_path(self):
-        self._env['SMKS_MAYA_PROJECT_PATH'] = str(self.maya_project_path.get())
+        self._env['SMKS_MAYA_PROJECT_PATH'] = os.path.abspath(str(self.maya_project_path.get()))
 
     def setup_python_path(self):
         import sys
