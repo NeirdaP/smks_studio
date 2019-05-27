@@ -359,7 +359,6 @@ class Environment(flow.Object):
 
     def setup_context_oid(self, context_oid):
         self._env['KABARET_CONTEXT_OID'] = str(context_oid)
-        self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
 
     def setup_editor_variable(self, for_rendering):
         if for_rendering:
@@ -390,6 +389,7 @@ class Environment(flow.Object):
     def setup(self, context, for_rendering):
         if context:
             self.setup_context_oid(context.oid())
+        self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
         self.setup_smks_studio_home()
         self.setup_editor_variable(for_rendering)
         for key, value in self._env.iteritems():
