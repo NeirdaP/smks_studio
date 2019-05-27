@@ -346,7 +346,7 @@ class Environment(flow.Object):
             return exe
         exe = os.path.join(self.find_install_path(), 'bin', self.executable_name())
         if os.path.isfile(exe):
-            return exe
+            return os.path.abspath(exe)
         raise RuntimeError("Cannot find executable")
 
     def get_env(self, context, for_rendering=False, base_environment=None):
@@ -372,7 +372,7 @@ class Environment(flow.Object):
         )
 
     def setup_smks_studio_home(self):
-        self._env['SMKS_STUDIO_HOME'] = self.get_smks_studio_home()
+        self._env['SMKS_STUDIO_HOME'] = os.path.abspath(self.get_smks_studio_home())
 
     def log_env(self):
         logger = logging.getLogger('kabaret.smks_studio.maya')
@@ -386,11 +386,19 @@ class Environment(flow.Object):
     def empty_file_content(self, filename):
         raise NotImplementedError()
 
+    def setup_kabaret_variable(self):
+        self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
+        for key, value in os.environ.items():
+            if 'kabaret' in key.lower():
+                if os.path.exists(value):
+                    value = os.path.abspath(value)
+                self._env[key] = value
+
     def setup(self, context, for_rendering):
         if context:
             self.setup_context_oid(context.oid())
-        self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
         self.setup_smks_studio_home()
+        self.setup_kabaret_variable()
         self.setup_editor_variable(for_rendering)
         for key, value in self._env.iteritems():
             if not isinstance(value, str):
