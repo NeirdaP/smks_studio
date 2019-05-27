@@ -38,9 +38,8 @@ class NukeEdit(EditAction):
         project = self.root().project()
         return project.get_nuke_project_tools_path()
 
-    def _get_edited_path(self, button):
-        return self._script.filename.get()
-
+    def _get_edited_object(self):
+        return self._script
 
 @ExtensionBasedEditAction.add_editor
 class NukeEditor(AbstractEditor):
