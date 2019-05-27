@@ -110,11 +110,11 @@ def install_env():
 
 def generic_init():
     import maya.mel  # @UnresolvedImport
-    from smks_studio.flow.organ.utils.python.install_env import install_python_environment
+    from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
 
     print "-" * 6 + " SMKS INITIALISATION " + "-" * 6
 
-    install_python_environment()
+    install_maya_python_environment()
 
     for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
         if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
