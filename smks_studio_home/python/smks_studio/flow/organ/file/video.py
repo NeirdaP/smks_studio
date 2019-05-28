@@ -128,6 +128,8 @@ class ConversionParameters(flow.Object):
     output_video_codec = flow.Param("-------------", ConvertVideoCodec)
     output_pixel_format = flow.Param("-------------", ConvertPixelFormat)
     frame_rate = flow.Param(25)
+    frame_width = flow.Param(0).ui(label="Width (use source width by default)")
+    frame_height = flow.Param(0).ui(label="Height (use source height by default)")
     video_bits_rate = flow.Param(0).ui(label="Video bits rate (in Kbits/s)")
     output_audio_codec = flow.Param("-------------", ConvertAudioCodec)
     audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
@@ -139,6 +141,7 @@ class ConversionParameters(flow.Object):
             output_video_codec=self.output_video_codec.get_codec(),
             output_pixel_format=self.output_pixel_format.get_format(),
             frame_rate=self.frame_rate.get(),
+            resolution=(self.frame_width.get(), self.frame_height.get()),
             video_bits_rate=self.video_bits_rate.get(),
             output_audio_codec=self.output_audio_codec.get_codec(),
             audio_sampling_frequency=self.audio_sampling_frequency.get(),
@@ -184,9 +187,9 @@ class ConvertVideo(EditAction):
         return None
 
     @classmethod
-    def build_command_args(cls, source_path, destination_path, output_video_format, frame_rate,
+    def build_command_args(cls, source_path, destination_path, output_video_format, frame_rate, resolution=(0, 0),
                             sound_file="", output_video_codec="", output_pixel_format="",
-                           video_bits_rate=0, output_audio_codec="",
+                            video_bits_rate=0, output_audio_codec="",
                             audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
 
         args = [cls.executable(), '-framerate', str(frame_rate)]
@@ -212,6 +215,8 @@ class ConvertVideo(EditAction):
             args += ['-c:v', output_video_codec]
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        if resolution[0] and resolution[1]:
+            args += ['-s', '%dx%d' % resolution]
         if output_pixel_format:
             args += ['-pix_fmt', output_pixel_format]
         if video_bits_rate:
