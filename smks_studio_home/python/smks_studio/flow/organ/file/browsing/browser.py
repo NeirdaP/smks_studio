@@ -247,7 +247,7 @@ class ConvertVideoAction(EditAction):
 
     _item = flow.Parent()
 
-    conversion_preset = flow.Param("", ConversionPreset)
+    conversion_preset = flow.Param("", ConversionPreset).watched()
     export_path = flow.Param("")
     export_name = flow.Param("")
 
@@ -265,33 +265,42 @@ class ConvertVideoAction(EditAction):
         preset = self.conversion_preset.get_preset()
 
         path = self._item.full_path.get()
-        if not self.export_name.get():
-            mins, seconds = "<minutes>", "<seconds>"
-            if os.path.isdir(path):
-                frame_rate = preset.frame_rate.get()
-                try:
-                    seconds = len([filename for filename in os.listdir(path)
-                                   if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
-                except OSError:
-                    seconds = 0
-                mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
-
-            self.export_name.set("%s[<Width>x<Height>_%smin%s].%s" % (
-                                     os.path.basename(path),
-                                     mins, seconds, preset.output_video_format.get_format().lower()
-                                 ))
+        mins, seconds = "<minutes>", "<seconds>"
+        if self.export_name.get():
+            basename = self.export_name.get().split('[')[0]
+        else:
+            basename = os.path.basename(path)
+        if os.path.isdir(path):
+            frame_rate = preset.frame_rate.get()
+            try:
+                seconds = len([filename for filename in os.listdir(path)
+                               if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+            except OSError:
+                seconds = 0
+            mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+        preset = self.conversion_preset.get_preset()
+        self.export_name.set("%s[%dx%d_%smin%s].%s" % (
+                                 basename, preset.frame_width.get(), preset.frame_height.get(),
+                                 mins, seconds, preset.output_video_format.get_format().lower()
+                             ))
         self.export_path.set(os.path.dirname(path))
         self.message.set("Convert %r to:" % path)
         return [self.CANCEL, self.OK]
 
+    def child_value_changed(self, child_value):
+        if child_value is self.conversion_preset:
+            import re
+            preset = self.conversion_preset.get_preset()
+            export_name = self.export_name.get()
+            match = re.match("\d+x\d+", export_name)
+            export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
+            self.export_name.set(export_name)
+            return
+        return super(ConvertVideoAction, self).child_value_changed(child_value)
+
     def allow_context(self, context):
         import os
-        import getpass
         path = self._item.full_path.get()
-
-        if getpass.getuser() not in ('firegreen', 'max', 'zwib'):
-            return False
-
         return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
 
     def _get_edited_path(self, button):
