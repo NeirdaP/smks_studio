@@ -52,10 +52,12 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
     def dict_to_env_str(env):
         def nice(v):
             r = v
-            for c in '\\;=':
-                r = r.replace(c, '\\' + c)
             if os.path.exists(r):
-                r = os.path.abspath(os.path.normpath(r).replace('\\', '/'))
+                r = os.path.abspath(os.path.normpath(r)).replace('\\', '/')
+            if ';' in r:
+                r = ';'.join([nice(sub_r) for sub_r in r.split(';')])
+            for c in '\\;=':
+                r = r.replace(c, '\\'+c)
             return r
 
         return ';'.join(['%s=%s' % (k, nice(v)) for k, v in sorted(env.items())])
@@ -659,7 +661,8 @@ class Muster(flow.Object):
             dept, project_tools_path,
             script_object, output_path, version,
             render_node_names,
-            first, last, step, image_extension, env,
+            first, last, step, image_extension,
+            env, width, height,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]
     ):
         '''
@@ -738,6 +741,8 @@ class Muster(flow.Object):
             image_name = os.path.join(output_folder, img_basename) + '.%04d.' + image_extension
 
             this_env = env.copy()
+            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
+            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
 
