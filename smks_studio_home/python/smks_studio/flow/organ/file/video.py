@@ -187,6 +187,28 @@ class ConvertVideo(EditAction):
         return None
 
     @classmethod
+    def get_video_info(cls, source_path):
+        import subprocess
+        import re
+
+        result = {}
+        process = subprocess.Popen([cls.executable(), '-i', source_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        output = process.communicate()
+        match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        if match:
+            result["hours"] = match.group(1)
+            result["minutes"] = match.group(2)
+            result["seconds"] = match.group(3)
+            result["mseconds"] = match.group(4)
+        match = re.search("Video:(.| )+\n", output[1])
+        if match:
+            match = re.search("(\d+)x(\d+)", match.group())
+            if match:
+                result["width"] = match.group(1)
+                result["height"] = match.group(2)
+        return result
+
+    @classmethod
     def build_command_args(cls, source_path, destination_path, output_video_format, frame_rate, resolution=(0, 0),
                             sound_file="", output_video_codec="", output_pixel_format="",
                             video_bits_rate=0, output_audio_codec="",

@@ -258,6 +258,7 @@ class ConvertVideoAction(EditAction):
 
     def get_buttons(self):
         import os
+        from ..video import ConvertVideo
 
         if not self.conversion_preset.get():
             self.conversion_preset.set(self.conversion_preset.default())
@@ -278,6 +279,11 @@ class ConvertVideoAction(EditAction):
             except OSError:
                 seconds = 0
             mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+        else:
+            info = ConvertVideo.get_video_info(path)
+            if info:
+                print info
+                mins, seconds = info['minutes'], info['seconds']
         preset = self.conversion_preset.get_preset()
         self.export_name.set("%s[%dx%d_%smin%s].%s" % (
                                  basename, preset.frame_width.get(), preset.frame_height.get(),
@@ -292,9 +298,10 @@ class ConvertVideoAction(EditAction):
             import re
             preset = self.conversion_preset.get_preset()
             export_name = self.export_name.get()
-            match = re.match("\d+x\d+", export_name)
-            export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
-            self.export_name.set(export_name)
+            match = re.search("\d+x\d+", export_name)
+            if match:
+                export_name = export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
+                self.export_name.set(export_name)
             return
         return super(ConvertVideoAction, self).child_value_changed(child_value)
 
