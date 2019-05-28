@@ -54,6 +54,8 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
             r = v
             for c in '\\;=':
                 r = r.replace(c, '\\' + c)
+            if os.path.exists(r):
+                r = clean_path(r)
             return r
 
         return ';'.join(['%s=%s' % (k, nice(v)) for k, v in sorted(env.items())])
