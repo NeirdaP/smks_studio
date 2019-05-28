@@ -4,14 +4,18 @@ from ..action.afterfx import AfterFXEdit
 from ..action.edit_action import ExploreEditAction
 from ..file.browsing.browser import FolderBrowser
 from ..file.path import FolderMixin
-from ..file.reversion_file import ReversionFile
+from ..file.reversion_file import ReversionFile, ReversionFolder
 
 from ..utils.flow_utils import SyncWithDiskAction
+
+from smks_studio.flow.organ.file.video import ConvertVideo, ConvertVideoFormat, ConvertVideoCodec
+from .settings import Settings
 
 class ExploreFolderMixinEditAction(ExploreEditAction):
     
     def _get_raw_path(self):
         return self._file.path()
+
 
 class CutComp(ReversionFile):
     
@@ -74,6 +78,7 @@ class CreateCutAction(flow.Action):
         self.message.set('Cut %s/%s created.' % (self._edit.name(), cut_name,))
         return self.get_result()
 
+
 class Cuts(flow.Map, FolderMixin):
 
     edit = flow.Parent()
@@ -113,16 +118,72 @@ class Cuts(flow.Map, FolderMixin):
 
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
 
+
+class ExportDeliveryAction(flow.Action):
+
+    _edit = flow.Parent()
+
+    export_folder = flow.Param("")
+    export_name = flow.Param("")
+
+    CANCEL, OK = "Hmmm finally, Don't do that", "Time to Export !"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        import os
+        from datetime import datetime
+
+        self.export_folder.set(datetime.now().strftime("Export_%y_%m_%d__%H_%M"))
+
+        if not self.export_name.get():
+            frame_rate = self._edit.settings.image.frame_rate.get()
+            render_folder = self._edit.render_folder.get_valid_filename()
+            try:
+                seconds = len([filename for filename in os.listdir(render_folder)
+                               if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+            except OSError:
+                seconds = 0
+            mins, seconds = int(seconds / 60), seconds % 60
+            self.export_name.set("%s_Master[%sx%s_%02dmin%02ds].mov" % (
+                                     self._edit.name(),
+                                     self._edit.settings.image.width.get(),
+                                     self._edit.settings.image.height.get(),
+                                     mins, seconds
+                                 ))
+        self.message.set("Make a delivery package from:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        import os
+
+        if button == self.CANCEL:
+            return
+
+        folder = os.path.join(self._edit.export_folder.path.get(), self.export_folder.get())
+        export_path = os.path.join(folder, self.export_name.get())
+        frame_rate = self._edit.settings.image.frame_rate.get()
+
+        ConvertVideo.convert_sequences(self._edit.render_folder.get_valid_filename(), frame_rate, export_path,
+                                       output_format=self.output_format.get_format(),
+                                       output_codec=self.output_codec.get_codec(),
+                                       sound_file=self._edit.sound_file.get())
+        self._edit.export_folder.touch()
+
+
 class Edit(flow.Object, FolderMixin):
     
     edith = flow.Parent(2)
     cuts = flow.Child(Cuts)
-    
+    settings = flow.Child(Settings)
+
 #    def _get_path_folder_object(self):
 #        return self.edith
 
     def _sync_with_disk(self, logger, recursive=False):
         self.cuts._sync_with_disk(logger, recursive)
+
 
 class CreateEditAction(flow.Action):
 

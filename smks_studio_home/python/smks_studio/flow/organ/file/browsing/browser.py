@@ -11,6 +11,7 @@ from ..path import FolderMixin
 
 # smks_studio.flow.neopipe imports
 from ...action.edit_action import EditAction, ExploreEditAction, ExtensionBasedEditAction, TextEditorsAction
+from ..video import VLC, QuickTime, MediaPlayerClassic
 
 
 class ExploreBrowserAction(ExploreEditAction):
@@ -33,32 +34,13 @@ class _ConnectFileToFolderConnectAction(flow.ConnectAction):
         if [ url for url in urls if os.path.exists(url) ]:
             return 'Drop %i File(s) here' % (len(urls))
 
-    # def accepts(self, source):
-    #     files = source.get('files')
-    #     return [ i for i in files if os.path.exists(i) ]
-    #
-    # def action_label(self, source):
-    #     paths = source.get('files')
-    #     name = ''
-    #     try:
-    #         paths[1]
-    #     except IndexError:
-    #         name = os.path.basename(paths[0])
-    #     else:
-    #         name = '%s files' % (len(paths),)
-    #
-    #     return '%s %s to %s' % (
-    #         self.ACTION_NAME,
-    #         name,
-    #         os.path.basename(self._browser.get_import_path()),
-    #     )
-
     def run(self, objects, urls):
         self._do_it(urls)
 
     def _do_it(self, urls):
         raise NotImplementedError
-    
+
+
 class CopyFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
 
     ACTION_NAME = 'Copy'
@@ -67,7 +49,8 @@ class CopyFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
         for path in urls:
             self._browser.copy_file_here(path)
         self._browser._refresh()
-         
+
+
 class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
     
     ACTION_NAME = 'Move'
@@ -76,6 +59,7 @@ class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
         for path in urls:
             self._browser.move_file_here(path)
         self._browser._refresh()
+
 
 class CreateSubfolderAction(flow.Action):
     
@@ -245,6 +229,128 @@ class ExploreItem(ExploreEditAction):
         return path
 
 
+class ConversionPreset(flow.values.ChoiceValue):
+
+    def choices(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.mapped_names()
+
+    def get_preset(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.get_mapped(self.get())
+
+    def default(self):
+        return self.choices()[0]
+
+
+class ConvertVideoAction(EditAction):
+
+    _item = flow.Parent()
+
+    conversion_preset = flow.Param("", ConversionPreset).watched()
+    export_path = flow.Param("")
+    export_name = flow.Param("")
+
+    CANCEL, OK = "Hmmm finally, Don't do that", "Time to Export !"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        import os
+        from ..video import ConvertVideo
+
+        if not self.conversion_preset.get():
+            self.conversion_preset.set(self.conversion_preset.default())
+
+        preset = self.conversion_preset.get_preset()
+
+        path = self._item.full_path.get()
+        mins, seconds = "<minutes>", "<seconds>"
+        if self.export_name.get():
+            basename = self.export_name.get().split('[')[0]
+        else:
+            basename = os.path.basename(path)
+        if os.path.isdir(path):
+            frame_rate = preset.frame_rate.get()
+            try:
+                seconds = len([filename for filename in os.listdir(path)
+                               if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+            except OSError:
+                seconds = 0
+            mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+        else:
+            info = ConvertVideo.get_video_info(path)
+            if info:
+                print info
+                mins, seconds = info['minutes'], info['seconds']
+        preset = self.conversion_preset.get_preset()
+        self.export_name.set("%s[%dx%d_%smin%s].%s" % (
+                                 basename, preset.frame_width.get(), preset.frame_height.get(),
+                                 mins, seconds, preset.output_video_format.get_format().lower()
+                             ))
+        self.export_path.set(os.path.dirname(path))
+        self.message.set("Convert %r to:" % path)
+        return [self.CANCEL, self.OK]
+
+    def child_value_changed(self, child_value):
+        if child_value is self.conversion_preset:
+            import re
+            preset = self.conversion_preset.get_preset()
+            export_name = self.export_name.get()
+            match = re.search("\d+x\d+", export_name)
+            if match:
+                export_name = export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
+                self.export_name.set(export_name)
+            return
+        return super(ConvertVideoAction, self).child_value_changed(child_value)
+
+    def allow_context(self, context):
+        import os
+        path = self._item.full_path.get()
+        return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
+
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get()
+        return path
+
+    @classmethod
+    def get_default_executable(cls, button):
+        from ..video import ConvertVideo
+        return ConvertVideo.executable()
+
+    def _get_executable(self, button):
+        return self.get_default_executable(button)
+
+    def _get_command_args(self, button):
+        from ..video import ConvertVideo
+        from datetime import datetime
+
+        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
+                                   self.export_name.get())
+        preset = self.conversion_preset.get_preset()
+
+        args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
+        print args
+        return args
+
+    def run(self, button):
+        import subprocess
+
+        if '<' in self.export_name.get() or '>' in self.export_name.get():
+            self.message.set("<font color='red'>Please set a valid filename !</font>")
+            return self.get_result(close=False)
+
+        self.message.set('Running the %s.' % (self.EDITOR_NAME,))
+
+        command_args = self._get_command_args(button)
+        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
+        if self.TRACK_PROCESS:
+            self.popen = popen
+
+
+
 class PDPlayer(EditAction):
 
     TRACK_PROCESS = False
@@ -365,7 +471,8 @@ class PDPlayerVersions(PDPlayer):
         ]
         
         return [self.get_default_executable(button)]+args
-        
+
+
 class Hannah(EditAction):
 
     TRACK_PROCESS = False
@@ -695,55 +802,6 @@ class MrViewerBABs(MrViewer):
         if self.use_5_shots.get():
             return [bab3, bab5]
         return [bab3]
-    
-class MediaPlayerClassic(EditAction):
-    
-    EDITOR_NAME = 'Media Player Classic'
-    
-    _item = flow.Parent()
-    
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
-
-class VLC(EditAction):
-    
-    EDITOR_NAME = 'VLC'
-    
-    _item = flow.Parent()
-    
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        p = r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe'
-        if os.path.exists(p):
-            return p
-
-        p = r"C:\Program Files\VideoLAN\VLC\vlc.exe"
-        return p
-
-class QuickTime(EditAction):
-
-    ICON = 'quicktime'
-
-    EDITOR_NAME = 'QuickTime'
-
-    _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        path = r'C:\Program Files (x86)\(x86)\QuickTime\QuickTimePlayer.exe'
-        if not os.path.exists(path):
-            path = r'C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe'
-        return path
 
 
 class BrowserItem(flow.Object):
@@ -758,7 +816,8 @@ class BrowserItem(flow.Object):
     open = flow.Child(OpenAction).ui(label='Open...', group='Select Action')
     text_edit = flow.Child(TextEditAction).ui(label='Text Edit...', group='Select Action')
     explore = flow.Child(ExploreItem).ui(group='More Actions')
-    
+    convert = flow.Child(ConvertVideoAction).ui(label='Convert to Video...', group='More Actions')
+
     full_path = flow.Computed()
     root_path = flow.Computed().ui(hidden=True)
     dirname = flow.Computed().ui(hidden=True)
