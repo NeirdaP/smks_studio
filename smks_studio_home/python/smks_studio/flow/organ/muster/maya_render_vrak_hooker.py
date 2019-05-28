@@ -24,31 +24,35 @@
 
 import os
 
-def _clean_path(path):
-    return os.path.normpath(path).replace('\\', '/')
+from . import clean_path
+
 
 def get_muster_pre_render_cmd(stage_path, render_eid, project_name, project_python_path):
+    import kabaret
+
     hooker_path = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/')
     hooker_name = __name__.rsplit('.', 1)[-1]
-    KABARET_HOME = os.environ['KABARET_HOME'] # this is set up by kabaret.install()
-    import smks_studio # !! this import cannot be in module scope so we put it here
+    KABARET_HOME = os.path.dirname(kabaret.__file__)
+
+    import smks_studio  # !! this import cannot be in module scope so we put it here
     SMKS_STUDIO_HOME = os.path.dirname(os.path.dirname(smks_studio.__file__)).replace('\\', '/')
     PROJECT_NAME = project_name
     PROJECT_PYTHON_PATH = project_python_path
 
     pre_render_cmd = (
-        '"python \\"'
+        '"python \\\\"'
             'import sys; sys.path.insert(0, %r); '
             'import pprint; pprint.pprint(sys.path); '
             'import %s as hooker; '
             'hooker.vrak_pre_render_cmd(%r, %r, %r, %r, %r, %r); '
-        '\\" "' % (
-            _clean_path(hooker_path), hooker_name, _clean_path(stage_path), render_eid, 
-            _clean_path(KABARET_HOME), SMKS_STUDIO_HOME, PROJECT_NAME,
-            _clean_path(PROJECT_PYTHON_PATH)
+        '\\\\""' % (
+            clean_path(hooker_path), hooker_name, clean_path(stage_path), render_eid,
+            clean_path(KABARET_HOME), SMKS_STUDIO_HOME, PROJECT_NAME,
+            clean_path(PROJECT_PYTHON_PATH)
         )
     )
     return pre_render_cmd
+
 
 def vrak_pre_render_cmd(stage_path, render_eid, kabaret_home, smks_studio_home, project_name, project_python_path):
     print(10*'#\n')
@@ -66,21 +70,21 @@ def vrak_pre_render_cmd(stage_path, render_eid, kabaret_home, smks_studio_home, 
 
     # Import slop
     import slop.app.script_app
-    
+
     # Import vrak and smks.vrak to build the SLOP_PLUGIN_PATH
     import vrak
     vrak_path = os.path.dirname(vrak.__file__)
     import smks_studio.vrak
     smks_vrak_path = os.path.dirname(smks_studio.vrak.__file__)
     os.environ['SLOP_PLUGIN_PATH'] = ';'.join((vrak_path, smks_vrak_path))
-    
+
     # Reset the vrak scene (this is an ugly workaround...)
     import vrak.scene
     vrak.scene.reset()
-    
+
     # Create the app: it will load vrak and smks.vrak plugin thanks to SLOP_PLUGIN_PATH
     app = slop.app.script_app.ScriptApp('VRAK for Organ', stage_to_open=stage_path)
-    
+
     print(10*'#\n')
     print('Running VRAK Render install')
     # Execute the render we requested:
@@ -89,4 +93,4 @@ def vrak_pre_render_cmd(stage_path, render_eid, kabaret_home, smks_studio_home, 
     print(10*'#\n')
     print('VRAK Prepared.')
     print('')
-    
+
