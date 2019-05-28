@@ -15,6 +15,10 @@ from ..organ_procs import utils
 from ..event_log import EventLog
 
 
+def clean_path(path):
+    return os.path.abspath(os.path.normpath(path).replace('\\', '/'))
+
+
 def submit_job(session_params, template_id, parent_id, job_name, priority, packet_size, pools,
                project_name, dept, job_file, job_project, output_folder, frames, env, paused,
                specific_params=dict(), extra='', notes=''):
@@ -95,7 +99,7 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
         newJob.attributeSetString('environmental_variables', env_str)
 
         if extra:
-            newJob.attributeSetString('ADD_FLAGS', str(extra))
+            newJob.attributeSetString('ADD_FLAGS', extra)
 
         if parent_id is not None:
             newJob.setParentId(parent_id)
@@ -517,9 +521,6 @@ class Muster(flow.Object):
                 process.kill()
             except OSError:
                 pass
-        else:
-            logging.getLogger('kabaret.smks_studio.muster').warn("Process %r exit normaly with code %r" %
-                                                                 (process, process.returncode))
 
     @classmethod
     def watch_process(cls, process):
