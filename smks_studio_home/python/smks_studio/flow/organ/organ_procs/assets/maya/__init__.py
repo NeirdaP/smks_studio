@@ -130,10 +130,14 @@ def open_scene(scene_path, maya_settings, messager):
     Opens the scene and apply settings (unless maya_settings is None)
     '''
     messager('Opening Scene %r' % (scene_path,))
-    
-    import maya.cmds #@UnresolvedImport
-    
-    maya.cmds.file(scene_path, open=True, force=True)
+
+    import maya.cmds  # @UnresolvedImport
+
+    try:
+        maya.cmds.file(scene_path, open=True, force=True)
+    except Exception:
+        import traceback
+        messager(traceback.format_exc())
 
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
