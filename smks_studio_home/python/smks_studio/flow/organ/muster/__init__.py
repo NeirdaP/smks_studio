@@ -552,6 +552,7 @@ class Muster(flow.Object):
         muster_env = dict((key, value) for key, value in muster_env.iteritems()
                           if 'muster' not in key.lower() or 'muster' not in value.lower())
         muster_env['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
+        muster_env = dict((key, str(value)) for key, value in muster_env.iteritems() if value)
         process = subprocess.Popen([os.path.join(self.config.install_path.get(), "MPython"), '-c', script],
                                    env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.watch_process(process)
