@@ -7,6 +7,12 @@ from smks_studio.flow.organ.action.environment.afterfx_env import AfterFXEnviron
 from smks_studio.flow.organ.action.environment.vrak_env import VrakEnvironments
 
 
+class ZBrushEnvironment(CustomEnvironments):
+    EXECUTABLE_FOLDER = 'pixologic/ZBrush'
+    EXECUTABLE = 'ZBrush'
+    DEFAULT_VERSION = '2019'
+
+
 class EnvironmentsMap(flow.DynamicMap):
 
     _custom_names = flow.OrderedStringSetParam()
@@ -15,8 +21,9 @@ class EnvironmentsMap(flow.DynamicMap):
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
         'AfterFX': AfterFXEnvironments,
-        'Guerilla': CustomEnvironments,
-        'Vrak': VrakEnvironments
+        # 'Guerilla': CustomEnvironments,
+        'Vrak': VrakEnvironments,
+        'ZBrush': ZBrushEnvironment
     }
 
     def __init__(self, parent, name):
@@ -76,7 +83,6 @@ class EnvironmentsMap(flow.DynamicMap):
         return self.root().project().get_user_away_path().replace('\\', '/')
 
     def get_environment(self, environment_name):
-        import logging
         try:
             env, sub_env = environment_name
         except (ValueError, TypeError):
@@ -87,8 +93,6 @@ class EnvironmentsMap(flow.DynamicMap):
             else:
                 return self.get_mapped(env).get_default()
         except (flow.MappedNameError, flow.MissingChildError) as e:
-            logging.getLogger("kabaret.smks_studio").warn("Cannot find environment for %r" % environment_name)
-            logging.getLogger("kabaret.smks_studio").warn("\t %r" % e)
             return None
 
 

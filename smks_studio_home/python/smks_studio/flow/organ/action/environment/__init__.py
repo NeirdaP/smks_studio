@@ -140,9 +140,23 @@ class EditorEnvironments(flow.Object):
 
 
 class CustomEnvironments(EditorEnvironments):
+    EXECUTABLE_FOLDER = ''
+    EXECUTABLE = ''
+    DEFAULT_VERSION = ''
 
-    executable_folder = flow.Param('').ui(editable=False)
-    executable = flow.Param('').ui(editable=False)
+    executable_folder = flow.Param(None)
+    executable = flow.Param(None)
+    default_version = flow.Param(None)
+    environments = flow.Child(EditorEnvironments.environments.related_type)
+
+    def __init__(self, parent, name):
+        super(CustomEnvironments, self).__init__(parent, name)
+        if self.executable_folder.get() is None:
+            self.executable_folder.set(self.EXECUTABLE_FOLDER)
+        if self.executable.get() is None:
+            self.executable.set(self.EXECUTABLE)
+        if self.default_version.get() is None:
+            self.default_version.set(self.DEFAULT_VERSION)
 
     def add_default_environment(self):
         self.add("Default")
@@ -155,6 +169,7 @@ class CustomEnvironments(EditorEnvironments):
         env = super(CustomEnvironments, self).add(environment_name, environment_type)
         env.executable_folder.set(self.executable_folder.get())
         env.executable.set(self.executable.get())
+        env.version.set(self.default_version.get())
         return env
 
 
@@ -307,7 +322,7 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\", "D:\\", "E:\\", "I:\\bin"]
+        install_disks = ["C:\\software", "C:\\", "D:\\", "E:\\", "I:\\bin"]
         mayas = []
         version = str(self.get_value(self.version))
         for disk in install_disks:
@@ -340,13 +355,28 @@ class Environment(flow.Object):
             raise RuntimeError('Could not find installation path')
         return install_path
 
+    @classmethod
+    def check_executable(cls, executable):
+        import subprocess
+        process = subprocess.Popen([executable])
+        process.poll()
+        process.terminate()
+
     def find_exe(self):
         exe = os.path.join(self.find_install_path(), self.executable_name())
-        if os.path.isfile(exe):
+        try:
+            self.check_executable(exe)
+        except Exception:
+            pass
+        else:
             return exe
         exe = os.path.join(self.find_install_path(), 'bin', self.executable_name())
-        if os.path.isfile(exe):
-            return os.path.abspath(exe)
+        try:
+            self.check_executable(exe)
+        except Exception:
+            pass
+        else:
+            return exe
         raise RuntimeError("Cannot find executable")
 
     def get_env(self, context, for_rendering=False, base_environment=None):
@@ -409,8 +439,6 @@ class Environment(flow.Object):
             executable = self.find_exe()
         except RuntimeError as e:
             return False, "%r" % e
-        if not os.access(executable, os.X_OK):
-            return False, "Cannot execute %r !" % executable
         return True, "Ready (exec: %s)" % executable
 
 
