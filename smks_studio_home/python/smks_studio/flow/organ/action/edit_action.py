@@ -191,6 +191,10 @@ class ExtensionBasedEditAction(EditAction):
         cls._EDITORS.append(editor_type)
         return editor_type
 
+    @classmethod
+    def get_default_executable(cls, button):
+        return cls._EDITORS[0].get_default_executable(button)
+
     def __init__(self, parent, name):
         super(ExtensionBasedEditAction, self).__init__(parent, name)
         self._cancel_buttons = ['Ok :/']
@@ -305,7 +309,10 @@ class TextPadEditor(AbstractEditor):
 
     @classmethod
     def get_default_executable(cls, button):
-        return 'explorer.exe'
+        return r"I:\bin\TextPad\TextPad.exe"
+
+    def get_executable(self):
+        return r"I:\bin\TextPad\TextPad.exe"
 
 
 @TextEditorsAction.add_editor
@@ -314,7 +321,10 @@ class SublimeTextEditor(AbstractEditor):
 
     @classmethod
     def get_default_executable(cls, button):
-        return 'explorer.exe'
+        return r'I:\bin\SublimeText\current\sublime_text.exe'
+
+    def get_executable(self):
+        return r'I:\bin\SublimeText\current\sublime_text.exe'
 
 
 class ExploreEditAction(EditAction):
