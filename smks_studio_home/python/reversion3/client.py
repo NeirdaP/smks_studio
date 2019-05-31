@@ -307,126 +307,6 @@ class Client(object):
                 
         entries.sort(cmp=lambda a, b: cmp(b.timestamp, a.timestamp)) #warning: cmp must be reversed!
         return entries
-        
-#    @_needs_reversioned
-#    def XXX_OLD_get_entries(self, versions_only, progress):
-#        '''
-#        Return a list of Entry, a list of column name, and a list of 
-#        row names.
-#
-#        If versions_only is True, only the revisions having a
-#        version are returned.
-#        
-#        The progress argument must be a callable with arguments:
-#            nb_step, curr_step, msg
-#        or None
-#        
-#        '''
-#        nb_step = 4
-#        curr_step = 0
-#        
-#        if progress is None:
-#            progress = lambda nb_step, curr_step, msg: None
-#            
-#        locker = self.get_locker(force_read=True)
-#        entries = []
-#        
-#        # get rev to versions
-#        progress(nb_step, curr_step, 'Getting Versions...')
-#        curr_step += 1
-#        rev_to_vers = defaultdict(list)
-#        for ver in os.listdir(self.vers_path):
-#            with open('%s/%s/revision.rvs' % (self.vers_path,ver), 'r') as r:
-#                rev = r.read().strip()
-#                rev_to_vers[rev].append(ver)
-#
-#        #(timestamp, 'r000000', 'r', 'llt', 'the message', ['TEST', _rvs_item.Item.VALID], {}),
-#        data = []
-#        if not versions_only:
-#            # get workings
-#            progress(nb_step, curr_step, 'Getting Worked...')
-#            curr_step += 1
-#            for user in os.listdir(self.work_path):
-#                for w in os.listdir('%s/%s' % (self.work_path, user)):
-#                    if not os.path.exists('%s/%s/%s/%s' % (self.work_path, user, w, self.base)):
-#                        # this is a working without the base, probably published (moved to a rev)
-#                        continue
-#                    props = self._get_properties_from_file('%s/%s/%s/properties.rvs' % (self.work_path, user, w))
-#                    if w == 'working':
-#                        timestamp_file = '%s/%s/%s/timestamp.rvs' % (self.work_path, user, w)
-#                        if os.path.exists(timestamp_file):
-#                            with open(timestamp_file, 'r') as r:
-#                                timestamp = int(r.read())
-#                        else:
-#                            # This is a broken revision (might be a stolen one...)
-#                            # We just skip it.
-#                            continue
-#                    else:
-#                        timestamp = int(w[1:].split('.',1)[0])
-#                    rev = '%s/%s' % (user,w)
-#                    row = [timestamp, rev, 'w', user, '', rev_to_vers[rev], props]
-#                    data.append(row)
-#                    
-#            # get revisions 
-#            progress(nb_step, curr_step, 'Getting Revisions...')
-#            curr_step += 1
-#            for rev in os.listdir(self.revs_path):
-#                with open('%s/%s/message.rvs' % (self.revs_path, rev), 'r') as r:
-#                    msg = r.read().strip()
-#                with open('%s/%s/user.rvs' % (self.revs_path, rev), 'r') as r:
-#                    user = r.read().strip()
-#                props = self._get_properties_from_file('%s/%s/properties.rvs' % (self.revs_path, rev))
-#                timestamp = int(rev[1:].split('.',1)[0])
-#                row = [timestamp, rev, 'r', user, msg, rev_to_vers[rev], props]
-#                data.append(row)
-#        
-#        else:
-#            # versions_only is True
-#            for rev, vers in rev_to_vers.items():
-#                try:
-#                    # Most chance are that it's a version on a revision: 
-#                    with open('%s/%s/message.rvs' % (self.revs_path, rev), 'r') as r:
-#                        msg = r.read().strip()
-#                except IOError:
-#                    # It it's not on a revision, it's on the current worked file
-#                    rev_type = 'w'
-#                    msg = ''
-#                    user = rev.split('/', 1)[0]
-#                    with open('%s/%s/timestamp.rvs' % (self.work_path, rev), 'r') as r:
-#                        timestamp = int(r.read())
-#                else:
-#                    rev_type = 'r'
-#                    with open('%s/%s/user.rvs' % (self.revs_path, rev), 'r') as r:
-#                        user = r.read().strip()
-#                    timestamp = int(rev[1:].split('.',1)[0])
-#                props = self._get_properties_from_file('%s/%s/properties.rvs' % (self.revs_path, rev))
-#                row = [timestamp, rev, rev_type, user, msg, vers, props]
-#                data.append(row)
-#
-#        progress(nb_step, curr_step, 'Sorting and packing...')
-#        curr_step += 1
-#
-##        data.sort(cmp=lambda a,b:cmp(b[1][1:],a[1][1:]))
-#        data.sort(cmp=lambda a,b:cmp(b[0],a[0]))
-#        
-#        nb_col = 0
-#        nb_row = len(data)
-#        row_ids = []
-#        for i, d in enumerate(data):
-#            if d[1] == 'working':
-#                if d[3] != locker:
-#                    continue
-#            elif versions_only and not d[5]:
-#                continue
-#            row_ids.append(str(nb_row-i-1))
-#            r = Entry(*d)
-#            entries.append(r)
-#            nbp = len(r)
-#            if nbp > nb_col:
-#                nb_col = nbp
-#                col_ids = ['time', 'versions', 'owner', 'msg']+sorted(r.props.keys())
-#        
-#        return entries, col_ids, row_ids
 
     @_needs_reversioned
     def has_lock(self):
@@ -450,39 +330,6 @@ class Client(object):
         lock_files = os.listdir(self.lock_path)
         self._locker = lock_files and lock_files[0] or None
         return self._locker
-    
-# WAS IN RVS 1.0 and 2.0 but never used, now we have get_version_revision()
-#    @_needs_reversioned
-#    def get_version(self, version_name=None):
-#        '''
-#        Returns the revision type and name of the given
-#        version.
-#        
-#        If the version is None, the current version is y used
-#        (which may be the work version, depending on the user)
-#        
-#        If the version does not exists, (None, None) is 
-#        returned.
-#        '''
-#        if version_name is None:
-#            if self.has_lock():
-#                version_name = self.WORK
-#            else:
-#                version_name = self.HEAD
-#                
-#        revision_file = '%s/%s/revision.rvs' % (self.vers_path,version_name)
-#        if not os.path.exists(revision_file):
-#            return None, None
-#        
-#        with open(revision_file, 'r') as r:
-#            name = r.read().strip()
-#        if name.endswith('/working'):
-#            user, working = name.split('/', 1)
-#            rev_type = 'workspaces/%s'%user
-#            name = working
-#        else:
-#            rev_type = 'revisions'
-#        return rev_type, name
         
     @_needs_reversioned
     def set_version(self, version_name, revision_name):
@@ -494,14 +341,24 @@ class Client(object):
         and a boolean which is False if something went 
         wrong.
         '''
+        import time
+
         if version_name.startswith(self.WORK):
             raise ValueError('Invalid version name %r (cannot start with %r).' % (version_name, self.WORK))
-        
+
         cmd_file = '%s/SetVersion'%self.cmds_path
         with open(cmd_file, 'w') as w:
             w.write('%s %s' % (version_name, revision_name))
         with open(cmd_file, 'r') as r:
             ret = r.read()
+        path = self.vers_path+'/'+version_name
+        iteration, MAX = 0, 10
+        while not ret or iteration > MAX:
+            time.sleep(0.5)
+            with open(cmd_file, 'r') as r:
+                ret = r.read()
+            iteration = iteration + 1
+        os.path.isdir(path)  # warn system for the new folder
         return ret, 'failed' not in ret
         
     @_needs_reversioned
@@ -659,12 +516,9 @@ def cut_path(path):
     d, n = os.path.split(path)
     drive, d = os.path.splitdrive(d)
     while n and d.strip('/'):
-#        print('--------?', d)
         if os.path.exists('%s%s/[REVERSION_ROOT]' % (drive,d)):
-#            print('  Reached Workspace Root')
             break
         if os.path.exists(drive+d+rvs+n):
-#            print('------------ YES')
             dir = drive+d
             base = n
             reversioned = True
@@ -676,8 +530,3 @@ def cut_path(path):
         dir, base = os.path.split(path)
     
     return dir, base, reversioned
-    
-
-  
-            
-            
