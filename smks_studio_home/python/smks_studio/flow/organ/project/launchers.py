@@ -98,6 +98,8 @@ class OpenEmpytPDPlayer(PDPlayer):
         executable = self._get_executable(button)
         return [executable]
 
+    def _get_edited_object(self):
+        return None
 
 class OpenEmptyResolveAction(ResolveEdit):
 
@@ -143,13 +145,24 @@ class _NullableNoArgExecution(_NoArgExecution):
                 return p
         return None
 
+    def _get_edited_object(self):
+        return None
+
+    def get_environment_dict(self, button, for_rendering=False):
+        return dict()
+
     def needs_dialog(self):
-        if self.get_default_executable('') is None:
+        if self._get_executable('') is None:
             return True
         return super(_NullableNoArgExecution, self).needs_dialog()
 
+    def allow_context(self, context):
+        if self._get_executable('') is None:
+            return False
+        return True
+
     def get_buttons(self):
-        if self.get_default_executable('') is None:
+        if self._get_executable('') is None:
             self.message.set("Sorry this application is not available")
             return [self.CANCEL]
         return super(_NullableNoArgExecution, self).get_buttons()
@@ -200,11 +213,7 @@ class OpenBlenderAction(_NullableNoArgExecution):
 
 class OpenZbrushAction(_NullableNoArgExecution):
     ICON = 'zbrush'
-    EXES = (
-        r'D:\Pixologic\ZBrush 2018\ZBrush.exe',
-        r'D:\Pixologic\ZBrush 4R8\ZBrush.exe',
-        r'D:\Pixologic\ZBrush 4R7\ZBrush.exe',
-    )
+    EDITOR_NAME = 'ZBrush'
 
 
 class OpenSubstanceAction(_NullableNoArgExecution):
