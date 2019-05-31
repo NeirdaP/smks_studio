@@ -20,11 +20,11 @@ def saveScriptWithTruncate(filename=None):
 
 
 def generic_init():
-    from smks_studio.flow.organ.utils.python.install_env import install_python_environment
+    from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
 
     print "-" * 6 + " SMKS INITIALISATION " + "-" * 6
 
-    install_python_environment()
+    install_maya_python_environment()
 
     
     print('Adding gizmos path')
