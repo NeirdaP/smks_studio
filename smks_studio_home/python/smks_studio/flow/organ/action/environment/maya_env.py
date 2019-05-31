@@ -7,7 +7,6 @@ from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironm
 
 
 class AddMayaEnvironment(flow.Action):
-
     _environments = flow.Parent()
     environment_name = flow.SessionParam("")
     maya_version = flow.SessionParam("Maya2018")
@@ -50,12 +49,58 @@ class MayaEnvironments(EditorEnvironments):
 
     def add_default_environment(self):
         env = self.add("Default")
-        env.version.set("2018")
+        env.add_plugin("BCS", BCSEnvironment)
+        env.add_plugin("Yeti", YetiEnvironment)
+        env.add_plugin("Vray", VrayEnvironment)
+
+        env = self.add("Lighting")
+        env.add_plugin("Yeti", YetiEnvironment)
+        plug = env.add_plugin("Vray", VrayEnvironment)
+        plug.active.set(True)
         self.touch()
 
 
-class VrayEnvironment(PluginEnvironment):
+class CustomPluginEnvironment(PluginEnvironment):
+    plugin_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/')
+    plugin_version = flow.Param('')
+    plugin_module = flow.Param('module.mll')
 
+    def install(self, maya_version):
+        plugin_version = self.plugin_version.get()
+        plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
+
+        def get_path(filename):
+            path = os.path.join(plugin_root, filename)
+            if not os.path.exists(path):
+                print("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        self.add_environment_path('MAYA_MODULE_PATH', plugin_root)
+        self.add_environment_path('MAYA_SCRIPT_PATH', get_path('scripts'))
+        self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plugin/%s/win64" % maya_version))
+
+        if self.active.get():
+            self.load_plugin(self.plugin_module.get())
+
+    def status(self, editor_version):
+        plugin_version = self.plugin_version.get()
+        plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
+
+        if not plugin_root or not os.path.exists(plugin_root):
+            return False, "Cannot find %r" % plugin_root
+
+        def get_path(filename):
+            path = os.path.join(plugin_root, filename)
+            if not os.path.exists(path):
+                print("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        return True, "Ready (Directory: %s)" % get_path
+
+
+class VrayEnvironment(PluginEnvironment):
     vray_root = flow.Param('I:/bin/_OFFICIALVRAY')
     vray_version = flow.Param('36005_01')
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
@@ -74,7 +119,8 @@ class VrayEnvironment(PluginEnvironment):
 
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
         self.add_environment_path('VRAY_FOR_MAYA%s_MAIN_x64' % (maya_version,), get_vray_path('maya_vray'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_vray_path('maya_vray/vrayplugins'))
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,),
+                                  get_vray_path('maya_vray/vrayplugins'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), self.custom_plugins_path.get())
         self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('vray/bin'))
         self.add_environment_path('VRAY_OSL_PATH_MAYA%s_x64' % (maya_version,), get_vray_path('vray/opensl'))
@@ -116,7 +162,6 @@ class VrayEnvironment(PluginEnvironment):
 
 
 class BCSEnvironment(PluginEnvironment):
-
     bcs_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS')
     bcs_version = flow.Param('1.3.3')
 
@@ -159,7 +204,6 @@ class BCSEnvironment(PluginEnvironment):
 
 
 class GolaemEnvironment(PluginEnvironment):
-
     golaem_root = flow.Param('I:/bin/Golaem/Golaem')
 
     def install(self, maya_version):
@@ -193,9 +237,8 @@ class GolaemEnvironment(PluginEnvironment):
 
 
 class YetiEnvironment(PluginEnvironment):
-
     yeti_root = flow.Param('I:/bin/_TMP/Yeti')
-    yeti_version = flow.Param("2.2.1")
+    yeti_version = flow.Param("2.0.25")
 
     def install(self, maya_version):
         import tempfile
@@ -217,8 +260,8 @@ class YetiEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_MODULE_PATH', get_yeti_path(''))
         self.add_environment_path('XBMLANGPATH', get_yeti_path('icons'))
 
-        self.add_environment_path('VRAY_PLUGINS_x64',  get_yeti_path('bin'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,),  get_yeti_path('bin'))
+        self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
 
         self.add_environment_path('YETI_HOME', root)
         self.add_environment_path('YETI_DOCS', get_yeti_path('docs'))
@@ -250,12 +293,12 @@ class YetiEnvironment(PluginEnvironment):
 
 
 class PluginChoices(flow.values.ChoiceValue):
-
     CHOICES = {
         'Vray': VrayEnvironment,
         'Golaem': GolaemEnvironment,
         'BCS': BCSEnvironment,
-        'Yeti': YetiEnvironment
+        'Yeti': YetiEnvironment,
+        'Custom': CustomPluginEnvironment
     }
 
     @classmethod
@@ -270,7 +313,6 @@ class PluginChoices(flow.values.ChoiceValue):
 
 
 class AddPluginEnvironment(flow.Action):
-
     _environments = flow.Parent()
     environment_name = flow.Param("")
     plugin = flow.Param(PluginChoices.get_default(), PluginChoices)
@@ -296,13 +338,11 @@ class AddPluginEnvironment(flow.Action):
 
 
 class MayaPlugins(PluginEnvironments):
-
     add_plugin = flow.Child(AddPluginEnvironment)
 
 
 class MayaEnvironment(Environment):
-
-    version = flow.Param("2018", value_type=Environment.version.related_type).watched()
+    version = flow.Param("2015", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param(r"P:\DEV\dev\maya_tools")
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()
@@ -337,7 +377,7 @@ class MayaEnvironment(Environment):
 
     def update_paths(self):
         if not self.additionnal_python_path.get():
-            pass # 'P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages'
+            pass  # 'P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages'
 
     def install_folder_name(self):
         return "Autodesk/Maya"
@@ -364,12 +404,12 @@ class MayaEnvironment(Environment):
         import sys
         import socket  # socket is imported from native Lib
 
-        python_dir = os.path.dirname(os.path.dirname(socket.__file__))
+        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
 
         logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
-            if python_dir not in path
+            if python_dir not in os.path.realpath(path).lower()
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
@@ -390,17 +430,17 @@ class MayaEnvironment(Environment):
         #
         # CONFIGURE MAYA ENV VARS
         script_root_path = self.get_value(self.script_root_path)
-        self._env['MAYA_FILE_ICON_PATH'] = script_root_path+"/Icons"
-        self._env['MAYA_PLUG_IN_PATH'] = script_root_path+"/Plugins"
+        self._env['MAYA_FILE_ICON_PATH'] = script_root_path + "/Icons"
+        self._env['MAYA_PLUG_IN_PATH'] = script_root_path + "/Plugins"
         self._env['MAYA_MRFM_SHOW_CUSTOM_SHADERS'] = '1'
-        self._env['MI_CUSTOM_SHADER_PATH'] = script_root_path+"/include"
-        self._env['MI_LIBRARY_PATH'] = script_root_path+"/lib"
-        self._env['XBMLANGPATH'] = script_root_path+"/Icons"
+        self._env['MI_CUSTOM_SHADER_PATH'] = script_root_path + "/include"
+        self._env['MI_LIBRARY_PATH'] = script_root_path + "/lib"
+        self._env['XBMLANGPATH'] = script_root_path + "/Icons"
 
         self._env['MAYA_SCRIPT_PATH'] = ';'.join([
-            script_root_path+"/Scripts",
-            script_root_path+"/AE",
-            script_root_path+"/Scripts/others",
+            script_root_path + "/Scripts",
+            script_root_path + "/AE",
+            script_root_path + "/Scripts/others",
         ])
         if int(self.get_value(self.version)) >= 2018:
             self._env['QT_API'] = 'pyside2'
@@ -433,6 +473,7 @@ class MayaEnvironment(Environment):
         import maya  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
+        logger.info("INSTALLATION of %r: %s" % (self, self.name()))
         try:
             maya_project = self.maya_project_path.get()
         except KeyError:
@@ -443,6 +484,7 @@ class MayaEnvironment(Environment):
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
         for plugin in self.plugins.mapped_items():
+            logger.info("INSTALLATION of %r: %s" % (plugin, plugin.name()))
             plugin.install(maya_version)
 
         if os.getenv(self.SMKS_RENDER_ENV):
@@ -472,6 +514,9 @@ class MayaEnvironment(Environment):
                                        self.get_value(self.version))
         return file_content
 
+    def add_plugin(self, name, type):
+        return self.plugins.add(name, type)
+
     def status(self):
         plugins_valid = []
         plugins_status = []
@@ -481,3 +526,4 @@ class MayaEnvironment(Environment):
             plugins_status.append(plugin.name() + ": " + status)
         ok, status_message = super(MayaEnvironment, self).status()
         return (ok and all(plugins_valid)), '\n'.join(["Maya: " + status_message] + plugins_status)
+
