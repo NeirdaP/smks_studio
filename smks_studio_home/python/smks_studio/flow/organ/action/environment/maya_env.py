@@ -473,7 +473,6 @@ class MayaEnvironment(Environment):
         import maya  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
-        logger.info("INSTALLATION of %r: %s" % (self, self.name()))
         try:
             maya_project = self.maya_project_path.get()
         except KeyError:
@@ -484,7 +483,6 @@ class MayaEnvironment(Environment):
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
         for plugin in self.plugins.mapped_items():
-            logger.info("INSTALLATION of %r: %s" % (plugin, plugin.name()))
             plugin.install(maya_version)
 
         if os.getenv(self.SMKS_RENDER_ENV):
