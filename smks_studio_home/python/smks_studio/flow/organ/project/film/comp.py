@@ -470,14 +470,14 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        env = script_object.nuke_edit.get_environment_dict('', for_rendering=True)
+        env = script_object.nuke_edit.get_environment()
 
         job_ids = muster.submit_nuke_job(
             dept, project_tools_path,
             script_object, output_path, version,
             render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
-            width=width, height=height, env=env,
+            width=width, height=height, environment=env,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
         self.comp.layers.touch()
