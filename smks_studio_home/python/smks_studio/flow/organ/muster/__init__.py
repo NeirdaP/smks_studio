@@ -720,7 +720,6 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('render nodes: %r' % render_node_names)
         logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
         logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
-        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % str(len(env)))
         logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
         logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % priority)
         logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % packet_size)
