@@ -231,6 +231,7 @@ class UpdateNukeRenderNodeNamesAction(flow.Action):
     def run(self, button):
         self._nrnnsv.update_choices()
 
+
 class ResetNukeRenderNodeNamesAction(flow.Action):
 
     _nrnnsv = flow.Parent()
@@ -292,10 +293,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         return self._choices
 
     def update_choices(self):
-        try:
-            script = self._comp_task.script.filename.get()
-        except AttributeError:
-            return
+        script = self._comp_task.script.filename.get()
         if os.path.isfile(script):
             with open(script, 'r') as fh:
                 lines = fh.readlines()
@@ -697,7 +695,7 @@ class Comp(ShotTask):
     open_render = flow.Child(OpenRender)
     layers = flow.Child(CompRenderLayers)
     images = flow.Child(CompRenderedSequences)
-    muster_render_jobs = flow.Child(CompMusterSubmit).ui(hidden=False)
+    muster_render_jobs = flow.Child(CompMusterSubmit)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)
 
