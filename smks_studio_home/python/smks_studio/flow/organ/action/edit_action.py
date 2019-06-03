@@ -59,7 +59,10 @@ class EditAction(flow.Action):
     def _get_executable(self, button):
         env = self.get_environment()
         if env:
-            return env.get_editor()
+            try:
+                return env.get_editor()
+            except Exception:
+                pass
         try:
             return self.get_default_executable(button)
         except NotImplementedError:
