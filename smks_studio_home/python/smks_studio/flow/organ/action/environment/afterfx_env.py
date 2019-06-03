@@ -10,7 +10,7 @@ class AddAfterFXEnvironment(flow.Action):
 
     _environments = flow.Parent()
     environment_name = flow.SessionParam("")
-    afterfx_version = flow.SessionParam("CS6")
+    afterfx_version = flow.SessionParam("CC 2019")
 
     CANCEL, OK = "Cancel", "Create"
 
@@ -46,13 +46,13 @@ class AfterFXEnvironments(EditorEnvironments):
 
     def add_default_environment(self):
         env = self.add("Default")
-        env.version.set("CS6")
+        env.version.set("CC 2019")
         self.touch()
 
 
 class AfterFXEnvironment(Environment):
 
-    version = flow.Param("CS6", value_type=Environment.version.related_type)
+    version = flow.Param("CC 2019", value_type=Environment.version.related_type)
 
     def __init__(self, parent, name):
         super(AfterFXEnvironment, self).__init__(parent, name)
