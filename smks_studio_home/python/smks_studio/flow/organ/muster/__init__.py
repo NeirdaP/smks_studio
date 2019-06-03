@@ -774,7 +774,7 @@ class Muster(flow.Object):
                 dept=dept, job_file=script_path, job_project='', paused=paused,
                 output_folder=output_folder, frames=(first, last, step),
                 specific_params=specific_params,
-                env=environment.get_env(None, for_rendering=True),
+                env=this_env,
                 extra=extra,
                 notes=notes
             )
