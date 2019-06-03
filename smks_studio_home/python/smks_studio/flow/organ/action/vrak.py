@@ -79,10 +79,13 @@ class VrakEdit(EditAction):
         return self._stage
 
     def _get_command_args(self, button):
+
         args = [
             '-c', (
                 'import sys, os; '
                 'sys.path = [ p for p in sys.path if "Maya" not in p ]; ' # ugly workaround for Flak to work after maya launched
+                'from smks_studio.flow.organ.utils.python.install_env import install_python_environment;'
+                'install_python_environment();'
                 'import slop.gui.standalone as GUI; '
                 'GUI.main("Vrak", %r)' % (
                     [self._get_edited_path(button)]
@@ -116,7 +119,9 @@ class VrakEditor(AbstractEditor):
         args = [
             '-c', (
                 'import sys, os; '
-                'sys.path = [ p for p in sys.path if "Maya" not in p ]; '
+                'sys.path = [ p for p in sys.path if "Maya" not in p ]; ' # ugly workaround for Flak to work after maya launched
+                'from smks_studio.flow.organ.utils.python.install_env import install_python_environment;'
+                'install_python_environment();'
                 'import slop.gui.standalone as GUI; '
                 'GUI.main("Vrak", %r)' % (
                     [self._filename]

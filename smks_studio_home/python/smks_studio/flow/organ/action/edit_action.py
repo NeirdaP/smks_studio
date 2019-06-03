@@ -342,6 +342,9 @@ class ExploreEditAction(EditAction):
     def get_default_executable(cls, button):
         return 'explorer.exe'
 
+    def _get_edited_object(self):
+        return self._file
+
     def _get_raw_path(self):
         return self._file.filename.get()
 
