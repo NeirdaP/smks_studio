@@ -191,15 +191,16 @@ class MayaEnv2015(object):
         for p in self._env['PYTHONPATH'].split(';'):
             logging.getLogger('kabaret.smks_studio.maya').debug('\t' + p)
 
+
 class MayaEdit(EditAction):
 
     ICON = 'maya'
 
-    EDITOR_NAME = 'Maya2015'
+    EDITOR_NAME = 'Maya'
 
     _scene = flow.Parent()
 
-    def _get_maya_context_node(self):
+    def _get_context_node(self, button):
         try:
             return self._scene.get_maya_context()
         except:
@@ -222,39 +223,11 @@ class MayaEdit(EditAction):
             context_node = scene_parent
         return context_node
     
-    def _get_child_env(self, button):
-        env = MayaEnv2015(os.environ.copy())
-        context_node = self._get_maya_context_node()
-        env.set_context_oid(context_node.oid())
-
-        project = context_node.root().project()
-        project_tools_path = project.get_tools_path()
-        env.set_project_tools_path(project_tools_path)
-        maya_project_path = self.get_maya_settings().project_path.get()
-        env.set_maya_project_path(maya_project_path)
-        
-        return env.get_env()
-    
     def _get_edited_path(self, button):
         return self._scene.filename.get()
 
-    def _get_executable(self, button):
-        return MayaEnv2015.find_maya_exe()
-
-    def get_render_env(self):
-        env = MayaEnv2015({})
-        context_node = self._get_maya_context_node()
-        env.set_context_oid(context_node.oid())
-
-        project = context_node.root().project()
-        project_tools_path = project.get_tools_path()
-        env.set_project_tools_path(project_tools_path)
-        maya_project_path = self.get_maya_settings().project_path.get()
-        env.set_maya_project_path(maya_project_path)
-        
-        ret = env.get_env()
-        ret['_SMKS_FOR_RENDER_ENV_'] = 'TRUE'
-        return ret
+    def _get_edited_object(self):
+        return self._scene
 
     def get_maya_settings(self):
         parent = self._mng.parent
@@ -271,44 +244,23 @@ class MayaEdit(EditAction):
 class MayaEditor(AbstractEditor):
     
     LABEL = 'Maya (2015)'
+    EDITOR_NAME = 'Maya'
 
     @classmethod
     def accepts_extension(cls, extension):
         return extension in ('ma', 'mb')
 
-    def get_executable(self):
-        return MayaEnv2015.find_maya_exe()
-
-    def _get_maya_context_node(self, edited_object):
+    def _get_context_node(self, edited_object):
         parent = edited_object._mng.parent
         try:
             context_node = parent.get_maya_context()
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.maya').warning('No _maya_context node found')
-            logging.getLogger('kabaret.smks_studio.maya').warning('\n'.join((
-                '<<<<<-------',
-                traceback.format_exc(),
-                '>>>>>-------'
-            )))
+            logging.getLogger('kabaret.smks_studio.maya').warning('No Maya context found for %s<%r>'
+                                                                  % (edited_object.name(), edited_object))
             context_node = self._action._no_context
         return context_node
-    
-    def get_child_env(self):
-        env = MayaEnv2015(os.environ.copy())
-
-        scene = self._action._get_edited_object()
-        context_node = self._get_maya_context_node(scene)
-        env.set_context_oid(context_node.oid())
-        
-        project = context_node.root().project()
-        project_tools_path = project.get_tools_path()
-        env.set_project_tools_path(project_tools_path)
-        maya_project_path = self.get_maya_settings(scene).project_path.get()
-        env.set_maya_project_path(maya_project_path)
-
-        return env.get_env()
 
     def get_maya_settings(self, edited_object):
         parent = edited_object._mng.parent
@@ -318,4 +270,4 @@ class MayaEditor(AbstractEditor):
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
         print "WARNING: There is no maya settings defined. Default settings will be used..."
-        return edited_object.root().project().get_default_settings().maya
+        return self._project.get_default_settings().maya

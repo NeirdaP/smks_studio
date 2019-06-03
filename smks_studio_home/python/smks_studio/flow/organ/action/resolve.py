@@ -28,21 +28,15 @@ class ResolveEnv(object):
         for k, v in sorted(self._env.items()):
             logging.getLogger('kabaret.smks_studio.resolve').debug('%30s %r' % (k, v))
 
+
 class ResolveEdit(EditAction):
 
     ICON = 'resolve'
 
     EDITOR_NAME = 'Resolve'
 
-    def _get_child_env(self, button):
-        env = ResolveEnv(os.environ.copy())
-        return env.get_env()
-
-    def _get_edited_path(self, button):
-        raise NotImplementedError()
-    
     @classmethod
-    def find_executable(cls):
+    def get_default_executable(cls, button):
         paths = [
             r'D:\Blackmagic Design\DaVinci Resolve\Resolve.exe',
             r'C:\Program Files (x86)\Blackmagic Design\DaVinci Resolve\Resolve.exe',
@@ -50,11 +44,14 @@ class ResolveEdit(EditAction):
         for path in paths:
             if os.path.exists(path):
                 return path
-        
+
         raise Exception('Could not find Resolve in standard installation paths: ', paths)
- 
-    def _get_executable(self, button):
-        return self.find_executable()
+
+    def _get_edited_path(self, button):
+        return ''
+
+    def _get_edited_object(self):
+        return None
     
     
 @ExtensionBasedEditAction.add_editor
@@ -67,8 +64,8 @@ class ResolveEditor(AbstractEditor):
         return extension.lower() in ('xml', 'fcpxml', 'edl')
 
     def get_executable(self):
-        return ResolveEdit.find_executable()
+        return ResolveEdit.get_default_executable()
     
-    def get_child_env(self):
+    def get_environment_dict(self, for_rendering=False):
         env = ResolveEnv(os.environ.copy())
         return env.get_env()

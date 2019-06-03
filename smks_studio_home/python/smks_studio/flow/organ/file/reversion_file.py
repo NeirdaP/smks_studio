@@ -991,7 +991,7 @@ class _Reversion_MIXIN(object):
             "# This new version !",
             "# ..."
         )))
-        time.sleep(2)
+        time.sleep(1)
         logging.getLogger('kabaret.smks_studio.file').info("# Should be Ok by now (finger crossed!)")
         
         if not publish_msg:

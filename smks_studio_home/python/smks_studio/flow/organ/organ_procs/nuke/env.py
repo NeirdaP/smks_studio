@@ -104,7 +104,7 @@ class NukeEnv(object):
         else:
             PYTHONPATH = []
             
-        PYTHONPATH.append(self.get_smks_studio_home())
+        PYTHONPATH.append(os.path.abspath(self.get_smks_studio_home()))
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
         
         # We will be using this to run nuke processes

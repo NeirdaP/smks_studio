@@ -33,21 +33,13 @@ class MaxEdit(EditAction):
 
     _alembic_archive = flow.Parent()
 
-    def _get_child_env(self, button):
-        env = MaxEnv(os.environ.copy())
-        return env.get_env()
+    @classmethod
+    def get_default_executable(cls, button):
+        return r'D:\Autodesk\3ds Max 2016\3dsmax.exe'
 
     def _get_edited_path(self, button):
         return self._alembic_archive.filename.get()
-    
-    @classmethod
-    def find_executable(cls):
-        path = r'D:\Autodesk\3ds Max 2016\3dsmax.exe'
-        return path
 
-    def _get_executable(self, button):
-        return self.find_executable()
-    
     
 @ExtensionBasedEditAction.add_editor
 class MaxEditor(AbstractEditor):
@@ -59,8 +51,8 @@ class MaxEditor(AbstractEditor):
         return extension in ('max',)
 
     def get_executable(self):
-        return MaxEdit.find_executable()
+        return MaxEdit.get_default_executable()
     
-    def get_child_env(self):
+    def get_environment_dict(self, for_rendering=False):
         env = MaxEnv(os.environ.copy())
         return env.get_env()

@@ -115,6 +115,32 @@ def ensure_file_exists(path, add_to_reversion, messager):
     
     if add_to_reversion:
         ensure_reversionned(path, messager)
+
+
+def ensure_file_content(path, content, add_to_reversion, force=False):
+    if not os.path.exists(path):
+        dirname = os.path.dirname(path)
+        if not os.path.exists(dirname):
+            os.makedirs(dirname)
+
+    write = False
+    if force:
+        write = True
+    else:
+        try:
+            with open(path) as fh:
+                if not fh.readline():
+                    raise Exception("Empty File")
+        except Exception:
+            write = True
+
+    if write:
+        with open(path, 'w') as fh:
+            fh.write(content)
+
+    if add_to_reversion:
+        ensure_reversionned(path, lambda message: '')
+
     
 def can_write(path, create_parent, messager):
     '''

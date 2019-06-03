@@ -200,25 +200,25 @@ class LocalJob(flow.Action):
 #        env = os.environ.copy()
 #        subprocess.Popen(cmd, shell=True, env=env)
 
-        
+
 class MayaLocalJob(LocalJob):
 
     def submit(self):
-        env = MayaEnv2015(os.environ.copy())
-    
-        #mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
-        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
-        env_dict = env.get_env()
+        import os
 
-        creationflags = 0  # <- NOT USED, replaced by 'start cmd...' and shell=True
+        env = self.root().project().get_environment("Maya")
+
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
+        env_dict = env.get_env(self, base_environment=os.environ.copy())
+
         shell = False
         if self.show_console.get():
-            command_args = ['start', 'cmd', '/C'] + command_args # use /K instead of /C to keep shell open ?
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
-                                                                subprocess.list2cmdline(command_args))
-        subprocess.Popen(command_args, creationflags=creationflags, shell=shell, env=env_dict)
+                                                            subprocess.list2cmdline(command_args))
+        subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
 class ClearJobsAction(flow.Action):
@@ -312,6 +312,7 @@ class Jobs(flow.Map):
     def _update_stats(self, message):
         message.set('No Statistic for this job collection :/')
 
+
 class RunJobAction(flow.Action):
 
     ICON = 'action'
@@ -348,4 +349,3 @@ class RunJobAction(flow.Action):
         self._configure_job(job, button)
         job.submit()
         self._get_jobs(button).touch()
-
