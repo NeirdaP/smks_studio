@@ -317,8 +317,6 @@ class Muster(flow.Object):
         self._log('Error', 'Could not submit job for %s: %s' % (scene_oid, err_description))
 
     def _configure(self):
-        import socket  # native lib
-        # print('>>>> CONFIGURE')
         self._log('Configure', 'Configuring MUSTER environment.')
 
         install_path = str(self.config.install_path.get())
@@ -344,13 +342,11 @@ class Muster(flow.Object):
 
         self._log('Configure', 'Initializing Libraries')
 
-        # print('INIT')
         err = self._MClientAPI.InitializeLibrary("")
         if err.getErrorCode() != 0:
             self.log_error('Initializing Libraries', err.getDescription())
             self._MClientAPI = None
             self._MTemplateAPI = None
-        # print('OK')
 
     def get_session_params(self):
         username, password = self.config.get_user_and_password()
@@ -365,31 +361,24 @@ class Muster(flow.Object):
         if self._MClientAPI is None:
             self._configure()
 
-        # print('SESSION ?')
         self._log('Connecting', 'creating session')
         session = self._MClientAPI.InitializeSession()
-        # print('SESSION :'), session
 
         address = str(self.config.server_address.get())
         port = int(self.config.server_port.get())
 
-        # print('CONNECT ?')
         self._log('Connecting', 'to %s:%i' % (address, port))
         err = self._MClientAPI.Connect(session, address, port)
         if err.getErrorCode() != 0:
             self.log_error('Connecting', err.getDescription())
             return None
-        # print('CONNECTED...')
 
-        # print('AUTH ?')
         username, password = self.config.get_user_and_password()
         self._log('Autenticating', 'as ' + username)
         err = self._MClientAPI.Authenticate(session, username, password)
         if err.getErrorCode() != 0:
             self.log_error('Autenticating', err.getDescription())
             return None
-        # print('AUTH...')
-        # print(session)
         return session
 
     def test(self):
@@ -683,8 +672,6 @@ class Muster(flow.Object):
 
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
 
-        print "----- Start profiling Muster Submit -----"
-
         session = self.get_session()
         if session is None:
             self.submit_error(script_object.oid(), 'Could not connect to muster')
@@ -713,7 +700,7 @@ class Muster(flow.Object):
 
         render_node_names = [str(n) for n in render_node_names]
 
-        logging.getLogger('kabaret.smks_studio.muster').info('-------------- VRay Job --------')
+        logging.getLogger('kabaret.smks_studio.muster').info('-------------- Nuke Job --------')
         logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % dept)
         logging.getLogger('kabaret.smks_studio.muster').info('script_path : %r' % script_path)
         logging.getLogger('kabaret.smks_studio.muster').info('output_path : %r' % output_path)
@@ -734,6 +721,7 @@ class Muster(flow.Object):
         parent_id = self.ensure_folder_exists(session, script_object, dept)
 
         for render_node_name in render_node_names:
+            import time
             render_name = render_node_name
             img_basename = script_basename + '-Render_' + render_name
             output_folder = os.path.join(output_path, img_basename)
@@ -743,7 +731,6 @@ class Muster(flow.Object):
                 os.makedirs(output_folder)
             except OSError:
                 pass
-
             job_name = '%s %s (%s) %s' % (
                 project_name,
                 script_basename,
