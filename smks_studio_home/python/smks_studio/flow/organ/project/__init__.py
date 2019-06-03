@@ -1,3 +1,6 @@
+"""
+OrganProject
+"""
 # lib imports
 import os
 
@@ -19,6 +22,9 @@ from smks_studio.resources import status as _, flow as __, gui as ___
 
 
 class OrganProject(flow.Object, FolderMixin):
+    """
+    This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
+    """
 
     open = flow.Child(Launchers)
 
