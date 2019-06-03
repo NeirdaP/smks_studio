@@ -1,3 +1,7 @@
+"""
+The Film Module list all steps of a shot which are mainly Animation, Lighting and Compo
+"""
+
 # lib imports
 
 import kabaret.flow as flow
