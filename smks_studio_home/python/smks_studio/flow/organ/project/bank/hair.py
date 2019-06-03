@@ -87,7 +87,8 @@ class InitializeHairAction(flow.Action):
             env = self.root().project().get_environment("Maya")
             filename = scene.filename.get()
             file_content = env.empty_file_content(filename)
-            utils.ensure_file_content(filename, file_content, add_to_reversion=True, force='Reset Scene' in button)
+            utils.ensure_file_content(filename, file_content, add_to_reversion=True,
+                                      force=button and 'Reset' in button)
             scene.touch()
 
         return self.get_result(goto=self._hair.oid())
