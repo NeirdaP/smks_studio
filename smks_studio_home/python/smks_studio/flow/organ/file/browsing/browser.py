@@ -350,44 +350,27 @@ class ConvertVideoAction(EditAction):
             self.popen = popen
 
 
-
 class PDPlayer(EditAction):
+    """
+    Run a PDPlayer instance which can play a image sequence. If the sequence contains a meta file, it will use it for
+    defining some montage info, in particular for loading sound file
+    This meta file should be json describing a dict with a 'sound' attribute containing 'filename', 'offset',
+    'source_start', 'source_end'
+    """
 
     TRACK_PROCESS = False
 
     ICON = 'pdplayer'
 
     EDITOR_NAME = 'PDPlayer'
+    occ_multiply = flow.Param(False).ui(editor='bool')
 
     _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.get_first_frame_full_path()
-        path = path.replace('/', '\\')
-        return path
 
     @classmethod
     def get_default_executable(cls, button):
         return 'I:/bin/Pdplayer/pdplayer.exe'
-        
-    def _get_executable(self, button):
-        return self.get_default_executable(button)
 
-class PDPlayerVersions(PDPlayer):
-    '''
-    NB: This will only work with png images :/
-    '''
-
-    EDITOR_NAME = 'PDPlayer Versions'
-    
-    occ_multiply = flow.Param(False).ui(editor='bool')
-
-    def needs_dialog(self):
-        return True
-
-    def _get_versioned_folder(self):
-        raise NotImplementedError()
-    
     def _get_shot(self):
         '''
         Must be implemented to have PDPlayer's work area defined correctly
@@ -399,6 +382,68 @@ class PDPlayerVersions(PDPlayer):
         Must be implemented to have PDPlayer's work area defined correctly
         '''
         return 24
+
+    def _get_edited_path(self, button):
+        path = self._item.get_first_frame_full_path()
+        path = path.replace('/', '\\')
+        return path
+
+    def _get_executable(self, button):
+        return self.get_default_executable(button)
+
+    def _get_command_args(self, button):
+
+        import json
+
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+        if os.path.isdir(filename):
+            directory = filename
+            meta_files = glob.glob1(directory, "*.meta")
+            meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+        else:
+            directory, basename = os.path.split(filename)
+            meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
+        command = [executable]
+        data = {}
+        print "Loading meta: %r" % meta_file
+        if os.path.exists(meta_file):
+            with open(meta_file) as fp:
+                data = json.load(fp)
+            sound = data.get("sound")
+            print "Loading sound: %r" % sound
+            if sound:
+                sound_path = os.path.join(directory, sound["filename"])
+                command += [sound_path, "--begin=%s" % sound["offset"],
+                            "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
+        command.append(filename)
+        if data:
+            command += ["--timeline=%s" % data.get('frame_count'), "--wa_begin=0",
+                        "--wa_end=%s" % data.get('frame_count')]
+        else:
+            command.append("--fps=%s" % self._get_fps())
+            shot = self._get_shot()
+            if shot:
+                wa_end = shot.montage.nb_frames.get()
+                command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
+        if self.occ_multiply.get():
+            command.append('--blend=multiply')
+        print command
+        return command
+
+
+class PDPlayerVersions(PDPlayer):
+    '''
+    NB: This will only work with png images :/
+    '''
+
+    EDITOR_NAME = 'PDPlayer Versions'
+
+    def needs_dialog(self):
+        return True
+
+    def _get_versioned_folder(self):
+        raise NotImplementedError()
     
     def get_buttons(self):
         folder = self._get_versioned_folder()
@@ -412,67 +457,17 @@ class PDPlayerVersions(PDPlayer):
             versions = ['No Version Found :/'] 
         return versions
 
-    def _get_command_args(self, button):
+    def _get_edited_path(self, button):
         version = button
         if ':/' in version:
-            return None
-        
+            return super(PDPlayerVersions, self)._get_edited_path(button)
+
         folder = self._get_versioned_folder()
-        path = folder.get_version_folder(version, in_repo=True)
-        
-        sequences = {}
-        for name in os.listdir(path):
-            #print(name)
-            try:
-                sname, frame, ext = name.rsplit('.', 2)
-            except:
-                continue
-            if ext != 'png':
-                #print('! ext', ext)
-                continue
-            try:
-                frame = int(frame)
-            except:
-                #print('! frame', repr(frame))
-                continue
-            #print('++')
-            sequences[sname] = min(frame, sequences.get(sname,99999999))
-        
-        occ_mult = self.occ_multiply.get()
-        args = []
-        for sname, first in sequences.iteritems():
-            img_path = os.path.join(path, '%s.%04d.png' % (sname, first))
-            logging.getLogger('kabaret.smks_studio.file').info(img_path)
-            this_args = [
-                img_path,
-                '--force_sequence',
-                '--begin=%s' % (first,),
-                '--alpha=ignore'
-            ]
-            if occ_mult and 'occlusion' in sname.lower():
-                this_args.append('--blend=multiply')
-                args = args+this_args
-            else:
-                args = this_args+args
-        fps = self._get_fps()
-        shot = self._get_shot()
-        wa_end = 0
-        if shot:
-            wa_end = shot.montage.nb_frames.get()
-
-        args += [
-            '--fps=%s' % (fps,),
-            '--counter=frame',
-            '--frame_base=1',
-            '--timeline_fit_all_layers',
-            '--timeline_fit_all_layers',  # needed twice !!
-            '--wa_begin=0',
-            '--wa_end=%i' % (wa_end,),
-        ]
-        
-        return [self.get_default_executable(button)]+args
+        return folder.get_version_folder(version, in_repo=True)
 
 
+
+        
 class Hannah(EditAction):
 
     TRACK_PROCESS = False

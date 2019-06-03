@@ -1,3 +1,6 @@
+"""
+This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
+"""
 import os
 import datetime
 

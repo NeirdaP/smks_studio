@@ -46,6 +46,8 @@ def render_blast(
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
         file_pattern = blast.seq_pattern()
+        meta_file = blast.meta_file if os.path.isfile(blast.meta_file or '') else None
+        sound_file = blast.sound_file if os.path.isfile(blast.sound_file or '') else None
     except Exception:
         maya_assets_module.close_current_scene(worker.message)
         shutil.rmtree(_tmp_directory)
@@ -58,7 +60,12 @@ def render_blast(
     for name in to_copy:
         print('Copying %s -> %s' % ('%s/%s' % (blast_path, name), output_folder))
         shutil.copyfile('%s/%s' % (blast_path, name), '%s/%s' % (output_folder, name))
-
+    if meta_file:
+        print('Copying %s -> %s' % (blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file))))
+        shutil.copyfile(blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file)))
+        if sound_file:
+            print('Copying %s -> %s' % (blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
+            shutil.copyfile(blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file)))
     worker.set_progress(9, NB_STEPS, 'Cleaning')
     shutil.rmtree(_tmp_directory)
     worker.set_progress(NB_STEPS, NB_STEPS, 'Ended.')
@@ -349,6 +356,20 @@ class BlastParams(flow.Object):
             def get_render_size(self):
                 return int(_submit_.width.get_default_value()), int(_submit_.height.get_default_value())
 
+            def get_available_audios(self):
+                import re
+                audio_node_pattern = re.compile("createNode audio -n\s+\"(\w+)\"")
+                audios = []
+                with open(self.scene_path) as fp:
+                    line = fp.readline()
+                    while line:
+                        if line.startswith("create"):
+                            match = audio_node_pattern.search(line)
+                            if match:
+                                audios.append(match.group(1))
+                        line = fp.readline()
+                return audios
+
         dialog = QtWidgets.QDialog()
         dialog.manager = StandalonePlayBlastManager(self.range, None, None, None, None, None,
                                           self.cam_names.resolved(),
@@ -624,7 +645,7 @@ class PublishBlastAction(flow.Action):
             validate: <bool, should the blast and the scene be validated to trigger pipeline actions>
             blast_path: <path to the local store blast folder>,
             blast_pattern: <pattern to select all the blast files inside blast_path>,
-            
+            meta_file: sequence meta data file
         The returned value is a dict like:
             version: the name of the version added to the new blast (and anim scene)
             published_path: the path of the published folder
@@ -640,6 +661,12 @@ class PublishBlastAction(flow.Action):
         validate = blast_info['validate']
         src_path = blast_info['blast_path']
         src_pattern = blast_info['blast_pattern']
+        meta_file = blast_info.get('meta_file')
+        if meta_file and not os.path.isfile(meta_file):
+            meta_file = None
+        sound_file = blast_info.get('sound_file')
+        if sound_file and not os.path.isfile(sound_file):
+            sound_file = None
 
         blast_folder = self._blast.folder
         versions = blast_folder.get_incremental_versions()
@@ -682,6 +709,10 @@ class PublishBlastAction(flow.Action):
         log.info('Listing Blast files to copy:')
         log.info(src_path)
         log.info(src_pattern)
+        if meta_file:
+            log.info(meta_file)
+            if sound_file:
+                log.info(sound_file)
 
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         import glob, shutil
@@ -689,7 +720,12 @@ class PublishBlastAction(flow.Action):
         for name in to_copy:
             print('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
             shutil.copy('%s/%s' % (src_path, name), dst)
-
+        if meta_file:
+            print('Copying %s -> %s' % (meta_file, dst))
+            shutil.copy(meta_file, dst)
+            if sound_file:
+                print('Copying %s -> %s' % (sound_file, dst))
+                shutil.copy(sound_file, dst)
         # trigger validation pipeline if needed:
         if validate:
             anim_scene.trigger_on_validate()

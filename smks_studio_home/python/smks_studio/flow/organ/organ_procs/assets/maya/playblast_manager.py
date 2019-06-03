@@ -1,3 +1,7 @@
+"""
+This module contains utils for creating Blast with specific parameters
+"""
+
 from __future__ import with_statement
 
 import contextlib
@@ -47,6 +51,7 @@ ALL_DISPLAY_TYPES = _DISPLAY_TYPE_TO_MENU_NAME.keys()
 
 class PlayblastError(RuntimeError):
     pass
+
 
 class _DisplayOption(object):
 
@@ -243,6 +248,10 @@ ALL_DISPLAY_OPTION_TYPES = (
 
 
 class BlastInfos(object):
+    """
+    This class is a data structure containing parameters used for the Blast creation. It can be serialized and used to
+    create the Blast in another Maya (asynchronously with Mayapy for example)
+    """
 
     INFO_ATTRS = (
         'user',
@@ -261,6 +270,8 @@ class BlastInfos(object):
         'hud_options',
         'timestamp',
         'published_version',
+        'meta_file',
+        'sound_file'
     )
 
     @classmethod
@@ -343,6 +354,7 @@ class BlastInfos(object):
         self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
         self.bg_color = (160, 160, 160)
         self.display_types = self.camera = self.sound = ''
+        self.sound_file = self.meta_file = None
         self.display_options = []
         self.hud_options = {}
         self.published_version = None
@@ -370,6 +382,8 @@ class BlastInfos(object):
         self.has_mov = False
         self.has_seq = False
         self.scene_path = ''
+        self.sound_file = None
+        self.meta_file = None
 
     def info_name(self):
         return 'infos.py'
@@ -383,7 +397,11 @@ class BlastInfos(object):
     
     def seq_pattern(self, frame_pattern='*'):
         return os.path.basename(os.path.dirname(self.path))+('.%s.png' % (frame_pattern,))
-    
+
+    def seq_meta_file_path(self):
+        filename = self.seq_pattern().split('.', 1)[0] + '.meta'
+        return os.path.join(self.seq_path(), filename)
+
     def seq_path(self):
         '''this is the abs path of the sequence folder'''
         return os.path.join(self.path, 'SEQ')
@@ -455,6 +473,12 @@ class BlastInfos(object):
 
 
 class PlayBlastManager(object):
+    """
+    Here is the main manager for running Maya blast, it must be initialized with default value and scene info.
+    The created blast will be stored in the local storage which is specified by local_path.
+    You can create a video Blast or an image sequence, in the second case, a meta file will be created to specified
+    the blast sound if one is used and its montage info (start, end, ...)
+    """
     
     def __init__(self, montage_range_value, play_seq_action,
                  play_movie_action, play_bab_action, explore_action,
@@ -562,6 +586,27 @@ class PlayBlastManager(object):
 
     def blast(self, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
               display_types, display_options, hud_options):
+        """
+        Make a new blast into the defined local path.
+        :param type: Blast type, can be playblast_manager.MOV or playblast_manager.SEQ. the first one make a video blast and
+        the second one make a image sequence
+        :param camera: The name of the camera from which we make the blast
+        :param sound: The maya sound object which contains the sound file. Can be None, otherwise the sound will be
+        integrated to the video if the type is MOV or specified in the meta file in the other case.
+        :param start: first frame number
+        :param end: last frame number
+        :param width: output resolution
+        :param height: output resolution
+        :param scale: output quality (float: 0.5 for half, 1 for full)
+        :param bg_color: tuple of RGB defining the background color. Can be None, in this case, the background sould
+        be transparent.
+        :param supa_distord_compatible: Use the supa distord to simulate the distortion which can be processed by Nuke
+        :param display_types:
+        :param display_options: list
+        :param hud_options: dict with different parameter defining HUD appearance ('text_background', 'text_color',
+        'block_size', ...)
+        :return: the created blast info (see BlastInfo)
+        """
         scene_name = self._assert_current_scene()
         blast = BlastInfos.create(self.local_path, scene_name, camera, sound, start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types, display_options, hud_options)
@@ -963,6 +1008,42 @@ class PlayBlastManager(object):
 
             self._restore_camera(restore_data)
 
+    def _make_meta_data_file(self, blast):
+        import shutil
+        from json import dump
+        from . import get_maya_frame_rate
+
+        maya = self._get_maya()
+
+        unit = maya.cmds.currentUnit(q=True, time=True)
+        frame_count = (blast.end - blast.start)
+        meta_data = {
+            "frame_rate": get_maya_frame_rate(unit),
+            "frame_count": frame_count
+        }
+        meta_file = blast.seq_meta_file_path()
+        directory = os.path.dirname(meta_file)
+        if blast.sound:
+            sound_file = maya.cmds.sound(blast.sound, q=True, file=True)
+            filename = os.path.basename(sound_file)
+            dest_sound_file = os.path.join(directory, filename)
+            shutil.copyfile(sound_file, dest_sound_file)
+            source_start = maya.cmds.sound(blast.sound, q=True, sourceStart=True)
+            source_end = maya.cmds.sound(blast.sound, q=True, sourceEnd=True)
+            offset = maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start
+            meta_data["sound"] = {
+                "filename": filename,
+                "offset": offset,
+                "source_start": source_start,
+                "source_end": source_end
+            }
+            blast.sound_file = dest_sound_file
+        with open(meta_file, 'w') as fp:
+            dump(meta_data, fp)
+        blast.meta_file = meta_file
+        blast.write_info(True)
+        return meta_file
+
     def _do_blast(self, type, blast):
         '''
         type must be one of .cmds.MOV / .cmds.SEQ
@@ -983,7 +1064,9 @@ class PlayBlastManager(object):
                 dir = blast.seq_path()
                 if not os.path.exists(dir):
                     os.makedirs(dir)
-                path = dir+'/'+blast.seq_pattern().split('.')[0]
+                filename = blast.seq_pattern().split('.')[0]
+                path = dir+'/'+filename
+                self._make_meta_data_file(blast)
             
             path = path.replace('\\', '/')
 
@@ -1100,7 +1183,9 @@ class PlayBlastManager(object):
             'publish_message': publish_message,
             'validate': validate,
             'blast_path': blast.seq_path(),
-            'blast_pattern': blast.seq_pattern()
+            'blast_pattern': blast.seq_pattern(),
+            'meta_file': blast.meta_file,
+            'sound_file': blast.sound_file,
         }
 
         blast.published_version = '(publish in progress)'

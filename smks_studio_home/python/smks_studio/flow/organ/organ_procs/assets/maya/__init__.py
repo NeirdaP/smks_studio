@@ -1,4 +1,6 @@
-
+"""
+This module contains some wrapper of maya cmds function
+"""
 from __future__ import absolute_import  # this modules name "maya" clashes w/ "maya.cmds" from mayapy...
 import contextlib
 
@@ -16,6 +18,26 @@ def is_mayapy(messager):
         return False
     return True
 
+
+_to_unit = {
+    15: 'game', 24: 'film', 25: 'pal',
+    30: 'ntsc', 48: 'show', 50: 'palf',
+    60: 'ntscf',
+}
+_to_rate = dict([(value, key) for key, value in _to_unit.iteritems()])
+
+
+def get_maya_time_unit(frame_rate):
+    return _to_unit.get(frame_rate, '%sfps' % frame_rate)
+
+
+def get_maya_frame_rate(time_unit):
+    time_unit = time_unit.strip()
+    if 'fps' in time_unit:
+        return int(time_unit.replace('fps', ''))
+    return _to_rate[time_unit]
+
+
 def apply_maya_settings(settings, messager):
     '''
 ---------------------
@@ -31,23 +53,12 @@ FETCHED MAYA SETTINGS
 ---------------------
 ---------------------
     '''
-    print('Organ Applying Maya Settings.')
     import maya.cmds #@UnresolvedImport outside maya
 
     frame_rate = settings.get('frame_rate') or 25
-    print('   FrameRate: %r' % frame_rate)
 
     def set_frame_rate(rate):
-        to_unit = {
-            15:    'game',
-            24:    'film',
-            25:    'pal',
-            30:    'ntsc',
-            48:    'show',
-            50:    'palf',
-            60:    'ntscf',
-        }
-        units = to_unit.get(rate, '%sfps' % rate)
+        units = get_maya_time_unit(rate)
         maya.cmds.currentUnit(time=units)
         maya.cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
 
@@ -55,38 +66,31 @@ FETCHED MAYA SETTINGS
     
     w = settings.get('width', 10)
     h = settings.get('height', 10)
-    print('   Width: %r'%w)
-    print('   Height: %r'%h)
     if w != -1:
         maya.cmds.setAttr("defaultResolution.width", w)
     if h != -1:
         maya.cmds.setAttr("defaultResolution.height", h)
 
     padding = settings.get('padding', 4)
-    print('   Padding: %r'%padding)
     maya.cmds.setAttr("defaultRenderGlobals.extensionPadding", padding)
 
     calculated_dar = w/(h*1.0)
-    print('   DeviceAspectRatio (calculated): %r'%calculated_dar)
-    maya.cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar) 
+    maya.cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar)
 
     par = settings.get('pixel_aspect_ratio', 1.0)
-    print('   PixelAspectRatio: %r'%par)
     maya.cmds.setAttr("defaultResolution.pixelAspect", par)
 
     proj_path = settings.get('maya_project_path')
     if proj_path is None:
-        print('   Warning: Maya Project Path not found in settings.')
+        messager('   Warning: Maya Project Path not found in settings.')
     else:
-        print('   Maya Project Path:', proj_path)
         utils.ensure_dir_exists(proj_path, add_to_reversion=False, messager=messager)
         maya.mel.eval('setProject("%s")'%proj_path)
     
     user_away_path = settings.get('user_away_path')
     if user_away_path is None:
-        print('   Warning: User Away Path not found in settings.')
+        messager('   Warning: User Away Path not found in settings.')
     else:
-        print('   User Away Path:', user_away_path)
         utils.ensure_dir_exists(user_away_path, add_to_reversion=False, messager=messager)
 
 

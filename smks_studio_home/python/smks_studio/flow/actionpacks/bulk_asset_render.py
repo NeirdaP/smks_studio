@@ -7,7 +7,6 @@ import getpass
 from kabaret import flow
 
 from smks_studio.flow.organ.file.file import File
-from smks_studio.flow.organ.file.maya import MayaSceneMayaProcs
 
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.file.browsing.browser import PDPlayer
@@ -245,6 +244,7 @@ class RenderScene(UnversionnedMayaScene):
 
     def maya_build(self, new_scene=False, casting=True, with_lightset=True, poses=True, save_to=None):
         import maya.cmds
+        from smks_studio.flow.organ.organ_procs.assets.maya import apply_maya_settings
 
         if new_scene:
             maya.cmds.file(new=True, force=True)
@@ -255,8 +255,7 @@ class RenderScene(UnversionnedMayaScene):
         project = self.root().project()
         def messager(*args):
             print(' '.join([str(i) for i in args ]))
-        MayaSceneMayaProcs.apply_settings_script(
-            messager,
+        apply_maya_settings(
             dict(
                 padding=4,
                 pixel_aspect_ratio=1.0,
@@ -265,7 +264,8 @@ class RenderScene(UnversionnedMayaScene):
                 frame_rate=25,
                 maya_project_path=project.get_maya_project_path(),
                 user_away_path=project.get_user_away_path(),
-            )
+            ),
+            messager
         )
 
         if casting:

@@ -206,17 +206,11 @@ class Shot(GenericShot):#, NamedConfigProvider):
 
     def _sync_film_settings(self, logger):
         import re
+        from smks_studio.flow.organ.organ_procs.assets.maya import get_maya_frame_rate
+
         resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
         frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
-        to_value = {
-            'game': 15,
-            'film': 24,
-            'pal': 25,
-            'ntsc': 30,
-            'show': 48,
-            'palf': 50,
-            'ntscf': 60,
-        }
+
         if self.anim.scene.exists.get():
             with open(self.anim.scene.path()) as fd:
                 content = fd.read()
@@ -230,7 +224,7 @@ class Shot(GenericShot):#, NamedConfigProvider):
                 if not match:
                     logger("Cannot find frame_rate info in maya for %r" % self.name())
                     return
-                self.sequence.film.settings.image.frame_rate.set(to_value.get(match.group(1), 25))
+                self.sequence.film.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
         logger(" Sync Settings of", self.oid(), "done")
 
 
