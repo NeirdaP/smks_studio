@@ -12,6 +12,15 @@ from ..file.file import File
 from ..file.video import ConversionParameters
 
 
+def map_linux_path(path):
+    path = path.replace('\\', '/')
+    if path.startswith('X:'):
+        path = path.replace('X:', '/data/SMKS_DEV')
+    else:
+        path = path.replace('P:', '/data/SMKS_SITE/WORKING')
+    return path
+
+
 class CreateMountScriptAction(flow.Action):
     
     _rvs_admin = flow.Parent()
@@ -353,7 +362,7 @@ class InitializeProject(flow.Action):
         return """screen -d -m -S %(name)s
 screen -S %(name)s -X stuff "su -l rvs_user `echo -ne '\\015'`"
 screen -S %(name)s -X stuff "source %(project_mount_script)s `echo -ne '\\015'`"
-        """ % {'name': project.name(), 'project_mount_script': script_path}
+        """ % {'name': project.name(), 'project_mount_script': map_linux_path(script_path)}
 
     def create_linux_script(self):
         admin = self._admin.reversion
