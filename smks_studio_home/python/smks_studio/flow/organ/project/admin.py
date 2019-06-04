@@ -42,6 +42,10 @@ class CreateMountScriptAction(flow.Action):
         script_content = admin.get_mount_command()
         script_path = self.script_path()
         import io
+        try:
+            os.makedirs(os.path.dirname(script_path))
+        except OSError:
+            pass
         with io.open(script_path, 'w', newline='\n') as fh:
             fh.write(script_content)
         self.message.set('Script saved:\n%s'%(script_path,))
