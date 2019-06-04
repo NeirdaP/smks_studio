@@ -78,7 +78,7 @@ class CloneAction(flow.Action):
         import sys
 
         from kabaret.app.ui.gui.styles import StylesManager
-        style =  StylesManager.get().get_default_style()
+        style = StylesManager.get().get_default_style()
         style = style.__module__ + "." +  style.__class__.__name__
 
         self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', style],
