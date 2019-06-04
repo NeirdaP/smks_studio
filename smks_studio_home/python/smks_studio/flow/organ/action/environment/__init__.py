@@ -322,7 +322,7 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "C:\\", "C:\\Program Files", "D:\\", "E:\\", "I:\\bin"]
+        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
         mayas = []
         version = str(self.get_value(self.version))
         for disk in install_disks:
