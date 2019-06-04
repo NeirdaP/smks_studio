@@ -88,19 +88,6 @@ class VrakEnvironment(Environment):
         self._env['SLOP_PLUGIN_PATH'] = ';'.join(plugin_paths)
         self._env['python_exe'] = self.find_exe()
 
-    def setup_python_path(self):
-        import sys
-        import socket  # socket is imported from native Lib
-
-        python_dir = os.path.dirname(os.path.dirname(socket.__file__))
-
-        logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
-        PYTHONPATH = [
-            os.path.abspath(path) for path in sys.path
-            if python_dir not in path
-        ]
-        self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
-
     def empty_file_content(self, filename):
         import datetime
         file_content = \
