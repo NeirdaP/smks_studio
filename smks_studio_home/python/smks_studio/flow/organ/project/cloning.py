@@ -81,7 +81,8 @@ class CloneAction(flow.Action):
         style =  StylesManager.get().get_default_style()
         style = style.__module__ + "." +  style.__class__.__name__
 
-        self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', style])
+        self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', style],
+                                                env=os.environ)
 
     def run(self, button):
         if button == self.OK:
