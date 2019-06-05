@@ -41,10 +41,14 @@ def show(proj_name, project_python_path, stage_path=None):
     import slop.gui.embedded
 
     from maya.OpenMayaUI import MQtUtil
-    import shiboken
+    try:
+        from shiboken import wrapInstance
+    except ImportError:
+        from shiboken2 import wrapInstance
+
 
     mayaMainWindowPtr = MQtUtil.mainWindow()
-    main_window = shiboken.wrapInstance(long(mayaMainWindowPtr), QtWidgets.QMainWindow)
+    main_window = wrapInstance(long(mayaMainWindowPtr), QtWidgets.QMainWindow)
 
     import vrak
     vrak_path = os.path.dirname(vrak.__file__)

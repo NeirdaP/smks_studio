@@ -1,4 +1,4 @@
-# lib imports
+import os
 
 import kabaret.flow as flow
 
@@ -9,10 +9,11 @@ import kabaret.flow as flow
 from smks_studio.flow.organ.task import Task
 from ...file.maya import MayaScene
 
+
 class MayaShotTaskScene(MayaScene):
     
     _shot_task = flow.Parent()
-    
+
     def path_basename(self):
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
@@ -27,7 +28,10 @@ class MayaShotTaskScene(MayaScene):
         seq_name = seq.name()
         film_name = film.name()
         
-        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
+        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext
+
+    def get_environment_namespace(self):
+        return self._shot_task.env_namespace()
 
 
 class ShotTask(Task):
@@ -42,3 +46,6 @@ class ShotTask(Task):
 
     def get_image_settings(self):
         return self.get_settings().image
+
+    def env_namespace(self):
+        return self.name().title()

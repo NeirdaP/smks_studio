@@ -70,14 +70,15 @@ class InitializeSetupAction(flow.Action):
         if not force:
             if self._setup.scene.exists.get():
                 self._setup.log.add_entry('Initialize', 'Init Aborted: scene exists!')
-        publish_message = 'Setup Init to empty scene'
-        assets_module.init_maya_scene(self._setup.scene.filename.get(), publish_message)
-        self._setup.log.add_entry('Initialize', 'Init with empty scene.')
+        import smks_studio.flow.organ.organ_procs.utils as utils
 
-        # This must be called because smks_studio.organ has validated the scene outside the flow:
-        # Prevent pipeline process because the scene is empty
-        # self._facial.scene.trigger_on_validate()
-        
+        scene = self._setup.scene
+        env = self.root().project().get_environment("Maya")
+        filename = scene.filename.get()
+        file_content = env.empty_file_content(filename)
+        utils.ensure_file_content(filename, file_content, add_to_reversion=True, force=force)
+        scene.touch()
+
     def do_init_from_mod(self, force=False):
         if not force:
             if self._setup.scene.exists.get():

@@ -15,12 +15,16 @@ from .launchers import Launchers
 # smks_studio.flow.organ imports
 from ..file.path import FolderMixin
 from ..muster import Muster
-
+from .environment_manager import EnvironmentManager
 
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
 
+
 class OrganProject(flow.Object, FolderMixin):
+    """
+    This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
+    """
 
     open = flow.Child(Launchers)
 
@@ -36,6 +40,7 @@ class OrganProject(flow.Object, FolderMixin):
     muster = flow.Child(Muster)
 
     admin = flow.Child(Admin)
+    environments = flow.Child(EnvironmentManager)
     
     def __init__(self, *args, **kwargs):
         super(OrganProject, self).__init__(*args, **kwargs)
@@ -93,6 +98,9 @@ class OrganProject(flow.Object, FolderMixin):
         settings_dict = settings.image.as_dict()
         settings_dict.update(settings.maya.as_dict())
         return settings_dict
+
+    def get_environment(self, env_name):
+        return self.environments.get_environment(env_name)
     
     def get_repo_path(self, abs_work_path):
         '''

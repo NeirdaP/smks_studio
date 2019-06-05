@@ -555,6 +555,7 @@ class Muster(flow.Object):
         muster_env = dict((key, value) for key, value in muster_env.iteritems()
                           if 'muster' not in key.lower() or 'muster' not in value.lower())
         muster_env['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
+        muster_env = dict((key, str(value)) for key, value in muster_env.iteritems() if value)
         process = subprocess.Popen([os.path.join(self.config.install_path.get(), "MPython"), '-c', script],
                                    env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.watch_process(process)
@@ -564,7 +565,7 @@ class Muster(flow.Object):
             dept, project_tools_path,
             scene_object, vrak_object, output_path, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
-            first, last, step, image_extension, image_width, image_height, env,
+            first, last, step, image_extension, image_width, image_height, environment,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
         import json
@@ -621,9 +622,9 @@ class Muster(flow.Object):
 
                 specific_params = {
                     'MAYADIGITS': ('int', 1),
-                    'KABARET_CLUSTER_ARGS': (
-                    'string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-                    'ENV_OID': ('string', "NOT_IMPLEMENTED"),
+                    'KABARET_CLUSTER_ARGS':
+                        ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+                    'ENV_OID': ('string', environment.oid()),
                 }
                 image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
 
@@ -647,7 +648,7 @@ class Muster(flow.Object):
                     dept=dept, job_file=scene_path, job_project=maya_project_path, paused=paused,
                     specific_params=specific_params,
                     output_folder=destination_folder, frames=(first, last, step),
-                    env=env,
+                    env=environment.get_env(None, for_rendering=True),
                     extra=extra,
                     notes=notes
                 )
@@ -663,12 +664,10 @@ class Muster(flow.Object):
             script_object, output_path, version,
             render_node_names,
             first, last, step, image_extension,
-            env, width, height,
+            environment, width, height,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]
     ):
-        '''
-        NB: output_path must be in WORK and a versionned folder, each revision will contain sub folder per write node.
-        '''
+        import json
 
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
 
@@ -708,7 +707,6 @@ class Muster(flow.Object):
         logging.getLogger('kabaret.smks_studio.muster').info('render nodes: %r' % render_node_names)
         logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
         logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
-        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % str(len(env)))
         logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
         logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % priority)
         logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % packet_size)
@@ -719,6 +717,13 @@ class Muster(flow.Object):
 
         job_ids = []
         parent_id = self.ensure_folder_exists(session, script_object, dept)
+
+        specific_params = {
+            'MAYADIGITS': ('int', 1),
+            'KABARET_CLUSTER_ARGS':
+                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+            'ENV_OID': ('string', environment.oid()),
+        }
 
         for render_node_name in render_node_names:
             import time
@@ -739,7 +744,8 @@ class Muster(flow.Object):
             )
             image_name = os.path.join(output_folder, img_basename) + '.%04d.' + image_extension
 
-            this_env = env.copy()
+            this_env = environment.get_env(None, for_rendering=True)
+
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
             this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
@@ -753,7 +759,9 @@ class Muster(flow.Object):
                 parent_id=parent_id, job_name=job_name, priority=priority,
                 packet_size=packet_size, pools=pools, project_name=project_name,
                 dept=dept, job_file=script_path, job_project='', paused=paused,
-                output_folder=output_folder, frames=(first, last, step), env=this_env,
+                output_folder=output_folder, frames=(first, last, step),
+                specific_params=specific_params,
+                env=this_env,
                 extra=extra,
                 notes=notes
             )
