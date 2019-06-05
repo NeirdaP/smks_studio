@@ -53,7 +53,7 @@ def install_kabaret_client():
             
             settings = QtCore.QSettings()
             showRepr = settings.value("kabaret_%s/showRepr" % self.objectName(), '')
-            self.show(dockable=True, area='left')
+            self.show(dockable=True, area='left', floating=False, width=300)
 
             if int(cmds.about(version=True)) > 2015:
                 self.workspace_control = self.objectName() + "WorkspaceControl"
