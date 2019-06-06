@@ -53,23 +53,17 @@ def install_kabaret_client():
             
             settings = QtCore.QSettings()
             showRepr = settings.value("kabaret_%s/showRepr" % self.objectName(), '')
-            self.show(dockable=True, area='left', floating=False, width=300)
+            self.show(dockable=True, area='left', floating=False, width=200)
 
             if int(cmds.about(version=True)) > 2015:
                 self.workspace_control = self.objectName() + "WorkspaceControl"
 
-                workspaces = cmds.lsUI(type='workspaceControl')
+                self.hide()
+                cmds.workspaceControl(self.workspace_control, e=True,
+                                      dockToMainWindow=['left', True],
+                                      restore=True)
 
-                sibling_workspace = ''
-                for workspace in workspaces:
-                    if 'toolbox' in workspace.lower():
-                        sibling_workspace = workspace
-                        break
-                if sibling_workspace:
-                    cmds.workspaceControl(
-                        self.workspace_control, e=True, wp="preferred", width=250,
-                        dockToPanel=[sibling_workspace, "left", True]
-                    )
+            print showRepr
             if showRepr and 'left' not in showRepr:
                 exec 'self.' + showRepr in globals(), locals()
             return self
@@ -95,9 +89,9 @@ def install_kabaret_client():
 
         def create_docked_view_dock(self, view, hidden=False, area=None):
             dock = MayaDock(self.main_window)
+            dock.setObjectName('Kabaret_%i' % (len(self._docks),))
             dock.setWindowTitle("Kabaret Context")
             dock.setWidget(view)
-            dock.setObjectName('Dock_%s_%i' % (view.objectName(), len(self._docks),))
 
             # Auto tabify views of matching type name:
             self._docks.append(dock)
