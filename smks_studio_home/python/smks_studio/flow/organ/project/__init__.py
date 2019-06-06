@@ -54,6 +54,9 @@ class OrganProject(flow.Object, FolderMixin):
             except:
                 raise RuntimeError('Access not allowed to project %r'%self.name())
 
+    def get_launcher_oid(self):
+        return self.open.oid()
+
     def path_dirname(self):
         return os.path.join(self.store.get(), self.name())
 

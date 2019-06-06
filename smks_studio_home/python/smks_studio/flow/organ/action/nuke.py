@@ -11,7 +11,7 @@ from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
 class NukeEdit(EditAction):
 
-    ICON = 'nuke10'
+    ICON = 'nuke'
 
     EDITOR_NAME = 'Nuke'
 
