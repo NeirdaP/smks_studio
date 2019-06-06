@@ -45,7 +45,7 @@ class ResolveEdit(EditAction):
             if os.path.exists(path):
                 return path
 
-        raise Exception('Could not find Resolve in standard installation paths: ', paths)
+        raise Exception('Could not find Resolve in standard installation paths: %s' % paths)
 
     def _get_edited_path(self, button):
         return ''
