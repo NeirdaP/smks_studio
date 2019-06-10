@@ -55,9 +55,11 @@ class FlowLayout(QtWidgets.QLayout):
         return QtCore.QSize(min_width, min_height)
 
     def doLayout(self, rect, testOnly):
-        x = rect.x() + self.contentsMargins().left()
+        line_start = rect.x() + self.contentsMargins().left()
+        x = line_start
         y = rect.y() + self.contentsMargins().top()
         lineHeight = 0
+        current_line_items = []
 
         for item in self.itemList:
             widget = item.widget()
@@ -69,17 +71,39 @@ class FlowLayout(QtWidgets.QLayout):
             else:
                 spaceX = spaceY = 0
 
-            if x + item.sizeHint().width() > rect.right():
-                x = rect.x() + self.contentsMargins().left()
-                y = y + lineHeight + spaceY
-                lineHeight = 0
-
-            lineHeight = max(lineHeight, item.sizeHint().height())
+            area = QtCore.QRect(QtCore.QPoint(x, y), item.sizeHint())
             if not testOnly:
-                item.setGeometry(QtCore.QRect(QtCore.QPoint(x, y), item.sizeHint()))
-            x = x + item.sizeHint().width() + spaceX
+                item.setGeometry(area)
+                area.setSize(item.sizeHint())
 
-        height = y + lineHeight - rect.y() + self.contentsMargins().bottom()
+            if area.right() > rect.right():
+                area.moveTo(QtCore.QPoint(line_start, y))
+                for item_area in current_line_items:
+                    if item_area.contains(area):
+                        if item_area.height() + area.height() + spaceY < lineHeight:
+                            area.moveTo(QtCore.QPoint(item_area.x(), item_area.bottom() + spaceY))
+                        else:
+                            area.moveTo(QtCore.QPoint(item_area.right() + spaceX, y))
+                if area.right() > rect.right() or area.bottom() - y > lineHeight:
+                    y = y + lineHeight + spaceY
+                    area.moveTo(QtCore.QPoint(line_start, y))
+                    lineHeight = 0
+                    current_line_items = [area]
+                else:
+                    i = 0
+                    for line_item in current_line_items:
+                        if line_item.left() > area.left():
+                            break
+                        i = i + 1
+                    current_line_items.insert(i, area)
+            else:
+                current_line_items.append(area)
+            lineHeight = max(lineHeight, area.height())
+            if not testOnly:
+                item.setGeometry(area)
+            x = area.right() + spaceX
+
+        height = y + lineHeight + self.contentsMargins().bottom()
         return height
 
 
@@ -96,7 +120,7 @@ class LauncherDialog(QtWidgets.QDialog):
         self.session = session
 
         main_layout = FlowLayout(self)
-        main_layout.setSpacing(5)
+        main_layout.setSpacing(8)
         self.setLayout(main_layout)
         self.buttons = {}
 

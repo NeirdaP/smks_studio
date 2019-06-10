@@ -199,6 +199,7 @@ class OpenGuerillaAction(_NullableNoArgExecution):
 class OpenKritaAction(_NullableNoArgExecution):
     ICON = 'krita'
     EXES = (
+        r'C:\software\krita\bin\krita.exe'
         r'I:\bin\krita\bin\krita.exe',
         r'D:\krita\bin\krita.exe'
     )
@@ -219,6 +220,8 @@ class OpenZbrushAction(_NullableNoArgExecution):
 class OpenSubstanceAction(_NullableNoArgExecution):
     ICON = 'substance'
     EXES = (
+        r'C:\software\SubstancePainter\2019.1.0.3020\Substance Painter.exe',
+        r'C:\software\Substance Painter 2\Substance Painter 2.exe',
         r'D:\Allegorithmic\Substance Painter\Substance Painter.exe',
         r'D:\Allegorithmic\Substance Painter 2\Substance Painter 2.exe',
         r'I:\bin\Allegorithmic\Substance Painter\Substance Painter.exe',
@@ -229,6 +232,7 @@ class OpenSubstanceAction(_NullableNoArgExecution):
 class OpenMariAction(_NullableNoArgExecution):
     ICON = 'mari'
     EXES = (
+        r'C:\software\TheFoundry\Mari\4.0v1\Bundle\bin\Mari4.0v1.exe',
         r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe',
     )
 
@@ -252,6 +256,27 @@ class OpenHoudiniCoreAction(_NullableNoArgExecution):
     EXES = (
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
     )
+
+
+class OpenKabaretAction(EditAction):
+    ICON = ('icons.gui', 'kabaret_icon')
+
+    @classmethod
+    def get_default_executable(cls, button):
+        import sys
+        return sys.executable
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
+
+    def _get_command_args(self, button):
+        import sys
+        executable = self._get_executable(button)
+        argv = sys.argv
+        return [executable, "-m"] + argv
 
 
 class OpenMusterAction(OpenMusterConsoleAction):
@@ -283,6 +308,7 @@ class Launchers(flow.Object):
     text_editor = flow.Child(OpenTextEditorAction).ui(group='Text')
 
     smedge = flow.Child(OpenSmedgeAction).ui(group='Others')
+    kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Dispatcher')
