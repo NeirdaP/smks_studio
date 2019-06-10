@@ -267,26 +267,36 @@ class ConvertVideoAction(EditAction):
 
         path = self._item.full_path.get()
         mins, seconds = "<minutes>", "<seconds>"
+        width, height = preset.frame_width.get(), preset.frame_height.get()
         if self.export_name.get():
             basename = self.export_name.get().split('[')[0]
         else:
             basename = os.path.basename(path)
         if os.path.isdir(path):
             frame_rate = preset.frame_rate.get()
-            try:
-                seconds = len([filename for filename in os.listdir(path)
-                               if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
-            except OSError:
-                seconds = 0
-            mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+            info = ConvertVideo.get_sequence_info(path, frame_rate)
+            if info:
+                mins, seconds = info['minutes'], info['seconds']
+                if not width:
+                    width = info.get("width", width)
+                    height = info.get("height", height)
+            else:
+                try:
+                    seconds = len([filename for filename in os.listdir(path)
+                                   if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+                except OSError:
+                    seconds = 0
+                mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
         else:
             info = ConvertVideo.get_video_info(path)
             if info:
-                print info
                 mins, seconds = info['minutes'], info['seconds']
+                if not width:
+                    width = info.get("width", width)
+                    height = info.get("height", height)
         preset = self.conversion_preset.get_preset()
-        self.export_name.set("%s[%dx%d_%smin%s].%s" % (
-                                 basename, preset.frame_width.get(), preset.frame_height.get(),
+        self.export_name.set("%s[%sx%s_%smin%s].%s" % (
+                                 basename, width, height,
                                  mins, seconds, preset.output_video_format.get_format().lower()
                              ))
         self.export_path.set(os.path.dirname(path))

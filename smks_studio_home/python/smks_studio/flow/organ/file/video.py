@@ -232,7 +232,33 @@ class ConvertVideo(EditAction):
             result["mseconds"] = match.group(4)
         match = re.search("Video:(.| )+\n", output[1])
         if match:
-            match = re.search("(\d+)x(\d+)", match.group())
+            match = re.search("(\d+)x(\d+),", match.group())
+            if match:
+                result["width"] = match.group(1)
+                result["height"] = match.group(2)
+        return result
+
+    @classmethod
+    def get_sequence_info(cls, source_path, frame_rate):
+        import subprocess
+        import re
+
+        result = {}
+        pattern = cls.get_pattern_from_sequence_directory(source_path)
+        if pattern:
+            source_path = os.path.join(source_path, pattern)
+        process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        output = process.communicate()
+        match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        if match:
+            result["hours"] = match.group(1)
+            result["minutes"] = match.group(2)
+            result["seconds"] = match.group(3)
+            result["mseconds"] = match.group(4)
+        match = re.search("Video:(.| )+\n", output[1])
+        if match:
+            match = re.search("(\d+)x(\d+),", match.group())
             if match:
                 result["width"] = match.group(1)
                 result["height"] = match.group(2)
@@ -244,9 +270,9 @@ class ConvertVideo(EditAction):
                             video_bits_rate=0, output_audio_codec="",
                             audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
 
-        args = [cls.executable(), '-framerate', str(frame_rate)]
+        args = [cls.executable()]
         if os.path.isdir(source_path):
-            args += ['-f', 'image2']
+            args += ['-f', 'image2', '-r', str(frame_rate)]
             pattern = cls.get_pattern_from_sequence_directory(source_path)
             if not pattern:
                 raise RuntimeError("Cannot find images in %r" % source_path)
@@ -262,6 +288,7 @@ class ConvertVideo(EditAction):
             args += ['-metadata:s:a', 'language=fra']
         args += ['-map', '0:v']
         args += ['-f', output_video_format]
+        args += ['-r', str(frame_rate)]
 
         if output_video_codec:
             args += ['-c:v', output_video_codec]
