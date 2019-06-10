@@ -380,7 +380,7 @@ class BlastInfos(object):
         return 'infos.py'
     
     def movie_name(self):
-        return os.path.basename(os.path.dirname(self.path))+'.avi'
+        return os.path.basename(os.path.dirname(self.path))+'.mov'
     
     def movie_path(self):
         '''this is the abs path of the movie'''
@@ -1020,8 +1020,8 @@ class PlayBlastManager(object):
         with self._blast_context(blast.camera, blast.start, blast.end, blast.display_types, blast.bg_color,
                                  blast.supa_distord_compatible, blast.display_options, blast.hud_options):
             if type == MOV:
-                format = 'avi'
-                compression = 'None'
+                format = 'qt'
+                compression = 'H.264'
                 path = blast.movie_path().split('.', 1)[0] # maya will add the extension
                 if not os.path.exists(os.path.dirname(path)):
                     os.makedirs(os.path.dirname(path))

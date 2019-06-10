@@ -419,7 +419,7 @@ class PDPlayer(EditAction):
             print "Loading sound: %r" % sound
             if sound:
                 sound_path = os.path.join(directory, sound["filename"])
-                command += [sound_path, "--begin=%s" % sound["offset"],
+                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
                             "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if data:
