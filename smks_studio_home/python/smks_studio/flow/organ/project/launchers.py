@@ -274,6 +274,12 @@ class OpenKabaretAction(EditAction):
     def _get_edited_path(self, button):
         return ''
 
+    def get_environment_dict(self, button, for_rendering=False):
+        import sys
+        result = super(OpenKabaretAction, self).get_environment_dict(button, for_rendering)
+        result['PYTHONPATH'] = ';'.join(sys.path)
+        return result
+
     def _get_command_args(self, button):
         import sys
         executable = self._get_executable(button)
