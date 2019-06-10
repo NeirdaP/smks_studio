@@ -424,7 +424,7 @@ class PDPlayer(EditAction):
             print "Loading sound: %r" % sound
             if sound:
                 sound_path = os.path.join(directory, sound["filename"])
-                command += [sound_path, "--begin=%s" % sound["offset"],
+                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
                             "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if data:
@@ -801,56 +801,6 @@ class MrViewerBABs(MrViewer):
         if self.use_5_shots.get():
             return [bab3, bab5]
         return [bab3]
-    
-class MediaPlayerClassic(EditAction):
-    
-    EDITOR_NAME = 'Media Player Classic'
-    
-    _item = flow.Parent()
-
-    @classmethod
-    def get_default_executable(cls, button):
-        return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
-
-    def _get_edited_path(self, button):
-        return self._item.full_path.get()
-
-
-class VLC(EditAction):
-    
-    EDITOR_NAME = 'VLC'
-    
-    _item = flow.Parent()
-
-    @classmethod
-    def get_default_executable(cls, button):
-        p = r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe'
-        if os.path.exists(p):
-            return p
-        p = r"C:\Program Files\VideoLAN\VLC\vlc.exe"
-        return p
-
-    def _get_edited_path(self, button):
-        return self._item.full_path.get()
-
-
-class QuickTime(EditAction):
-
-    ICON = 'quicktime'
-
-    EDITOR_NAME = 'QuickTime'
-
-    _item = flow.Parent()
-
-    @classmethod
-    def get_default_executable(cls, button):
-        path = r'C:\Program Files (x86)\(x86)\QuickTime\QuickTimePlayer.exe'
-        if not os.path.exists(path):
-            path = r'C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe'
-        return path
-
-    def _get_edited_path(self, button):
-        return self._item.full_path.get()
 
 
 class BrowserItem(flow.Object):

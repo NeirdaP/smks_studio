@@ -5,6 +5,7 @@ from kabaret import flow
 from ..action.edit_action import EditAction
 
 
+
 class MediaPlayerClassic(EditAction):
     EDITOR_NAME = 'Media Player Classic'
 
@@ -16,6 +17,9 @@ class MediaPlayerClassic(EditAction):
 
     def _get_executable(self, button):
         return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
+
+    def _get_edited_object(self):
+        return self._item
 
 
 class VLC(EditAction):
@@ -35,6 +39,9 @@ class VLC(EditAction):
         p = r"C:\Program Files\VideoLAN\VLC\vlc.exe"
         return p
 
+    def _get_edited_object(self):
+        return self._item
+
 
 class QuickTime(EditAction):
     ICON = 'quicktime'
@@ -52,6 +59,9 @@ class QuickTime(EditAction):
         if not os.path.exists(path):
             path = r'C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe'
         return path
+
+    def _get_edited_object(self):
+        return self._item
 
 
 class ConvertVideoFormat(flow.values.ChoiceValue):
