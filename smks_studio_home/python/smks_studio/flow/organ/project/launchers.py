@@ -182,6 +182,7 @@ class OpenPhotoshopAction(_NullableNoArgExecution):
 
     ICON = 'photoshop'
     EXES = (
+        r'C:\software\Adobe\Adobe Photoshop CC 2019\Photoshop.exe',
         r'D:\Adobe\Adobe Photoshop CS6 (64 Bit)\Photoshop.exe',
         r'D:\Adobe\Adobe Photoshop CS5 (64 Bit)\Photoshop.exe',
     )
@@ -199,7 +200,7 @@ class OpenGuerillaAction(_NullableNoArgExecution):
 class OpenKritaAction(_NullableNoArgExecution):
     ICON = 'krita'
     EXES = (
-        r'C:\software\krita\bin\krita.exe'
+        r'C:\software\krita\4.1.7\bin\krita.exe',
         r'I:\bin\krita\bin\krita.exe',
         r'D:\krita\bin\krita.exe'
     )
@@ -307,8 +308,8 @@ class Launchers(flow.Object):
 
     text_editor = flow.Child(OpenTextEditorAction).ui(group='Text')
 
-    smedge = flow.Child(OpenSmedgeAction).ui(group='Others')
+    # smedge = flow.Child(OpenSmedgeAction).ui(group='Others', hidden=True)
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
-    muster = flow.Child(OpenMusterAction).ui(group='Dispatcher')
+    muster = flow.Child(OpenMusterAction).ui(group='Others')
