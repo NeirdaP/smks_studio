@@ -283,8 +283,10 @@ class OpenKabaretAction(EditAction):
     def _get_command_args(self, button):
         import sys
         executable = self._get_executable(button)
-        argv = sys.argv
-        return [executable, "-m"] + argv
+        argv = sys.argv[1:]
+        if len(argv) > 1:
+            return [executable, "-m", "smks_studio.configurable_gui"] + argv
+        return [executable, "-m", "smks_studio.gui"] + argv
 
 
 class OpenMusterAction(OpenMusterConsoleAction):
