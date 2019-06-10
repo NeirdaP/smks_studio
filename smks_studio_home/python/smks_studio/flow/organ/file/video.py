@@ -122,7 +122,35 @@ class ConvertAudioCodec(flow.values.ChoiceValue):
         return self.get().split(':', 1)[0].lower()
 
 
+class RemoveConversionParameters(flow.Action):
+
+    _parameters = flow.Parent()
+    _param_map = flow.Parent(2)
+    _grant_parent = flow.Parent(3)
+
+    CANCEL, OK = "Cancel", "Let us do this bro"
+
+    def allow_context(self, context):
+        return isinstance(self._param_map, flow.Map)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You are about to delete %s" % self._parameters.name())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        exit_oid = self._grant_parent.oid()
+        self._param_map.remove(self._parameters.name())
+        return self.get_result(goto=exit_oid)
+
+
 class ConversionParameters(flow.Object):
+
+    _presets = flow.Parent()
 
     output_video_format = flow.Param("-------------", ConvertVideoFormat)
     output_video_codec = flow.Param("-------------", ConvertVideoCodec)
@@ -134,6 +162,8 @@ class ConversionParameters(flow.Object):
     output_audio_codec = flow.Param("-------------", ConvertAudioCodec)
     audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
     audio_bits_rate = flow.Param(0).ui(label="Audio bits rate (in Kbits/s)")
+
+    remove = flow.Child(RemoveConversionParameters)
 
     def get_parameters(self):
         return dict(
