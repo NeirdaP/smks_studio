@@ -225,6 +225,8 @@ class OpenKritaAction(_NullableNoArgExecution):
         r'D:\krita\bin\krita.exe'
     )
 
+    def get_environment_dict(self, button, for_rendering=False):
+        return os.environ.copy()
 
 class OpenBlenderAction(_NullableNoArgExecution):
     ICON = 'blender'
