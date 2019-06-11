@@ -2,7 +2,7 @@ from kabaret import flow
 
 from smks_studio.flow.organ.action.environment import EditorEnvironments, CustomEnvironments
 from smks_studio.flow.organ.action.environment.maya_env import MayaEnvironments
-from smks_studio.flow.organ.action.environment.nuke_env import NukeEnvironments
+from smks_studio.flow.organ.action.environment.nuke_env import NukeEnvironments, MariEnvironments
 from smks_studio.flow.organ.action.environment.afterfx_env import AfterFXEnvironments
 from smks_studio.flow.organ.action.environment.vrak_env import VrakEnvironments
 
@@ -20,6 +20,7 @@ class EnvironmentsMap(flow.DynamicMap):
     PREDEFINED = {
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
+        'Mari': MariEnvironments,
         'AfterFX': AfterFXEnvironments,
         # 'Guerilla': CustomEnvironments,
         'Vrak': VrakEnvironments,

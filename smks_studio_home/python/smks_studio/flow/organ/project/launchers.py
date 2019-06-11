@@ -231,12 +231,20 @@ class OpenSubstanceAction(_NullableNoArgExecution):
     )
 
 
-class OpenMariAction(_NullableNoArgExecution):
+class OpenMariAction(EditAction):
+
     ICON = 'mari'
-    EXES = (
-        r'C:\software\TheFoundry\Mari\4.0v1\Bundle\bin\Mari4.0v1.exe',
-        r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe',
-    )
+
+    EDITOR_NAME = 'Mari'
+
+    _item = flow.Parent()
+
+    def _get_edited_object(self):
+        return None
+
+    def get_default_executable(cls, button):
+        return r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe'
+
 
 
 class OpenToonzAction(_NullableNoArgExecution):
@@ -303,7 +311,7 @@ class Launchers(flow.Object):
     z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.get_default_executable('') is None)
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
-    mari = flow.Child(OpenMariAction).ui(group='3D', hidden=OpenMariAction.get_default_executable('') is None)
+    mari = flow.Child(OpenMariAction).ui(group='3D')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
