@@ -118,7 +118,25 @@ class OpenEmptyAEAction(AfterFXEdit):
         return [executable, '-m']
 
 
-class OpenTextEditorAction(TextEditorsAction):
+class TextPadEditor(EditAction):
+    LABEL = 'TextPad'
+    ICON = 'text_pad'
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r"I:\bin\TextPad\TextPad.exe"
+
+    def _get_edited_path(self, button):
+        return ''
+
+
+class SublimeTextEditor(EditAction):
+    LABEL = 'SublimeText'
+    ICON = 'sublime_text'
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r'I:\bin\SublimeText\current\sublime_text.exe'
 
     def _get_edited_path(self, button):
         return ''
@@ -338,7 +356,8 @@ class Launchers(flow.Object):
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
 
-    text_editor = flow.Child(OpenTextEditorAction).ui(group='Text')
+    sublime = flow.Child(SublimeTextEditor).ui(group='Text')
+    text_pad = flow.Child(TextPadEditor).ui(group='Text')
 
     # smedge = flow.Child(OpenSmedgeAction).ui(group='Others', hidden=True)
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
