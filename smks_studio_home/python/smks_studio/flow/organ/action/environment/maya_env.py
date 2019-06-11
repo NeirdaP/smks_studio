@@ -338,7 +338,27 @@ class AddPluginEnvironment(flow.Action):
 
 
 class MayaPlugins(PluginEnvironments):
+
+    _maya_env = flow.Parent()
     add_plugin = flow.Child(AddPluginEnvironment)
+
+    def columns(self):
+        return ['Name', 'Status']
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Status'] = '\n' + item.status(self._maya_env.version.get())[1] + '\n'
+
+    def _fill_row_style(self, style, item, row):
+        style['background-color'] = (50, 45, 50)
+        if not item.status(self._maya_env.version.get())[0]:
+            style['Status_background-color'] = (130, 85, 70)
+            style['Status_foreground-color'] = (200, 200, 187)
+            style['icon'] = ('icons.status', 'WARN')
+        else:
+            style['Status_background-color'] = (80, 130, 75)
+            style['Status_foreground-color'] = (200, 210, 208)
+            style['icon'] = ('icons.status', 'DONE')
 
 
 class MayaEnvironment(Environment):

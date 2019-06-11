@@ -252,6 +252,7 @@ class PluginEnvironments(flow.Map):
         super(PluginEnvironments, self).__init__(parent, name)
         self._default = None
 
+    @classmethod
     def mapped_type(cls):
         return PluginEnvironment
 
