@@ -9,6 +9,7 @@ from ..action.maya import MayaEdit, MayaEnv2015
 from ..action.max import MaxEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
+from ..action.vrak import VrakEdit
 from ..action.nuke import NukeEdit
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
@@ -297,6 +298,20 @@ class OpenKabaretAction(EditAction):
         return [executable, "-m", "smks_studio.gui"] + argv
 
 
+class OpenEmptyVrakAction(VrakEdit):
+
+    def _get_command_args(self, button):
+
+        args = [
+            '-c', (
+                'import sys, os; '
+                'import slop.gui.standalone as GUI; '
+                'GUI.main("Vrak", "")'
+            )
+        ]
+        return [self._get_executable(button)] + args
+
+
 class OpenMusterAction(OpenMusterConsoleAction):
 
     def run(self, button):
@@ -327,6 +342,7 @@ class Launchers(flow.Object):
 
     # smedge = flow.Child(OpenSmedgeAction).ui(group='Others', hidden=True)
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
+    vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
