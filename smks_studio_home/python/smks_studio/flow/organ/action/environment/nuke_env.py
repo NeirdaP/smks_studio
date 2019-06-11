@@ -168,3 +168,67 @@ class NukeEnvironment(Environment):
                                        datetime.datetime.now().isoformat().replace('T', ' '),
                                        self.version.get())
         return file_content
+
+
+class MariEnvironments(EditorEnvironments):
+
+    def environment_type(self):
+        return MariEnvironment
+
+    def add_default_environment(self):
+        env = self.add("Default")
+        env.version.set("4.0v1")
+        self.touch()
+
+
+class MariEnvironment(Environment):
+
+    version = flow.Param("4.0v1", value_type=Environment.version.related_type).watched()
+    license_server = flow.Param('4101@supafarm01')
+
+    def __init__(self, parent, name):
+        super(MariEnvironment, self).__init__(parent, name)
+
+    def install_folder_name(self):
+        return "TheFoundry/Mari"
+
+    def executable_name(self):
+        return 'Bundle/bin/Mari%s.exe' % self.version.get()
+
+    def setup_python_path(self):
+        import sys
+        import socket  # socket is imported from native Lib
+
+        python_dir = os.path.dirname(os.path.dirname(socket.__file__))
+        logging.getLogger('kabaret.smks_studio.nuke').info("  Removing System Python Path: " + python_dir)
+        PYTHONPATH = [
+            os.path.abspath(path) for path in sys.path
+            if python_dir not in path
+        ]
+        self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
+
+    def setup_editor_variable(self, for_rendering):
+        self._env['foundry_LICENSE'] = self.license_server.get()
+        self._env['MARI'] = self.get_editor()
+
+        self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
+
+    def setup(self, context, for_rendering):
+        self.setup_python_path()
+
+        # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.nuke.startup.generic_init())
+        self.log_env()
+        super(MariEnvironment, self).setup(context, for_rendering)
+
+    def empty_file_content(self, filename):
+        import datetime
+        file_content = \
+            "//Nuke ASCII %s scene\n" \
+            "//Name: %s\n" \
+            "//Last modified: %s\n" \
+            "//Codeset: 1252\n" \
+            "requires mari \"%s\";\n"
+        file_content = file_content % (self.version.get(), filename,
+                                       datetime.datetime.now().isoformat().replace('T', ' '),
+                                       self.version.get())
+        return file_content

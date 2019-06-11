@@ -24,9 +24,11 @@ class EditAction(flow.Action):
 
     def _get_edited_path(self, button):
         try:
-            return self._get_edited_object().filename.get()  # expecting that edited object is a File object
+            if self._get_edited_object():
+                return self._get_edited_object().filename.get()  # expecting that edited object is a File object
         except AttributeError:
             raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
+        return ''
 
     def _get_context_node(self, button):
         return None
