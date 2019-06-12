@@ -347,11 +347,13 @@ class MayaPlugins(PluginEnvironments):
 
     def _fill_row_cells(self, row, item):
         row['Name'] = item.name()
-        row['Status'] = '\n' + item.status(self._maya_env.version.get())[1] + '\n'
+        version = self._maya_env.get_value(self._maya_env.version.get())
+        row['Status'] = '\n' + item.status(version)[1] + '\n'
 
     def _fill_row_style(self, style, item, row):
+        version = self._maya_env.get_value(self._maya_env.version.get())
         style['background-color'] = (50, 45, 50)
-        if not item.status(self._maya_env.version.get())[0]:
+        if not item.status(version)[0]:
             style['Status_background-color'] = (130, 85, 70)
             style['Status_foreground-color'] = (200, 200, 187)
             style['icon'] = ('icons.status', 'WARN')
