@@ -27,23 +27,29 @@ class PolishRenderedSequences(Browser):
     def get_root_path(self):
         return self.polish.render.get_version_path(version='VALID')
 
+
 class ShowPathAction(flow.Action):
     
     _folder = flow.Parent()
     
     def get_folder_path(self):
         work_path = self._folder.polish.create_new_render_version.get_output_sequence()
+        try:
+            os.makedirs(os.path.dirname(work_path))
+        except OSError:
+            pass
         sys_path = work_path.replace('\\WORK\\', '\\SYSTEM\\RVS\\REPO\\')
         return sys_path.rsplit('.', 2)[0]+'.####.png'
     
     def get_buttons(self):
-        return ['Ok']
         path = self.get_folder_path()
         self.message.set(path)
+        return ['Ok']
         
     def run(self, button):
         pass
-    
+
+
 class PolishRenderFolder(ReversionFolder):
     
     polish = flow.Parent()
