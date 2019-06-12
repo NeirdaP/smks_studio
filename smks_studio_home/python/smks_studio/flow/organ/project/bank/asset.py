@@ -49,12 +49,14 @@ class RemoveAssetAction(flow.Action):
         bank.assets.remove(asset_name)
         return self.get_result(goto=bank.oid())
 
+
 class AssetSourcesFolder(Browser):
     
     asset = flow.Parent()
-    
+
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
+
 
 class PublishAllAction(PublishScenesAction):
 
@@ -71,6 +73,7 @@ class PublishAllAction(PublishScenesAction):
             self._asset.shad_render.stage,
             self._asset.shad_render.vsl,
         ]
+
 
 class GrabAction(CloneAction):
 
