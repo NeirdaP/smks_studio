@@ -1,3 +1,5 @@
+import os
+
 # lib imports
 
 import kabaret.flow as flow
@@ -10,19 +12,47 @@ from ...action.maya_client_actions import (
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction
 )
+from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+
 from ...objectslib import cases
+
+from ...utils.python import get_call_script
 
 # smks_studio.organ imports
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
+def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
+    import os
+    from smks_studio.flow.organ.organ_procs import assets as assets_module
+    from smks_studio.flow.organ.organ_procs import utils as utils
+
+    worker.set_log_filename(log_filename)
+
+    worker.message('INIT SETUP:')
+    worker.message('    scene exists: %r' % (os.path.exists(setup_scene),))
+
+    nb_steps = 3
+    step = 0
+
+    step += 1
+    worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
+    assets_module.init_setup_scene_with_mod(
+        maya_settings, setup_scene,
+        mod_scene, worker.message
+    )
+
+    step += 1
+    worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
+    utils.publish_file(setup_scene, 'Initialized', True, worker.message)
+
+
 class GotoUseCaseAction(cases.GotoUseCaseAction):
-    
     CASE_CATEGORY = 'GYM'
-    
+
     _setup = flow.Parent()
-    
+
     def _get_asset(self):
         return self._setup.asset
 
@@ -30,18 +60,60 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
         return self._setup.log
 
 
-class InitializeSetupAction(flow.Action):
-    
+class InitSetupWithModJob(MayaLocalJob):
+    _setup = flow.Parent(2)
+    _asset = flow.Parent(3)
+
+    def get_log_filename(self):
+        scene_path = self.get_setup_scene()
+        log_path = os.path.normpath(scene_path + '/../.log_files/.' + self.name() + '.log')
+        return log_path
+
+    def _build_script(self):
+        setup_scene = self.get_setup_scene()
+        mod_scene = self.get_mod_scene()
+
+        maya_settings = self.get_maya_settings()
+
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            init_setup,
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            maya_settings=maya_settings,
+            setup_scene=setup_scene,
+            mod_scene=mod_scene,
+        )
+        return def_script + '\n' + call_script
+
+    def get_setup_scene(self):
+        return self._setup.scene.filename.get()
+
+    def get_mod_scene(self):
+        return self._asset.mod.scene.get_valid_filename()
+
+    def get_maya_settings(self):
+        return self._setup.get_settings().get_maya_settings_dict()
+
+
+class InitSetupWithModJobs(Jobs):
+
+    def mapped_type(cls):
+        return InitSetupWithModJob
+
+
+class InitializeSetupAction(RunJobAction):
     SHOW_IN_PARENT_INLINE = False
 
     _setup = flow.Parent()
-    
+
     INIT_EMTPY_TXT = 'Create an empty scene'
     INIT_FROM_MOD_TXT = 'Initialize from Mod scene'
+    INIT_WITH_MOD_REF_TXT = 'Initialize with Mod ref'
 
     RESET_EMPTY_TXT = 'Reset to Empty scene'
     RESET_FROM_MOD_TXT = 'Reset from Mod scene'
-    
+
     def get_buttons(self):
         self.message.set('')
         mod = self._setup.asset.mod
@@ -51,21 +123,26 @@ class InitializeSetupAction(flow.Action):
         else:
             if self._setup.scene.exists.get():
                 self.message.set('Setup scene exists.\nConfirm initialization?')
-                return [self.RESET_FROM_MOD_TXT, self.RESET_EMPTY_TXT]
+                return [self.RESET_FROM_MOD_TXT, self.RESET_EMPTY_TXT, self.INIT_WITH_MOD_REF_TXT]
             else:
-                return [self.INIT_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
+                return [self.INIT_FROM_MOD_TXT, self.INIT_WITH_MOD_REF_TXT, self.INIT_EMTPY_TXT]
 
     def needs_dialog(self):
         return True
-        
+
+    def _configure_job(self, job, button):
+        pass
+
     def run(self, button):
         if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):
             self.do_empty(button == self.RESET_EMPTY_TXT)
         elif button in (self.INIT_FROM_MOD_TXT, self.RESET_FROM_MOD_TXT):
             self.do_init_from_mod(button == self.RESET_FROM_MOD_TXT)
+        elif button == self.INIT_WITH_MOD_REF_TXT:
+            super(InitializeSetupAction, self).run(button)
         else:
             self.message.set('Where the hell does that button comes from?!? %r' % (button,))
-    
+
     def do_empty(self, force=False):
         if not force:
             if self._setup.scene.exists.get():
@@ -83,6 +160,7 @@ class InitializeSetupAction(flow.Action):
         if not force:
             if self._setup.scene.exists.get():
                 self._setup.log.add_entry('Initialize', 'Init Aborted: scene exists!')
+                return
         mod_filename = self._setup.asset.mod.scene.filename.get()
         setup_filename = self._setup.scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._setup.asset.mod.scene.oid(),)
@@ -96,16 +174,15 @@ class InitializeSetupAction(flow.Action):
             import traceback
             trace = traceback.format_exc()
             print(trace)
-            msg = ('ERROR %s:\n' % (error,))+trace
+            msg = ('ERROR %s:\n' % (error,)) + trace
             print('####################################')
         self._setup.log.add_entry('Initialize', msg)
-        
+
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._setup.scene.trigger_on_validate()
-        
+
 
 class MayaContextTools(flow.Object):
-
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
@@ -116,7 +193,6 @@ class MayaContextTools(flow.Object):
 
 
 class OnValidateParams(flow.Object):
-
     ICON = 'rvs_valid'
 
     # update_shad_anim = flow.Param(True).ui(editor='bool')
@@ -151,25 +227,27 @@ class Setup(AssetTask):
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     initialize = flow.Child(InitializeSetupAction)
+    jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
     on_validate_options = flow.Child(OnValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)
 
     log = flow.Child(EventLog).ui(hidden=True)
-    
+
     def get_maya_context(self):
         return self.tools
-    
+
     def on_validate(self, rvs_file):
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-        
+
         if self.on_validate_options.force_update_for_anim.get():
             self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
             self.asset.shad_anim.update_for_anim.submit.submit_from_setup()
         else:
-            self.log.add_entry('Validate', 'Shad Anim scene already exists, foce for-anim update not requested: nothing to do.')
-        
+            self.log.add_entry('Validate',
+                               'Shad Anim scene already exists, foce for-anim update not requested: nothing to do.')
+
         if self.on_validate_options.update_shad_render.get():
             shad_render = self.asset.shad_render
             if not shad_render.stage.exists.get():
@@ -177,7 +255,7 @@ class Setup(AssetTask):
                 shad_render.initialize.do_init_from_setup()
             else:
                 self.log.add_entry('Validate', 'Shad Render Stage already exists, nothing to do')
-                
+
         if self.on_validate_options.init_hair.get():
             hair_task = self.asset.hair
             self.log.add_entry('Validate', 'Submitting Hair Scene and Stage creation.')

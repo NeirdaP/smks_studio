@@ -42,6 +42,7 @@ def init_maya_scene(scene_filename, publish_message, messager=None):
     default_content = default_maya_content(scene_filename)
     return init_file(scene_filename, publish_message, default_content, messager)
 
+
 def update_facial(mod_filename, facial_filename, publish_message, messager=None):
     messager = messager or print_message
     
@@ -50,6 +51,7 @@ def update_facial(mod_filename, facial_filename, publish_message, messager=None)
     if ok:
         messager('Facial Scene Updated.')
 
+
 def update_setup(mod_filename, setup_filename, publish_message, messager=None):
     messager = messager or print_message
     
@@ -57,6 +59,26 @@ def update_setup(mod_filename, setup_filename, publish_message, messager=None):
     ok = utils.copy_file_and_publish(mod_filename, setup_filename, publish_message, also_validate=True, messager=messager)
     if ok:
         messager('Setup Scene Updated.')
+
+
+def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    if not maya.is_mayapy(messager):
+        raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
+
+    # init a reversionned file if it does not exists yet:
+    ensure_file_exists(setup_scene, default_maya_content(setup_scene), messager)
+
+    maya.open_scene(setup_scene, maya_settings, messager)
+    # test workaround for "cannot change file type" fucking message:
+    maya.save_scene(messager)
+
+    maya.add_reference(mod_scene, 'mod', messager)
+
+    maya.save_scene(messager)
+
 
 def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, messager=None):
     messager = messager or print_message
