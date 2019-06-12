@@ -66,7 +66,7 @@ class CreateSubfolderAction(flow.Action):
     _browser = flow.Parent()
     
     folder_name = flow.Param('SubFolder')
-    
+
     def get_buttons(self):
         return ['Create']
 
@@ -100,12 +100,56 @@ class InitializeFolderAction(flow.Action):
         self._browser.touch()
 
 
+class ImportFileAction(flow.Action):
+
+    _dest_directory = flow.Parent()
+    last_directory = flow.Param('').ui(hidden=True)
+
+    def __init__(self, parent, name):
+        super(ImportFileAction, self).__init__(parent, name)
+        if not self.last_directory.get():
+            self.last_directory.set(os.path.expanduser('~'))
+
+    def allow_context(self, context):
+        destination_folder = self._dest_directory.path.get()
+        return os.path.isdir(destination_folder) or not os.path.exists(destination_folder)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import shutil
+        from qtpy import QtWidgets
+
+        filename, ok = QtWidgets.QFileDialog.getOpenFileName(None, "Import File",  self.last_directory.get())
+        if ok:
+            if os.path.exists(filename):
+                self.last_directory.set(os.path.dirname(filename))
+            destination_folder = self._dest_directory.path.get()
+            try:
+                os.makedirs(destination_folder)
+            except OSError:
+                pass
+            destination_file = os.path.join(destination_folder, os.path.basename(filename))
+            if os.path.exists(destination_file):
+                base, ext = os.path.splitext(destination_file)
+                i = 1
+                backup = base + ".%04d" % i + ext
+                while os.path.exists(backup):
+                    i = i + 1
+                    backup = base + ".%04d" % i + ext
+                shutil.copyfile(destination_file, backup)
+            shutil.copyfile(filename, destination_file)
+            self._dest_directory.touch()
+
+
 class Browser(flow.DynamicMap):
 
     _show_sequences = flow.Param(True).ui(editor='bool').ui(hidden=True)
     create = flow.Child(InitializeFolderAction)
     create_subfolder = flow.Child(CreateSubfolderAction)
     explore = flow.Child(ExploreBrowserAction)
+    import_file = flow.Child(ImportFileAction)
 
     _copy_file_here = flow.Child(CopyFileToFolderConnectAction)
     _move_file_here = flow.Child(MoveFileToFolderConnectAction)
@@ -815,8 +859,10 @@ class BrowserItem(flow.Object):
     open = flow.Child(OpenAction).ui(label='Open...', group='Select Action')
     text_edit = flow.Child(TextEditAction).ui(label='Text Edit...', group='Select Action')
     explore = flow.Child(ExploreItem).ui(group='More Actions')
+    import_file = flow.Child(ImportFileAction).ui(group='More Actions')
     convert = flow.Child(ConvertVideoAction).ui(label='Convert to Video...', group='More Actions')
 
+    path = flow.Computed()
     full_path = flow.Computed()
     root_path = flow.Computed().ui(hidden=True)
     dirname = flow.Computed().ui(hidden=True)
@@ -871,7 +917,9 @@ class BrowserItem(flow.Object):
         if child_value == self.full_path:
             self.full_path.set(self._entry.full_path())
             return
-        
+        if child_value == self.path:
+            self.path.set(self._entry.full_path())
+            return
         return super(BrowserItem, self).compute_child_value(child_value)
     
     def set_file_entry(self, entry):
@@ -902,6 +950,7 @@ class ItemBrowser(Browser):
     def get_import_path(self):
         return self._item.get_file_entry().get_folder()
 
+
 class SeqItemContent(flow.Object):
 
     ICON = 'sequence'
@@ -911,18 +960,21 @@ class SeqItemContent(flow.Object):
 
     def get_file_entry(self):
         return self.file_sequence.get_file_entry()
-    
+
+
 class SeqItem(BrowserItem):
     
     ICON = 'sequence'
 
     expand = flow.Child(SeqItemContent)
-    
+
+
 class DirItem(BrowserItem):
     
     ICON = 'folder'
 
     content = flow.Child(ItemBrowser)
+
 
 class FileItem(BrowserItem):
     
