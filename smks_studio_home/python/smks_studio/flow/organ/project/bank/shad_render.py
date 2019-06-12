@@ -2,9 +2,14 @@
 import os
 
 import kabaret.flow as flow
+
+from reversion3.client import LockError
+
 import smks_studio.flow.organ.organ_procs.assets as assets_module
+
 from .asset_task import AssetTask
 from ...event_log import EventLog
+from ...file.reversion_file import PublishSceneAction
 from ...file.browsing.browser import Browser
 from ...file.vrak import VrakStage, VSLFile
 from ...objectslib import cases
@@ -143,7 +148,45 @@ class InitializeShadRenderAction(flow.Action):
 
     def do_init_from_setup(self):
         self.run(self.INIT_EMTPY_TXT)
-        
+
+
+class PublishSurfacing(PublishSceneAction):
+
+    _shader_render = flow.Parent()
+
+    def _file_object(self):
+        return self._shader_render.stage
+
+    def run(self, button):
+        if button != self._PUBLISH_BUTTON:
+            return super(PublishSurfacing, self).run(button)
+
+        publish_message = self.publish_message.get()
+        if not publish_message:
+            self.message.set('Please Enter a Publish Message!')
+            return self.get_result(close=False)
+
+        also_validate = self.validate.get()
+        file_objects = self._shader_render.vsl, self._shader_render.stage
+        error = []
+        for file_object in file_objects:
+            try:
+                file_object.do_publish(publish_message, also_validate)
+            except LockError:
+                pass
+            except Exception as err:
+                error.append('ERROR: ' + str(err))
+            else:
+
+                if also_validate:
+                    file_object.trigger_on_validate()
+                file_object.locked_by.touch()
+                file_object.touch()
+        if error:
+            self.message.set('\n'.join(error))
+            return self.get_result(close=False)
+
+
 class ShadMapsFolder(Browser):
     
     _task = flow.Parent()
@@ -175,6 +218,7 @@ class ShadRender(AssetTask):
 
     stage = flow.Child(VrakTaskStage)
     vsl = flow.Child(VSLFile)
+    publish_surfacing = flow.Child(PublishSurfacing).ui(label="Publish Stage+VSL")
     
     maps = flow.Child(ShadMapsFolder)
     initialize = flow.Child(InitializeShadRenderAction)
