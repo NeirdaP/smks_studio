@@ -1030,14 +1030,12 @@ class Lighting(ShotTask):
         if rvs_file == self.scene:
             if self.stage.can_publish():
                 self.log.add_entry('Validate Scene', 'Auto Publish+Validate Stage')
-                #NB: this do_publish does not triggers on_validate() for the stage (and this one is used intentionally) 
                 self.stage.do_publish('Auto publish after scene validation', also_validate=True)
             else:
                 self.log.add_entry('Validate Scene', 'Cannot publish (no work or locked)')
                 
             if self.on_validate_options.submit_render.get():
                 self.log.add_entry('Validate Scene', 'Submitting Render on new version')
-                #self.shot.render.smedge.submit.submit_from_lighting_validate()
                 self.render.do_submit()
                 
         elif rvs_file == self.casting_stage:
@@ -1049,6 +1047,11 @@ class Lighting(ShotTask):
         else:
             self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+
+        if self.is_workcase():
+            asset = self.get_case_asset()
+            asset.shad_render.stage.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+            asset.shad_render.vsl.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
 
     def _sync_with_disk(self, logger, recursive=False):
         self.render._sync_from_last_job(logger)
