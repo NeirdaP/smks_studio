@@ -12,8 +12,7 @@ from ...event_log import EventLog
 from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
-from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, \
-    MayaToolActionScript, SupaSaveClientAction
+from ...muster.submit import ImageSettingsGroup, VrakSettingsGroup, VrakRenderEidsValue, SettingValue
 
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit
 
@@ -119,7 +118,8 @@ class InitMode(flow.values.ChoiceValue):
         if v == self.FORCE_INIT:
             return True, True
         return True, False
-     
+
+
 class InitLightingJob(MayaLocalJob):
     
     _lighting = flow.Parent(3)
@@ -186,27 +186,6 @@ class InitLightingJob(MayaLocalJob):
     
     def get_vrak_stage(self):
         return self._lighting.stage.filename.get()
-    
-#    def get_vrak_stages_to_include(self):
-#        '''
-#        Returns a list of "pipe" stages and a list of "asset" stages
-#        needed by this lighting.
-#        '''
-#        pipe_stages = []
-#        
-#        film = self._lighting.shot.sequence.film
-#        proj_vraks = film.project.vraks
-#        pipe_stages += proj_vraks.get_all_stage_paths()
-#        
-#        shared_vrak = film.shared_vrak
-#        pipe_stages += shared_vrak.get_all_stage_paths()
-#        
-#        asset_stages = []
-#        
-#        casting = self._lighting.shot.casting
-#        asset_stages += casting.get_casted_vrak_stages()
-#        
-#        return pipe_stages, asset_stages
 
     def get_maya_settings(self):
         return self._lighting.get_settings().get_maya_settings_dict()
@@ -218,15 +197,13 @@ class InitLightingJob(MayaLocalJob):
         self._lighting.stage.do_initialize(self.message.set)
         
     def reset_render_settings(self):
-        # Might be called by the client to force reset of render submit settings
-        if 0:
-            # we are not using smedge anymore, this calls the poll manager and hangs !
-            self._lighting.shot.render.smedge.submit.settings.reset_all.run_from_pipe()
+        pass
         
     def on_validated_lighting(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._lighting.stage.trigger_on_validate()
+
 
 class SubmitInitializeAction(RunJobAction):
 

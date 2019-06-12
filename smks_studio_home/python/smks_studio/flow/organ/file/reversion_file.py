@@ -508,6 +508,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 #        else:
 #            self.message.set('ERROR: '+message)
 
+
 class PublishSceneAction(_AbstractPublishAction):
 
     _file = flow.Parent()
