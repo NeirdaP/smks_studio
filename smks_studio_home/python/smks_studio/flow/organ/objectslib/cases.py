@@ -64,7 +64,14 @@ class GotoCaseAction(flow.Action):
         if case is None:
             return self.root().project().oid()
         return case.oid()
-            
+
+    @classmethod
+    def ensure_case_lighting(cls, shot):
+        if not shot.lighting.scene.exists.get():
+            shot.lighting.on_validate_options.submit_render.set(False)
+            shot.comp.on_validate_options.submit_render.set(False)
+            shot.anim.initialize.submit.submit_for_workcase()
+
     def get_existing_case(self):
         asset = self._get_asset()
         asset_name = asset.name()
@@ -87,7 +94,8 @@ class GotoCaseAction(flow.Action):
             shot = seq.shots.get_mapped(asset_name)
         except flow.MappedNameError:
             return None
-        
+
+        self.ensure_case_lighting(shot)
         return shot
         
     def create_case(self):
@@ -111,7 +119,7 @@ class GotoCaseAction(flow.Action):
             seq = film.sequences.add(self._case_category())
         
         try:
-            seq.shots.get_mapped(asset_name)
+            shot = seq.shots.get_mapped(asset_name)
         except flow.MappedNameError:
             shot = seq.shots.add(asset_name)
             self._log('Event', '%s Case Created' % (self.CASE_TYPE_NAME,))
@@ -123,19 +131,14 @@ class GotoCaseAction(flow.Action):
                 shot.casting.add_asset(cam)
             else:
                 self._log('Event', '%s adding Cam to case, default cam not configured in bank %r ' % (self.CASE_TYPE_NAME, asset.bank.oid()))
-            
-            shot.lighting.on_validate_options.submit_render.set(False)
-            shot.comp.on_validate_options.submit_render.set(False)
-            shot.anim.initialize.submit.submit_for_workcase()
-            
-        else:
-            self._log('Event', '%s Case Shot already exist. Aborting.' % (self.CASE_TYPE_NAME,))
+        return shot
 
 
 class GotoWorkCaseAction(GotoCaseAction):
     
     CASE_TYPE_NAME = 'Work'
     CASE_TYPE = 'WCases'
+
 
 class GotoUseCaseAction(GotoCaseAction):
     

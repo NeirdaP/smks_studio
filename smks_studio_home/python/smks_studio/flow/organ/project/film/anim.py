@@ -62,7 +62,7 @@ def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asse
 class InitAnimJob(MayaLocalJob):
     
     _anim = flow.Parent(3)
-    validate = flow.Param(False).ui(editable=False)
+    validate = flow.Param(False).ui(editor="bool", editable=False)
     
     def get_log_filename(self):
         anim_path = self.get_anim_scene()
@@ -85,7 +85,7 @@ class InitAnimJob(MayaLocalJob):
             anim_scene=anim_scene,
             first=first, last=last,
             asset_infos=asset_infos,
-            also_validate=self.validate.get() and True or False
+            also_validate=self.validate.get()
         )
         return def_script+'\n'+call_script
     
@@ -151,7 +151,13 @@ class SubmitInitializeAction(RunJobAction):
         job.validate.set(self.validate_after_init.get())
     
     def submit_for_workcase(self):
-        return super(SubmitInitializeAction, self).run(None)
+        old_state = self.validate_after_init.get()
+        if not old_state:
+            self.validate_after_init.set(True)
+        result = super(SubmitInitializeAction, self).run(None)
+        if not old_state:
+            self.validate_after_init.set(False)
+        return result
 
 
 class InitializeJobs(Jobs):
@@ -163,6 +169,7 @@ class InitializeJobs(Jobs):
     def _update_stats(self, message):
         message.set('No Statistic for Anim init :/')
 
+
 class InitializeGroup(flow.Object):
 
     ICON = 'job'
@@ -171,6 +178,7 @@ class InitializeGroup(flow.Object):
     
     submit = flow.Child(SubmitInitializeAction)
     jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
+
 
 class OnValidateParams(flow.Object):
 
