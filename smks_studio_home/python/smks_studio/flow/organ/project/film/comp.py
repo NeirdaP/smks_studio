@@ -18,7 +18,27 @@ from ...file.nuke import NukeScript
 from ...muster import submit as muster_submit
 
 # smks_studio.flow.organ imports
+from ...action.local_job import NukeLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
+
+
+def init_comp_script(worker, log_filename, comp_script, read_file_patterns):
+    import nuke  # @UnresolvedImport
+
+    NB_STEPS = 1
+
+    worker.set_log_filename(log_filename)
+    worker.set_progress(0, NB_STEPS, 'Initializing Shad Anim.')
+    w = nuke.nodes.Write(name="Out")
+    v = nuke.nodes.Viewer(name="Out")
+    for pattern in read_file_patterns:
+        r = nuke.nodes.Read(file=pattern)
+        w.setInput(0, r)
+    v.setInput(0, w)
+    nuke.nodes.Read(file=pattern)
+    nuke.scriptSave(comp_script)
+    worker.set_progress(1, NB_STEPS, 'Done.')
+    worker.action.handle_job_ended()
 
 
 class RenderChoices(flow.values.ChoiceValue):
@@ -545,7 +565,7 @@ class NukeToolActionScript(flow.Action):
             *args,
             **kwargs
         )
-        return def_script+'\n'+call_script
+        return def_script+'/n'+call_script
 
 
 def update_range(first, last):
@@ -596,7 +616,7 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
         import nuke  # @UnresolvedImport
     except ImportError:
         import traceback
-        print 'Please run this in Nuke\nError:\n'
+        print 'Please run this in Nuke/nError:/n'
         traceback.print_exc()
         return
 
@@ -604,7 +624,7 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
        nuke.scriptSave()
     except Exception as err:
         nuke.critical(
-            'Something went wrong while saving:\n   %s\n\nPublish aborted. ' %err
+            'Something went wrong while saving:/n   %s/n/nPublish aborted. ' %err
         )
         return
 
@@ -626,7 +646,7 @@ class SupaSaveAction(NukeToolActionScript):
         return True
 
     def get_buttons(self):
-        self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
+        self.message.set('Save you work!/nClick "Validate" to trigger pipeline actions.')
         return ['Run', 'Close']
 
     def _get_publish_action(self, ):
@@ -649,27 +669,90 @@ class NukeContextTools(flow.Object):
     supa_save = flow.Child(SupaSaveAction)
 
 
-class InitializeCompAction(flow.Action):
+class InitCompJob(NukeLocalJob):
+    _shot = flow.Parent(3)
+    _comp = flow.Parent(2)
+
+    def get_log_filename(self):
+        comp_path = self.get_comp_script()
+        log_path = os.path.normpath(
+            comp_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def _build_script(self):
+        # do what you want to get the value of parameters:
+        comp_script = self.get_comp_script()
+        read_file_patterns = self.get_read_file_patterns()
+
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            init_comp_script,
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            comp_script=comp_script,
+            read_file_patterns=read_file_patterns,
+        )
+        return def_script + '\n' + call_script
+
+    def handle_job_ended(self):
+        self._comp.touch()
+
+    def get_comp_script(self):
+        return self._comp.script.path()
+
+    def get_read_file_patterns(self):
+        import fnmatch
+        patterns = []
+        for layer in self._shot.lighting.layers.mapped_items():
+            directory = layer.get_valid_dirname()
+            print directory
+            image = ''
+            for root, directory, files in os.walk(directory):
+                for file in files:
+                    if fnmatch.fnmatch(file, "*.png") or fnmatch.fnmatch(file, "*.exr"):
+                        image = os.path.join(root, file)
+                        break
+            if image:
+                image = image.split('.')
+                print image
+                pattern = '.'.join(image[:-2] + ['#' * len(image[-2]), image[-1]])
+                pattern = os.path.join(directory, pattern)
+                patterns.append(pattern.replace('\\','/'))
+        return patterns
+
+
+class InitializeJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitCompJob
+
+
+class InitializeCompAction(RunJobAction):
     SHOW_IN_PARENT_INLINE = False
-    CANCEL_BTN = 'Cancel'
+    CANCEL, FORCE = 'Sorry Dee...', 'Override !'
 
     _comp = flow.Parent()
 
     def get_buttons(self):
-        return ['Sorry Dee...']
+        return [self.CANCEL, self.FORCE]
+
+    def _configure_job(self, job, button):
+        pass
 
     def needs_dialog(self):
         if self._comp.script.exists.get():
-            self.message.set('Compo Scene Already exists...\ndummy...')
+            self.message.set('Compo Scene Already exists...</br>dummy...')
             return True
         else:
             return False
 
     def run(self, button):
-        if not self._comp.script.exists.get():
+        if button == self.FORCE or not self._comp.script.exists.get():
             self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
             self._comp.script.add_to_reversion.run("")
             self._comp.script.touch()
+            super(InitializeCompAction, self).run(button)
 
 
 class OpenNukeScriptAction(flow.Action):
@@ -701,6 +784,8 @@ class Comp(ShotTask):
 
     script = flow.Child(NukeShotTaskScript)
     initialize = flow.Child(InitializeCompAction)
+    jobs = flow.Child(InitializeJobs).ui(hidden=True)
+
     # You can activate the automatic muster submit on validation
     on_validate_options = flow.Child(OnValidateParams)
 

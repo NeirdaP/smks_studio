@@ -45,13 +45,13 @@ class NukeEnvironments(EditorEnvironments):
 
     def add_default_environment(self):
         env = self.add("Default")
-        env.version.set("10.0v1")
+        env.version.set("10.5v5")
         self.touch()
 
 
 class NukeEnvironment(Environment):
 
-    version = flow.Param("10.0v1", value_type=Environment.version.related_type).watched()
+    version = flow.Param("10.5v5", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param("")
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()
@@ -140,21 +140,6 @@ class NukeEnvironment(Environment):
         self._env['SUPA_TOOLS_ROOT'] = self.script_root_path.get()
         self.log_env()
         super(NukeEnvironment, self).setup(context, for_rendering)
-
-    def install(self, nuke):
-
-        try:
-            nuke_project = self.nuke_project_tools_path.get()
-        except KeyError:
-            print("env var not found :/ Using default.")
-        else:
-            print(' ->', nuke_project)
-            nuke.mel.eval('setProject("%s")' % (nuke_project,))
-
-        nuke_version = str(nuke.cmds.about(version=True).split(' ', 1)[0])
-
-        # for plugin in self.plugins.mapped_items():
-        #     plugin.install(nuke_version)
 
     def empty_file_content(self, filename):
         import datetime

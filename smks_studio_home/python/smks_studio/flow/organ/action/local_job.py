@@ -221,6 +221,27 @@ class MayaLocalJob(LocalJob):
         subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
+class NukeLocalJob(LocalJob):
+
+    def submit(self):
+        import os
+        import smks_studio.flow.organ.nuke_worker as worker
+
+        env = self.root().project().get_environment("Nuke")
+
+        command_args = [env.get_editor(), '--safe', '-t', worker.__file__, self.oid()]
+        env_dict = env.get_env(self, base_environment=os.environ.copy())
+
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.nuke').debug('### NukeLocalJob Command Line ###\n' +
+                                                            subprocess.list2cmdline(command_args))
+        subprocess.Popen(command_args, shell=shell, env=env_dict)
+
+
 class ClearJobsAction(flow.Action):
 
     _CONFIRM_MSG = 'Confirm? (NO UNDO!)'
@@ -240,6 +261,7 @@ class ClearJobsAction(flow.Action):
         self._jobs.clear()
         self.message.set('Job history cleared.')
 
+
 class UpdateStatsAction(flow.Action):
 
     _jobs = flow.Parent()
@@ -253,6 +275,7 @@ class UpdateStatsAction(flow.Action):
     def run(self, button):
         if button == 'Confirm':
             self._jobs._update_stats(self.message)
+
 
 class Jobs(flow.Map):
     
