@@ -22,6 +22,11 @@ class GotoWorkCaseAction(cases.GotoWorkCaseAction):
     def _get_log(self):
         return self._shading.log
 
+    def run(self, button):
+        self._shading.maps.ensure_folder_exists()
+        return super(GotoWorkCaseAction, self).run(button)
+
+
 class GotoUseCaseAction(cases.GotoUseCaseAction):
     
     CASE_CATEGORY = 'SHD'
@@ -33,6 +38,11 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
 
     def _get_log(self):
         return self._shading.log
+
+    def run(self, button):
+        self._shading.maps.ensure_folder_exists()
+        return super(GotoUseCaseAction, self).run(button)
+
 
 class InitializeShadRenderAction(flow.Action):
 
@@ -159,31 +169,7 @@ class VrakTaskStage(VrakStage):
         task_name = self._asset_task.name()
         asset_name = self._asset_task.asset.name()
         return asset_name+'_'+task_name+ext 
-    
-#    def init_default_content(self):
-#        self.do_add_to_reversion()
-#        filename = self.filename.get()
-#        
-#        asset = self._asset_task.asset
-#        oid = asset.oid()
-#
-#        asset_type = asset.asset_type_name() 
-#        asset_name = asset.name()
-#        eid = 'ASSETS/%s/SHADING/%s' % (asset_type, asset_name)
-#        
-#        content = []
-#        content += ['#']
-#        content += ['# Default Vrak From Shad Render']
-#        content += ['#']
-#        content += ['set(%r, kabaret_oid=%r)' % (eid, oid)]
-#        content += ['']
-#        
-#        with open(filename, 'w') as fh:
-#            fh.write('\n'.join(content))
-#        
-#        self.do_publish('Initialized to default', also_validate=True)
-#        self.history.touch()
-#        self.trigger_on_validate()
+
 
 class ShadRender(AssetTask):
 
@@ -192,20 +178,8 @@ class ShadRender(AssetTask):
     
     maps = flow.Child(ShadMapsFolder)
     initialize = flow.Child(InitializeShadRenderAction)
-    #on_validate_options = flow.Child(OnValidateParams)
 
     goto_work_case = flow.Child(GotoWorkCaseAction)
     goto_use_case = flow.Child(GotoUseCaseAction)
     
     log = flow.Child(EventLog).ui(hidden=True)
-    
-    def on_validate(self, rvs_file):
-        if rvs_file not in (self.stage, self.vsl):
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-
-        msg = []
-        if not self.maps.exists():
-            self.maps.ensure_folder_exists()
-            msg += ['Created Maps folder']
-        
-        self.log.add_entry('Validate', ', '.join(msg))
