@@ -588,6 +588,8 @@ class Muster(flow.Object):
         cam_names = [str(i) for i in cam_names]
         image_extension = str(image_extension)
 
+        template_id = int(environment.muster_template.get())
+
         scene_oid = str(scene_object.oid())
         self._log('Creating', 'Vray Jobs for ' + scene_oid)
 
@@ -642,7 +644,7 @@ class Muster(flow.Object):
                 )
                 def_script, call_script = get_call_script(
                     submit_job,
-                    session_params=self.get_session_params(), template_id=37,
+                    session_params=self.get_session_params(), template_id=template_id,
                     parent_id=parent_id, job_name=job_name, priority=priority,
                     packet_size=packet_size, pools=pools, project_name=project_name,
                     dept=dept, job_file=scene_path, job_project=maya_project_path, paused=paused,

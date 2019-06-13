@@ -366,6 +366,7 @@ class MayaPlugins(PluginEnvironments):
 class MayaEnvironment(Environment):
     version = flow.Param("2015", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param(r"P:\DEV\dev\maya_tools")
+    muster_template = flow.Param(37)
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()
     maya_project_path = flow.Computed()
@@ -394,6 +395,10 @@ class MayaEnvironment(Environment):
     def child_value_changed(self, child_value):
         if child_value is self.version and self.version.get():
             self.update_paths()
+            if int(self.version.get()) == 2018:
+                self.muster_template.set(2018)
+            else:
+                self.muster_template.set(37)
             return
         return super(MayaEnvironment, self).child_value_changed(child_value)
 
