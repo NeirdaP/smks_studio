@@ -965,7 +965,7 @@ def create_global_render_layer(layer_name, messager):
         rs = renderSetup.instance()
 
         # Create and append the render layer
-        rl = rs.createRenderLayer("Vrak")
+        rl = rs.createRenderLayer(layer_name)
 
         # Create and append 2 collections
         c1 = rl.createCollection("All")
