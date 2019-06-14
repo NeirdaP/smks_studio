@@ -957,8 +957,26 @@ def create_global_render_layer(layer_name, messager):
     
     import maya.cmds #@UnresolvedImport
 
-    maya.cmds.createRenderLayer(g=True, n=layer_name)
+    maya.cmds.createRenderLayer(g=True, name=layer_name, makeCurrent=True)
     maya.cmds.editRenderLayerAdjustment('defaultRenderGlobals.currentRenderer', layer=layer_name)
+    if int(maya.cmds.about(version=True)) > 2015:
+        import maya.app.renderSetup.model.renderSetup as renderSetup
+
+        rs = renderSetup.instance()
+
+        # Create and append the render layer
+        rl = rs.createRenderLayer("Vrak")
+
+        # Create and append 2 collections
+        c1 = rl.createCollection("All")
+        # Set up collection 1 to select all spheres using the pattern mySphere*,
+        # and collection 2 to select all cubes using the pattern myCube*.
+        c1.getSelector().setPattern('*')
+
+        # Set the render layer as visible.
+        # Only the sphere and the cube are displayed as they are collection members.
+        rs.switchToLayer(rl)
+
 
 def activate_vray(messager):
     messager('Activating VRay (NOT YET IMPLEMENTED)')
