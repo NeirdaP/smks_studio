@@ -170,4 +170,3 @@ class IOCmds(CmdCollection):
     new = New
     open = Open
     save = Save
-    

@@ -45,28 +45,41 @@ def install_kabaret_client():
 
         def save_ui(self):
             settings = QtCore.QSettings()
-            settings.setValue("kabaret_%s/showRepr" % self.objectName(), self.showRepr())
+            settings.setValue("kabaret/%s/showRepr" % self.workspace_control, self.showRepr())
 
         def show_dock(self):
             from maya import OpenMayaUI as omui
             import maya.cmds as cmds
-            
-            settings = QtCore.QSettings()
-            showRepr = settings.value("kabaret_%s/showRepr" % self.objectName(), '')
-            self.show(dockable=True, area='left', floating=False, width=200)
+
+            self.show(dockable=True, area='left', floating=False, width=150)
 
             if int(cmds.about(version=True)) > 2015:
                 self.workspace_control = self.objectName() + "WorkspaceControl"
-
                 self.hide()
-                cmds.workspaceControl(self.workspace_control, e=True,
-                                      dockToMainWindow=['left', True],
-                                      restore=True)
 
-            print showRepr
+                workspaces = cmds.lsUI(type='workspaceControl')
+                sibling_workspace = ''
+                for workspace in workspaces:
+                    if 'main' in workspace.lower() or 'supa' in workspace.lower():
+                        sibling_workspace = workspace
+                        break
+                if sibling_workspace:
+                    cmds.workspaceControl(self.workspace_control, e=True,
+                                          dockToPanel=[sibling_workspace, 'left', True])
+
+            settings = QtCore.QSettings()
+            showRepr = settings.value("kabaret/%s/showRepr" % self.workspace_control, '')
             if showRepr and 'left' not in showRepr:
                 exec 'self.' + showRepr in globals(), locals()
             return self
+
+        def moveEvent(self, event):
+            super(MayaDock, self).moveEvent(event)
+            self.save_ui()
+
+        def resizeEvent(self, event):
+            super(MayaDock, self).resizeEvent(event)
+            self.save_ui()
 
         def floatingChanged(self, isFloating):
             self.save_ui()
