@@ -202,6 +202,8 @@ class InitLightingJob(MayaLocalJob):
     def on_validated_lighting(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
+        self._lighting.scene.touch()
+        self._lighting.stage.touch()
         self._lighting.stage.trigger_on_validate()
 
 
