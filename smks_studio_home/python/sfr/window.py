@@ -23,6 +23,72 @@ class _SearchItemsData(QtGui.QTextBlockUserData):
         self.search_items.append(search_item)
 
 
+class MessageBox(QtWidgets.QDialog):
+
+    def __init__(self, icon, title, text, buttons, parent):
+        super(MessageBox, self).__init__(parent)
+        self.setWindowTitle(title)
+        self._message_box = QtWidgets.QMessageBox(icon, title, text, buttons, None)
+        self.main_layout = QtWidgets.QVBoxLayout(self)
+        self.setLayout(self.main_layout)
+
+        self.content_layout = QtWidgets.QHBoxLayout(self)
+        self.icon_lbl = QtWidgets.QLabel()
+        self.message_lbl = QtWidgets.QLabel()
+        self.content_layout.addWidget(self.icon_lbl, stretch=20)
+        self.content_layout.addWidget(self.message_lbl, stretch=80)
+
+        self.detail = QtWidgets.QTextEdit(self)
+        self.detail.setReadOnly(True)
+        self.detail.hide()
+
+        self.buttons_layout = QtWidgets.QHBoxLayout(self)
+
+        self.main_layout.addLayout(self.content_layout)
+        self.main_layout.addWidget(self.detail)
+        self.main_layout.addStretch()
+        self.main_layout.addLayout(self.buttons_layout)
+
+        self.setStandardButtons(buttons)
+        self.setText(text)
+
+        self._message_box.accepted.connect(self.accept)
+        self._message_box.rejected.connect(self.reject)
+
+    def setIcon(self, message_box_icon):
+        self._message_box.setIcon(message_box_icon)
+        self.icon_lbl.setPixmap(self._message_box.iconPixmap())
+
+    def setText(self, message):
+        self.message_lbl.setText(message)
+
+    def setDetailedText(self, text):
+        self.detail.setText(text)
+        self.detail.setVisible(len(text) > 0)
+
+    def showEvent(self, event):
+        super(MessageBox, self).showEvent(event)
+        self.raise_()
+
+    def exec_(self):
+        self.setResult(self.Rejected)
+        return super(MessageBox, self).exec_()
+
+    def setStandardButtons(self, buttons):
+        self._message_box.setStandardButtons(buttons)
+        while self.buttons_layout.takeAt(0):
+            pass
+
+        for _btn in self._message_box.buttons():
+            btn = QtWidgets.QPushButton(_btn.text())
+            self.buttons_layout.addWidget(btn)
+            role = self._message_box.buttonRole(_btn)
+            if role == self._message_box.AcceptRole:
+                btn.clicked.connect(self.accept)
+            if role == self._message_box.RejectRole:
+                btn.clicked.connect(self.reject)
+
+
 class Window(QtWidgets.QMainWindow):
 
     def __init__(self):
@@ -251,11 +317,14 @@ class Window(QtWidgets.QMainWindow):
             if button == QtWidgets.QMessageBox.Cancel:
                 self.select_unresolved()
                 return
-        button = QtWidgets.QMessageBox.question(self, "Save", "Please confirm cloning of %s:" %
-                                                '\n - '.join([''] + ["%s -> %s" % (source.path, destination.path)
-                                                                    for source, destination in self.file_nodes if not source.skipped()]),
-                                                QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save)
-        if button == QtWidgets.QMessageBox.Cancel:
+        msg_box = MessageBox(QtWidgets.QMessageBox.Question, "Save", "Please confirm cloning",
+                             QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save, self)
+        file_list = 'Details:\n - '.join([''] + ["%s -> %s" % (source.path, destination.path)
+                                         for source, destination in self.file_nodes if not source.skipped()])
+        msg_box.setDetailedText(file_list)
+        msg_box.resize(400, 300)
+        button = msg_box.exec_()
+        if not button or button == QtWidgets.QMessageBox.Rejected:
             return
         if self.process_cloning():
             QtWidgets.QApplication.instance().exit(0)

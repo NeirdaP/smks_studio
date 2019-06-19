@@ -80,6 +80,7 @@ class GrabAction(CloneAction):
     _asset = flow.Parent()
     from_asset = flow.Connection()
     with_cases = flow.Param(True).ui(editor='bool')
+    with_maps = flow.Param(True).ui(editor='bool')
 
     def files(self, asset):
         sources = [
@@ -141,9 +142,21 @@ class GrabAction(CloneAction):
                                 self._asset.root().project().name()))
         return replacements
 
-    def ensure_cases_exists(self):
-        import time
+    def paths(self):
+        paths = super(GrabAction, self).paths()
+        if self.with_maps.get():
+            from_asset = self.from_asset.get()
+            to_asset = self._asset
+            src_maps_path = from_asset.shad_render.maps.path.get()
+            dst_maps_path = to_asset.shad_render.maps.path.get()
+            for root, dirs, files in os.walk(src_maps_path):
+                for file in files:
+                    file_path = os.path.join(root, file)
+                    rel_path = os.path.relpath(file_path, src_maps_path)
+                    paths.append((file_path, os.path.join(dst_maps_path, rel_path)))
+        return paths
 
+    def ensure_cases_exists(self):
         from_asset = self.from_asset.get()
         to_asset = self._asset
 
@@ -152,12 +165,7 @@ class GrabAction(CloneAction):
         d_cases =[]
         for s_case, d_case in cases:
             if s_case.get_existing_case():
-                d_case.create_case()
-                casting_stage = d_case.get_existing_case().lighting.casting_stage
-                if not casting_stage.exists.get():
-                    d_case.get_existing_case().lighting.initialize.submit.run('')
-                    time.sleep(5) # wait for creation
-                d_cases.append(d_case.get_existing_case())
+                d_cases.append(d_case.create_case())
         return d_cases
 
     def run(self, button):
