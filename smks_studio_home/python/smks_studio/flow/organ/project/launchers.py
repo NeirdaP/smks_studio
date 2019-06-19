@@ -226,6 +226,7 @@ class OpenKritaAction(_NullableNoArgExecution):
     def get_environment_dict(self, button, for_rendering=False):
         return os.environ.copy()
 
+
 class OpenBlenderAction(_NullableNoArgExecution):
     ICON = 'blender'
     EXES = (

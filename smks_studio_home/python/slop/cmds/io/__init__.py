@@ -34,6 +34,7 @@ class New(Cmd):
         )
         self.app.cmds.item.current.reset()
 
+
 class Open(Cmd):
     
     def run(self, filename=None, force=True):

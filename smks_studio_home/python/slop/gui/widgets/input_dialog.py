@@ -399,6 +399,7 @@ class FileSelectorWidget(QtWidgets.QWidget):
         if path:
             self.set_value(path)
 
+
 class InputDialog(QtWidgets.QDialog):
     
     def __init__(self, app, parent, input_request):
