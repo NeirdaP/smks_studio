@@ -10,6 +10,7 @@ from sfr.descriptor import Descriptor
 class CloneAction(flow.Action):
 
     status = flow.SessionParam('Status...').ui(label='', editor='textarea', editable=False, html=True)
+    publish_and_validate_after_clone = flow.SessionParam(False).ui(editor='bool')
     CANCEL, OK = "Cancel", "Grab"
 
     def __init__(self, parent, name):
@@ -73,6 +74,33 @@ class CloneAction(flow.Action):
         descriptor.save(tmp_file.name)
         return tmp_file.name
 
+    def _auto_publish(self, process, destinations):
+        if process.returncode == 0:
+            for scene in destinations:
+                if not scene.is_reversioned.get():
+                    scene.do_add_to_reversion()
+                if scene.can_publish():
+                    scene.do_publish("Cloning: Auto Publish", True)
+
+    @classmethod
+    def watch_process(cls, process, end_handler):
+        import time
+        import sys
+
+        try:
+            while process and process.returncode is None:
+                time.sleep(0.2)
+                line = process.stdout.readline()
+                while line:
+                    if 'FATAL' in line.upper():
+                        raise RuntimeError(line)
+                    sys.stdout.write(line)
+                    line = process.stdout.readline()
+                process.poll()
+        except (OSError, IOError, RuntimeError):
+            pass
+        end_handler(process)
+
     def launch_sfr(self, descriptor_file):
         import subprocess
         import sys
@@ -83,27 +111,42 @@ class CloneAction(flow.Action):
         env = os.environ.copy()
         env['PYTHONPATH'] = ';'.join(sys.path)
         self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', style],
-                                                env=env)
+                                                env=env, stdin=subprocess.PIPE,
+                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        return self.current_process
 
     def run(self, button):
-        if button == self.OK:
-            if self.warned != self.sources():
-                unvalidated = self.check_unvalidated()
-                if unvalidated:
-                    self.status.set(
-                        "Status:<br>\n" +
+        import threading
 
-                        "<font color='orange'>WARNING: there are some unvalidated works</font color='orange'><br>"
-                        "<font color='orange'>Only VALIDATED works are used for cloning</font color='orange'><br>"
-                        "Please check:<br>\n-%s<br>\nReClick in \"Grab\" if you want to clone anyway" % '<br>\n-'.join(
-                            [os.path.basename(work.filename.get()) for work in unvalidated]
-                        )
+        if button == self.CANCEL:
+            return
+
+        if self.warned != self.sources():
+            unvalidated = self.check_unvalidated()
+            if unvalidated:
+                self.status.set(
+                    "Status:<br>\n" +
+
+                    "<font color='orange'>WARNING: there are some unvalidated works</font color='orange'><br>"
+                    "<font color='orange'>Only VALIDATED works are used for cloning</font color='orange'><br>"
+                    "Please check:<br>\n-%s<br>\nReClick in \"Grab\" if you want to clone anyway" % '<br>\n-'.join(
+                        [os.path.basename(work.filename.get()) for work in unvalidated]
                     )
-                    self.warned = self.sources()
-                    return self.get_result(close=False)
+                )
+                self.warned = self.sources()
+                return self.get_result(close=False)
 
-            descriptor_file = self.make_sync_descriptor(self.replacements())
-            self.launch_sfr(descriptor_file)
-            self.status.set("Status:<br>\n"+"Launch SFR...")
-            time.sleep(2)
-            return self.get_result()
+        replacements = self.replacements()
+        descriptor_file = self.make_sync_descriptor(replacements)
+        process = self.launch_sfr(descriptor_file)
+        if self.publish_and_validate_after_clone.get():
+            watcher = threading.Thread(target=self.watch_process,
+                                       args=(process,
+                                             lambda _process, _destinations=self.destinations():
+                                                self._auto_publish(_process, _destinations)
+                                             )
+                                       )
+            watcher.start()
+        self.status.set("Status:<br>\n"+"Launch SFR...")
+        time.sleep(2)
+        return self.get_result()
