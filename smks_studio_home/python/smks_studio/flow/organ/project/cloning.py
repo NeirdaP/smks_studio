@@ -36,6 +36,16 @@ class CloneAction(flow.Action):
         """
         raise NotImplementedError()
 
+    def paths(self):
+        sources = self.sources()
+        destinations = self.destinations()
+
+        paths = []
+        for i, source in enumerate(sources):
+            destination = destinations[i]
+            paths.append((source.get_valid_filename(), destination.path()))
+        return paths
+
     def needs_dialog(self):
         self.status.set("Status:<br>\n")
         return True
@@ -60,27 +70,26 @@ class CloneAction(flow.Action):
         descriptor = Descriptor()
         for original, replace in replacements:
             descriptor.add_replacement(original, replace)
-        sources = self.sources()
-        destinations = self.destinations()
 
-        entries = []
-        for i, source in enumerate(sources):
-            destination = destinations[i]
-            entries.append((source.get_valid_filename(), destination.path()))
-
-        descriptor.add_entries(entries)
+        descriptor.add_entries(self.paths())
         tmp_file = tempfile.NamedTemporaryFile('w', delete=False)
         tmp_file.close()
         descriptor.save(tmp_file.name)
         return tmp_file.name
 
-    def _auto_publish(self, process, destinations):
+    def _publish_all(self, destinations):
+        for scene in destinations:
+            if not scene.is_reversioned.get():
+                scene.do_add_to_reversion()
+            if scene.can_publish():
+                scene.do_publish("Cloning: Auto Publish", True)
+
+    def _after_cloning(self, sources, destinations):
+        self._publish_all(destinations)
+
+    def _handle_process_end(self, process, sources, destinations):
         if process.returncode == 0:
-            for scene in destinations:
-                if not scene.is_reversioned.get():
-                    scene.do_add_to_reversion()
-                if scene.can_publish():
-                    scene.do_publish("Cloning: Auto Publish", True)
+            self._after_cloning(sources, destinations)
 
     @classmethod
     def watch_process(cls, process, end_handler):
@@ -142,8 +151,8 @@ class CloneAction(flow.Action):
         if self.publish_and_validate_after_clone.get():
             watcher = threading.Thread(target=self.watch_process,
                                        args=(process,
-                                             lambda _process, _destinations=self.destinations():
-                                                self._auto_publish(_process, _destinations)
+                                             lambda _process, _source=self.sources(), _destinations=self.destinations():
+                                                self._handle_process_end(_process, _source, _destinations)
                                              )
                                        )
             watcher.start()
