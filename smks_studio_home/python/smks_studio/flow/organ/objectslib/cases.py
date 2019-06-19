@@ -131,6 +131,8 @@ class GotoCaseAction(flow.Action):
                 shot.casting.add_asset(cam)
             else:
                 self._log('Event', '%s adding Cam to case, default cam not configured in bank %r ' % (self.CASE_TYPE_NAME, asset.bank.oid()))
+            shot.montage.first.set(1)
+            shot.montage.last.set(1)
         return shot
 
 
