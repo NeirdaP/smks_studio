@@ -66,6 +66,7 @@ class CreateFolderAction(flow.Action):
         self._folder.exists.touch()        
         return self.get_result(close=True)
 
+
 class ExploreFolderEditAction(ExploreEditAction):
     
     def _get_edited_path(self, button):
@@ -74,6 +75,7 @@ class ExploreFolderEditAction(ExploreEditAction):
         if not self._file.exists.get():
             path = os.path.dirname(path)
         return path.replace('/', '\\')
+
 
 class Folder(flow.Object, FolderMixin):
     

@@ -42,6 +42,7 @@ def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_na
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_shad_anim()
 
+
 class InitShadAnimJob(MayaLocalJob):
 
     _task_group = flow.Parent(2)

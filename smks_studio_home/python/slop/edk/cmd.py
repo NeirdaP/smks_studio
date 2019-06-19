@@ -18,7 +18,6 @@ class Cmd(object):
         self._result = None
         
     def get_inputs(self, inputs):
-        #print "GET INPUTS", inputs
         if not self.app.has_gui():
             raise RuntimeError('No GUI for input')
         return self.app.plugins().get_gui().get_inputs(inputs)
