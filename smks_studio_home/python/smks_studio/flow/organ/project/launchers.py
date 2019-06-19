@@ -129,6 +129,9 @@ class TextPadEditor(EditAction):
     def _get_edited_path(self, button):
         return ''
 
+    def _get_edited_object(self):
+        return None
+
 
 class SublimeTextEditor(EditAction):
     LABEL = 'SublimeText'
@@ -140,6 +143,9 @@ class SublimeTextEditor(EditAction):
 
     def _get_edited_path(self, button):
         return ''
+
+    def _get_edited_object(self):
+        return None
 
 
 class _NoArgExecution(EditAction):

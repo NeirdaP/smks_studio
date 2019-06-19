@@ -71,8 +71,6 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     
     def __init__(self, *args, **kwargs):
-        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
-
         super(SmksSessionToolBar, self).__init__(*args, **kwargs)
         self.supa_network_btn = None
         self.init_supa_network_btn()
@@ -80,12 +78,14 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn = None
         self.init_launcher_btn()
 
-        self.flow_view = self.session.find_view(FlowView.view_type_name())
-
         actions = self.actions()
         sep_action = self.insertSeparator(actions[4])
         self.insertWidget(sep_action, self.launcher_btn)
         self.insertWidget(sep_action, self.supa_network_btn)
+
+    def flow_view(self):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+        return self.session.find_view(FlowView.view_type_name())
 
     def init_supa_network_btn(self):
         from qtpy import QtWidgets
@@ -123,7 +123,7 @@ class SmksSessionToolBar(SessionToolBar):
         from smks_studio import launcher_dialog
 
         try:
-            launcher_dialog.LauncherDialog(self, self.session, self.flow_view).show()
+            launcher_dialog.LauncherDialog(self, self.session).show()
         except RuntimeError as e:
             QtWidgets.QMessageBox.critical(self, "Launcher error", e.message)
 
