@@ -132,7 +132,7 @@ class Window(QtWidgets.QMainWindow):
                 button.setMinimumSize(90,10)
 
         self.dialog_buttons.accepted.connect(self._handle_accept)
-        self.dialog_buttons.rejected.connect(self.close)
+        self.dialog_buttons.rejected.connect(self._handle_reject)
         self.find_button.clicked.connect(self.find)
         self.invalidate_button.clicked.connect(self.invalidate)
         self.validate_button.clicked.connect(self.validate)
@@ -247,13 +247,9 @@ class Window(QtWidgets.QMainWindow):
                                                    "There is unresolved replacements. "
                                                    "If you save now, <b>all these replacements will be processed</b>.</br>\n"
                                                    "Are you sure to clone files now ?",
-                                                   QtWidgets.QMessageBox.Discard | QtWidgets.QMessageBox.Cancel |
-                                                   QtWidgets.QMessageBox.Save)
+                                                   QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save)
             if button == QtWidgets.QMessageBox.Cancel:
                 self.select_unresolved()
-                return
-            if button == QtWidgets.QMessageBox.Discard:
-                self.close()
                 return
         button = QtWidgets.QMessageBox.question(self, "Save", "Please confirm cloning of %s:" %
                                                 '\n - '.join([''] + ["%s -> %s" % (source.path, destination.path)
@@ -262,7 +258,12 @@ class Window(QtWidgets.QMainWindow):
         if button == QtWidgets.QMessageBox.Cancel:
             return
         if self.process_cloning():
-            self.close()
+            QtWidgets.QApplication.instance().exit(0)
+            return
+
+    def _handle_reject(self):
+        QtWidgets.QApplication.instance().exit(1)
+
 
     def _handle_source_selection(self, current, _):
         if current is not self.current_source_node:

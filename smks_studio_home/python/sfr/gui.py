@@ -2,6 +2,7 @@
 gui.py
 ===================================
 main module which run SFR, use --help to know how to use the script
+return 0 when replacements have been processed, 1 otherwise
 .. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
 """
 
