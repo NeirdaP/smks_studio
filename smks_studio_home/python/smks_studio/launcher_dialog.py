@@ -109,14 +109,13 @@ class FlowLayout(QtWidgets.QLayout):
 
 class LauncherDialog(QtWidgets.QDialog):
 
-    def __init__(self, parent, session, flow_view):
+    def __init__(self, parent, session):
         from kabaret.app import resources
         import six
 
         super(LauncherDialog, self).__init__(parent)
         self.setObjectName("App Launcher")
         self.setWindowTitle(self.objectName())
-        self.flow_view = flow_view
         self.session = session
 
         main_layout = FlowLayout(self)
@@ -124,7 +123,7 @@ class LauncherDialog(QtWidgets.QDialog):
         self.setLayout(main_layout)
         self.buttons = {}
 
-        current_oid = self.flow_view.flow_page.current_oid()
+        current_oid = self.flow_view().flow_page.current_oid()
         root_oid = current_oid.split('/', 2)
         if len(root_oid) < 2:
             raise RuntimeError("Cannot find Launcher ! Please open a valid project before.")
@@ -179,9 +178,13 @@ class LauncherDialog(QtWidgets.QDialog):
         self.resize(370, 150)
         QtCore.QTimer.singleShot(100, lambda dialog=self:dialog.setFixedSize(dialog.size()))
 
+    def flow_view(self):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+        return self.session.find_view(FlowView.view_type_name())
+
     def run_action(self, oid):
         try:
-            self.flow_view.flow_page.show_action_dialog(oid)
+            self.flow_view().flow_page.show_action_dialog(oid)
         except Exception as e:
             button = self.buttons[oid]
             QtWidgets.QMessageBox.critical(self, "Launch Tool Error",
