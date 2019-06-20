@@ -188,7 +188,7 @@ class ItemOpinionView(_tree_view.TreeView):
             current_item_id, selected_item_ids
         )
         
-        menu = self._build_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
+        menu = self._create_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
         if menu is not None:
             self._show_contextual_menu(menu, point)
 

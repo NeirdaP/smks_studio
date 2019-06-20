@@ -1,7 +1,7 @@
 
 import contextlib
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 
 #from ..scene import CookContext

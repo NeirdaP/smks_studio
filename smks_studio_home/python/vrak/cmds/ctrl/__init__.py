@@ -1,6 +1,6 @@
 
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 
 from .. import _base
@@ -9,7 +9,7 @@ from .. import _base
 class SelectRender(_base.VrakCmd):
     
     def run(self):
-        inputs = Input('Select Render')
+        inputs = FormInput('Select Render')
         renders = self.app.cmds.item.get_executable_ids('render')
         inputs.add_field('Select a Render', ('select_one', 2), renders)
         if self.cmd_collection._LAST_RENDER_EID:

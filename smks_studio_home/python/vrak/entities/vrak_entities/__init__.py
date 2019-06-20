@@ -2,7 +2,7 @@ import fnmatch
 import hashlib
 import random 
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from .._base_entities import Geom, Light, Shader, Util, GeomWithTargets, UtilWithTargets
 from .._base_entities import Param, ChoiceParam, BoolParam
@@ -42,7 +42,7 @@ class ShaderAssign(GeomWithTargets):
             app = exec_context.app
             path = self.eid
             
-            inputs = Input('Create Shader')
+            inputs = FormInput('Create Shader')
             inputs.add_field('Shader Name', 'str', 'Mtl')
             inputs.add_button('Create and Connect', 1)
             inputs.add_button('Cancel', 0)

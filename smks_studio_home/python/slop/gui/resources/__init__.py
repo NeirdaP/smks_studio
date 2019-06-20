@@ -15,6 +15,7 @@ class ResourcesError(Exception):
 class NotFoundError(ResourcesError):
     pass
 
+
 def add_folder(name, path):
     '''
     Register a folder to the search path.

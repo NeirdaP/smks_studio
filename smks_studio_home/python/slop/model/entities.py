@@ -187,7 +187,7 @@ class Entity(object):
             '''
             Use the app gui to present a dialog to the user
             with the given input requests.
-            The inputs parameter must be a slop.app.input.Input instance.
+            The inputs parameter must be a slop.app.input.FormInput instance.
             '''
             if not self.app.has_gui():
                 raise RuntimeError('No GUI for input')

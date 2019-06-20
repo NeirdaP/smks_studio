@@ -3,7 +3,7 @@
 
 '''
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 from slop.model.opinions import Group
 from slop.model.stage import Stage
@@ -244,7 +244,7 @@ class DeleteOpinions(_ItemOpinionsCmd):
                 return
             opinion_ids = [opinion_id]
             
-        inputs = Input('Delete Opinions')
+        inputs = FormInput('Delete Opinions')
         inputs.add_text('Are you sure you want to delete %s opinion(s)?'%(len(opinion_ids),))
         inputs.add_button('Yes', 1)
         inputs.add_button('No, Cancel, Stahp!', 0)
@@ -276,13 +276,13 @@ class MoveOpinions(_ItemOpinionsCmd):
                 if owner is None:
                     owner = opinion.owner()
                 else:
-                    inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+                    inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
                     inputs.add_text('Not all opinions have the same owner.\nCannot move this selection.')
                     inputs.add_button('Ok, I\'ll try again when I\'m sober.', 0)
                     self.get_inputs(inputs)
                     return
             if isinstance(opinion, Stage):
-                inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+                inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
                 inputs.add_text('Some Stage are selected, you cannot move stages.')
                 inputs.add_button('Sorry, I\'ve been taking too much meth.', 0)
                 self.get_inputs(inputs)
@@ -293,7 +293,7 @@ class MoveOpinions(_ItemOpinionsCmd):
         for stage in [main_stage]+main_stage.get_included_stages(deep=True):
             if stage != owner.stage():
                 display_and_stage.append((stage.filename(), stage))
-        inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+        inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
         inputs.add_text('Select the new opinion owner')
         inputs.add_field('Stages', 'select_one', [ i[0] for i in display_and_stage ])
         inputs.add_button('Move Opinions', 1)
@@ -304,7 +304,7 @@ class MoveOpinions(_ItemOpinionsCmd):
         
         owner_key = inputs.get_value('Stages')
         if not owner_key:
-            inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+            inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
             inputs.add_text('Nothing selected, move aborted.')
             inputs.add_button('Yup, I suck at selecting stuff...', 0)
             self.get_inputs(inputs)
@@ -330,7 +330,7 @@ class SaveStages(_ItemOpinionsCmd):
             stages = set([ opinion.stage() for opinion in opinions ])
             stages = [ stage for stage in stages if stage.need_save() ]
             if not stages:
-                inputs = Input('Save Stages')
+                inputs = FormInput('Save Stages')
                 inputs.add_text('None of those stages need to be saved.\nPlease save them individually if you want to force or save as.')
                 inputs.add_button('Mkayyyy....', 0)
                 self.get_inputs(inputs)
@@ -338,12 +338,12 @@ class SaveStages(_ItemOpinionsCmd):
             
             for stage in stages:
                 if not stage.filename():
-                    inputs = Input('Save Stages')
+                    inputs = FormInput('Save Stages')
                     inputs.add_text('Cannot save several Stages at once if one of them does not have a filename.')
                     inputs.add_button('Okayyyyyy...', 0)
                     self.get_inputs(inputs)
                     return
-            inputs = Input('Save Stages')
+            inputs = FormInput('Save Stages')
             inputs.add_text('Confirm save')
             inputs.add_field('File Names', 'select_list', [ stage.filename() for stage in stages ])
             inputs.add_field('Allow File Overwrite', 'bool', True)
@@ -366,7 +366,7 @@ class SaveStages(_ItemOpinionsCmd):
             #    One stage to save
             #
             stage = self._get_opinion(opinion_id)
-            inputs = Input('Save Stage')
+            inputs = FormInput('Save Stage')
             inputs.add_text('Confirm save')
             inputs.add_field('File Name', 'browse_save', stage.filename())
             inputs.add_button('Save', 1)
