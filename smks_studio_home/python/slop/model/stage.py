@@ -77,7 +77,8 @@ class Reader(object):
         
     def _script_lock_save(self, message):
         return self._current_owner.lock_save(message)
-    
+
+
 class Stage(opinions.Group):
     class WriteLockedError(Exception):
         pass

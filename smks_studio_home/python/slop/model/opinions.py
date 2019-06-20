@@ -22,15 +22,17 @@ class Opinion(object):
         if prim:
             prim._hold_opinion(self)
 
-        self._affected_items = set() #weakref.WeakSet() not supported under maya2012
+        self._affected_items = set()  # weakref.WeakSet() not supported under maya2012
 
         self._path = self.cleanup_path(path)
         self._data = data
     
-    def copy(self, new_path):
-        #FIXME: this may not work for subclasses that override the __init__ signature
+    def copy(self, new_path, owner=None):
+        # FIXME: this may not work for subclasses that override the __init__ signature
         # -> be sure to override the copy method in this case...
-        return self.__class__(self._owner, new_path, **self._data)
+        if not owner:
+            owner = self.owner()
+        return self.__class__(owner, new_path, **self._data)
     
     def uid(self):
         if self._owner:
@@ -352,6 +354,7 @@ class Set(Opinion):
         # user dont like auto-merge, so:
         #return self.path() == path and self.stage() == stage
         return False
+
 
 class Group(Prim):
 
