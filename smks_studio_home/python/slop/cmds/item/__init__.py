@@ -120,13 +120,9 @@ class Duplicate(_ItemCmd):
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print('WARNING: an opinion does not have a path starting with the renamed item path.' )
                 continue
             end = path[old_len:]
-            print('duplicate', path)
-            print('  to', new_item_id+end)
-            new_opinion = opinion.copy(new_item_id+end)
-            new_opinion.change_owner(destination_stage)
+            opinion.copy(new_item_id+end, owner=destination_stage)
 
         self._notify_update(new_item_id)
         self.app.cmds.item.current.set(new_item_id)
