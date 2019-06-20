@@ -263,10 +263,12 @@ class GetSceneActions(_SceneCmd):
         ret = []
 
         if not item_id:
-            #
-            # Actions for no item
-            #
-            ret = [
+            ret = []
+            if item_id is not None:
+                ret.append(('Create Here...', self.app.cmds.ctrl.scenes.create_under))
+                ret.append((None, None))
+
+            ret += [
                 ('Refresh', self.app.cmds.ctrl.scenes.refresh),
                 (None, None),
                 ('New', self.app.cmds.ctrl.scenes.ui_new),
@@ -275,10 +277,6 @@ class GetSceneActions(_SceneCmd):
                 ('Save', self.app.cmds.ctrl.scenes.ui_save),
                 ('Save As', self.app.cmds.ctrl.scenes.ui_save_as),
             ]
-
-            if item_id is not None:
-                ret.append((None, None))
-                ret.append(('Create Here...', self.app.cmds.ctrl.scenes.create_under))
             self._result = ret
             return
 
