@@ -1,15 +1,10 @@
-'''
-
-
-
-'''
 import os
 import fnmatch
-import time
 
 from ..qt import QtCore, QtWidgets
 
 from . import log_widget
+
 
 def get_string(v):
     # This is to deal with PyQt/PySide strings
@@ -17,6 +12,7 @@ def get_string(v):
         return v.toString()
     except AttributeError:
         return str(v)
+
 
 class ListWidget(QtWidgets.QWidget):
     # NB: PLEASE SYNC THIS CODE WITH /SupaDevRepository/python/smks/appli/modules/rvs/dialogs.py -> _ComplexMultiSelect class

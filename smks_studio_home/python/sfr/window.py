@@ -333,7 +333,6 @@ class Window(QtWidgets.QMainWindow):
     def _handle_reject(self):
         QtWidgets.QApplication.instance().exit(1)
 
-
     def _handle_source_selection(self, current, _):
         if current is not self.current_source_node:
             if self.current_source_node and self.current_source_node.finder:

@@ -1,16 +1,40 @@
 class Input(object):
 
-    def __init__(self, title):
+    class Type:
+        FORM_DIALOG = 'form'
+        FILE_DIALOG = 'file'
+        MSG_DIALOG = 'message'
+
+    def __init__(self, type, title):
+        self.type = type
+        self.options = dict()
         self.title = title
-        self.entries = []
         self.buttons = []
+
         self.result = None
-        
         self.values = {}
+
+    def set_result(self, value):
+        self.result = value
+
+    def get_result(self):
+        return self.result
+
+    def add_button(self, label, value):
+        if value is None:
+            raise ValueError('You cannot use None as an input button value.')
+        self.buttons.append((label, value))
+
+
+class FormInput(Input):
+
+    def __init__(self, title):
+        super(FormInput, self).__init__(Input.Type.FORM_DIALOG, title)
+        self.entries = []
 
     @staticmethod
     def message_box(app, title, message):
-        inputs = Input(title)
+        inputs = FormInput(title)
         if '\n' in message and len(message) > 2000:
             inputs.add_field('message', 'multiline', message)
         elif '<' in message and '>' in message:
@@ -22,11 +46,6 @@ class Input(object):
             print "%s: %s" % (title, message)
         app.plugins().get_gui().get_inputs(inputs)
 
-    def add_button(self, label, value):
-        if value is None:
-            raise ValueError('You cannot use None as an input button value.')
-        self.buttons.append((label, value))
-    
     def add_text(self, text):
         self.entries.append((text, 'text'))
         
@@ -45,13 +64,7 @@ class Input(object):
     
     def get_value(self, field_name):
         return self.values.get(field_name)
-    
-    def set_result(self, value):
-        self.result = value
-    
-    def get_result(self):
-        return self.result
-    
+
     def pprint(self):
         print('---------')
         print(self.title)
@@ -60,5 +73,19 @@ class Input(object):
         print('|'.join([ '%s:%r'%b for b in self.buttons ]))
         print('Result:', self.result)
         print('---------')
-        
-        
+
+
+class FileInput(Input):
+
+    class Mode:
+        OPEN = 'open'
+        SAVE = 'save'
+        MULTIPLE = 'multi'
+        DIR_ONLY = 'dir_only'
+        DIR_AND_FILE = 'dir_n_files'
+
+    def __init__(self, title, mode=Mode.OPEN, filter='*', start_path=''):
+        super(FileInput, self).__init__(Input.Type.FILE_DIALOG, title)
+        self.mode = mode
+        self.filter = filter
+        self.start_path = start_path

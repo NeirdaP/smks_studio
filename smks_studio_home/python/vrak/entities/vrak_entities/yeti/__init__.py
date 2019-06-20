@@ -4,7 +4,7 @@ from ..factory import VRAKYetiFactory
 
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 @VRAKYetiFactory.register
 class YetiFurCache(Geom):

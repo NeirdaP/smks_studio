@@ -10,7 +10,7 @@ from ....pyvrscene.scene import SceneCollection
 from ....pyvrscene import values
 from ....pyvrscene.vray_loader import load_plugin
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from smks_studio.vrak.entities.asset_selector import Selector_V2
 
 
@@ -75,7 +75,7 @@ class VSL_Export(Render, EntityWithTargets):
         return report
     
     def _confirm(self, exec_context, message):
-        inputs = Input('Export to VSL')
+        inputs = FormInput('Export to VSL')
         inputs.add_text(message)
         inputs.add_button('Yes', 1)
         inputs.add_button('No', 0)
@@ -216,7 +216,7 @@ class VSL_Export(Render, EntityWithTargets):
     def _save_vsl(self, exec_context, scenes, vsl_path):
         #print scenes.to_script()
         
-        inputs = Input('Export to VSL')
+        inputs = FormInput('Export to VSL')
         inputs.add_field('Materials', 'select_one', scenes.scene_names(scene_type='materials'))
         inputs.add_field('Settings', 'select_one', scenes.scene_names(scene_type='settings'))
         inputs.add_text('VSL path: %s'%(vsl_path,))
@@ -277,7 +277,7 @@ class VSL_Load(Util):
     @Util.exec_name
     def load_setting(self, exec_context):
         scenes = self._get_scenes(exec_context)
-        inputs = Input('Load Setting')
+        inputs = FormInput('Load Setting')
         inputs.add_field('Settings', 'select_list', scenes.scene_names(scene_type='settings'))
         inputs.add_field('Expose All Params', 'bool', False)
         inputs.add_button('Load', 1)
@@ -307,7 +307,7 @@ class VSL_Load(Util):
     @Util.exec_name
     def load_material(self, exec_context):
         scenes = self._get_scenes(exec_context)
-        inputs = Input('Load Material')
+        inputs = FormInput('Load Material')
         inputs.add_field('Materials', 'select_list', scenes.scene_names(scene_type='materials'))
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
@@ -381,7 +381,7 @@ class VSL_Load(Util):
     def init_all_vsl_shading(self, exec_context):
         app = exec_context.app
 
-        asker = Input('Initialize all VSL shading')
+        asker = FormInput('Initialize all VSL shading')
         asker.add_text('Enter the group path where the ShaderAssigns will be stored')
         try:
             import maya.cmds
@@ -425,7 +425,7 @@ class VSL_Load(Util):
                 item.entity()._create_selector(app, path, pattern)
 
         if error_messages:
-            Input.message_box(app, "Error occurred", "Automatic pattern didn't run correctly:" +
+            FormInput.message_box(app, "Error occurred", "Automatic pattern didn't run correctly:" +
                               '<br/>\n - '.join([''] + error_messages))
 
         to_update = [item_id for item_id, _ in to_update]
@@ -577,7 +577,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
 
         parent_path, material_name = self.eid.rsplit('/', 1)
         if not maya.cmds.objExists(material_name):
-            Input.message_box(exec_context.app, 'Create Shading From Hypershade',
+            FormInput.message_box(exec_context.app, 'Create Shading From Hypershade',
                               'Cannot find any material with name %r' % material_name)
             return
         maya.cmds.select(material_name)
@@ -639,7 +639,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         so = self._get_scene_object(exec_context)
         params = self._get_exposable_params(so)
         display = sorted(params.keys()) 
-        inputs = Input('Expose Material Param')
+        inputs = FormInput('Expose Material Param')
         inputs.add_text('%i param(s) found. Select the ones to expose:'%(len(params),))
         inputs.add_field('Params', 'select_list', display)
         inputs.add_button('Expose', 1)
@@ -667,7 +667,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         scene = so.scene()
         plugins = dict([ (p.plugin_name(), p) for p in scene.iter_plugins() ])
         display = [ '%s (%s)'%(n, plugins[n].vray_plugin_type()) for n in sorted(plugins) ]
-        inputs = Input('Expose Extra Param')
+        inputs = FormInput('Expose Extra Param')
         inputs.add_text('Select a Plugin to expose:')
         inputs.add_field('Plugin', 'select_one', display)
         inputs.add_button('Continue', 1)
@@ -683,7 +683,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         plugin = plugins[plugin_name]
         params = dict(plugin.params())
         display = [ '%s (%r)'%(n, params[n]) for n in sorted(params) ]
-        inputs = Input('Expose Extra Param')
+        inputs = FormInput('Expose Extra Param')
         inputs.add_text('Select a Parameters to expose:')
         inputs.add_field('Parameters', 'select_list', display)
         inputs.add_button('Expose', 1)

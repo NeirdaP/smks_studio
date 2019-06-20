@@ -1,6 +1,6 @@
 
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 
 from slop.edk.cmd import Cmd
@@ -160,7 +160,7 @@ class AddNote(_ItemCmd):
     def run(self, item_id, selected_item_ids):
         item = self._get_item(item_id)
         
-        inputs = Input('Add Note')
+        inputs = FormInput('Add Note')
         inputs.add_field('Note', 'multiline', '')
         inputs.add_button('Add Note', 1)
         inputs.add_button('Cancel', 0)
@@ -184,7 +184,7 @@ class GetReport(_ItemCmd):
             report = entity.get_report(self.app)
             
         # Build and Show a dialog with the report in an html entry:
-        inputs = Input('Entity Report')
+        inputs = FormInput('Entity Report')
         if report is None:
             inputs.add_text('No report here.')
             inputs.add_button('Close', 0)

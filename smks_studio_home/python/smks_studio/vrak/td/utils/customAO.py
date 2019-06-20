@@ -1,5 +1,5 @@
 import fnmatch
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from vrak.entities.vrak_entities.shaders._vray_shading_network import VrayShadingNetwork
 
@@ -46,7 +46,7 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
             app = exec_context.app
             path = self.eid  # should be in VRAKEntity
 
-            inputs = Input('Create Selector')
+            inputs = FormInput('Create Selector')
             inputs.add_field('Selector patterns', 'str', '*')
             inputs.add_button('Create and Connect', 1)
             inputs.add_button('Cancel', 0)

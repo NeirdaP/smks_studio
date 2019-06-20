@@ -115,7 +115,7 @@ class PaletteDialog(QtWidgets.QDialog):
         self.window_text_btn = self.make_btn(QtGui.QPalette.WindowText)
         layout.addRow('Window Text', self.window_text_btn)
         self.base_btn = self.make_btn(QtGui.QPalette.Base)
-        layout.addRow('Text Field, Table, Input Field, ...', self.base_btn)
+        layout.addRow('Text Field, Table, FormInput Field, ...', self.base_btn)
         self.text_btn = self.make_btn(QtGui.QPalette.Text)
         layout.addRow('Text', self.text_btn)
         self.light_btn = self.make_btn(QtGui.QPalette.Light)
