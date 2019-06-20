@@ -300,7 +300,7 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
                 sub_menu.setTitle(label)
                 menu.addMenu(sub_menu)
             else:
-                icon = label.lower().replace(' ', '')
+                icon = label.lower().replace(' ', '_').replace('.', '')
                 try:
                     icon = resources.get('icons.gui', icon)
                 except resources.NotFoundError:
