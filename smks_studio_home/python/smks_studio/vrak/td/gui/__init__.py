@@ -1,6 +1,6 @@
 import os
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.edk.gui import GuiPlugin
 
 from vrak.entities.value_types import Color, AColor, File
@@ -39,7 +39,7 @@ class TDToolsGuiPlugin(GuiPlugin):
 
         current_path = self.app.cmds.item.current.get()
         if not '.' in current_path:
-            Input.message_box(self.app, "Color Picker", "You must select a parameter before running this action")
+            FormInput.message_box(self.app, "Color Picker", "You must select a parameter before running this action")
             return
 
         item_path, param_name = current_path.rsplit('.', 1)
@@ -49,7 +49,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         if isinstance(value, Color) or isinstance(value, AColor):
             rgb = value._args[:3]
         else:
-            asker = Input('Color Picker: Warning')
+            asker = FormInput('Color Picker: Warning')
             asker.add_text('The parameter you want to modify <font color="orange" style="bold">is not a color</font>,'
                            'continue anyway ?')
             asker.add_button('Yes', 1)
@@ -112,7 +112,7 @@ class TDToolsGuiPlugin(GuiPlugin):
 
     def go_to_asset(self):
 
-        inputs = Input('Go to Asset')
+        inputs = FormInput('Go to Asset')
         paths = []
 
         roots = ['ASSETS/CHAR', 'ASSETS/PROP', 'ASSETS/SET']
@@ -134,7 +134,7 @@ class TDToolsGuiPlugin(GuiPlugin):
     ################################
 
     def init_shading(self):
-        inputs = Input('Init shading')
+        inputs = FormInput('Init shading')
 
         asset_name = 'Hugo'
         shading_name = 'HugoShading'
@@ -185,7 +185,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         current_path = self.app.cmds.item.current.get()
 
         if not '.' in current_path:
-            Input.message_box(self.app, "Color Picker", "You must select a parameter before running this action")
+            FormInput.message_box(self.app, "Color Picker", "You must select a parameter before running this action")
             return
 
         item_path, param_name = current_path.rsplit('.', 1)
@@ -197,7 +197,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         elif isinstance(value, basestring) and os.path.exists(os.path.dirname(value)):
             file = value
         else:
-            asker = Input('File Set: Warning')
+            asker = FormInput('File Set: Warning')
             asker.add_text('The parameter you want to modify '
                            '<font color="orange" style="bold">is not a file</font>, '
                            'continue anyway ?')

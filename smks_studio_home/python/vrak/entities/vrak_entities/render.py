@@ -1,6 +1,6 @@
 import pprint
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from ..value_types import AColor
 
@@ -102,7 +102,7 @@ class Render(_Render):
 
         if errors:
             errors = [error.replace('\n', '<br/>\n') for error in errors]
-            Input.message_box(cook_context.app, "Error when cooking VRAK",
+            FormInput.message_box(cook_context.app, "Error when cooking VRAK",
                               '\n<br/> - '.join(["Following errors have occurred:"] + errors))
             vray = cook_context.get_vray()
             nodes = vray.utils.findByType('Node')
@@ -249,7 +249,7 @@ class VRSceneInspect(_Render):
     @_Render.exec_name
     def save_report(self, exec_context):
 
-        inputs = Input('Save VRSceneInspect Report')
+        inputs = FormInput('Save VRSceneInspect Report')
         inputs.add_field('Save To', 'browse_save', str(self._LAST_REPORT_SAVE_PATH or ''))
         inputs.add_button('Save', 1)
         inputs.add_button('Cancel', 0)

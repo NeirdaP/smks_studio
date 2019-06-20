@@ -8,7 +8,7 @@ import hashlib
 import random
 import json
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from vrak.entities._base_entities import GeomWithTargets, Light, Shader, Util
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam

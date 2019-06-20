@@ -132,7 +132,7 @@ class OpinionView(_tree_view.TreeView):
         action.toggled.connect(self._on_toggle_show_expanded)
         
         label_and_cmds = self.app.cmds.ctrl.opinions.get_actions(None, [])
-        menu = self._build_menu(label_and_cmds, None, [])
+        menu = self._create_menu(label_and_cmds, None, [])
         a = self.view_menu.addMenu(menu)
         a.setText('Actions')
         
@@ -188,7 +188,7 @@ class OpinionView(_tree_view.TreeView):
 
         label_and_cmds = self.app.cmds.ctrl.opinions.get_actions(current_item_id, selected_item_ids)
         
-        menu = self._build_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
+        menu = self._create_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
         if menu is not None:
             self._show_contextual_menu(menu, point)
 

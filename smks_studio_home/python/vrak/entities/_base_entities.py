@@ -1,6 +1,6 @@
 import os
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from slop.edk import Entity as _Entity
 from slop.edk import Param, ChoiceParam, BoolParam  # used by modules importing this one.
@@ -232,7 +232,7 @@ class StaticInput(object):
             try:
                 targets = cls.input_dialog.process_pattern(path.rsplit('/', 1)[-1])
             except RuntimeError as e:
-                Input.message_box(cls.current_context.app, "Create Selector", e.message)
+                FormInput.message_box(cls.current_context.app, "Create Selector", e.message)
                 return
 
             # Create the ShaderAssign and the Selector:

@@ -8,7 +8,7 @@ from slop.model import opinions
 from slop.edk.cmd import Cmd
 from slop.edk.cmd_collection import CmdCollection
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 
 

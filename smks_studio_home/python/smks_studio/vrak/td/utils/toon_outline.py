@@ -33,7 +33,7 @@ import fnmatch
 import hashlib
 import random
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from vrak.entities._base_entities import Geom, Light, Shader, UtilWithTargets
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam

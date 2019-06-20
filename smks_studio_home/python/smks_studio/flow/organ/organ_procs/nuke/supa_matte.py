@@ -264,7 +264,7 @@ class SupaMattesWidget(QtWidgets.QWidget):
         self.on_refresh_ids() # in case not yet done...
         
         x, y = self.node['picker'].value()
-        input = self._find_node('Input', create=True)
+        input = self._find_node('FormInput', create=True)
         
         picked = []
         for matte_type in self.data.MATTE_TYPES:
@@ -311,7 +311,7 @@ class SupaMattesWidget(QtWidgets.QWidget):
     def on_refresh_ids(self):
         with self.excepted('Reading names from metadata'):
             with self.node:
-                input_node = self._find_node('Input', create=True)
+                input_node = self._find_node('FormInput', create=True)
             self.data.update_names(input_node, self.progress)
             self.commit()
             self.update()
@@ -510,7 +510,7 @@ class SupaMattesWidget(QtWidgets.QWidget):
     def on_rebuild(self, refresh_ids=True):
         # clear:
         for node in self.node.nodes():
-            if node.Class() in ('Input', 'Output'):
+            if node.Class() in ('FormInput', 'Output'):
                 continue
             nuke.delete(node)
         
@@ -519,7 +519,7 @@ class SupaMattesWidget(QtWidgets.QWidget):
 
         # build:
         with self.node:
-            input = self._find_node('Input', create=True)
+            input = self._find_node('FormInput', create=True)
             merge = self._find_node('Merge', create=False)
             if merge is None:
                 output = self._find_node('Output', create=True)
