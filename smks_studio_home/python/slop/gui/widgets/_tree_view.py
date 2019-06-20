@@ -1,11 +1,7 @@
-'''
 
-
-
-'''
 from ...app.view import ViewMixin
 
-from ..qt import QtCore, QtWidgets
+from ..qt import QtCore, QtGui, QtWidgets
 
 from . import item_delegate    
 from . import input_dialog
@@ -136,7 +132,11 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         hlo.addSpacerItem(space_item)
         hlo.addLayout(self._header_tools_layout)
 
+        self._toolbar_widget = QtWidgets.QToolBar()
+        self._toolbar_widget.setVisible(False)
+
         lo.addLayout(hlo)
+        lo.addWidget(self._toolbar_widget)
         lo.addWidget(self.tree)
 
         self._update_menus()
@@ -171,7 +171,11 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
     
     def _add_header_widget(self, w):
         self._header_widget_layout.addWidget(w)
-        
+
+    def _add_toolbar_action(self, action):
+        self._toolbar_widget.addAction(action)
+        self._toolbar_widget.setVisible(True)
+
     def set_view_title(self, title):
         super(TreeView, self).set_view_title(title)
         self.view_menu.setTitle(self.view_title())
@@ -258,9 +262,13 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         selected_items = [i.internalPointer() for i in self.tree.selectionModel().selectedIndexes() if i.column() == 0]
         selected_item_ids = [i.item_id for i in selected_items]
         return selected_item_ids
+
+    def _create_menu(self, label_and_cmds, current_item_id, selected_item_ids, index=None):
+        return self._build_menu(QtWidgets.QMenu(self), label_and_cmds, current_item_id, selected_item_ids, index)
     
-    def _build_menu(self, label_and_cmds, current_item_id, selected_item_ids, index=None):
-        menu = QtWidgets.QMenu(self)
+    def _build_menu(self, menu, label_and_cmds, current_item_id, selected_item_ids, index=None):
+        from .. import resources
+
         if index is not None and index.isValid() and index.column() == 0:
             if self.tree.model().hasChildren(index):
                 if self.tree.isExpanded(index):
@@ -288,12 +296,18 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
                         )
             elif isinstance(cmd, (tuple,list)):
                 # Sub Menu
-                sub_menu = self._build_menu(cmd, current_item_id, selected_item_ids, index=None)
+                sub_menu = self._create_menu(cmd, current_item_id, selected_item_ids, index=None)
                 sub_menu.setTitle(label)
                 menu.addMenu(sub_menu)
             else:
-                menu.addAction(label, lambda cmd=cmd, current_item_id=current_item_id, selected_item_ids=selected_item_ids: self._do_cmd(cmd, current_item_id, selected_item_ids))
-        
+                icon = label.lower().replace(' ', '_').replace('.', '')
+                try:
+                    icon = resources.get('icons.gui', icon)
+                except resources.NotFoundError:
+                    menu.addAction(label, lambda cmd=cmd, current_item_id=current_item_id, selected_item_ids=selected_item_ids: self._do_cmd(cmd, current_item_id, selected_item_ids))
+                else:
+                    menu.addAction(QtGui.QIcon(icon), label,
+                                   lambda cmd=cmd, current_item_id=current_item_id, selected_item_ids=selected_item_ids: self._do_cmd(cmd, current_item_id, selected_item_ids))
         return menu
     
     def _show_contextual_menu(self, menu, point):

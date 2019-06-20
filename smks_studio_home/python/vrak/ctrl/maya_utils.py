@@ -7,7 +7,7 @@
 
 raise Exception('OBSOLETE MODULE '+__name__)
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from . import scenes
 #from ..entities.vrak_entities import MayaShapesOverride, DirectionalLight
@@ -38,7 +38,7 @@ def get_maya_mel():
 #    cmds = get_maya_cmds()
 #    
 #    if inputs is None:
-#        inputs = Input('Import Selected')
+#        inputs = FormInput('Import Selected')
 #        inputs.add_field('Group Opinions', 'bool', True)
 #        inputs.add_field('Group Name', 'string')
 #        inputs.add_field('Import Shapes', 'bool', True)
@@ -60,7 +60,7 @@ def get_maya_mel():
 #    selected = cmds.ls(sl=True, long=True)
 #    nb = len(selected)
 #    if not nb:
-#        inputs = Input('Import Selected')
+#        inputs = FormInput('Import Selected')
 #        inputs.add_text('Nothing is selected in maya :/')
 #        inputs.add_button('Ok', 0)
 #        
@@ -128,12 +128,12 @@ def get_maya_mel():
 #                if cmds.getAttr(names[0]+'.postTranslatePython').strip() == (
 #                    'import vrak.ctrl.maya; vrak.ctrl.maya.postTranslatePython()'
 #                ):
-#                    inputs = Input('Setup VRAK Render')
+#                    inputs = FormInput('Setup VRAK Render')
 #                    inputs.add_text('VRAK Render Already Active')
 #                    inputs.add_button('Ok', 0)
 #                    return inputs
 #        # Needed, let's confirm
-#        inputs = Input('Setup VRAK Render')
+#        inputs = FormInput('Setup VRAK Render')
 #        inputs.add_text('This will modify your render settings, continue?')
 #        inputs.add_button('Ok', 1)
 #        inputs.add_button('Cancel', 0)
@@ -146,7 +146,7 @@ def get_maya_mel():
 #    try:
 #        cmds.setAttr('defaultRenderGlobals.ren', 'vray', type='string')
 #    except:
-#        inputs = Input('Setup Vrak Render')
+#        inputs = FormInput('Setup Vrak Render')
 #        inputs.add_text('Could not select VRay Renderer.\n\nPlease ensure the "vrayformaya" plugin is loaded.')
 #        inputs.add_button('Cancel', 0)
 #        return inputs
@@ -175,7 +175,7 @@ def render(slop, inputs=None):
     global _last_render_eid
     
     if not inputs:
-        inputs = Input('Render')
+        inputs = FormInput('Render')
         scene = scenes.current()
         if scene is None:
             inputs.add_text('No scene found :/')
@@ -215,7 +215,7 @@ def render(slop, inputs=None):
             #    scrollField("vrayPostTranslatePythonCallbackControl", edit = True, text = toAdd)
             
         except Exception as err:
-            inputs = Input('Render')
+            inputs = FormInput('Render')
             inputs.add_text('Error while setting render entity:\n%s\n\nDid you Setup VRAK Render?'%(err,))
             inputs.add_button('Ok', 0)
             return inputs
@@ -225,7 +225,7 @@ def render(slop, inputs=None):
         # use last, nothing to change in settings
         pass
     else:
-        inputs = Input('Render')
+        inputs = FormInput('Render')
         inputs.add_text('What the fuck is this answer???')
         inputs.add_button('Cancel', 0)
         return inputs

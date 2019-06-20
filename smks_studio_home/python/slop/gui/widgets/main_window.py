@@ -291,10 +291,21 @@ class MainWindow(QtWidgets.QMainWindow):
             self.restoreState(self._maximised_to_restore)
             self._maximised_to_restore = None
     
-    def get_inputs(self, inputs):
-        dialog = input_dialog.InputDialog(self.app, self, inputs)
-        inputs = dialog.get_inputs()
-        dialog.exec_()
-        dialog.deleteLater()
-        return inputs
-            
+    def get_inputs(self, input_request):
+        if 'form' in input_request.type:
+            dialog = input_dialog.InputDialog(self.app, self, input_request)
+            input_request = dialog.get_inputs()
+            dialog.exec_()
+            dialog.deleteLater()
+        elif 'file' in input_request.type:
+            if 'save' in input_request.mode:
+                filename, ok = QtWidgets.QFileDialog.getSaveFileName(self,
+                                                                     filter=input_request.filter,
+                                                                     dir=input_request.start_path)
+            else:
+                filename, ok = QtWidgets.QFileDialog.getOpenFileName(self,
+                                                                    filter=input_request.filter,
+                                                                    dir=input_request.start_path)
+            if ok:
+                input_request.set_result(filename)
+        return input_request

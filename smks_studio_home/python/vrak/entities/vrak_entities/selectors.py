@@ -1,6 +1,6 @@
 import fnmatch
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 from .._base_entities import etype, VRAKEntity, Param, ChoiceParam
 from .factory import VRAKToolsFactory
@@ -368,7 +368,7 @@ class StaticInput(object):
                 try:
                     targets = cls.input_dialog.process_pattern(material_name)
                 except RuntimeError as e:
-                    Input.message_box(app, "Change Selector", e.message)
+                    FormInput.message_box(app, "Change Selector", e.message)
                     return
                 if cls.append:
                     old_pattern = app.cmds.ctrl.scenes.get_data(path + '.patterns', True)['Value']

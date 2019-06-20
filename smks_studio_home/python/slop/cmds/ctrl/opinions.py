@@ -3,7 +3,7 @@
 
 '''
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 from slop.model.opinions import Set, Group
 from slop.model.stage import Stage
@@ -270,7 +270,7 @@ class Refresh(_OpinionCmd):
 class AddLayer(_OpinionCmd):
     
     def run(self, opinion_id, opinion_ids):
-        inputs = Input('AddLayer')
+        inputs = FormInput('AddLayer')
         inputs.add_text('Select a stage to reference')
         inputs.add_field('File Name', 'browse_open', None)
         inputs.add_button('Ok', 1)
@@ -296,7 +296,7 @@ class DeleteOpinions(_OpinionCmd):
                 return
             opinion_ids = [opinion_id]
             
-        inputs = Input('Delete Opinions')
+        inputs = FormInput('Delete Opinions')
         inputs.add_text('Are you sure you want to delete %s opinion(s)?'%(len(opinion_ids),))
         inputs.add_button('Yes', 1)
         inputs.add_button('No, Cancel, Stahp!', 0)
@@ -328,13 +328,13 @@ class GroupOpinions(_OpinionCmd):
                 if owner is None:
                     owner = opinion.owner()
                 else:
-                    inputs = Input('Group %s opinion(s)'%(len(opinion_ids),))
+                    inputs = FormInput('Group %s opinion(s)' % (len(opinion_ids),))
                     inputs.add_text('Not all opinions have the same owner.\nCannot group them.')
                     inputs.add_button('Ok, I\'ll try again when I\'m sober.', 0)
                     self.get_inputs(inputs)
                     return
             if isinstance(opinion, Stage):
-                inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+                inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
                 inputs.add_text('Some Stage are selected, you cannot move stages.')
                 inputs.add_button('Sorry, I\'ve been taking too much meth.', 0)
                 self.get_inputs(inputs)

@@ -6,6 +6,7 @@ from ..models.tree import TreeModel, Item
 from ..qt import QtWidgets, QtCore
 
 from ..resources.icons import items # install item icons
+from ..resources.icons import gui # install item icons
 
 class SceneItem(Item):
 
@@ -125,10 +126,13 @@ class SceneView(_tree_view.TreeView):
     def _update_menus(self):
         self.view_menu.clear()
 
-        self.view_menu.addAction('New', lambda cmd=self.app.cmds.io.new: self._do_cmd(cmd))
-        self.view_menu.addSeparator()
-        self.view_menu.addAction('Open', lambda cmd=self.app.cmds.io.open: self._do_cmd(cmd))
-        self.view_menu.addAction('Save', lambda cmd=self.app.cmds.io.save: self._do_cmd(cmd))
+        selected_item_ids = self._selected_items_id()
+        current_id = selected_item_ids[0] if selected_item_ids else None
+        label_and_cmds = self.app.cmds.ctrl.scenes.get_actions(current_id, selected_item_ids)
+        self._build_menu(self.view_menu, label_and_cmds, current_id, selected_item_ids)
+        for action in self.view_menu.actions():
+            if not action.icon().isNull():
+                self._add_toolbar_action(action)
 
     def _on_show_entity_params_toggle(self, state):
         if self.tree.model() is None:
@@ -189,7 +193,7 @@ class SceneView(_tree_view.TreeView):
 
         label_and_cmds = self.app.cmds.ctrl.scenes.get_actions(current_item_id, selected_item_ids)
 
-        menu = self._build_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
+        menu = self._create_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
         if menu is not None:
             self._show_contextual_menu(menu, point)
 
