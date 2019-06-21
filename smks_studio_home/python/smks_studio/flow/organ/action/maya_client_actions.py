@@ -84,6 +84,77 @@ class ImportSelectionAction(flow.Action):
         return True
 
     @classmethod
+    def get_shaders_from_objects(cls, maya_objects):
+        import maya.cmds as cmds
+
+        shaders = (cmds.ls(maya_objects, materials=True) or [])
+        for shape in maya_objects:
+            shading = cmds.listConnections(shape, type='shadingEngine')
+            if shading:
+                connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
+                if connections:
+                    shaders += connections
+        return shaders
+
+    @classmethod
+    def ls(cls, filter, **kwargs):
+        import maya.cmds as cmds
+
+        objects = cmds.ls(filter, showNamespace=True, **kwargs)
+        if not objects:
+            return [], []
+        result = []
+        relativeNamespace = objects[1]
+        for i in range(0, len(objects), 2):
+            result.append(objects[i])
+            if objects[i+1] in relativeNamespace:
+                relativeNamespace = objects[i+1]
+            else:
+                relativeNamespace = ''
+        return result, relativeNamespace
+
+    @classmethod
+    def dependencies_of(cls, objects):
+        import maya.cmds as cmds
+
+        dependencies = []
+        for obj in objects:
+            stack = [obj]
+            while stack:
+                current = stack.pop(0)
+                connections = cmds.listConnections(current, d=False, s=True)
+                if connections:
+                    dependencies += connections
+                    stack += connections
+        return dependencies
+
+    @classmethod
+    def export_dependencies(cls, destination_folder, files_dependencies):
+        import os
+        import shutil
+        import maya.cmds as cmds
+
+        transfers = []
+        if files_dependencies:
+            try:
+                os.makedirs(destination_folder)
+            except OSError:
+                pass
+            for file_dep in files_dependencies:
+                texture = cmds.getAttr(file_dep + '.fileTextureName')
+                new_path = os.path.join(destination_folder, os.path.basename(texture))
+                shutil.copyfile(texture, new_path)
+                transfers.append((file_dep, new_path))
+
+            cmds.undoInfo(openChunk=True)
+            try:
+                for file_dep, new_path in transfers:
+                    cmds.setAttr(file_dep + '.fileTextureName', new_path, type='string')
+            finally:
+                cmds.undoInfo(closeChunk=True)
+        return transfers
+
+    @classmethod
     def validate_import(cls, data):
         import maya.cmds as cmds
 
@@ -132,23 +203,26 @@ class ImportSelectionAction(flow.Action):
         import tempfile
         import os
 
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
-        current_selection = cmds.ls(selection=True)
-        self.export(tmp_file, current_selection)
-        cmds.select(current_selection)
-
         data = dialog.get_data()
         path = data.pop('path')
         category = data.pop('category')
         thumbnail = data.pop('thumbnail')
-        data['_original_path'] = cmds.file(q=True, sn=True)
+
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
         category, file = self._library.add_file(tmp_file, category, data)
+        os.remove(tmp_file)
+
+        current_selection = cmds.ls(selection=True)
+        destination_dir, destination_name = os.path.split(file)
+        self.export(destination_dir, destination_name, current_selection)
+        cmds.select(current_selection)
+
+        data['_original_path'] = cmds.file(q=True, sn=True)
         if thumbnail:
             self._library.update_file_thumbnail(category, file, thumbnail)
-        os.remove(tmp_file)
         self._library.get_library().touch()
 
-    def export(self, destination_file, maya_objects):
+    def export(self, destination_folder, destination_name, maya_objects):
         raise NotImplementedError()
 
 
@@ -159,26 +233,43 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
     def category(self):
         return ModelsList.CATEGORY
 
-    def export(self, destination_file, maya_objects):
+    def export(self, destination_folder, destination_name, maya_objects):
+        import os
+
         import maya.cmds as cmds
-        objects = cmds.ls(maya_objects, shapes=True, geometry=True, transforms=True, showNamespace=True)
+
+        maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
+        objects, relativeNamespace = self.ls(maya_objects, shapes=True, geometry=True, transforms=True)
+        relativeNamespace = ':' + relativeNamespace
+
         if not objects:
             raise RuntimeError("Cannot export %r", maya_objects)
-        to_export = []
-        relativeNamespace = objects[1]
-        for i in range(0, len(objects), 2):
-            to_export.append(objects[i])
-            if objects[i+1] in relativeNamespace:
-                relativeNamespace = objects[i+1]
-            else:
-                relativeNamespace = ''
+
+        shaders = self.get_shaders_from_objects(maya_objects)
+        if not shaders:
+            raise RuntimeError("Cannot find any shaders !")
+
+        dependencies = self.dependencies_of(shaders)
+        to_export = objects + shaders + dependencies
+
+        files_dependencies = [dependency for dependency in dependencies if 'file' in cmds.nodeType(dependency).lower()]
+
+        if files_dependencies:
+            dep_folder = os.path.join(destination_folder, destination_name + '.dependencies')
+            self.export_dependencies(dep_folder, files_dependencies)
+
+        if not destination_name.endswith('.ma'):
+            destination_name = destination_name + '.ma'
+        destination_file = os.path.join(destination_folder, destination_name)
 
         cmds.select(to_export)
-        relativeNamespace = ':' + relativeNamespace
         result = cmds.file(destination_file, force=True, exportSelected=True,
-                           relativeNamespace=relativeNamespace, shader=False, constraints=False,
+                           relativeNamespace=relativeNamespace, shader=True, constraints=False,
                            constructionHistory=False, type="mayaAscii")
-        print "SAVED: ", result
+
+        if files_dependencies:
+            cmds.undo()
+        return result, to_export
 
     def configure_dialog(self, dialog):
         from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
@@ -217,54 +308,43 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
     def category(self):
         return ShadersList.CATEGORY
 
-    def get_shaders_from_objects(self, maya_objects):
+    def export(self, destination_folder, destination_name, maya_objects):
+        import os
+
         import maya.cmds as cmds
 
-        shaders = []
-        for shape in maya_objects:
-            shading = cmds.listConnections(shape, type='shadingEngine')
-            if shading:
-                connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
-                if connections:
-                    shaders += connections
-        return shaders
+        maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
+        objects, relativeNamespace = self.ls(maya_objects, shapes=True, geometry=True, materials=True)
+        relativeNamespace = ':' + relativeNamespace
 
-    def export(self, destination_file, maya_objects):
-        import maya.cmds as cmds
-
-        maya_objects = maya_objects + (cmds.listRelatives(maya_objects, shapes=True) or [])
-        objects = cmds.ls(maya_objects, geometry=True, showNamespace=True)
         if not objects:
             raise RuntimeError("Cannot export %r", maya_objects)
-
-        to_export = []
-        relativeNamespace = objects[1]
-        for i in range(0, len(objects), 2):
-            to_export.append(objects[i])
-            if objects[i + 1] in relativeNamespace:
-                relativeNamespace = objects[i + 1]
-            else:
-                relativeNamespace = ''
 
         shaders = self.get_shaders_from_objects(maya_objects)
         if not shaders:
             raise RuntimeError("Cannot find any shaders !")
-        dependancies = []
-        for shader in shaders:
-            stack = [shader]
-            while stack:
-                current = stack.pop(0)
-                connections = cmds.listConnections(current, d=False, s=True)
-                if connections:
-                    dependancies += connections
-                    stack += connections
 
-        cmds.select(to_export + shaders + dependancies)
-        relativeNamespace = ':' + relativeNamespace
+        dependencies = self.dependencies_of(shaders)
+        to_export = shaders + dependencies
+
+        files_dependencies = [dependency for dependency in dependencies if 'file' in cmds.nodeType(dependency).lower()]
+
+        if files_dependencies:
+            dep_folder = os.path.join(destination_folder, destination_name + '.dependencies')
+            self.export_dependencies(dep_folder, files_dependencies)
+
+        if not destination_name.endswith('.ma'):
+            destination_name = destination_name + '.ma'
+        destination_file = os.path.join(destination_folder, destination_name)
+
+        cmds.select(to_export)
         result = cmds.file(destination_file, force=True, exportSelected=True,
                            relativeNamespace=relativeNamespace, shader=True, constraints=False,
                            constructionHistory=False, type="mayaAscii")
-        print "SAVED: ", result
+
+        if files_dependencies:
+            cmds.undo()
+        return result, to_export
 
     def configure_dialog(self, dialog):
         from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
@@ -553,7 +633,7 @@ class OpenLibraryBrowserAction(flow.Action):
         view = BrowserView(self.root().session(), oid=self._context.oid())
         view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         view.show()
-
+        view.on_show()
 
 class ExportToAssetMod(flow.Action):
     _task = flow.Parent(2)
