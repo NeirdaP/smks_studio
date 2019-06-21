@@ -289,7 +289,7 @@ class LightGizmo(TransformGizmo):
 
             if maya_value == current_value:
                 continue
-            if type in ('numeric', 'float', 'string'):
+            if type in ('numeric', 'float', 'string', 'bool'):
                 to_apply[attribute] = maya_value
             elif type in ('double3', 'float3'):
                 to_apply[attribute] = Color(*(maya_value[0]))
