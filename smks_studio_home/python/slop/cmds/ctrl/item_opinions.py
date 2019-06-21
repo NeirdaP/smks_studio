@@ -103,14 +103,6 @@ class GetOpinionData(_ItemOpinionsCmd):
             traceback.print_exc()
         
         full_details = '\n'.join(opinion.to_script(0, one_liner=False, deep=True))
-            
-        if 0:
-            variants = []
-            variant_infos = item.get_opinion_variant_infos(opinion)
-            if variant_infos is not None:
-                for (item_path, variant_set_name), variant_name in variant_infos:
-                    variants.append('%s: %s=%s'%(item_path or '<Root>', variant_set_name, variant_name))
-                variants.sort()
         
         droppable = isinstance(opinion, Group)
         
@@ -198,12 +190,14 @@ class GetOpinionActions(_ItemOpinionsCmd):
             result = []
             opinion = self._get_opinion(opinion_id)
             if isinstance(opinion, Stage):
-                label = 'Save As'
+                save_label = 'Save As'
                 if opinion.need_save():
-                    label = 'Save Changes'
-                result.append(
-                    (label, self.app.cmds.ctrl.item_opinions.save_stages)
-                )
+                    save_label = 'Save Changes'
+                result.extend([
+                    ("Clean", self.app.cmds.ctrl.item_opinions.clean_opinions),
+                    (None, None),
+                    (save_label, self.app.cmds.ctrl.item_opinions.save_stages)
+                ])
             else:
                 result.append(
                     ('Move Opinion', self.app.cmds.ctrl.item_opinions.move_opinions),
@@ -226,16 +220,53 @@ class Refresh(Cmd):
         self.app.dispatch_event(
             Event(self, Event.TYPES.UPDATE, 'item.current', path=self.app.cmds.item.current.get())
         )
-#        self.app.dispatch_event(
-#            Event(self, Event.TYPES.RESET, 'Scene')
-#        )
-##        self.app.dispatch_event(
-##            Event(self, Event.TYPES.RESET, 'Opinions')
-##        )
-#        self.app.dispatch_event(
-#            Event(self, Event.TYPES.UPDATE, 'Scene')
-#        )
-        
+
+
+class CleanOpinions(_ItemOpinionsCmd):
+
+    def run(self, opinion_id, opinion_ids):
+        stages = []
+        if opinion_ids:
+            ids = set(opinion_ids + [opinion_id])  # is that usefull? o_O
+            opinions = [self._get_opinion(opinion_id) for opinion_id in ids]
+            stages = set([opinion.stage() for opinion in opinions])
+        elif opinion_id:
+            #
+            #    One stage to save
+            #
+            stages = [self._get_opinion(opinion_id)]
+        to_drop = []
+        for stage in stages:
+            scene = stage.scene(True)
+            reduced = dict()
+            for path, item in scene.iteritems():
+                opinions = item.get_opinions(used_only=False)
+                for opinion in opinions:
+                    path = opinion.path()
+                    if path in reduced:
+                        if reduced[path].can_merge(stage, path):
+                            to_drop.append(reduced[path])
+                    reduced[path] = opinion
+
+        if to_drop:
+            inputs = FormInput('Delete Item')
+
+            inputs.add_text("You are about to remove <br/>\n - %s" % '<br/>\n - '.join([repr(o) for o in to_drop]))
+            inputs.add_field('Confirm delete ?', 'bool', False)
+            inputs.add_button('Yes', 1)
+            inputs.add_button('Nope', 0)
+            inputs = self.get_inputs(inputs)
+
+            if not inputs.result:
+                return
+
+            for opinion in to_drop:
+                opinion.drop()
+
+            self.app.cmds.ctrl.scenes.refresh(None, [])
+            self.app.cmds.ctrl.opinions.refresh(None, [])
+
+
 class DeleteOpinions(_ItemOpinionsCmd):
     
     def run(self, opinion_id, opinion_ids):
@@ -260,6 +291,7 @@ class DeleteOpinions(_ItemOpinionsCmd):
             
         self.app.cmds.ctrl.scenes.refresh(None, [])
         self.app.cmds.ctrl.opinions.refresh(None, [])
+
 
 class MoveOpinions(_ItemOpinionsCmd):
     
@@ -398,5 +430,7 @@ class ItemOpinionsCmds(CmdCollection):
     
     move_opinions = MoveOpinions
     delete_opinions = DeleteOpinions
+
+    clean_opinions = CleanOpinions
     
     save_stages = SaveStages
