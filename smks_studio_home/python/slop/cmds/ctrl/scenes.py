@@ -485,13 +485,11 @@ class UiDuplicateItem(_SceneCmd):
         new_item_id = inputs.get_value('New Path')
         if not new_item_id or '.' in new_item_id:
             raise Exception('Invalid item path %r'%(new_item_id,))
-        if new_item_id == item_id:
-            return
         
         stages = set([ o.stage() for o in item.get_opinions(branch=True) ])
 
         if not stages:
-            inputs = FormInput('Rename Item')
+            inputs = FormInput('Duplicate Item')
             inputs.add_text('No stage allowed for modification.\nCannot duplicate Item.')
             inputs.add_button('Mmmmkay!', 0)
             self.get_inputs(inputs)
@@ -502,7 +500,7 @@ class UiDuplicateItem(_SceneCmd):
 
         label_to_stage = dict([(s.label(), s) for s in all_stages])
         if len(all_stages) > 1:
-            inputs = FormInput('Rename Item')
+            inputs = FormInput('Duplicate Item')
             inputs.add_text(
                 'Please Select the destination stage which will contains these modifications:'
             )
@@ -515,6 +513,18 @@ class UiDuplicateItem(_SceneCmd):
             label_to_modify = inputs.get_value('Stages')
             if label_to_modify:
                 stage = label_to_stage[label_to_modify]
+
+        if item_id == new_item_id:
+            inputs = FormInput('Duplicate Item')
+            inputs.add_text(
+                'WARNING\nYou are about to duplicate an element with the same id\nThe opinions will be duplicated '
+                'but it will not change the scene.\n Do you still want to duplicate ?'
+            )
+            inputs.add_button('No ! Abort please !', 0)
+            inputs.add_button("Shut up ! I know wha't I am doing !", 1)
+            inputs = self.get_inputs(inputs)
+            if not inputs.result:
+                return
 
         self.app.cmds.item.duplicate(item_id, new_item_id, stage)
         self.app.cmds.ctrl.opinions.refresh(item_id, selected_item_ids)
