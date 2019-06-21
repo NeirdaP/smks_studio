@@ -73,9 +73,9 @@ def get(folder_name, file_name):
     
     files = glob.glob(os.path.join(path,file_name+('.' not in file_name and ".*" or "")))
     if not files:
-        raise NotFoundError("Resource not found: "+`cache_key`)
+        raise NotFoundError("Resource not found: %s" % repr(cache_key))
     if len(files) > 1:
-        warnings.warn("Several resources found for: "+`cache_key`)
+        warnings.warn("Several resources found for: %s" % repr(cache_key))
     
     _CACHE[cache_key] = files[0] 
     return files[0]

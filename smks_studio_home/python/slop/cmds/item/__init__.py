@@ -104,6 +104,7 @@ class Rename(_ItemCmd):
         self._notify_update(item_id)
         self.app.cmds.item.current.set(new_item_id)
 
+
 class Duplicate(_ItemCmd):
     '''
     Create a new item with the same kind and properties as the given source item.
@@ -126,6 +127,7 @@ class Duplicate(_ItemCmd):
 
         self._notify_update(new_item_id)
         self.app.cmds.item.current.set(new_item_id)
+
 
 class Delete(_ItemCmd):
     '''
