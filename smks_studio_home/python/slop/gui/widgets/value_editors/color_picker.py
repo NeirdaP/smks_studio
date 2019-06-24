@@ -11,14 +11,23 @@ class ScreenColorPicker(QtWidgets.QDialog):
         self.color = QtGui.QColor()
         self.dropper_pix = resources.get_icon(('icons.gui', 'dropper')).pixmap(20, 20)
         desktop = QtWidgets.QApplication.desktop()
-        self.screen_pix = QtGui.QPixmap.grabWindow(desktop.winId(), 0, 0, desktop.width(), desktop.height()).toImage()
+        x, y = 0, 0
+        for i in range(desktop.screenCount()):
+            if desktop.screenGeometry(i).x() < x:
+                x = desktop.screenGeometry(i).x()
+        self.screen_pix = QtGui.QPixmap.grabWindow(desktop.winId(), x, y, desktop.width(), desktop.height()).toImage()
         self.setFixedSize(desktop.width(), desktop.height())
         self.timer = QtCore.QTimer()
         self.timer.setInterval(33)
         self.timer.timeout.connect(self.update)
 
     def showEvent(self, e):
-        self.move(0, 0)
+        x, y = 0, 0
+        desktop = QtWidgets.QApplication.desktop()
+        for i in range(desktop.screenCount()):
+            if desktop.screenGeometry(i).x() < x:
+                x = desktop.screenGeometry(i).x()
+        self.move(x, y)
         self.timer.start()
         super(ScreenColorPicker, self).showEvent(e)
 
