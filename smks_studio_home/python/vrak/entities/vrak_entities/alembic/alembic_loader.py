@@ -199,7 +199,7 @@ class AlembicLoader(Geom):
         shape_names = self._get_shape_names(exec_context)
 
         inputs = FormInput('Select Shapes from Alembic')
-        inputs.add_field('Shapes', 'select_list', shape_names)
+        inputs.add_field('Shapes', 'select_list', value=shape_names)
         inputs.add_button('Get All', 1)
         inputs.add_button('Get Selected Only', 2)
         inputs.add_button('Cancel', 0)

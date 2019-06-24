@@ -1,6 +1,5 @@
 import os
 
-from slop.app.input import FormInput
 from slop.edk.gui import GuiPlugin as _GuiPlugin
 
 from kabaret.app.ui.gui.styles import Style, StylesManager

@@ -1,20 +1,5 @@
-'''
-
-
-
-'''
-import fnmatch
-import hashlib
-import random
-import json
-
-from slop.app.input import FormInput
-
 from vrak.entities._base_entities import Geom, Light, Shader, Util
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-
-from vrak.entities.vrak_entities.factory import VRAKToolsFactory
-from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
 
 
 class Subdivs_Tweak(Geom):
@@ -25,7 +10,7 @@ class Subdivs_Tweak(Geom):
 
 
     def get_report(self, app):
-        report = super(IgnorePartitions, self).get_report(app)
+        report = super(Subdivs_Tweak, self).get_report(app)
         report += '<br>'.join((
             'Force SSS to raytrace mode.',
             'light mode : None, Add, Only',

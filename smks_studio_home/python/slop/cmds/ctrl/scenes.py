@@ -421,7 +421,7 @@ class UiRenameItem(_SceneCmd):
         stage = self.app.session().stage()
         item = self._get_item(stage, item_id)
         old_path = item.path()
-        inputs.add_field('New Path', 'str', old_path)
+        inputs.add_field('New Path', 'str', value=old_path)
         inputs.add_button('Rename', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -442,7 +442,7 @@ class UiRenameItem(_SceneCmd):
                 'There are several stages participating in the construction of this Item or its children.\n'
                 'Please Select the stages you want to alter:'
             )
-            inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
+            inputs.add_field('Stages to modify', 'select_list', value=[ i[0] for i in label_to_stage ])
             inputs.add_button('Ok', 1)
             inputs.add_button('Cancel', 0)
             inputs = self.get_inputs(inputs)
@@ -475,7 +475,7 @@ class UiDuplicateItem(_SceneCmd):
         stage = self.app.session().stage()
         item = self._get_item(stage, item_id)
         old_path = item.path()
-        inputs.add_field('New Path', 'str', old_path)
+        inputs.add_field('New Path', 'str', value=old_path)
         inputs.add_button('Duplicate', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -504,7 +504,7 @@ class UiDuplicateItem(_SceneCmd):
             inputs.add_text(
                 'Please Select the destination stage which will contains these modifications:'
             )
-            inputs.add_field('Stages', 'select_one', label_to_stage.keys())
+            inputs.add_field('Stages', 'select_one', value=label_to_stage.keys())
             inputs.add_button('Ok', 1)
             inputs.add_button('Cancel', 0)
             inputs = self.get_inputs(inputs)
@@ -544,7 +544,7 @@ class UiDeleteItem(_SceneCmd):
         stage = self.app.session().stage()
 
         inputs.add_text("You are about to remove <br/>\n - %s" % '<br/>\n - '.join(selected_item_ids))
-        inputs.add_field('Confirm delete ?', 'bool', False)
+        inputs.add_field('Confirm delete ?', 'bool', value=False)
         inputs.add_button('Yes', 1)
         inputs.add_button('Nope', 0)
         inputs = self.get_inputs(inputs)
@@ -566,7 +566,7 @@ class UiDeleteItem(_SceneCmd):
                     'There are several stages participating in the construction of %r or its children.\n'
                     'Please Select the stages you want to alter:' % selected
                 )
-                inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
+                inputs.add_field('Stages to modify', 'select_list', value=[ i[0] for i in label_to_stage ])
                 inputs.add_button('Ok', 1)
                 inputs.add_button('Cancel', 0)
                 inputs = self.get_inputs(inputs)
@@ -634,8 +634,8 @@ class CreateUnder(_SceneCmd):
                 label_to_factory_and_type_name[label] = (factory_name, type_name)
 
         inputs = FormInput('Create Item')
-        inputs.add_field('Entity Type', ('select_one', 1), type_labels)
-        inputs.add_field('Item Name', 'str', '')
+        inputs.add_field('Entity Type', ('select_one', 1), value=type_labels)
+        inputs.add_field('Item Name', 'str', value='')
         inputs.add_button('Create', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)

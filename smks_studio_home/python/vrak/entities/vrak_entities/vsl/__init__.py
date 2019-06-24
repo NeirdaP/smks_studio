@@ -217,8 +217,8 @@ class VSL_Export(Render, EntityWithTargets):
         #print scenes.to_script()
         
         inputs = FormInput('Export to VSL')
-        inputs.add_field('Materials', 'select_one', scenes.scene_names(scene_type='materials'))
-        inputs.add_field('Settings', 'select_one', scenes.scene_names(scene_type='settings'))
+        inputs.add_field('Materials', 'select_one', value=scenes.scene_names(scene_type='materials'))
+        inputs.add_field('Settings', 'select_one', value=scenes.scene_names(scene_type='settings'))
         inputs.add_text('VSL path: %s'%(vsl_path,))
         inputs.add_button('Save VSL file', 1)
         inputs.add_button('Cancel', 0)
@@ -278,7 +278,7 @@ class VSL_Load(Util):
     def load_setting(self, exec_context):
         scenes = self._get_scenes(exec_context)
         inputs = FormInput('Load Setting')
-        inputs.add_field('Settings', 'select_list', scenes.scene_names(scene_type='settings'))
+        inputs.add_field('Settings', 'select_list', value=scenes.scene_names(scene_type='settings'))
         inputs.add_field('Expose All Params', 'bool', False)
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
@@ -308,7 +308,7 @@ class VSL_Load(Util):
     def load_material(self, exec_context):
         scenes = self._get_scenes(exec_context)
         inputs = FormInput('Load Material')
-        inputs.add_field('Materials', 'select_list', scenes.scene_names(scene_type='materials'))
+        inputs.add_field('Materials', 'select_list', value=scenes.scene_names(scene_type='materials'))
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
@@ -388,8 +388,8 @@ class VSL_Load(Util):
         except ImportError:
             asker.add_text('Catch User Attributes: (Not Available Without Maya)')
         else:
-            asker.add_field('Catch User Attributes:', 'bool', True)
-        asker.add_field('Path', 'string', app.cmds.item.current.get())
+            asker.add_field('Catch User Attributes:', 'bool', value=True)
+        asker.add_field('Path', 'string', value=app.cmds.item.current.get())
         asker.add_button('Create All', 1)
         asker.add_button('Cancel', 0)
 
@@ -640,8 +640,8 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         params = self._get_exposable_params(so)
         display = sorted(params.keys()) 
         inputs = FormInput('Expose Material Param')
-        inputs.add_text('%i param(s) found. Select the ones to expose:'%(len(params),))
-        inputs.add_field('Params', 'select_list', display)
+        inputs.add_text('%i param(s) found. Select the ones to expose:' % (len(params),))
+        inputs.add_field('Params', 'select_list', value=display)
         inputs.add_button('Expose', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
@@ -669,7 +669,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         display = [ '%s (%s)'%(n, plugins[n].vray_plugin_type()) for n in sorted(plugins) ]
         inputs = FormInput('Expose Extra Param')
         inputs.add_text('Select a Plugin to expose:')
-        inputs.add_field('Plugin', 'select_one', display)
+        inputs.add_field('Plugin', 'select_one', value=display)
         inputs.add_button('Continue', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)

@@ -408,7 +408,7 @@ class InputDialog(QtWidgets.QDialog):
         
         self.setLayout(QtWidgets.QGridLayout())
         
-        for field_name, field_type in input_request.entries:
+        for field_name, field_type, options in input_request.entries:
             if field_type == 'hidden':
                 continue
             
@@ -426,6 +426,7 @@ class InputDialog(QtWidgets.QDialog):
             
             elif field_type == 'select_one' or field_type[0] == 'select_one':
                 w = ListWidget(self)
+                w.setEnabled(options.get('enabled', True))
                 w.set_single_selection()
                 w.set_value(input_request.values.get(field_name))
                 if field_type[0] == 'select_one':
@@ -435,6 +436,7 @@ class InputDialog(QtWidgets.QDialog):
                             
             elif field_type == 'select_list':
                 w = ListWidget(self, single_selection=False)
+                w.setEnabled(options.get('enabled', True))
                 w.set_value(input_request.values.get(field_name))
                 self._add_to_layout(w, field_name)
                             
@@ -459,13 +461,18 @@ class InputDialog(QtWidgets.QDialog):
                 
             elif field_type == 'multiline':
                 w = QtWidgets.QTextEdit(self)
+                w.setReadOnly(options.get('enabled', True) and options.get('read_only', True))
+                w.setAcceptRichText(options.get('html', False))
                 value = input_request.values.get(field_name)
                 if not isinstance(value, basestring):
                     if value is None:
                         value = ''
                     else:
                         value = repr(value)
-                w.setPlainText(value)
+                if options.get('html', False):
+                    w.setHtml(value)
+                else:
+                    w.setPlainText(value)
                 w.get_value = lambda w=w: w.toPlainText()
                 self._add_to_layout(w, field_name)
 

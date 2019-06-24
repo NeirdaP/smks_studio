@@ -163,7 +163,7 @@ class AddNote(_ItemCmd):
         item = self._get_item(item_id)
         
         inputs = FormInput('Add Note')
-        inputs.add_field('Note', 'multiline', '')
+        inputs.add_field('Note', 'multiline', value='')
         inputs.add_button('Add Note', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -191,7 +191,7 @@ class GetReport(_ItemCmd):
             inputs.add_text('No report here.')
             inputs.add_button('Close', 0)
         else:
-            inputs.add_field('_report', 'html', report)
+            inputs.add_field('_report', 'html', value=report)
             inputs.add_button('Close', 0)
         self.get_inputs(inputs)
 

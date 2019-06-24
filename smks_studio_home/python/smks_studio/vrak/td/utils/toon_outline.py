@@ -1,45 +1,9 @@
-'''
-SettingsEnvironment vraySettingsEnvironment {
-  bg_tex=AColor(1, 1, 1, 1);
-  gi_tex=AColor(0, 0, 0, 1);
-  reflect_tex=AColor(0, 0, 0, 1);
-  refract_tex=AColor(0, 0, 0, 1);
-  environment_volume=List(
-    VRayToon1
-  );
-  num_environment_objects=0;
-}
-
-VolumeVRayToon VRayToon1 {
-  lineColor=Color(0, 0, 0);
-  widthType=0;
-  lineWidth=7.625899;
-  opacity=1;
-  compensateExposure=0;
-  hideInnerEdges=0;
-  normalThreshold=0.7;
-  overlapThreshold=0.95;
-  doSecondaryRays=0;
-  traceBias=0.2;
-  excludeList=List(
-    hair_baseShape@node
-  );
-  excludeType=1;
-}
-
-'''
-
-import fnmatch
-import hashlib
-import random
-
-from slop.app.input import FormInput
-
 from vrak.entities._base_entities import Geom, Light, Shader, UtilWithTargets
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
 
 from vrak.entities.vrak_entities.factory import VRAKToolsFactory
 from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
+
 
 class Toon_Outline(UtilWithTargets):
 

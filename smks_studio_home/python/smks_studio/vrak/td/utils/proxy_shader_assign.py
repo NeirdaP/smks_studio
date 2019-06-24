@@ -29,7 +29,7 @@ class ProxyShaderAssign(GeomWithTargets):
             path = self.eid
 
             inputs = FormInput('Create Selector')
-            inputs.add_field('Selector patterns', 'str', str(self.targets))
+            inputs.add_field('Selector patterns', 'str', value=str(self.targets))
             inputs.add_button('Create and Connect', 1)
             inputs.add_button('Cancel', 0)
             inputs = exec_context.get_inputs(inputs)
@@ -52,7 +52,7 @@ class ProxyShaderAssign(GeomWithTargets):
             path = self.eid
 
             inputs = FormInput('Create Shader')
-            inputs.add_field('Shader Name', 'str', 'Mtl')
+            inputs.add_field('Shader Name', 'str', value='Mtl')
             inputs.add_button('Create and Connect', 1)
             inputs.add_button('Cancel', 0)
             inputs = exec_context.get_inputs(inputs)

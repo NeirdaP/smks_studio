@@ -36,9 +36,9 @@ class FormInput(Input):
     def message_box(app, title, message):
         inputs = FormInput(title)
         if '\n' in message and len(message) > 2000:
-            inputs.add_field('message', 'multiline', message)
+            inputs.add_field('message', 'multiline', value=message)
         elif '<' in message and '>' in message:
-            inputs.add_field('message', 'html', message)
+            inputs.add_field('message', 'html', value=message)
         else:
             inputs.add_text(message)
         inputs.add_button('Ok', 0)
@@ -47,17 +47,17 @@ class FormInput(Input):
         app.plugins().get_gui().get_inputs(inputs)
 
     def add_text(self, text):
-        self.entries.append((text, 'text'))
+        self.entries.append((text, 'text', dict()))
         
-    def add_field(self, field_name, field_type, value=None):
+    def add_field(self, field_name, field_type, **kwargs):
         """
         :param field_name: name of input parameter
         :param field_type: One of following string: "hidden", "text", "pick_item", "select_one", "select_list", "label"
         "book", "multiline", "html", "browse_open", "browse_save"
         """
         if field_name not in self.values:
-            self.entries.append((field_name, field_type))
-        self.values[field_name] = value
+            self.entries.append((field_name, field_type, kwargs))
+        self.values[field_name] = kwargs.get('value')
     
     def has_value(self, field_name):
         return field_name in self.values
@@ -68,9 +68,9 @@ class FormInput(Input):
     def pprint(self):
         print('---------')
         print(self.title)
-        for n, t in self.entries:
-            print('  %s: %r (%s)'%(n, self.values.get(n), t))
-        print('|'.join([ '%s:%r'%b for b in self.buttons ]))
+        for n, t, args in self.entries:
+            print('  %s: %r (%s)' % (n, self.values.get(n), t))
+        print('|'.join(['%s:%r' % b for b in self.buttons]))
         print('Result:', self.result)
         print('---------')
 

@@ -250,7 +250,7 @@ class VRSceneInspect(_Render):
     def save_report(self, exec_context):
 
         inputs = FormInput('Save VRSceneInspect Report')
-        inputs.add_field('Save To', 'browse_save', str(self._LAST_REPORT_SAVE_PATH or ''))
+        inputs.add_field('Save To', 'browse_save', value=str(self._LAST_REPORT_SAVE_PATH or ''))
         inputs.add_button('Save', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)

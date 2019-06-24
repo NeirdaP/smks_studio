@@ -251,8 +251,9 @@ class CleanOpinions(_ItemOpinionsCmd):
         if to_drop:
             inputs = FormInput('Delete Item')
 
-            inputs.add_text("You are about to remove <br/>\n - %s" % '<br/>\n - '.join([repr(o) for o in to_drop]))
-            inputs.add_field('Confirm delete ?', 'bool', False)
+            inputs.add_field('message', 'multiline', value="You are about to remove <br/>\n - %s" % '<br/>\n - '.join([repr(o) for o in to_drop]),
+                             read_only=True, html=True)
+            inputs.add_field('Confirm delete ?', 'bool', value=False)
             inputs.add_button('Yes', 1)
             inputs.add_button('Nope', 0)
             inputs = self.get_inputs(inputs)
@@ -327,7 +328,7 @@ class MoveOpinions(_ItemOpinionsCmd):
                 display_and_stage.append((stage.filename(), stage))
         inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
         inputs.add_text('Select the new opinion owner')
-        inputs.add_field('Stages', 'select_one', [ i[0] for i in display_and_stage ])
+        inputs.add_field('Stages', 'select_one', value=[ i[0] for i in display_and_stage ])
         inputs.add_button('Move Opinions', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -377,7 +378,7 @@ class SaveStages(_ItemOpinionsCmd):
                     return
             inputs = FormInput('Save Stages')
             inputs.add_text('Confirm save')
-            inputs.add_field('File Names', 'select_list', [ stage.filename() for stage in stages ])
+            inputs.add_field('File Names', 'select_list', value=[ stage.filename() for stage in stages ])
             inputs.add_field('Allow File Overwrite', 'bool', True)
             inputs.add_button('Save All', 1)
             inputs.add_button('Save Selected Only', 2)
@@ -400,7 +401,7 @@ class SaveStages(_ItemOpinionsCmd):
             stage = self._get_opinion(opinion_id)
             inputs = FormInput('Save Stage')
             inputs.add_text('Confirm save')
-            inputs.add_field('File Name', 'browse_save', stage.filename())
+            inputs.add_field('File Name', 'browse_save', value=stage.filename())
             inputs.add_button('Save', 1)
             inputs.add_button('Cancel', 0)
             inputs = self.get_inputs(inputs)

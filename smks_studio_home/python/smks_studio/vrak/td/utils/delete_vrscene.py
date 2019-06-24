@@ -1,20 +1,4 @@
-'''
-
-
-
-'''
-import fnmatch
-import hashlib
-import random
-import json
-
-from slop.app.input import FormInput
-
-from vrak.entities._base_entities import Geom, Light, Shader, Util
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-
-from vrak.entities.vrak_entities.factory import VRAKToolsFactory
-from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
+from vrak.entities._base_entities import Geom
 
 
 class VRsceneDelete(Geom):

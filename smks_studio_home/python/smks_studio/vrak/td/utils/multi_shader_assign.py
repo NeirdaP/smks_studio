@@ -16,6 +16,7 @@ from vrak.entities.vrak_entities import render    # needed to declare the entity
 from vrak.entities.vrak_entities import selectors # needed to declare the entity types in the factories
 from vrak.entities.vrak_entities import alembic   # needed to declare the entity types in the factories
 
+
 @VRAKToolsFactory.register
 class MultiShaderAssign(GeomWithTargets):
     targets = Param('')
@@ -39,7 +40,7 @@ class MultiShaderAssign(GeomWithTargets):
             path = self.eid
 
             inputs = FormInput('Create Selector')
-            inputs.add_field('Selector patterns', 'str', str(self.targets))
+            inputs.add_field('Selector patterns', 'str', value=str(self.targets))
             inputs.add_button('Create and Connect', 1)
             inputs.add_button('Cancel', 0)
             inputs = exec_context.get_inputs(inputs)
@@ -62,7 +63,7 @@ class MultiShaderAssign(GeomWithTargets):
             path = self.eid
 
             inputs = FormInput('Create Shader')
-            inputs.add_field('Shader Name', 'str', 'Mtl')
+            inputs.add_field('Shader Name', 'str', value='Mtl')
             inputs.add_button('Create and Connect', 1)
             inputs.add_button('Cancel', 0)
             inputs = exec_context.get_inputs(inputs)

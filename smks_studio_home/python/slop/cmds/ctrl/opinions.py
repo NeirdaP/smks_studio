@@ -272,7 +272,7 @@ class AddLayer(_OpinionCmd):
     def run(self, opinion_id, opinion_ids):
         inputs = FormInput('AddLayer')
         inputs.add_text('Select a stage to reference')
-        inputs.add_field('File Name', 'browse_open', None)
+        inputs.add_field('File Name', 'browse_open')
         inputs.add_button('Ok', 1)
         inputs.add_button('Cancel', 0)
         self.get_inputs(inputs)

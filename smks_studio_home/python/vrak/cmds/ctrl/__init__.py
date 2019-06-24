@@ -11,7 +11,7 @@ class SelectRender(_base.VrakCmd):
     def run(self):
         inputs = FormInput('Select Render')
         renders = self.app.cmds.item.get_executable_ids('render')
-        inputs.add_field('Select a Render', ('select_one', 2), renders)
+        inputs.add_field('Select a Render', ('select_one', 2), value=renders)
         if self.cmd_collection._LAST_RENDER_EID:
             inputs.add_button('Use Last One (%r)'%(self.cmd_collection._LAST_RENDER_EID,), 1)
         inputs.add_button('Use this one', 2)

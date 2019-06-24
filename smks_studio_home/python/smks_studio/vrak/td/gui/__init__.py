@@ -122,7 +122,7 @@ class TDToolsGuiPlugin(GuiPlugin):
                 assets_paths = self.app.cmds.ctrl.scenes.get_children_ids(family_path)
                 paths.extend(assets_paths)
 
-        inputs.add_field('Assets', ('select_one', 1), paths)  # ('select_one', xx) => input value on double click
+        inputs.add_field('Assets', ('select_one', 1), value=paths)  # ('select_one', xx) => input value on double click
 
         inputs = self.get_inputs(inputs)
 
@@ -141,10 +141,10 @@ class TDToolsGuiPlugin(GuiPlugin):
         asset_types = ['CHAR', 'SET', 'PROP']
         asset_type = asset_types[0]
 
-        inputs.add_field('Select one asset type', 'select_one', asset_types)
-        inputs.add_field('Asset Name', 'str', asset_name)
-        inputs.add_field('Sub Group', 'str', '')
-        inputs.add_field('Shading Name', 'str', shading_name)
+        inputs.add_field('Select one asset type', 'select_one', value=asset_types)
+        inputs.add_field('Asset Name', 'str', value=asset_name)
+        inputs.add_field('Sub Group', 'str', value='')
+        inputs.add_field('Shading Name', 'str', value=shading_name)
 
         inputs.add_button('Cancel', 0)
         inputs.add_button('Go', 1)

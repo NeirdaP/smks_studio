@@ -47,7 +47,7 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
             path = self.eid  # should be in VRAKEntity
 
             inputs = FormInput('Create Selector')
-            inputs.add_field('Selector patterns', 'str', '*')
+            inputs.add_field('Selector patterns', 'str', value='*')
             inputs.add_button('Create and Connect', 1)
             inputs.add_button('Cancel', 0)
             inputs = exec_context.get_inputs(inputs)
