@@ -1,4 +1,109 @@
 from ..value_editors.python_value import PythonValueEditor, QtWidgets, QtCore, QtGui
+from ... import resources
+
+
+class ScreenColorPicker(QtWidgets.QDialog):
+
+    def __init__(self):
+        super(ScreenColorPicker, self).__init__(None)
+        self.setWindowFlags(QtCore.Qt.Popup)
+        self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        self.color = QtGui.QColor()
+        self.dropper_pix = resources.get_icon(('icons.gui', 'dropper')).pixmap(20, 20)
+        desktop = QtWidgets.QApplication.desktop()
+        self.screen_pix = QtGui.QPixmap.grabWindow(desktop.winId(), 0, 0, desktop.width(), desktop.height()).toImage()
+        self.setFixedSize(desktop.width(), desktop.height())
+        self.timer = QtCore.QTimer()
+        self.timer.setInterval(33)
+        self.timer.timeout.connect(self.update)
+
+    def showEvent(self, e):
+        self.move(0, 0)
+        self.timer.start()
+        super(ScreenColorPicker, self).showEvent(e)
+
+    def mouseReleaseEvent(self, event):
+        self.releaseMouse()
+        self.color = QtGui.QColor(self.screen_pix.pixel(event.pos()))
+        self.accept()
+
+    def keyReleaseEvent(self, event):
+        if event.key() == QtCore.Qt.Key_Escape:
+            self.releaseMouse()
+            self.reject()
+
+    def paintEvent(self, event):
+        super(ScreenColorPicker, self).paintEvent(event)
+        painter = QtGui.QPainter(self)
+        painter.drawImage(QtCore.QPoint(0, 0), self.screen_pix)
+
+        painter = QtGui.QPainter()
+        pix = QtGui.QPixmap(60,60)
+        pix.fill(QtGui.QColor(255,255,255,0))
+        painter.begin(pix)
+        color = QtGui.QColor(self.screen_pix.pixel(self.mapFromGlobal(self.cursor().pos())))
+        painter.setBrush(color)
+        painter.drawPixmap(QtCore.QPoint(30, 10), self.dropper_pix)
+        painter.drawEllipse(QtCore.QPoint(45, 25), 5, 5)
+
+        painter.end()
+        self.setCursor(pix)
+
+
+class ColorDialog(QtWidgets.QColorDialog):
+
+    @staticmethod
+    def getColor(initial, parent):
+        color_dialog = ColorDialog(parent)
+        color_dialog.setCurrentColor(initial)
+        if color_dialog.exec_() == QtWidgets.QDialog.Accepted:
+            return color_dialog.currentColor()
+        return QtGui.QColor()
+
+    def __init__(self, show_alpha=False, parent=None):
+        super(ColorDialog, self).__init__(parent)
+
+        options = QtWidgets.QColorDialog.DontUseNativeDialog
+        if show_alpha:
+            options = QtWidgets.QColorDialog.ShowAlphaChannel
+        self.setOptions(options)
+
+        hbox = QtWidgets.QHBoxLayout()
+        self.layout().insertLayout(self.layout().count()-1, hbox)
+        html_label = QtWidgets.QLabel(self)
+        html_label.setText("HTML:")
+        self.color_edit = QtWidgets.QLineEdit(self)
+        self.pipette_btn = QtWidgets.QPushButton(self)
+        self.pipette_btn.setIcon(resources.get_icon(('icons.gui', 'dropper')))
+
+        self.color_edit.editingFinished.connect(self.handle_color_edit)
+        self.currentColorChanged.connect(self.handle_color_changed)
+        self.pipette_btn.clicked.connect(self.show_pipette)
+
+        hbox.addWidget(html_label,10)
+        hbox.addWidget(self.color_edit,50)
+        hbox.addStretch()
+        hbox.addWidget(self.pipette_btn,10)
+
+    def handle_color_edit(self):
+        if not self.color_edit.text().startswith('#'):
+            self.color_edit.setText('#'+self.color_edit.text())
+        self.setCurrentColor(QtGui.QColor(self.color_edit.text()))
+
+    def handle_color_changed(self):
+        self.color_edit.setText(self.currentColor().name())
+
+    def keyPressEvent(self, event):
+        event.ignore()
+        pass
+
+    def handle_screen_pick(self, dialog):
+        self.setCurrentColor(dialog.color)
+
+    def show_pipette(self):
+        dialog = ScreenColorPicker()
+        dialog.accepted.connect(lambda _dialog=dialog: self.handle_screen_pick(_dialog))
+        dialog.show()
 
 
 class ColorPicker(PythonValueEditor):
@@ -9,24 +114,12 @@ class ColorPicker(PythonValueEditor):
 
     def __init__(self, app, widget_parent):
         super(ColorPicker, self).__init__(app, widget_parent)
-        self.dialog = QtWidgets.QColorDialog(self.parentWidget())
+        self.dialog = ColorDialog(self._SHOW_ALPHA, self.parentWidget())
+        self.dialog.accepted.connect(self.handle_dialog_color)
 
     def _after_set(self):
-
-        options = QtWidgets.QColorDialog.DontUseNativeDialog
-        if self._SHOW_ALPHA:
-            options = QtWidgets.QColorDialog.ShowAlphaChannel
-
         initial = self._to_qcolor(self._value)
         self.dialog.setCurrentColor(initial)
-        self.dialog.setOptions(options)
-        extra_lo = QtWidgets.QHBoxLayout()
-        picker = ScreenColorPicker(self.dialog)
-        extra_lo.addWidget(picker)
-        hexcol = HexColorLineEdit(self.dialog, initial)
-        extra_lo.addWidget(hexcol)
-        self.dialog.layout().addLayout(extra_lo)
-        self.dialog.accept.connect(self.handle_dialog_color)
         self.dialog.show()
 
     def handle_dialog_color(self):
@@ -62,62 +155,6 @@ class AColorPicker(ColorPicker):
     Accepts values like: ((float, float, float), float)
     '''
     _SHOW_ALPHA = True
-
-
-class ScreenColorPicker(QtWidgets.QToolButton):
-
-    def __init__(self, dialog):
-        super(ScreenColorPicker, self).__init__(dialog)
-        self.setText('Pick...')
-        self._dialog = dialog
-        self._picking = False
-        self.clicked.connect(self.on_click)
-
-    def start_pick(self):
-        self.setText('<Picking>')
-        self._picking = True
-        self.grabMouse(QtCore.Qt.CrossCursor)
-        self.grabKeyboard()
-        self.setMouseTracking(True)
-
-    def stop_pick(self):
-        self.setText('Pick...')
-        self._picking = False
-        self.releaseMouse()
-        self.releaseKeyboard()
-        self.setMouseTracking(False)
-
-    def on_click(self):
-        self.start_pick()
-
-    def get_screen_color(self, point):
-        try:
-            desktop = QtWidgets.QApplication.desktop()
-            screen_pix = QtGui.QPixmap.grabWindow(
-                desktop.winId(), point.x(), point.y(), 1, 1
-            )
-            return QtGui.QColor(screen_pix.toImage().pixel(0,0))
-        except:
-            import traceback
-            traceback.print_exc()
-            return QtGui.QColor()
-
-    def mouseReleaseEvent(self, e):
-        if self._picking:
-            self._dialog.setCurrentColor(self.get_screen_color(e.globalPos()))
-            self.stop_pick()
-        super(ScreenColorPicker, self).mouseReleaseEvent(e)
-
-    def keyPressEvent(self, e):
-        if self._picking:
-            if e.key() == QtCore.Qt.Key_Escape:
-                self.stop_pick()
-            elif e.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
-                self._dialog.setCurrentColor(self.get_screen_color(e.globalPos()))
-                self.stop_pick()
-            e.accept()
-            return
-        super(ScreenColorPicker, self).keyPressEvent(e)
 
 
 class HexColorLineEdit(QtWidgets.QLineEdit):
