@@ -18,10 +18,18 @@ class ExploreBrowserAction(ExploreEditAction):
         return self._folder.path.get().replace('/', '\\')
 
 
+class AvailableTags(flow.values.ChoiceValue):
+    _action = flow.Parent()
+
+    def choices(self):
+        return self._action.available_tags()
+
+
 class AddTagAction(flow.Action):
     _tags = flow.Parent()
+    _files = flow.Parent(3)
 
-    tag = flow.SessionParam('')
+    tag = flow.Param('', AvailableTags).ui(editor='completion')
 
     CANCEL = 'Cancel'
     OK = 'Add'
@@ -31,6 +39,9 @@ class AddTagAction(flow.Action):
 
     def needs_dialog(self):
         return True
+
+    def available_tags(self):
+        return ['lookdev', 'hd', 'yolo'] + self._files.used_tags.get()
 
     def get_buttons(self):
         return [self.CANCEL, self.OK]
@@ -98,18 +109,27 @@ class SetThumbnailFromSnapshotAction(flow.Action):
 
     _file = flow.Parent()
 
+    def __init__(self, parent, name):
+        super(SetThumbnailFromSnapshotAction, self).__init__(parent, name)
+        self.dialog = None
+
     def needs_dialog(self):
         return False
 
-    def run(self, button):
-        from kabaret.app.ui.gui.widgets.editors.thumbnail import ScreenGrabDialog
-        dialog = ScreenGrabDialog(self.root().session().main_window_manager.main_window, hide_window=False)
-        result = dialog.exec_()
-        if result == dialog.Accepted:
-            pix = dialog.get_croped_pix()
+    def handle_snapshot(self):
+        if self.dialog:
+            pix = self.dialog.get_croped_pix()
             if pix is not None:
                 self._file.set_thumbnail(pix)
                 self._file.touch()
+
+    def run(self, button):
+        from kabaret.app.ui.gui.widgets.editors.thumbnail import ScreenGrabDialog
+        if self.dialog:
+            self.dialog.reject()
+        self.dialog = ScreenGrabDialog(self.root().session().main_window_manager.main_window, hide_window=False)
+        self.dialog.show()
+        self.dialog.accepted.connect(self.handle_snapshot)
 
 
 class ChooseThumbnailAction(flow.Action):
@@ -159,7 +179,7 @@ class LibraryFile(flow.Object):
             super(LibraryFile, self).touch()
 
     def set_thumbnail(self, thumbnail):
-        self._files.update_file_thumbnail(self.key.get(), thumbnail)
+        self._files.update_file_thumbnail(self.path.get(), thumbnail)
 
     def explore(self):
         import subprocess
@@ -246,6 +266,7 @@ class AssetList(flow.DynamicMap):
         None, ExtensionsList
     ).ui(editor='multichoice')
     files = flow.HashParam()
+    used_tags = flow.OrderedStringSetParam()
 
     CATEGORY = '?'
 
@@ -281,6 +302,7 @@ class AssetList(flow.DynamicMap):
         self.files.set({})
         self.registered = []
         self.mapped_types.clear()
+        self.used_tags.clear()
 
     def accept(self, path):
         _, file_ext = os.path.splitext(path)
@@ -292,11 +314,19 @@ class AssetList(flow.DynamicMap):
 
     def add(self, path, file_document):
         file_document['_path'] = path
-        key = self.get_key(path)
         file_document['_category'] = self.CATEGORY
         file_document['_search_info_'] = self._search_info_from(file_document)
+
+        key = self.get_key(path)
+        print path, key
         self.files.set_key(key, file_document)
+        self.update_tags(file_document)
         return path
+
+    def update_tags(self, file_document):
+        for tag in file_document.get('tags', '').split(' '):
+            if not self.used_tags.has(tag):
+                self.used_tags.add(tag, 0)
 
     def mapped_names(self, page_num=0, page_size=None):
         return self.registered
@@ -343,8 +373,7 @@ class AssetList(flow.DynamicMap):
             child.namespace.set(self._files_parent._folder.name()+':'+self.name()+':'+child_name)
 
     def update_file_thumbnail(self, file_path, thumbnail):
-        key = self.get_key(file_path)
-        self._files_parent.update_file_thumbnail(self.CATEGORY, key, thumbnail)
+        self._files_parent.update_file_thumbnail(self.CATEGORY, file_path, thumbnail)
 
     def get_thumbnail_path(self, file_path):
         thumb_path = os.path.join(os.path.dirname(file_path), '.thumbs')
@@ -361,9 +390,11 @@ class AssetList(flow.DynamicMap):
 
     def update(self, file_path, **values):
         key = self.get_key(file_path)
+        print file_path, key
         data = self.files.get_key(key)
         data.update(values)
         data['_search_info_'] = self._search_info_from(data)
+        self.update_tags(values)
         self._set(key, data)
 
     def update_file(self, file_object, param, value):
@@ -371,6 +402,7 @@ class AssetList(flow.DynamicMap):
         file_doc = self._get(key)
         file_doc[param] = value
         file_doc['_search_info_'] = self._search_info_from(file_doc)
+        self.update_tags({param: value})
         self._set(key, file_doc)
 
     def _update_search_info(self, key):
@@ -385,15 +417,24 @@ class AssetList(flow.DynamicMap):
             self.value = value.lower()
 
         def __call__(self, *args, **kwargs):
+            from difflib import SequenceMatcher
+            score = 0
             file = kwargs.get('file') or args[0]
-            file_value = file[self.attribute]
-            if isinstance(file_value, list):
+            file_value = file.get(self.attribute)
+            if not file_value:
+                file_value = file.get("_"+self.attribute)
+                if not file_value:
+                    return False
+            try:
+                file_value = file_value.lower()
+            except AttributeError:
                 for item in file_value:
-                    if self.value in item.lower():
-                        return True
-                return False
+                    if self.value in item:
+                        score += 1.0 + SequenceMatcher(lambda x: x == " ", self.value, item.lower()).quick_ratio()
             else:
-                return self.value in file_value.lower()
+                if self.value in file_value:
+                    score += 1.0 + SequenceMatcher(lambda x: x == " ", self.value, file_value).quick_ratio()
+            return score
 
     def make_matchers(self, filter):
         filters = filter.lower().strip().split(' ')
@@ -421,11 +462,13 @@ class AssetList(flow.DynamicMap):
             raise RuntimeError("The filter is not valid: %r" % e)
         result = []
         for key, file in self.files.get():
+            score = 0
             for matcher in matchers:
-                if matcher(file):
-                    result.append((file['_path'], file))
-                    break
-        return result
+                score += matcher(file)
+            if score:
+                result.append((score, file['_path'], file))
+
+        return sorted(result, reverse=True, key=lambda x: x[0])
 
 
 class ModelsList(AssetList):
@@ -722,8 +765,15 @@ class Library(flow.Object):
     def get_file_thumbnail(self, category, path):
         return self.files.get_assets_list(category).get_thumbnail_path(path)
 
-    def update_file_thumbnail(self, category, file_key, thumbnail):
-        return self.files.update_file_thumbnail(category, file_key, thumbnail)
+    def update_file_thumbnail(self, category, file_path, thumbnail):
+        return self.files.update_file_thumbnail(category, file_path, thumbnail)
+
+    def get_used_tags(self):
+        tags = []
+        for category in self.files.categories():
+            asset_list = self.files.get_assets_list(category)
+            tags += asset_list.used_tags.get()
+        return tags
 
 
 class InitializeFolderAction(flow.Action):

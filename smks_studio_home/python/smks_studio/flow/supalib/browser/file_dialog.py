@@ -23,6 +23,49 @@ def reset_style(widget, field):
     field.update()
 
 
+class TagsCompleter(QtWidgets.QCompleter):
+
+    def splitPath(self, path):
+        return path.split(' ')
+
+
+class TagsEdit(QtWidgets.QLineEdit):
+
+    def __init__(self, parent):
+        super(TagsEdit, self).__init__(parent)
+        self._completer = None
+
+    def set_completion_list(self, choices):
+        self._completer = TagsCompleter(choices)
+        self._completer.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
+        self._completer.activated.connect(self.insert_completion)
+
+    def insert_completion(self, completion):
+        if self._completer.widget() != self:
+            return
+        self.cursorWordBackward(True)
+        self.insert(completion)
+
+    def focusInEvent(self, e):
+        self._completer.setWidget(self)
+
+    def keyPressEvent(self, event):
+        completer = self._completer
+        if completer and completer.popup().isVisible():
+            if event.key() in (QtCore.Qt.Key_Escape, QtCore.Qt.Key_Enter, QtCore.Qt.Key_Return, QtCore.Qt.Key_Tab):
+                event.ignore()
+                return
+
+        super(TagsEdit, self).keyPressEvent(event)
+        prefix = self.text().split(' ')[-1]
+        if prefix != completer.completionPrefix():
+            completer.setCompletionPrefix(prefix)
+            completer.popup().setCurrentIndex(completer.completionModel().index(0, 0))
+        bound = self.cursorRect()
+        bound.setWidth(completer.popup().sizeHintForColumn(0) + completer.popup().verticalScrollBar().sizeHint().width())
+        completer.complete(bound)
+
+
 class FileForm(QtWidgets.QWidget):
 
     no_thumb_pixmap = None
@@ -39,7 +82,7 @@ class FileForm(QtWidgets.QWidget):
         self.author_edit = QtWidgets.QLineEdit(self)
         self.category_box = QtWidgets.QComboBox(self)
         self.editor_box = QtWidgets.QComboBox(self)
-        self.tags_edit = QtWidgets.QLineEdit(self)
+        self.tags_edit = TagsEdit(self)
         self.brief_edit = QtWidgets.QTextEdit(self)
 
         self.user_thumbnail = False
@@ -99,6 +142,8 @@ class FileForm(QtWidgets.QWidget):
         self.clear()
         if not self.author_edit.text():
             self.author_edit.setText(getpass.getuser())
+        choices = self.library.get_used_tags()
+        self.tags_edit.set_completion_list(choices)
 
     def connect_actions(self):
         pass
@@ -234,7 +279,7 @@ class ImportDialog(QtWidgets.QDialog):
         self.file_form.fill_data()
         file_path = self.file_edit.text()
         if file_path:
-            self.file_form.set_name(os.path.basename(self.file_edit.text()).split('.')[0].split('=')[0])
+            self.file_form.set_name(os.path.basename(self.file_edit.text()).split('.')[0].split('=', 1)[-1])
             self.file_form.set_categories(self.library.get_categories_for(file_path))
             if not self.file_form.category_box.currentText():
                 update_style(self.file_form, self.file_form.category_box, '',
