@@ -408,7 +408,7 @@ class FileBrowser(ScrollArea):
 
     def load_file_items(self):
         files = self.files[self._loading_index:self._loading_index + self.page_count]
-        for path, data in files:
+        for score, path, data in files:
             # File Thumbnail
             imageBtn = FileItem(self.widget(), self, self.category, path, data)
             imageBtn.set_thumb_size(self.thumb_size)
@@ -666,7 +666,8 @@ class BrowserView(DockedView):
 
         self.categories_buttons.buttonClicked.connect(self.category_changed)
 
-        self.object_menu = self.menubar.addMenu('*')
+        self.object_menu = QtWidgets.QMenu(title="*", parent=self.menubar)
+        self.menubar.addMenu(self.object_menu)
         self.object_toolbar = QtWidgets.QToolBar()
         self.object_toolbar.setMinimumHeight(50)
         self.object_toolbar.setIconSize(QtCore.QSize(40, 40))
@@ -760,15 +761,18 @@ class BrowserView(DockedView):
         if self._block_refresh:
             return
         self._block_refresh = False
+
         self.update_categories()
         self.update_object_actions()
         self._file_list.set_filter(self._filter_edit.text().lower())
         if self._file_list:
             self._file_list.refresh()
+
         self._block_refresh = False
 
     def update_categories(self):
         flow_obj = self.current_object()
+
         try:
             categories = flow_obj.get_browser_categories()
         except AttributeError:
@@ -818,7 +822,7 @@ class BrowserView(DockedView):
         try:
             flow_obj.get_browser_categories()
         except AttributeError:
-            self.object_menu.menuAction().setVisible(False)
+            # self.object_menu.menuAction().setVisible(False)
             return
         self.object_menu.setTitle(flow_obj.name())
 
@@ -879,6 +883,7 @@ class BrowserView(DockedView):
 
     def on_show(self):
         self.check_current_object()
+        # self._on_nav_changed()
         self.refresh()
 
     def receive_event(self, event, data):
@@ -893,7 +898,11 @@ class BrowserView(DockedView):
         session = k_view.session
 
         if not session.cmds.Flow.action_needs_dialog(action_oid):
-            session.cmds.Flow.run_action(action_oid, None)
+            result = session.cmds.Flow.run_action(action_oid, None)
+            if result:
+                if result.get('goto'):
+                    self._filter_edit.setText(result.get('goto'))
+                    self.refresh()
             return
 
         self.show_action_dialog(action_oid)
