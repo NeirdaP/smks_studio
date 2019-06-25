@@ -525,23 +525,23 @@ class ImportIntoSceneAction(flow.Action):
                                  mergeNamespacesOnClash=True, returnNewNodes=True)
             imported_transform = cmds.ls(imported, transforms=True)
 
-            if imported_transform:
-                created_group = imported_transform[0]
-                if not cmds.ls(self.LIBRARY_GROUP):
-                    cmds.group(empty=True, name=self.LIBRARY_GROUP)
-                cmds.parent(created_group, self.LIBRARY_GROUP)
-
             cmds.select(imported)
             try:
                 cmds.sets(imported, addElement=self._file.namespace.get())
             except RuntimeError:
                 cmds.sets(name=self._file.namespace.get())
 
-            cmds.select(created_group)
-            cmds.addAttr(longName="library_path", dataType ="string")
-            cmds.addAttr(longName="library_category", dataType ="string")
-            cmds.setAttr(".library_path", path, type="string")
-            cmds.setAttr(".library_category", self._file._files.CATEGORY, type="string")
+            if imported_transform:
+                created_group = imported_transform[0]
+                if not cmds.ls(self.LIBRARY_GROUP):
+                    cmds.group(empty=True, name=self.LIBRARY_GROUP)
+                cmds.parent(created_group, self.LIBRARY_GROUP)
+                cmds.select(created_group)
+                    
+                cmds.addAttr(longName="library_path", dataType ="string")
+                cmds.addAttr(longName="library_category", dataType ="string")
+                cmds.setAttr(".library_path", path, type="string")
+                cmds.setAttr(".library_category", self._file._files.CATEGORY, type="string")
         elif isinstance(self._file._files, ImagesList):
             file_node = cmds.shadingNode('file', asTexture=True)
             cmds.setAttr(file_node + '.fileTextureName', path, type='string')
@@ -559,6 +559,8 @@ class SelectInMayaAction(flow.Action):
         return True
 
     def needs_dialog(self):
+        import maya.cmds as cmds
+
         path = self._file.path.get()
         group_name = ImportIntoSceneAction.LIBRARY_GROUP
         try:
