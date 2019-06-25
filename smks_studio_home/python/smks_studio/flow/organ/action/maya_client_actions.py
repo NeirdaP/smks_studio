@@ -207,9 +207,11 @@ class ImportSelectionAction(flow.Action):
         path = data.pop('path')
         category = data.pop('category')
         thumbnail = data.pop('thumbnail')
+        data['tags'] += ' ' + self.root().project().name()
 
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
         category, file = self._library.add_file(tmp_file, category, data)
+        self._library.get_file(category, file).original_path.set(path)
         os.remove(tmp_file)
 
         current_selection = cmds.ls(selection=True)
@@ -291,11 +293,17 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         tmp_thumb_folder = tempfile.mkdtemp()
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, '',
                                                      tmp_thumb_folder, cmds.file(sn=True, q=True))
+
+        selected = cmds.ls(selection=True)
+        hidden = cmds.ls(visible=True, geometry=True)
+        cmds.hide(hidden)
+        cmds.showHidden(selected)
         blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None, supa_distord_compatible=False,
                               display_types='', display_options=[], hud_options=None)
-        print blast
+        cmds.showHidden(hidden)
+        cmds.select(selected)
         dialog.file_form.set_thumbnail(os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
         cmds.currentTime(frame)
         shutil.rmtree(tmp_thumb_folder)
@@ -367,26 +375,45 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
     def create_template_scene(self, shaders):
         import maya.cmds as cmds
 
-        sphere = cmds.polySphere(sx=15, sy=15, r=5)
-        shape = cmds.listRelatives(sphere, shapes=True)
-        shdSG = cmds.sets(name='%sSG' % shape, empty=True, renderable=True, noSurfaceShader=True)
+        sphere = cmds.polySphere(sx=15, sy=15, r=5)[0]
+        cmds.setAttr(sphere+".translateY", 10)
+        sphere_shape = cmds.listRelatives(sphere, shapes=True)[0]
+        shdSG = cmds.sets(name='%sSG' % sphere_shape, empty=True, renderable=True, noSurfaceShader=True)
         cmds.connectAttr('%s.outColor' % shaders[-1], '%s.surfaceShader' % shdSG)
-        cmds.sets(shape, e=True, forceElement=shdSG)
-        light = cmds.directionalLight(rotation=(45, 30, 15), intensity=3, decayRate=1)
-        return sphere + shape + [shdSG, light]
+        cmds.sets(sphere_shape, e=True, forceElement=shdSG)
 
-    def create_template_camera(self):
+        plane = cmds.polyPlane(width=60, height=60, sx=15, sy=15)[0]
+        plane_shape = cmds.listRelatives(plane, shapes=True)[0]
+        shdSG = cmds.sets(name='%sSG' % plane_shape, empty=True, renderable=True, noSurfaceShader=True)
+
+        plane_file = cmds.shadingNode('file', name=plane + '_file', asTexture=True)
+        pattern_shader = cmds.createNode('VRayMtl')
+
+        cmds.setAttr(plane_file + '.fileTextureName', r"L:\IMAGESBANK\Mire\hv10_mire.jpg", type='string')
+        cmds.setAttr(plane_file + '.filterType', 0)
+
+        cmds.connectAttr(plane_file + '.outColor', pattern_shader + '.color')
+        cmds.connectAttr('%s.outColor' % pattern_shader, '%s.surfaceShader' % shdSG)
+
+        # cmds.setAttr(pattern_shader + ".illumColor", 0.1, 0.1, 0.1, type="double3")
+
+        cmds.sets(plane_shape, e=True, forceElement=shdSG)
+
+        light = cmds.directionalLight(rotation=(-90, 15, 50), intensity=1, decayRate=1)
+        return [sphere_shape, plane_shape, sphere, shdSG, light]
+
+    def create_template_camera(self, targets):
         import maya.cmds as cmds
 
         cameras = cmds.camera()
         camera = cameras[0]
-        box = cmds.exactWorldBoundingBox(cmds.ls(geometry=True))
+        box = cmds.exactWorldBoundingBox(targets)
         if not box:
             raise RuntimeError("Cannot find any object in the scene !")
-        cmds.setAttr("%s.translateX" % camera, box[3] * 1.5)
+        cmds.setAttr("%s.translateX" % camera, box[0] * 0.75)
         cmds.setAttr("%s.translateY" % camera, box[4] * 1.5)
-        cmds.setAttr("%s.translateZ" % camera, box[5] * 1.5)
-        cmds.viewLookAt(camera, pos=(0, 0, 0))
+        cmds.setAttr("%s.translateZ" % camera, box[2] * 0.75)
+        cmds.viewLookAt(camera, pos=((box[0] + box[3]) * 0.5, 1 + (box[1] + box[4]) * 0.5, (box[2] + box[5]) * 0.5))
         panels = cmds.getPanel(visiblePanels=True)
         for model_panel in cmds.getPanel(type='modelPanel'):
             if model_panel in panels:
@@ -395,9 +422,45 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
         cmds.modelPanel(panel, edit=True, camera=camera)
         return cameras
 
+    def create_template_sky(self):
+        import maya.cmds as cmds
+
+        dome_light = cmds.shadingNode('VRayLightDomeShape', asLight=True)
+        cmds.setAttr(dome_light + '.invisible', 0)
+        cmds.setAttr(dome_light + '.domeSpherical', 1)
+        cmds.setAttr(dome_light + '.locatorScale', 3)
+        cmds.setAttr(dome_light + ".texResolution", 1024)
+
+        dome_file = cmds.shadingNode('file', name=dome_light + '_file', asTexture=True)
+        dome_texture = cmds.shadingNode('VRayPlaceEnvTex', name='vrayPlaceEnvTex', asUtility=True)
+
+        # connect the selected image to the file node. Set filter type.
+        cmds.setAttr(dome_file + '.fileTextureName',
+                     r"L:\IMAGESBANK\ENV_HDRI\sIBL_collection\Sierra_Madre_B\Sierra_Madre_B_HiRes_TMap.jpg", type='string')
+        cmds.setAttr(dome_file + '.filterType', 0)
+
+        # set environment texture to sphereical
+        cmds.setAttr(dome_texture + '.mappingType', 2)
+
+        # connect VRayPlaceEnvTex node
+        cmds.connectAttr(dome_texture + '.outUV', dome_file + '.uvCoord')
+        cmds.connectAttr(dome_light + '.worldMatrix[0]', dome_texture + '.transform')
+
+        # Turn on rect tex
+        cmds.setAttr(dome_light + '.useDomeTex', 1)
+
+        # Get Light Shape Node
+        shapes = cmds.listRelatives(dome_light, shapes=True)
+
+        # connect file to light
+        cmds.connectAttr(dome_file + '.outColor', shapes[0] + '.domeTex')
+
+        return [dome_light, dome_file, dome_texture]
+
     def render(self, output):
         import maya.cmds as cmds
         vray = cmds.ls('vraySettings')[0]
+        cmds.undoInfo(openChunk=True)
 
         cmds.setAttr('%s.fileNamePrefix' % vray, output, type="string")
         cmds.setAttr('%s.imageFormatStr' % vray, 'png', type="string")
@@ -405,6 +468,7 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
         cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
         cmds.setAttr(name + ".height", 512)
         cmds.setAttr(name + ".width", 512)
+        cmds.undoInfo(closeChunk=True)
         cmds.vrend()
 
     def set_thumbnail_from_rendering(self, dialog):
@@ -419,18 +483,22 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
         objects = cmds.ls(maya_objects, geometry=True, lights=True)
         shaders = self.get_shaders_from_objects(objects)
 
+        cmds.undoInfo(openChunk=True)
         hidden = cmds.ls(shapes=True, geometry=True)
         cmds.hide(hidden)
         created_objects = self.create_template_scene(shaders)
-        created_objects += self.create_template_camera()
+        created_objects += self.create_template_camera(created_objects)
+        created_objects += self.create_template_sky()
+        cmds.undoInfo(closeChunk=True)
 
         self.render(os.path.join(tmp_folder, 'thumbnail'))
 
-        dialog.file_form.set_thumbnail(os.path.join(tmp_folder, os.listdir(tmp_folder)[0]))
         cmds.delete(created_objects)
         cmds.showHidden(hidden)
-        cmds.select(current_selection)
 
+        dialog.file_form.set_thumbnail(os.path.join(tmp_folder, os.listdir(tmp_folder)[0]))
+
+        cmds.select(current_selection)
 
 
 class ImportIntoSceneAction(flow.Action):
@@ -456,24 +524,121 @@ class ImportIntoSceneAction(flow.Action):
         if isinstance(self._file._files, (ModelsList, ShadersList)):
             imported = cmds.file(path, i=True, groupReference=True, groupName=self._file.namespace.get(),
                                  mergeNamespacesOnClash=True, returnNewNodes=True)
-            print imported
-            created_group = cmds.ls(imported, transforms=True)[0]
+            imported_transform = cmds.ls(imported, transforms=True)
+
+            if imported_transform:
+                created_group = imported_transform[0]
+                if not cmds.ls(self.LIBRARY_GROUP):
+                    cmds.group(empty=True, name=self.LIBRARY_GROUP)
+                cmds.parent(created_group, self.LIBRARY_GROUP)
+
             cmds.select(imported)
             try:
                 cmds.sets(imported, addElement=self._file.namespace.get())
-            except TypeError:
+            except RuntimeError:
                 cmds.sets(name=self._file.namespace.get())
-            if not cmds.ls(self.LIBRARY_GROUP):
-                cmds.group(empty=True, name=self.LIBRARY_GROUP)
-            cmds.parent(created_group, self.LIBRARY_GROUP)
+
+            cmds.select(created_group)
+            cmds.addAttr(longName="library_path", dataType ="string")
+            cmds.addAttr(longName="library_category", dataType ="string")
+            cmds.setAttr(".library_path", path, type="string")
+            cmds.setAttr(".library_category", self._file._files.CATEGORY, type="string")
         elif isinstance(self._file._files, ImagesList):
             file_node = cmds.shadingNode('file', asTexture=True)
             cmds.setAttr(file_node + '.fileTextureName', path, type='string')
 
 
+class SelectInMayaAction(flow.Action):
+
+    _file = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            import maya.cmds as cmds
+        except ImportError:
+            return False
+        return True
+
+    def needs_dialog(self):
+        path = self._file.path.get()
+        group_name = ImportIntoSceneAction.LIBRARY_GROUP
+        try:
+            imported = cmds.listRelatives(group_name, allDescendents=True)
+        except ValueError:
+            return True
+        if imported:
+            for object in imported:
+                try:
+                    if cmds.getAttr(object + ".library_path") == path:
+                        return False
+                except ValueError:
+                    pass
+        return True
+
+    def get_buttons(self):
+        self.message.set("This resource was not imported or has been moved")
+        return ['Ok']
+
+    def run(self, button):
+        import maya.cmds as cmds
+
+        path = self._file.path.get()
+        group_name = ImportIntoSceneAction.LIBRARY_GROUP
+        try:
+            imported = cmds.listRelatives(group_name, allDescendents=True)
+        except ValueError:
+            return None
+        objects = []
+        if imported:
+            for object in imported:
+                try:
+                    if cmds.getAttr(object + ".library_path") == path:
+                        objects.append(object)
+                except ValueError:
+                    pass
+        cmds.select(objects)
+
+
+class ShowAllImported(flow.Action):
+    ICON = 'list_imported'
+
+    _library = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            import maya.cmds as cmds
+        except ImportError:
+            return False
+        else:
+            return True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import maya.cmds as cmds
+        group_name = ImportIntoSceneAction.LIBRARY_GROUP
+        try:
+            imported = cmds.listRelatives(group_name, allDescendents=True)
+        except ValueError:
+            return None
+        result = []
+        objects = []
+        if imported:
+            for object in imported:
+                try:
+                    result.append(cmds.getAttr(object + ".library_path"))
+                    objects.append(object)
+                except ValueError:
+                    pass
+        cmds.select(objects)
+        return self.get_result(goto=' '.join(['path:'+path for path in result]))
+
+
 class MayaFile(LibraryFile):
 
     import_action = flow.Child(ImportIntoSceneAction).ui(label='Import into current scene')
+    select_in_maya = flow.Child(SelectInMayaAction)
 
 
 class MayaLibraryView(LibraryView):
@@ -482,6 +647,7 @@ class MayaLibraryView(LibraryView):
     import_selection_geom_into_library = flow.Child(ImportSelectionAsModelAction)
     import_selection_shader_into_library = flow.Child(ImportSelectionAsShaderAction)
     import_file_into_library = flow.Child(ImportFileAction)
+    show_all_imported = flow.Child(ShowAllImported)
 
     def __init__(self, parent, name):
         super(MayaLibraryView, self).__init__(parent, name)
