@@ -80,3 +80,6 @@ class Task(flow.Object, FolderMixin):
 
     def summary(self):
         return self.status.get()
+
+    def get_maya_context(self):
+        return None

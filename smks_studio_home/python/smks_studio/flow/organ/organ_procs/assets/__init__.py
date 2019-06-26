@@ -14,11 +14,10 @@ def print_message(text):
 def ensure_file_exists(filename, default_file_content=None, messager=None):
     messager = messager or print_message
 
-    utils.ensure_file_exists(filename, add_to_reversion=True, messager=messager)
-
-    if default_file_content:
-        with open(filename, 'w') as fh:
-            fh.write(default_file_content)
+    if utils.ensure_file_exists(filename, add_to_reversion=True, messager=messager):
+        if default_file_content:
+            with open(filename, 'w') as fh:
+                fh.write(default_file_content)
 
 
 def init_file(filename, publish_message, file_content=None, messager=None):
@@ -61,7 +60,7 @@ def update_setup(mod_filename, setup_filename, publish_message, messager=None):
         messager('Setup Scene Updated.')
 
 
-def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
+def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, body_template_scene, messager=None):
     messager = messager or print_message
 
     from . import maya
@@ -72,11 +71,11 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=No
     ensure_file_exists(setup_scene, default_maya_content(setup_scene), messager)
 
     maya.open_scene(setup_scene, maya_settings, messager)
-    # test workaround for "cannot change file type" fucking message:
     maya.save_scene(messager)
 
-    maya.add_reference(mod_scene, 'mod', messager)
-
+    maya.ensure_reference(mod_scene, 'mod', messager)
+    if body_template_scene and os.path.isfile(body_template_scene):
+        maya.import_file(body_template_scene, None, messager)
     maya.save_scene(messager)
 
 

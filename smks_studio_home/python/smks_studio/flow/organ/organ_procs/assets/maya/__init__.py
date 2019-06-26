@@ -316,7 +316,7 @@ def add_reference(ref_scene_path, namespace, messager):
     messager('Adding Reference to (%s:)%s' % (namespace, ref_scene_path,))
 
     import maya.cmds #@UnresolvedImport
-    
+
     new_nodes = maya.cmds.file(
         ref_scene_path,
         reference=True,
@@ -324,6 +324,41 @@ def add_reference(ref_scene_path, namespace, messager):
         namespace=namespace,
         returnNewNodes=True,
     )
+    return new_nodes
+
+
+def ensure_reference(ref_scene_path, namespace, messager):
+    messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
+
+    import maya.cmds #@UnresolvedImport
+    try:
+        maya.cmds.file(ref_scene_path, selectAll=True)
+    except RuntimeError:
+        return add_reference(ref_scene_path, namespace, messager)
+    else:
+        return maya.cmds.ls(sl=True)
+
+
+def import_file(scene_path, namespace, messager):
+    messager('Adding Reference to (%s:)%s' % (namespace, scene_path,))
+
+    import maya.cmds  # @UnresolvedImport
+
+    if namespace:
+        new_nodes = maya.cmds.file(
+            scene_path,
+            i=True,
+            type="mayaAscii",
+            namespace=namespace,
+            returnNewNodes=True,
+        )
+    else:
+        new_nodes = maya.cmds.file(
+            scene_path,
+            i=True,
+            type="mayaAscii",
+            returnNewNodes=True,
+        )
     return new_nodes
 
 
@@ -341,22 +376,6 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
     )
     return new_nodes
 
-#def reap_setup_for_anim(to_bake_set_name, messager):
-#    messager('Reaping Setup for Anim')
-#    
-#    import traceback
-#    import maya.cmds #@UnresolvedImport
-#    
-#    messager('Importing all references.')
-#    ref_paths = maya.cmds.file(query=True, reference=True)
-#    while ref_paths:
-#        for path in ref_paths:
-#            maya.cmds.file(path, importReference=True)
-#        ref_paths = maya.cmds.file(query=True, reference=True)
-#
-#    assert_selection_set_exists(to_bake_set_name, messager)
-#    
-#    messager('Reaping Setup for Anim Done.')
     
 def reap_for_anim(bksn_set_name, messager):
     messager('Reaping scene for Anim')
@@ -370,19 +389,6 @@ def reap_for_anim(bksn_set_name, messager):
         for path in ref_paths:
             maya.cmds.file(path, importReference=True)
         ref_paths = maya.cmds.file(query=True, reference=True)
-
-    if 0:
-        messager('Getting rid of the Setup namespace.')
-        try:
-            maya.cmds.namespace(moveNamespace=(':Setup', ':'), force=True)
-        except:
-            traceback.print_exc()
-            raise Exception("Error while transferring 'Setup' namespace content to root namespace (name clash?)")
-        try:
-            maya.cmds.namespace(removeNamespace=':Setup')
-        except:
-            traceback.print_exc()
-            raise Exception("Error while removing 'Setup' namespace (namespace not empty?)")
 
     assert_selection_set_exists(bksn_set_name, messager)
     

@@ -6,7 +6,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from .asset_task import AssetTask, MayaTaskScene
+from .asset_task import AssetTask, MayaTaskScene, Task
 from ...event_log import EventLog
 from ...action.maya_client_actions import (
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
@@ -23,7 +23,7 @@ from ...utils.python import get_call_script
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
-def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
+def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene, body_template_scene):
     import os
     from smks_studio.flow.organ.organ_procs import assets as assets_module
     from smks_studio.flow.organ.organ_procs import utils as utils
@@ -40,7 +40,8 @@ def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
     worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
     assets_module.init_setup_scene_with_mod(
         maya_settings, setup_scene,
-        mod_scene, worker.message
+        mod_scene, body_template_scene,
+        worker.message
     )
 
     step += 1
@@ -62,7 +63,6 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
 
 class InitSetupWithModJob(MayaLocalJob):
     _setup = flow.Parent(2)
-    _asset = flow.Parent(3)
 
     def get_log_filename(self):
         scene_path = self.get_setup_scene()
@@ -72,6 +72,7 @@ class InitSetupWithModJob(MayaLocalJob):
     def _build_script(self):
         setup_scene = self.get_setup_scene()
         mod_scene = self.get_mod_scene()
+        body_template_scene = self.get_body_template()
 
         maya_settings = self.get_maya_settings()
 
@@ -82,6 +83,7 @@ class InitSetupWithModJob(MayaLocalJob):
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
             setup_scene=setup_scene,
+            body_template_scene=body_template_scene,
             mod_scene=mod_scene,
         )
         return def_script + '\n' + call_script
@@ -90,7 +92,10 @@ class InitSetupWithModJob(MayaLocalJob):
         return self._setup.scene.filename.get()
 
     def get_mod_scene(self):
-        return self._asset.mod.scene.get_valid_filename()
+        return self._setup.asset.mod.scene.get_valid_filename()
+
+    def get_body_template(self):
+        return self._setup.body_template.scene.get_valid_filename()
 
     def get_maya_settings(self):
         return self._setup.get_settings().get_maya_settings_dict()
@@ -106,6 +111,7 @@ class InitializeSetupAction(RunJobAction):
     SHOW_IN_PARENT_INLINE = False
 
     _setup = flow.Parent()
+    _asset = flow.Parent(2)
 
     INIT_EMTPY_TXT = 'Create an empty scene'
     INIT_FROM_MOD_TXT = 'Initialize from Mod scene'
@@ -116,7 +122,7 @@ class InitializeSetupAction(RunJobAction):
 
     def get_buttons(self):
         self.message.set('')
-        mod = self._setup.asset.mod
+        mod = self._asset.mod
         if not mod.scene.exists.get():
             self.message.set('Mod Scene does not exists!')
             return [self.INIT_EMTPY_TXT]
@@ -126,6 +132,9 @@ class InitializeSetupAction(RunJobAction):
                 return [self.RESET_FROM_MOD_TXT, self.RESET_EMPTY_TXT, self.INIT_WITH_MOD_REF_TXT]
             else:
                 return [self.INIT_FROM_MOD_TXT, self.INIT_WITH_MOD_REF_TXT, self.INIT_EMTPY_TXT]
+
+    def _get_jobs(self, button):
+        return self._parent.init_with_mod_jobs
 
     def needs_dialog(self):
         return True
@@ -161,9 +170,9 @@ class InitializeSetupAction(RunJobAction):
             if self._setup.scene.exists.get():
                 self._setup.log.add_entry('Initialize', 'Init Aborted: scene exists!')
                 return
-        mod_filename = self._setup.asset.mod.scene.filename.get()
+        mod_filename = self._asset.mod.scene.filename.get()
         setup_filename = self._setup.scene.filename.get()
-        msg = 'Init from Mod scene %r' % (self._setup.asset.mod.scene.oid(),)
+        msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
         publish_message = msg
         import sys
         messager = lambda txt: (sys.stdout.write('# INIT FROM MOD: %s\n' % (txt,)) or 1) and self.message.set(txt)
@@ -180,6 +189,13 @@ class InitializeSetupAction(RunJobAction):
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._setup.scene.trigger_on_validate()
+
+
+class InitializeTemplateAction(InitializeSetupAction):
+    SHOW_IN_PARENT_INLINE = False
+
+    _setup = flow.Parent()
+    _asset = flow.Parent(3)
 
 
 class MayaContextTools(flow.Object):
@@ -219,15 +235,45 @@ class OpenSceneAction(flow.Action):
         return self._setup_parent.scene.maya_edit.run(button)
 
 
+class OnBodyTemplateValidateParams(flow.Object):
+    ICON = 'rvs_valid'
+
+    update_setup = flow.Param(True).ui(editor='bool')
+
+
+class BodyTemplate(AssetTask):
+
+    ICON = 'maya'
+
+    asset = flow.Parent(2)
+    _setup = flow.Parent()
+
+    open_scene = flow.Child(OpenSceneAction).ui(default=True)
+    initialize = flow.Child(InitializeTemplateAction)
+    init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
+    scene = flow.Child(MayaTaskScene)
+    on_validate_options = flow.Child(OnBodyTemplateValidateParams)
+
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def on_validate(self, rvs_file):
+        if rvs_file is not self.scene:
+            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+
+        if self.on_validate_options.update_setup.get():
+            self._setup.initialize.run(self._setup.initialize.INIT_WITH_MOD_REF_TXT)
+
+
 class Setup(AssetTask):
     open_setup = flow.Child(OpenSceneAction).ui(default=True)
 
+    body_template = flow.Child(BodyTemplate)
     scene = flow.Child(MayaTaskScene)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     initialize = flow.Child(InitializeSetupAction)
-    jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
+    init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
     on_validate_options = flow.Child(OnValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)

@@ -95,14 +95,15 @@ def ensure_dir_exists(path, add_to_reversion, messager):
     
     messager('Creating Directory %r' % (path,))
     os.makedirs(path)
-    
+
+
 def ensure_file_exists(path, add_to_reversion, messager):
     messager('Ensure File Exists: %r' % (path,))
     if os.path.exists(path):
         messager('File already exists: %r' % (path,))
         if add_to_reversion:
             ensure_reversionned(path, messager)
-        return
+        return False
     
     dirname = os.path.dirname(path)
     if not os.path.exists(dirname):
@@ -115,6 +116,7 @@ def ensure_file_exists(path, add_to_reversion, messager):
     
     if add_to_reversion:
         ensure_reversionned(path, messager)
+    return True
 
 
 def ensure_file_content(path, content, add_to_reversion, force=False):
