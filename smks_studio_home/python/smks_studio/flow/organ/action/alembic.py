@@ -54,8 +54,8 @@ class AlembitchEdit(EditAction):
     def get_default_executable(cls, button):
         return 'I:/bin/SMKS_BIN/AlembicPlayer-1.0/AlembicPlayer-1.0.bat'
 
-    def _get_edited_path(self, button):
-        return self._alembic_archive.filename.get()
+    def _get_edited_object(self):
+        return self._alembic_archive
 
     
     

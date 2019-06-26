@@ -11,10 +11,10 @@ def print_message(text):
     print(__name__+': '+text)
 
 
-def ensure_file_exists(filename, default_file_content=None, messager=None):
+def ensure_file_exists(filename, force, default_file_content=None, messager=None):
     messager = messager or print_message
 
-    if utils.ensure_file_exists(filename, add_to_reversion=True, messager=messager):
+    if utils.ensure_file_exists(filename, add_to_reversion=True, messager=messager) or force:
         if default_file_content:
             with open(filename, 'w') as fh:
                 fh.write(default_file_content)
@@ -23,7 +23,7 @@ def ensure_file_exists(filename, default_file_content=None, messager=None):
 def init_file(filename, publish_message, file_content=None, messager=None):
     messager = messager or print_message
 
-    ensure_file_exists(filename,  file_content, messager)
+    ensure_file_exists(filename, True,  file_content, messager)
     utils.publish_file(filename, publish_message, True, messager)
 
 
@@ -68,7 +68,7 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, body_templa
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
     # init a reversionned file if it does not exists yet:
-    ensure_file_exists(setup_scene, default_maya_content(setup_scene), messager)
+    ensure_file_exists(setup_scene, False, default_maya_content(setup_scene), messager)
 
     maya.open_scene(setup_scene, maya_settings, messager)
     maya.save_scene(messager)
@@ -87,7 +87,7 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
     # init a reversionned file if it does not exists yet:
-    ensure_file_exists(shad_anim_scene, default_maya_content(shad_anim_scene), messager)
+    ensure_file_exists(shad_anim_scene, True, default_maya_content(shad_anim_scene), messager)
 
     maya.open_scene(shad_anim_scene, maya_settings, messager)
     # test workaround for "cannot change file type" fucking message:
@@ -111,7 +111,7 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_shad_render' % (__name__,))
 
-    ensure_file_exists(shad_render_scene, default_maya_content(shad_render_scene), messager)
+    ensure_file_exists(shad_render_scene, True, default_maya_content(shad_render_scene), messager)
         
     maya.open_scene(shad_render_scene, maya_settings, messager)
     maya.add_reference(setup_scene, 'Setup', messager)
@@ -194,7 +194,7 @@ def update_for_anim(maya_settings, setup_scene,
         raise Exception('You must be in maya to execute %s.update_for_anim' % (__name__,))
 
     # init a reversionned file if it does not exists yet:
-    ensure_file_exists(for_anim_scene, default_maya_content(for_anim_scene), messager)
+    ensure_file_exists(for_anim_scene, True, default_maya_content(for_anim_scene), messager)
 
     maya.open_scene(setup_scene, maya_settings, messager)
     maya.rename_current_scene(for_anim_scene, messager)
@@ -357,7 +357,7 @@ def cook_hair_scene(maya_settings, hair_scene, anim_scene, asset_hair_scene, sca
     anim_ns = 'AnimBake'
     asset_hair_ns = 'Hair'
 
-    ensure_file_exists(hair_scene, default_maya_content(hair_scene), messager)
+    ensure_file_exists(hair_scene, True, default_maya_content(hair_scene), messager)
 
     maya.open_scene(hair_scene, maya_settings, messager)
     first, last = playback_range
@@ -405,7 +405,7 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_lightin_scene()' % (__name__,))
 
-    ensure_file_exists(lighting_scene, default_maya_content(lighting_scene), messager)
+    ensure_file_exists(lighting_scene, True, default_maya_content(lighting_scene), messager)
 
     maya.open_scene(lighting_scene, maya_settings, messager)
     maya.add_reference(cooked_path, cooked_namespace, messager)
@@ -480,7 +480,7 @@ def init_cfx_scene(maya_settings, for_cfx_scene, cfx_scene, first, last, message
     if not os.path.exists(for_cfx_scene):
         raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
 
-    ensure_file_exists(cfx_scene, default_maya_content(cfx_scene), messager)
+    ensure_file_exists(cfx_scene, True, default_maya_content(cfx_scene), messager)
         
     maya.open_scene(cfx_scene, maya_settings, messager)
     maya.add_reference(for_cfx_scene, 'For_Cfx', messager)

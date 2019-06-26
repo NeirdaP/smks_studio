@@ -243,7 +243,7 @@ class OnBodyTemplateValidateParams(flow.Object):
 
 class BodyTemplate(AssetTask):
 
-    ICON = 'maya'
+    ICON = 'body_template'
 
     asset = flow.Parent(2)
     _setup = flow.Parent()

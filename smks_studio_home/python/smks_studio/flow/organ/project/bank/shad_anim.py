@@ -249,7 +249,8 @@ class SubmitUpdateForAnimAction(RunJobAction):
 
     def submit_from_setup(self):
         self.run('any button')
-        
+
+
 class UpdateForAnimJobs(Jobs):
 
     @classmethod
