@@ -898,3 +898,6 @@ class LibraryView(flow.Object):
 
     def add_file(self, file_path, category=None, data={}):
         return self.get_library().add_file(file_path, category, data)
+
+    def get_used_tags(self):
+        return self.get_library().get_used_tags()

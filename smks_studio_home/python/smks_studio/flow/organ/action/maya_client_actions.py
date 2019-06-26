@@ -142,6 +142,9 @@ class ImportSelectionAction(flow.Action):
                 pass
             for file_dep in files_dependencies:
                 texture = cmds.getAttr(file_dep + '.fileTextureName')
+                if not os.path.exists(texture):
+                    continue
+
                 new_path = os.path.join(destination_folder, os.path.basename(texture))
                 shutil.copyfile(texture, new_path)
                 transfers.append((file_dep, new_path))
@@ -203,6 +206,8 @@ class ImportSelectionAction(flow.Action):
         import tempfile
         import os
 
+        current_selection = cmds.ls(selection=True)
+
         data = dialog.get_data()
         path = data.pop('path')
         category = data.pop('category')
@@ -214,7 +219,6 @@ class ImportSelectionAction(flow.Action):
         self._library.get_file(category, file).original_path.set(path)
         os.remove(tmp_file)
 
-        current_selection = cmds.ls(selection=True)
         destination_dir, destination_name = os.path.split(file)
         self.export(destination_dir, destination_name, current_selection)
         cmds.select(current_selection)
@@ -248,8 +252,6 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
             raise RuntimeError("Cannot export %r", maya_objects)
 
         shaders = self.get_shaders_from_objects(maya_objects)
-        if not shaders:
-            raise RuntimeError("Cannot find any shaders !")
 
         dependencies = self.dependencies_of(shaders)
         to_export = objects + shaders + dependencies
@@ -272,6 +274,21 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         if files_dependencies:
             cmds.undo()
         return result, to_export
+
+    @classmethod
+    def validate_import(cls, data):
+        import maya.cmds as cmds
+
+        selected = cmds.ls(selection=True)
+        if not selected:
+            return False, 'Please select something'
+
+        selected = selected + (cmds.listRelatives(selected, children=True) or [])
+        selected = cmds.ls(selected, geometry=True)
+        if not selected:
+            return False, 'Please select something'
+        print selected
+        return True, ''
 
     def configure_dialog(self, dialog):
         from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
@@ -371,6 +388,20 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
                 sys.stdout.write(line)
                 line = process.stdout.readline()
             time.sleep(0.3)
+
+    @classmethod
+    def validate_import(cls, data):
+        import maya.cmds as cmds
+
+        selected = cmds.ls(selection=True)
+        if not selected:
+            return False, 'Please select something'
+
+        selected = selected + (cmds.listRelatives(selected, children=True) or [])
+        selected = cmds.ls(selected, shapes=True, geometry=True, materials=True)
+        if not selected:
+            return False, 'Please select something'
+        return True, ''
 
     def create_template_scene(self, shaders):
         import maya.cmds as cmds
@@ -496,7 +527,9 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
         cmds.delete(created_objects)
         cmds.showHidden(hidden)
 
-        dialog.file_form.set_thumbnail(os.path.join(tmp_folder, os.listdir(tmp_folder)[0]))
+        rendered = os.listdir(tmp_folder)
+        if rendered:
+            dialog.file_form.set_thumbnail(os.path.join(tmp_folder, rendered[0]))
 
         cmds.select(current_selection)
 
