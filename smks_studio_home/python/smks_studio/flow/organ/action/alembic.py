@@ -71,6 +71,6 @@ class AlembitchEditor(AbstractEditor):
     def get_executable(self):
         return 'I:/bin/SMKS_BIN/AlembicPlayer-1.0/AlembicPlayer-1.0.bat'
 
-    def get_environment_dict(self):
+    def get_environment_dict(self, for_rendering=False):
         env = AlembitchEnv(os.environ.copy())
         return env.get_env()
