@@ -328,15 +328,26 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         paused = settings_dict['job.paused']
 
         environment = scene_object.maya_edit.get_environment()
+        template_id = int(environment.muster_template.get_template_id())
 
-        job_id = muster.submit_vray_job(
-            dept, project_tools_path,
-            scene_object, vrak_object, output_path, version, maya_project_path,
-            render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
-            first=first, last=last, step=step, image_extension=image_extension,
-            image_width=image_width, image_height=image_height, environment=environment,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused
-        )
+        if template_id < 5:  # Mental Ray
+            job_id = muster.submit_mental_ray_job(
+                template_id, dept, project_tools_path,
+                scene_object, output_path, version, maya_project_path,
+                cam_names=cam_names, render_layers=[vrak_render_layer],
+                first=first, last=last, step=step, image_extension=image_extension,
+                image_width=image_width, image_height=image_height, environment=environment,
+                pools=pools, priority=priority, packet_size=packet_size, paused=paused
+            )
+        else:
+            job_id = muster.submit_vray_job(
+                template_id, dept, project_tools_path,
+                scene_object, vrak_object, output_path, version, maya_project_path,
+                render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
+                first=first, last=last, step=step, image_extension=image_extension,
+                image_width=image_width, image_height=image_height, environment=environment,
+                pools=pools, priority=priority, packet_size=packet_size, paused=paused
+            )
         return job_id
 
     def _sync_from_last_job(self, logger):

@@ -363,10 +363,31 @@ class MayaPlugins(PluginEnvironments):
             style['icon'] = ('icons.status', 'DONE')
 
 
+class MusterTemplate(flow.values.ChoiceValue):
+
+    CHOICES = {
+        'Maya Mental Ray': 1,
+        'Maya VRay': 37,
+        'Maya 2018 VRay': 2018,
+        'Nuke': 40,
+        'Bash': 42
+    }
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES.keys()[0]
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_template_id(self):
+        return self.CHOICES.get(self.get())
+
+
 class MayaEnvironment(Environment):
     version = flow.Param("2015", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param(r"P:\DEV\dev\maya_tools")
-    muster_template = flow.Param(37)
+    muster_template = flow.Param("Maya VRay", MusterTemplate)
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()
     maya_project_path = flow.Computed()
@@ -396,9 +417,9 @@ class MayaEnvironment(Environment):
         if child_value is self.version and self.version.get():
             self.update_paths()
             if int(self.version.get()) == 2018:
-                self.muster_template.set(2018)
+                self.muster_template.set('Maya 2018 VRay')
             else:
-                self.muster_template.set(37)
+                self.muster_template.set('Maya VRay')
             return
         return super(MayaEnvironment, self).child_value_changed(child_value)
 

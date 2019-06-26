@@ -562,7 +562,7 @@ class Muster(flow.Object):
 
     def submit_vray_job(
             self,
-            dept, project_tools_path,
+            template_id, dept, project_tools_path,
             scene_object, vrak_object, output_path, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
             first, last, step, image_extension, image_width, image_height, environment,
@@ -588,8 +588,6 @@ class Muster(flow.Object):
         cam_names = [str(i) for i in cam_names]
         image_extension = str(image_extension)
 
-        template_id = int(environment.muster_template.get())
-
         scene_oid = str(scene_object.oid())
         self._log('Creating', 'Vray Jobs for ' + scene_oid)
 
@@ -599,7 +597,6 @@ class Muster(flow.Object):
         scene_path = str(scene_object.filename.get())
         scene_path = utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
         notes = utils.get_version_message(scene_path, version='VALID', messager=messager)
-        notes = ''
         if notes:
             # The \n char is not allowed in string fields :/
             notes = notes.replace('\n', ' | ')
@@ -658,6 +655,94 @@ class Muster(flow.Object):
 
                 self.run_mypython(script)
                 self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), scene_oid))
+        return job_ids
+
+    def submit_mental_ray_job(
+            self,
+            template_id, dept, project_tools_path,
+            scene_object, output_path, version, maya_project_path,
+            cam_names, render_layers, first, last, step, image_extension,
+            image_width, image_height, environment,
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+    ):
+        import json
+        from . import maya_render_vrak_hooker
+
+        from smks_studio.flow.organ.organ_procs import utils
+        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+
+        session = self.get_session()
+        if session is None:
+            self.submit_error(scene_object.oid(), 'Could not connect to muster')
+
+        # Muster API in no unicode compatible :/
+        dept = str(dept)
+        version = str(version)
+        output_path = str(output_path)
+        maya_project_path = str(maya_project_path)
+        pools = str(pools)
+        cam_names = [str(i) for i in cam_names]
+        image_extension = str(image_extension)
+
+        scene_oid = str(scene_object.oid())
+        self._log('Creating', 'Mental Ray Jobs for ' + scene_oid)
+
+        project_name = str(self.root().project().name())
+
+        # Set the version on the files we render:
+        scene_path = str(scene_object.filename.get())
+        scene_path = utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
+        notes = utils.get_version_message(scene_path, version='VALID', messager=messager)
+        if notes:
+            # The \n char is not allowed in string fields :/
+            notes = notes.replace('\n', ' | ')
+
+        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
+        job_ids = []
+        parent_id = self.ensure_folder_exists(session, scene_object, dept)
+
+        for cam_name in cam_names:
+            for render_layer in render_layers:
+                img_basename = scene_basename + '-Render_' + render_layer
+                output_folder = os.path.join(output_path, img_basename)
+                destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+                destination_folder = utils.get_in_repo(destination_folder, messager)
+
+                job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_layer)
+                logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
+
+                specific_params = {
+                    'MAYADIGITS': ('int', 1),
+                    'KABARET_CLUSTER_ARGS':
+                        ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+                    'ENV_OID': ('string', environment.oid()),
+                }
+                image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
+
+                extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s' % (
+                    render_layer,
+                    image_name,
+                    image_extension,
+                    image_width,
+                    image_height,
+                    cam_name,
+                )
+                def_script, call_script = get_call_script(
+                    submit_job,
+                    session_params=self.get_session_params(), template_id=template_id,
+                    parent_id=parent_id, job_name=job_name, priority=priority,
+                    packet_size=packet_size, pools=pools, project_name=project_name,
+                    dept=dept, job_file=scene_path, job_project=maya_project_path, paused=paused,
+                    specific_params=specific_params,
+                    output_folder=destination_folder, frames=(first, last, step),
+                    env=environment.get_env(None, for_rendering=True),
+                    extra=extra,
+                    notes=notes
+                )
+                script = def_script + '\n' + call_script
+
+                self.run_mypython(script)
+                self._log('Submited', '%i Mental Ray Job(s) for %s' % (len(job_ids), scene_oid))
         return job_ids
 
     def submit_nuke_job(
