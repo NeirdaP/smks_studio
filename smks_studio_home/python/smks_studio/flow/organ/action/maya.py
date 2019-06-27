@@ -243,7 +243,7 @@ class MayaEdit(EditAction):
 @ExtensionBasedEditAction.add_editor
 class MayaEditor(AbstractEditor):
     
-    LABEL = 'Maya (2015)'
+    LABEL = 'Maya'
     EDITOR_NAME = 'Maya'
 
     @classmethod
