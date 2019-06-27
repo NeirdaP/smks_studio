@@ -537,8 +537,6 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
 class ImportIntoSceneAction(flow.Action):
 
     _file = flow.Parent()
-    LIBRARY_NAMESPACE = "LIBRARY"
-    LIBRARY_GROUP = "LIBRARY:GROUP"
 
     def allow_context(self, context):
         try:
@@ -552,33 +550,7 @@ class ImportIntoSceneAction(flow.Action):
         return False
 
     def run(self, button):
-        import maya.cmds as cmds
-        path = self._file.path.get()
-        if isinstance(self._file._files, (ModelsList, ShadersList)):
-            imported = cmds.file(path, i=True, groupReference=True, groupName=self._file.namespace.get(),
-                                 mergeNamespacesOnClash=True, returnNewNodes=True)
-            imported_transform = cmds.ls(imported, transforms=True)
-
-            cmds.select(imported)
-            try:
-                cmds.sets(imported, addElement=self._file.namespace.get())
-            except RuntimeError:
-                cmds.sets(name=self._file.namespace.get())
-
-            if imported_transform:
-                created_group = imported_transform[0]
-                if not cmds.ls(self.LIBRARY_GROUP):
-                    cmds.group(empty=True, name=self.LIBRARY_GROUP)
-                cmds.parent(created_group, self.LIBRARY_GROUP)
-                cmds.select(created_group)
-                    
-                cmds.addAttr(longName="library_path", dataType ="string")
-                cmds.addAttr(longName="library_category", dataType ="string")
-                cmds.setAttr(".library_path", path, type="string")
-                cmds.setAttr(".library_category", self._file._files.CATEGORY, type="string")
-        elif isinstance(self._file._files, ImagesList):
-            file_node = cmds.shadingNode('file', asTexture=True)
-            cmds.setAttr(file_node + '.fileTextureName', path, type='string')
+        self._file.import_in_maya()
 
 
 class SelectInMayaAction(flow.Action):
@@ -595,20 +567,7 @@ class SelectInMayaAction(flow.Action):
     def needs_dialog(self):
         import maya.cmds as cmds
 
-        path = self._file.path.get()
-        group_name = ImportIntoSceneAction.LIBRARY_GROUP
-        try:
-            imported = cmds.listRelatives(group_name, allDescendents=True)
-        except ValueError:
-            return True
-        if imported:
-            for object in imported:
-                try:
-                    if cmds.getAttr(object + ".library_path") == path:
-                        return False
-                except ValueError:
-                    pass
-        return True
+        return not self._file.exists_in_current_scene()
 
     def get_buttons(self):
         self.message.set("This resource was not imported or has been moved")
@@ -617,21 +576,38 @@ class SelectInMayaAction(flow.Action):
     def run(self, button):
         import maya.cmds as cmds
 
-        path = self._file.path.get()
-        group_name = ImportIntoSceneAction.LIBRARY_GROUP
-        try:
-            imported = cmds.listRelatives(group_name, allDescendents=True)
-        except ValueError:
-            return None
-        objects = []
-        if imported:
-            for object in imported:
-                try:
-                    if cmds.getAttr(object + ".library_path") == path:
-                        objects.append(object)
-                except ValueError:
-                    pass
+        objects = self._file.matching_maya_objects()
         cmds.select(objects)
+
+
+class AssignInMayaAction(flow.Action):
+
+    _file = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            import maya.cmds as cmds
+        except ImportError:
+            return False
+        return isinstance(self._file._files, ShadersList)
+
+    def needs_dialog(self):
+        return False
+
+    def get_buttons(self):
+        self.message.set("This resource was not imported or has been moved")
+        return ['Ok']
+
+    def run(self, button):
+        import maya.cmds as cmds
+        if not self._file.exists_in_current_scene():
+            self._file.import_in_maya()
+        objects = cmds.ls(self._file.matching_maya_objects())
+        for obj in objects:
+            if cmds.listConnections(obj, type="shadingEngine"):
+                print obj, cmds.listConnections(obj, type="shadingEngine")
+                cmds.hyperShade(assign=obj)
+                break
 
 
 class ShowAllImported(flow.Action):
@@ -652,17 +628,19 @@ class ShowAllImported(flow.Action):
 
     def run(self, button):
         import maya.cmds as cmds
-        group_name = ImportIntoSceneAction.LIBRARY_GROUP
         try:
-            imported = cmds.listRelatives(group_name, allDescendents=True)
-        except ValueError:
-            return None
+            imported = cmds.sets(self.LIBRARY_SET, q=True)
+        except (ValueError, TypeError):
+            return
+
         result = []
         objects = []
+
         if imported:
+            attribute = "." + self.PATH_ATTR
             for object in imported:
                 try:
-                    result.append(cmds.getAttr(object + ".library_path"))
+                    result.append(cmds.getAttr(object + attribute))
                     objects.append(object)
                 except ValueError:
                     pass
@@ -672,8 +650,96 @@ class ShowAllImported(flow.Action):
 
 class MayaFile(LibraryFile):
 
+    LIBRARY_NAMESPACE = "LIBRARY"
+    LIBRARY_GROUP = "LIBRARY:GROUP"
+    LIBRARY_SET = "LIBRARY:SET"
+
+    PATH_ATTR = "library_path"
+    CATEGORY_ATTR = "library_category"
+
     import_action = flow.Child(ImportIntoSceneAction).ui(label='Import into current scene')
     select_in_maya = flow.Child(SelectInMayaAction)
+    assign_material = flow.Child(AssignInMayaAction)
+
+    def import_in_maya(self):
+        import maya.cmds as cmds
+
+        path = self.path.get()
+        imported = []
+        if isinstance(self._files, (ModelsList, ShadersList)):
+            imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
+                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(), returnNewNodes=True)
+            imported_transform = cmds.ls(imported, transforms=True)
+
+            if imported_transform:
+                imported = [imported_transform[0]]
+                if not cmds.ls(self.LIBRARY_GROUP):
+                    cmds.group(empty=True, name=self.LIBRARY_GROUP)
+                imported = cmds.parent(imported, self.LIBRARY_GROUP)
+
+            for object in imported:
+                try:
+                    connections = cmds.listConnections(object + ".outColor")
+                except ValueError:
+                    pass
+                else:
+                    if not connections:
+                        shdSG = cmds.sets(name='%sSG' % object, empty=True, renderable=True, noSurfaceShader=True)
+                        cmds.connectAttr('%s.outColor' % object, '%s.surfaceShader' % shdSG)
+
+        elif isinstance(self._files, ImagesList):
+            imported = [cmds.shadingNode('file', asTexture=True)]
+            cmds.setAttr(imported[0] + '.fileTextureName', path, type='string')
+
+        if imported:
+            for object in imported:
+                cmds.select(object)
+                cmds.addAttr(longName=self.PATH_ATTR, dataType="string")
+                cmds.addAttr(longName=self.CATEGORY_ATTR, dataType="string")
+                cmds.setAttr("." + self.PATH_ATTR, path, type="string")
+                cmds.setAttr("." + self.CATEGORY_ATTR, self._files.CATEGORY, type="string")
+
+                try:
+                    cmds.sets(object, addElement=self.LIBRARY_SET)
+                except (ValueError, TypeError):
+                    cmds.sets(name=self.LIBRARY_SET)
+
+    def exists_in_current_scene(self):
+        import maya.cmds as cmds
+
+        path = self.path.get()
+        try:
+            imported = cmds.sets(self.LIBRARY_SET, q=True)
+        except (ValueError, TypeError):
+            return False
+        if imported:
+            attribute = "." + self.PATH_ATTR
+            for object in imported:
+                try:
+                    if cmds.getAttr(object + attribute) == path:
+                        return True
+                except ValueError:
+                    pass
+        return False
+
+    def matching_maya_objects(self):
+        import maya.cmds as cmds
+
+        path = self.path.get()
+        try:
+            imported = cmds.sets(self.LIBRARY_SET, q=True)
+        except (ValueError, TypeError):
+            return []
+        objects = []
+        if imported:
+            attribute = "." + self.PATH_ATTR
+            for object in imported:
+                try:
+                    if cmds.getAttr(object + attribute) == path:
+                        objects.append(object)
+                except ValueError:
+                    pass
+        return objects
 
 
 class MayaLibraryView(LibraryView):
@@ -704,12 +770,48 @@ class MayaLibraryView(LibraryView):
         return self.library
 
 
+class InitMayaSettings(flow.Action):
+    _maya_edit = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from ..organ_procs.assets.maya import apply_maya_settings
+
+        def messager(message):
+            print message
+
+        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+
+
+class OpenLibraryBrowserAction(flow.Action):
+
+    _scene = flow.Parent(2)
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from qtpy import QtCore
+
+        from browser_view.view import BrowserView
+
+        view = BrowserView(self.root().session(), oid=self._context.oid())
+        view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        view.show()
+        view.on_show()
+
+
 class MayaContext(flow.Object):
 
     ICON = 'maya_tools'
 
     _parent = flow.Parent()
+    init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
     def get_main_window(self):
         try:
@@ -817,22 +919,3 @@ class RemoveFromStaticBKSNAction(flow.Action):
 
     def get_static_bksn_set_name(self):
         return self._scene.asset.asset_config.get_static_bksn_set_name()
-
-
-class OpenLibraryBrowserAction(flow.Action):
-
-    _scene = flow.Parent(2)
-    _context = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from qtpy import QtCore
-
-        from browser_view.view import BrowserView
-
-        view = BrowserView(self.root().session(), oid=self._context.oid())
-        view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        view.show()
-        view.on_show()
