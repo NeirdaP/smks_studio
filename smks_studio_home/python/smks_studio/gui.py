@@ -78,6 +78,8 @@ class SmksSessionToolBar(SessionToolBar):
         self.init_supa_network_btn()
 
         self.launcher_btn = None
+        self.launcher_dialog = None
+
         self.init_launcher_btn()
 
         actions = self.actions()
@@ -119,13 +121,16 @@ class SmksSessionToolBar(SessionToolBar):
         webbrowser.open(cls.SUPA_NETWORK)
 
     def open_launcher(self):
-        import six
         from qtpy import QtWidgets
 
         from smks_studio import launcher_dialog
 
+        if self.launcher_dialog:
+            self.launcher_dialog.close()
+
         try:
-            launcher_dialog.LauncherDialog(self, self.session).show()
+            self.launcher_dialog = launcher_dialog.LauncherDialog(self, self.session)
+            self.launcher_dialog.show()
         except RuntimeError as e:
             QtWidgets.QMessageBox.critical(self, "Launcher error", e.message)
 
