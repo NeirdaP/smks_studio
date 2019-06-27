@@ -491,12 +491,10 @@ class BaseMayaContextTools(MayaContext):
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     supa_save = flow.Child(SupaSaveClientAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class CFXContextTools(MayaContext):
     create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaContextTools(BaseMayaContextTools):

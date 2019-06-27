@@ -533,7 +533,6 @@ class MayaContextTools(MayaContext):
     supa_save = flow.Child(SupaSaveClientAction)
     
     vrak_tools = flow.Child(MayaContextVrakTools)
-    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaWorkCaseContextTools(MayaContextTools):
