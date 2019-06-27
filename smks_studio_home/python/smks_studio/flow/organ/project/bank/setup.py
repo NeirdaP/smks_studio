@@ -261,7 +261,7 @@ class MayaContextTools(flow.Object):
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
+
 
 class OnValidateParams(flow.Object):
     ICON = 'rvs_valid'

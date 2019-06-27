@@ -359,7 +359,7 @@ class MayaContextTools(MayaContext):
 
     supa_save = flow.Child(SupaSaveClientAction)
     check_scene = flow.Child(CheckSceneClientAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
+
 
 class ActorStaticCache(AlembicArchive):
 

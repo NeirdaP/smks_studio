@@ -5,7 +5,8 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ..action.edit_action import EditAction, TextEditorsAction, NoContextView
-from ..action.maya import MayaEdit, MayaEnv2015
+from ..action.maya import MayaEdit
+from ..action.maya_client_actions import MayaContext
 from ..action.max import MaxEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
@@ -16,24 +17,8 @@ from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import PDPlayer
 
 
-class InitMayaSettings(flow.Action):
-    _maya_edit = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from ..organ_procs.assets.maya import apply_maya_settings
-
-        def messager(message):
-            print message
-
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
-
-
-class EmptyMayaContext(flow.Object):
-    message = flow.Label('<h4><font color="orange">Empty Maya disconnected from any Assets or Shots</font></h4>')
-    init_settings = flow.Child(InitMayaSettings)
+class EmptyMayaContext(MayaContext):
+    pass
 
 
 class OpenEmptyMayaAction(MayaEdit):
