@@ -25,19 +25,27 @@ from ...utils.python import get_call_script
 def init_comp_script(worker, log_filename, comp_script, read_file_patterns):
     import nuke  # @UnresolvedImport
 
-    NB_STEPS = 1
+    NB_STEPS = 2
 
     worker.set_log_filename(log_filename)
-    worker.set_progress(0, NB_STEPS, 'Initializing Shad Anim.')
+    worker.set_progress(0, NB_STEPS, 'Initializing Compo.')
+
+    for node in nuke.allNodes():
+        nuke.delete(node)
+
     w = nuke.nodes.Write(name="Out")
-    v = nuke.nodes.Viewer(name="Out")
-    for pattern in read_file_patterns:
-        r = nuke.nodes.Read(file=pattern)
-        w.setInput(0, r)
+    v = nuke.nodes.Viewer(name="Viewer")
+    if read_file_patterns:
+        for pattern in read_file_patterns:
+            worker.message("Add Read Node %r" % pattern)
+            r = nuke.nodes.Read(file=pattern)
+            w.setInput(0, r)
+    else:
+        worker.message("No valid layer found")
     v.setInput(0, w)
-    nuke.nodes.Read(file=pattern)
-    nuke.scriptSave(comp_script)
-    worker.set_progress(1, NB_STEPS, 'Done.')
+    worker.set_progress(1, NB_STEPS, 'Save Compo %r' % comp_script)
+    nuke.scriptSave(comp_script.replace('\\', '/'))
+    worker.set_progress(2, NB_STEPS, 'Done.')
     worker.action.handle_job_ended()
 
 

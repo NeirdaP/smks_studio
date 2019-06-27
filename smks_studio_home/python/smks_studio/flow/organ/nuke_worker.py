@@ -98,6 +98,7 @@ if __name__ == '__main__':
 
                 self._log_filename = filename
                 self._log_fh = open(self._log_filename, 'w')
+                self._log_fh.write("--- Start Logging:\n")
 
                 self._orig_stdout = sys.stdout
                 self._stdout = WriteTee(self._log_fh, self._orig_stdout)
@@ -108,8 +109,16 @@ if __name__ == '__main__':
                 sys.stderr = self._stderr
 
             def close_log(self):
+                self._log_fh.write("--- End Logging\n")
+
                 sys.stdout = self._orig_stdout
                 self._stdout = None
+
+                sys.stderr = self._orig_stderr
+                self._stderr = None
+
+                self._log_fh.close()
+                self._log_fh = None
 
             def message(self, message):
                 print('MESSAGE:', message)
