@@ -836,6 +836,12 @@ class OpenLibraryBrowserAction(flow.Action):
 
     _parent = flow.Parent()
 
+    def __init__(self, parent, name):
+        import uuid
+
+        super(OpenLibraryBrowserAction, self).__init__(parent, name)
+        self.target_id = str(uuid.uuid4())
+
     def allow_context(self, context):
         try:
             self._parent.get_library()
@@ -851,7 +857,9 @@ class OpenLibraryBrowserAction(flow.Action):
 
     def run(self, button):
         from browser_view.view import BrowserView
-        return self.get_result(goto=self._parent.get_library().oid(), goto_target_type=BrowserView.view_type_name())
+        return self.get_result(goto=self._parent.get_library().oid(),
+                               goto_target_type=BrowserView.view_type_name(),
+                               goto_target=self.target_id)
 
 
 class LibraryView(flow.Object):
