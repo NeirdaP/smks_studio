@@ -19,6 +19,7 @@ from ...muster import submit as muster_submit
 
 # smks_studio.flow.organ imports
 from ...action.local_job import NukeLocalJob, Jobs, RunJobAction
+from ...action.nuke_client_actions import NukeContextTools, NukeToolActionScript
 from ...utils.python import get_call_script
 
 
@@ -474,7 +475,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            script_object, vrak_object, output_path, maya_project_path,
+            script_object, vrak_object, output_path, Nuke_project_path,
             settings_dict
         ):
         version = settings_dict['version']
@@ -551,23 +552,6 @@ class NukeShotTaskScript(NukeScript):
         return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext
 
 
-class NukeToolActionScript(flow.Action):
-
-    _comp = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def get_pyscript(self, func, *args, **kwargs):
-        def_script, call_script = get_call_script(
-            func,
-            [], None, None,
-            *args,
-            **kwargs
-        )
-        return def_script+'/n'+call_script
-
-
 def update_range(first, last):
     try:
         import nuke  # @UnresolvedImport
@@ -611,62 +595,10 @@ class ShowReadManagerAction(NukeToolActionScript):
         return self.get_result(close=True)
 
 
-def nuke_supa_save(publish_action, publish_message_value, also_validate):
-    try:
-        import nuke  # @UnresolvedImport
-    except ImportError:
-        import traceback
-        print 'Please run this in Nuke/nError:/n'
-        traceback.print_exc()
-        return
-
-    try:
-       nuke.scriptSave()
-    except Exception as err:
-        nuke.critical(
-            'Something went wrong while saving:/n   %s/n/nPublish aborted. ' %err
-        )
-        return
-
-    publish_message = publish_action.publish_message
-    validate = publish_action.validate
-    publish_message.set(publish_message_value)
-    validate.set(also_validate)
-
-    publish_action.run('Publish')
-
-
-class SupaSaveAction(NukeToolActionScript):
-    _comp_parent = flow.Parent(2)
-
-    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(False).ui(editor='bool', editable=True)
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set('Save you work!/nClick "Validate" to trigger pipeline actions.')
-        return ['Run', 'Close']
-
-    def _get_publish_action(self, ):
-        return self._comp_parent.script.publish
-
-    def run(self, button):
-        if button == 'Close':
-            return self.get_result(close=True)
-
-        if button == 'Run':
-            publish_action = self._get_publish_action()
-            nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
-            return self.get_result(close=True)
-
-
-class NukeContextTools(flow.Object):
+class CompContextTools(NukeContextTools):
 
     update_range = flow.Child(UpdateRangeAction)
     read_manager = flow.Child(ShowReadManagerAction)
-    supa_save = flow.Child(SupaSaveAction)
 
 
 class InitCompJob(NukeLocalJob):
@@ -794,7 +726,7 @@ class Comp(ShotTask):
     images = flow.Child(CompRenderedSequences)
     muster_render_jobs = flow.Child(CompMusterSubmit)
 
-    tools = flow.Child(NukeContextTools).ui(hidden=True)
+    tools = flow.Child(CompContextTools).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
 
