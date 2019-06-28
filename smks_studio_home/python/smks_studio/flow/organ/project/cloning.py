@@ -79,10 +79,7 @@ class CloneAction(flow.Action):
 
     def _publish_all(self, destinations):
         for scene in destinations:
-            if not scene.is_reversioned.get():
-                scene.do_add_to_reversion()
-            if scene.can_publish():
-                scene.do_publish("Cloning: Auto Publish", True)
+            scene.do_publish("Cloning: Auto Publish", True)
 
     def _after_cloning(self, sources, destinations):
         self._publish_all(destinations)
