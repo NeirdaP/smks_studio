@@ -710,23 +710,20 @@ class InitCompJob(NukeLocalJob):
 
     def get_read_file_patterns(self):
         import fnmatch
-        patterns = []
+        patterns = dict()
         for layer in self._shot.lighting.layers.mapped_items():
             directory = layer.get_valid_dirname()
-            print directory
-            image = ''
             for root, directory, files in os.walk(directory):
                 for file in files:
                     if fnmatch.fnmatch(file, "*.png") or fnmatch.fnmatch(file, "*.exr"):
                         image = os.path.join(root, file)
-                        break
-            if image:
-                image = image.split('.')
-                print image
-                pattern = '.'.join(image[:-2] + ['#' * len(image[-2]), image[-1]])
-                pattern = os.path.join(directory, pattern)
-                patterns.append(pattern.replace('\\','/'))
-        return patterns
+                        image = image.split('.')
+                        base = '.'.join(image[:-2])
+                        if base not in patterns:
+                            pattern = '.'.join([base, '#' * len(image[-2]), image[-1]])
+                            pattern = os.path.join(directory, pattern)
+                            patterns[base] = pattern.replace('\\','/')
+        return patterns.values()
 
 
 class InitializeJobs(Jobs):
