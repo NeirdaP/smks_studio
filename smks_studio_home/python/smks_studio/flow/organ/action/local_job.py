@@ -229,7 +229,8 @@ class NukeLocalJob(LocalJob):
 
         env = self.root().project().get_environment("Nuke")
 
-        command_args = [env.get_editor(), '--safe', '-t', worker.__file__, self.oid()]
+        command_args = [env.get_editor(), '--safe', '-t',
+                        os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
         env_dict = env.get_env(self, base_environment=os.environ.copy())
 
         shell = False
