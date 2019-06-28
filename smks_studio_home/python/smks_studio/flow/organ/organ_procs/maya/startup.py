@@ -103,7 +103,7 @@ def install_kabaret_client():
         def create_docked_view_dock(self, view, hidden=False, area=None):
             dock = MayaDock(self.main_window)
             dock.setObjectName('Kabaret_%i' % (len(self._docks),))
-            dock.setWindowTitle("Kabaret Context")
+            dock.setWindowTitle(view.view_title())
             dock.setWidget(view)
 
             # Auto tabify views of matching type name:
