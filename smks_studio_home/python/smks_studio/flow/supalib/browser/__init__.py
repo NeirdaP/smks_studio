@@ -546,7 +546,8 @@ class Files(flow.Object):
     hdri = flow.Child(HDRIList).ui(label='HDRI')
     favorites = flow.Child(AssetList)
 
-    MODEL, IMAGE, SHADER, LIGHTS, HDR, FAVORITE = 'M', 'I', 'S', 'L', 'H', 'F'
+    MODEL, IMAGE, SHADER, LIGHTS, HDR, FAVORITE = \
+        ModelsList.CATEGORY, ImagesList.CATEGORY, ShadersList.CATEGORY, 'L', HDRIList.CATEGORY, 'F'
 
     def __init__(self, parent, name):
         super(Files, self).__init__(parent, name)
@@ -671,7 +672,7 @@ class ImportFileAction(flow.Action):
         from .file_dialog import ImportDialog
         dialog = ImportDialog(self._library, parent=self.root().session().main_window_manager.main_window)
         dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
-        dialog.show()
+        dialog.exec_()
 
     def handle_import(self, dialog):
         data = dialog.get_data()

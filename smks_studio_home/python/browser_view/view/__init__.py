@@ -860,6 +860,7 @@ class BrowserView(DockedView):
             btn.setCheckable(True)
         self.buttons_layout.addStretch(10)
         self.categories_buttons.button(0).setChecked(True)
+        self._file_list.set_category(self.categories[0]['id'])
 
     def update_object_actions(self):
         flow_obj = self.current_object()
