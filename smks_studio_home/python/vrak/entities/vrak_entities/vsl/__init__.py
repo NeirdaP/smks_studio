@@ -279,7 +279,7 @@ class VSL_Load(Util):
         scenes = self._get_scenes(exec_context)
         inputs = FormInput('Load Setting')
         inputs.add_field('Settings', 'select_list', value=scenes.scene_names(scene_type='settings'))
-        inputs.add_field('Expose All Params', 'bool', False)
+        inputs.add_field('Expose All Params', 'bool', value=False)
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
@@ -685,7 +685,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         display = [ '%s (%r)'%(n, params[n]) for n in sorted(params) ]
         inputs = FormInput('Expose Extra Param')
         inputs.add_text('Select a Parameters to expose:')
-        inputs.add_field('Parameters', 'select_list', display)
+        inputs.add_field('Parameters', 'select_list', value=display)
         inputs.add_button('Expose', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)

@@ -379,7 +379,7 @@ class SaveStages(_ItemOpinionsCmd):
             inputs = FormInput('Save Stages')
             inputs.add_text('Confirm save')
             inputs.add_field('File Names', 'select_list', value=[ stage.filename() for stage in stages ])
-            inputs.add_field('Allow File Overwrite', 'bool', True)
+            inputs.add_field('Allow File Overwrite', 'bool', value=True)
             inputs.add_button('Save All', 1)
             inputs.add_button('Save Selected Only', 2)
             inputs.add_button('Cancel', 0)
