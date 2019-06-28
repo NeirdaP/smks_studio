@@ -132,7 +132,7 @@ class ImportFileAction(flow.Action):
         from qtpy import QtWidgets
 
         filename, ok = QtWidgets.QFileDialog.getOpenFileName(None, "Import File",  self.last_directory.get())
-        if ok is not False:
+        if ok is not False and filename:
             if os.path.exists(filename):
                 self.last_directory.set(os.path.dirname(filename))
             self._dest_directory.copy_file_here(filename)
