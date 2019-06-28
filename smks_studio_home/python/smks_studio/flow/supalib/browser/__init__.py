@@ -143,7 +143,7 @@ class ChooseThumbnailAction(flow.Action):
         from qtpy import QtWidgets
         main_window = self.root().session().main_window_manager.main_window
         filename, ok = QtWidgets.QFileDialog.getOpenFileName(main_window, "Import File...", "")
-        if ok:
+        if ok is not False:
             self._file.set_thumbnail(filename)
             self._file.touch()
 
@@ -672,7 +672,7 @@ class ImportFileAction(flow.Action):
         from .file_dialog import ImportDialog
         dialog = ImportDialog(self._library, parent=self.root().session().main_window_manager.main_window)
         dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
-        dialog.exec_()
+        dialog.show()
 
     def handle_import(self, dialog):
         data = dialog.get_data()
