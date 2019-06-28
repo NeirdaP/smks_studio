@@ -718,11 +718,13 @@ class InitCompJob(NukeLocalJob):
                     if fnmatch.fnmatch(file, "*.png") or fnmatch.fnmatch(file, "*.exr"):
                         image = os.path.join(root, file)
                         image = image.split('.')
+                        if len(image) < 3:
+                            continue
                         base = '.'.join(image[:-2])
                         if base not in patterns:
                             pattern = '.'.join([base, '#' * len(image[-2]), image[-1]])
                             pattern = os.path.join(directory, pattern)
-                            patterns[base] = pattern.replace('\\','/')
+                            patterns[base] = pattern.replace('\\', '/')
         return patterns.values()
 
 
