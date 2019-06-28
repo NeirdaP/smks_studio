@@ -350,6 +350,8 @@ class FileBrowser(ScrollArea):
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.popup_context_menu)
         self.setAutoFillBackground(True)
+        self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+        self.style().polish(self)
 
     def set_filter(self, filter):
         if filter != self.filter:
@@ -369,7 +371,6 @@ class FileBrowser(ScrollArea):
         current_lib = self.view.current_object()
         if current_lib != self._current_lib:
             self._current_lib = current_lib
-        self.update_size(self.size())
         if not hasattr(current_lib, 'find_files'):
             return
         self.status_label.setText("Loading ...")
@@ -383,6 +384,8 @@ class FileBrowser(ScrollArea):
         else:
             self.status_label.setText("No result found :(")
             self.status_label.show()
+        self.update_size(self.size())
+        self.update()
 
     def set_status(self, message):
         if message:
@@ -414,12 +417,19 @@ class FileBrowser(ScrollArea):
             imageBtn.set_thumb_size(self.thumb_size)
 
             self.flowLayout.addWidget(imageBtn)
+            self.flowLayout.update()
 
         self.setCursor(QtCore.Qt.ArrowCursor)
         self._loading_index = self._loading_index + self.page_count
         if self._loading_index < len(self.files):
             self.setCursor(QtCore.Qt.WaitCursor)
             QtCore.QTimer.singleShot(60, self.ensure_page_filled)
+        self.update_size(self.size())
+
+        self.repaint()
+        self.parentWidget().repaint()
+        self.parentWidget().parentWidget().repaint()
+        QtWidgets.QApplication.instance().processEvents()
 
     def select(self, item, behavior=SelectionBehavior.CLEAR | SelectionBehavior.SELECT |
                                     SelectionBehavior.CHANGE_CURRENT):
@@ -635,6 +645,39 @@ class FileBrowser(ScrollArea):
         return pixmap
 
 
+class FilterLineEdit(QtWidgets.QLineEdit):
+
+    def __init__(self, parent=None, icon_ref=None):
+        super(FilterLineEdit, self).__init__(parent)
+        self._filter_button = None
+        if icon_ref:
+            self._layout = QtWidgets.QHBoxLayout(self)
+            self._filter_button = QtWidgets.QToolButton(self)
+            self._filter_button.setStyleSheet('border: 0px; padding: 0px;')
+            self._filter_button.setCursor(QtCore.Qt.ArrowCursor)
+            self._filter_button.setIcon(resources.get_pixmap(*icon_ref))
+            self._layout.addStretch()
+            self._layout.addWidget(self._filter_button)
+        self.show()
+
+    def resizeEvent(self, event):
+        super(FilterLineEdit, self).resizeEvent(event)
+        self.update_button_size()
+
+    def showEvent(self, event):
+        super(FilterLineEdit, self).showEvent(event)
+        self.update_button_size()
+
+    def update_button_size(self):
+        if self._filter_button:
+            frameWidth = self.style().pixelMetric(QtWidgets.QStyle.PM_DefaultFrameWidth)
+            self._filter_button.resize(self.height()*0.9, self.height()*0.9)
+            self._filter_button.setIconSize(QtCore.QSize(self.height()*0.7, self.height()*0.7))
+            buttonSize = self._filter_button.size()
+            self._filter_button.move(self.width() - frameWidth * 2 - buttonSize.width(),
+                                     (self.height() - self._filter_button.height()) / 2)
+
+
 class BrowserView(DockedView):
 
     @classmethod
@@ -674,10 +717,10 @@ class BrowserView(DockedView):
         self.object_toolbar.setContentsMargins(5,5,5,5)
         self.object_toolbar.setStyleSheet("QToolBar{border-bottom: 1px solid #555555;}")
 
-        self._filter_edit = QtWidgets.QLineEdit(main_parent)
+        self._filter_edit = FilterLineEdit(main_parent, ('icons.gui', 'search'))
         self._filter_edit.setMaximumWidth(500)
         self._filter_edit.setMinimumHeight(30)
-        self._filter_edit.setPlaceholderText('Filter assets...')
+        self._filter_edit.setPlaceholderText('Search...')
         self._filter_edit.editingFinished.connect(self._on_filter_change)
 
         self._file_list = FileBrowser(main_parent, self.session, self)
@@ -749,6 +792,7 @@ class BrowserView(DockedView):
                                   "}"
                                   )
         buttons_box.setFixedHeight(80)
+        self._filter_edit.update_button_size()
 
     def _on_filter_change(self):
         self._file_list.set_filter(self._filter_edit.text().lower())
