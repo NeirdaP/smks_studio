@@ -128,6 +128,8 @@ class FileViewer(QtWidgets.QFrame):
         layout.addLayout(v_layout, 70)
         layout.addStretch(10)
 
+        self.setAutoFillBackground(True)
+
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
 
     def current_oid(self):

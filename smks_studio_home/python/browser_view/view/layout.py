@@ -35,7 +35,7 @@ class FlowLayout(QtWidgets.QLayout):
         return True
 
     def heightForWidth(self, width):
-        height = self.doLayout(QtCore.QRect(0, 0, width, 0), True)
+        height, width = self.doLayout(QtCore.QRect(0, 0, width, 0), True)
         return height
 
     def setGeometry(self, rect):
@@ -47,9 +47,11 @@ class FlowLayout(QtWidgets.QLayout):
 
     def minimumSize(self):
         size = QtCore.QSize()
+
         for item in self.itemList:
             size = size.expandedTo(item.minimumSize())
-        size += QtCore.QSize(2 * self.contentsMargins().top(), 2 * self.contentsMargins().top())
+        height, width = self.doLayout(QtCore.QRect(0, 0, size.width(), size.height()), True)
+        size.expandedTo(QtCore.QSize(height, width))
         return size
 
     def doLayout(self, rect, testOnly):
@@ -79,5 +81,4 @@ class FlowLayout(QtWidgets.QLayout):
             x = nextX
             lineHeight = max(lineHeight, item.sizeHint().height())
 
-        return y + lineHeight - rect.y()
-
+        return y + lineHeight - rect.y(), x - rect.x()
