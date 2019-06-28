@@ -6,8 +6,8 @@ import traceback
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
-from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, ShadersList, ImagesList, ImportFileAction
+from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
+    ShadersList, ImagesList, ImportFileAction
 
 
 def _do_add_selection_to_set(name):
@@ -565,8 +565,6 @@ class SelectInMayaAction(flow.Action):
         return True
 
     def needs_dialog(self):
-        import maya.cmds as cmds
-
         return not self._file.exists_in_current_scene()
 
     def get_buttons(self):
