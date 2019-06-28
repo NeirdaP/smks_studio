@@ -306,6 +306,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 filename, ok = QtWidgets.QFileDialog.getOpenFileName(self,
                                                                     filter=input_request.filter,
                                                                     dir=input_request.start_path)
-            if ok:
+            if ok is not False:
                 input_request.set_result(filename)
         return input_request
