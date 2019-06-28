@@ -226,7 +226,7 @@ class FileForm(QtWidgets.QWidget):
 
     def update_thumnail_from_filedialog(self):
         filename, ok = QtWidgets.QFileDialog.getOpenFileName(self, "Import File...", "")
-        if ok:
+        if ok is not False:
             self.set_thumbnail(filename)
 
 
@@ -325,7 +325,7 @@ class ImportDialog(QtWidgets.QDialog):
 
     def browse_file(self):
         filename, ok = QtWidgets.QFileDialog.getOpenFileName(self, "Import File...", "")
-        if ok:
+        if ok is not False:
             self.file_edit.setText(filename)
             self.fill_data()
 
