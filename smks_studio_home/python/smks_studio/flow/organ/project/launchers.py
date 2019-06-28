@@ -12,6 +12,7 @@ from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
 from ..action.vrak import VrakEdit
 from ..action.nuke import NukeEdit
+from ..action.nuke_client_actions import NukeContextTools
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import PDPlayer
@@ -51,7 +52,7 @@ class OpenEmptyMaxAction(MaxEdit):
 #        #env.set_context_oid(context_node.oid())
 #        return env.get_env()
 
-class EmptyNukeContext(flow.Object):
+class EmptyNukeContext(NukeContextTools):
 
     message = flow.Label('<h4><font color="orange">Empty Nuke disconnected from any Assets or Shots</font></h4>')
 
