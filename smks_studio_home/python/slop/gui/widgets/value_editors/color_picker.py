@@ -114,6 +114,10 @@ class ColorDialog(QtWidgets.QColorDialog):
         dialog.accepted.connect(lambda _dialog=dialog: self.handle_screen_pick(_dialog))
         dialog.show()
 
+    def closeEvent(self, event):
+        print self.result()
+        super(ColorDialog, self).closeEvent(event)
+
 
 class ColorPicker(PythonValueEditor):
     '''
@@ -125,11 +129,12 @@ class ColorPicker(PythonValueEditor):
         super(ColorPicker, self).__init__(app, widget_parent)
         self.dialog = ColorDialog(self._SHOW_ALPHA, self.parentWidget())
         self.dialog.accepted.connect(self.handle_dialog_color)
+        self.dialog.finished.connect(self.handle_dialog_color)
 
     def _after_set(self):
         initial = self._to_qcolor(self._value)
         self.dialog.setCurrentColor(initial)
-        self.dialog.show()
+        self.dialog.exec_()
 
     def handle_dialog_color(self):
         color = self.dialog.currentColor()
