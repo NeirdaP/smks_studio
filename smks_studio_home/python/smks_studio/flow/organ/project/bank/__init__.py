@@ -4,6 +4,8 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from ...file.path import FolderMixin
+from ...file.browsing.browser import Browser
+
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
 from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
@@ -309,12 +311,21 @@ class Assets(flow.Map, FolderMixin):
 
         logger('Done syncing', self.oid())
 
+
+class BankSourcesFolder(Browser):
+    _bank = flow.Parent()
+
+    def get_root_path(self):
+        return self._bank.path() + '/' + self.name()
+
+
 class Bank(flow.Object, FolderMixin):
 
     _banks = flow.Parent()
     
     shared_vsl = flow.Child(SharedVSL)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
+    sources = flow.Child(BankSourcesFolder)
     settings = flow.Child(Settings)
     for_anim_script = flow.Param('')
 

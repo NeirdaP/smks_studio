@@ -192,3 +192,4 @@ class LauncherDialog(QtWidgets.QDialog):
             self.reject()
         else:
             self.accept()
+        self.close()

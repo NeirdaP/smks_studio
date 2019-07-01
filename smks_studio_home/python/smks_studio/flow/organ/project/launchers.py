@@ -158,6 +158,9 @@ class _NoArgExecution(EditAction):
     def _get_command_args(self, button):
         return [self._get_executable(button)]
 
+    def _get_edited_object(self):
+        return None
+
 
 class _NullableNoArgExecution(_NoArgExecution):
     EXES = ()
@@ -247,16 +250,13 @@ class OpenZbrushAction(_NullableNoArgExecution):
     EDITOR_NAME = 'ZBrush'
 
 
-class OpenSubstanceAction(_NullableNoArgExecution):
+class OpenSubstanceAction(_NoArgExecution):
     ICON = 'substance'
-    EXES = (
-        r'C:\software\SubstancePainter\2019.1.0.3020\Substance Painter.exe',
-        r'C:\software\Substance Painter 2\Substance Painter 2.exe',
-        r'D:\Allegorithmic\Substance Painter\Substance Painter.exe',
-        r'D:\Allegorithmic\Substance Painter 2\Substance Painter 2.exe',
-        r'I:\bin\Allegorithmic\Substance Painter\Substance Painter.exe',
-        r'I:\bin\Allegorithmic\Substance Painter 2\Substance Painter 2.exe'
-    )
+    EDITOR_NAME = 'Substance'
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r'I:\bin\Allegorithmic\Substance Painter 2\Substance Painter 2.exe'
 
 
 class OpenMariAction(EditAction):

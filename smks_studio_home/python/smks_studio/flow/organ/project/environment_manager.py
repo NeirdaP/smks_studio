@@ -5,6 +5,7 @@ from smks_studio.flow.organ.action.environment.maya_env import MayaEnvironments
 from smks_studio.flow.organ.action.environment.nuke_env import NukeEnvironments, MariEnvironments
 from smks_studio.flow.organ.action.environment.afterfx_env import AfterFXEnvironments
 from smks_studio.flow.organ.action.environment.vrak_env import VrakEnvironments
+from smks_studio.flow.organ.action.environment.substance_env import SubstanceEnvironments
 
 
 class ZBrushEnvironment(CustomEnvironments):
@@ -24,7 +25,8 @@ class EnvironmentsMap(flow.DynamicMap):
         'AfterFX': AfterFXEnvironments,
         # 'Guerilla': CustomEnvironments,
         'Vrak': VrakEnvironments,
-        'ZBrush': ZBrushEnvironment
+        'ZBrush': ZBrushEnvironment,
+        'Substance': SubstanceEnvironments,
     }
 
     def __init__(self, parent, name):
