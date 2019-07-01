@@ -80,7 +80,7 @@ class Task(flow.Object, FolderMixin):
 
     status = flow.Param(None, TaskStatus)
     environment_namespace = flow.Computed()
-    maya_context = flow.Child(EmptyMayaContext).ui(hidden=False)
+    maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
 
     def on_validate(self, rvs_file):
         '''

@@ -17,6 +17,8 @@ from ...objectslib import cases
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
 
+    ICON = 'maya_shad'
+
     CASE_CATEGORY = 'SHD'
 
     _shading = flow.Parent()
@@ -215,6 +217,8 @@ class VrakTaskStage(VrakStage):
 
 
 class ShadRender(AssetTask):
+
+    ICON = 'shad'
 
     stage = flow.Child(VrakTaskStage)
     vsl = flow.Child(VSLFile)

@@ -67,7 +67,7 @@ class OnValidateParams(flow.Object):
 
 class OpenSceneAction(flow.Action):
 
-    ICON = "maya"
+    ICON = "maya_mod"
     SHOW_IN_PARENT_INLINE = True
 
     _mod_parent = flow.Parent()
@@ -84,11 +84,18 @@ class OpenSceneAction(flow.Action):
         return self._mod_parent.scene.maya_edit.run(button)
 
 
+class ModMayaTaskScene(MayaTaskScene):
+
+    ICON = 'maya_mod'
+
+
 class Mod(AssetTask):
+
+    ICON = 'mod'
 
     open_mod = flow.Child(OpenSceneAction).ui(default=True)
 
-    scene = flow.Child(MayaTaskScene)
+    scene = flow.Child(ModMayaTaskScene)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

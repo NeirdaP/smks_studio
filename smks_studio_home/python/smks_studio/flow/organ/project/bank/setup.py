@@ -218,7 +218,7 @@ class OnValidateParams(flow.Object):
 
 
 class OpenSceneAction(flow.Action):
-    ICON = "maya"
+    ICON = "maya_setup"
     SHOW_IN_PARENT_INLINE = True
 
     _setup_parent = flow.Parent()
@@ -264,11 +264,19 @@ class BodyTemplate(AssetTask):
             self._setup.initialize.run(self._setup.initialize.INIT_WITH_MOD_REF_TXT)
 
 
+class SetupMayaTaskScene(MayaTaskScene):
+
+    ICON = 'maya_setup'
+
+
 class Setup(AssetTask):
+
+    ICON = 'setup'
+
     open_setup = flow.Child(OpenSceneAction).ui(default=True)
 
     body_template = flow.Child(BodyTemplate)
-    scene = flow.Child(MayaTaskScene)
+    scene = flow.Child(SetupMayaTaskScene)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

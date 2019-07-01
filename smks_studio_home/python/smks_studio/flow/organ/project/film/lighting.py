@@ -938,7 +938,7 @@ class OpenRender(flow.Action):
 
 class OpenSceneAction(flow.Action):
 
-    ICON = "maya"
+    ICON = "maya_lighting"
     SHOW_IN_PARENT_INLINE = True
 
     _lighting_parent = flow.Parent()
@@ -955,7 +955,14 @@ class OpenSceneAction(flow.Action):
         return self._lighting_parent.scene.maya_edit.run(button)
 
 
+class LightingMayaShotTaskScene(MayaShotTaskScene):
+
+    ICON = 'maya_lighting'
+
+
 class Lighting(ShotTask):
+
+    ICON = 'lighting'
 
     open_lighting = flow.Child(OpenSceneAction).ui(default=True)
 

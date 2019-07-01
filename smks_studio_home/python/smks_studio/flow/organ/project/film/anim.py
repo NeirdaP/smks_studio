@@ -502,7 +502,8 @@ class MayaContextTools(BaseMayaContextTools):
 
 class OpenSceneAction(flow.Action):
 
-    ICON = "maya"
+    ICON = 'maya_anim'
+
     SHOW_IN_PARENT_INLINE = True
 
     _anim_parent = flow.Parent()
@@ -533,11 +534,19 @@ class OpenBlastAction(flow.Action):
         self._anim_parent.blast.bab.run(button)
 
 
+class AnimMayaShotTaskScene(MayaShotTaskScene):
+
+    ICON = 'maya_anim'
+
+
 class Anim(ShotTask):
-    open_anim = flow.Child(OpenSceneAction).ui(default=True)
+
+    ICON = 'anim'
+
+    open_anim = flow.Child(OpenSceneAction)
     open_blast = flow.Child(OpenBlastAction)
 
-    scene = flow.Child(MayaShotTaskScene)
+    scene = flow.Child(AnimMayaShotTaskScene)
     submit_blast = flow.Child(BlastSubmitJobs)
     blast = flow.Child(PlayBlastGroup)
     

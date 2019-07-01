@@ -960,13 +960,12 @@ def bake_hair(export_path, messager):
     messager('Hair Cache export done.')
     return exported 
 
+
 def create_global_render_layer(layer_name, messager):
     messager('Creating Global Render Layer %r' % (layer_name,))
     
     import maya.cmds #@UnresolvedImport
 
-    maya.cmds.createRenderLayer(g=True, name=layer_name, makeCurrent=True)
-    maya.cmds.editRenderLayerAdjustment('defaultRenderGlobals.currentRenderer', layer=layer_name)
     if int(maya.cmds.about(version=True)) > 2015:
         import maya.app.renderSetup.model.renderSetup as renderSetup
 
@@ -984,6 +983,9 @@ def create_global_render_layer(layer_name, messager):
         # Set the render layer as visible.
         # Only the sphere and the cube are displayed as they are collection members.
         rs.switchToLayer(rl)
+    else:
+        maya.cmds.createRenderLayer(g=True, name=layer_name, makeCurrent=True)
+        maya.cmds.editRenderLayerAdjustment('defaultRenderGlobals.currentRenderer', layer=layer_name)
 
 
 def activate_vray(messager):

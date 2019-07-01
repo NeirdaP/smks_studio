@@ -787,6 +787,8 @@ class Comp(ShotTask):
     You can initialize the script with the action Initialize which will make an empty script
     """
 
+    ICON = 'compo'
+
     open_comp = flow.Child(OpenNukeScriptAction).ui(default=True)
 
     script = flow.Child(NukeShotTaskScript)
