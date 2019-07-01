@@ -70,7 +70,7 @@ class SubstanceEnvironment(Environment):
         if child_value is self.shelf_path:
             default_bank = self.root().project().banks.get_default_bank()
             if default_bank:
-                self.shelf_path.set(default_bank.sources.path.get())
+                self.shelf_path.set(default_bank.sources.path())
             else:
                 self.shelf_path.set('')
         else:
@@ -80,7 +80,7 @@ class SubstanceEnvironment(Environment):
         return "Substance Painter"
 
     def install_folder_name(self):
-        return "Allegorithmic\SubstancePainter"
+        return "Allegorithmic/SubstancePainter"
 
     def install(self):
         print "Nothing to install"

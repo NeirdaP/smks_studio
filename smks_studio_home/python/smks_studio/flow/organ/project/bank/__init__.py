@@ -313,10 +313,16 @@ class Assets(flow.Map, FolderMixin):
 
 
 class BankSourcesFolder(Browser):
-    _bank = flow.Parent()
+    _sources = flow.Parent()
 
     def get_root_path(self):
-        return self._bank.path() + '/' + self.name()
+        return self._sources.path()
+
+
+class Sources(flow.Object, FolderMixin):
+    _bank = flow.Parent()
+
+    folder = flow.Child(BankSourcesFolder)
 
 
 class Bank(flow.Object, FolderMixin):
@@ -325,7 +331,7 @@ class Bank(flow.Object, FolderMixin):
     
     shared_vsl = flow.Child(SharedVSL)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
-    sources = flow.Child(BankSourcesFolder)
+    sources = flow.Child(Sources)
     settings = flow.Child(Settings)
     for_anim_script = flow.Param('')
 
