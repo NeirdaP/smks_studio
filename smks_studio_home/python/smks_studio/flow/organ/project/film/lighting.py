@@ -128,6 +128,9 @@ class InitLightingJob(MayaLocalJob):
     
     init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
     init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
+
+    def get_environment_namespace(self):
+        return "Maya", self._lighting.scene.get_environment_namespace()
     
     def get_log_filename(self):
         scene_path = self.get_lighting_scene()

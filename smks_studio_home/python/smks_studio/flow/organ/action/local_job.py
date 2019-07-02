@@ -203,10 +203,17 @@ class LocalJob(flow.Action):
 
 class MayaLocalJob(LocalJob):
 
+    def get_environment_namespace(self):
+        return "Maya"
+
+    def get_environment(self):
+        namespace = self.get_environment_namespace()
+        return self.root().project().get_environment(namespace)
+
     def submit(self):
         import os
 
-        env = self.root().project().get_environment("Maya")
+        env = self.get_environment()
 
         command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
         env_dict = env.get_env(self, base_environment=os.environ.copy())
