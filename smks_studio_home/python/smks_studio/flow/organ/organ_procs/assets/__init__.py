@@ -60,7 +60,7 @@ def update_setup(mod_filename, setup_filename, publish_message, messager=None):
         messager('Setup Scene Updated.')
 
 
-def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, body_template_scene, messager=None):
+def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
     messager = messager or print_message
 
     from . import maya
@@ -74,8 +74,18 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, body_templa
     maya.save_scene(messager)
 
     maya.ensure_reference(mod_scene, 'mod', messager)
-    if body_template_scene and os.path.isfile(body_template_scene):
-        maya.import_file(body_template_scene, None, messager)
+    maya.save_scene(messager)
+
+
+def add_body_template_to_setup(body_template, setup_filename, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    if not maya.is_mayapy(messager):
+        raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
+
+    maya.open_scene(setup_filename, None, messager)
+    maya.import_file(body_template, '', messager)
     maya.save_scene(messager)
 
 

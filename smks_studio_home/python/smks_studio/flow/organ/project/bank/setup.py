@@ -23,7 +23,7 @@ from ...utils.python import get_call_script
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
-def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene, body_template_scene):
+def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
     import os
     from smks_studio.flow.organ.organ_procs import assets as assets_module
     from smks_studio.flow.organ.organ_procs import utils as utils
@@ -40,13 +40,30 @@ def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene, body
     worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
     assets_module.init_setup_scene_with_mod(
         maya_settings, setup_scene,
-        mod_scene, body_template_scene,
-        worker.message
+        mod_scene, worker.message
     )
 
     step += 1
     worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
     utils.publish_file(setup_scene, 'Initialized', True, worker.message)
+
+
+def add_body_template(worker, log_filename, setup_scene, body_template_scene):
+    from smks_studio.flow.organ.organ_procs import assets as assets_module
+    from smks_studio.flow.organ.organ_procs import utils as utils
+
+    worker.set_log_filename(log_filename)
+    
+    worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
+
+    assets_module.add_body_template_to_setup(
+        body_template_scene, setup_scene, worker.message
+    )
+
+    worker.set_progress(1, 2, 'Publishing.')
+    utils.publish_file(setup_scene, 'Updated with body template', False, worker.message)
+    worker.set_progress(2, 2, 'Done.')
+
 
 
 class GotoUseCaseAction(cases.GotoUseCaseAction):
@@ -72,7 +89,6 @@ class InitSetupWithModJob(MayaLocalJob):
     def _build_script(self):
         setup_scene = self.get_setup_scene()
         mod_scene = self.get_mod_scene()
-        body_template_scene = self.get_body_template()
 
         maya_settings = self.get_maya_settings()
 
@@ -83,7 +99,6 @@ class InitSetupWithModJob(MayaLocalJob):
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
             setup_scene=setup_scene,
-            body_template_scene=body_template_scene,
             mod_scene=mod_scene,
         )
         return def_script + '\n' + call_script
@@ -94,17 +109,50 @@ class InitSetupWithModJob(MayaLocalJob):
     def get_mod_scene(self):
         return self._setup.asset.mod.scene.get_valid_filename()
 
-    def get_body_template(self):
-        return self._setup.body_template.scene.get_valid_filename()
-
     def get_maya_settings(self):
         return self._setup.get_settings().get_maya_settings_dict()
+    
+
+class AddBodyTemplateJob(MayaLocalJob):
+    _setup = flow.Parent(2)
+    body_template_scene = flow.Param("").ui(editable=False)
+
+    def get_log_filename(self):
+        scene_path = self.get_setup_scene()
+        log_path = os.path.normpath(scene_path + '/../.log_files/.' + self.name() + '.log')
+        return log_path
+
+    def _build_script(self):
+        setup_scene = self.get_setup_scene()
+        body_template_scene = self.get_body_template_scene()
+
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            add_body_template,
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            setup_scene=setup_scene,
+            body_template_scene=body_template_scene,
+        )
+        return def_script + '\n' + call_script
+
+    def get_setup_scene(self):
+        return self._setup.scene.filename.get()
+
+    def get_body_template_scene(self):
+        return self.body_template_scene.get()
 
 
 class InitSetupWithModJobs(Jobs):
 
     def mapped_type(cls):
         return InitSetupWithModJob
+
+
+class AddBodyTemplateJobs(Jobs):
+
+    def mapped_type(cls):
+        return AddBodyTemplateJob
 
 
 class InitializeSetupAction(RunJobAction):
@@ -241,6 +289,39 @@ class OnBodyTemplateValidateParams(flow.Object):
     update_setup = flow.Param(True).ui(editor='bool')
 
 
+class ExportIntoSetupAction(RunJobAction):
+
+    _setup = flow.Parent(3)
+
+    CANCEL, OK = 'Cancel', 'Export'
+
+    def _get_jobs(self, button):
+        return self._setup.add_body_template_jobs
+
+    def get_buttons(self):
+        self.message.set("You are about to export the current scene into %r" % self._setup.scene.path())
+        return [self.CANCEL, self.OK]
+
+    def _configure_job(self, job, button):
+        import tempfile
+        import maya.cmds
+        
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
+        maya.cmds.file(tmp_file, exportAll=True, force=True, type='mayaAscii')
+        
+        job.body_template_scene.set(tmp_file)
+        
+    def run(self, button):
+        if button == self.CANCEL:
+            return 
+        super(ExportIntoSetupAction, self).run(button)
+
+
+class BodyTemplateContextTools(MayaContextTools):
+
+    export_into_setup = flow.Child(ExportIntoSetupAction)
+
+
 class BodyTemplate(AssetTask):
 
     ICON = 'body_template'
@@ -249,6 +330,7 @@ class BodyTemplate(AssetTask):
     _setup = flow.Parent()
 
     open_scene = flow.Child(OpenSceneAction).ui(default=True)
+    tools = flow.Child(BodyTemplateContextTools).ui(hidden=True)
     initialize = flow.Child(InitializeTemplateAction)
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
     scene = flow.Child(MayaTaskScene)
@@ -262,6 +344,9 @@ class BodyTemplate(AssetTask):
 
         if self.on_validate_options.update_setup.get():
             self._setup.initialize.run(self._setup.initialize.INIT_WITH_MOD_REF_TXT)
+
+    def get_maya_context(self):
+        return self.tools
 
 
 class SetupMayaTaskScene(MayaTaskScene):
@@ -282,6 +367,7 @@ class Setup(AssetTask):
 
     initialize = flow.Child(InitializeSetupAction)
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
+    add_body_template_jobs = flow.Child(AddBodyTemplateJobs).ui(hidden=True)
     on_validate_options = flow.Child(OnValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)
