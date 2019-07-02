@@ -88,7 +88,7 @@ def add_body_template_to_setup(body_template, setup_filename, messager=None):
         init_maya_scene(setup_filename, 'Creation while importing Body Template', messager)
 
     maya.open_scene(setup_filename, None, messager)
-    maya.import_file(body_template, '', messager)
+    maya.import_file(body_template, '', messager, preserve_references=True)
     maya.save_scene(messager)
 
 

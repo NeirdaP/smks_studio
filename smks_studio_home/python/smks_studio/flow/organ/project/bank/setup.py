@@ -48,7 +48,7 @@ def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
     utils.publish_file(setup_scene, 'Initialized', True, worker.message)
 
 
-def add_body_template(worker, log_filename, setup_scene, body_template_scene):
+def add_body_template(worker, log_filename, setup_scene, publish_message, body_template_scene):
     from smks_studio.flow.organ.organ_procs import assets as assets_module
     from smks_studio.flow.organ.organ_procs import utils as utils
 
@@ -61,7 +61,7 @@ def add_body_template(worker, log_filename, setup_scene, body_template_scene):
     )
 
     worker.set_progress(1, 2, 'Publishing.')
-    utils.publish_file(setup_scene, 'Updated with body template', False, worker.message)
+    utils.publish_file(setup_scene, publish_message, False, worker.message)
     worker.set_progress(2, 2, 'Done.')
 
 
@@ -116,6 +116,7 @@ class InitSetupWithModJob(MayaLocalJob):
 class AddBodyTemplateJob(MayaLocalJob):
     _setup = flow.Parent(2)
     body_template_scene = flow.Param("").ui(editable=False)
+    publish_message = flow.Param('')
 
     def get_log_filename(self):
         scene_path = self.get_setup_scene()
@@ -124,7 +125,8 @@ class AddBodyTemplateJob(MayaLocalJob):
 
     def _build_script(self):
         setup_scene = self.get_setup_scene()
-        body_template_scene = self.get_body_template_scene()
+        body_template_scene = self.body_template_scene.get()
+        publish_message = self.publish_mesasge.get()
 
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -132,15 +134,13 @@ class AddBodyTemplateJob(MayaLocalJob):
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             setup_scene=setup_scene,
+            publish_message=publish_message,
             body_template_scene=body_template_scene,
         )
         return def_script + '\n' + call_script
 
     def get_setup_scene(self):
         return self._setup.scene.filename.get()
-
-    def get_body_template_scene(self):
-        return self.body_template_scene.get()
 
 
 class InitSetupWithModJobs(Jobs):
@@ -293,6 +293,9 @@ class ExportIntoSetupAction(RunJobAction):
 
     _setup = flow.Parent(3)
 
+    publish_message = flow.Param('Updated with body template')
+    show_console = flow.Param(RunJobAction.show_console.get_default_value(), RunJobAction.show_console.related_type)
+
     CANCEL, OK = 'Cancel', 'Export'
 
     def _get_jobs(self, button):
@@ -307,9 +310,10 @@ class ExportIntoSetupAction(RunJobAction):
         import maya.cmds
         
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
-        maya.cmds.file(tmp_file, exportAll=True, force=True, type='mayaAscii')
+        maya.cmds.file(tmp_file, preserveReferences=True, exportAll=True, force=True, type='mayaAscii')
         
         job.body_template_scene.set(tmp_file)
+        job.publish_message.set(self.publish_message.get())
         
     def run(self, button):
         if button == self.CANCEL:
@@ -329,7 +333,7 @@ class BodyTemplate(AssetTask):
     asset = flow.Parent(2)
     _setup = flow.Parent()
 
-    open_scene = flow.Child(OpenSceneAction).ui(default=True)
+    open_body_template = flow.Child(OpenSceneAction).ui(default=True)
     tools = flow.Child(BodyTemplateContextTools).ui(hidden=True)
     initialize = flow.Child(InitializeTemplateAction)
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)

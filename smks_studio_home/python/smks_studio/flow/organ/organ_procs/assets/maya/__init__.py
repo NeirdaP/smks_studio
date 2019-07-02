@@ -339,7 +339,7 @@ def ensure_reference(ref_scene_path, namespace, messager):
         return maya.cmds.ls(sl=True)
 
 
-def import_file(scene_path, namespace, messager):
+def import_file(scene_path, namespace, messager, preserve_references=False):
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path,))
 
     import maya.cmds  # @UnresolvedImport
@@ -351,6 +351,7 @@ def import_file(scene_path, namespace, messager):
             type="mayaAscii",
             namespace=namespace,
             returnNewNodes=True,
+            preserveReferences=preserve_references
         )
     else:
         new_nodes = maya.cmds.file(
@@ -358,6 +359,7 @@ def import_file(scene_path, namespace, messager):
             i=True,
             type="mayaAscii",
             returnNewNodes=True,
+            preserveReferences=preserve_references
         )
     return new_nodes
 
