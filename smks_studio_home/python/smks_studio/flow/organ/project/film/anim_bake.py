@@ -52,9 +52,14 @@ def bake_anim(
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_alembic_cache()
 
+
 class BakeJob(MayaLocalJob):
-    
+
+    _anim_bake = flow.Parent(3)
     _bake_group = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        return "Maya", self._anim_bake.scene.get_environment_namespace()
     
     def get_log_filename(self):
         alembic_path = self.get_alembic_path()
@@ -319,7 +324,6 @@ class AnimBake(ShotTask):
     open_archive = flow.Child(OpenCacheAction)
     open_bake = flow.Child(OpenSceneAction).ui(default=True)
 
-    
     archive = flow.Child(AnimCacheArchive)
     update_archive = flow.Child(BakeGroup)
     on_validate_archive_options = flow.Child(OnValidateArchiveParams)

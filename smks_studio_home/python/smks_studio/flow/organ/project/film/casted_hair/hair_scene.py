@@ -30,11 +30,16 @@ def init_hair_scene(worker, log_filename, maya_settings, hair_scene, anim_scene,
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_hair_scene()
 
+
 class InitHairSceneJob(MayaLocalJob):
-    
+
+    _hair = flow.Parent(3)
     _jobs = flow.Parent()
     
     version = flow.Param().ui(editable=False)
+
+    def get_environment_namespace(self):
+        return "Maya", self._hair.scene.get_environment_namespace()
 
     def get_hair_scene_filename(self):
         scene = self._jobs.hair_task.scene

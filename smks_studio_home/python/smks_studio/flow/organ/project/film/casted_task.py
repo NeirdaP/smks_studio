@@ -10,6 +10,7 @@ from ...file.maya import MayaScene
 from ...file.reversion_file import ReversionFolder
 from ...task import Task
 
+
 class CastedTask(Task):
     
     _casting_item = flow.Parent()

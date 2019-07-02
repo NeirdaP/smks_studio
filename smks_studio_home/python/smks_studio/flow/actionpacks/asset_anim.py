@@ -43,6 +43,9 @@ class AssetInitAnimJob(InitAnimJob):
 
     _anim = flow.Parent(3)
 
+    def get_environment_namespace(self):
+        return "Maya", self._anim_bake.scene.get_environment_namespace()
+
     def get_log_filename(self):
         anim_path = self.get_anim_scene()
         log_path = os.path.normpath(

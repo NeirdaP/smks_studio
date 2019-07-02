@@ -81,6 +81,9 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
 class InitSetupWithModJob(MayaLocalJob):
     _setup = flow.Parent(2)
 
+    def get_environment_namespace(self):
+        return "Maya", self._setup.scene.get_environment_namespace()
+
     def get_log_filename(self):
         scene_path = self.get_setup_scene()
         log_path = os.path.normpath(scene_path + '/../.log_files/.' + self.name() + '.log')
@@ -117,6 +120,9 @@ class AddBodyTemplateJob(MayaLocalJob):
     _setup = flow.Parent(2)
     body_template_scene = flow.Param("").ui(editable=False)
     publish_message = flow.Param('')
+
+    def get_environment_namespace(self):
+        return "Maya", self._setup.scene.get_environment_namespace()
 
     def get_log_filename(self):
         scene_path = self.get_setup_scene()

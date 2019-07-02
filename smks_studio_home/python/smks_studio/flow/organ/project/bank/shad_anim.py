@@ -45,8 +45,12 @@ def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_na
 
 class InitShadAnimJob(MayaLocalJob):
 
+    _shad_anim = flow.Parent(3)
     _task_group = flow.Parent(2)
-    
+
+    def get_environment_namespace(self):
+        return "Maya", self._shad_anim.scene.get_environment_namespace()
+
     def get_log_filename(self):
         shad_anim_path = self.get_shad_anim_scene()
         log_path = os.path.normpath(shad_anim_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning

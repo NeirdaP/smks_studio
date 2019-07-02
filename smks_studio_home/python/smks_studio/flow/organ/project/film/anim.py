@@ -63,7 +63,10 @@ class InitAnimJob(MayaLocalJob):
     
     _anim = flow.Parent(3)
     validate = flow.Param(False).ui(editor="bool", editable=False)
-    
+
+    def get_environment_namespace(self):
+        return "Maya", self._anim.scene.get_environment_namespace()
+
     def get_log_filename(self):
         anim_path = self.get_anim_scene()
         log_path = os.path.normpath(anim_path+'/../.log_files/.'+self.name()+'.log') # leading '.' avoid versioning

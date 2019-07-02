@@ -36,6 +36,9 @@ def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene
 class InitCFXSceneJob(MayaLocalJob):
     
     _group = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        return "Maya", self._lighting.scene.get_environment_namespace()
     
     def get_log_filename(self):
         cfx_scene_path = self.get_cfx_scene()
