@@ -300,7 +300,7 @@ class ExportIntoSetupAction(RunJobAction):
     _setup = flow.Parent(3)
 
     publish_message = flow.Param('Updated with body template')
-    show_console = flow.Param(RunJobAction.show_console.get_default_value(), RunJobAction.show_console.related_type)
+    show_console = RunJobAction.show_console
 
     CANCEL, OK = 'Cancel', 'Export'
 

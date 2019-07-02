@@ -174,7 +174,8 @@ def save_scene_as(scene_path, messager):
     
     maya.cmds.file(rename=scene_path)
     save_scene(messager)
-    
+
+
 def save_scene(messager):
     messager('Saving scene')
     
