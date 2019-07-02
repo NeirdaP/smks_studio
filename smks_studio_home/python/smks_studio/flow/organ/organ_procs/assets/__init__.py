@@ -84,6 +84,9 @@ def add_body_template_to_setup(body_template, setup_filename, messager=None):
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
+    if not os.path.exists(setup_filename):
+        init_maya_scene(setup_filename, 'Creation while importing Body Template', messager)
+
     maya.open_scene(setup_filename, None, messager)
     maya.import_file(body_template, '', messager)
     maya.save_scene(messager)
