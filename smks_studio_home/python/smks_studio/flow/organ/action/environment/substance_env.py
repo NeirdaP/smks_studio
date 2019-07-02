@@ -86,8 +86,9 @@ class SubstanceEnvironment(Environment):
         print "Nothing to install"
 
     def setup_editor_variable(self, for_rendering):
-        super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
         import _winreg as winreg
+
+        super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
         ShelfPath = self.shelf_path.get()
 
         if not ShelfPath or not os.path.exists(ShelfPath):
@@ -105,44 +106,49 @@ class SubstanceEnvironment(Environment):
             RegConnection = winreg.ConnectRegistry(None, winreg.HKEY_CURRENT_USER)
 
             # Open registry key
-            shelf_key = winreg.OpenKey(RegConnection, shelf_key_name, 0, winreg.KEY_SET_VALUE)
-            paths_key = winreg.OpenKey(RegConnection, paths_key_name, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE)
-            path_size = int(winreg.QueryValueEx(paths_key, "size")[0])
-
-            # Iterate over each sub-key to find the biggest Shelf number
-            for x in range(path_size):
-                sub_key_name = winreg.EnumKey(paths_key, x)
-
-                sub_key = winreg.OpenKey(RegConnection, os.path.join(paths_key_name, sub_key_name), 0, winreg.KEY_READ)
-                name = winreg.QueryValueEx(sub_key, "name")[0].lower()
-                sub_key.Close()
-
-                if name == shelf_name:
-                    supa_shelf_key = sub_key_name
-                    break
-
-            if supa_shelf_key:
-                supa_shelf_key = winreg.OpenKey(RegConnection, os.path.join(paths_key_name, supa_shelf_key), 0, winreg.KEY_SET_VALUE)
-            else:
-                # Create the new Key and add its values
-                path_size = path_size + 1
-                supa_shelf_key = winreg.CreateKey(paths_key, str(path_size))
-                winreg.SetValueEx(paths_key, "size", 0, winreg.REG_DWORD, path_size)
-
-            winreg.SetValueEx(supa_shelf_key, "disabled", 0, winreg.REG_SZ, ShelfStatus)
-            winreg.SetValueEx(supa_shelf_key, "name", 0, winreg.REG_SZ, shelf_name)
-            winreg.SetValueEx(supa_shelf_key, "path", 0, winreg.REG_SZ, ShelfPath)
-
-            winreg.SetValueEx(shelf_key, "writableShelf", 0, winreg.REG_SZ, shelf_name)
-
-            # Finish
-            supa_shelf_key.Close()
-            paths_key.Close()
-            shelf_key.Close()
-
-        except Exception as e:
+            shelf_key = winreg.CreateKeyEx(RegConnection, shelf_key_name, 0, winreg.KEY_SET_VALUE)
+            paths_key = winreg.CreateKeyEx(RegConnection, paths_key_name, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE)
+        except OSError:
             import traceback
             traceback.print_exc()
+            return
+
+        try:
+            path_size = int(winreg.QueryValueEx(paths_key, "size")[0])
+        except OSError:
+            path_size = 0
+
+        # Iterate over each sub-key to find the biggest Shelf number
+        for x in range(path_size):
+            sub_key_name = winreg.EnumKey(paths_key, x)
+
+            sub_key = winreg.OpenKey(RegConnection, os.path.join(paths_key_name, sub_key_name), 0, winreg.KEY_READ)
+            name = winreg.QueryValueEx(sub_key, "name")[0].lower()
+            sub_key.Close()
+
+            if name == shelf_name:
+                supa_shelf_key = sub_key_name
+                break
+
+        if supa_shelf_key:
+            supa_shelf_key = winreg.OpenKey(RegConnection, os.path.join(paths_key_name, supa_shelf_key), 0, winreg.KEY_SET_VALUE)
+        else:
+            # Create the new Key and add its values
+            path_size = path_size + 1
+            supa_shelf_key = winreg.CreateKey(paths_key, str(path_size))
+            winreg.SetValueEx(paths_key, "size", 0, winreg.REG_DWORD, path_size)
+
+        winreg.SetValueEx(supa_shelf_key, "disabled", 0, winreg.REG_SZ, ShelfStatus)
+        winreg.SetValueEx(supa_shelf_key, "name", 0, winreg.REG_SZ, shelf_name)
+        winreg.SetValueEx(supa_shelf_key, "path", 0, winreg.REG_SZ, ShelfPath)
+
+        winreg.SetValueEx(shelf_key, "writableShelf", 0, winreg.REG_SZ, shelf_name)
+
+        # Finish
+        supa_shelf_key.Close()
+        paths_key.Close()
+        shelf_key.Close()
+
 
     def empty_file_content(self, filename):
         import datetime
