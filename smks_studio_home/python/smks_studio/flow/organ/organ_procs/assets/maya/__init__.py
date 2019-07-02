@@ -968,20 +968,17 @@ def create_global_render_layer(layer_name, messager):
 
     if int(maya.cmds.about(version=True)) > 2015:
         import maya.app.renderSetup.model.renderSetup as renderSetup
+        import maya.app.renderSetup.model.selector as selector
 
         rs = renderSetup.instance()
 
-        # Create and append the render layer
         rl = rs.createRenderLayer(layer_name)
 
-        # Create and append 2 collections
-        c1 = rl.createCollection("All")
-        # Set up collection 1 to select all spheres using the pattern mySphere*,
-        # and collection 2 to select all cubes using the pattern myCube*.
-        c1.getSelector().setPattern('*')
+        c = rl.createCollection("All")
 
-        # Set the render layer as visible.
-        # Only the sphere and the cube are displayed as they are collection members.
+        c.getSelector().setPattern('*')
+        c.getSelector().setFilterType(selector.Filters.kAll)  # ("All")
+
         rs.switchToLayer(rl)
     else:
         maya.cmds.createRenderLayer(g=True, name=layer_name, makeCurrent=True)
@@ -989,35 +986,20 @@ def create_global_render_layer(layer_name, messager):
 
 
 def activate_vray(messager):
-    messager('Activating VRay (NOT YET IMPLEMENTED)')
-    
     import maya.cmds #@UnresolvedImport
     import maya.mel  #@UnresolvedImport
 
-    def loadVray():
-        messager('loading VRay')
-        try:
-            maya.cmds.loadPlugin( 'vrayformaya.mll', quiet = True )
-            maya.cmds.setAttr ('defaultRenderGlobals.currentRenderer', "vray", type = "string" )
-            maya.mel.eval('vrayCreateVRaySettingsNode();')
-            messager('VRay loaded')
-        except Exception as err:
-            import traceback
-            traceback.print_exc()
-            messager('Error Loading VRay: %s' % (err,))
-    
-    
-    if maya.cmds.objExists('vraySettings'):#vray settings exist
-        if maya.cmds.getAttr ('defaultRenderGlobals.currentRenderer') == "vray":#vray is the engine
-            messager('VRay is already the current renderer')
-        else:#vray is not the engine
-            loadVray()
-    else:#vray setting not exist
-        if maya.cmds.getAttr ('defaultRenderGlobals.currentRenderer') == "vray":#but we have the vray engine
-            messager('Vray is the current renderer and no vraySettings exists')
-            loadVray()
-        else:#we have another engine
-            loadVray()
+    messager('loading VRay')
+    try:
+        maya.cmds.loadPlugin( 'vrayformaya.mll', quiet = True )
+        maya.cmds.setAttr('defaultRenderGlobals.currentRenderer', "vray", type = "string")
+        maya.mel.eval('vrayCreateVRaySettingsNode();')
+        messager('VRay loaded')
+    except Exception as err:
+        import traceback
+        traceback.print_exc()
+        messager('Error Loading VRay: %s' % (err,))
+
 
 @contextlib.contextmanager
 def solo_renderable(name, type):

@@ -966,7 +966,7 @@ class Lighting(ShotTask):
 
     open_lighting = flow.Child(OpenSceneAction).ui(default=True)
 
-    scene = flow.Child(MayaShotTaskScene)
+    scene = flow.Child(LightingMayaShotTaskScene)
     casting_stage = flow.Child(CastingVrakStage)
     stage = flow.Child(LightingVrakStage)
     
