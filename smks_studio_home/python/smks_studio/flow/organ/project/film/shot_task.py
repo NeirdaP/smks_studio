@@ -49,3 +49,26 @@ class ShotTask(Task):
 
     def env_namespace(self):
         return self.name().title()
+
+    def is_workcase(self):
+        return (
+                self.shot.sequence.name() == 'SHD' or
+                'Cases' in self.shot.sequence.film.name()
+        )
+
+    def get_case_asset(self):
+        if not self.is_workcase():
+            return None
+
+        shot = self.shot
+        casting = shot.casting
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
+            if asset.name() == shot.name():
+                return asset
+        default_bank = self.root().project().banks.get_default_bank()
+        try:
+            return default_bank.assets.get_mapped(self.shot.name())
+        except (flow.MissingChildError, flow.MappedNameError):
+            raise Exception('Could not find asset of Work Case :/')

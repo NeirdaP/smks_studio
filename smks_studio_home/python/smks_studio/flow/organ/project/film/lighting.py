@@ -549,6 +549,7 @@ class MayaWorkCaseContextTools(MayaContextTools):
     create_hair_sets = flow.Child(CreateHairSetsAction)
     export_to_asset = flow.Child(ExportHairToAssetAction)
 
+
 class InitCastingVrakStageAction(flow.Action):
     
     _casting_stage = flow.Parent()
@@ -632,6 +633,7 @@ class InitVrakStageAction(flow.Action):
         
     def run(self, button):
         self._stage.do_initialize(messager=self.message.set)
+
 
 class LightingVrakStage(VrakStage):
     
@@ -987,25 +989,6 @@ class Lighting(ShotTask):
     render = flow.Child(LightingMusterSubmit).ui(hidden=False)
 
     log = flow.Child(EventLog).ui(hidden=True)
-
-    def is_workcase(self):
-        return (
-            self.shot.sequence.name() == 'SHD' or 
-            self.shot.sequence.film.name() == 'WCases'
-        )
-    
-    def get_case_asset(self):
-        if not self.is_workcase():
-            return None
-        
-        shot = self.shot
-        casting = shot.casting
-        for name in casting.mapped_names():
-            casted_item = casting.get_mapped(name)
-            asset = casted_item.asset.get()
-            if asset.name() == shot.name():
-                return asset
-        raise Exception('Could not find asset of Work Case :/')
 
     def get_maya_context(self):
         if self.is_workcase():

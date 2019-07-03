@@ -482,6 +482,105 @@ class CreateCFXExportSetsAction(MayaToolActionScript):
         return self.get_result(close=True)
 
 
+class ExportToAssetMod(flow.Action):
+
+    _anim = flow.Parent(2)
+
+    CANCEL, OK = 'Cancel', 'Export !'
+
+    def allow_context(self, context):
+        try:
+            import maya.cmds
+        except ImportError:
+            return False
+        return self._anim.is_workcase()
+
+    def get_buttons(self):
+        try:
+            destination = self._anim.get_case_asset()
+        except Exception:
+            destination = None
+        if destination:
+            destination = destination.mod.scene.path()
+            self.message.set("You are about to export the current scene into %r" % destination)
+            return [self.CANCEL, self.OK]
+        self.message.set("Cannot find corresponding asset !")
+        return [self.CANCEL]
+
+    def run(self, button):
+        import tempfile
+        import os
+
+        import maya.cmds as cmds
+        from ...organ_procs.assets.maya import add_selection_to_set
+
+        if button == self.CANCEL:
+            return
+        current_scene = cmds.file(q=True, sn=True)
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
+
+        asset = self._anim.get_case_asset()
+        destination = asset.mod.scene.path()
+
+        cmds.file(rename=tmp_file)
+        cmds.file(save=True)
+
+        objects = []
+        parents = []
+        to_remove = set()
+        for reference in cmds.ls(type='reference'):
+            nodes = cmds.referenceQuery(reference, nodes=True)
+            nodes = cmds.ls(nodes, long=True)
+            parents.append(nodes[0])
+            objects += nodes
+
+        cmds.select(objects)
+        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True, type='mayaAscii')
+        cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
+
+        cmds.select(parents)
+        add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
+
+        exported = []
+        for obj in parents:
+            parent = cmds.listRelatives(obj, parent=True)
+            if parent:
+                obj = cmds.parent(obj, world=True)
+                exported += obj
+
+        exported = list(exported)
+        for obj in (exported + cmds.listRelatives(exported, allDescendents=True)):
+            try:
+                namespace = cmds.ls(obj, showNamespace=True)[1]
+            except IndexError:
+                continue
+            if namespace:
+                try:
+                    cmds.rename(obj, obj.rsplit(':', 1)[-1])
+                except RuntimeError:  # Read-Only
+                    pass
+
+        for obj in to_remove:
+            if not cmds.ls(obj):
+                continue
+            parents = [obj]
+            while cmds.listRelatives(parents[-1], parent=True):
+                parents = parents + cmds.listRelatives(parents[-1], parent=True)
+            for parent in parents:
+                try:
+                    print "Deleting", parent
+                    cmds.delete(parent)
+                except RuntimeError:
+                    pass
+        cmds.file(save=True)
+
+        cmds.file(tmp_file, open=True, options="v=0;", force=True, type="mayaAscii")
+        cmds.file(rename=current_scene)
+
+        os.remove(tmp_file)
+        asset.mod.scene.maya_edit.run('')
+
+
 class BaseMayaContextTools(flow.Object):
 
     ICON = 'maya_tools'
@@ -493,6 +592,7 @@ class BaseMayaContextTools(flow.Object):
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     supa_save = flow.Child(SupaSaveClientAction)
+    export_to_asset_mod = flow.Child(ExportToAssetMod)
 
 
 class CFXContextTools(flow.Object):

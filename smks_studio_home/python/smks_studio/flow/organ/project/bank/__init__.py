@@ -480,7 +480,11 @@ class Banks(flow.Map, FolderMixin):
     def get_default_bank(self):
         bank = self.default_bank.get()
         if bank is None:
-            bank = self.get_mapped('Bank')
+            bank = self.mapped_items()
+            if bank:
+                bank = bank[0]
+            else:
+                bank = None
         return bank
 
     def get_default_cam(self):
