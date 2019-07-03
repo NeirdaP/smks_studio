@@ -574,12 +574,12 @@ class ExportToAssetMod(flow.Action):
                 except (ValueError, RuntimeError):
                     pass
         cmds.file(save=True)
+        asset.mod.scene.maya_edit.run('')
 
         cmds.file(tmp_file, open=True, options="v=0;", force=True, type="mayaAscii")
         cmds.file(rename=current_scene)
 
         os.remove(tmp_file)
-        asset.mod.scene.maya_edit.run('')
 
 
 class BaseMayaContextTools(flow.Object):
