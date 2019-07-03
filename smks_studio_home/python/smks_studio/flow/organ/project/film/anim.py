@@ -543,10 +543,11 @@ class ExportToAssetMod(flow.Action):
 
         exported = []
         for obj in parents:
-            parent = cmds.listRelatives(obj, parent=True)
+            parent = cmds.listRelatives(obj, parent=True, fullPath=True)
             if parent:
                 obj = cmds.parent(obj, world=True)
                 exported += obj
+                to_remove.add(parent[0])
 
         exported = list(exported)
         for obj in (exported + cmds.listRelatives(exported, allDescendents=True)):
@@ -565,12 +566,12 @@ class ExportToAssetMod(flow.Action):
                 continue
             parents = [obj]
             while cmds.listRelatives(parents[-1], parent=True):
-                parents = parents + cmds.listRelatives(parents[-1], parent=True)
+                parents = parents + cmds.listRelatives(parents[-1], parent=True, fullPath=True)
             for parent in parents:
                 try:
                     print "Deleting", parent
                     cmds.delete(parent)
-                except RuntimeError:
+                except (ValueError, RuntimeError):
                     pass
         cmds.file(save=True)
 
