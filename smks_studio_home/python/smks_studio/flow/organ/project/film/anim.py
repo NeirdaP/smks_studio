@@ -531,7 +531,6 @@ class ExportToAssetMod(flow.Action):
         cmds.file(rename=tmp_file)
         cmds.file(save=True)
 
-        objects = []
         parents = []
         bksn_content = []
         to_remove = set()
@@ -547,9 +546,8 @@ class ExportToAssetMod(flow.Action):
                     content = cmds.sets(object_set, q=True, nodesOnly=True) or []
                     bksn_content += content
             parents.append(nodes[0])
-            objects += nodes
 
-        cmds.select(objects)
+        cmds.select(cmds.ls(visible=True))
         cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True, type='mayaAscii')
         cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
 
