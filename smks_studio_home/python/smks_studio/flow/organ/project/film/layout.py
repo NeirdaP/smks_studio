@@ -123,6 +123,12 @@ class Layout(Task):
         film_name = film.name()
         
         return film_name, seq_name, shot_name, 'Layout'
+    
+    def is_workcase(self):
+        return False
+
+    def get_case_asset(self):
+        return None
 
     def get_montage(self):
         return self.montage
