@@ -435,6 +435,7 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
         except:
             return ['Error in choice list !']
 
+
 class VrakRenderLayerValue(flow.values.Value):
     
     def summary(self):

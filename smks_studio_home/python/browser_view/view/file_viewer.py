@@ -145,7 +145,7 @@ class FileViewer(QtWidgets.QFrame):
         layout.addStretch(10)
 
         self.setStyleSheet(
-            "QToolButton {"
+            "QAbstractButton {"
             " border: 1px solid palette(light);"
             "} "
             "QAbstractButton:hover {"
@@ -201,7 +201,7 @@ class FileViewer(QtWidgets.QFrame):
             if text is None:
                 text = ' '.join(path[-1].split('_'))
                 text = text.title()
-            editor = QtWidgets.QToolButton()
+            editor = QtWidgets.QPushButton()
             icon = data.get('action_icon')
             if icon:
                 if not isinstance(icon, tuple):
