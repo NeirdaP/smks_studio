@@ -543,7 +543,7 @@ class ExportToAssetMod(flow.Action):
             nodes = cmds.ls(nodes, long=True)
             sets = cmds.ls(nodes, type='objectSet') or []
             for object_set in sets:
-                if not cmds.sets(set, q=True, renderable=True):
+                if not cmds.sets(object_set, q=True, renderable=True):
                     content = cmds.sets(object_set, q=True, nodesOnly=True) or []
                     bksn_content += content
             parents.append(nodes[0])
