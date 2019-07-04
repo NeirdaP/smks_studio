@@ -529,7 +529,10 @@ class ExportToAssetMod(flow.Action):
         parents = []
         to_remove = set()
         for reference in cmds.ls(type='reference'):
-            nodes = cmds.referenceQuery(reference, nodes=True)
+            try:
+                nodes = cmds.referenceQuery(reference, nodes=True)
+            except RuntimeError:
+                continue
             nodes = cmds.ls(nodes, long=True)
             parents.append(nodes[0])
             objects += nodes

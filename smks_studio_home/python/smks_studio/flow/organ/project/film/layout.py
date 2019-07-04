@@ -123,7 +123,7 @@ class Layout(Task):
         film_name = film.name()
         
         return film_name, seq_name, shot_name, 'Layout'
-    
+
     def is_workcase(self):
         return False
 
