@@ -544,14 +544,20 @@ class ExportToAssetMod(flow.Action):
             for object_set in sets:
                 if not cmds.sets(object_set, q=True, renderable=True):
                     content = cmds.sets(object_set, q=True, nodesOnly=True) or []
-                    bksn_content += content
+                    bksn_content += cmds.ls(content, visible=True, dag=True) or []
             parents.append(nodes[0])
 
-        cmds.select(cmds.ls(visible=True))
+        cmds.select(cmds.ls(visible=True, dag=True))
         cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True, type='mayaAscii')
         cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
 
-        cmds.select(bksn_content)
+        to_select = []
+        for object in bksn_content:
+            if cmds.ls(object):
+                to_select.append(object)
+            else:
+                print "WARNING: Cannot find %r !" % object
+        cmds.select(to_select)
         add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
 
         exported = []
