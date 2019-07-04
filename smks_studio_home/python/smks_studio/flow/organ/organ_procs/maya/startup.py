@@ -127,7 +127,7 @@ def install_kabaret_client():
                 import maya.cmds as cmds  # UnresolvedImport
 
                 gMainWindow = mel.eval('$_=$gMainWindow')
-                def_script, call_script = get_call_script(show_kabaret_context, session=self)
+                def_script, call_script = get_call_script(show_kabaret_context)
                 kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
                               label="Show Kabaret Context", command=def_script + '\n' + call_script)
@@ -144,7 +144,7 @@ def install_kabaret_client():
         def start(self):
             from qtpy import QtCore
 
-            view = show_kabaret_context(self)
+            view = show_kabaret_context()
 
             timer = QtCore.QTimer(view)
             timer.timeout.connect(self.tick)
@@ -189,9 +189,15 @@ def generic_init():
     install_env()
 
 
-def show_kabaret_context(session):
+def show_kabaret_context():
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
 
+    global _SESSION
+
+    session = _SESSION
+    if not _SESSION:
+        install_kabaret_client()
+        return
     if not session.main_window_manager:
         session.main_window_manager = session.MayaWindowManager(session)
         session.main_window_manager.install()
