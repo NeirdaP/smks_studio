@@ -121,14 +121,6 @@ def install_kabaret_client():
             self.tick_every_ms = tick_every_ms
             self.show_view_action = None
 
-        def show_kabaret_context(self):
-            if not self.main_window_manager:
-                self.main_window_manager = MayaWindowManager(self)
-                self.main_window_manager.install()
-            view = self.find_view(FlowContextView.view_type_name())
-            view.show()
-            view.parentWidget().show()
-            return view
 
         def install_kabaret_menu(self):
             try:
@@ -136,7 +128,8 @@ def install_kabaret_client():
                 import maya.cmds as cmds  # UnresolvedImport
 
                 gMainWindow = mel.eval('$_=$gMainWindow')
-                def_script, call_script = get_call_script(SmksMayaSession.show_kabaret_context, self=self)
+                def_script, call_script = get_call_script(show_kabaret_context, session=self,
+                                                          MayaWindowManager=MayaWindowManager)
                 kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
                               label="Show Kabaret Context", command=def_script + '\n' + call_script)
@@ -153,7 +146,7 @@ def install_kabaret_client():
         def start(self):
             from qtpy import QtCore
 
-            view = self.show_kabaret_context()
+            view = show_kabaret_context(self, MayaWindowManager)
 
             timer = QtCore.QTimer(view)
             timer.timeout.connect(self.tick)
@@ -196,3 +189,16 @@ def generic_init():
 
     install_kabaret_client()
     install_env()
+
+
+def show_kabaret_context(session, MayaWindowManager):
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
+
+    if not session.main_window_manager:
+        session.main_window_manager = MayaWindowManager(session)
+        session.main_window_manager.install()
+    view = session.find_view(FlowContextView.view_type_name())
+    view.reload_projects()
+    view.show()
+    view.parentWidget().show()
+    return view

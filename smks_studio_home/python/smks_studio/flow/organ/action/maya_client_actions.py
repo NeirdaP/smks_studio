@@ -34,6 +34,7 @@ class MayaToolActionScript(flow.Action):
         )
         return def_script +'\n ' +call_script
 
+
 def supa_save(publish_action, publish_message_value, also_validate):
     from qtpy import QtWidgets
 
@@ -62,6 +63,7 @@ def supa_save(publish_action, publish_message_value, also_validate):
     validate.set(also_validate)
 
     publish_action.run('Publish')
+
 
 class SupaSaveClientAction(MayaToolActionScript):
 
