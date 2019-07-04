@@ -509,7 +509,7 @@ class AssetList(flow.DynamicMap):
     def get_thumbnail_path(self, file_path):
         key = self.get_key(file_path)
         data = self.files.get_key(key)
-        return data[self.THUMBNAIL_KEY]
+        return data.get(self.THUMBNAIL_KEY)
 
     def get_file_display_name(self, file_path):
         key = self.get_key(file_path)

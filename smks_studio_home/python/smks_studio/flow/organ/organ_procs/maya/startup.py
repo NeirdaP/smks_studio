@@ -127,10 +127,9 @@ def install_kabaret_client():
                 import maya.cmds as cmds  # UnresolvedImport
 
                 gMainWindow = mel.eval('$_=$gMainWindow')
-                def_script, call_script = get_call_script(show_kabaret_context)
                 kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
-                              label="Show Kabaret Context", command=def_script + '\n' + call_script)
+                              label="Show Kabaret Context", command=show_kabaret_context)
             except RuntimeError:
                 print "Error occured when installing Kabaret Menu:"
                 raise
@@ -189,7 +188,7 @@ def generic_init():
     install_env()
 
 
-def show_kabaret_context():
+def show_kabaret_context(*args):
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
 
     global _SESSION

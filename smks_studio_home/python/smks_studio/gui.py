@@ -123,7 +123,7 @@ class SmksSessionToolBar(SessionToolBar):
         from smks_studio import launcher_dialog
 
         try:
-            launcher_dialog.LauncherDialog(self, self.session, self.flow_view).show()
+            launcher_dialog.LauncherDialog(self, self.session).show()
         except RuntimeError as e:
             QtWidgets.QMessageBox.critical(self, "Launcher error", e.message)
 
