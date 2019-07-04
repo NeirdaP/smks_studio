@@ -1051,3 +1051,160 @@ def render_blast(output_path, camera_name, width=1920, height=1080, compression=
                            showOrnaments=0, offScreen=True, fo=True, fp=4, percent=100, compression=compression, quality=100,
                            widthHeight=[width, height])
         messager('Rendered!')
+
+
+def get_shaders_from_objects(maya_objects):
+    import maya.cmds as cmds
+
+    shaders = (cmds.ls(maya_objects, materials=True) or [])
+    for shape in maya_objects:
+        shading = cmds.listConnections(shape, type='shadingEngine')
+        if shading:
+            connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
+            if connections:
+                shaders += connections
+    return shaders
+
+
+def dependencies_of(objects):
+    import maya.cmds as cmds
+
+    dependencies = []
+    for obj in objects:
+        stack = [obj]
+        while stack:
+            current = stack.pop(0)
+            connections = cmds.listConnections(current, d=False, s=True)
+            if connections:
+                dependencies += connections
+                stack += connections
+    return dependencies
+
+
+def ls(filter, showNamespace=False, **kwargs):
+    import maya.cmds as cmds
+
+    objects = cmds.ls(filter, showNamespace=showNamespace, **kwargs)
+
+    result = []
+    relativeNamespace = ''
+    if objects:
+        if showNamespace:
+            relativeNamespace = objects[1]
+            for i in range(0, len(objects), 2):
+                result.append(objects[i])
+                if objects[i + 1] in relativeNamespace:
+                    relativeNamespace = objects[i + 1]
+                else:
+                    relativeNamespace = ''
+        else:
+            result = objects
+    if showNamespace:
+        return result, relativeNamespace
+    else:
+        return result
+
+
+def create_template_sky():
+    import maya.cmds as cmds
+
+    dome_light = cmds.shadingNode('VRayLightDomeShape', asLight=True)
+    cmds.setAttr(dome_light + '.invisible', 0)
+    cmds.setAttr(dome_light + '.domeSpherical', 1)
+    cmds.setAttr(dome_light + '.locatorScale', 3)
+    cmds.setAttr(dome_light + ".texResolution", 1024)
+
+    dome_file = cmds.shadingNode('file', name=dome_light + '_file', asTexture=True)
+    dome_texture = cmds.shadingNode('VRayPlaceEnvTex', name='vrayPlaceEnvTex', asUtility=True)
+
+    # connect the selected image to the file node. Set filter type.
+    cmds.setAttr(dome_file + '.fileTextureName',
+                 r"L:\IMAGESBANK\ENV_HDRI\sIBL_collection\Sierra_Madre_B\Sierra_Madre_B_HiRes_TMap.jpg", type='string')
+    cmds.setAttr(dome_file + '.filterType', 0)
+
+    # set environment texture to sphereical
+    cmds.setAttr(dome_texture + '.mappingType', 2)
+
+    # connect VRayPlaceEnvTex node
+    cmds.connectAttr(dome_texture + '.outUV', dome_file + '.uvCoord')
+    cmds.connectAttr(dome_light + '.worldMatrix[0]', dome_texture + '.transform')
+
+    # Turn on rect tex
+    cmds.setAttr(dome_light + '.useDomeTex', 1)
+
+    # Get Light Shape Node
+    shapes = cmds.listRelatives(dome_light, shapes=True)
+
+    # connect file to light
+    cmds.connectAttr(dome_file + '.outColor', shapes[0] + '.domeTex')
+
+    return [dome_light, dome_file, dome_texture]
+
+
+def create_render_template_scene(shader):
+    import maya.cmds as cmds
+
+    sphere = cmds.polySphere(sx=15, sy=15, r=5)[0]
+    cmds.setAttr(sphere+".translateY", 10)
+    sphere_shape = cmds.listRelatives(sphere, shapes=True)[0]
+    shdSG = cmds.sets(name='%sSG' % sphere_shape, empty=True, renderable=True, noSurfaceShader=True)
+    cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % shdSG)
+    cmds.sets(sphere_shape, e=True, forceElement=shdSG)
+
+    plane = cmds.polyPlane(width=60, height=60, sx=15, sy=15)[0]
+    plane_shape = cmds.listRelatives(plane, shapes=True)[0]
+    shdSG = cmds.sets(name='%sSG' % plane_shape, empty=True, renderable=True, noSurfaceShader=True)
+
+    plane_file = cmds.shadingNode('file', name=plane + '_file', asTexture=True)
+    pattern_shader = cmds.createNode('VRayMtl')
+
+    cmds.setAttr(plane_file + '.fileTextureName', r"L:\IMAGESBANK\Mire\hv10_mire.jpg", type='string')
+    cmds.setAttr(plane_file + '.filterType', 0)
+
+    cmds.connectAttr(plane_file + '.outColor', pattern_shader + '.color')
+    cmds.connectAttr('%s.outColor' % pattern_shader, '%s.surfaceShader' % shdSG)
+
+    # cmds.setAttr(pattern_shader + ".illumColor", 0.1, 0.1, 0.1, type="double3")
+
+    cmds.sets(plane_shape, e=True, forceElement=shdSG)
+
+    light = cmds.directionalLight(rotation=(-90, 15, 50), intensity=1, decayRate=1)
+
+    sky_lights = create_template_sky()
+    return [sphere_shape, plane_shape, sphere, shdSG, light] + sky_lights
+
+
+def render_vray(output, width, height, format='png'):
+    import maya.cmds as cmds
+    vray = cmds.ls('vraySettings')[0]
+    cmds.undoInfo(openChunk=True)
+
+    cmds.setAttr('%s.fileNamePrefix' % vray, output, type="string")
+    cmds.setAttr('%s.imageFormatStr' % vray, format, type="string")
+    name = cmds.createNode('VRaySettingsNode', name='vraySettings')
+    cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
+    cmds.setAttr(name + ".height", width)
+    cmds.setAttr(name + ".width", height)
+    cmds.undoInfo(closeChunk=True)
+    cmds.vrend()
+
+
+def create_template_camera(targets):
+    import maya.cmds as cmds
+
+    cameras = cmds.camera()
+    camera = cameras[0]
+    box = cmds.exactWorldBoundingBox(targets)
+    if not box:
+        raise RuntimeError("Cannot find any object in the scene !")
+    cmds.setAttr("%s.translateX" % camera, box[0] * 0.75)
+    cmds.setAttr("%s.translateY" % camera, box[4] * 1.5)
+    cmds.setAttr("%s.translateZ" % camera, box[2] * 0.75)
+    cmds.viewLookAt(camera, pos=((box[0] + box[3]) * 0.5, 1 + (box[1] + box[4]) * 0.5, (box[2] + box[5]) * 0.5))
+    panels = cmds.getPanel(visiblePanels=True)
+    for model_panel in cmds.getPanel(type='modelPanel'):
+        if model_panel in panels:
+            panel = model_panel
+            break
+    cmds.modelPanel(panel, edit=True, camera=camera)
+    return cameras
