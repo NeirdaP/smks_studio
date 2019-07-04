@@ -87,33 +87,33 @@ def install_kabaret_client():
         def dockCloseEventTriggered(self):
             self.save_ui()
 
-    class MayaWindowManager(MainWindowManager):
-
-        def __init__(self, session):
-            super(MayaWindowManager, self).__init__(session, self.find_main_window(), True)
-
-        def find_main_window(self):
-            from maya import OpenMayaUI as omui
-            from qtpy import QtWidgets
-
-            main_window_ptr = omui.MQtUtil.mainWindow()
-            main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
-            return main_window
-
-        def create_docked_view_dock(self, view, hidden=False, area=None):
-            dock = MayaDock(self.main_window)
-            dock.setObjectName('Kabaret_%i' % (len(self._docks),))
-            dock.setWindowTitle("Kabaret Context")
-            dock.setWidget(view)
-
-            # Auto tabify views of matching type name:
-            self._docks.append(dock)
-            dock.show_dock()
-            if hidden:
-                dock.hide()
-            return dock
-
     class SmksMayaSession(KabaretSession):
+
+        class MayaWindowManager(MainWindowManager):
+
+            def __init__(self, session):
+                super(SmksMayaSession.MayaWindowManager, self).__init__(session, self.find_main_window(), True)
+
+            def find_main_window(self):
+                from maya import OpenMayaUI as omui
+                from qtpy import QtWidgets
+
+                main_window_ptr = omui.MQtUtil.mainWindow()
+                main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
+                return main_window
+
+            def create_docked_view_dock(self, view, hidden=False, area=None):
+                dock = MayaDock(self.main_window)
+                dock.setObjectName('Kabaret_%i' % (len(self._docks),))
+                dock.setWindowTitle("Kabaret Context")
+                dock.setWidget(view)
+
+                # Auto tabify views of matching type name:
+                self._docks.append(dock)
+                dock.show_dock()
+                if hidden:
+                    dock.hide()
+                return dock
 
         def __init__(self, session_name='Kabaret', tick_every_ms=100):
             super(SmksMayaSession, self).__init__(session_name)
@@ -121,15 +121,13 @@ def install_kabaret_client():
             self.tick_every_ms = tick_every_ms
             self.show_view_action = None
 
-
         def install_kabaret_menu(self):
             try:
                 import maya.mel as mel  # UnresolvedImport
                 import maya.cmds as cmds  # UnresolvedImport
 
                 gMainWindow = mel.eval('$_=$gMainWindow')
-                def_script, call_script = get_call_script(show_kabaret_context, session=self,
-                                                          MayaWindowManager=MayaWindowManager)
+                def_script, call_script = get_call_script(show_kabaret_context, session=self)
                 kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
                               label="Show Kabaret Context", command=def_script + '\n' + call_script)
@@ -146,7 +144,7 @@ def install_kabaret_client():
         def start(self):
             from qtpy import QtCore
 
-            view = show_kabaret_context(self, MayaWindowManager)
+            view = show_kabaret_context(self)
 
             timer = QtCore.QTimer(view)
             timer.timeout.connect(self.tick)
@@ -191,11 +189,11 @@ def generic_init():
     install_env()
 
 
-def show_kabaret_context(session, MayaWindowManager):
+def show_kabaret_context(session):
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
 
     if not session.main_window_manager:
-        session.main_window_manager = MayaWindowManager(session)
+        session.main_window_manager = session.MayaWindowManager(session)
         session.main_window_manager.install()
     view = session.find_view(FlowContextView.view_type_name())
     view.reload_projects()
