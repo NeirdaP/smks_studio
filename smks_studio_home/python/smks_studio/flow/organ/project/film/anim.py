@@ -544,10 +544,10 @@ class ExportToAssetMod(flow.Action):
             for object_set in sets:
                 if not cmds.sets(object_set, q=True, renderable=True):
                     content = cmds.sets(object_set, q=True, nodesOnly=True) or []
-                    bksn_content += cmds.ls(content, visible=True, dag=True) or []
+                    bksn_content += cmds.ls(content, visible=True) or []
             parents.append(nodes[0])
 
-        cmds.select(cmds.ls(visible=True, dag=True))
+        cmds.select(cmds.ls(visible=True))
         cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True, type='mayaAscii')
         cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
 
