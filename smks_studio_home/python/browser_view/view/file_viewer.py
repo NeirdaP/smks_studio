@@ -1,7 +1,7 @@
 from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret.app.ui.gui.widgets.editors import editor_factory
-from kabaret.app.resources import get_icon
+from kabaret.app.resources import get_icon, get_pixmap
 
 from .layout import FlowLayout
 
@@ -91,14 +91,11 @@ class FileViewer(QtWidgets.QFrame):
         self.hide_button.clicked.connect(self.hide)
         self.main_layout.addWidget(self.hide_button)
 
-        layout = QtWidgets.QHBoxLayout()
-        self.layout().addLayout(layout)
-
-        self.image_lbl = QtWidgets.QLabel(self)
-        self.image_lbl.setMinimumSize(self.width_step*0.8, self.width_step*0.8)
-        self.image_lbl.setMaximumSize(self.width_step, self.width_step)
-        self.image_lbl.setAlignment(QtCore.Qt.AlignCenter)
-        self.image_lbl.setStyleSheet("QLabel {"
+        self.thumbnail_label = QtWidgets.QLabel(self)
+        self.thumbnail_label.setMinimumSize(self.width_step * 0.8, self.width_step * 0.8)
+        self.thumbnail_label.setMaximumSize(self.width_step, self.width_step)
+        self.thumbnail_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.thumbnail_label.setStyleSheet("QLabel {"
                                      " background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0.5, "
                                      " stop: 0 rgb(60,85,90), stop: 1.0 rgb(90,100,120));"
                                      " color: #080305;"
@@ -106,6 +103,23 @@ class FileViewer(QtWidgets.QFrame):
                                      " padding: 2px;"
                                      " border-radius: 0;"
                                      "}")
+
+        self.thumbnail_edit_btn = QtWidgets.QLabel(self.thumbnail_label)
+        self.submenu_pixmap = get_pixmap('icons.gui', 'options').scaled(32, 32)
+        self.thumbnail_edit_btn.setPixmap(self.submenu_pixmap)
+        self.thumbnail_edit_btn.setMaximumSize(40, 40)
+        self.thumbnail_edit_btn.setAlignment(QtCore.Qt.AlignRight)
+        self.thumbnail_edit_btn.setStyleSheet("border: none; background: none;")
+        self.thumbnail_edit_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.thumbnail_edit_btn.installEventFilter(self)
+
+        self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
+        self.thumbnail_actions = []
+
+        layout = QtWidgets.QVBoxLayout()
+        layout.addStretch(70)
+        layout.addWidget(self.thumbnail_edit_btn, 30, alignment=QtCore.Qt.AlignRight)
+        self.thumbnail_label.setLayout(layout)
 
         self.path_lbl = QtWidgets.QLabel(self)
         self.path_lbl.setMargin(8)
@@ -124,11 +138,26 @@ class FileViewer(QtWidgets.QFrame):
         v_layout.addLayout(self.buttons_layout, 10)
         v_layout.addStretch()
 
-        layout.addWidget(self.image_lbl, 20)
+        layout = QtWidgets.QHBoxLayout()
+        self.layout().addLayout(layout)
+        layout.addWidget(self.thumbnail_label, 20)
         layout.addLayout(v_layout, 70)
         layout.addStretch(10)
 
+        self.setStyleSheet(
+            "QToolButton {"
+            " border: 1px solid palette(light);"
+            "} "
+            "QAbstractButton:hover {"
+            " border: 1px solid palette(mid);"
+            "} "
+            "QAbstractButton:pressed {"
+            " border: 1px solid palette(dark);"
+            "}"
+        )
+
         self.setAutoFillBackground(True)
+        self.thumbnail_edit_btn.setAutoFillBackground(True)
 
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
 
@@ -148,7 +177,8 @@ class FileViewer(QtWidgets.QFrame):
         self.form.clear()
         if not self._current_oid:
             return
-        self.image_lbl.setPixmap(QtGui.QPixmap(self.file.get_thumbnail_path()))
+
+        self.thumbnail_label.setPixmap(QtGui.QPixmap(self.file.get_thumbnail_path()))
 
         relations, mapped_names = session.cmds.Flow.ls(self._current_oid, context='Flow.details', show_hidden=False)
 
@@ -164,21 +194,53 @@ class FileViewer(QtWidgets.QFrame):
 
         actions = session.cmds.Flow.get_object_actions(self._current_oid)
         action_btns = []
+        actions_path = []
         for index, group, path, data in actions:
-            text = data.get('ui', {}).get('label')
+            ui_data = data.get('ui', {})
+            text = ui_data.get('label')
             if text is None:
                 text = ' '.join(path[-1].split('_'))
                 text = text.title()
-            editor = QtWidgets.QPushButton(text)
+            editor = QtWidgets.QToolButton()
             icon = data.get('action_icon')
             if icon:
                 if not isinstance(icon, tuple):
                     icon = ('icons.flow', icon)
                 editor.setIcon(get_icon(icon))
+            else:
+                editor.setText(text)
+            editor.setToolTip(text)
+            if ui_data.get('hidden', False):
+                editor.setHidden(True)
             editor.clicked.connect(lambda _oid=data['oid']: self.run_action(_oid))
             action_btns.append(editor)
+            actions_path.append(path)
 
         self.update_actions(action_btns)
+
+        for action in self.thumbnail_actions:
+            self.removeAction(action)
+        self.thumbnail_actions = []
+        thumb_actions = session.cmds.Flow.get_object_actions(self._current_oid, 'thumbnail')
+        for index, group, path, data in thumb_actions:
+            if path in actions_path:
+                continue
+            ui_data = data.get('ui', {})
+            text = ui_data.get('label')
+            if text is None:
+                text = ' '.join(path[-1].split('_'))
+                text = text.title()
+            action = QtWidgets.QAction(text, self.thumbnail_edit_btn)
+            icon = data.get('action_icon')
+            if icon:
+                if not isinstance(icon, tuple):
+                    icon = ('icons.flow', icon)
+                action.setIcon(get_icon(icon))
+            action.triggered.connect(lambda _oid=data['oid']: self.run_action(_oid))
+            self.thumbnail_actions.append(action)
+        for action in self.thumbnail_actions:
+            self.addAction(action)
+        self.thumbnail_edit_btn.update()
 
     def make_field(self, oid, relation_type, ui_config, text, session):
         if relation_type in ('Param', 'Computed'):
@@ -208,15 +270,17 @@ class FileViewer(QtWidgets.QFrame):
             item = self.buttons_layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
+
         if actions_buttons:
             widget = QtWidgets.QWidget(self)
-            vl = FlowLayout(widget)
+            vl = FlowLayout()
             widget.setLayout(vl)
             vl.setSpacing(4)
             vl.setContentsMargins(10,10,10,10)
 
             for button in actions_buttons:
-                button.setFixedWidth(self.width_step/2)
+                # button.setFixedWidth(self.width_step/2)
+                button.setMinimumSize(QtCore.QSize(40, 40))
                 vl.addWidget(button)
 
             self.buttons_layout.addWidget(widget)
@@ -225,7 +289,7 @@ class FileViewer(QtWidgets.QFrame):
         self.rebuild_form()
 
     def reset(self):
-        self.image_lbl.setPixmap(QtGui.QPixmap())
+        self.thumbnail_label.setPixmap(QtGui.QPixmap())
 
     def resizeEvent(self, event):
         super(FileViewer, self).resizeEvent(event)
@@ -234,7 +298,7 @@ class FileViewer(QtWidgets.QFrame):
     def update_size(self):
         self.reformat_path_label()
 
-        width = self.width() - self.image_lbl.width()
+        width = self.width() - self.thumbnail_label.width()
         leftover = float(width % self.width_step)
         if 0.05 < leftover/float(self.width_step) < 0.95:
             size = (int(width / self.width_step)) * self.width_step
@@ -270,3 +334,12 @@ class FileViewer(QtWidgets.QFrame):
 
         k_view.show_action_dialog(action_oid)
 
+    def eventFilter(self, source, event):
+        if source is self.thumbnail_edit_btn:
+            if isinstance(event, QtGui.QMouseEvent):
+                if event.type() == QtGui.QMouseEvent.MouseButtonRelease:
+                    menu = QtWidgets.QMenu(self.thumbnail_label)
+                    menu.addActions(self.actions())
+                    menu.exec_(event.globalPos())
+                    return False
+        return super(FileViewer, self).eventFilter(source, event)

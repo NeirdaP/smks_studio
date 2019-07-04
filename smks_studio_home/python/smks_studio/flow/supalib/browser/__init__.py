@@ -14,6 +14,9 @@ class ExploreBrowserAction(ExploreEditAction):
 
     _folder = flow.Parent()
 
+    def allow_context(self, context):
+        return True
+
     def _get_edited_path(self, button):
         return self._folder.path.get().replace('/', '\\')
 
@@ -26,6 +29,9 @@ class AvailableTags(flow.values.ChoiceValue):
 
 
 class AddTagAction(flow.Action):
+
+    ICON = ('icons.gui', 'tags')
+
     _tags = flow.Parent()
     _files = flow.Parent(3)
 
@@ -41,9 +47,10 @@ class AddTagAction(flow.Action):
         return True
 
     def available_tags(self):
-        return ['lookdev', 'hd', 'yolo'] + self._files.used_tags.get()
+        return self._files.used_tags.get()
 
     def get_buttons(self):
+        self.message.set("Add new tags (You can add several tags separated by space):")
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -56,6 +63,8 @@ class AddTagAction(flow.Action):
 
 
 class FileTags(flow.values.MultiChoiceValue):
+
+    ICON = ('icons.gui', 'tags')
     STRICT_CHOICES = False
 
     defaults = flow.Param('')
@@ -65,16 +74,54 @@ class FileTags(flow.values.MultiChoiceValue):
     def get_default(cls):
         return []
 
+    def set(self, value):
+        super(FileTags, self).set(value)
+        defaults = set(self.defaults.get().split(' '))
+        defaults = defaults.union(set(value))
+        self.defaults.set(' '.join(defaults))
+
     def choices(self):
-        try:
-            return [i.strip() for i in self.defaults.get().split(' ') if i]
-        except:
-            return ['Error in choice list !']
+        return self.defaults.get().split(' ')
+
+
+class RenameFileAction(flow.Action):
+
+    ICON = ('icons.gui', 'edit')
+
+    _file = flow.Parent()
+    _files = flow.Parent(2)
+
+    new_name = flow.SessionParam("")
+    CANCEL, OK = 'Cancel', 'Rename'
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        name = self._file.display_name.get()
+        self.message.set("Rename %r:" % name)
+        self.new_name.set(name)
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.OK:
+            return
+        self._file.rename(self.new_name.get())
+        self._file.touch()
+        self._files.touch()
 
 
 class ExploreFileAction(flow.Action):
 
+    ICON = ('icons.gui', 'open-folder')
+
     _file = flow.Parent()
+
+    def allow_context(self, context):
+        return True
 
     def needs_dialog(self):
         return False
@@ -85,7 +132,12 @@ class ExploreFileAction(flow.Action):
 
 class OpenFileAction(flow.Action):
 
+    ICON = 'file'
+
     _file = flow.Parent()
+
+    def allow_context(self, context):
+        return True
 
     def needs_dialog(self):
         return False
@@ -98,6 +150,9 @@ class UpdateIndexAction(flow.Action):
 
     _file = flow.Parent()
 
+    def allow_context(self, context):
+        return True
+
     def needs_dialog(self):
         return False
 
@@ -105,9 +160,17 @@ class UpdateIndexAction(flow.Action):
         return self._file._files._update_search_info(self._file.path.get())
 
 
-class SetThumbnailFromSnapshotAction(flow.Action):
+class ThumbnailAction(flow.Action):
 
     _file = flow.Parent()
+
+    def allow_context(self, context):
+        if isinstance(context, str):
+            return 'thumb' in context.lower()
+        return False
+
+
+class SetThumbnailFromSnapshotAction(ThumbnailAction):
 
     def __init__(self, parent, name):
         super(SetThumbnailFromSnapshotAction, self).__init__(parent, name)
@@ -132,7 +195,7 @@ class SetThumbnailFromSnapshotAction(flow.Action):
         self.dialog.accepted.connect(self.handle_snapshot)
 
 
-class ChooseThumbnailAction(flow.Action):
+class ChooseThumbnailAction(ThumbnailAction):
 
     _file = flow.Parent()
 
@@ -148,23 +211,54 @@ class ChooseThumbnailAction(flow.Action):
             self._file.touch()
 
 
+class DeleteFileAction(flow.Action):
+
+    ICON = ('icons.gui', 'opened_garbage')
+
+    _file = flow.Parent()
+    _files = flow.Parent(2)
+
+    CANCEL, OK = 'No D\'ONT Do That !', 'Let Us Do This Guy !'
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You are about to remove %r. Are you sure to do that ?" % self._file.path.get())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.OK:
+            return
+        files = self._files
+        self._file.remove()
+        files.touch()
+
+
 class LibraryFile(flow.Object):
 
     _files = flow.Parent()
 
+    display_name = flow.Param('').ui(editable=False)
     path = flow.Param('').ui(editable=False, hidden=True)
     key = flow.Param(0).ui(editable=False, hidden=True)
     namespace = flow.Param('').ui(editable=False, hidden=True)
     original_path = flow.Param('').ui(editable=False)
     author = flow.Param('').watched()
     editor = flow.Param('').watched()
+    rename_action = flow.Child(RenameFileAction).ui(label="Rename")
     explore_action = flow.Child(ExploreFileAction).ui(label="Explore")
     open_action = flow.Child(OpenFileAction).ui(label="Open")
-    # update_index = flow.Child(UpdateIndexAction).ui(hidden=True)
+
     choose_thumbnail = flow.Child(ChooseThumbnailAction).ui(label="Choose Thumbnail")
     set_thumbnail_from_snapshot = flow.Child(SetThumbnailFromSnapshotAction).ui(label="Take Snapshot")
 
     tags = flow.Param(FileTags.get_default(), FileTags).watched()
+
+    delete_action = flow.Child(DeleteFileAction).ui(label="Delete")
 
     def __init__(self, parent, name):
         super(LibraryFile, self).__init__(parent, name)
@@ -205,11 +299,25 @@ class LibraryFile(flow.Object):
         self.path.set(data.get('_path'))
         self.author.set(data.get('author', '_unknown_'))
         self.original_path.set(data.get('_original_path'))
+        self.display_name.set(data.get('name') or data.get('filename') or 'unnamed')
         tags = data.get('tags', [])
         if isinstance(tags, basestring):
             tags = tags.split(' ')
         self.tags.set(tags)
         self._set = True
+
+    def remove(self):
+        import os
+        try:
+            os.remove(self.path.get())
+        except OSError:
+            pass
+        self._files.remove(self.path.get())
+
+    def rename(self, new_name):
+        self._files.rename(self.path.get(), new_name)
+        self.display_name.set(new_name)
+        self.touch()
 
 
 class AddExtensionValueAction(flow.Action):
@@ -270,6 +378,9 @@ class AssetList(flow.DynamicMap):
 
     CATEGORY = '?'
 
+    SEARCH_INFO_KEY = '_search_info_'
+    THUMBNAIL_KEY = '_thumbnail_path'
+
     def __init__(self, parent, name):
         super(AssetList, self).__init__(parent, name)
         if not self.extensions.get():
@@ -304,6 +415,23 @@ class AssetList(flow.DynamicMap):
         self.mapped_types.clear()
         self.used_tags.clear()
 
+    def remove(self, path):
+        key = self.get_key(path)
+        file = self.get_mapped(key)
+        self.files.del_key(key)
+        try:
+            self._mng.destroy_child(file.name())
+        except flow.MissingChildError:
+            # was not yet instantiated, nothing to destroy
+            pass
+
+    def rename(self, old_path, new_name):
+        key = self.get_key(old_path)
+        file_document = self.files.get_key(key)
+        file_document['name'] = new_name
+        file_document[self.SEARCH_INFO_KEY] = self._search_info_from(file_document)
+        self.files.set_key(key, file_document)
+
     def accept(self, path):
         _, file_ext = os.path.splitext(path)
         file_ext = file_ext.lower()
@@ -315,17 +443,20 @@ class AssetList(flow.DynamicMap):
     def add(self, path, file_document):
         file_document['_path'] = path
         file_document['_category'] = self.CATEGORY
-        file_document['_search_info_'] = self._search_info_from(file_document)
+        file_document[self.SEARCH_INFO_KEY] = self._search_info_from(file_document)
+        file_document[self.THUMBNAIL_KEY] = self.compute_thumbnail_path(path)
+        if 'name' not in file_document:
+            file_document['name'] = os.path.splitext(os.path.basename(path)[0])
 
         key = self.get_key(path)
-        print path, key
         self.files.set_key(key, file_document)
         self.update_tags(file_document)
         return path
 
     def update_tags(self, file_document):
         for tag in file_document.get('tags', '').split(' '):
-            if not self.used_tags.has(tag):
+            tag = tag.strip()
+            if tag and not self.used_tags.has(tag):
                 self.used_tags.add(tag, 0)
 
     def mapped_names(self, page_num=0, page_size=None):
@@ -357,13 +488,6 @@ class AssetList(flow.DynamicMap):
                 file = self.get_mapped(key)
         return file
 
-    def remove(self, name):
-        try:
-            self._mng.destroy_child(name)
-        except flow.MissingChildError:
-            # was not yet instantiated, nothing to destroy
-            pass
-
     def _configure_child(self, child):
         if child.key.get():
             data = self.files.get_key(child.key.get())
@@ -375,12 +499,22 @@ class AssetList(flow.DynamicMap):
     def update_file_thumbnail(self, file_path, thumbnail):
         self._files_parent.update_file_thumbnail(self.CATEGORY, file_path, thumbnail)
 
-    def get_thumbnail_path(self, file_path):
+    def compute_thumbnail_path(self, file_path):
         thumb_path = os.path.join(os.path.dirname(file_path), '.thumbs')
         if not os.path.exists(thumb_path):
             os.makedirs(thumb_path)
         file_thumb = os.path.join(thumb_path, os.path.basename(file_path) + '.png')
         return file_thumb
+
+    def get_thumbnail_path(self, file_path):
+        key = self.get_key(file_path)
+        data = self.files.get_key(key)
+        return data[self.THUMBNAIL_KEY]
+
+    def get_file_display_name(self, file_path):
+        key = self.get_key(file_path)
+        data = self.files.get_key(key)
+        return data['name']
 
     def _get(self, key):
         return self.files.get_key(key)
@@ -390,10 +524,9 @@ class AssetList(flow.DynamicMap):
 
     def update(self, file_path, **values):
         key = self.get_key(file_path)
-        print file_path, key
         data = self.files.get_key(key)
         data.update(values)
-        data['_search_info_'] = self._search_info_from(data)
+        data[self.SEARCH_INFO_KEY] = self._search_info_from(data)
         self.update_tags(values)
         self._set(key, data)
 
@@ -401,13 +534,13 @@ class AssetList(flow.DynamicMap):
         key = file_object.key.get()
         file_doc = self._get(key)
         file_doc[param] = value
-        file_doc['_search_info_'] = self._search_info_from(file_doc)
+        file_doc[self.SEARCH_INFO_KEY] = self._search_info_from(file_doc)
         self.update_tags({param: value})
         self._set(key, file_doc)
 
     def _update_search_info(self, key):
         data = self.files.get_key(key)
-        data['_search_info_'] = self._search_info_from(data)
+        data[self.SEARCH_INFO_KEY] = self._search_info_from(data)
         self._set(key, data)
 
     class MatchFile(object):
@@ -450,7 +583,7 @@ class AssetList(flow.DynamicMap):
             if attribute:
                 matcher = self.MatchFile(attribute, value)
             else:
-                matcher = self.MatchFile('_search_info_', value)
+                matcher = self.MatchFile(self.SEARCH_INFO_KEY, value)
             matchers.append(matcher)
             attribute, value = None, None
         return matchers
@@ -590,7 +723,8 @@ class Files(flow.Object):
         if not uni_path.startswith(self.path.get().replace('\\', '/')):
             uni_path = self.import_file(category, path, data.get('filename'), self.next_id()).replace('\\', '/')
         file_document = {
-            'filename':  os.path.basename(uni_path).rsplit('_', 1)[0],
+            'filename':  os.path.basename(uni_path),
+            'name':  os.path.basename(uni_path).rsplit('_', 1)[0],
             'tags': '',
             'author': 'Unknown',
             '_original_path': path,
@@ -623,16 +757,16 @@ class Files(flow.Object):
                 raise RuntimeError("%r is not a vaild thumbnail" % thumbnail)
 
         thumbnail_path = self.import_thumbnail(category, file_path, thumbnail)
-        self.assets[category].update(file_path, _thumbnail_path=thumbnail_path)
+        self.assets[category].update(file_path, {AssetList.THUMBNAIL_KEY: thumbnail_path})
 
     def import_thumbnail(self, category, file_path, thumbnail):
         from qtpy import QtGui, QtCore
 
-        file_thumbnail_path = self.assets[category].get_thumbnail_path(file_path)
+        file_thumbnail_path = self.assets[category].compute_thumbnail_path(file_path)
         if isinstance(thumbnail, basestring):
             thumb = QtGui.QImage(thumbnail)
             if thumb.isNull():
-                raise RuntimeError("%r is not a vaild thumbnail" % thumb)
+                raise RuntimeError("%r is not a valid thumbnail" % thumb)
         else:
             thumb = thumbnail
         thumb = thumb.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
@@ -770,11 +904,11 @@ class Library(flow.Object):
         return self.files.update_file_thumbnail(category, file_path, thumbnail)
 
     def get_used_tags(self):
-        tags = []
+        tags = set()
         for category in self.files.categories():
             asset_list = self.files.get_assets_list(category)
-            tags += asset_list.used_tags.get()
-        return tags
+            tags.update([tag.strip() for tag in asset_list.used_tags.get() if tag.strip()])
+        return list(tags)
 
 
 class InitializeFolderAction(flow.Action):
