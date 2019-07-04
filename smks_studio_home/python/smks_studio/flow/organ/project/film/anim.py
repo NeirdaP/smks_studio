@@ -496,15 +496,21 @@ class ExportToAssetMod(flow.Action):
         return self._anim.is_workcase()
 
     def get_buttons(self):
+        from ...organ_procs import utils
+
         try:
             destination = self._anim.get_case_asset()
         except Exception:
             destination = None
         if destination:
             destination = destination.mod.scene.path()
-            self.message.set("You are about to export the current scene into %r" % destination)
-            return [self.CANCEL, self.OK]
-        self.message.set("Cannot find corresponding asset !")
+            ok, why = utils.can_write(destination, True, lambda x: None)
+            if ok:
+                self.message.set("You are about to export the current scene into %r" % destination)
+                return [self.CANCEL, self.OK]
+            self.message.set('Cannot save %s: %s' % (destination, why))
+        else:
+            self.message.set("Cannot find corresponding asset !")
         return [self.CANCEL]
 
     def run(self, button):
@@ -527,6 +533,7 @@ class ExportToAssetMod(flow.Action):
 
         objects = []
         parents = []
+        bksn_content = []
         to_remove = set()
         for reference in cmds.ls(type='reference'):
             try:
@@ -534,6 +541,11 @@ class ExportToAssetMod(flow.Action):
             except RuntimeError:
                 continue
             nodes = cmds.ls(nodes, long=True)
+            sets = cmds.ls(nodes, type='objectSet') or []
+            for object_set in sets:
+                if not cmds.sets(set, q=True, renderable=True):
+                    content = cmds.sets(object_set, q=True, nodesOnly=True) or []
+                    bksn_content += content
             parents.append(nodes[0])
             objects += nodes
 
@@ -541,7 +553,7 @@ class ExportToAssetMod(flow.Action):
         cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True, type='mayaAscii')
         cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
 
-        cmds.select(parents)
+        cmds.select(bksn_content)
         add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
 
         exported = []
@@ -552,7 +564,9 @@ class ExportToAssetMod(flow.Action):
                 exported += obj
                 to_remove.add(parent[0])
 
-        exported = list(exported)
+        asset_group = cmds.group(n='asset_group')
+        exported = cmds.parent(exported, asset_group)
+
         for obj in (exported + cmds.listRelatives(exported, allDescendents=True)):
             try:
                 namespace = cmds.ls(obj, showNamespace=True)[1]
