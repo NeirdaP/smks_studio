@@ -58,6 +58,8 @@ class TagsEdit(QtWidgets.QLineEdit):
 
         super(TagsEdit, self).keyPressEvent(event)
         prefix = self.text().split(' ')[-1]
+        if len(prefix) < 2:
+            return
         if prefix != completer.completionPrefix():
             completer.setCompletionPrefix(prefix)
             completer.popup().setCurrentIndex(completer.completionModel().index(0, 0))
@@ -85,7 +87,7 @@ class FileForm(QtWidgets.QWidget):
         self.tags_edit = TagsEdit(self)
         self.brief_edit = QtWidgets.QTextEdit(self)
 
-        self.user_thumbnail = False
+        self.user_thumbnail = None
 
         self.build_ui()
         self.fill_data()
@@ -102,7 +104,7 @@ class FileForm(QtWidgets.QWidget):
         self.thumbnail_label.setStyleSheet("border: 2px solid white;")
 
         if not self.submenu_pixmap:
-            self.submenu_pixmap = get_pixmap('icons.gui', 'submenu').scaled(32, 32)
+            self.submenu_pixmap = get_pixmap('icons.gui', 'options').scaled(32, 32)
         self.thumbnail_edit_btn.setPixmap(self.submenu_pixmap)
         self.thumbnail_edit_btn.setMaximumHeight(40)
         self.thumbnail_edit_btn.setAlignment(QtCore.Qt.AlignRight)
@@ -174,13 +176,13 @@ class FileForm(QtWidgets.QWidget):
             thumb_image = QtGui.QPixmap(path)
             if thumb_image.isNull():
                 raise RuntimeError("Cannot use %r as thumbnail", path)
-        pixmap = thumb_image.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
+        pixmap = thumb_image.scaled(128, 128, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
         self.thumbnail_label.setPixmap(pixmap)
-        self.user_thumbnail = True
+        self.user_thumbnail = thumb_image
 
     def reset_thumbnail(self):
         self.thumbnail_label.setPixmap(self.no_thumb_pixmap)
-        self.user_thumbnail = False
+        self.user_thumbnail = None
 
     def update_brief(self):
         import re
@@ -194,7 +196,7 @@ class FileForm(QtWidgets.QWidget):
         brief = '<body' + brief
         thumbnail = ''
         if self.user_thumbnail:
-            thumbnail = self.thumbnail_label.pixmap()
+            thumbnail = self.user_thumbnail
         return {
             'filename': self.name_edit.text(),
             'author': self.author_edit.text(),
