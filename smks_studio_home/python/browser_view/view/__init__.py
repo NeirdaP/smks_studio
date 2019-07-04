@@ -147,7 +147,7 @@ class FileItem(QtWidgets.QWidget):
         self.thumb.setProperty("thumb", True)
         self.thumb.setAlignment(QtCore.Qt.AlignCenter)
 
-        text = data.get('filename') or data.get('name') or file_name
+        text = data.get('name') or data.get('filename') or file_name
         text = os.path.splitext(text)[0]
         if len(text) > 15:
             text = text[:15] + '...'
@@ -308,6 +308,7 @@ class FileBrowser(ScrollArea):
         self.context_menu.addAction('Refresh', self.refresh)
 
         main_widget = QtWidgets.QWidget()
+        main_widget.setObjectName("browser")
         main_widget.setLayout(self.flowLayout)
 
         self.setWidgetResizable(True)
@@ -320,7 +321,16 @@ class FileBrowser(ScrollArea):
         self.status_label.hide()
 
         self.setAcceptDrops(True)
+
         self.setStyleSheet(
+            "QFrame {"
+            " background-color: rgb(40, 45, 44);"
+            " border: 1px solid white;"
+            "}"
+            "QWidget#browser {"
+            " background-color: rgb(40, 45, 44);"
+            " margin: 2px;"
+            "}"
             "QToolTip { "
             " color: #DDDDDD; background-color: #1a1c1a;"
             " border: 1px solid #DDDDDD; margin: 2px;"
@@ -333,12 +343,8 @@ class FileBrowser(ScrollArea):
             "}"
             "QLabel[thumb=\"true\"] {"
             " background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0.5, "
-            " stop: 0 rgb(60,85,90), stop: 1.0 rgb(90,100,120));"
-            "}"
-            "QScrollArea {"
-            "background-color: rgb(40, 45, 44);"
-            "border: 1px solid white;"
-            "margin: 2px;"
+            " stop: 0 rgb(60,65,70), stop: 1.0 rgb(90,95,110));"
+            " border: none;"
             "}"
         )
         self.current_changed = Signal()
@@ -349,9 +355,6 @@ class FileBrowser(ScrollArea):
         self.installEventFilter(self)
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.popup_context_menu)
-        self.setAutoFillBackground(True)
-        self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
-        self.style().polish(self)
 
     def set_filter(self, filter):
         if filter != self.filter:
@@ -425,11 +428,6 @@ class FileBrowser(ScrollArea):
             self.setCursor(QtCore.Qt.WaitCursor)
             QtCore.QTimer.singleShot(60, self.ensure_page_filled)
         self.update_size(self.size())
-
-        self.repaint()
-        self.parentWidget().repaint()
-        self.parentWidget().parentWidget().repaint()
-        QtWidgets.QApplication.instance().processEvents()
 
     def select(self, item, behavior=SelectionBehavior.CLEAR | SelectionBehavior.SELECT |
                                     SelectionBehavior.CHANGE_CURRENT):
