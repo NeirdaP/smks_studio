@@ -7,8 +7,8 @@ from .layout_split import SplitGroup
 from .shot import Montage
 from ...action.maya_client_actions import MayaToolActionScript
 from ...event_log import EventLog
-from ...file.maya import MayaScene
 from ...task import Task
+from .shot_task import ShotTask, MayaShotTaskScene
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -21,7 +21,8 @@ class OnValidateParams(flow.Object):
 
     do_split = flow.Param(False).ui(editor='bool')
 
-class LayoutScene(MayaScene):
+
+class LayoutScene(MayaShotTaskScene):
     
     _task = flow.Parent()
     sequence = flow.Parent(2)
@@ -92,7 +93,7 @@ class LayoutBlastSubmitJobs(BlastSubmitJobs):
         return self._layout
 
 
-class Layout(Task):
+class Layout(ShotTask):
     
     sequence = flow.Parent()
     
@@ -165,38 +166,19 @@ class Layout(Task):
          
         Used by some clients with client.cmds.Projects.call()
         '''
-        if 0: # <----- USE 1 FOR TESTS
-            cast = self.get_casting_infos()
-            casts = [cast, cast[1:], cast[:-1]]
-            ret = []
-            first = 1
-            import random
-            for i in range(1, 30):
-                len = random.randint(10, 200)
-                ret.append(
-                    {
-                        'name': 'P%03i'%i, 
-                        'first': first, 'last':first+len, 
-                        'casting':casts[random.randint(0, 2)],
-                        'anim_scene': '!/path/to/scene',
-                    },
-                )
-                first += len+1
-            
-        else:
-            shots = self.sequence.shots
-            ret = []
-            for name in shots.mapped_names():
-                shot = shots.get_mapped(name)
-                ret.append(
-                    {
-                        'name': name,
-                        'first': shot.montage.first.get(),
-                        'last': shot.montage.last.get(),
-                        'casting': shot.casting.get_anim_casting_infos(usable_only=False),
-                        'anim_scene': shot.anim.scene.filename.get(),
-                    }
-                )
+        shots = self.sequence.shots
+        ret = []
+        for name in shots.mapped_names():
+            shot = shots.get_mapped(name)
+            ret.append(
+                {
+                    'name': name,
+                    'first': shot.montage.first.get(),
+                    'last': shot.montage.last.get(),
+                    'casting': shot.casting.get_anim_casting_infos(usable_only=False),
+                    'anim_scene': shot.anim.scene.filename.get(),
+                }
+            )
         return ret
     
     def set_shot_infos(self, infos):
