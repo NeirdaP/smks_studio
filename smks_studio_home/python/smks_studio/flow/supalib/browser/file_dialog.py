@@ -287,7 +287,7 @@ class ImportDialog(QtWidgets.QDialog):
                 update_style(self.file_form, self.file_form.category_box, '',
                              lambda x: (False, 'Cannot find any category for this file !'))
             self.file_form.set_editors(self.library.get_editors_for(file_path))
-            update_style(self, self.file_edit, self.file_edit.text(), self.validate_file)
+            # update_style(self, self.file_edit, self.file_edit.text(), self.validate_file)
 
             thumb = QtGui.QImage(file_path)
             if not thumb.isNull():
