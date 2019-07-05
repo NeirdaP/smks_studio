@@ -12,7 +12,7 @@ from ...utils.python import get_call_script
 
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
-from ...action.maya_client_actions import MayaContext, MayaToolActionScript, SupaSaveClientAction
+from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -603,7 +603,7 @@ class ExportToAssetMod(flow.Action):
         os.remove(tmp_file)
 
 
-class BaseMayaContextTools(MayaContext):
+class BaseMayaContextTools(flow.Object):
     ICON = 'maya_tools'
 
     update_range = flow.Child(UpdateRangeClientAction)
