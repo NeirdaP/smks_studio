@@ -7,8 +7,8 @@ from .layout_split import SplitGroup
 from .shot import Montage
 from ...action.maya_client_actions import MayaToolActionScript
 from ...event_log import EventLog
-from ...file.maya import MayaScene
 from ...task import Task
+from .shot_task import ShotTask, MayaShotTaskScene
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -16,29 +16,28 @@ from .blast import PlayBlastGroup, BlastSubmitJobs
 # smks_studio.flow.neopipe imports
 
 class OnValidateParams(flow.Object):
-
     ICON = 'rvs_valid'
 
     do_split = flow.Param(False).ui(editor='bool')
 
-class LayoutScene(MayaScene):
-    
+
+class LayoutScene(MayaShotTaskScene):
     _task = flow.Parent()
     sequence = flow.Parent(2)
 
     def path_basename(self):
         ext = self.path_extension()
-        ext = ext and ('.'+ext) or ''
-        
+        ext = ext and ('.' + ext) or ''
+
         task_name = self._task.name()
-        
+
         seq = self.sequence
         film = seq.film
-        
+
         seq_name = seq.name()
         film_name = film.name()
-        
-        return film_name+'_'+seq_name+'-'+task_name+ext 
+
+        return film_name + '_' + seq_name + '-' + task_name + ext
 
 
 def edit_shots(layout, smks_studio_import_path):
@@ -47,17 +46,17 @@ def edit_shots(layout, smks_studio_import_path):
 
     if smks_studio_import_path not in sys.path:
         sys.path.append(smks_studio_import_path)
-        
+
     print('')
     maya_layout_gui.show_panel(layout)
-    
+
+
 class EditShotsMayaClientAction(MayaToolActionScript):
-    
     _layout = flow.Parent(2)
-    
+
     def needs_dialog(self):
         return False
-        
+
     def run(self, button):
         import smks_studio
         import os
@@ -67,17 +66,15 @@ class EditShotsMayaClientAction(MayaToolActionScript):
 
 
 class EditShotsStandaloneAction(EditShotsMayaClientAction):
-    
     _layout = flow.Parent()
 
 
 class MayaContextTools(BaseMayaContextTools):
     edit_shots = flow.Child(EditShotsMayaClientAction)
-    #check_scene = flow.Child(CheckSceneClientAction)
+    # check_scene = flow.Child(CheckSceneClientAction)
 
 
 class LayoutPlayBlastGroup(PlayBlastGroup):
-
     _layout = flow.Parent()
 
     def get_shot(self):
@@ -85,43 +82,41 @@ class LayoutPlayBlastGroup(PlayBlastGroup):
 
 
 class LayoutBlastSubmitJobs(BlastSubmitJobs):
-
     _layout = flow.Parent()
 
     def get_shot(self):
         return self._layout
 
 
-class Layout(Task):
-    
+class Layout(ShotTask):
     sequence = flow.Parent()
-    
+
     scene = flow.Child(LayoutScene)
     submit_blast = flow.Child(LayoutBlastSubmitJobs)
     blast = flow.Child(LayoutPlayBlastGroup)
-    
+
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     edit_shots = flow.Child(EditShotsStandaloneAction)
-    
+
     initialize = flow.Child(InitializeGroup)
 
     on_validate_options = flow.Child(OnValidateParams)
-        
+
     log = flow.Child(EventLog).ui(hidden=True)
 
     casting = flow.Child(Casting)
     montage = flow.Child(Montage)
-    
+
     split = flow.Child(SplitGroup)
 
     def get_film_seq_shot_dept(self):
         seq = self.sequence
         film = seq.film
-        
+
         shot_name = None
         seq_name = seq.name()
         film_name = film.name()
-        
+
         return film_name, seq_name, shot_name, 'Layout'
 
     def is_workcase(self):
@@ -132,10 +127,10 @@ class Layout(Task):
 
     def get_montage(self):
         return self.montage
-    
+
     def get_casting(self):
         return self.casting
-    
+
     def get_maya_context(self):
         return self.tools
 
@@ -152,53 +147,34 @@ class Layout(Task):
         '''
         Return a list of:
             [bank, asset_type, name, index, namespace, for_anim]
-            
+
         Used by some clients with client.cmds.Projects.call()
         '''
         return self.get_casting().get_anim_casting_infos(usable_only=False)
-    
+
     def get_shot_infos(self):
         '''
         Returns a list of:
             {'name': str, 'first': int, 'last': int, 'casting': <casting_infos>, 'anim_scene':str}
         where <casting_infos> is the same format as returned by self.get_casting_infos()
-         
+
         Used by some clients with client.cmds.Projects.call()
         '''
-        if 0: # <----- USE 1 FOR TESTS
-            cast = self.get_casting_infos()
-            casts = [cast, cast[1:], cast[:-1]]
-            ret = []
-            first = 1
-            import random
-            for i in range(1, 30):
-                len = random.randint(10, 200)
-                ret.append(
-                    {
-                        'name': 'P%03i'%i, 
-                        'first': first, 'last':first+len, 
-                        'casting':casts[random.randint(0, 2)],
-                        'anim_scene': '!/path/to/scene',
-                    },
-                )
-                first += len+1
-            
-        else:
-            shots = self.sequence.shots
-            ret = []
-            for name in shots.mapped_names():
-                shot = shots.get_mapped(name)
-                ret.append(
-                    {
-                        'name': name,
-                        'first': shot.montage.first.get(),
-                        'last': shot.montage.last.get(),
-                        'casting': shot.casting.get_anim_casting_infos(usable_only=False),
-                        'anim_scene': shot.anim.scene.filename.get(),
-                    }
-                )
+        shots = self.sequence.shots
+        ret = []
+        for name in shots.mapped_names():
+            shot = shots.get_mapped(name)
+            ret.append(
+                {
+                    'name': name,
+                    'first': shot.montage.first.get(),
+                    'last': shot.montage.last.get(),
+                    'casting': shot.casting.get_anim_casting_infos(usable_only=False),
+                    'anim_scene': shot.anim.scene.filename.get(),
+                }
+            )
         return ret
-    
+
     def set_shot_infos(self, infos):
         '''
         Update some Montage objectslib.
@@ -223,14 +199,14 @@ class Layout(Task):
                 montage.first.set(info['first'])
             if 'last' in info:
                 montage.last.set(info['last'])
-            
+
             first = montage.first.get()
             if first < min:
-                min = first 
+                min = first
             last = montage.last.get()
             if last > max:
                 max = last
-            
+
             project = self.root().project()
             casting = shot.casting
             current_casting_namespaces = casting.mapped_names()
@@ -255,7 +231,7 @@ class Layout(Task):
                     if asset is not None:
                         casting.add_asset(asset, cast_id)
 
-            namespaces = [ i[4] for i in casted_infos]
+            namespaces = [i[4] for i in casted_infos]
             print('>> SYNC CASTING REMOVATIONS')
             print('   target', namespaces)
             print('   current', current_casting_namespaces)
@@ -264,12 +240,12 @@ class Layout(Task):
                 if ns not in namespaces:
                     print('   REMOVING IT !')
                     casting.remove(ns)
-                    
+
             casting.touch()
-                
+
         lo_montage.first.set(min)
         lo_montage.last.set(max)
-         
+
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.on_validate_options.do_split.get():
