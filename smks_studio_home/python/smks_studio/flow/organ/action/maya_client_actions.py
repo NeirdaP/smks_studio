@@ -137,8 +137,9 @@ class ImportSelectionAction(flow.Action):
 
         dialog.file_edit.setEnabled(False)
         dialog.file_browse_btn.setEnabled(False)
-        dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled")
+        dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
         dialog.fill_data()
+        dialog.file_form.category_box.setCurrentText("Shaders")
         dialog.show()
         info = cmds.fileInfo(query=True)
         editor = None
