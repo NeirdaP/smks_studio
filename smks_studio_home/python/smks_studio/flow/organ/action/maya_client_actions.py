@@ -405,5 +405,5 @@ class ExportVRayAttributesToAsset(flow.Action):
 
         os.remove(tmp_file)
 
-        self.message.set('\n'.join(message))
+        self.message.set('<br/>\n'.join(message))
         return self.get_result(close=False)

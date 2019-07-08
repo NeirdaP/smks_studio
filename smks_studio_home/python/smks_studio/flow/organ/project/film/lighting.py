@@ -966,6 +966,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
     _lighting = flow.Parent(3)
     _shot = flow.Parent(4)
 
+    message = flow.Param('').ui(editor='textarea', editable=False, html=True)
     to_mod = flow.Param(True).ui(editor="bool", editable=False)
     to_setup = flow.Param(True).ui(editor="bool", editable=False)
 
@@ -997,8 +998,12 @@ class ExportVrayAttributesJob(MayaLocalJob):
         step = step + 1
         self._lighting.tools.export_vray_attributes.run('')
 
-        worker.message(self._lighting.tools.export_vray_attributes.message.get())
         worker.set_progress(step, nb_step, 'Done !\n')
+
+    def finish(self):
+        self.status.set('DONE')
+        self.progress.set(100)
+        self.message.set(self._lighting.tools.export_vray_attributes.message.get())
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
@@ -1037,7 +1042,7 @@ class LightingMayaShotTaskScene(MayaShotTaskScene):
     ICON = 'maya_lighting'
 
     export_vray_attributes = flow.Child(ExportVrayAttributesAction)
-    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs).ui(hidden=True)
+    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs)
 
 
 class Lighting(ShotTask):
