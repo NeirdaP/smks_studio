@@ -975,17 +975,30 @@ class ExportVrayAttributesJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
-        print "CACA"
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+
         worker.set_log_filename(self.get_log_filename())
 
+        nb_step = 3
+        step = 0
+
         worker.message('Export VRay Attributes ')
-        worker.set_progress(0, 2, 'Initialise Job.')
+        worker.set_progress(step, nb_step, 'Initialise Job.')
+        step = step + 1
         self._lighting.tools.export_vray_attributes.to_mod.set(self.to_mod.get())
         self._lighting.tools.export_vray_attributes.to_setup.set(self.to_setup.get())
         self._lighting.tools.export_vray_attributes.open_scene_after_export.set(False)
-        worker.set_progress(1, 2, 'Export...')
+
+        worker.set_progress(step, nb_step, 'Opening %s' % self._scene.path())
+        step = step + 1
+        maya_module.open_scene(self._scene.path(), None, worker.message)
+
+        worker.set_progress(step, nb_step, 'Export...')
+        step = step + 1
         self._lighting.tools.export_vray_attributes.run('')
-        worker.set_progress(2, 2, 'Done !')
+
+        worker.message(self._lighting.tools.export_vray_attributes.message.get())
+        worker.set_progress(step, nb_step, 'Done !\n')
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
