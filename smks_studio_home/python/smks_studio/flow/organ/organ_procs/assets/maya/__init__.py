@@ -1111,6 +1111,7 @@ def create_template_sky():
     dome_light = cmds.shadingNode('VRayLightDomeShape', asLight=True)
     cmds.setAttr(dome_light + '.invisible', 0)
     cmds.setAttr(dome_light + '.domeSpherical', 1)
+    cmds.setAttr(dome_light + '.intensityMult', 1.5)
     cmds.setAttr(dome_light + '.locatorScale', 3)
     cmds.setAttr(dome_light + ".texResolution", 1024)
 
@@ -1144,7 +1145,7 @@ def create_template_sky():
 def create_render_template_scene(shader):
     import maya.cmds as cmds
 
-    sphere = cmds.polySphere(sx=15, sy=15, r=5)[0]
+    sphere = cmds.polySphere(sx=30, sy=30, r=5)[0]
     cmds.setAttr(sphere+".translateY", 10)
     sphere_shape = cmds.listRelatives(sphere, shapes=True)[0]
     shdSG = cmds.sets(name='%sSG' % sphere_shape, empty=True, renderable=True, noSurfaceShader=True)
@@ -1153,7 +1154,7 @@ def create_render_template_scene(shader):
 
     plane = cmds.polyPlane(width=60, height=60, sx=15, sy=15)[0]
     plane_shape = cmds.listRelatives(plane, shapes=True)[0]
-    shdSG = cmds.sets(name='%sSG' % plane_shape, empty=True, renderable=True, noSurfaceShader=True)
+    plane_shd_group = cmds.sets(name='%sSG' % plane_shape, empty=True, renderable=True, noSurfaceShader=True)
 
     plane_file = cmds.shadingNode('file', name=plane + '_file', asTexture=True)
     pattern_shader = cmds.createNode('VRayMtl')
@@ -1162,16 +1163,16 @@ def create_render_template_scene(shader):
     cmds.setAttr(plane_file + '.filterType', 0)
 
     cmds.connectAttr(plane_file + '.outColor', pattern_shader + '.color')
-    cmds.connectAttr('%s.outColor' % pattern_shader, '%s.surfaceShader' % shdSG)
+    cmds.connectAttr('%s.outColor' % pattern_shader, '%s.surfaceShader' % plane_shd_group)
 
     # cmds.setAttr(pattern_shader + ".illumColor", 0.1, 0.1, 0.1, type="double3")
 
-    cmds.sets(plane_shape, e=True, forceElement=shdSG)
+    cmds.sets(plane_shape, e=True, forceElement=plane_shd_group)
 
-    light = cmds.directionalLight(rotation=(-90, 15, 50), intensity=1, decayRate=1)
+    light = cmds.directionalLight(rotation=(-90, 15, 50), intensity=1.2, decayRate=1)
 
     sky_lights = create_template_sky()
-    return [sphere_shape, plane_shape, sphere, shdSG, light] + sky_lights
+    return [sphere, plane, shdSG, plane_shd_group, pattern_shader, light] + sky_lights
 
 
 def render_vray(output, width, height, format='png'):
@@ -1185,8 +1186,15 @@ def render_vray(output, width, height, format='png'):
     cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
     cmds.setAttr(name + ".height", width)
     cmds.setAttr(name + ".width", height)
+    cmds.setAttr(name + ".globopt_geom_displacement", 1)
+    cmds.setAttr(name + ".globopt_render_viewport_subdivision", 1)
+    cmds.setAttr(name + ".ddisplac_maxSubdivs", 64)
     cmds.undoInfo(closeChunk=True)
-    cmds.vrend()
+    try:
+        cmds.vrend()
+    except Exception:
+        pass
+    cmds.undo()
 
 
 def create_template_camera(targets):
