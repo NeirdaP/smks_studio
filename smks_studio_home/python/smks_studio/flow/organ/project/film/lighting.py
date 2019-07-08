@@ -12,9 +12,7 @@ from ...event_log import EventLog
 from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
-from ...muster.submit import ImageSettingsGroup, VrakSettingsGroup, VrakRenderEidsValue, SettingValue
-
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction, ExportVRayAttributesToAsset
 
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit
 
@@ -534,7 +532,9 @@ class MayaContextTools(flow.Object):
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
-    
+    # export_to_asset_mod = flow.Child(ExportToAssetMod)
+    export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
+
     vrak_tools = flow.Child(MayaContextVrakTools)
 
 
@@ -567,7 +567,8 @@ class InitCastingVrakStageAction(flow.Action):
         
     def run(self, button):
         self._casting_stage.do_initialize(messager=self.message.set)
-        
+
+
 class CastingVrakStage(VrakStage):
     
     _lighting = flow.Parent()
@@ -960,9 +961,70 @@ class OpenSceneAction(flow.Action):
         return self._lighting_parent.scene.maya_edit.run(button)
 
 
+class ExportVrayAttributesJob(MayaLocalJob):
+    _scene = flow.Parent(2)
+    _lighting = flow.Parent(3)
+    _shot = flow.Parent(4)
+
+    to_mod = flow.Param(True).ui(editor="bool", editable=False)
+    to_setup = flow.Param(True).ui(editor="bool", editable=False)
+
+    def get_log_filename(self):
+        log_path = os.path.normpath(
+            self._scene.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def run_job(self, worker):
+        print "CACA"
+        worker.set_log_filename(self.get_log_filename())
+
+        worker.message('Export VRay Attributes ')
+        worker.set_progress(0, 2, 'Initialise Job.')
+        self._lighting.tools.export_vray_attributes.to_mod.set(self.to_mod.get())
+        self._lighting.tools.export_vray_attributes.to_setup.set(self.to_setup.get())
+        self._lighting.tools.export_vray_attributes.open_scene_after_export.set(False)
+        worker.set_progress(1, 2, 'Export...')
+        self._lighting.tools.export_vray_attributes.run('')
+        worker.set_progress(2, 2, 'Done !')
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+    def get_project_tools_path(self):
+        project = self.root().project()
+        return project.get_tools_path()
+
+    def get_maya_settings(self):
+        return self._shot.get_settings().get_maya_settings_dict()
+
+
+class ExportVrayAttributesJobs(Jobs):
+
+    def mapped_type(cls):
+        return ExportVrayAttributesJob
+
+
+class ExportVrayAttributesAction(RunJobAction):
+
+    _lighting_scene = flow.Parent()
+
+    to_mod = flow.Param(True).ui(editor="bool")
+    to_setup = flow.Param(True).ui(editor="bool")
+
+    def _get_jobs(self, button):
+        return self._lighting_scene.export_vray_attributes_jobs
+
+    def _configure_job(self, job, button):
+        job.to_mod.set(self.to_mod.get())
+        job.to_setup.set(self.to_setup.get())
+
+
 class LightingMayaShotTaskScene(MayaShotTaskScene):
 
     ICON = 'maya_lighting'
+
+    export_vray_attributes = flow.Child(ExportVrayAttributesAction)
+    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs).ui(hidden=True)
 
 
 class Lighting(ShotTask):

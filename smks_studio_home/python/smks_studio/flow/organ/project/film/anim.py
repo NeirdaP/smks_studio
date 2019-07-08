@@ -12,7 +12,7 @@ from ...utils.python import get_call_script
 
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction, ExportToAssetMod
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -480,127 +480,6 @@ class CreateCFXExportSetsAction(MayaToolActionScript):
         cfx_asset_namespaces = self._anim_task.shot.casting.get_cfx_asset_namespaces()
         _do_create_cfx_export_sets(cfx_asset_namespaces)
         return self.get_result(close=True)
-
-
-class ExportToAssetMod(flow.Action):
-    _anim = flow.Parent(2)
-
-    CANCEL, OK = 'Cancel', 'Export !'
-
-    def allow_context(self, context):
-        try:
-            import maya.cmds
-        except ImportError:
-            return False
-        return self._anim.is_workcase()
-
-    def get_buttons(self):
-        from ...organ_procs import utils
-
-        try:
-            destination = self._anim.get_case_asset()
-        except Exception:
-            destination = None
-        if destination:
-            destination = destination.mod.scene.path()
-            ok, why = utils.can_write(destination, True, lambda x: None)
-            if ok:
-                self.message.set("You are about to export the current scene into %r" % destination)
-                return [self.CANCEL, self.OK]
-            self.message.set('Cannot save %s: %s' % (destination, why))
-        else:
-            self.message.set("Cannot find corresponding asset !")
-        return [self.CANCEL]
-
-    def run(self, button):
-        import tempfile
-        import os
-
-        import maya.cmds as cmds
-        from ...organ_procs.assets.maya import add_selection_to_set
-
-        if button == self.CANCEL:
-            return
-        current_scene = cmds.file(q=True, sn=True)
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
-
-        asset = self._anim.get_case_asset()
-        destination = asset.mod.scene.path()
-
-        cmds.file(rename=tmp_file)
-        cmds.file(save=True)
-
-        parents = []
-        bksn_content = []
-        to_remove = set()
-        for reference in cmds.ls(type='reference'):
-            try:
-                nodes = cmds.referenceQuery(reference, nodes=True)
-            except RuntimeError:
-                continue
-            nodes = cmds.ls(nodes, long=True)
-            sets = cmds.ls(nodes, type='objectSet') or []
-            for object_set in sets:
-                if not cmds.sets(object_set, q=True, renderable=True):
-                    content = cmds.sets(object_set, q=True, nodesOnly=True) or []
-                    bksn_content += cmds.ls(content, visible=True) or []
-            parents.append(nodes[0])
-
-        cmds.select(cmds.ls(visible=True))
-        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True,
-                  type='mayaAscii')
-        cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
-
-        to_select = []
-        for object in bksn_content:
-            if cmds.ls(object):
-                to_select.append(object)
-            else:
-                print "WARNING: Cannot find %r !" % object
-        cmds.select(to_select)
-        add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
-
-        exported = []
-        for obj in parents:
-            parent = cmds.listRelatives(obj, parent=True, fullPath=True)
-            if parent:
-                obj = cmds.parent(obj, world=True)
-                exported += obj
-                to_remove.add(parent[0])
-
-        asset_group = cmds.group(n='asset_group')
-        exported = cmds.parent(exported, asset_group)
-
-        for obj in (exported + cmds.listRelatives(exported, allDescendents=True)):
-            try:
-                namespace = cmds.ls(obj, showNamespace=True)[1]
-            except IndexError:
-                continue
-            if namespace:
-                try:
-                    cmds.rename(obj, obj.rsplit(':', 1)[-1])
-                except RuntimeError:  # Read-Only
-                    pass
-
-        for obj in to_remove:
-            if not cmds.ls(obj):
-                continue
-            parents = [obj]
-            while cmds.listRelatives(parents[-1], parent=True):
-                parents = parents + cmds.listRelatives(parents[-1], parent=True, fullPath=True)
-            for parent in parents:
-                try:
-                    print "Deleting", parent
-                    cmds.delete(parent)
-                except (ValueError, RuntimeError):
-                    pass
-        cmds.file(save=True)
-        asset.mod.scene.maya_edit.run('')
-
-        cmds.file(tmp_file, open=True, options="v=0;", force=True, type="mayaAscii")
-        cmds.file(rename=current_scene)
-
-        os.remove(tmp_file)
 
 
 class BaseMayaContextTools(flow.Object):
