@@ -969,6 +969,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
     message = flow.Param('').ui(editor='textarea', editable=False, html=True)
     to_mod = flow.Param(True).ui(editor="bool", editable=False)
     to_setup = flow.Param(True).ui(editor="bool", editable=False)
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool")
 
     def get_log_filename(self):
         log_path = os.path.normpath(
@@ -988,6 +989,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
         step = step + 1
         self._lighting.tools.export_vray_attributes.to_mod.set(self.to_mod.get())
         self._lighting.tools.export_vray_attributes.to_setup.set(self.to_setup.get())
+        self._lighting.tools.export_vray_attributes.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
         self._lighting.tools.export_vray_attributes.open_scene_after_export.set(False)
 
         worker.set_progress(step, nb_step, 'Opening %s' % self._scene.path())
@@ -1028,6 +1030,7 @@ class ExportVrayAttributesAction(RunJobAction):
 
     to_mod = flow.Param(True).ui(editor="bool")
     to_setup = flow.Param(True).ui(editor="bool")
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
 
     def _get_jobs(self, button):
         return self._lighting_scene.export_vray_attributes_jobs
@@ -1035,6 +1038,7 @@ class ExportVrayAttributesAction(RunJobAction):
     def _configure_job(self, job, button):
         job.to_mod.set(self.to_mod.get())
         job.to_setup.set(self.to_setup.get())
+        job.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
 
 
 class LightingMayaShotTaskScene(MayaShotTaskScene):
