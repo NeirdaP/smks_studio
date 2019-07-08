@@ -28,7 +28,7 @@ class Form(QtWidgets.QFrame):
         self.form_layout.addItem(item)
 
 
-class FileViewer(QtWidgets.QFrame):
+class FileViewer(QtWidgets.QWidget):
 
     class Editor(QtWidgets.QWidget):
 
@@ -84,7 +84,7 @@ class FileViewer(QtWidgets.QFrame):
         self.width_step = 300
         self._current_oid = ''
 
-        self.main_layout = QtWidgets.QVBoxLayout()
+        self.main_layout = QtWidgets.QVBoxLayout(self)
         self.setLayout(self.main_layout)
 
         self.hide_button = QtWidgets.QPushButton("hide")
@@ -139,27 +139,22 @@ class FileViewer(QtWidgets.QFrame):
         v_layout.addStretch()
 
         layout = QtWidgets.QHBoxLayout()
-        self.layout().addLayout(layout)
         layout.addWidget(self.thumbnail_label, 20)
         layout.addLayout(v_layout, 70)
         layout.addStretch(10)
+        self.layout().addLayout(layout)
 
         self.setStyleSheet(
-            "QAbstractButton {"
+            "QToolButton {"
             " border: 1px solid palette(light);"
             "} "
-            "QAbstractButton:hover {"
+            "QToolButton:hover {"
             " border: 1px solid palette(mid);"
             "} "
-            "QAbstractButton:pressed {"
+            "QToolButton:pressed {"
             " border: 1px solid palette(dark);"
             "}"
         )
-
-        self.setAutoFillBackground(True)
-        self.thumbnail_edit_btn.setAutoFillBackground(True)
-
-        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
 
     def current_oid(self):
         return self._current_oid
@@ -201,12 +196,13 @@ class FileViewer(QtWidgets.QFrame):
             if text is None:
                 text = ' '.join(path[-1].split('_'))
                 text = text.title()
-            editor = QtWidgets.QPushButton()
+            editor = QtWidgets.QToolButton()
             icon = data.get('action_icon')
             if icon:
                 if not isinstance(icon, tuple):
                     icon = ('icons.flow', icon)
                 editor.setIcon(get_icon(icon))
+                editor.setIconSize(editor.sizeHint())
             else:
                 editor.setText(text)
             editor.setToolTip(text)
