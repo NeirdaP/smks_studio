@@ -308,9 +308,6 @@ class ImportDialog(QtWidgets.QDialog):
         if not self.file_edit.text():
             update_style(self, self.file_edit, '', lambda x: (False, 'Please select a file'))
             return
-        if not os.path.isfile(self.file_edit.text()):
-            update_style(self, self.file_edit, '', lambda x: (False, 'This file is not valid !'))
-            return
         if not self.file_form.category_box.currentText():
             update_style(self.file_form, self.file_form.category_box, '', lambda x: (False, 'Please select a category'))
             return
