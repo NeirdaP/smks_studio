@@ -374,6 +374,10 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
         maya_objects = maya_objects + (cmds.listRelatives(maya_objects, shapes=True) or [])
         objects = cmds.ls(maya_objects, geometry=True, lights=True)
         shaders = maya_utils.get_shaders_from_objects(objects)
+        if not shaders:
+            cmds.confirmDialog(title='Fail', message="No shaders found !", button=['Ok'],
+                               defaultButton='Ok', dismissString='Ok')
+            return
 
         cmds.undoInfo(openChunk=True)
         hidden = cmds.ls(shapes=True, geometry=True)
@@ -396,6 +400,8 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
 
 class ImportIntoSceneAction(flow.Action):
 
+    ICON = 'import_in_maya'
+
     _file = flow.Parent()
 
     def allow_context(self, context):
@@ -415,7 +421,11 @@ class ImportIntoSceneAction(flow.Action):
 
 class SelectInMayaAction(flow.Action):
 
+    ICON = 'maya_select'
+
     _file = flow.Parent()
+
+    CANCEL = 'Cancel'
 
     def allow_context(self, context):
         try:
@@ -429,10 +439,13 @@ class SelectInMayaAction(flow.Action):
 
     def get_buttons(self):
         self.message.set("This resource was not imported or has been moved")
-        return ['Ok']
+        return [self.CANCEL]
 
     def run(self, button):
         import maya.cmds as cmds
+
+        if button == self.CANCEL:
+            return
 
         objects = self._file.matching_maya_objects()
         cmds.select(objects)
@@ -440,7 +453,11 @@ class SelectInMayaAction(flow.Action):
 
 class AssignInMayaAction(flow.Action):
 
+    ICON = 'assign_material'
+
     _file = flow.Parent()
+
+    CANCEL = 'Cancel'
 
     def allow_context(self, context):
         try:
@@ -450,22 +467,31 @@ class AssignInMayaAction(flow.Action):
         return isinstance(self._file._files, ShadersList)
 
     def needs_dialog(self):
-        return False
+        import maya.cmds as cmds
+        return not cmds.ls(sl=True)
 
     def get_buttons(self):
-        self.message.set("This resource was not imported or has been moved")
-        return ['Ok']
+        self.message.set("Please select the target to which you want to assign material")
+        return [self.CANCEL]
 
     def run(self, button):
         import maya.cmds as cmds
+
+        if button == self.CANCEL:
+            return
+
         if not self._file.exists_in_current_scene():
             self._file.import_in_maya()
-        objects = cmds.ls(self._file.matching_maya_objects())
-        for obj in objects:
-            if cmds.listConnections(obj, type="shadingEngine"):
-                print obj, cmds.listConnections(obj, type="shadingEngine")
-                cmds.hyperShade(assign=obj)
-                break
+        shaders = cmds.ls(self._file.matching_maya_objects())
+        objects = cmds.ls(sl=True)
+        for shader in shaders:
+            shader = cmds.ls(shader, materials=True)
+            if not shader:
+                continue
+            cmds.select(shader)
+            for object in objects:
+                cmds.hyperShade(shader, assign=object)
+            break
 
 
 class ShowAllImported(flow.Action):
@@ -527,19 +553,25 @@ class RenderThumbnailAction(ThumbnailAction):
         hidden = cmds.ls(shapes=True, geometry=True)
         cmds.hide(hidden)
         for shader in shaders:
-
+            shader = cmds.ls(shader, materials=True)
+            if not shader:
+                continue
+            shader = shader[0]
             cmds.undoInfo(openChunk=True)
             created_objects = []
             try:
                 created_objects = maya_utils.create_render_template_scene(shader)
                 created_objects += maya_utils.create_template_camera(created_objects)
                 cmds.undoInfo(closeChunk=True)
-            except RuntimeError:
+            except RuntimeError as e:
+                print e
                 cmds.undoInfo(closeChunk=True)
+                cmds.undo()
             else:
                 maya_utils.render_vray(os.path.join(tmp_folder, 'thumbnail'), 512, 512)
-
+                cmds.undo()
                 rendered = os.listdir(tmp_folder)
+                print rendered
                 if rendered:
                     self._file.set_thumbnail(os.path.join(tmp_folder, rendered[0]))
                     break
@@ -548,6 +580,7 @@ class RenderThumbnailAction(ThumbnailAction):
 
         cmds.showHidden(hidden)
         cmds.select(current_selection)
+
 
 class BlastThumbnailAction(ThumbnailAction):
 
@@ -587,7 +620,7 @@ class MayaFile(LibraryFile):
 
     LIBRARY_NAMESPACE = "LIBRARY"
     LIBRARY_GROUP = "LIBRARY:GROUP"
-    LIBRARY_SET = "LIBRARY:SET"
+    LIBRARY_SET = "LIBRARY_SET"
 
     PATH_ATTR = "library_path"
     CATEGORY_ATTR = "library_category"
