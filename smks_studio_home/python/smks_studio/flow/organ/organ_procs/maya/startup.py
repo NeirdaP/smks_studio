@@ -184,6 +184,9 @@ def generic_init():
             print('Loading %s Plugin...' % plugin)
             maya.cmds.loadPlugin(plugin)
 
+    # prevent incremental save
+    maya.cmds.optionVar(iv=("isIncrementalSaveEnabled", 0))
+
     install_kabaret_client()
     install_env()
 
