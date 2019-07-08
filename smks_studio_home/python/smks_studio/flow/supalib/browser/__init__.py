@@ -30,7 +30,7 @@ class AvailableTags(flow.values.ChoiceValue):
 
 class AddTagAction(flow.Action):
 
-    ICON = ('icons.gui', 'tags')
+    ICON = 'tags'
 
     _tags = flow.Parent()
     _files = flow.Parent(3)
@@ -64,7 +64,7 @@ class AddTagAction(flow.Action):
 
 class FileTags(flow.values.MultiChoiceValue):
 
-    ICON = ('icons.gui', 'tags')
+    ICON = 'tags'
     STRICT_CHOICES = False
 
     defaults = flow.Param('')
@@ -116,7 +116,7 @@ class RenameFileAction(flow.Action):
 
 class ExploreFileAction(flow.Action):
 
-    ICON = ('icons.gui', 'open-folder')
+    ICON = 'open_folder'
 
     _file = flow.Parent()
 
@@ -132,7 +132,7 @@ class ExploreFileAction(flow.Action):
 
 class OpenFileAction(flow.Action):
 
-    ICON = 'file'
+    ICON = 'file_edit'
 
     _file = flow.Parent()
 
@@ -211,6 +211,17 @@ class ChooseThumbnailAction(ThumbnailAction):
             self._file.touch()
 
 
+class OpenThumbnailAction(ThumbnailAction):
+
+    _file = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        os.startfile(self._file.get_original_thumbnail_path())
+
+
 class DeleteFileAction(flow.Action):
 
     ICON = ('icons.gui', 'opened_garbage')
@@ -255,6 +266,7 @@ class LibraryFile(flow.Object):
 
     choose_thumbnail = flow.Child(ChooseThumbnailAction).ui(label="Choose Thumbnail")
     set_thumbnail_from_snapshot = flow.Child(SetThumbnailFromSnapshotAction).ui(label="Take Snapshot")
+    open_thumbnail = flow.Child(OpenThumbnailAction).ui(label="Open Thumbnail")
 
     tags = flow.Param(FileTags.get_default(), FileTags).watched()
 
@@ -285,6 +297,9 @@ class LibraryFile(flow.Object):
 
     def get_thumbnail_path(self):
         return self._files.get_thumbnail_path(self.path.get())
+
+    def get_original_thumbnail_path(self):
+        return self._files.get_original_thumbnail_path(self.path.get())
 
     def child_value_changed(self, child_value):
         if not self._set:
@@ -380,6 +395,7 @@ class AssetList(flow.DynamicMap):
 
     SEARCH_INFO_KEY = '_search_info_'
     THUMBNAIL_KEY = '_thumbnail_path'
+    ORIGINAL_THUMBNAIL_KEY = '_orig_thumbnail_path'
 
     def __init__(self, parent, name):
         super(AssetList, self).__init__(parent, name)
@@ -444,7 +460,9 @@ class AssetList(flow.DynamicMap):
         file_document['_path'] = path
         file_document['_category'] = self.CATEGORY
         file_document[self.SEARCH_INFO_KEY] = self._search_info_from(file_document)
-        file_document[self.THUMBNAIL_KEY] = self.compute_thumbnail_path(path)
+        thumb, original_thumb = self.compute_thumbnail_path(path)
+        file_document[self.THUMBNAIL_KEY] = thumb
+        file_document[self.ORIGINAL_THUMBNAIL_KEY] = original_thumb
         if 'name' not in file_document:
             file_document['name'] = os.path.splitext(os.path.basename(path)[0])
 
@@ -504,12 +522,18 @@ class AssetList(flow.DynamicMap):
         if not os.path.exists(thumb_path):
             os.makedirs(thumb_path)
         file_thumb = os.path.join(thumb_path, os.path.basename(file_path) + '.png')
-        return file_thumb
+        original_file_thumb = os.path.join(thumb_path, 'ORIG_' + os.path.basename(file_path) + '.png')
+        return file_thumb, original_file_thumb
 
     def get_thumbnail_path(self, file_path):
         key = self.get_key(file_path)
         data = self.files.get_key(key)
         return data.get(self.THUMBNAIL_KEY)
+
+    def get_original_thumbnail_path(self, file_path):
+        key = self.get_key(file_path)
+        data = self.files.get_key(key)
+        return data.get(self.ORIGINAL_THUMBNAIL_KEY)
 
     def get_file_display_name(self, file_path):
         key = self.get_key(file_path)
@@ -762,13 +786,14 @@ class Files(flow.Object):
     def import_thumbnail(self, category, file_path, thumbnail):
         from qtpy import QtGui, QtCore
 
-        file_thumbnail_path = self.assets[category].compute_thumbnail_path(file_path)
+        file_thumbnail_path, original_thumbnail_path = self.assets[category].compute_thumbnail_path(file_path)
         if isinstance(thumbnail, basestring):
             thumb = QtGui.QImage(thumbnail)
             if thumb.isNull():
                 raise RuntimeError("%r is not a valid thumbnail" % thumb)
         else:
             thumb = thumbnail
+        thumb.save(original_thumbnail_path, "PNG")
         thumb = thumb.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
         thumb.save(file_thumbnail_path, "PNG")
 
