@@ -225,10 +225,10 @@ class ExportToAssetMod(flow.Action):
                     bksn_content += cmds.ls(content, visible=True) or []
             parents.append(nodes[0])
 
-        cmds.select(cmds.ls(transforms=True, geometry=True, visible=True))
+        cmds.select(cmds.ls(visible=True))
         cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True,
                   type='mayaAscii')
-        cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
+        cmds.file(destination, ignoreVersion=False, open=True, options="v=0;", force=True, type="mayaAscii")
 
         to_select = []
         for object in bksn_content:
