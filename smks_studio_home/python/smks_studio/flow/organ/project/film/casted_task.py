@@ -36,6 +36,15 @@ class CastedTask(Task):
     def get_settings(self):
         return self.shot.get_settings()
 
+    def get_maya_settings(self):
+        return self.get_settings().maya
+
+    def get_image_settings(self):
+        return self.get_settings().image
+
+    def env_namespace(self):
+        return self.name().title()
+
 
 def get_casted_path_basename(Object):
     ext = Object.path_extension()
@@ -67,13 +76,18 @@ class CastedTaskAlembicArchive(AlembicArchive):
     
     def path_basename(self):
         return get_casted_path_basename(self)
-    
+
+
 class CastedTaskMayaScene(MayaScene):
 
     _casted_asset_task = flow.Parent()
 
     def path_basename(self):
         return get_casted_path_basename(self)
+
+    def get_environment_namespace(self):
+        return self._casted_asset_task.env_namespace()
+
 
 class CastedTaskFolder(ReversionFolder):
     

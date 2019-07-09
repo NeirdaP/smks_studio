@@ -162,11 +162,12 @@ class InitHairSceneGroup(flow.Object):
 
     submit = flow.Child(SubmitInitHairSceneAction)
     jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc")
-    
+
+
 class HairScene(CastedTaskMayaScene):
     pass
+
 
 class HairSceneTools(flow.Object):
     
     supa_save = flow.Child(SupaSaveClientAction)
-    
