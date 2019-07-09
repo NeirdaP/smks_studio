@@ -1,3 +1,5 @@
+import os
+
 # lib imports
 
 import kabaret.flow as flow
@@ -5,11 +7,238 @@ from .path import FileMixin, FolderMixin
 from ..action.edit_action import ExploreEditAction
 from ..utils.html import HtmlInfoLine
 
+from browsing.browser import BrowserItem, Entry, SeqItem, DirItem, FileItem
+
 
 # kabaret.flow.objects imports
 # smks_studio.flow.organ imports
 
 # smks_studio imports
+
+
+class UpdateDependencies(flow.Action):
+
+    _dependencies = flow.Parent()
+    _file = flow.Parent(3)
+
+    CANCEL, FORCE, OK = 'Cancel', 'Update Anyway', 'Update'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        last_modification = self._file.modification_date()
+        if last_modification < self._dependencies.last_update.get():
+            self.message.set("Dependencies is already up-to-date, want you update it anyway ?")
+            return [self.CANCEL, self.FORCE]
+        self.message.set("This action will check all dependencies findable in %s and update the dependencies list"
+                          % self._file.path())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._dependencies.update(button == self.FORCE)
+        self._dependencies.touch()
+
+
+class DependencyBrowser(flow.DynamicMap):
+
+    _file = flow.Parent(2)
+
+    _files = flow.OrderedStringSetParam()
+    last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
+    update_dependencies = flow.Child(UpdateDependencies)
+
+    @classmethod
+    def mapped_type(cls):
+        return BrowserItem
+
+    def __init__(self, parent, name):
+        super(DependencyBrowser, self).__init__(parent, name)
+        self._entry_cache = {}
+
+    def __len__(self):
+        """
+        avoid refresh cache while we just asking number of items
+        """
+        self.ensure_cache_is_updated()
+        return len(self._entry_cache)
+
+    def ensure_cache_is_updated(self):
+        if self._entry_cache is None:
+            self.refresh_cache()
+
+    def has_mapped_name(self, name):
+        self.ensure_cache_is_updated()
+        return name in self._entry_cache.keys()
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self.refresh_cache()
+        return sorted(self._entry_cache.keys())
+
+    def _configure_child(self, child):
+        child.set_file_entry(self._entry_cache[child.name()])
+
+    def columns(self):
+        return ['File']
+
+    def _fill_row_cells(self, row, item):
+        row['File'] = item.display_name.get()
+
+    def _fill_row_style(self, style, item, row):
+        if not os.path.exists(item.full_path.get()):
+            style['icon'] = 'dead_file'
+
+    def _get_mapped_item_type(self, mapped_name):
+        if self._entry_cache[mapped_name].is_seq():
+            return SeqItem
+
+        elif self._entry_cache[mapped_name].is_dir():
+            return DirItem
+
+        else:
+            return FileItem
+
+    def clear(self):
+        item_names = self._entry_cache.keys()
+        self._entry_cache.clear()
+
+        for name in item_names:
+            try:
+                self._mng.destroy_child(name)
+            except flow.MissingChildError:
+                # was not yet instantiated, nothing to destroy
+                pass
+
+    def refresh_cache(self):
+        import os
+
+        self.clear()
+
+        for i, file in enumerate(self._files.get()):
+            attr_name = 'C%04i' % (i,)
+            directory, basename = os.path.split(file)
+            entry = Entry.from_path('', directory, basename)
+            self._entry_cache[attr_name] = entry
+
+    def files(self):
+        return self._files.get()
+
+    def set(self, dependencies):
+        import time
+        self._files.revert_to_default()
+        for file in dependencies:
+            self._files.add(file, 0)
+        self.last_update.set(time.time())
+
+    def update(self, force=False):
+        if not force:
+            last_modification = self._file.modification_date()
+            if last_modification < self.last_update.get():
+                return
+        self.set(self._file.list_dependencies())
+
+
+class PackageAction(flow.Action):
+
+    _file = flow.Parent(2)
+    _dependencies = flow.Parent()
+
+    CANCEL, OK = 'Cancel', 'Let\'s Do This Bro !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("This action will fetch all dependencies of %s and bring it into %s folder"
+                         % (self._file.path(), self._file.path() + '.dependencies'))
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        import os
+        import shutil
+        import re
+
+        if button == self.CANCEL:
+            return
+        self._dependencies.list.update()
+
+        dependencies = self._dependencies.list.files()
+        replacements = []
+        if dependencies:
+            dependencies_folder = self._file.path() + '.dependencies'
+            try:
+                os.makedirs(dependencies_folder)
+            except OSError:
+                pass
+            separator_regex = re.compile(r"((\\|/)+)")
+            for path in dependencies:
+                if os.path.isfile(path):
+                    separator = separator_regex.search(path).group(1)
+                    new_path = separator.join(dependencies_folder.replace('\\', '/').split('/') + [os.path.basename(path)])
+                    try:
+                        shutil.copyfile(path, new_path)
+                    except (IOError, shutil.Error) as e:
+                        print e
+                        new_path = path
+                    else:
+                        if '\\' in path:
+                            new_path = new_path.replace("/", "\\")
+                        else:
+                            new_path = new_path.replace("\\", "/")
+                else:
+                    new_path = path
+                replacements.append((path, new_path))
+
+        file_content = []
+        with open(self._file.path(), "rb") as fp:
+            while 1:
+                data = fp.read(16)
+                if not data:
+                    break
+                try:
+                    data.decode('utf-8')  # from binary to text
+                except UnicodeError:
+                    file_content.append(bytearray(data))
+                else:
+                    file_content.append(data)
+
+        if file_content:
+            current_text = ''
+            new_content = []
+            for data in file_content:
+                try:
+                    data.encode('utf-8')
+                except (AttributeError, UnicodeError):
+                    if current_text:
+                        for old, new in replacements:
+                            if old != new:
+                                current_text = current_text.replace(old, new)
+                        new_content.append(current_text)
+                        current_text = ''
+                    new_content.append(data)
+                else:
+                    current_text = current_text + data
+            if current_text:
+                for old, new in replacements:
+                    if old != new:
+                        current_text = current_text.replace(old, new)
+                new_content.append(current_text)
+            with open(self._file.path(), 'wb') as fp:
+                for data in new_content:
+                    fp.write(data)
+
+        self._dependencies.list.set([new_path for p, new_path in replacements])
+        self._dependencies.touch()
+
+
+class Dependencies(flow.Object):
+
+    ICON = 'dependency'
+
+    list = flow.Child(DependencyBrowser)
+    package = flow.Child(PackageAction)
 
 
 class File(flow.Object, FileMixin):
@@ -20,6 +249,7 @@ class File(flow.Object, FileMixin):
     exists = flow.Computed(cached=False).ui(editor='bool')
 
     explore = flow.Child(ExploreEditAction)
+    dependencies = flow.Child(Dependencies)
     
     def compute_child_value(self, child_value):
         if child_value == self.filename:
@@ -35,11 +265,45 @@ class File(flow.Object, FileMixin):
     def _compute_exists(self):
         self.exists.set(self.path_exists())
 
+    def list_dependencies(self):
+        import re
+        dependencies = []
+
+        matcher = re.compile(r"\w:(\\|/)+(([\w. ]+)(\\|/)+)*([\w. =]+)(\\|/)?(\.\w+)?")
+        file_content = []
+        with open(self.path(), "rb") as fp:
+            while 1:
+                data = fp.read(16)
+                if not data:
+                    break
+                try:
+                    data.decode('utf-8')  # from binary to text
+                except UnicodeError:
+                    file_content.append(bytearray(data))
+                else:
+                    file_content.append(data)
+
+        if file_content:
+            current_text = ''
+            for data in file_content:
+                try:
+                    data.encode('utf-8')
+                except (AttributeError, UnicodeError) as e:
+                    for line in current_text.split('\n'):
+                        match = matcher.search(line)
+                        if match:
+                            dependencies.append(match.group())
+                    current_text = ''
+                else:
+                    current_text = current_text + data
+        return dependencies
+
     def summary(self):
         ret = HtmlInfoLine()
         if not self.exists.get():
             ret.add('File does not exists').red().bold()
         return ret.to_html()
+
 
 class CreateFolderAction(flow.Action):
 

@@ -3,6 +3,7 @@ import datetime
 
 DAY_IN_SECONDS = 60.0*60*24
 
+
 def friendly_day_delta(ts1, ts2):
     dt1 = datetime.datetime.fromtimestamp(ts1)
     dt2 = datetime.datetime.fromtimestamp(ts2)

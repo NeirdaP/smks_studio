@@ -215,6 +215,11 @@ class Browser(flow.DynamicMap):
     def _fill_row_cells(self, row, item):
         row['File'] = item.display_name.get()
 
+    def _fill_row_style(self, style, item, row):
+        super(Browser, self)._fill_row_style(style, item, row)
+        if not os.path.exists(item.full_path.get()):
+            style['icon'] = 'dead_file'
+
     def _get_mapped_item_type(self, mapped_name):
         if self._entry_cache[mapped_name].is_seq():
             return SeqItem
