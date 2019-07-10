@@ -77,15 +77,14 @@ class MyGroup(flow.Object):
 
 # lib imports
 
-import os
 import logging
 import subprocess
 
 import kabaret.flow as flow
 
 # kabaret.flow.objects imports
-from .edit_action import TextEditorsAction
-from .maya import MayaEnv2015
+from smks_studio.flow.organ.action.edit_action import TextEditorsAction
+
 
 class LocalJobLogEditAction(TextEditorsAction):
 
@@ -201,6 +200,26 @@ class LocalJob(flow.Action):
 #        subprocess.Popen(cmd, shell=True, env=env)
 
 
+class OrganLocalJob(LocalJob):
+
+    def submit(self):
+        import os
+        import sys
+        import smks_studio.flow.organ.jobs.worker.organ_worker as organ_worker
+
+        command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
+        env_dict = os.environ.copy()
+
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
+                                                            subprocess.list2cmdline(command_args))
+        subprocess.Popen(command_args, shell=shell, env=env_dict)
+
+
 class MayaLocalJob(LocalJob):
 
     def get_environment_namespace(self):
@@ -212,10 +231,11 @@ class MayaLocalJob(LocalJob):
 
     def submit(self):
         import os
+        import smks_studio.flow.organ.jobs.worker.maya_worker as maya_worker
 
         env = self.get_environment()
 
-        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
+        command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
         env_dict = env.get_env(self, base_environment=os.environ.copy())
 
         shell = False
@@ -232,7 +252,7 @@ class NukeLocalJob(LocalJob):
 
     def submit(self):
         import os
-        import smks_studio.flow.organ.nuke_worker as worker
+        import smks_studio.flow.organ.jobs.worker.nuke_worker as worker
 
         env = self.root().project().get_environment("Nuke")
 

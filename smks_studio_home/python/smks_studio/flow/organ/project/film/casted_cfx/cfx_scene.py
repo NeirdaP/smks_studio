@@ -6,7 +6,7 @@ import kabaret.flow as flow
 from ..blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
 from ....action.edit_action import ExploreEditAction
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 from ....file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ....utils.python import get_call_script

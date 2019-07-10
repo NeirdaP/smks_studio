@@ -18,7 +18,7 @@ from ...file.nuke import NukeScript
 from ...muster import submit as muster_submit
 
 # smks_studio.flow.organ imports
-from ...action.local_job import NukeLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
 

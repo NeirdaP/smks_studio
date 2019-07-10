@@ -7,7 +7,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from ...file.alembic import AlembicArchive
 from ...utils.python import get_call_script
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
 
 

@@ -6,13 +6,13 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from .asset_task import AssetTask, MayaTaskScene, Task
+from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...action.maya_client_actions import (
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction
 )
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
 from ...objectslib import cases
 

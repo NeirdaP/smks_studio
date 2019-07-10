@@ -9,7 +9,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ....utils.python import get_call_script
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....action.maya_client_actions import SupaSaveClientAction
 
 from ..casted_task import CastedTaskMayaScene

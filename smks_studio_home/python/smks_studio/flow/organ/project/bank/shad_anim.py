@@ -21,7 +21,7 @@ from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAc
 from .asset_task import AssetTask, MayaTaskScene
 from ...file.alembic import AlembicArchive
 from ...event_log import EventLog
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
 import smks_studio.flow.organ.organ_procs.assets.maya as maya_module

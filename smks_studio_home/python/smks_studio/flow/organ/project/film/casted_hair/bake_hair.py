@@ -5,7 +5,7 @@ import os
 
 import kabaret.flow as flow
 from ..casted_task import CastedTaskFolder
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....utils.python import get_call_script
 
 

@@ -1,7 +1,6 @@
 # lib imports
 
 import os
-import subprocess
 
 import kabaret.flow as flow
 
@@ -10,8 +9,6 @@ from ...file.path import FolderMixin
 from ...file.reversion_file import ReversionFolder
 from ...file.browsing.browser import PDPlayer
 from ...action.edit_action import ExploreEditAction
-from ...action.local_job import LocalJob, Jobs, RunJobAction
-
 
 from ...muster import submit as muster_submit
 

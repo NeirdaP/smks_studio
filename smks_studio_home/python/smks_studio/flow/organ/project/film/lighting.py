@@ -9,7 +9,7 @@ import kabaret.flow as flow
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...file.vrak import VrakStage
 from ...event_log import EventLog
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
 from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction, ExportVRayAttributesToAsset

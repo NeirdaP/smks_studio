@@ -10,7 +10,7 @@ from ...file.browsing.browser import FolderBrowser
 from ...file.reversion_file import ReversionFile
 
 from ...utils.python import get_call_script
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...action.edit_action import ExtensionBasedEditAction
 
 

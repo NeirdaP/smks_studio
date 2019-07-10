@@ -1,6 +1,6 @@
 # lib imports
 
-import os, sys
+import os
 import logging
 
 import kabaret.flow as flow
@@ -13,7 +13,7 @@ from ...file.path import FolderMixin
 from ...file.reversion_file import ReversionFolder
 from ...file.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
 from ...muster import submit as muster_submit
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
 
@@ -232,7 +232,7 @@ class BlastRenderJob(MayaLocalJob):
         env = MayaEnv2015(os.environ.copy())
 
         # mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
-        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.maya_worker', self.oid()]
         env_dict = env.get_env()
 
         creationflags = 0  # <- NOT USED, replaced by 'start cmd...' and shell=True
@@ -582,7 +582,6 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
             scene_object, vrak_object, output_path, maya_project_path,
             settings_dict
     ):
-        import smks_studio.flow.organ.run_mayapy  # check module
 
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
