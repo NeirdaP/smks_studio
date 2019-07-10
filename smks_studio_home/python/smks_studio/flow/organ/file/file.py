@@ -311,7 +311,7 @@ class Dependencies(flow.Object):
 
     list = flow.Child(DependencyBrowser)
     package = flow.Child(PackageAction)
-    package_jobs = flow.Child(PackageJobs)
+    package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
 
 class File(flow.Object, FileMixin):
