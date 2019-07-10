@@ -5,6 +5,7 @@ import os
 import kabaret.flow as flow
 from .path import FileMixin, FolderMixin
 from ..action.edit_action import ExploreEditAction
+from ..jobs.local_job import RunJobAction, Jobs, OrganLocalJob
 from ..utils.html import HtmlInfoLine
 
 from browsing.browser import BrowserItem, Entry, SeqItem, DirItem, FileItem
@@ -140,7 +141,7 @@ class DependencyBrowser(flow.DynamicMap):
         self.set(self._file.list_dependencies())
 
 
-class PackageAction(flow.Action):
+class PackageAction(RunJobAction):
 
     _file = flow.Parent(2)
     _dependencies = flow.Parent()
@@ -155,42 +156,92 @@ class PackageAction(flow.Action):
                          % (self._file.path(), self._file.path() + '.dependencies'))
         return [self.CANCEL, self.OK]
 
+    def _get_jobs(self, button):
+        return self._dependencies.package_jobs
+
+    def _configure_job(self, job, button):
+        pass
+
     def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        return super(PackageAction, self).run(button)
+
+
+class PackageJob(OrganLocalJob):
+    _dependencies = flow.Parent(2)
+    _file = flow.Parent(3)
+
+    def get_log_filename(self):
+        log_path = os.path.normpath(
+            self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def run_job(self, worker):
         import os
         import shutil
         import re
 
-        if button == self.CANCEL:
-            return
+        worker.set_log_filename(self.get_log_filename())
+
         self._dependencies.list.update()
 
         dependencies = self._dependencies.list.files()
         replacements = []
-        if dependencies:
-            dependencies_folder = self._file.path() + '.dependencies'
-            try:
-                os.makedirs(dependencies_folder)
-            except OSError:
-                pass
-            separator_regex = re.compile(r"((\\|/)+)")
-            for path in dependencies:
-                if os.path.isfile(path):
-                    separator = separator_regex.search(path).group(1)
-                    new_path = separator.join(dependencies_folder.replace('\\', '/').split('/') + [os.path.basename(path)])
-                    try:
-                        shutil.copyfile(path, new_path)
-                    except (IOError, shutil.Error) as e:
-                        print e
-                        new_path = path
-                    else:
-                        if '\\' in path:
-                            new_path = new_path.replace("/", "\\")
-                        else:
-                            new_path = new_path.replace("\\", "/")
-                else:
-                    new_path = path
-                replacements.append((path, new_path))
 
+        if not dependencies:
+            worker.message("Nothing to do.")
+            return
+
+        nb_step = len(dependencies) * 2 + 1
+        step = 0
+
+        dependencies_folder = self._file.path() + '.dependencies'
+        try:
+            os.makedirs(dependencies_folder)
+        except OSError:
+            pass
+
+        separator_regex = re.compile(r"((\\|/)+)")
+        path_dirname = os.path.realpath(self.root().project().path_dirname())
+        for path in dependencies:
+            worker.set_progress(step, nb_step, 'Import %r' % path)
+            if os.path.exists(path) and path_dirname not in os.path.realpath(path):
+                separator = separator_regex.search(path).group(1)
+                new_path = separator.join(
+                    dependencies_folder.replace('\\', '/').split('/') + [os.path.basename(path)])
+                try:
+                    if os.path.isfile(path):
+                        dst = os.path.join(dependencies_folder, os.path.basename(path))
+                        worker.message("Copying %r -> %r" % (path, dst))
+                        shutil.copyfile(path, dst)
+                    else:
+                        for root, dirs, files in os.walk(path):
+                            new_root = os.path.join(dependencies_folder, os.path.relpath(root, path))
+                            worker.message("Copying %r -> %r (%d files)" % (root, new_root, len(files)))
+                            try:
+                                os.makedirs(new_root)
+                            except OSError:
+                                pass
+                            for file in files:
+                                shutil.copyfile(os.path.join(root, file), os.path.join(new_root, file))
+                        if not os.path.exists(new_path):
+                            shutil.copytree(path, new_path)
+                except (IOError, shutil.Error) as e:
+                    print e
+                    new_path = path
+                else:
+                    if '\\' in path:
+                        new_path = new_path.replace("/", "\\")
+                    else:
+                        new_path = new_path.replace("\\", "/")
+            else:
+                new_path = path
+            replacements.append((path, new_path))
+            step = step + 1
+
+        worker.set_progress(step, nb_step, "Reading %s" % self._file.path())
         file_content = []
         with open(self._file.path(), "rb") as fp:
             while 1:
@@ -205,8 +256,11 @@ class PackageAction(flow.Action):
                     file_content.append(data)
 
         if file_content:
+            step_inc = (nb_step - step) / float(len(file_content))
+            worker.set_progress(step, nb_step, "Processing replacements")
             current_text = ''
             new_content = []
+            current_step = int(step)
             for data in file_content:
                 try:
                     data.encode('utf-8')
@@ -220,17 +274,35 @@ class PackageAction(flow.Action):
                     new_content.append(data)
                 else:
                     current_text = current_text + data
+                step = step + step_inc
+                if int(step) != current_step:
+                    current_step = int(step)
+                    worker.set_progress(int(step), nb_step, "Processing replacements")
             if current_text:
                 for old, new in replacements:
                     if old != new:
                         current_text = current_text.replace(old, new)
                 new_content.append(current_text)
+            step = step + 1
+            worker.set_progress(step, nb_step, "Writing %s" % self._file.path())
+
             with open(self._file.path(), 'wb') as fp:
                 for data in new_content:
                     fp.write(data)
+            worker.set_progress(nb_step, nb_step, "Done")
 
         self._dependencies.list.set([new_path for p, new_path in replacements])
         self._dependencies.touch()
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+
+class PackageJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return PackageJob
 
 
 class Dependencies(flow.Object):
@@ -239,6 +311,7 @@ class Dependencies(flow.Object):
 
     list = flow.Child(DependencyBrowser)
     package = flow.Child(PackageAction)
+    package_jobs = flow.Child(PackageJobs)
 
 
 class File(flow.Object, FileMixin):
@@ -269,7 +342,7 @@ class File(flow.Object, FileMixin):
         import re
         dependencies = []
 
-        matcher = re.compile(r"\w:(\\|/)+(([\w. ]+)(\\|/)+)*([\w. =]+)(\\|/)?(\.\w+)?")
+        matcher = re.compile(r"\w:[\\/]+(([\w\-. ]+)[\\/]+)*([\w. =\-#]+)([\\/]|(\.\w+))+")
         file_content = []
         with open(self.path(), "rb") as fp:
             while 1:
@@ -289,13 +362,19 @@ class File(flow.Object, FileMixin):
                 try:
                     data.encode('utf-8')
                 except (AttributeError, UnicodeError) as e:
-                    for line in current_text.split('\n'):
-                        match = matcher.search(line)
-                        if match:
-                            dependencies.append(match.group())
-                    current_text = ''
+                    if current_text:
+                        for line in current_text.split('\n'):
+                            match = matcher.search(line)
+                            if match:
+                                dependencies.append(match.group())
+                        current_text = ''
                 else:
                     current_text = current_text + data
+            if current_text:
+                for line in current_text.split('\n'):
+                    match = matcher.search(line)
+                    if match:
+                        dependencies.append(match.group())
         return dependencies
 
     def summary(self):
