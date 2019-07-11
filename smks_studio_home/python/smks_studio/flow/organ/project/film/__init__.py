@@ -27,7 +27,7 @@ class CreateEditCutAction(flow.Action):
         return ['Create']
         
     def run(self, button):
-        cut_name = str(self.cut_name.get()) # cannot use unicode in **kwargs :/
+        cut_name = str(self.cut_name.get())  # cannot use unicode in **kwargs :/
         edit = self._film.project.edith.get_or_create_edit(self._film.name())
         edit.cuts.add(cut_name)
         edit.cuts.touch()
@@ -43,7 +43,7 @@ class Film(flow.Object, FolderMixin):
     bank = flow.Child(FilmBank)
     shared_vrak = flow.Child(SharedVraks)
     sequences = flow.Child(Sequences)
-    create_edit_cut = flow.Child(CreateEditCutAction)
+    create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
     settings = flow.Child(Settings)
 
     def get_settings(self):
