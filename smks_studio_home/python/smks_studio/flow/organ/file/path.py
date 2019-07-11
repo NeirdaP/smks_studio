@@ -99,7 +99,8 @@ class PathMixin(object):
 
         return self.filename_is_older_than_filename(my_path, other_path)
 
-    def creation_date(self):
+    @classmethod
+    def file_creation_date(cls, path):
         """
         http://stackoverflow.com/a/39501288/1709587
         """
@@ -108,15 +109,16 @@ class PathMixin(object):
         import platform
 
         if platform.system() == 'Windows':
-            return os.path.getctime(self.path())
+            return os.path.getctime(path)
         else:
-            stat = os.stat(self.path())
+            stat = os.stat(path)
             try:
                 return stat.st_birthtime  # Unix
             except AttributeError:
                 return stat.st_ctime
 
-    def modification_date(self):
+    @classmethod
+    def file_modification_date(cls, path):
         """
         http://stackoverflow.com/a/39501288/1709587
         """
@@ -125,10 +127,16 @@ class PathMixin(object):
         import platform
 
         if platform.system() == 'Windows':
-            return os.path.getmtime(self.path())
+            return os.path.getmtime(path)
         else:
-            stat = os.stat(self.path())
+            stat = os.stat(path)
             return stat.st_mtime
+
+    def creation_date(self):
+        return self.file_creation_date(self.path())
+
+    def modification_date(self):
+        return self.file_modification_date(self.path())
 
 
 class FileMixin(PathMixin):
