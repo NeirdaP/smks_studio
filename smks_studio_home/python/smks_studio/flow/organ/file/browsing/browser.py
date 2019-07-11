@@ -929,6 +929,12 @@ class BrowserItem(flow.Object):
     
     def set_file_entry(self, entry):
         self._entry = entry
+
+    def is_seq(self):
+        return self._entry.is_seq()
+
+    def is_dir(self):
+        return self._entry.is_dir()
     
     def get_file_entry(self):
         return self._entry

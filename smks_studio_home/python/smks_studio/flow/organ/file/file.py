@@ -43,6 +43,11 @@ class UpdateDependencies(flow.Action):
         self._dependencies.touch()
 
 
+class DependencyItem(BrowserItem):
+
+    pattern = flow.Param("").ui(editable=False)
+
+
 class DependencyBrowser(flow.DynamicMap):
 
     _file = flow.Parent(2)
@@ -53,7 +58,7 @@ class DependencyBrowser(flow.DynamicMap):
 
     @classmethod
     def mapped_type(cls):
-        return BrowserItem
+        return DependencyItem
 
     def __init__(self, parent, name):
         super(DependencyBrowser, self).__init__(parent, name)
@@ -79,7 +84,9 @@ class DependencyBrowser(flow.DynamicMap):
         return sorted(self._entry_cache.keys())
 
     def _configure_child(self, child):
-        child.set_file_entry(self._entry_cache[child.name()])
+        entry = self._entry_cache[child.name()]
+        child.set_file_entry(entry)
+        child.pattern.set(entry.pattern)
 
     def columns(self):
         return ['File']
@@ -90,16 +97,12 @@ class DependencyBrowser(flow.DynamicMap):
     def _fill_row_style(self, style, item, row):
         if not os.path.exists(item.full_path.get()):
             style['icon'] = 'dead_file'
-
-    def _get_mapped_item_type(self, mapped_name):
-        if self._entry_cache[mapped_name].is_seq():
-            return SeqItem
-
-        elif self._entry_cache[mapped_name].is_dir():
-            return DirItem
-
+        elif item.is_seq():
+            style['icon'] = 'sequence'
+        elif item.is_dir():
+            style['icon'] = 'folder'
         else:
-            return FileItem
+            style['icon'] = 'file'
 
     def clear(self):
         item_names = self._entry_cache.keys()
@@ -121,6 +124,7 @@ class DependencyBrowser(flow.DynamicMap):
             attr_name = 'C%04i' % (i,)
             directory, basename = os.path.split(file)
             entry = Entry.from_path('', directory, basename)
+            entry.pattern = file
             self._entry_cache[attr_name] = entry
 
     def files(self):
@@ -146,26 +150,33 @@ class PackageAction(RunJobAction):
     _file = flow.Parent(2)
     _dependencies = flow.Parent()
 
+    destination_folder = flow.Param("")
+    force = flow.Param(False).ui(editor="bool")
+
     CANCEL, OK = 'Cancel', 'Let\'s Do This Bro !'
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        self.message.set("This action will fetch all dependencies of %s and bring it into %s folder"
+        self.message.set("This action will fetch all dependencies of %s and bring it into %s folder.<br/>\n"
+                         "If 'force' is unchecked, source files will be copied only if they are newer "
+                         "than those in destination folder."
                          % (self._file.path(), self._file.path() + '.dependencies'))
+        if not self.destination_folder.get():
+            self.destination_folder.set(self._file.path() + '.dependencies')
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
         return self._dependencies.package_jobs
 
     def _configure_job(self, job, button):
-        pass
+        job.destination_folder.set(self.destination_folder.get())
+        job.force.set(self.force.get())
 
     def run(self, button):
         if button == self.CANCEL:
             return
-
         return super(PackageAction, self).run(button)
 
 
@@ -173,10 +184,55 @@ class PackageJob(OrganLocalJob):
     _dependencies = flow.Parent(2)
     _file = flow.Parent(3)
 
+    destination_folder = flow.Param("").ui(editable=False)
+    force = flow.Param(False).ui(editor="bool", editable=False)
+
     def get_log_filename(self):
         log_path = os.path.normpath(
             self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
+
+    @classmethod
+    def copy_file(cls, source, destination_folder, destination_name='', force=True, logger=lambda message: None):
+        import shutil
+
+        if not destination_name:
+            destination_name = os.path.basename(source)
+        destination = os.path.join(destination_folder, destination_name)
+        do_it = False
+        if force or not os.path.exists(destination):
+            do_it = True
+        elif File.file_modification_date(source) > File.file_modification_date(destination):
+            do_it = True
+
+        if do_it:
+            logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+            shutil.copyfile(source, destination)
+        else:
+            logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        return destination
+
+    @classmethod
+    def copy_folder(cls, source, destination_folder, destination_name='', force=True, logger=lambda message: None):
+        if not destination_name:
+            destination_name = os.path.basename(source)
+        destination_folder = os.path.join(destination_folder, destination_name)
+        for root, dirs, files in os.walk(source):
+            new_root = os.path.join(destination_folder, os.path.relpath(root, source))
+            logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
+            logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), os.path.relpath(root, source)))
+            try:
+                os.makedirs(new_root)
+            except OSError as e:
+                print e
+            for file in files:
+                cls.copy_file(os.path.join(root, file), new_root, file, force, logger)
+        return destination_folder
+
+    def finish(self):
+        super(PackageJob, self).finish()
+        self._dependencies.list.touch()
+        self._dependencies.touch()
 
     def run_job(self, worker):
         import os
@@ -197,45 +253,33 @@ class PackageJob(OrganLocalJob):
         nb_step = len(dependencies) * 2 + 1
         step = 0
 
-        dependencies_folder = self._file.path() + '.dependencies'
+        dependencies_folder = self.destination_folder.get() or self._file.path() + '.dependencies'
+        force = self.force.get()
         try:
             os.makedirs(dependencies_folder)
         except OSError:
             pass
 
-        separator_regex = re.compile(r"((\\|/)+)")
+        separator_regex = re.compile(r"[\\/]+")
         path_dirname = os.path.realpath(self.root().project().path_dirname())
         for path in dependencies:
             worker.set_progress(step, nb_step, 'Import %r' % path)
             if os.path.exists(path) and path_dirname not in os.path.realpath(path):
-                separator = separator_regex.search(path).group(1)
-                new_path = separator.join(
-                    dependencies_folder.replace('\\', '/').split('/') + [os.path.basename(path)])
+                separator = separator_regex.search(path).group()
                 try:
                     if os.path.isfile(path):
-                        dst = os.path.join(dependencies_folder, os.path.basename(path))
-                        worker.message("Copying %r -> %r" % (path, dst))
-                        shutil.copyfile(path, dst)
+                        new_path = self.copy_file(path, dependencies_folder,
+                                                  destination_name=os.path.basename(path).replace("=", "__"),
+                                                  force=force, logger=worker.message)
                     else:
-                        for root, dirs, files in os.walk(path):
-                            new_root = os.path.join(dependencies_folder, os.path.relpath(root, path))
-                            worker.message("Copying %r -> %r (%d files)" % (root, new_root, len(files)))
-                            try:
-                                os.makedirs(new_root)
-                            except OSError:
-                                pass
-                            for file in files:
-                                shutil.copyfile(os.path.join(root, file), os.path.join(new_root, file))
-                        if not os.path.exists(new_path):
-                            shutil.copytree(path, new_path)
+                        new_path = self.copy_folder(path, dependencies_folder,
+                                                    destination_name=os.path.basename(path).replace("=", "__"),
+                                                    force=force, logger=worker.message)
                 except (IOError, shutil.Error) as e:
                     print e
                     new_path = path
                 else:
-                    if '\\' in path:
-                        new_path = new_path.replace("/", "\\")
-                    else:
-                        new_path = new_path.replace("\\", "/")
+                    new_path = separator.join(new_path.replace('\\', '/').split('/'))
             else:
                 new_path = path
             replacements.append((path, new_path))
@@ -305,12 +349,23 @@ class PackageJobs(Jobs):
         return PackageJob
 
 
+class UpdateDependenciesList(UpdateDependencies):
+
+    _file = flow.Parent(2)
+    _parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(UpdateDependenciesList, self).__init__(parent, name)
+        self._dependencies = self._parent.list
+
+
 class Dependencies(flow.Object):
 
     ICON = 'dependency'
 
     list = flow.Child(DependencyBrowser)
-    package = flow.Child(PackageAction)
+    update_dependencies = flow.Child(UpdateDependenciesList)
+    package_dependencies = flow.Child(PackageAction)
     package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
 
@@ -342,9 +397,9 @@ class File(flow.Object, FileMixin):
         import re
         dependencies = []
 
-        matcher = re.compile(r"(\w:|/)[\\/]+"
-                             r"([\w\d&\-. ]+[\\/]+)*"
-                             r"[\w\d&. =\-#]+([\\/]|(\.[\w\d]+))+")
+        matcher = re.compile(r"([a-zA-Z]:[\\/]+|/)"
+                             r"([a-zA-Z][\w&\-. ]+[\\/]+)+"
+                             r"[\w&. =\-#]+([\\/]|(\.\w+))*")
         file_content = []
         with open(self.path(), "rb") as fp:
             while 1:
@@ -365,10 +420,8 @@ class File(flow.Object, FileMixin):
                     data.encode('utf-8')
                 except (AttributeError, UnicodeError) as e:
                     if current_text:
-                        for line in current_text.split('\n'):
-                            match = matcher.search(line)
-                            if match:
-                                dependencies.append(match.group())
+                        for match in matcher.finditer(current_text):
+                            dependencies.append(match.group())
                         current_text = ''
                 else:
                     current_text = current_text + data
