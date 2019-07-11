@@ -1026,7 +1026,8 @@ class _Reversion_MIXIN(object):
         if v_rev != h_rev:
             return False
         return True
-    
+
+
 class ReversionFile(_Reversion_MIXIN, File):
     
     _parent = flow.Parent()
@@ -1038,6 +1039,7 @@ class ReversionFile(_Reversion_MIXIN, File):
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction)
     history = flow.Child(ReversionFileHistory)
+    dependencies = flow.Child(File.dependencies.related_type)
 
     publish = flow.Child(PublishSceneAction)
 
