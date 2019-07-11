@@ -342,7 +342,9 @@ class File(flow.Object, FileMixin):
         import re
         dependencies = []
 
-        matcher = re.compile(r"\w:[\\/]+(([\w\-. ]+)[\\/]+)*([\w. =\-#]+)([\\/]|(\.\w+))+")
+        matcher = re.compile(r"(\w:|/)[\\/]+"
+                             r"([\w\d&\-. ]+[\\/]+)*"
+                             r"[\w\d&. =\-#]+([\\/]|(\.[\w\d]+))+")
         file_content = []
         with open(self.path(), "rb") as fp:
             while 1:
