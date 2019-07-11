@@ -210,10 +210,15 @@ class Browser(flow.DynamicMap):
         child.set_file_entry(self._entry_cache[child.name()])
 
     def columns(self):
-        return ['File']
+        return ['File', 'Modif. Date']
 
     def _fill_row_cells(self, row, item):
+        from time import strftime, gmtime
+        from ..file import File
+
         row['File'] = item.display_name.get()
+        row['Modif. Date'] = strftime("%d %b %Y %H:%M:%S", gmtime(File.file_modification_date(item.full_path.get())))
+        # row['Creation. Date'] = strftime("%d %b %Y %H:%M:%S", gmtime(File.file_creation_date(item.full_path.get())))
 
     def _fill_row_style(self, style, item, row):
         super(Browser, self)._fill_row_style(style, item, row)
