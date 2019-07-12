@@ -446,9 +446,7 @@ class Environment(flow.Object):
         self.setup_smks_studio_home()
         self.setup_kabaret_variable()
         self.setup_editor_variable(for_rendering)
-        for key, value in self._env.iteritems():
-            if not isinstance(value, str):
-                self._env[key] = str(value)
+
 
     def status(self):
         try:
@@ -474,7 +472,7 @@ class CustomEnvironment(Environment):
     def setup_editor_variable(self, for_rendering):
         super(CustomEnvironment, self).setup_editor_variable(for_rendering)
         for key, value in self.environment_variables.get():
-            self._env[key] = str(value)
+            self._env[str(key)] = str(value)
 
     def empty_file_content(self, filename):
         import datetime

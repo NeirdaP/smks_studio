@@ -53,10 +53,12 @@ class EditAction(flow.Action):
         if not for_rendering:
             base_environment = os.environ.copy()
         if env:
-            return env.get_env(self._get_context_node(button),
+            env_dict = env.get_env(self._get_context_node(button),
                                for_rendering=for_rendering,
                                base_environment=base_environment)
-        return os.environ.copy()
+        else:
+            env_dict = os.environ.copy()
+        return dict([(str(key), str(value)) for key, value in env_dict.items()])
 
     def _get_executable(self, button):
         env = self.get_environment()

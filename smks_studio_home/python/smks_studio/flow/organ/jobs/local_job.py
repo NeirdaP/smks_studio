@@ -217,6 +217,7 @@ class OrganLocalJob(LocalJob):
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
+        env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
         subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
@@ -243,7 +244,7 @@ class MayaLocalJob(LocalJob):
             command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
-        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
+        logging.getLogger('kabaret.smks_studio.maya').info('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
         subprocess.Popen(command_args, shell=shell, env=env_dict)
 
