@@ -399,10 +399,12 @@ class ExportVRayAttributesToAsset(flow.Action):
             cmds.file(save=True)
             message.append("<font color='green'>Export of %s succeed</font>" % dest_path)
             if self.publish_n_validate_after_export.get():
-                ok, why = utils.publish_file(dest_path, "Publish After updating VRay attributes", True, lambda x: None)
+                ok, why = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
                 if not ok:
                     message.append("<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
                 else:
+                    rvs = utils.get_rvs(dest_path, lambda x: None)
+                    rvs.validate_version('HEAD')
                     message.append("<font color='green'>%s Published !</font>" % dest_path)
             if self.open_scene_after_export.get():
                 destination.maya_edit.run('')
