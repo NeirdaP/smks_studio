@@ -386,6 +386,7 @@ class Environment(flow.Object):
         else:
             self._env = dict()
         self.setup(context, for_rendering)
+        self._env = dict([(str(key), str(value)) for key, value in self._env.items()])
         return self._env
 
     def setup_context_oid(self, context_oid):
