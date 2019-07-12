@@ -193,10 +193,11 @@ def assert_selection_set_exists(selection_set_name, messager):
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
+
 def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
     messager('Getting Selection Sets content: %r' % (selection_set_patterns,))
     
-    import maya.cmds #@UnresolvedImport
+    import maya.cmds # @UnresolvedImport
     from . import roots
     
     allowed = lambda l: l
@@ -204,27 +205,21 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
         is_layout = lambda path: maya.cmds.ls(path, long=True)[0].startswith(roots.LAYOUT)
         allowed = lambda l: [ i for i in l if not is_layout(i) ]
         
-    POLYGON = 12
-    all_shapes = []
+    all_export = set()
     for selection_set_pattern in selection_set_patterns:
         messager(' pattern %r' % (selection_set_pattern,))
         for selection_set_name in maya.cmds.ls(selection_set_pattern, sets=True):
-            paths = maya.cmds.filterExpand(
-                selection_set_name, 
-                expand=True,
-                selectionMask=POLYGON,
-                fullPath=True
-            ) or []
-            paths = allowed(paths)
-            if 0:
-                messager('PATHS IN %r' % (selection_set_name,))
-                for p in paths:
-                    messager('    ------> %r' % (p,))
-            elif 1:
-                messager('  set %r: %r shape(s).' % (selection_set_name, len(paths)))
-            all_shapes += paths
+            objects = maya.cmds.sets(selection_set_name, q=True)
+            to_export = maya.cmds.listRelatives(objects, allDescendents=True, path=True) or []
+            to_export = maya.cmds.ls(objects + to_export, shapes=True, transforms=True) or []
+            to_export = allowed(to_export)
+            messager('  set %r: %r shape(s).' % (selection_set_name, len(to_export)))
+            for object in to_export:
+                messager('\t - ' + object)
+            all_export.update(to_export)
                 
-    return all_shapes
+    return list(all_export)
+
 
 def ensure_group_exists(group_path, messager):
     messager('Ensuring Group exists: %r' % (group_path,))
@@ -658,7 +653,7 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
 
     messager('Generating Cache %r' % (alembic_path,))
     shapes = get_selection_set_shapes(to_bake_set_patterns, skip_layout=True, messager=messager)
-    messager('Using %i shapes'%len(shapes))
+    messager('Using %i shapes' % len(shapes))
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
     cb_script = "sys.stdout.write('Bake-Proress:%%.2f%%%%\\n'%%(((#FRAME#-%d)*100)/%d*1.0,))"%(start, nb_frames)
@@ -666,14 +661,12 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     jobArgs = [
         '-file %s'%alembic_path,
         '-frameRange %i %i -step %f' % (start, end, step),
-        #'-pythonPerFrameCallback %s.bake_progress(%i,#FRAME#,%i)' % (__name__, start, nb_frames),
         '-pythonPerFrameCallback %s' % (cb_script,),
         '-selection',
         '-writeVisibility',
         '-uv',
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
-        #'-wfs',
     ]
     
     maya.cmds.select(shapes, replace=True)
@@ -681,17 +674,12 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     # export all camera ?
     if with_cams:
         maya.cmds.select(maya.cmds.ls(type='camera'), add=True)
-    
-    if 0:
-        print('---BAKING---')
-        print('Selected:')
-        for s in maya.cmds.ls(sl=True):
-            print('   ', s)
-        print('maya.cmds.AbcExport(jobArg=%r, file=%r)' % (' '.join(jobArgs), alembic_path))
+
     maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
     
     messager('Bake done in %s' % (alembic_path,))
-    
+
+
 def import_alembic_cache(cache_path, cache_namespace, messager):
     cache_path = cache_path.replace('//', '/')
     messager('Importing Alembic Cache: %s' % (cache_path,))

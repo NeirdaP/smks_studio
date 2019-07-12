@@ -2,6 +2,7 @@
 import os
 import logging
 
+
 class PathMixin(object):
     '''
     This mix-in class provides to Object subclasses the interface of a file-system path.

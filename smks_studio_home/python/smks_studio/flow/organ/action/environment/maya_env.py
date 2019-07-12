@@ -131,7 +131,7 @@ class VrayEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_SCRIPT_PATH', get_vray_path('maya_vray/scripts'))
         self.add_environment_path('XBMLANGPATH', get_vray_path('maya_vray/icons'))
         self.add_environment_path('PYTHONPATH', get_vray_path('maya_vray/scripts'))
-        self.add_environment_path('MAYA_MODULE_PATH', get_vray_path('maya_root/modules'))
+        # self.add_environment_path('MAYA_MODULE_PATH', get_vray_path('maya_root/modules'))
         self.add_environment_path('VRAY_PATH', get_vray_path('maya_vray/bin'))
         self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('maya_vray/bin'))
         self.add_environment_path('VRAY_PLUGINS_x64', get_vray_path('maya_vray/plug-ins'))
@@ -176,7 +176,7 @@ class BCSEnvironment(PluginEnvironment):
                 return ''
             return path
 
-        self.add_environment_path('MAYA_MODULE_PATH', bcs_root)
+        # self.add_environment_path('MAYA_MODULE_PATH', bcs_root)
         self.add_environment_path('MAYA_SCRIPT_PATH', get_bcs_path('DPK_bcs/scripts'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_bcs_path("DPK_bcs/plugin/%s/win64" % maya_version))
 
@@ -222,7 +222,7 @@ class GolaemEnvironment(PluginEnvironment):
         self.add_environment_path('PATH', get_golaem_path('bin'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_golaem_path('plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_golaem_path('script'))
-        self.add_environment_path('MAYA_MODULE_PATH', get_golaem_path(''))
+        # self.add_environment_path('MAYA_MODULE_PATH', get_golaem_path(''))
         self.add_environment_path('VRAY_PLUGINS_x64', get_golaem_path('procedurals'))
         self.add_environment_path('VRAY_FOR_MAYA_SHADERS', get_golaem_path('shaders'))
 
@@ -257,7 +257,7 @@ class YetiEnvironment(PluginEnvironment):
         self.add_environment_path('PATH', get_yeti_path('bin'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_yeti_path('plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_yeti_path('scripts'))
-        self.add_environment_path('MAYA_MODULE_PATH', get_yeti_path(''))
+        # self.add_environment_path('MAYA_MODULE_PATH', get_yeti_path(''))
         self.add_environment_path('XBMLANGPATH', get_yeti_path('icons'))
 
         self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
@@ -530,22 +530,21 @@ class MayaEnvironment(Environment):
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
+        if not os.getenv(self.SMKS_RENDER_ENV):
+            tools_root = os.environ.get('SUPA_TOOLS_ROOT')
+            if tools_root is not None:
+                if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
+                    import sys
+                    sys.path.append(tools_root)
+                    import supa_tools_install  # @UnresolvedImport
+                    maya.utils.executeDeferred(self.install_supa_tools)
+                else:
+                    logger.error('%r does not have supa_tools_install.py file' % tools_root)
+            else:
+                logger.warning('SUPA_TOOLS_ROOT not defined in environ')
+
         for plugin in self.plugins.mapped_items():
             plugin.install(maya_version)
-
-        if os.getenv(self.SMKS_RENDER_ENV):
-            return
-
-        tools_root = os.environ.get('SUPA_TOOLS_ROOT')
-        if tools_root is not None:
-            if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
-                import sys
-                sys.path.append(tools_root)
-                maya.utils.executeDeferred(self.install_supa_tools)
-            else:
-                logger.error('%r does not have supa_tools_install.py file' % tools_root)
-        else:
-            logger.warning('SUPA_TOOLS_ROOT not defined in environ')
 
     def empty_file_content(self, filename):
         import datetime

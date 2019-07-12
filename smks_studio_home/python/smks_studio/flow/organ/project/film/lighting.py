@@ -639,7 +639,8 @@ class InitVrakStageAction(flow.Action):
 class LightingVrakStage(VrakStage):
     
     _lighting = flow.Parent()
-    
+    _shot = flow.Parent(2)
+
     initialize = flow.Child(InitVrakStageAction)
     
     def path(self): 
@@ -669,10 +670,21 @@ class LightingVrakStage(VrakStage):
     def add_wcase_vrak_content(self, content):
         if not self._lighting.is_workcase():
             return
-        asset = self._lighting.get_case_asset()
-        if asset is None:
-            # not a case ?!?
-            return
+        try:
+            asset = self._lighting.get_case_asset()
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            asset = None
+
+        if asset:
+            vsl_path = asset.shad_render.vsl.filename.get()
+            asset_type = asset.asset_type_name()
+            asset_name = asset.name()
+        else:
+            vsl_path = ''
+            asset_type = 'MISC'
+            asset_name = self._shot.name()
 
         content += ['''
 set_kind(%(vsl_export_eid)r, 'VSL_Export')
@@ -683,11 +695,11 @@ set(' %(vsl_export_eid)s/sel', patterns='$%(asset_name)s*')
 
 set_kind(' %(vsl_load_eid)s', 'VSL_Load')
 set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)
-        ''' % dict(
-            vsl_path=asset.shad_render.vsl.filename.get(),
-            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset.asset_type_name(), asset.name()),
+''' % dict(
+            vsl_path=vsl_path,
+            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset_type, asset_name),
             vsl_export_eid='WCase/VSL_Export',
-            asset_name=asset.name(),
+            asset_name=asset_name,
         )]
 
 
@@ -1106,9 +1118,13 @@ class Lighting(ShotTask):
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
         if self.is_workcase():
-            asset = self.get_case_asset()
-            asset.shad_render.stage.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
-            asset.shad_render.vsl.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+            try:
+                asset = self.get_case_asset()
+            except Exception:
+                pass
+            else:
+                asset.shad_render.stage.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+                asset.shad_render.vsl.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
 
     def _sync_with_disk(self, logger, recursive=False):
         self.render._sync_from_last_job(logger)
