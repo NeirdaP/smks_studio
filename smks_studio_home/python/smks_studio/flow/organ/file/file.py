@@ -11,12 +11,6 @@ from ..utils.html import HtmlInfoLine
 from browsing.browser import BrowserItem, Entry, SeqItem, DirItem, FileItem
 
 
-# kabaret.flow.objects imports
-# smks_studio.flow.organ imports
-
-# smks_studio imports
-
-
 class UpdateDependencies(flow.Action):
 
     _dependencies = flow.Parent()
@@ -46,6 +40,62 @@ class UpdateDependencies(flow.Action):
 class DependencyItem(BrowserItem):
 
     pattern = flow.Param("").ui(editable=False)
+    first = flow.Param(-1).ui(hidden=True)
+    last = flow.Param(-1).ui(hidden=True)
+
+    corresponding_object = flow.Connection(flow.Object)
+
+    def configure_from_path(self, path):
+        import re
+
+        self.pattern.set(path)
+        corresponding_object = self.root().project().object_from_path(os.path.realpath(path))
+        if corresponding_object:
+            self.corresponding_object.set(corresponding_object)
+
+        match = re.match(r'\.(#+)\.', path)
+        if match:
+            first, last = -1, -1
+            pattern = re.sub(r'\.(#+)\.', r'.(\d+).', os.path.basename(path))
+            frame_finder = re.compile(pattern)
+            directory = os.path.dirname(path)
+            for file in os.listdir(directory):
+                match = frame_finder.match(file)
+                if match:
+                    frame = int(match.group(1))
+                    if frame < last or frame < 0:
+                        last = frame
+                    if frame > first or frame < 0:
+                        first = frame
+
+    def compute_child_value(self, child_value):
+        abs_path = os.path.abspath(self.pattern.get())
+        path = os.path.normpath(self.pattern.get()).replace('\\', '/')
+        dirname, basename = os.path.split(path)
+        try:
+            basename, extension = basename.rsplit('.', 1)
+        except ValueError:
+            extension = None
+
+        if child_value is self.full_path:
+            self.root_path.set('')
+            self.dirname.set(dirname)
+            self.basename.set(basename)
+            self.extension.set(extension)
+            self.full_path.set(abs_path)
+            self.path.set(path)
+            self.display_name.set(path)
+            return
+        if child_value in (self.dirname, self.basename, self.padding, self.extension, self.full_path,
+                           self.path, self.display_name):
+            return
+        return super(BrowserItem, self).compute_child_value(child_value)
+
+    def is_seq(self):
+        return self.first.get() >= 0
+
+    def is_dir(self):
+        return os.path.isdir(self.full_path.get())
 
 
 class DisplayModeChoice(flow.values.MultiChoiceValue):
@@ -143,12 +193,11 @@ class SetDisplayMode(flow.Action):
         self._dependencies.touch()
 
 
-class DependencyBrowser(flow.DynamicMap):
+class DependencyBrowser(flow.Map):
 
     _file = flow.Parent(2)
 
-    _files = flow.OrderedStringSetParam()
-
+    _files = flow.HashParam()
     _display_mode = flow.Param(DisplayModeChoice.default(), DisplayModeChoice)
     _filter = flow.Param('')
 
@@ -160,55 +209,42 @@ class DependencyBrowser(flow.DynamicMap):
     def mapped_type(cls):
         return DependencyItem
 
-    def __init__(self, parent, name):
-        super(DependencyBrowser, self).__init__(parent, name)
-        self._entry_cache = {}
-
-    def __len__(self):
-        """
-        avoid refresh cache while we just asking number of items
-        """
-        self.ensure_cache_is_updated()
-        return len(self._entry_cache)
-
-    def ensure_cache_is_updated(self):
-        if self._entry_cache is None:
-            self.refresh_cache()
-
     def has_mapped_name(self, name):
-        self.ensure_cache_is_updated()
-        return name in self._entry_cache.keys()
+        return name in self._files.keys()
 
     def mapped_names(self, page_num=0, page_size=None):
-        self.refresh_cache()
-
         display_mode = self._display_mode.get()
 
-        result = [(key, entry) for key, entry in self._entry_cache.items()]
+        try:
+            self._files.get()
+        except Exception:
+            self._files._mng.del_value()
+
+        result = [(key, entry) for key, entry in self._files.get()]
         if DisplayModeChoice.DIR_ONLY in display_mode:
-            result = [(key, entry) for key, entry in result if entry.is_dir()]
+            result = [(key, entry) for key, entry in result
+                      if os.path.isdir(entry.is_dir()) or len(os.path.splitext(entry)) <= 1]
         elif DisplayModeChoice.FILE_ONLY in display_mode:
-            result = [(key, entry) for key, entry in result if not entry.is_dir() and entry.extension]
+            result = [(key, entry) for key, entry in result if len(os.path.splitext(entry)) > 1]
         if DisplayModeChoice.EXISTING in display_mode:
-            result = [(key, entry) for key, entry in result if os.path.exists(entry.full_path())]
+            result = [(key, entry) for key, entry in result if os.path.exists(entry)]
         elif DisplayModeChoice.NOT_EXISTING in display_mode:
-            result = [(key, entry) for key, entry in result if not os.path.exists(entry.full_path())]
+            result = [(key, entry) for key, entry in result if not os.path.exists(entry)]
         if self._filter.get():
             from fnmatch import fnmatch
             pattern = self._filter.get()
-            result = [(key, entry) for key, entry in result if fnmatch(entry.full_path(), pattern)]
+            result = [(key, entry) for key, entry in result if fnmatch(entry, pattern)]
         return [key for key, entry in result]
 
-    def _configure_child(self, child):
-        entry = self._entry_cache[child.name()]
-        child.set_file_entry(entry)
-        child.pattern.set(entry.pattern)
-
     def columns(self):
-        return ['File']
+        return ['File', 'Flow Object']
 
     def _fill_row_cells(self, row, item):
-        row['File'] = item.display_name.get()
+        row['File'] = self._files.get_key(item.name())
+        row['Flow Object'] = 'Not found'
+        object = item.corresponding_object.get()
+        if object:
+            row['Flow Object'] = object.name()
 
     def _fill_row_style(self, style, item, row):
         if not os.path.exists(item.full_path.get()):
@@ -220,37 +256,16 @@ class DependencyBrowser(flow.DynamicMap):
         else:
             style['icon'] = 'file'
 
-    def clear(self):
-        item_names = self._entry_cache.keys()
-        self._entry_cache.clear()
-
-        for name in item_names:
-            try:
-                self._mng.destroy_child(name)
-            except flow.MissingChildError:
-                # was not yet instantiated, nothing to destroy
-                pass
-
-    def refresh_cache(self):
-        import os
-
-        self.clear()
-
-        for i, file in enumerate(self._files.get()):
-            attr_name = 'C%04i' % (i,)
-            directory, basename = os.path.split(file)
-            entry = Entry.from_path('', directory, basename)
-            entry.pattern = file
-            self._entry_cache[attr_name] = entry
-
-    def files(self):
-        return self._files.get()
-
     def set(self, dependencies):
         import time
-        self._files.revert_to_default()
-        for file in dependencies:
-            self._files.add(file, 0)
+
+        self.clear()
+        for i, path in enumerate(dependencies):
+            entry_name = 'C%04i' % (i,)
+            self._files.set_key(entry_name, path)
+            entry = self.add(entry_name)
+            entry.configure_from_path(path)
+
         self.last_update.set(time.time())
 
     def update(self, force=False):
@@ -265,6 +280,10 @@ class DependencyBrowser(flow.DynamicMap):
         if self._filter.get():
             summary = summary + ' | filter: ' + self._filter.get()
         return summary
+
+    def clear(self):
+        super(DependencyBrowser, self).clear()
+        self._files.set({})
 
 
 class PackageAction(RunJobAction):

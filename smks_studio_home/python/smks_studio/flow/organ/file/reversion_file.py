@@ -1043,6 +1043,13 @@ class ReversionFile(_Reversion_MIXIN, File):
 
     publish = flow.Child(PublishSceneAction)
 
+    def object_from_path(self, path):
+        basename = os.path.basename(path)
+        basename = basename.split('=')[-1]
+        if basename == self.path_basename():
+            return self
+        return None
+
     
 class ReversionFolder(_Reversion_MIXIN, Folder):
     

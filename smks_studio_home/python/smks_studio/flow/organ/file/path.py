@@ -139,6 +139,31 @@ class PathMixin(object):
     def modification_date(self):
         return self.file_modification_date(self.path())
 
+    def object_from_path(self, path):
+        from kabaret import flow
+        if os.path.realpath(self.path()) not in path:
+            return None
+
+        if os.path.realpath(self.path()) == path:
+            return self
+        else:
+            root = self.root()
+            session = root.session()
+            oid = self.oid()
+            relations, mapped_names = session.cmds.Flow.ls(oid)
+            relations = [relation[0] for relation in relations if relation[1] == flow.Child.relation_type_name()]
+            for relation_name in (relations+ mapped_names):
+                child_oid = '/'.join((oid, relation_name))
+                child = root.get_object(child_oid)
+                try:
+                    result = child.object_from_path(path)
+                except AttributeError:
+                    pass
+                else:
+                    if result:
+                        return result
+        return None
+
 
 class FileMixin(PathMixin):
 
