@@ -530,12 +530,12 @@ class MayaEnvironment(Environment):
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
-        if not os.getenv(self.SMKS_RENDER_ENV) and not maya.cmds.about(batch=True):
-            tools_root = os.environ.get('SUPA_TOOLS_ROOT')
-            if tools_root is not None:
+        tools_root = os.environ.get('SUPA_TOOLS_ROOT')
+        if tools_root is not None:
+            import sys
+            sys.path.append(tools_root)
+            if not os.getenv(self.SMKS_RENDER_ENV) and not maya.cmds.about(batch=True):
                 if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
-                    import sys
-                    sys.path.append(tools_root)
                     import supa_tools_install  # @UnresolvedImport
                     maya.utils.executeDeferred(self.install_supa_tools)
                 else:
