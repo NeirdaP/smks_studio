@@ -48,13 +48,113 @@ class DependencyItem(BrowserItem):
     pattern = flow.Param("").ui(editable=False)
 
 
+class DisplayModeChoice(flow.values.MultiChoiceValue):
+    ALL, ALL_TYPES, DIR_ONLY, FILE_ONLY, ALL_EXISTENCES, EXISTING, NOT_EXISTING = \
+        'All', 'All Types', 'Directory Only', 'File Only', 'All Existences', 'Existing Only', 'Not Existing Only'
+    CHOICES = [ALL, ALL_TYPES, DIR_ONLY, FILE_ONLY, ALL_EXISTENCES, EXISTING, NOT_EXISTING]
+
+    @classmethod
+    def default(cls):
+        return [cls.ALL]
+
+    def __str__(self):
+        return ' - '.join(self.get())
+
+
+class ExistenceChoice(flow.values.ChoiceValue):
+    CHOICES = [DisplayModeChoice.ALL_EXISTENCES, DisplayModeChoice.EXISTING, DisplayModeChoice.NOT_EXISTING]
+
+    @classmethod
+    def default(cls):
+        return DisplayModeChoice.ALL_EXISTENCES
+
+
+class FileTypeChoice(flow.values.ChoiceValue):
+    CHOICES = [DisplayModeChoice.ALL_TYPES, DisplayModeChoice.DIR_ONLY, DisplayModeChoice.FILE_ONLY]
+
+    @classmethod
+    def default(cls):
+        return DisplayModeChoice.ALL_TYPES
+
+
+class SetPatternAction(flow.Action):
+
+    _pattern = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def pattern(self):
+        raise NotImplementedError()
+
+    def run(self, button):
+        self._pattern.set(self.pattern())
+        return self.get_result(close=False)
+
+
+class SetReversionPatternAction(SetPatternAction):
+
+    def pattern(self):
+        return "*/*=*.*"
+
+
+class SetAllPatternAction(SetPatternAction):
+
+    _pattern = flow.Parent()
+
+    def pattern(self):
+        return ""
+
+
+class FilePattern(flow.values.StringValue):
+
+    reversionned = flow.Child(SetReversionPatternAction)
+    all = flow.Child(SetAllPatternAction)
+
+
+class SetDisplayMode(flow.Action):
+
+    _dependencies = flow.Parent()
+
+    existence = flow.Param(ExistenceChoice.default(), ExistenceChoice)
+    file_type = flow.Param(FileTypeChoice.default(), FileTypeChoice)
+    filter = flow.Param('', FilePattern)
+
+    CANCEL, OK = 'Cancel', 'Set'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        display_mode = self._dependencies._display_mode.get()
+        for choice in ExistenceChoice.CHOICES:
+            if choice in display_mode:
+                self.existence.set(choice)
+                break
+        for choice in FileTypeChoice.CHOICES:
+            if choice in display_mode:
+                self.file_type.set(choice)
+                break
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        self._dependencies._filter.set(self.filter.get())
+        self._dependencies._display_mode.set([self.existence.get(), self.file_type.get()])
+        self._dependencies.touch()
+
+
 class DependencyBrowser(flow.DynamicMap):
 
     _file = flow.Parent(2)
 
     _files = flow.OrderedStringSetParam()
+
+    _display_mode = flow.Param(DisplayModeChoice.default(), DisplayModeChoice)
+    _filter = flow.Param('')
+
     last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
     update_dependencies = flow.Child(UpdateDependencies)
+    set_display_mode = flow.Child(SetDisplayMode).ui(label="Display Mode...")
 
     @classmethod
     def mapped_type(cls):
@@ -81,7 +181,23 @@ class DependencyBrowser(flow.DynamicMap):
 
     def mapped_names(self, page_num=0, page_size=None):
         self.refresh_cache()
-        return sorted(self._entry_cache.keys())
+
+        display_mode = self._display_mode.get()
+
+        result = [(key, entry) for key, entry in self._entry_cache.items()]
+        if DisplayModeChoice.DIR_ONLY in display_mode:
+            result = [(key, entry) for key, entry in result if entry.is_dir()]
+        elif DisplayModeChoice.FILE_ONLY in display_mode:
+            result = [(key, entry) for key, entry in result if not entry.is_dir() and entry.extension]
+        if DisplayModeChoice.EXISTING in display_mode:
+            result = [(key, entry) for key, entry in result if os.path.exists(entry.full_path())]
+        elif DisplayModeChoice.NOT_EXISTING in display_mode:
+            result = [(key, entry) for key, entry in result if not os.path.exists(entry.full_path())]
+        if self._filter.get():
+            from fnmatch import fnmatch
+            pattern = self._filter.get()
+            result = [(key, entry) for key, entry in result if fnmatch(entry.full_path(), pattern)]
+        return [key for key, entry in result]
 
     def _configure_child(self, child):
         entry = self._entry_cache[child.name()]
@@ -143,6 +259,12 @@ class DependencyBrowser(flow.DynamicMap):
             if last_modification < self.last_update.get():
                 return
         self.set(self._file.list_dependencies())
+
+    def summary(self):
+        summary = str(self._display_mode)
+        if self._filter.get():
+            summary = summary + ' | filter: ' + self._filter.get()
+        return summary
 
 
 class PackageAction(RunJobAction):
@@ -397,39 +519,56 @@ class File(flow.Object, FileMixin):
         import re
         dependencies = []
 
-        matcher = re.compile(r"([a-zA-Z]:[\\/]+|/)"
-                             r"([a-zA-Z][\w&\-. ]+[\\/]+)+"
-                             r"[\w&. =\-#]+([\\/]|(\.\w+))*")
-        file_content = []
+        matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
+                             r"(\w[\w&\-. ]*[\\/]+)+"
+                             r"\w[\w&. =#\-\[\]]*\w(\.\w+)?")
+        begin_matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
+                                   r"\w[\w&\-. ]*")
+
+        current_text = ''
+        current_content = []
+        step = 8
         with open(self.path(), "rb") as fp:
             while 1:
-                data = fp.read(16)
+                data = fp.read(step)
                 if not data:
                     break
                 try:
                     data.decode('utf-8')  # from binary to text
                 except UnicodeError:
-                    file_content.append(bytearray(data))
+                    current_content.append('\n')
+                    current_text = ''.join(current_content).strip()
                 else:
-                    file_content.append(data)
-
-        if file_content:
-            current_text = ''
-            for data in file_content:
-                try:
-                    data.encode('utf-8')
-                except (AttributeError, UnicodeError) as e:
-                    if current_text:
-                        for match in matcher.finditer(current_text):
+                    current_content.append(data)
+                    if len(current_content) > 1024:
+                        current_text = ''.join(current_content).strip()
+                        match = begin_matcher.search(current_text)
+                        if match:
+                            start, end = match.regs[0]
+                            current_content = current_content[start/step:]
+                            if start <= step:
+                                current_text = current_text[start:]
+                            else:
+                                current_text = ''
+                        else:
+                            current_content = []
+                if current_text:
+                    end = None
+                    limit = len(current_text) - step
+                    for match in matcher.finditer(current_text):
+                        start, end = match.regs[0]
+                        if end < limit:
                             dependencies.append(match.group())
-                        current_text = ''
-                else:
-                    current_text = current_text + data
-            if current_text:
-                for line in current_text.split('\n'):
-                    match = matcher.search(line)
-                    if match:
-                        dependencies.append(match.group())
+                    if end and end >= limit:
+                        current_content = current_content[start/step:]
+                    else:
+                        current_content = []
+                    current_text = ''
+            if current_content:
+                for match in matcher.finditer(''.join(current_content)):
+                    if not os.path.exists(match.group()):
+                        print "Cannot find %r" % match.group()
+                    dependencies.append(match.group())
         return dependencies
 
     def summary(self):

@@ -195,6 +195,7 @@ def publish_file(path, message, also_validate, messager):
     msg, ok = rvs.publish(message)
     return msg, ok
 
+
 def copy_file_and_publish(src, dst, publish_message, also_validate, messager):
     '''Returns True if the file was copied and published successfully.'''
     messager('Copy %r -> %r' % (src, dst))
