@@ -78,8 +78,17 @@ class CloneAction(flow.Action):
         return tmp_file.name
 
     def _publish_all(self, destinations):
+        from ..organ_procs import utils
+
         for scene in destinations:
-            scene.do_publish("Cloning: Auto Publish", True)
+            if scene.exists.get():
+                dest_path = scene.path()
+                ok, why = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
+                if not ok:
+                    print "Cannot Publish %s: %s" % (dest_path, why)
+                else:
+                    rvs = utils.get_rvs(dest_path, lambda x: None)
+                    rvs.validate_version('HEAD')
 
     def _after_cloning(self, sources, destinations):
         self._publish_all(destinations)
