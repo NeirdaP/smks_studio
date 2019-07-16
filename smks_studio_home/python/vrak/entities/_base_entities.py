@@ -235,6 +235,15 @@ class StaticInput(object):
                 FormInput.message_box(cls.current_context.app, "Create Selector", e.message)
                 return
 
+            inputs = FormInput('Assigner Path')
+            inputs.add_field('Path', 'str', value=path)
+            inputs.add_button('Create', 1)
+            inputs.add_button('Cancel', 0)
+            inputs = cls.current_context.get_inputs(inputs)
+            if not inputs.result:
+                return
+            path = inputs.get_value('Path').strip()
+
             # Create the ShaderAssign and the Selector:
             assigner = item.entity()._create_selector(app, path, targets)
 
