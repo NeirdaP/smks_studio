@@ -645,7 +645,7 @@ class PlayBlastManager(object):
         restore_data = {}
         if maya.cmds.about(batch=True):
             if not camera:
-                raise PlayblastError('No camera defined !')
+                camera = 'persp'
             restore_data['cams_state'] = {}
             for _camera in maya.cmds.ls(cameras=True):
                 restore_data['cams_state'][_camera] = maya.cmds.getAttr(_camera + '.rnd')

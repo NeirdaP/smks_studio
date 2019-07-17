@@ -230,6 +230,9 @@ class MayaLocalJob(LocalJob):
         namespace = self.get_environment_namespace()
         return self.root().project().get_environment(namespace)
 
+    def subprocess_env_dict(self, base):
+        return base
+
     def submit(self):
         import os
         import smks_studio.flow.organ.jobs.worker.maya_worker as maya_worker
@@ -246,7 +249,7 @@ class MayaLocalJob(LocalJob):
 
         logging.getLogger('kabaret.smks_studio.maya').info('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
-        subprocess.Popen(command_args, shell=shell, env=env_dict)
+        subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
 
 
 class NukeLocalJob(LocalJob):

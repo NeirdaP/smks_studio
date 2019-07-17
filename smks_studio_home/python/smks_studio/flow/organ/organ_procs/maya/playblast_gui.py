@@ -1020,6 +1020,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
         on_process_ended()
 
     def _blast_async(self, params):
+        import sys
         import subprocess
         import maya.cmds
         import playblast_async  # check module
@@ -1029,7 +1030,9 @@ class PlayBlastPanel(QtWidgets.QWidget):
         type = params.pop('type')
         blast = playblast_manager.BlastInfos.create(self.manager.local_path, tmp_file, **params)
         blast_info_path = os.path.join(blast.path, blast.info_name())
-        mayapy = os.environ['MAYAPY']
+        mayapy = os.getenv('MAYAPY')
+        if not mayapy:
+            mayapy = os.path.join(os.path.dirname(sys.executable), 'mayapy')
 
         current_selection = maya.cmds.ls(selection=True)
         maya.cmds.select(maya.cmds.ls(textures=True, transforms=True))
@@ -1037,8 +1040,8 @@ class PlayBlastPanel(QtWidgets.QWidget):
         maya.cmds.file(tmp_file, exportSelected=True, force=True, type='mayaAscii')
         maya.cmds.select(current_selection)
 
-        process = subprocess.Popen([mayapy, '-u', '-m', 'smks_studio.flow.organ.organ_procs.maya.playblast_async',
-                          blast_info_path, tmp_file, type], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        process = subprocess.Popen([mayapy, '-u', '-m', playblast_async.__name__, blast_info_path, tmp_file, type],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         watcher = threading.Thread(target=self.watch_process, args=(process, lambda _blast=blast: self._on_blast_ended(_blast)))
         watcher.start()
         return blast
