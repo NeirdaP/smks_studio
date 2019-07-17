@@ -624,6 +624,7 @@ class Selector_V2(VRAKEntity):
         parents = dict()
         for selected in all_shapes:
             shape_parents = maya.cmds.listRelatives(selected, allParents=True, path=True) or []
+            print shape_parents
             if shape_parents:
                 parent = shape_parents[0]
                 for p in shape_parents:  # in case of instances
@@ -633,10 +634,11 @@ class Selector_V2(VRAKEntity):
             else:
                 parent = selected
 
-            parent_short_name = parent.rsplit(':', 1)[-1]
+            parent_short_name = '|'.join([part.rsplit(':', 1)[-1] for part in parent.split('|')])
             if parent_short_name not in parents:
                 parents[parent_short_name] = cls._MayaParent(parent, catch_vray_attribute)
             parents[parent_short_name].add_child(selected)
+        print parents.items()
         return parents
 
     @classmethod
@@ -675,7 +677,7 @@ class Selector_V2(VRAKEntity):
         except ImportError:
             raise RuntimeError("You must be in maya to execute this action")
 
-        selections = maya.cmds.ls(selection=True) or []
+        selections = maya.cmds.ls(selection=True, long=True) or []
         parents = cls.get_maya_parents(maya, selections, catch_vray_attribute)
 
         if not parents:
