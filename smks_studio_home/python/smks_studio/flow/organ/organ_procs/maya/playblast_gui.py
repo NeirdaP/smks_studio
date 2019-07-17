@@ -1035,7 +1035,10 @@ class PlayBlastPanel(QtWidgets.QWidget):
             mayapy = os.path.join(os.path.dirname(sys.executable), 'mayapy')
 
         current_selection = maya.cmds.ls(selection=True)
-        maya.cmds.select(maya.cmds.ls(textures=True, transforms=True))
+        to_export = maya.cmds.ls(selection=True, textures=True, transforms=True)
+        if not to_export:
+            to_export = maya.cmds.ls(textures=True, transforms=True)
+        maya.cmds.select(to_export)
 
         maya.cmds.file(tmp_file, exportSelected=True, force=True, type='mayaAscii')
         maya.cmds.select(current_selection)
