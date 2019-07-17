@@ -290,19 +290,28 @@ class TargetingEntity(object):
             import maya.cmds
         except ImportError:
             return []
+        import re
 
         list_usr_attr = []
+
+        matcher = re.compile(r"(\w+)(=[ \w]+)?")
 
         for node in maya.cmds.ls(transforms=True):
             try:
                 usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
                 if not usr_attr:
                     continue
-                if not usr_attr.endswith("=sel"):
-                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
-                    list_usr_attr.append(usr_attr)
-                else:
-                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
+                attributes = []
+                for match in matcher.finditer(usr_attr):
+                    print match.group()
+                    if not match.group(2):
+                        attributes.append(match.group() + '=sel')
+                        list_usr_attr.append(match.group(1))
+                    else:
+                        if match.group(2) == "=sel":
+                            list_usr_attr.append(match.group(1))
+                        attributes.append(match.group())
+                maya.cmds.setAttr(node + '.vrayUserAttributes', ';'.join(attributes), type='string')
             except ValueError:
                 pass
         return list_usr_attr

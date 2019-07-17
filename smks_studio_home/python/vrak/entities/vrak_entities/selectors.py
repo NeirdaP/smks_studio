@@ -519,19 +519,29 @@ class Selector_V2(VRAKEntity):
             import maya.cmds
         except ImportError:
             return []
+        import re
 
         list_usr_attr = []
+
+        matcher = re.compile(r"(\w+)(=[ \w]+)?")
 
         for node in maya.cmds.ls(transforms=True):
             try:
                 usr_attr = maya.cmds.getAttr(node + '.vrayUserAttributes')
                 if not usr_attr:
                     continue
-                if not usr_attr.endswith("=sel"):
-                    maya.cmds.setAttr(node + '.vrayUserAttributes', usr_attr + '=sel', type='string')
-                    list_usr_attr.append(usr_attr)
-                else:
-                    list_usr_attr.append(usr_attr.rsplit('=', 1)[0])
+                attributes = []
+                for match in matcher.finditer(usr_attr):
+                    print match.group()
+                    if not match.group(2):
+                        attributes.append(match.group() + '=sel')
+                        list_usr_attr.append(match.group(1))
+                    else:
+                        if match.group(2) == "=sel":
+                            list_usr_attr.append(match.group(1))
+                        attributes.append(match.group())
+                    list_usr_attr.append(match.group(1))
+                maya.cmds.setAttr(node + '.vrayUserAttributes', ';'.join(attributes), type='string')
             except ValueError:
                 pass
         return list_usr_attr
@@ -554,17 +564,26 @@ class Selector_V2(VRAKEntity):
 
         def __init__(self, path, catch_vray_attribute):
             import maya.cmds
+            import re
 
             self.path = path
             self.children = []
             self.vray_attributes = set()
             parents = [path]
+
+            matcher = re.compile(r"(\w+)(=[ \w]+)?")
             if catch_vray_attribute:
                 while parents:
                     for parent in parents:
                         try:
-                            attribute = maya.cmds.getAttr('%s.vrayUserAttributes' % parent)
-                            self.vray_attributes.add(attribute.rsplit('=', 1)[0])
+                            usr_attr = maya.cmds.getAttr(parent + '.vrayUserAttributes')
+                            if not usr_attr:
+                                continue
+                            for match in matcher.finditer(usr_attr):
+                                print match.group()
+                                value = match.group(2)
+                                if value == "=sel":
+                                    self.vray_attributes.add(match.group(1))
                         except ValueError:
                             pass
                     parents = (maya.cmds.listRelatives(parents, fullPath=True, parent=True) or [])
