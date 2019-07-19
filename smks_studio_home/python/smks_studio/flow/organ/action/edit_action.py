@@ -15,6 +15,9 @@ class EditAction(flow.Action):
         super(EditAction, self).__init__(parent, name)
         self.popen = None
 
+    def allow_context(self, context):
+        return True
+
     @classmethod
     def get_default_executable(cls, button):
         raise NotImplementedError()
@@ -77,10 +80,15 @@ class EditAction(flow.Action):
         '''
         Subclasses may return None here to cancel the command.
         '''
-        filename = os.path.normpath(self._get_edited_path(button))
+        filename = self._get_edited_path(button)
         executable = self._get_executable(button)
+
+        if not filename:
+            return [executable]
+        filename = os.path.normpath(filename)
 #        if len(filename) > 256 and not filename.startswith('\\\\?\\'):
 #            filename = '\\\\?\\' + filename
+
         return [executable, filename]
 
     def is_running(self):

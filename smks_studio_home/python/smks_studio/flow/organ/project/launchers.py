@@ -87,9 +87,6 @@ class OpenEmptyNukeAction(NukeEdit):
 class OpenEmptyNukeXAction(NukeXEdit):
     _empty_nuke_context = flow.Child(EmptyNukeContext)
 
-    def _get_edited_path(self, button):
-        return ''
-
     def _get_context_node(self, button):
         return self._empty_nuke_context
 
@@ -135,9 +132,6 @@ class TextPadEditor(EditAction):
     @classmethod
     def get_default_executable(cls, button):
         return r"I:\bin\TextPad\TextPad.exe"
-
-    def _get_edited_path(self, button):
-        return ''
 
     def _get_edited_object(self):
         return None
