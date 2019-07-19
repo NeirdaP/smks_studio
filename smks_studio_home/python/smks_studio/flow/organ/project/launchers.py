@@ -10,7 +10,7 @@ from ..action.max import MaxEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
 from ..action.vrak import VrakEdit
-from ..action.nuke import NukeEdit
+from ..action.nuke import NukeEdit, NukeXEdit
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import PDPlayer
@@ -79,6 +79,16 @@ class OpenEmptyNukeAction(NukeEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
+
+    def _get_context_node(self, button):
+        return self._empty_nuke_context
+
+
+class OpenEmptyNukeXAction(NukeXEdit):
+    _empty_nuke_context = flow.Child(EmptyNukeContext)
+
+    def _get_edited_path(self, button):
+        return ''
 
     def _get_context_node(self, button):
         return self._empty_nuke_context
@@ -356,6 +366,7 @@ class Launchers(flow.Object):
     mari = flow.Child(OpenMariAction).ui(group='3D')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
+    nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
     natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
     pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
     photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)

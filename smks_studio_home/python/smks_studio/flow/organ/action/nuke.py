@@ -41,6 +41,20 @@ class NukeEdit(EditAction):
     def _get_edited_object(self):
         return self._script
 
+
+class NukeXEdit(NukeEdit):
+    ICON = 'nukex'
+
+    EDITOR_NAME = 'Nuke'
+
+    _script = flow.Parent()
+
+    def _get_command_args(self, button):
+        command = super(NukeXEdit, self)._get_command_args(button)
+        command.insert(1, "--nukex")
+        return command
+
+
 @ExtensionBasedEditAction.add_editor
 class NukeEditor(AbstractEditor):
     
