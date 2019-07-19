@@ -87,6 +87,9 @@ class OpenEmptyNukeAction(NukeEdit):
 class OpenEmptyNukeXAction(NukeXEdit):
     _empty_nuke_context = flow.Child(EmptyNukeContext)
 
+    def _get_edited_object(self):
+        return None
+
     def _get_context_node(self, button):
         return self._empty_nuke_context
 
