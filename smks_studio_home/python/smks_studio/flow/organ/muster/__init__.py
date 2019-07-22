@@ -270,6 +270,9 @@ class OpenMusterConsoleAction(flow.Action):
     def needs_dialog(self):
         return False
 
+    def allow_context(self, context):
+        return True
+
     def run(self, button):
         session = self._muster.get_session()
         config = self._muster.config

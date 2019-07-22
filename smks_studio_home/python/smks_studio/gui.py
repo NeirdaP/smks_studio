@@ -1,13 +1,14 @@
 import sys
 import getpass
-import traceback
+import logging
+from logging.handlers import SMTPHandler
 
 from qtpy import QtCore
 
 from kabaret import flow
 
 from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, ProjectsMap, CreateProjectAction
-from kabaret.app.actors.flow.actor import Flow
+from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
 from kabaret.app.ui import gui
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 from kabaret.app import resources
@@ -38,6 +39,36 @@ else:
     got_ingrid = True
 
 
+class SmksFlowCmds(FlowCmds):
+    pass
+
+
+@SmksFlowCmds.cmd
+class Run_Action(Cmd):
+    '''
+    Runs the action 'oid' with button 'button'.
+    '''
+
+    def _decode(self, oid, button):
+        self.oid = oid
+        self.button = button
+
+    def _execute(self):
+        o = self.actor().get_object(self.oid)
+        try:
+            return o.run(self.button)
+        except Exception:
+            import traceback
+            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s" %
+                                                           (self.oid, traceback.format_exc()))
+
+
+class SmksFlow(Flow):
+
+    def _create_cmds(self):
+        return SmksFlowCmds(self)
+
+
 class CreateOrganProjectAction(CreateProjectAction):
 
     project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
@@ -52,16 +83,6 @@ class SmksHome(Home):
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap)
-    # sep = flow.Separator()
-    # news = flow.Computed().ui(editor="label", label='')
-    # sep2 = flow.Separator()
-    # news_utils = flow.Child(NewsUtils).ui(hidden=not can_edit())
-    #
-    # def compute_child_value(self, child_value):
-    #     if child_value is self.news:
-    #         self.news.set(self.news_utils._read_news())
-    #     else:
-    #         return super(SmksHome, self).compute_child_value(child_value)
 
 
 class SmksHomeRoot(AbstractHomeRoot):
@@ -135,7 +156,177 @@ class SmksSessionToolBar(SessionToolBar):
             QtWidgets.QMessageBox.critical(self, "Launcher error", e.message)
 
 
+class MessageBoxLogger(logging.Handler):
+
+    def __init__(self):
+        from qtpy import QtWidgets
+        super(MessageBoxLogger, self).__init__()
+        self.level_to_icon = {
+            logging.NOTSET: QtWidgets.QMessageBox.NoIcon,
+            logging.DEBUG: QtWidgets.QMessageBox.Information,
+            logging.INFO: QtWidgets.QMessageBox.Information,
+            logging.WARN: QtWidgets.QMessageBox.Warning,
+            logging.CRITICAL: QtWidgets.QMessageBox.Critical,
+        }
+        self.dialog = None
+
+    def message_box(self):
+        if self.dialog:
+            return self.dialog
+
+        from qtpy import QtWidgets
+
+        self.dialog = QtWidgets.QMessageBox()
+        self.dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
+        return self.dialog
+
+    def emit(self, record):
+        """
+        Emit a record.
+        """
+        try:
+            msg = self.format(record)
+            message_box = self.message_box()
+            message_box.setText(msg)
+            message_box.setIcon(self.level_to_icon[record.levelno])
+            message_box.exec_()
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except:
+            self.handleError(record)
+
+
+class StreamRedirection(object):
+
+    LOG_PATH = './.logs'
+
+    def __init__(self, original_stream):
+        import os
+        import time
+
+        name = ''
+        for c in original_stream.name:
+            if c.isalpha():
+                name = name + c
+
+        self._orig = original_stream
+        self._cache = []
+        self.cache_limit = (10, 100)
+        self.log_file = os.path.join(self.LOG_PATH, "%s_%s_%s_.log" % (name, getpass.getuser(), int(time.time())))
+
+        try:
+            os.makedirs(self.LOG_PATH)
+        except OSError:
+            pass
+
+    def __del__(self):
+        self.flush(True)
+
+    def write(self, data):
+        # self._orig.write(data)
+        self._cache.append(data)
+        if len(self._cache) > self.cache_limit[1]:
+            self.flush()
+
+    def writelines(self, sequence_of_strings):
+        self._cache.append('\n'.join([str(arg) for arg in sequence_of_strings]))
+        if len(self._cache) > self.cache_limit[1]:
+            self.flush()
+
+    def flush(self, force=False):
+        if force or len(self._cache) > self.cache_limit[0]:
+            with open(self.log_file, 'a') as fp:
+                fp.write(' '.join([str(arg) for arg in self._cache]))
+            self._cache = []
+
+    def close(self):
+        self.flush(True)
+
+
+class MailLogger(SMTPHandler):
+
+    def __init__(self, mailhost, fromaddr, toaddrs, subject,
+                 credentials=None, secure=None):
+        super(MailLogger, self).__init__(mailhost, fromaddr, toaddrs, subject, credentials, secure)
+        self._timeout = 20.0
+
+    def send_mail(self, msg):
+        import smtplib
+        try:
+            smtp = smtplib.SMTP_SSL(self.mailhost, self.mailport, timeout=self._timeout)
+
+            if self.username:
+                smtp.ehlo()
+                smtp.login(self.username, self.password)
+            smtp.sendmail(self.fromaddr, self.toaddrs, msg)
+            smtp.quit()
+        except (KeyboardInterrupt, SystemExit, smtplib.SMTPException) as e:
+            print e
+            raise
+
+    def emit(self, record):
+        from email.utils import formatdate
+        import smtplib
+        import threading
+
+        if not self.mailport:
+            self.mailport = smtplib.SMTP_PORT
+
+        msg = self.format(record)
+        msg = "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n\r\n%s" % (
+            self.fromaddr, ", ".join(self.toaddrs), self.getSubject(record), formatdate(), msg)
+        threading.Thread(target=self.send_mail, args=[msg]).start()
+
+
 class SmksGuiSession(gui.KabaretStandaloneGUISession):
+
+    LOG_PATH = './.errors'
+
+    def start(self):
+        import logging
+        import time
+        import os
+        import getpass
+
+        from qtpy import QtWidgets
+
+        try:
+            os.makedirs(self.LOG_PATH)
+        except OSError:
+            pass
+
+        logger = logging.getLogger('kabaret')
+
+        handler = MessageBoxLogger()
+        handler.setLevel(logging.CRITICAL)
+        logger.addHandler(handler)
+        handler = logging.StreamHandler(open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
+        handler.setLevel(logging.WARN)
+        logger.addHandler(handler)
+        handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
+                             'Error Occurred !', credentials=('supa.bugs@gmail.com', 'supamonk09,'))
+        handler.setLevel(logging.CRITICAL)
+        logger.addHandler(handler)
+
+        logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
+
+        app = QtWidgets.QApplication(sys.argv)
+        QtWidgets.QApplication.setOrganizationName("Supamonks")
+        QtWidgets.QApplication.setApplicationName("Kabaret")
+        self.main_window_manager = self.create_window_manager()
+        self.main_window_manager.install()
+
+        timer = QtCore.QTimer(self.main_window_manager.main_window)
+        timer.timeout.connect(self.tick)
+        timer.start(self.tick_every_ms)
+
+        while 1:
+            try:
+                app.exec_()
+            except Exception as e:
+                logger.exception(repr(e))
+            else:
+                break
 
     def register_view_types(self):
         super(SmksGuiSession, self).register_view_types()
@@ -184,10 +375,16 @@ def configuration_from_preset(preset_name):
 
 
 def run_session(session_name, host, port, cluster_name, db, password, debug):
+    import sys
+    sys.stdout = StreamRedirection(sys.stdout)
+    sys.stderr = StreamRedirection(sys.stderr)
+
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
     session.close()
+    sys.stdout.close()
+    sys.stderr.close()
 
 
 if __name__ == '__main__':

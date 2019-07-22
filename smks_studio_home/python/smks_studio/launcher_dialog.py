@@ -188,7 +188,7 @@ class LauncherDialog(QtWidgets.QDialog):
         except Exception as e:
             button = self.buttons[oid]
             QtWidgets.QMessageBox.critical(self, "Launch Tool Error",
-                                           "Cannot run %s:\n%s" % (button.text(), e.message))
+                                           "Cannot run %s:\n%r" % (button.text(), e))
             self.reject()
         else:
             self.accept()
