@@ -109,6 +109,8 @@ class PathMixin(object):
         import os
         import platform
 
+        if not os.path.exists(path):
+            return 0
         if platform.system() == 'Windows':
             return os.path.getctime(path)
         else:
@@ -127,6 +129,8 @@ class PathMixin(object):
         import os
         import platform
 
+        if not os.path.exists(path):
+            return 0
         if platform.system() == 'Windows':
             return os.path.getmtime(path)
         else:

@@ -217,7 +217,13 @@ class Browser(flow.DynamicMap):
         from ..file import File
 
         row['File'] = item.display_name.get()
-        row['Modif. Date'] = strftime("%d %b %Y %H:%M:%S", gmtime(File.file_modification_date(item.full_path.get())))
+        modif = File.file_modification_date(item.full_path.get())
+        if modif:
+            modif = strftime("%d %b %Y %H:%M:%S", gmtime(modif))
+        else:
+            modif = 'x'
+        row['Modif. Date'] = modif
+
         # row['Creation. Date'] = strftime("%d %b %Y %H:%M:%S", gmtime(File.file_creation_date(item.full_path.get())))
 
     def _fill_row_style(self, style, item, row):
