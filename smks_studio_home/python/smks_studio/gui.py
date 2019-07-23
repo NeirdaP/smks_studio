@@ -65,6 +65,11 @@ class Run_Action(Cmd):
 
 class SmksFlow(Flow):
 
+    def __init__(self, session, **kwargs):
+        super(SmksFlow, self).__init__(session, **kwargs)
+        self.actor_name = Flow.__name__
+        self._session._register_actor(self)
+
     def _create_cmds(self):
         return SmksFlowCmds(self)
 
@@ -211,7 +216,7 @@ class StreamRedirection(object):
 
         self._orig = original_stream
         self._cache = []
-        self.cache_limit = (10, 100)
+        self.cache_limit = (10, 20)
         self.log_file = os.path.join(self.LOG_PATH, "%s_%s_%s_.log" % (name, getpass.getuser(), int(time.time())))
 
         try:
@@ -229,9 +234,7 @@ class StreamRedirection(object):
             self.flush()
 
     def writelines(self, sequence_of_strings):
-        self._cache.append('\n'.join([str(arg) for arg in sequence_of_strings]))
-        if len(self._cache) > self.cache_limit[1]:
-            self.flush()
+        self.write('\n'.join([str(arg) for arg in sequence_of_strings]))
 
     def flush(self, force=False):
         if force or len(self._cache) > self.cache_limit[0]:
@@ -241,6 +244,17 @@ class StreamRedirection(object):
 
     def close(self):
         self.flush(True)
+
+    def fileno(self):
+        return self._orig.fileno()
+
+
+class ErrorRedirection(StreamRedirection):
+
+    def write(self, data):
+        import logging
+        if "Traceback" in data:
+            logging.getLogger('kabaret.smks_studio').critical()
 
 
 class MailLogger(SMTPHandler):
@@ -352,7 +366,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         Subclasses can override this to install customs actors or
         replace default ones.
         '''
-        Flow(self, CustomHomeRootType=SmksHomeRoot)
+        SmksFlow(self, CustomHomeRootType=SmksHomeRoot)
 
         if got_jobs:
             jobs_actor.Jobs(self)
