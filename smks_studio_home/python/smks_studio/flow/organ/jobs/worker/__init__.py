@@ -15,6 +15,10 @@ class WriteTee(object):
         self._fh.flush()
         self._orig.write(text)
 
+    def flush(self):
+        self._fh.flush()
+        self._orig.flush()
+
 
 def execute_job(job_oid, name='OrganWorker'):
     return_code = 0

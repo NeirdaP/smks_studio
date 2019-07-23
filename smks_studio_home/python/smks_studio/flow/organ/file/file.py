@@ -42,6 +42,7 @@ class DependencyItem(BrowserItem):
     pattern = flow.Param("").ui(editable=False)
     first = flow.Param(-1).ui(hidden=True)
     last = flow.Param(-1).ui(hidden=True)
+    positions = flow.Param([])
 
     corresponding_object = flow.Connection(flow.Object)
 
@@ -260,11 +261,14 @@ class DependencyBrowser(flow.Map):
         import time
 
         self.clear()
-        for i, path in enumerate(dependencies):
+        if isinstance(dependencies, dict):
+            dependencies = dependencies.items()
+        for i, (path, positions) in enumerate(dependencies):
             entry_name = 'C%04i' % (i,)
             self._files.set_key(entry_name, path)
             entry = self.add(entry_name)
             entry.configure_from_path(path)
+            entry.positions.set(positions)
 
         self.last_update.set(time.time())
 
@@ -350,7 +354,8 @@ class PackageJob(OrganLocalJob):
             logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
             shutil.copyfile(source, destination)
         else:
-            logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+            pass
+            # logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
         return destination
 
     @classmethod
@@ -365,7 +370,7 @@ class PackageJob(OrganLocalJob):
             try:
                 os.makedirs(new_root)
             except OSError as e:
-                print e
+                pass
             for file in files:
                 cls.copy_file(os.path.join(root, file), new_root, file, force, logger)
         return destination_folder
@@ -381,19 +386,19 @@ class PackageJob(OrganLocalJob):
         import re
 
         worker.set_log_filename(self.get_log_filename())
+        nb_step = 10
+        step = 0
 
+        worker.set_progress(step, nb_step, 'Updating Dependencies')
         self._dependencies.list.update()
 
-        dependencies = self._dependencies.list.files()
-        replacements = []
+        dependencies = self._dependencies.get_dependencies_positions()
 
         if not dependencies:
             worker.message("Nothing to do.")
             return
 
         nb_step = len(dependencies) * 2 + 1
-        step = 0
-
         dependencies_folder = self.destination_folder.get() or self._file.path() + '.dependencies'
         force = self.force.get()
         try:
@@ -403,7 +408,9 @@ class PackageJob(OrganLocalJob):
 
         separator_regex = re.compile(r"[\\/]+")
         path_dirname = os.path.realpath(self.root().project().path_dirname())
-        for path in dependencies:
+        replacements = dict()
+        new_dependencies = []
+        for path, positions in dependencies.items():
             worker.set_progress(step, nb_step, 'Import %r' % path)
             if os.path.exists(path) and path_dirname not in os.path.realpath(path):
                 separator = separator_regex.search(path).group()
@@ -416,67 +423,90 @@ class PackageJob(OrganLocalJob):
                         new_path = self.copy_folder(path, dependencies_folder,
                                                     destination_name=os.path.basename(path).replace("=", "__"),
                                                     force=force, logger=worker.message)
-                except (IOError, shutil.Error) as e:
-                    print e
+                except (IOError, shutil.Error):
                     new_path = path
                 else:
                     new_path = separator.join(new_path.replace('\\', '/').split('/'))
             else:
                 new_path = path
-            replacements.append((path, new_path))
+            if new_path:
+                for position in positions:
+                    replacements_set = replacements.get(position, set())
+                    replacements_set.add((path, new_path))
+                    replacements[position] = replacements_set
+            new_dependencies.append((new_path, positions))
             step = step + 1
+        nb_step = len(dependencies) + len(replacements) + 1
 
         worker.set_progress(step, nb_step, "Reading %s" % self._file.path())
+
+        replacements = sorted(replacements.items(), key=lambda item: item[0])
+        replace_iterator = iter(zip(replacements, replacements[1:] + [None]))
+        current_replacement, next_replacement = replace_iterator.next()
+
         file_content = []
+        current_content = []
+        process = False
+        read_step = 4
         with open(self._file.path(), "rb") as fp:
             while 1:
-                data = fp.read(16)
+                data = fp.read(read_step)
                 if not data:
                     break
                 try:
                     data.decode('utf-8')  # from binary to text
                 except UnicodeError:
-                    file_content.append(bytearray(data))
+                    current_text = ''.join(current_content)
+                    current_content = []
+                    process = True
                 else:
+                    if '\n' in data:
+                        lines = data.split('\n', 1)
+                        current_content.append(lines[0] + '\n')
+                        current_text = ''.join(current_content)
+                        current_content = [lines[1]]
+                        process = True
+                    else:
+                        current_content.append(data)
+                    data = ''
+                if process:
+                    for pattern, new_path in current_replacement[1]:
+                        current_text = current_text.replace(pattern, new_path)
+                    while next_replacement and fp.tell() >= next_replacement[0]:
+                        try:
+                            current_replacement, next_replacement = replace_iterator.next()
+                        except StopIteration:
+                            break
+                        step = step + 1
+                        worker.set_progress(step, nb_step,
+                                            "Reading %s (%d)\n\tReplacements:\n%s" % (self._file.path(), fp.tell(),
+                                                                                    '\n'.join("\t - %s -> %s" % replacement for replacement in current_replacement[1]))
+                                            )
+                        for pattern, new_path in current_replacement[1]:
+                            current_text = current_text.replace(pattern, new_path)
+                    file_content.append(current_text)
+                    process = False
+                if data:
                     file_content.append(data)
 
-        if file_content:
-            step_inc = (nb_step - step) / float(len(file_content))
-            worker.set_progress(step, nb_step, "Processing replacements")
-            current_text = ''
-            new_content = []
-            current_step = int(step)
-            for data in file_content:
-                try:
-                    data.encode('utf-8')
-                except (AttributeError, UnicodeError):
-                    if current_text:
-                        for old, new in replacements:
-                            if old != new:
-                                current_text = current_text.replace(old, new)
-                        new_content.append(current_text)
-                        current_text = ''
-                    new_content.append(data)
-                else:
-                    current_text = current_text + data
-                step = step + step_inc
-                if int(step) != current_step:
-                    current_step = int(step)
-                    worker.set_progress(int(step), nb_step, "Processing replacements")
-            if current_text:
-                for old, new in replacements:
-                    if old != new:
-                        current_text = current_text.replace(old, new)
-                new_content.append(current_text)
-            step = step + 1
-            worker.set_progress(step, nb_step, "Writing %s" % self._file.path())
+            if current_content:
+                current_text = ''.join(current_content).strip()
+                for pattern, new_path in current_replacement[1]:
+                    current_text = current_text.replace(pattern, new_path)
+                for current_replacement, next_replacement in replace_iterator:
+                    for pattern, new_path in current_replacement[1]:
+                        current_text = current_text.replace(pattern, new_path)
+                file_content.append(current_text)
 
+        step = step + 1
+        if file_content:
+            worker.set_progress(step, nb_step, "Writing %s" % self._file.path())
             with open(self._file.path(), 'wb') as fp:
-                for data in new_content:
+                for data in file_content:
                     fp.write(data)
             worker.set_progress(nb_step, nb_step, "Done")
 
-        self._dependencies.list.set([new_path for p, new_path in replacements])
+        self._dependencies.set(new_dependencies)
         self._dependencies.touch()
 
     def _build_script(self):
@@ -509,6 +539,16 @@ class Dependencies(flow.Object):
     package_dependencies = flow.Child(PackageAction)
     package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
+    def get_dependencies_positions(self):
+        result = dict()
+        for item in self.list.mapped_items():
+            result[item.pattern.get()] = item.positions.get()
+        return result
+
+    def set(self, dependencies):
+        self.list.set(dependencies)
+
+
 
 class File(flow.Object, FileMixin):
 
@@ -536,16 +576,17 @@ class File(flow.Object, FileMixin):
 
     def list_dependencies(self):
         import re
-        dependencies = []
+        dependencies = dict()
 
         matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
-                             r"(\w[\w&\-. ]*[\\/]+)+"
+                             r"(\w[\w&\-. \[\]]*[\\/]+)+"
                              r"\w[\w&. =#\-\[\]]*\w(\.\w+)?")
         begin_matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
                                    r"\w[\w&\-. ]*")
 
         current_text = ''
         current_content = []
+        current_start = 0
         step = 8
         with open(self.path(), "rb") as fp:
             while 1:
@@ -571,23 +612,25 @@ class File(flow.Object, FileMixin):
                                 current_text = ''
                         else:
                             current_content = []
+                            current_start = fp.tell()
                 if current_text:
                     end = None
                     limit = len(current_text) - step
                     for match in matcher.finditer(current_text):
                         start, end = match.regs[0]
                         if end < limit:
-                            dependencies.append(match.group())
+                            dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
                     if end and end >= limit:
                         current_content = current_content[start/step:]
                     else:
                         current_content = []
+                        current_start = fp.tell()
                     current_text = ''
             if current_content:
                 for match in matcher.finditer(''.join(current_content)):
                     if not os.path.exists(match.group()):
                         print "Cannot find %r" % match.group()
-                    dependencies.append(match.group())
+                    dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
         return dependencies
 
     def summary(self):
