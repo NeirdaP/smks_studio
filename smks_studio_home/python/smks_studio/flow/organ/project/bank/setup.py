@@ -298,8 +298,9 @@ class OnBodyTemplateValidateParams(flow.Object):
 class ExportIntoSetupAction(RunJobAction):
 
     _setup = flow.Parent(3)
+    _body_template = flow.Parent(2)
 
-    publish_message = flow.Param('Updated with body template')
+    publish_message = flow.SessionParam()
     show_console = RunJobAction.show_console
 
     CANCEL, OK = 'Cancel', 'Export'
@@ -308,6 +309,8 @@ class ExportIntoSetupAction(RunJobAction):
         return self._setup.add_body_template_jobs
 
     def get_buttons(self):
+        revision = self._body_template.scene.get_last_reversion()
+        self.publish_message.set("Updated with body template \"%s\"" % revision.msg.split('|', 1)[0].strip())
         self.message.set("You are about to export the current scene into %r" % self._setup.scene.path())
         return [self.CANCEL, self.OK]
 
