@@ -7,3 +7,4 @@ import lightmesh_tweak
 import light_tweak
 import netmarboule_switch
 import proxy_tweak
+import stickerface

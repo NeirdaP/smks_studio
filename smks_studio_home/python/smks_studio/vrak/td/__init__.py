@@ -105,6 +105,7 @@ def install_tweak_factory(factory):
     factory.register(tweaks.light_tweak.Light_Sphere_Tweak)
     factory.register(tweaks.netmarboule_switch.NetmarbouleSwitch)
     factory.register(tweaks.proxy_tweak.ProxyTweak)
+    factory.register(tweaks.stickerface.StickerfaceSwitch)
 
 
 def install_lights_factory(factory):
