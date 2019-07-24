@@ -587,6 +587,9 @@ class MrViewer(EditAction):
     @classmethod
     def get_default_executable(cls, button):
         return 'I:/bin/mrViewer-v3.7.0-Windows-64/bin/mrViewer.exe'
+
+    def _get_edited_object(self):
+        return None
     
     def _get_to_open(self, button):
         return [self._item.get_first_frame_full_path()]
