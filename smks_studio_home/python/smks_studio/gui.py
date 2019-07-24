@@ -59,6 +59,7 @@ class Run_Action(Cmd):
             return o.run(self.button)
         except Exception:
             import traceback
+            import logging
             logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s" %
                                                            (self.oid, traceback.format_exc()))
 

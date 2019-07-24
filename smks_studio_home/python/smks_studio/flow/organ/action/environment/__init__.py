@@ -183,6 +183,9 @@ class MakeDefaultAction(flow.Action):
     def needs_dialog(self):
         return True
 
+    def allow_context(self, context):
+        return True
+
     def get_buttons(self):
         self.message.set('Set this environment (%s) as default for %s ?' %
                          (self._env.name(), self._editor_environments.name()))
@@ -482,3 +485,90 @@ class CustomEnvironment(Environment):
             "//Last modified: %s\n"
         file_content = file_content % (filename, datetime.datetime.now().isoformat().replace('T', ' '))
         return file_content
+
+
+class AbstractEnvironment(object):
+
+    def __init__(self, version):
+        super(AbstractEnvironment, self).__init__()
+        self.version = version
+
+    @classmethod
+    def install_folder_name(cls):
+        """
+        :return: the folder name which we should find the executable or the list of versions,
+        example for Maya: "Autodesk/Maya"
+        """
+        raise NotImplementedError()
+
+    @classmethod
+    def executable_name(cls):
+        raise NotImplementedError()
+
+    def get_install_paths(self):
+        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
+        mayas = []
+        version = self.version
+        install_folder_name = self.install_folder_name()
+        for disk in install_disks:
+            disk_path = os.path.join(disk, install_folder_name)
+            mayas += [
+                disk_path + version,
+                disk_path + ' ' + version,
+                os.path.join(disk_path, version)
+            ]
+        return mayas
+
+    def get_editor(self):
+        return self.find_exe()
+
+    def find_install_path(self):
+        logger = logging.getLogger('kabaret.smks_studio')
+        logger.debug('Looking for installation path')
+        install_path = None
+        for path in self.get_install_paths():
+            logger.debug('   ' + path)
+            if os.path.isdir(path):
+                logger.debug('    Found!')
+                install_path = path
+                break
+            logger.debug('    Missing.')
+        if install_path is None:
+            raise RuntimeError('Could not find installation path')
+        return install_path
+
+    @classmethod
+    def check_executable(cls, executable):
+        import subprocess
+        process = subprocess.Popen([executable])
+        process.poll()
+        process.terminate()
+
+    def find_exe(self):
+        exe = os.path.join(self.find_install_path(), self.executable_name())
+        try:
+            self.check_executable(exe)
+        except Exception:
+            pass
+        else:
+            return exe
+        exe = os.path.join(self.find_install_path(), 'bin', self.executable_name())
+        try:
+            self.check_executable(exe)
+        except Exception:
+            pass
+        else:
+            return exe
+        raise RuntimeError("Cannot find executable")
+
+    def get_env(self, context, for_rendering=False, base_environment=None):
+        if base_environment:
+            _env = base_environment
+        else:
+            _env = dict()
+        self.setup(context, for_rendering)
+        _env = dict([(str(key), str(value)) for key, value in _env.items()])
+        return _env
+
+    def setup(self, context, for_rendering):
+        pass

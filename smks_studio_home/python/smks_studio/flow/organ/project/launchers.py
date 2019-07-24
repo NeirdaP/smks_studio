@@ -292,6 +292,7 @@ class OpenToonzAction(_NullableNoArgExecution):
 class OpenHoudiniAction(_NullableNoArgExecution):
     ICON = 'houdini'
     EXES = (
+        r"C:\Program Files\Side Effects Software\Houdini 17.5.173\bin\houdini.exe",
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinifx.exe',
     )
 
@@ -299,6 +300,7 @@ class OpenHoudiniAction(_NullableNoArgExecution):
 class OpenHoudiniCoreAction(_NullableNoArgExecution):
     ICON = 'houdini'
     EXES = (
+        r"C:\Program Files\Side Effects Software\Houdini 17.5.173\bin\houdinicore.exe",
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
     )
 
