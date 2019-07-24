@@ -313,14 +313,14 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         logger = logging.getLogger('kabaret')
 
         handler = MessageBoxLogger()
-        handler.setLevel(logging.CRITICAL)
+        handler.setLevel(logging.ERROR)
         logger.addHandler(handler)
         handler = logging.StreamHandler(open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
         handler.setLevel(logging.WARN)
         logger.addHandler(handler)
         handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
                              'Error Occurred !', credentials=('supa.bugs@gmail.com', 'supamonk09,'))
-        handler.setLevel(logging.CRITICAL)
+        handler.setLevel(logging.ERROR)
         logger.addHandler(handler)
 
         logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
