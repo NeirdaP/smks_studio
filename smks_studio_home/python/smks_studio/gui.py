@@ -290,13 +290,16 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
     LOG_PATH = './.errors'
 
-    def start(self):
+    def __init__(self, session_name='Standalone', tick_every_ms=10, debug=False):
+        super(SmksGuiSession, self).__init__(session_name, tick_every_ms, debug)
+        self._orig_stdout = sys.stdout
+        self._orig_stderr = sys.stderr
+
+    def start_log(self):
         import logging
         import time
         import os
         import getpass
-
-        from qtpy import QtWidgets
 
         try:
             os.makedirs(self.LOG_PATH)
@@ -321,6 +324,19 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
+    def end_log(self):
+        sys.stdout.close()
+        sys.stderr.close()
+        sys.stdout = self._orig_stdout
+        sys.stderr = self._orig_stderr
+
+    def start(self):
+        import logging
+        from qtpy import QtWidgets
+
+        if not self.debug_mode:
+            self.start_log()
+
         app = QtWidgets.QApplication(sys.argv)
         QtWidgets.QApplication.setOrganizationName("Supamonks")
         QtWidgets.QApplication.setApplicationName("Kabaret")
@@ -335,9 +351,15 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             try:
                 app.exec_()
             except Exception as e:
-                logger.exception(repr(e))
+                logging.getLogger('kabaret.smks_studio').critical(repr(e))
             else:
                 break
+        self.close()
+
+    def close(self):
+        if not self.debug_mode:
+            self.end_log()
+        super(SmksGuiSession, self).close()
 
     def register_view_types(self):
         super(SmksGuiSession, self).register_view_types()
@@ -393,8 +415,6 @@ def run_session(session_name, host, port, cluster_name, db, password, debug):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
-    sys.stdout.close()
-    sys.stderr.close()
 
 
 if __name__ == '__main__':
