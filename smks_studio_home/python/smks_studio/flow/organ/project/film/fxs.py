@@ -14,7 +14,25 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobActi
 from ...action.edit_action import ExtensionBasedEditAction
 
 
+class FxFileChoice(flow.values.ChoiceValue):
+
+    CHOICES = dict()
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_file_type(self):
+        return self.CHOICES.get(self.get())
+
+    @classmethod
+    def register(cls, class_object):
+        cls.CHOICES[class_object.NAME] = class_object
+        return class_object
+
+
 class FxFile(ReversionFile):
+
+    NAME = 'Undefined'
     
     _fxs = flow.Parent(1)
     _shot = flow.Parent(3)
@@ -37,44 +55,67 @@ class FxFile(ReversionFile):
 
         return '%s_%s_%s-%s%s' % (film, seq, shot, self.name(), ext)
 
+
+@FxFileChoice.register
 class HouScene(FxFile):
     
     ICON = 'houdini'
-
-    #open = flow.Child(HoudiniEdit)
+    NAME = 'Houdini'
 
     def path_extension(self):
         return 'hip'
-    
+
+
+@FxFileChoice.register
 class AEComp(FxFile):
     
     ICON = 'afterfx'
-    
-    #open = flow.Child(AfterFXEdit)
+    NAME = 'After Effect'
+
+    # open = flow.Child(AfterFXEdit)
         
     def path_extension(self):
         return 'aep'
 
+
+@FxFileChoice.register
 class MayaScene(FxFile):
     
     ICON = 'maya'
+    NAME = 'Maya'
     
     def path_extension(self):
         return 'ma'
-    
+
+
+@FxFileChoice.register
 class MaxScene(FxFile):
     
     ICON = '3dsmax'
+    NAME = '3DS Max'
     
     def path_extension(self):
         return 'max'
-    
+
+
+@FxFileChoice.register
 class NukeScript(FxFile):
     
     ICON = 'nuke'
+    NAME = 'Nuke'
     
     def path_extension(self):
         return 'nk'
+
+
+@FxFileChoice.register
+class BlenderScene(FxFile):
+    ICON = 'blender'
+    NAME = 'Blender'
+
+    def path_extension(self):
+        return 'blend'
+
 
 def run_mayapy(worker, log_filename, maya_settings, script_path):
 
@@ -191,6 +232,33 @@ class MayaPyScript(FxFile):
     
     def path_extension(self):
         return 'py'
+
+
+class AddFxAction(flow.Action):
+
+    _fxs = flow.Parent()
+    type = flow.Param(AEComp.NAME, FxFileChoice)
+    scene_name = flow.Param('')
+
+    CANCEL, OK = 'Cancel', 'Create'
+
+    def allow_context(self, context):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Create new FX file:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        scene_name = self.scene_name.get().strip()
+        if not scene_name:
+            self.message.set('Please enter a scene name.')
+            return self.get_result(close=False)
+
+        scene_name = str(scene_name)
+        self._fxs.add(scene_name, self.type.get_file_type())
+        self._fxs.touch()
+
      
 class AddHoudiniFxAction(flow.Action):
 
@@ -264,6 +332,25 @@ class AddMaxAction(flow.Action):
         self._fxs.add(scene_name, MaxScene)
         self._fxs.touch()
 
+
+class AddNukeAction(flow.Action):
+    _fxs = flow.Parent()
+    script_name = flow.Param('')
+
+    def get_buttons(self):
+        return ['Create']
+
+    def run(self, button):
+        script_name = self.script_name.get().strip()
+        if not script_name:
+            self.message.set('Please enter a script name.')
+            return self.get_result(close=False)
+
+        script_name = str(script_name)
+        self._fxs.add(script_name, NukeScript)
+        self._fxs.touch()
+
+
 class AddNukeAction(flow.Action):
     
     _fxs = flow.Parent()
@@ -323,15 +410,11 @@ class RemoveFx(flow.Action):
         self.confirm.set(False)
         self._fxs.touch()
         self.get_result(close=False, refresh=True)
-        
+
+
 class FxScenes(flow.Map, FolderMixin):
-        
-    add_houdini = flow.Child(AddHoudiniFxAction)
-    add_after_effect = flow.Child(AddAfterEffectAction)
-    add_maya = flow.Child(AddMayaAction)
-    add_max = flow.Child(AddMaxAction)
-    add_nuke = flow.Child(AddNukeAction)
-    add_maya_py = flow.Child(AddMayaPyAction)
+
+    add_new_fx = flow.Child(AddFxAction)
     remove_fx = flow.Child(RemoveFx)
     
     @classmethod    
@@ -339,7 +422,10 @@ class FxScenes(flow.Map, FolderMixin):
         return FxFile
     
     def columns(self):
-        return ['Name', 'Infos']
+        return ['Name', 'Info']
+
+    def _fill_row_style(self, style, item, row):
+        style['icon'] = ('icons.flow', item.ICON)
     
     def _get_row_data(self, name, child):
         exists = child.exists.get()
@@ -363,14 +449,11 @@ class FxScenes(flow.Map, FolderMixin):
         
         return dict(
             Name=name,
-            Infos=infos,
+            Info=infos,
         )
-        
-    def rows(self):
-        ret = []
-        for child in self.mapped_items():
-            ret.append((child.oid(), self._get_row_data(child.name(), child)))
-        return ret
+
+    def _fill_row_cells(self, row, item):
+        row.update(self._get_row_data(item.name(), item))
     
     def on_validate(self, file):
         pass
