@@ -666,13 +666,11 @@ class PublishBlastAction(flow.Action):
             raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
         try:
             anim_scene.do_publish(publish_message_with_version, validate)
-        except:
+        except Exception as e:
             import traceback
             log.error('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST:')
             log.error('Anim Scene:' + anim_scene.filename.get())
-            log.error('>>>TRACE:')
-            log.error(traceback.format_exc())
-            log.error('<<<TRACE.')
+            log.error('Exception:' + str(e))
             raise
         else:
             anim_scene.history.touch()
@@ -719,6 +717,7 @@ class PublishBlastAction(flow.Action):
             'version': next_version,
             'published_path':dst,
         }
+
 
 class ShotBABAction(MrViewerBABs):
 

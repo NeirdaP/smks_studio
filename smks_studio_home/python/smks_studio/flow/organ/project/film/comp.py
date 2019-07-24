@@ -615,7 +615,7 @@ class ShowReadManagerAction(NukeToolActionScript):
             show_read_manager()
         except Exception, e:
             import traceback
-            logger.error(traceback.format_exc())
+            logger.error(e.message)
         return self.get_result(close=True)
 
 

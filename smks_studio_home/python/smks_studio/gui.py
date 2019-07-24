@@ -57,11 +57,11 @@ class Run_Action(Cmd):
         o = self.actor().get_object(self.oid)
         try:
             return o.run(self.button)
-        except Exception:
+        except Exception as e:
             import traceback
             import logging
-            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s" %
-                                                           (self.oid, traceback.format_exc()))
+            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
+                                                           (self.oid, e.__class__.__name__, e.message))
 
 
 class SmksFlow(Flow):
@@ -172,6 +172,7 @@ class MessageBoxLogger(logging.Handler):
             logging.DEBUG: QtWidgets.QMessageBox.Information,
             logging.INFO: QtWidgets.QMessageBox.Information,
             logging.WARN: QtWidgets.QMessageBox.Warning,
+            logging.ERROR: QtWidgets.QMessageBox.Critical,
             logging.CRITICAL: QtWidgets.QMessageBox.Critical,
         }
         self.dialog = None
@@ -250,14 +251,6 @@ class StreamRedirection(object):
         return self._orig.fileno()
 
 
-class ErrorRedirection(StreamRedirection):
-
-    def write(self, data):
-        import logging
-        if "Traceback" in data:
-            logging.getLogger('kabaret.smks_studio').critical()
-
-
 class MailLogger(SMTPHandler):
 
     def __init__(self, mailhost, fromaddr, toaddrs, subject,
@@ -311,16 +304,19 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             pass
 
         logger = logging.getLogger('kabaret')
+        formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n\t%(message)s\n")
 
         handler = MessageBoxLogger()
         handler.setLevel(logging.ERROR)
         logger.addHandler(handler)
         handler = logging.StreamHandler(open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
         handler.setLevel(logging.WARN)
+        handler.setFormatter(formatter)
         logger.addHandler(handler)
         handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
                              'Error Occurred !', credentials=('supa.bugs@gmail.com', 'supamonk09,'))
         handler.setLevel(logging.ERROR)
+        handler.setFormatter(formatter)
         logger.addHandler(handler)
 
         logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
@@ -397,7 +393,6 @@ def run_session(session_name, host, port, cluster_name, db, password, debug):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
-    session.close()
     sys.stdout.close()
     sys.stderr.close()
 
