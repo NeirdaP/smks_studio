@@ -252,11 +252,14 @@ class SubmitVersion(flow.values.ChoiceValue):
     
     def choices(self):
         scene = self.get_muster_group().get_render_file_object()
+        if not scene.exists.get():
+            return ['V0']
         versions = scene.get_incremental_versions()
         next = scene.get_next_version(versions)+' (Will be created)'
         return [next]+versions
 
     def set_new_version(self):
+
         self.set(self.choices()[0])
 
     def get(self):
