@@ -513,7 +513,7 @@ class ShowAllImported(flow.Action):
     def run(self, button):
         import maya.cmds as cmds
         try:
-            imported = cmds.sets(self.LIBRARY_SET, q=True)
+            imported = cmds.sets(MayaFile.LIBRARY_SET, q=True)
         except (ValueError, TypeError):
             return
 
@@ -521,7 +521,7 @@ class ShowAllImported(flow.Action):
         objects = []
 
         if imported:
-            attribute = "." + self.PATH_ATTR
+            attribute = "." + MayaFile.PATH_ATTR
             for object in imported:
                 try:
                     result.append(cmds.getAttr(object + attribute))

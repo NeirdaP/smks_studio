@@ -781,7 +781,7 @@ class Files(flow.Object):
                 raise RuntimeError("%r is not a vaild thumbnail" % thumbnail)
 
         thumbnail_path = self.import_thumbnail(category, file_path, thumbnail)
-        self.assets[category].update(file_path, {AssetList.THUMBNAIL_KEY: thumbnail_path})
+        self.assets[category].update(file_path, **{AssetList.THUMBNAIL_KEY: thumbnail_path})
 
     def import_thumbnail(self, category, file_path, thumbnail):
         from qtpy import QtGui, QtCore
