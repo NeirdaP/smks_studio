@@ -1,4 +1,16 @@
+"""
+Based on https://github.com/mottosso/maya-capture/blob/master/capture.py
+"""
+
 def run(blast_info_path, scene, type, auto_framing):
+    """
+    Open the given scene and run a playblast with the parameters described in blast_info file
+    :param blast_info_path:
+    :param scene: Path to the scene. Can be a Maya scene, a FBX or an OBJ
+    :param type: 'MOV' or 'SEQ'
+    :param auto_framing: If true, the camera will be set automatically
+    according to the scene bounding box
+    """
     import maya.standalone
     maya.standalone.initialize()
 
@@ -38,16 +50,24 @@ def run(blast_info_path, scene, type, auto_framing):
     cmds.file(new=True, force=True)
 
 
-def _run_blast(blast, type, auto_framing, on_blast_ended, timeout, mayapy=None):
+def _run_blast(blast, type, auto_framing, on_blast_ended, timeout=-1, mayapy=None):
+    """
+    This function run a Mayapy with a watcher which catch maya errors and run a callback when blast end.
+    See run for more information.
+    :param blast: BlastInfos type which store blast parameters
+    :param type: 'MOV' or 'SEQ'
+    :param auto_framing: If true, the camera will be set automatically
+    according to the scene bounding box
+    :param on_blast_ended: Callback which will be called when blast end
+    :param timeout: If defined, the process will be killed after a certain time (in seconds)
+    :param mayapy: the path to Mayapy executable
+    """
     import os
     import subprocess
     import threading
 
     if not mayapy:
-        mayapy = os.getenv('MAYAPY')
-        if not mayapy:
-            from smks_studio.flow.organ.action.maya import MayaEnv2015
-            mayapy = MayaEnv2015({}).get_mayapy()
+        mayapy = os.getenv('MAYAPY', "mayapy")
 
     blast_info_path = os.path.join(blast.path, blast.info_name())
 
@@ -65,6 +85,9 @@ def _run_blast(blast, type, auto_framing, on_blast_ended, timeout, mayapy=None):
 def launch_playblast(scene_path, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
                      display_types, display_options, hud_options, on_blast_ended, blast_folder='',
                      copy_scene=True, timeout=-1):
+    """
+    Prepare a blast with the given parameters
+    """
     import tempfile
     import shutil
     import os
@@ -91,6 +114,9 @@ def launch_playblast(scene_path, type, camera, sound, start, end, width, height,
 def launch_playblast_from_maya(scene_path, type, camera, sound, start, end, width, height,
                                scale, bg_color, supa_distord_compatible, display_types, display_options,
                                hud_options, on_blast_ended, blast_folder='', copy_scene=True, timeout=-1):
+    """
+    Prepare a blast with the given parameters from a Maya instance
+    """
     import tempfile
     import maya.cmds as cmds
     import os
