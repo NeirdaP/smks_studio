@@ -719,6 +719,7 @@ class BrowserView(DockedView):
         self._filter_edit.setMaximumWidth(500)
         self._filter_edit.setMinimumHeight(30)
         self._filter_edit.setPlaceholderText('Search...')
+        self._filter_edit.setText("*")
         self._filter_edit.editingFinished.connect(self._on_filter_change)
 
         self._file_list = FileBrowser(main_parent, self.session, self)

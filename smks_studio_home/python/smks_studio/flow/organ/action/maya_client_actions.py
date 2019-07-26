@@ -493,7 +493,8 @@ class AssignInMayaAction(flow.Action):
             for object in objects:
                 object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
                                             noSurfaceShader=True)
-                cmds.sets(cmds.listRelatives(object, shapes=True), e=True, forceElement=object_shd_group)
+                object = [object] + (cmds.listRelatives(object, shapes=True) or [])
+                cmds.sets(object[-1], e=True, forceElement=object_shd_group)
                 cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
             break
 
