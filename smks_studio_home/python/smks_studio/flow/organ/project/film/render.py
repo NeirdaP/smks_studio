@@ -235,10 +235,10 @@ class RenderSubmitAction(muster_submit.SubmitAction):
 
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)
-        self.version.set_new_version()
 
     def get_buttons(self):
         self.message.set('Submit a render job to Muster:')
+        self.version.set_new_version()
         return [self.CANCEL, self.OK]
 
     def get_shot(self):
