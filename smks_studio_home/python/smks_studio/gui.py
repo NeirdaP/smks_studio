@@ -276,13 +276,14 @@ class MailLogger(SMTPHandler):
         from email.utils import formatdate
         import smtplib
         import threading
+        import traceback
 
         if not self.mailport:
             self.mailport = smtplib.SMTP_PORT
 
         msg = self.format(record)
-        msg = "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n\r\n%s" % (
-            self.fromaddr, ", ".join(self.toaddrs), self.getSubject(record), formatdate(), msg)
+        msg = "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n\r\n%s\n\nTRACEBACK:\n%s" % (
+            self.fromaddr, ", ".join(self.toaddrs), self.getSubject(record), formatdate(), msg, traceback.format_exc())
         threading.Thread(target=self.send_mail, args=[msg]).start()
 
 
@@ -359,7 +360,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def close(self):
         if not self.debug_mode:
             self.end_log()
-        super(SmksGuiSession, self).close()
+        try:
+            super(SmksGuiSession, self).close()
+        except Exception:
+            pass
 
     def register_view_types(self):
         super(SmksGuiSession, self).register_view_types()
