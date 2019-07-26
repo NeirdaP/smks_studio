@@ -132,7 +132,7 @@ class AddBodyTemplateJob(MayaLocalJob):
     def _build_script(self):
         setup_scene = self.get_setup_scene()
         body_template_scene = self.body_template_scene.get()
-        publish_message = self.publish_mesasge.get()
+        publish_message = self.publish_message.get()
 
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
