@@ -505,6 +505,7 @@ class TexGranite(_VrayPluginWrapper): pass
 class TexLeather(_VrayPluginWrapper): pass
 class VRayStochasticFlakesMtl(_VrayPluginWrapper): pass
 class BRDFStochasticFlakes(_VrayPluginWrapper): pass
+class TexUVWGenToTexture(_VrayPluginWrapper): pass
 
 
 class StickerFace_CubeTexture(_VrayPluginWrapper): pass
@@ -520,6 +521,7 @@ def _create_plugin_class(plugin_class_name):
     import sys
     setattr(sys.modules[__name__], plugin_class_name, plugin_class)
     return plugin_class
+
 
 def get_class_from_vray_plugin_type_name(plugin_type_name, allow_auto_create=True):
     try:
