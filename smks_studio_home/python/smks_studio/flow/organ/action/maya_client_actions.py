@@ -488,9 +488,13 @@ class AssignInMayaAction(flow.Action):
             shader = cmds.ls(shader, materials=True)
             if not shader:
                 continue
+            shader = shader[0]
             cmds.select(shader)
             for object in objects:
-                cmds.hyperShade(shader, assign=object)
+                object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
+                                            noSurfaceShader=True)
+                cmds.sets(cmds.listRelatives(object, shapes=True), e=True, forceElement=object_shd_group)
+                cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
             break
 
 
