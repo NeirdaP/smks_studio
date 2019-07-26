@@ -310,7 +310,7 @@ class ExportIntoSetupAction(RunJobAction):
 
     def get_buttons(self):
         revision = self._body_template.scene.get_last_reversion()
-        self.publish_message.set("Updated with body template \"%s\"" % revision.msg.split('|', 1)[0].strip())
+        self.publish_message.set("Updated with body template \"%s\"" % revision.msg.split('\n', 1)[0].strip())
         self.message.set("You are about to export the current scene into %r" % self._setup.scene.path())
         return [self.CANCEL, self.OK]
 
