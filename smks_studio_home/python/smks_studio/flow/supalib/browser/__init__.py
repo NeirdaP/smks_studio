@@ -10,6 +10,46 @@ from kabaret.app import resources
 from ...organ.action.edit_action import ExploreEditAction
 
 
+class Matcher(object):
+    def __init__(self, attribute, value):
+        self.attribute = attribute
+        self.value = value.lower()
+
+    def __call__(self, *args, **kwargs):
+        return 1.0
+
+
+class MatchFile(Matcher):
+
+    def __init__(self, attribute, value):
+        super(MatchFile, self).__init__(attribute, value)
+
+    def __call__(self, *args, **kwargs):
+        from difflib import SequenceMatcher
+        score = 0
+        file = kwargs.get('file') or args[0]
+        file_value = file.get(self.attribute)
+        if not file_value:
+            file_value = file.get("_" + self.attribute)
+            if not file_value:
+                return False
+        try:
+            file_value = file_value.lower()
+        except AttributeError:
+            for item in file_value:
+                if self.value in item:
+                    score += 1.0 + SequenceMatcher(lambda x: x == " ", self.value, item.lower()).quick_ratio()
+        else:
+            if self.value in file_value:
+                score += 1.0 + SequenceMatcher(lambda x: x == " ", self.value, file_value).quick_ratio()
+        return score
+
+
+class MatchAll(Matcher):
+    def __init__(self):
+        super(MatchAll, self).__init__('', '')
+
+
 class ExploreBrowserAction(ExploreEditAction):
 
     _folder = flow.Parent()
@@ -567,47 +607,24 @@ class AssetList(flow.DynamicMap):
         data[self.SEARCH_INFO_KEY] = self._search_info_from(data)
         self._set(key, data)
 
-    class MatchFile(object):
-
-        def __init__(self, attribute, value):
-            self.attribute = attribute
-            self.value = value.lower()
-
-        def __call__(self, *args, **kwargs):
-            from difflib import SequenceMatcher
-            score = 0
-            file = kwargs.get('file') or args[0]
-            file_value = file.get(self.attribute)
-            if not file_value:
-                file_value = file.get("_"+self.attribute)
-                if not file_value:
-                    return False
-            try:
-                file_value = file_value.lower()
-            except AttributeError:
-                for item in file_value:
-                    if self.value in item:
-                        score += 1.0 + SequenceMatcher(lambda x: x == " ", self.value, item.lower()).quick_ratio()
-            else:
-                if self.value in file_value:
-                    score += 1.0 + SequenceMatcher(lambda x: x == " ", self.value, file_value).quick_ratio()
-            return score
-
     def make_matchers(self, filter):
         filters = filter.lower().strip().split(' ')
         matchers = []
         attribute, value = None, None
         for i, filter_component in enumerate(filters):
-            if ':' in filter_component:
-                attribute, value = filter_component.split(':', 1)
-                if not value:
-                    continue
-            if not value:
-                value = filter_component
-            if attribute:
-                matcher = self.MatchFile(attribute, value)
+            if filter_component == '*':
+                matcher = MatchAll()
             else:
-                matcher = self.MatchFile(self.SEARCH_INFO_KEY, value)
+                if ':' in filter_component:
+                    attribute, value = filter_component.split(':', 1)
+                    if not value:
+                        continue
+                if not value:
+                    value = filter_component
+                if attribute:
+                    matcher = MatchFile(attribute, value)
+                else:
+                    matcher = MatchFile(self.SEARCH_INFO_KEY, value)
             matchers.append(matcher)
             attribute, value = None, None
         return matchers
