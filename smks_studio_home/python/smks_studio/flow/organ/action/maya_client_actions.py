@@ -162,7 +162,7 @@ class ImportSelectionAction(flow.Action):
         import tempfile
         import os
 
-        current_selection = cmds.ls(selection=True)
+        current_selection = cmds.ls(selection=True, l=True)
 
         data = dialog.get_data()
         path = data.pop('path')
@@ -295,7 +295,7 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
         import maya.cmds as cmds
         from ..organ_procs.assets import maya as maya_utils
 
-        maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
+        maya_objects = maya_objects + (cmds.listRelatives(maya_objects, fullPath=True) or [])
         objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True,
                                                    shapes=True, geometry=True, materials=True)
         relativeNamespace = ':' + relativeNamespace
