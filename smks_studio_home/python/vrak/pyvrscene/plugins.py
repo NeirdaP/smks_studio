@@ -370,6 +370,7 @@ class RenderChannelZDepth(_VrayPluginWrapper): pass
 class MayaMtlMatte(_VrayPluginWrapper): pass
 class RenderChannelExtraTex(_VrayPluginWrapper): pass
 class TexDirt(_VrayPluginWrapper): pass
+class TexMarble(_VrayPluginWrapper): pass
 class RenderChannelRenderID(_VrayPluginWrapper): pass
 class RenderChannelColor(_VrayPluginWrapper): pass
 class RenderChannelCoverage(_VrayPluginWrapper): pass
@@ -504,6 +505,11 @@ class TexGranite(_VrayPluginWrapper): pass
 class TexLeather(_VrayPluginWrapper): pass
 class VRayStochasticFlakesMtl(_VrayPluginWrapper): pass
 class BRDFStochasticFlakes(_VrayPluginWrapper): pass
+
+
+class StickerFace_CubeTexture(_VrayPluginWrapper): pass
+class StickerFace_SphereTexture(_VrayPluginWrapper): pass
+class StickerFace_PlaneTexture(_VrayPluginWrapper): pass
 
 
 def _create_plugin_class(plugin_class_name):
