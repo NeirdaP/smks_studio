@@ -1027,6 +1027,16 @@ class _Reversion_MIXIN(object):
             return False
         return True
 
+    def get_last_reversion(self):
+        '''
+        Returns last revision
+        '''
+        rvs = self.get_client()
+        rev = rvs.get_version_revision('WORK')
+        if not rev:
+            rev = rvs.get_version_revision('HEAD')
+        return rvs._get_revision_entry(rev)
+
 
 class ReversionFile(_Reversion_MIXIN, File):
     
