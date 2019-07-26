@@ -48,7 +48,8 @@ def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
     utils.publish_file(setup_scene, 'Initialized', True, worker.message)
 
 
-def add_body_template(worker, log_filename, setup_scene, publish_message, body_template_scene):
+def init_setup_with_body_template(worker, log_filename, maya_settings, setup_scene, body_template_scene,
+                                  publish_message):
     from smks_studio.flow.organ.organ_procs import assets as assets_module
     from smks_studio.flow.organ.organ_procs import utils as utils
 
@@ -56,8 +57,8 @@ def add_body_template(worker, log_filename, setup_scene, publish_message, body_t
     
     worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
 
-    assets_module.add_body_template_to_setup(
-        body_template_scene, setup_scene, worker.message
+    assets_module.init_setup_with_body_template(
+        maya_settings, body_template_scene, setup_scene, worker.message
     )
 
     worker.set_progress(1, 2, 'Publishing.')
@@ -116,7 +117,7 @@ class InitSetupWithModJob(MayaLocalJob):
         return self._setup.get_settings().get_maya_settings_dict()
     
 
-class AddBodyTemplateJob(MayaLocalJob):
+class InitWithBodyTemplateJob(MayaLocalJob):
     _setup = flow.Parent(2)
     body_template_scene = flow.Param("").ui(editable=False)
     publish_message = flow.Param('')
@@ -133,12 +134,14 @@ class AddBodyTemplateJob(MayaLocalJob):
         setup_scene = self.get_setup_scene()
         body_template_scene = self.body_template_scene.get()
         publish_message = self.publish_message.get()
+        maya_settings = self.get_maya_settings()
 
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
-            add_body_template,
+            init_setup_with_body_template,
             litteral_args='worker',
             log_filename=self.get_log_filename(),
+            maya_settings=maya_settings,
             setup_scene=setup_scene,
             publish_message=publish_message,
             body_template_scene=body_template_scene,
@@ -148,6 +151,9 @@ class AddBodyTemplateJob(MayaLocalJob):
     def get_setup_scene(self):
         return self._setup.scene.filename.get()
 
+    def get_maya_settings(self):
+        return self._setup.get_settings().get_maya_settings_dict()
+
 
 class InitSetupWithModJobs(Jobs):
 
@@ -155,10 +161,20 @@ class InitSetupWithModJobs(Jobs):
         return InitSetupWithModJob
 
 
-class AddBodyTemplateJobs(Jobs):
+class InitWithBodyTemplateJobs(Jobs):
 
     def mapped_type(cls):
-        return AddBodyTemplateJob
+        return InitWithBodyTemplateJob
+
+
+class SetupSourceChoice(flow.values.ChoiceValue):
+
+    EMPTY, MOD, MOD_REF, BODY_TEMPLATE = 'Empty', 'Mod', 'Mod Reference', 'Body Template'
+    CHOICES = [EMPTY, MOD, MOD_REF, BODY_TEMPLATE]
+
+    @classmethod
+    def default(cls):
+        return cls.MOD_REF
 
 
 class InitializeSetupAction(RunJobAction):
@@ -167,44 +183,42 @@ class InitializeSetupAction(RunJobAction):
     _setup = flow.Parent()
     _asset = flow.Parent(2)
 
-    INIT_EMTPY_TXT = 'Create an empty scene'
-    INIT_FROM_MOD_TXT = 'Initialize from Mod scene'
-    INIT_WITH_MOD_REF_TXT = 'Initialize with Mod ref'
+    source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
 
-    RESET_EMPTY_TXT = 'Reset to Empty scene'
-    RESET_FROM_MOD_TXT = 'Reset from Mod scene'
+    CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
 
     def get_buttons(self):
-        self.message.set('')
-        mod = self._asset.mod
-        if not mod.scene.exists.get():
-            self.message.set('Mod Scene does not exists!')
-            return [self.INIT_EMTPY_TXT]
-        else:
-            if self._setup.scene.exists.get():
-                self.message.set('Setup scene exists.\nConfirm initialization?')
-                return [self.RESET_FROM_MOD_TXT, self.RESET_EMPTY_TXT, self.INIT_WITH_MOD_REF_TXT]
-            else:
-                return [self.INIT_FROM_MOD_TXT, self.INIT_WITH_MOD_REF_TXT, self.INIT_EMTPY_TXT]
+        if self._setup.scene.exists.get():
+            self.message.set('Setup scene exists.\nConfirm initialization ?')
+            return [self.CANCEL, self.OK_FORCE]
+        self.message.set('Initialize Setup From')
+        return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
-        return self._parent.init_with_mod_jobs
+        if self.source.get() == SetupSourceChoice.MOD_REF:
+            return self._parent.init_with_mod_jobs
+        return self._parent.init_with_body_template_jobs
 
     def needs_dialog(self):
         return True
 
     def _configure_job(self, job, button):
-        pass
+        if self.source.get() == SetupSourceChoice.BODY_TEMPLATE:
+            job.body_template_scene.set(self._setup.body_template.scene.path())
 
     def run(self, button):
-        if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):
-            self.do_empty(button == self.RESET_EMPTY_TXT)
-        elif button in (self.INIT_FROM_MOD_TXT, self.RESET_FROM_MOD_TXT):
-            self.do_init_from_mod(button == self.RESET_FROM_MOD_TXT)
-        elif button == self.INIT_WITH_MOD_REF_TXT:
-            super(InitializeSetupAction, self).run(button)
+        if button == self.CANCEL:
+            return
+
+        if self._setup.scene.exists.get() and button != self.OK_FORCE:
+            return
+
+        if self.source.get() == SetupSourceChoice.EMPTY:
+            self.do_empty(button == self.OK_FORCE)
+        elif self.source.get() == SetupSourceChoice.MOD:
+            self.do_init_from_mod(button == self.OK_FORCE)
         else:
-            self.message.set('Where the hell does that button comes from?!? %r' % (button,))
+            super(InitializeSetupAction, self).run(button)
 
     def do_empty(self, force=False):
         if not force:
@@ -245,11 +259,23 @@ class InitializeSetupAction(RunJobAction):
         self._setup.scene.trigger_on_validate()
 
 
+class TemplateSourceChoice(flow.values.ChoiceValue):
+
+    EMPTY, MOD, MOD_REF = 'Empty', 'Mod', 'Mod Reference'
+    CHOICES = [EMPTY, MOD, MOD_REF]
+
+    @classmethod
+    def default(cls):
+        return cls.MOD_REF
+
+
 class InitializeTemplateAction(InitializeSetupAction):
     SHOW_IN_PARENT_INLINE = False
 
     _setup = flow.Parent()
     _asset = flow.Parent(3)
+
+    source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
 
 
 class MayaContextTools(flow.Object):
@@ -306,7 +332,7 @@ class ExportIntoSetupAction(RunJobAction):
     CANCEL, OK = 'Cancel', 'Export'
 
     def _get_jobs(self, button):
-        return self._setup.add_body_template_jobs
+        return self._setup.init_with_body_template_jobs
 
     def get_buttons(self):
         revision = self._body_template.scene.get_last_reversion()
@@ -380,7 +406,7 @@ class Setup(AssetTask):
 
     initialize = flow.Child(InitializeSetupAction)
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
-    add_body_template_jobs = flow.Child(AddBodyTemplateJobs).ui(hidden=True)
+    init_with_body_template_jobs = flow.Child(InitWithBodyTemplateJobs).ui(hidden=True)
     on_validate_options = flow.Child(OnValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)

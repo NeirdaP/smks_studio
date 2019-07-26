@@ -67,17 +67,16 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=No
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
-    # init a reversionned file if it does not exists yet:
-    ensure_file_exists(setup_scene, False, default_maya_content(setup_scene), messager)
+    if not os.path.exists(setup_scene):
+        init_maya_scene(setup_scene, 'Creation while importing Mod', messager)
 
-    maya.open_scene(setup_scene, maya_settings, messager)
-    maya.save_scene(messager)
+    maya.open_new_scene(setup_scene, maya_settings, messager)
 
     maya.ensure_reference(mod_scene, 'mod', messager)
     maya.save_scene(messager)
 
 
-def add_body_template_to_setup(body_template, setup_filename, messager=None):
+def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
     messager = messager or print_message
 
     from . import maya
@@ -87,7 +86,7 @@ def add_body_template_to_setup(body_template, setup_filename, messager=None):
     if not os.path.exists(setup_filename):
         init_maya_scene(setup_filename, 'Creation while importing Body Template', messager)
 
-    maya.open_scene(setup_filename, None, messager)
+    maya.open_new_scene(setup_filename, maya_settings, messager)
     maya.import_file(body_template, '', messager, preserve_references=True)
     maya.save_scene(messager)
 
