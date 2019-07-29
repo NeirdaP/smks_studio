@@ -34,6 +34,19 @@ class TagsEdit(QtWidgets.QLineEdit):
     def __init__(self, parent):
         super(TagsEdit, self).__init__(parent)
         self._completer = None
+        self._blink_iter = 0
+        self._blink_status = True
+        self._blink_timer = QtCore.QTimer(self)
+        self._blink_timer.timeout.connect(self._update_blink)
+        self._blink_timer.start(120)
+        self.setToolTip("Set tags list (each tag is separated by space)")
+
+    def _update_blink(self):
+        self._blink_iter = self._blink_iter + 1
+        status = self._blink_iter % 10 < 6
+        if self._blink_status != status:
+            self._blink_status = status
+            self.update()
 
     def set_completion_list(self, choices):
         self._completer = TagsCompleter(choices)
@@ -43,8 +56,11 @@ class TagsEdit(QtWidgets.QLineEdit):
     def insert_completion(self, completion):
         if self._completer.widget() != self:
             return
-        self.cursorWordBackward(True)
+        text = self.text()
+        if text and text[self.cursorPosition()-1] != ' ':
+            self.cursorWordBackward(True)
         self.insert(completion)
+        self.insert(' ')
 
     def focusInEvent(self, e):
         self._completer.setWidget(self)
@@ -56,16 +72,62 @@ class TagsEdit(QtWidgets.QLineEdit):
                 event.ignore()
                 return
 
-        super(TagsEdit, self).keyPressEvent(event)
-        prefix = self.text().split(' ')[-1]
-        if len(prefix) < 2:
-            return
+        if event.key() == QtCore.Qt.Key_Space and event.modifiers() & QtCore.Qt.ControlModifier:
+            prefix = self.text().rsplit(' ', 1)[-1]
+        else:
+            super(TagsEdit, self).keyPressEvent(event)
+            prefix = self.text().rsplit(' ', 1)[-1]
+            if len(prefix) < 2:
+                return
         if prefix != completer.completionPrefix():
             completer.setCompletionPrefix(prefix)
             completer.popup().setCurrentIndex(completer.completionModel().index(0, 0))
         bound = self.cursorRect()
         bound.setWidth(completer.popup().sizeHintForColumn(0) + completer.popup().verticalScrollBar().sizeHint().width())
         completer.complete(bound)
+
+    def paintEvent(self, event):
+        font = self.font()
+        font_metrics = QtGui.QFontMetrics(font)
+        painter = QtGui.QPainter(self)
+        option = QtWidgets.QStyleOptionFrame()
+
+        self.initStyleOption(option)
+        margin = self.getTextMargins()
+        option.lineWidth = self.style().pixelMetric(QtWidgets.QStyle.PM_DefaultFrameWidth, option, self)
+        painter.setFont(font)
+        painter.setPen(self.palette().color(QtGui.QPalette.Text))
+        painter.setBrush(self.palette().color(QtGui.QPalette.Base))
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        self.style().drawPrimitive(QtWidgets.QStyle.PE_PanelLineEdit, option, painter, self)
+        rect = self.style().subElementRect(QtWidgets.QStyle.SE_LineEditContents, option, self).adjusted(*margin)
+
+        words = self.text().split(' ')
+        space = font_metrics.width(' ') * 3
+        for text in words:
+            if not text:
+                continue
+            size = font_metrics.size(QtCore.Qt.TextSingleLine, text)
+            r, g, b = 20, 30, 125
+            if len(text) > 3:
+                r, g, b = -50 + ord(text[0]) * 2 % 255, -30 + ord(text[-2]) * 3 % 255, -15 + ord(text[-1])* 4 % 255
+            brush = QtGui.QColor(r, g, b)
+            painter.setBrush(brush)
+            painter.setPen(QtGui.QColor(255 - brush.red(), 255 - brush.green(), 255 - brush.blue()))
+            painter.drawRoundedRect(rect.x()-2, rect.y()-4, size.width()+4, size.height()+8, 2, 2)
+
+            painter.setBrush(self.palette().color(QtGui.QPalette.Base))
+            painter.setPen(self.palette().color(QtGui.QPalette.Text))
+            painter.drawText(rect, self.alignment(), text)
+            rect.translate(size.width() + space, 0)
+
+        space = space - font_metrics.width(' ')
+        if self.hasFocus() and self._blink_status:
+            painter.setBrush(self.palette().color(QtGui.QPalette.Text))
+            painter.setPen(QtGui.QPen(QtGui.QColor(0, 0, 0), 0))
+            cursor_rect = self.cursorRect()
+            painter.fillRect(cursor_rect.x() + space * len(words), rect.y(), 1, rect.height(), painter.brush())
+            painter.end()
 
 
 class FileForm(QtWidgets.QWidget):
