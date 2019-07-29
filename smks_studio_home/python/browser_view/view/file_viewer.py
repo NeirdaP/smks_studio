@@ -160,9 +160,9 @@ class FileViewer(QtWidgets.QWidget):
         return self._current_oid
 
     def set_item(self, category, path):
-        current_object = self.view.current_object()
+        current_context = self.view.current_context()
 
-        self.file = current_object.get_file(category, path)
+        self.file = current_context.get_file(category, path)
         self.file_path = self.file.path.get()
         self._current_oid = self.file.oid()
         self.rebuild_form()
