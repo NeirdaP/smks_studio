@@ -94,13 +94,7 @@ class OrganProject(flow.Object, FolderMixin):
 
 
     def get_library(self):
-        return self.library
-
-    def get_launcher_oid(self):
-        return self.open.oid()
-
-    def get_library(self):
-        return self.library
+        return self.library.get_library()
 
     def get_launcher_oid(self):
         return self.open.oid()

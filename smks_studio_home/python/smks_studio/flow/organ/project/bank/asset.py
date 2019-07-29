@@ -221,9 +221,6 @@ class Asset(flow.Object, FolderMixin):
 
     def get_settings(self):
         return self.bank.settings
-
-    def get_library(self):
-        return self.bank.library
     
 
     def _sync_with_disk(self, logger, recursive=False):
