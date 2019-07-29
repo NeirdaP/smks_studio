@@ -268,6 +268,7 @@ class DeleteFileAction(flow.Action):
 
     _file = flow.Parent()
     _files = flow.Parent(2)
+    _library = flow.Parent(4)
 
     CANCEL, OK = 'No D\'ONT Do That !', 'Let Us Do This Guy !'
 
@@ -285,8 +286,10 @@ class DeleteFileAction(flow.Action):
         if button != self.OK:
             return
         files = self._files
+        lib = self._library
         self._file.remove()
         files.touch()
+        lib.touch()
 
 
 class LibraryFile(flow.Object):

@@ -479,11 +479,10 @@ class AssignInMayaAction(flow.Action):
 
         if button == self.CANCEL:
             return
-
+        objects = cmds.ls(sl=True, l=True)
         if not self._file.exists_in_current_scene():
             self._file.import_in_maya()
         shaders = cmds.ls(self._file.matching_maya_objects())
-        objects = cmds.ls(sl=True)
         for shader in shaders:
             shader = cmds.ls(shader, materials=True)
             if not shader:
@@ -493,8 +492,9 @@ class AssignInMayaAction(flow.Action):
             for object in objects:
                 object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
                                             noSurfaceShader=True)
-                object = [object] + (cmds.listRelatives(object, shapes=True) or [])
-                cmds.sets(object[-1], e=True, forceElement=object_shd_group)
+                object = [object] + (cmds.listRelatives(object, shapes=True, fullPath=True) or [])
+                for o in object:
+                    cmds.sets(o, e=True, forceElement=object_shd_group)
                 cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
             break
 
@@ -729,6 +729,10 @@ class MayaLibraryView(LibraryView):
         super(MayaLibraryView, self).__init__(parent, name)
         self.library = None
 
+    def __del__(self):
+        if self.library:
+            self.library.root().remove_object_touched_handler(self.watch_library)
+
     @classmethod
     def file_type(cls):
         return MayaFile
@@ -739,10 +743,16 @@ class MayaLibraryView(LibraryView):
             while parent:
                 try:
                     self.library = parent.get_library()
-                    break
                 except AttributeError:
                     parent = parent._mng.parent
+                else:
+                    self.library.root().add_object_touched_handler(self.watch_library)
+                    break
         return self.library
+
+    def watch_library(self, object):
+        if self.library.oid() == object.oid():
+            self.touch()
 
 
 class InitMayaSettings(flow.Action):
@@ -765,18 +775,21 @@ class OpenLibraryBrowserAction(flow.Action):
     _scene = flow.Parent(2)
     _context = flow.Parent()
 
+    def __init__(self, parent, name):
+        import uuid
+
+        super(OpenLibraryBrowserAction, self).__init__(parent, name)
+        self.target_id = str(uuid.uuid4())
+
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        from qtpy import QtCore
-
         from browser_view.view import BrowserView
 
-        view = BrowserView(self.root().session(), oid=self._context.oid())
-        view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        view.show()
-        view.on_show()
+        return self.get_result(goto=self._context.get_library().oid(),
+                               goto_target_type=BrowserView.view_type_name(),
+                               goto_target=self.target_id)
 
 
 class MayaContext(flow.Object):

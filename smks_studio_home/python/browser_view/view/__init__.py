@@ -201,7 +201,7 @@ class FileItem(QtWidgets.QWidget):
         return cls.image_missing
 
     def update_thumbnail(self):
-        current_object = self.browser.view.current_object()
+        current_object = self.browser.view.current_context()
         thumbnail_path = current_object.get_file_thumbnail(self.category, self.file)
 
         pixmap = QtGui.QPixmap(thumbnail_path)
@@ -229,7 +229,7 @@ class FileItem(QtWidgets.QWidget):
     def build_menu(self):
         self.menu.clear()
         session = self.browser.view.session
-        current_object = self.browser.view.current_object()
+        current_object = self.browser.view.current_context()
         file_object = current_object.get_file(self.category, self.file)
         _build_menu_from_flow_object(self.menu, session, file_object, self.run_action)
 
@@ -371,7 +371,7 @@ class FileBrowser(ScrollArea):
         if not self.filter:
             return
 
-        current_lib = self.view.current_object()
+        current_lib = self.view.current_context()
         if current_lib != self._current_lib:
             self._current_lib = current_lib
         if not hasattr(current_lib, 'find_files'):
@@ -522,12 +522,12 @@ class FileBrowser(ScrollArea):
         if not oids and not urls:
             return super(FileBrowser, self).dropEvent(event)
         connection_targets = self.session.cmds.Flow.get_connection_targets(
-            self.view.current_oid(), oids, urls
+            self.view.current_context().oid(), oids, urls
         )
 
         if not connection_targets and oids:
             if self.view.can_goto(oids[0]):
-                if self.view.current_oid() and self.view.current_oid() != '/Home':
+                if self.view.current_context().oid() and self.view.current_context().oid() != '/Home':
                     m = QtWidgets.QMenu(self)
                     a = m.addAction('Show %r' % oids[0])
                     a.triggered.connect(
@@ -815,7 +815,7 @@ class BrowserView(DockedView):
         self._block_refresh = False
 
     def update_categories(self):
-        flow_obj = self.current_object()
+        flow_obj = self.current_context()
 
         try:
             categories = flow_obj.get_browser_categories()
@@ -863,12 +863,7 @@ class BrowserView(DockedView):
         self._file_list.set_category(self.categories[0]['id'])
 
     def update_object_actions(self):
-        flow_obj = self.current_object()
-        try:
-            flow_obj.get_browser_categories()
-        except AttributeError:
-            # self.object_menu.menuAction().setVisible(False)
-            return
+        flow_obj = self.current_context()
         self.object_menu.setTitle(flow_obj.name())
 
         self.object_menu.clear()
@@ -907,20 +902,12 @@ class BrowserView(DockedView):
         self.check_current_object()
         self.refresh()
 
-    def current_oid(self):
-        return self.current_object().oid()
-
-    def current_object(self):
+    def current_context(self):
         oid = self._navigator.current_oid()
-        item = self.session.get_actor('Flow').get_object(oid)
-        try:
-            item = item.get_library() or item
-        except AttributeError:
-            pass
-        return item
+        return self.session.get_actor('Flow').get_object(oid)
 
     def check_current_object(self):
-        flow_obj = self.current_object()
+        flow_obj = self.current_context()
         for attribute in ['get_browser_categories', 'get_file', 'find_files']:
             if not hasattr(flow_obj, attribute):
                 raise RuntimeError('%r does not support this view\n'
@@ -932,11 +919,14 @@ class BrowserView(DockedView):
         self.refresh()
 
     def receive_event(self, event, data):
-        if self.current_oid() and event == "flow_touched":
-            if self._viewer.current_oid() and self._viewer.current_oid() in data['oid']:
-                self._viewer.refresh()
-            if self._file_list and self.current_oid() in data['oid']:
-                self._file_list.refresh()
+        if not self.isVisible() or not self.current_context():
+            return
+        if not self.current_context().oid() or event != "flow_touched":
+            return
+        if self._viewer.current_oid() and self._viewer.current_oid() in data['oid']:
+            self._viewer.refresh()
+        if self._file_list and self.current_context().oid() in data['oid']:
+            self._file_list.refresh()
 
     def run_action(self, action_oid):
         k_view = self
