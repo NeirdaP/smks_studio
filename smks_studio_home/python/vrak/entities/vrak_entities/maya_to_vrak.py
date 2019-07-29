@@ -62,8 +62,8 @@ class VRSceneObject(VRSceneObjectBase):
         vray_params = {}
         for k, v in self._params.items():
             vray_params[k] = to_vray(v)
-        
-        plugin = vray.utils.create(self.plugin_type, prefix+'_'+self.plugin_name)
+
+        plugin = vray.utils.create(self.plugin_type, str(prefix+'_'+self.plugin_name))
         for k, v in vray_params.items():
             plugin.set(k, v)
         
