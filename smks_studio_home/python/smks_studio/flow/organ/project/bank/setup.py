@@ -382,7 +382,8 @@ class BodyTemplate(AssetTask):
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
         if self.on_validate_options.update_setup.get():
-            self._setup.initialize.run(self._setup.initialize.INIT_WITH_MOD_REF_TXT)
+            self._setup.initialize.source.set(SetupSourceChoice.BODY_TEMPLATE)
+            self._setup.initialize.run(self._setup.initialize.OK)
 
     def get_maya_context(self):
         return self.tools
