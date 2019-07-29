@@ -41,6 +41,7 @@ class Render(_Render):
 
     def cook(self, cook_context):
         import traceback
+        import sys
 
         cook_context.set_verbose(self.verbose)
 
@@ -69,8 +70,8 @@ class Render(_Render):
                         with cook_context.log_section('Pre-Cook %r', eid):
                             try:
                                 entity.pre_cook(cook_context)
-                            except Exception as e:
-                                errors.append('PRECOOK %s:\n%s' % (eid, e.message))
+                            except Exception:
+                                errors.append(('PRECOOK %s' % eid, sys.exc_info()))
 
         with cook_context.log_section('[Render %r: Cook]', self.eid):
             for etype in etypes:
@@ -81,8 +82,8 @@ class Render(_Render):
                         with cook_context.log_section('Cook %r', eid):
                             try:
                                 entity.cook(cook_context)
-                            except Exception as e:
-                                errors.append('COOK %s:\n%s' % (eid, e.message))
+                            except Exception:
+                                errors.append(('COOK %s' % eid, sys.exc_info()))
 
         with cook_context.log_section('[Render %r: Post-Cook]', self.eid):
             for etype in etypes:
@@ -93,15 +94,21 @@ class Render(_Render):
                         with cook_context.log_section('Post-Cook %r', eid):
                             try:
                                 entity.post_cook(cook_context)
-                            except Exception as e:
-                                errors.append('POSTCOOK %s:\n%s' % (eid, e.message))
+                            except Exception:
+                                errors.append(('POSTCOOK %s' % eid, sys.exc_info()))
 
         cleanup = self.get_user_params().get('CLEANUP', False)
         if cleanup:
             self._cleanup(cook_context)
 
         if errors:
-            errors = [error.replace('\n', '<br/>\n') for error in errors]
+            for message, exc_info in errors:
+                traceback.print_exception(exc_info[0], exc_info[1], exc_info[2])
+            errors = [
+                message.replace(',', ',<br/>\n') + '<br/>\n' +
+                '\n'.join(traceback.format_exception(exc_info[0], exc_info[1], exc_info[2])[-2:])
+                      for message, exc_info in errors
+            ]
             FormInput.message_box(cook_context.app, "Error when cooking VRAK",
                               '\n<br/> - '.join(["Following errors have occurred:"] + errors))
             vray = cook_context.get_vray()
