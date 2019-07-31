@@ -506,8 +506,6 @@ class Render(Executable):
             else:
                 cmd = 'RenderIntoNewWindow'
             maya.mel.eval(cmd)
-            if use_yeti:
-                maya.mel.eval('pgYetiVRayPostRender')
 
     @Executable.exec_name
     def install(self, exec_context):
