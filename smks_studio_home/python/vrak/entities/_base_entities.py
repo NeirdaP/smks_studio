@@ -25,9 +25,9 @@ class FileParam(Param):
             value = File(value)
         return value
 
+
 @etype
 class VRAKEntity(_Entity):
-
     class ExecContext(_Entity.ExecContext):
         _MAYA = None
         _VRAY = None
@@ -37,12 +37,12 @@ class VRAKEntity(_Entity):
             # This is ugly but hey... I'm alone on this one :P
             from ..scene import Scene
             self.scene = Scene.get()
-        
+
         @classmethod
         def get_maya(cls):
             if cls._MAYA is not None:
                 return cls._MAYA
-            
+
             try:
                 import maya
             except ImportError:
@@ -53,14 +53,14 @@ class VRAKEntity(_Entity):
                 cls._MAYA = maya
                 import maya.cmds
                 import maya.mel
-                
+
             return maya
-        
+
         @classmethod
         def get_vray(cls):
             if cls._VRAY is not None:
                 return cls._VRAY
-            
+
             try:
                 import vray
                 import vray.utils
@@ -71,7 +71,7 @@ class VRAKEntity(_Entity):
                 raise Exception('You must be in Maya to use this.')
             else:
                 cls._VRAY = vray
-                
+
             return vray
 
         def build_all_entities(self):
@@ -80,10 +80,10 @@ class VRAKEntity(_Entity):
             '''
             import time
             start_t = time.time()
-    
+
             print('Building All SLOP Entities')
             self.app.session().stage().scene().build_all_entities()
-            print('SLOP Entities built in %s seconds'%(time.time()-start_t,))
+            print('SLOP Entities built in %s seconds' % (time.time() - start_t,))
 
     def __init__(self, eid, **param_values):
         super(VRAKEntity, self).__init__(eid, **param_values)
@@ -106,10 +106,10 @@ class VRAKEntity(_Entity):
         Called after the entity is correctly registered in the scene (self._scene is not None anymore)
         '''
         pass
-    
+
     def get_entity_from_path(self, app, path):
         if path.startswith('.'):
-            path = os.path.normpath(self.eid+'/'+path).replace('\\', '/')
+            path = os.path.normpath(self.eid + '/' + path).replace('\\', '/')
         return app.session().stage().scene().get(path, auto_create=False).entity()
 
     def get_sub_entity(self, exec_context, sub_name):
@@ -127,10 +127,10 @@ class VRAKEntity(_Entity):
         exec_context.app.cmds.item.current.set(eid)
 
     def forget(self):
-        super(VRAKEntity, self).forget() # you never know...
+        super(VRAKEntity, self).forget()  # you never know...
         if self._scene is not None:
             self._scene.forget_entity(self.eid)
-  
+
     def get_report(self, app):
         ret = super(VRAKEntity, self).get_report(app)
         ret += '<b>etype:</b> %s<br>' % (self.etype.__name__,)
@@ -142,7 +142,7 @@ class VRAKEntity(_Entity):
             if chunk.startswith('id') and chunk[2:].isdigit():
                 return chunk
         return 'id*'
-                
+
     def _get_patterns(self, string):
         '''
         Returns a list of string usable as wildcard patterns.
@@ -158,17 +158,18 @@ class VRAKEntity(_Entity):
 
     def pre_cook(self, cook_context):
         pass
-    
+
     def cook(self, cook_context):
         pass
-    
+
     def post_cook(self, cook_context):
         pass
-            
-        
+
+
 @etype
 class Geom(VRAKEntity):
     pass
+
 
 @etype
 class Light(VRAKEntity):
@@ -180,13 +181,13 @@ class Light(VRAKEntity):
             pass
         raise NotImplementedError
 
+
 @etype
 class Gizmo(VRAKEntity):
     pass
 
 
 class StaticInput(object):
-
     input_dialog = None
     current_context = None
     current_eid = ''
@@ -361,6 +362,7 @@ class EntityWithTargets(TargetingEntity):
             plugins.extend(matching_nodes)
         return plugins
 
+
 @etype
 class Shader(VRAKEntity, TargetingEntity):
 
@@ -382,7 +384,7 @@ class Shader(VRAKEntity, TargetingEntity):
         try:
             plugin = self._vrscene[name].plugin(self.eid.replace('/', '__'), cook_context.get_vray())
         except KeyError:
-            raise KeyError('Unknown plugin %r in %r'%(name, self.eid))
+            raise KeyError('Unknown plugin %r in %r' % (name, self.eid))
         return plugin
 
     def get_material_plugin(self, cook_context):
@@ -420,17 +422,18 @@ class GeomWithTargets(Geom, EntityWithTargets):
 class Settings(VRAKEntity):
     pass
 
+
 @etype
 class Executable(VRAKEntity):
     pass
 
-    
+
 @etype
 class Render(Executable):
-    
+
     def _get_camera(self):
-        return "" # Empty string will use the default camera (which does not always work...)
-    
+        return ""  # Empty string will use the default camera (which does not always work...)
+
     def _configure_and_launch_maya_render(self, exec_context, run_render=True):
         maya = exec_context.get_maya()
         h = maya.cmds.getAttr("defaultResolution.height")
@@ -444,37 +447,46 @@ class Render(Executable):
             else:
                 name = maya.cmds.createNode('VRaySettingsNode', name='vraySettings')
                 maya.cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
-                maya.cmds.setAttr(name+".height", h)
-                maya.cmds.setAttr(name+".width", w)
+                maya.cmds.setAttr(name + ".height", h)
+                maya.cmds.setAttr(name + ".width", w)
 
             maya.cmds.setAttr(
-                name+'.postTranslatePython', 
+                name + '.postTranslatePython',
                 'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
                 type='string'
             )
 
         except Exception as err:
-            raise Exception('Error while configuring maya for entity execution:\n%s\n\n(Did you set VRAY as Renderer?)'%(err,))
+            raise Exception(
+                'Error while configuring maya for entity execution:\n%s\n\n(Did you set VRAY as Renderer?)' % (err,))
 
         else:
             render_params = self.get_user_params()
+            render_params.update(self.get_params())
             print ("--> CONFIGURE RENDER", render_params)
+
+            use_yeti = render_params.get('USE_YETI', False) or render_params.get('use_yeti', False)
+
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
                 print ('USING VRAY FRAME BUFFER')
-                maya.cmds.setAttr(name+'.vfbOn', 1)
+                maya.cmds.setAttr(name + '.vfbOn', 1)
             if render_params.get('CONVERT_TO_SRGB', False):
                 print('USING sRGB ON')
-                maya.cmds.setAttr(name+'.sRGBOn', 1)
-            if render_params.get('USE_YETI', False):
+                maya.cmds.setAttr(name + '.sRGBOn', 1)
+            if use_yeti:
                 print('Using Yeti')
+                print(os.environ['MAYA_PLUG_IN_PATH'])
                 try:
                     maya.cmds.loadPlugin('pgYetiMaya.mll')
                     maya.cmds.loadPlugin('pgYetiVRayMaya.mll')
                     maya.mel.eval('source pgYeti;')
+
                 except Exception as e:
                     print e
-                maya.mel.eval('pgYetiVRayPreRender')
-            if render_params.get('USE_GLM', False):
+                clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").replace("pgYetiVRayPreRender", "")
+                maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
+                maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
+            if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
                 print 'Using Golaem'
                 try:
                     maya.cmds.loadPlugin('glmCrowd.mll')
@@ -485,12 +497,12 @@ class Render(Executable):
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
                 print('USING DEFAULT_LIGHTING:', default_lighting)
-                maya.cmds.setAttr(name+'.globopt_light_doDefaultLights', default_lighting and 1 or 0)
-        
+                maya.cmds.setAttr(name + '.globopt_light_doDefaultLights', default_lighting and 1 or 0)
+
         if run_render:
             camera = self._get_camera()
             if camera:
-                cmd = 'renderWindowRenderCamera("render", "", "%s")'%(self._get_camera(),)
+                cmd = 'renderWindowRenderCamera("render", "", "%s")' % (self._get_camera(),)
             else:
                 cmd = 'RenderIntoNewWindow'
             maya.mel.eval(cmd)
@@ -500,13 +512,13 @@ class Render(Executable):
         exec_context.log('Installing VRAK Render for entity %r.', self.eid)
         exec_context.build_all_entities()
         self._configure_and_launch_maya_render(exec_context, run_render=False)
-        
+
     @Executable.exec_name
     def render(self, exec_context):
         exec_context.log('Initializing Execution for entity %r.', self.eid)
         exec_context.build_all_entities()
         self._configure_and_launch_maya_render(exec_context)
-    
+
     def get_report(self, app):
         report = super(Render, self).get_report(app)
         doc = '''
@@ -517,9 +529,10 @@ Magic Extra Parameters you can use on the Renderers:
     USE_YETI : if set to true, yeti will work. 
     '''
 
-        report += '<pre>'+doc+'</pre>'
+        report += '<pre>' + doc + '</pre>'
         return report
-      
+
+
 @etype
 class Util(VRAKEntity):
     pass
