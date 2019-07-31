@@ -458,23 +458,30 @@ class Render(Executable):
 
         else:
             render_params = self.get_user_params()
+            render_params.update(self.get_params())
             print ("--> CONFIGURE RENDER", render_params)
+
+            use_yeti = render_params.get('USE_YETI', False) or render_params.get('use_yeti', False)
+
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
                 print ('USING VRAY FRAME BUFFER')
                 maya.cmds.setAttr(name+'.vfbOn', 1)
             if render_params.get('CONVERT_TO_SRGB', False):
                 print('USING sRGB ON')
                 maya.cmds.setAttr(name+'.sRGBOn', 1)
-            if render_params.get('USE_YETI', False):
+            if use_yeti:
                 print('Using Yeti')
                 try:
                     maya.cmds.loadPlugin('pgYetiMaya.mll')
                     maya.cmds.loadPlugin('pgYetiVRayMaya.mll')
-                    maya.mel.eval('source pgYeti;')
+                    maya.mel.eval('pgYeti;')
+
                 except Exception as e:
                     print e
-                maya.mel.eval('pgYetiVRayPreRender')
-            if render_params.get('USE_GLM', False):
+                maya.cmds.setAttr("defaultRenderGlobals.preMel", "", type="string")
+                maya.cmds.setAttr("defaultRenderGlobals.postMel", "", type="string")
+                maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender')
+            if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
                 print 'Using Golaem'
                 try:
                     maya.cmds.loadPlugin('glmCrowd.mll')
@@ -494,6 +501,8 @@ class Render(Executable):
             else:
                 cmd = 'RenderIntoNewWindow'
             maya.mel.eval(cmd)
+        if use_yeti:
+            maya.mel.eval('pgYetiVRayPostRender')
 
     @Executable.exec_name
     def install(self, exec_context):

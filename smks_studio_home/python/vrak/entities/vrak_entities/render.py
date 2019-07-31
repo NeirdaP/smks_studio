@@ -17,6 +17,8 @@ class Render(_Render):
     camera = Param()
     first = Param()
     last = Param()
+    use_yeti = Param(False)
+    use_glm = Param(False)
 
     def _get_camera(self):
         return self.camera or '' # Empty string will use the default camera (which does not always work...)
