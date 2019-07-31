@@ -485,8 +485,6 @@ class Render(Executable):
                     print e
                 clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").replace("pgYetiVRayPreRender", "")
                 maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
-                clean_value = maya.cmds.getAttr("defaultRenderGlobals.postMel").replace("pgYetiVRayPostRender", "")
-                maya.cmds.setAttr("defaultRenderGlobals.postMel", clean_value, type="string")
                 maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
             if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
                 print 'Using Golaem'
@@ -508,8 +506,8 @@ class Render(Executable):
             else:
                 cmd = 'RenderIntoNewWindow'
             maya.mel.eval(cmd)
-        if use_yeti:
-            maya.mel.eval('pgYetiVRayPostRender')
+            if use_yeti:
+                maya.mel.eval('pgYetiVRayPostRender')
 
     @Executable.exec_name
     def install(self, exec_context):
