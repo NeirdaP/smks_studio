@@ -214,8 +214,6 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
             to_export = maya.cmds.ls(objects + to_export, shapes=True, transforms=True) or []
             to_export = allowed(to_export)
             messager('  set %r: %r shape(s).' % (selection_set_name, len(to_export)))
-            for object in to_export:
-                messager('\t - ' + object)
             all_export.update(to_export)
                 
     return list(all_export)
