@@ -519,7 +519,8 @@ class ExportHairToAssetAction(HairToolAction):
         asset = self.get_asset()
         asset_hair_scene = asset.hair.scene.filename.get()
         hair_set_name, _scalp_set_name = self._get_hair_set_names()
-        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene, self._tools._lighting.oid())
+        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
+                                                     self._tools._lighting.oid())
         asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
 
@@ -1105,7 +1106,7 @@ class Lighting(ShotTask):
                 
             if self.on_validate_options.submit_render.get():
                 self.log.add_entry('Validate Scene', 'Submitting Render on new version')
-                self.render.do_submit()
+                return flow.Action.get_result(next_action=self.render.submit.oid())
                 
         elif rvs_file == self.casting_stage:
             self.log.add_entry('Validate Casting Vrak Stage', 'Nothing to do...')
