@@ -6,6 +6,7 @@ import kabaret.flow as flow
 from .reversion_file import ReversionFile
 from ..action.vrak import VrakEdit
 
+
 class VrakStage(ReversionFile):
 
     ICON = 'vrak'
@@ -14,6 +15,7 @@ class VrakStage(ReversionFile):
 
     def path_extension(self):
         return 'vrak'
+
 
 class VSLFile(ReversionFile):
 

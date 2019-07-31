@@ -614,7 +614,6 @@ class ShowReadManagerAction(NukeToolActionScript):
         try:
             show_read_manager()
         except Exception, e:
-            import traceback
             logger.error(e.message)
         return self.get_result(close=True)
 
@@ -811,13 +810,9 @@ class Comp(ShotTask):
         return self.tools
     
     def on_validate(self, rvs_file):
-        if rvs_file == self.script:
-            if self.on_validate_options.submit_render.get():
-                self.log.add_entry('Validate Comp Script', 'Submitting Render')
-            else:
-                self.log.add_entry('Validate Comp Script', 'Submit not requested in on_validate_options, nothing to do...')
-                return
-            self.muster_render_jobs.do_submit()
+        if rvs_file == self.script and self.on_validate_options.submit_render.get():
+            self.log.add_entry('Validate Comp Script', 'Submitting Render')
+            return flow.Action.get_result(next_action=self.muster_render_jobs.submit.oid())
 
     def summary(self):
         return self.script.summary()

@@ -84,11 +84,13 @@ class _AbstractPublishAction(flow.Action):
             # file.history.refresh_history.run(None)
             # file_object.history.touch()
             self.message.set('Done.')
-        
+
+        result = self.get_result(close=True)
         if also_validate:
-            file_object.trigger_on_validate()
+            result = file_object.trigger_on_validate() or result
         file_object.locked_by.touch()
         file_object.touch()
+        return result
 
             
 class PublishEntryAction(_AbstractPublishAction):
@@ -130,14 +132,14 @@ class ValidateAction(flow.Action):
             return
         
         revision_name = self._entry._revision.get()
-        try:
-            self._file.do_validate(revision_name)
-        except Exception as err:
-            self.message.set('ERROR: '+str(err))
-            raise # <- I lost so many time because that was missing :/ Please don't silent exceptions!!!! :'/
+        rvs = self._file.get_client()
+        msg, ok = rvs.set_version('VALID', revision_name)
+        if not ok:
+            self.message.set('ERROR: '+str(msg))
+            raise RuntimeError("Cannot Re-Validate:" + msg)
         else:
-            self.message.set('Revision Validated.')
             self._file.touch()  # update parent summary
+            return self._file.trigger_on_validate()
 
 
 class AddVersionAction(flow.Action):
@@ -549,8 +551,10 @@ class PublishScenesAction(flow.Action):
     def run(self, button):
         error = False
         message = ''
+
         def print_message(message):
             print message
+
         for scene in self.scenes_to_validate():
             # prevent pipeline trigger
             msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, print_message)
@@ -563,6 +567,7 @@ class PublishScenesAction(flow.Action):
             self.message.set("Something went wrong:" + message)
             return self.get_result(close=False)
         return self.get_result()
+
 
 class AddToReVersionAction(flow.Action):
 
@@ -816,9 +821,9 @@ class _Reversion_MIXIN(object):
         try:
             self._parent.on_validate
         except AttributeError:
-            pass
+            return None
         else:
-            self._parent.on_validate(self)
+            return self._parent.on_validate(self)
         
     def do_trash(self, force_user=False):
         '''
