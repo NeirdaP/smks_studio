@@ -337,7 +337,21 @@ class ExportIntoSetupAction(RunJobAction):
     def get_buttons(self):
         revision = self._body_template.scene.get_last_reversion()
         self.publish_message.set("Updated with body template \"%s\"" % revision.msg.split('\n', 1)[0].strip())
-        self.message.set("You are about to export the current scene into %r" % self._setup.scene.path())
+        message = ["You are about to export the current scene into %r" % os.path.basename(self._setup.scene.path())]
+
+        destination = self._setup.scene
+        if destination.exists.get():
+            if destination.is_reversioned.get():
+                locker, has_lock = self._setup.scene.get_lock_infos()
+                if locker:
+                    if not has_lock:
+                        self.message.set("<font color='orange'>You cannot initialize the Setup scene, "
+                                         "<b>%s</b> has the lock.</font>" % locker)
+                        return [self.CANCEL]
+                else:
+                    message.append("<font color='orange'><b>WARNING</b></font> The setup scene already exists !"
+                                   "<br/>\n<b>This action will override the current work.</b>")
+            self.message.set('<br/>'.join(message))
         return [self.CANCEL, self.OK]
 
     def _configure_job(self, job, button):
