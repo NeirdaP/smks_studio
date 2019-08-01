@@ -875,6 +875,7 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
     
     return matches
 
+
 def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, messager):
     USE_WRAP = False
     USE_BLENDSHAPE = True
@@ -884,32 +885,50 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
     import maya.cmds #@UnresolvedImport
 
     scalps = maya.cmds.sets(asset_hair_ns+':'+scalp_set_name, q=True)
-    messager('#--- Blendshaping %i scalp(s) on Anim' % (len(scalps),))
+    messager('# --- Blendshaping %i scalp(s) on Anim' % (len(scalps),))
+
+    errors = []
+    success = []
+    asset_parent = '%(anim_ns)s:%(asset_name)s|%(anim_ns)s:id%(asset_id)i' % \
+                   dict(anim_ns=anim_ns, asset_name=asset_name, asset_id=asset_id)
+
     for scalp in scalps:
-        messager('  Scalp: %r' % (scalp,))
+        messager('\tScalp: %r' % (scalp,))
         scalp_name = scalp.rsplit(':', 1)[-1]
-        messager('  Looking for anim source %s' % (scalp_name,))
-        scalp_name = '*:'+scalp_name
+        messager('\tLooking for anim source %s' % (scalp_name,))
+        scalp_name = '*:' + scalp_name
         candidates = maya.cmds.ls(scalp_name, l=True)
-        pattern = '|%s:%s|%s:id%i|%s:%s|' % (anim_ns, asset_name, anim_ns, asset_id, anim_ns, asset_name)
-        messager('     found %i stuff named %s, filtering for %s' % (len(candidates), scalp_name, pattern))
-        candidates = [ i for i in candidates if pattern in i ]
+        messager('\t\tfound %i stuff named' % len(candidates))
+        candidates = [i for i in candidates if asset_parent in i]
         if not candidates:
-            messager("! WARNING ! Could not find anim source for scalp "+repr(scalp_name))
+            errors.append((scalp, "Could not find hair scalp %s in anim asset %s" % (scalp_name, asset_parent)))
         else:
             anim_source = candidates[0]
-            messager('  -> using anim source shape: %s' % (anim_source,))
+            source_short_name = maya.cmds.ls(anim_source)[0]
+            messager('\t\t -> using anim source shape: %s' % anim_source)
             if USE_WRAP:
-                messager('  Wrapping %s to %s' % (anim_source, scalp))
+                success.append((scalp, 'Wrapping %s to %s' % (source_short_name, scalp)))
                 maya.cmds.select(scalp, anim_source, r=True)
                 maya.mel.eval("CreateWrap;")
             elif USE_BLENDSHAPE:
-                messager('  Blendshaping %s to %s' % (anim_source, scalp))
+                success.append((scalp, '\tBlendshaping %s to %s' % (source_short_name, scalp)))
                 blendshape = maya.cmds.blendShape(anim_source, scalp, en=1)
                 maya.cmds.setAttr(blendshape[0]+'.weight[0]', 1)
             else:
-                messager('  Connecting %s.outMesh to %s.inMesh' % (anim_source, scalp))
+                success.append((scalp, '\tConnecting %s.outMesh to %s.inMesh' % (source_short_name, scalp)))
                 maya.cmds.connectAttr(anim_source+'.outMesh', scalp+'.inMesh', f=True)
+
+    if errors:
+        messager("Following error occurred:")
+    for scalp, error in errors:
+        messager("\t- %s: %s" % (scalp, error))
+    if not success:
+        raise RuntimeError("Cannot Find any connection between Hair %s and Anim %s"
+                           % (asset_hair_ns+':'+scalp_set_name, anim_ns))
+    messager("Connections done:")
+    for scalp, message in success:
+        messager("\t- %s Connection succeed: %s" % (scalp, message))
+
 
 def bake_hair(export_path, messager):
     messager('Exporting Hair Cache to %r' % (export_path,))

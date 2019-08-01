@@ -376,9 +376,13 @@ def cook_hair_scene(maya_settings, hair_scene, anim_scene, asset_hair_scene, sca
     maya.set_range(first, last, messager)
     maya.add_reference(anim_scene, anim_ns, messager)
     maya.add_reference(asset_hair_scene, asset_hair_ns, messager)
-    
-    maya.cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, messager)
-    
+
+    try:
+        maya.cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, messager)
+    except RuntimeError:
+        maya.save_scene(messager)
+        raise
+
     maya.save_scene(messager)
     utils.publish_file(hair_scene, message='Initialized.', also_validate=True, messager=messager)
 
