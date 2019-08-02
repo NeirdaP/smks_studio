@@ -894,10 +894,14 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
 
     for scalp in scalps:
         messager('\tScalp: %r' % (scalp,))
-        scalp_name = scalp.rsplit(':', 1)[-1]
+        if ':' in scalp:
+            namespace = scalp.split(':', 1)[0]
+            scalp_name = scalp.replace(namespace, anim_ns)
+        else:
+            namespace = ''
+            scalp_name = scalp
         messager('\tLooking for anim source %s' % (scalp_name,))
-        scalp_name = '*:' + scalp_name
-        candidates = maya.cmds.ls(scalp_name, l=True)
+        candidates = maya.cmds.ls('*'+scalp_name, l=True)
         messager('\t\tfound %i stuff named' % len(candidates))
         candidates = [i for i in candidates if asset_parent in i]
         if not candidates:
@@ -954,9 +958,9 @@ def bake_hair(export_path, messager):
                 os.makedirs(ppath)
             cache_name = ppath+'/'+short_name+'.%04d.fur'
             cache_name = cache_name.replace('\\', '/')
-            exported.append((cache_name,short_name))
+            exported.append((cache_name, short_name))
             maya.cmds.setAttr(yeti_node+'.fileMode', 0)
-            messager('  Baking to cache: %r'%cache_name)
+            messager('  Baking to cache: %r' % cache_name)
             cmd = 'pgYetiCommand -writeCache "%s" -range %i %i -samples %i -sampleTimes "-1 0 1" %s ' % (
                 cache_name, first, last, samples, yeti_node
             )
