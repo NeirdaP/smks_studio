@@ -88,9 +88,9 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
         newJob.setPacketType(MTemplateAPI.kTemplateMultiframe)
         newJob.setPacketSize(packet_size)
 
-        newJob.setTemplateID(template_id)  # this is maya-vray
+        newJob.setTemplateID(template_id)
         # newJob.setMaximumNodes(4)
-        newJob.setIncludedPools(pools)  # like "pool1,pool2"
+        newJob.setIncludedPools(pools)
         newJob.setProject(project_name)
         newJob.setDepartment(dept)
         newJob.attributeSetInt('overridestatus', paused and 2 or 1)
@@ -110,7 +110,7 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
 
         newJob.attributeSetString('SMKS_STUDIO_HOME', os.path.dirname(os.path.dirname(smks_studio.__file__)))
 
-        print("Job: %r" % newJob)
+        print("Job: %r: %s" % (newJob.getJobId(), newJob.getName()))
         env_str = dict_to_env_str(env)
         newJob.attributeSetString('environmental_variables', env_str)
 
@@ -119,14 +119,18 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
 
         if parent_id is not None:
             newJob.setParentId(parent_id)
-        print("Sending Job %r" % newJob)
+        print("Sending Job %r: %s" % (newJob.getJobId(), newJob.getName()))
         err = MClientAPI.ActionSendJob(session, newJob)
         if err.getErrorCode() != 0:
-            raise RuntimeError(err.getDescription())
+            raise RuntimeError("Muster Error %d: %s" % (err.getErrorCode(), err.getDescription()))
         print("Success !")
     except Exception:
         import traceback
         traceback.print_exc()
+        if session:
+            MClientAPI.Disconnect(session)
+            MClientAPI.ShutdownLibrary()
+        exit(-1)
     if session:
         MClientAPI.Disconnect(session)
         MClientAPI.ShutdownLibrary()
@@ -536,6 +540,7 @@ class Muster(flow.Object):
         import threading
 
         threading.Thread(target=cls.process_killer, args=[process]).start()
+        errors = []
 
         try:
             while process and process.returncode is None:
@@ -546,9 +551,17 @@ class Muster(flow.Object):
                         raise RuntimeError(line)
                     sys.stdout.write(line)
                     line = process.stdout.readline()
+                line = process.stderr.readline()
+                while line:
+                    if 'FATAL' in line.upper():
+                        raise RuntimeError(line)
+                    errors.append(line)
+                    line = process.stderr.readline()
                 process.poll()
-        except (OSError, IOError, RuntimeError):
-            pass
+        except (OSError, IOError, RuntimeError) as e:
+            print e
+        if errors:
+            logging.getLogger("kabaret.smks_studio.muster").error('\n'.join(errors))
 
     def run_mypython(self, script):
         import smks_studio
@@ -560,7 +573,7 @@ class Muster(flow.Object):
         muster_env['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
         muster_env = dict([(str(key), str(value)) for key, value in muster_env.items()])
         process = subprocess.Popen([os.path.join(self.config.install_path.get(), "MPython"), '-c', script],
-                                   env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                                   env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.watch_process(process)
 
     def submit_vray_job(
