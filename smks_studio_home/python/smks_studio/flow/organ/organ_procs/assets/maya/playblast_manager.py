@@ -276,12 +276,13 @@ class BlastInfos(object):
 
     @classmethod
     def trash_path(cls):
-        path = r'E:\Temp\PLAYBLAST_TRASH'
-        if os.path.exists(path):
-            if not os.path.isdir(path):
-                raise PlayblastError('TRASH PATH IS NOT A FOLDER: %s' % path)
-            return path
-        os.mkdir(path)
+        import tempfile
+
+        path = os.path.join(tempfile.gettempdir(), 'PLAYBLAST_TRASH')
+        try:
+            os.makedirs(path)
+        except OSError:
+            pass
         return path
         
     @classmethod
