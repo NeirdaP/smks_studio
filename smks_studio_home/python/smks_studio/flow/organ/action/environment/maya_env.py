@@ -118,7 +118,7 @@ class VrayEnvironment(PluginEnvironment):
             return path
 
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_MAIN_x64' % (maya_version,), get_vray_path('maya_vray'))
+        os.environ['VRAY_FOR_MAYA%s_MAIN_x64' % (maya_version,)] = get_vray_path('maya_vray')
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,),
                                   get_vray_path('maya_vray/vrayplugins'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), self.custom_plugins_path.get())
@@ -132,7 +132,7 @@ class VrayEnvironment(PluginEnvironment):
         self.add_environment_path('XBMLANGPATH', get_vray_path('maya_vray/icons'))
         self.add_environment_path('PYTHONPATH', get_vray_path('maya_vray/scripts'))
         # self.add_environment_path('MAYA_MODULE_PATH', get_vray_path('maya_root/modules'))
-        self.add_environment_path('VRAY_PATH', get_vray_path('maya_vray/bin'))
+        os.environ['VRAY_PATH'] = get_vray_path('maya_vray/bin')
         self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('maya_vray/bin'))
         self.add_environment_path('VRAY_PLUGINS_x64', get_vray_path('maya_vray/plug-ins'))
 
