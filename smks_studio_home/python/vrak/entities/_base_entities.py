@@ -35,13 +35,16 @@ class ParamConverter(object):
     def destination_plugin(self, plugin):
         return "Float3ToAColor", "animated_param"
 
-    def convert_value(self, value):
+    def convert_value(self, param_name, value):
         return [("float1", float(value))]
 
     def connect(self, vray, animated_vrscene, plugin, param_name):
         id = os.path.basename(animated_vrscene)
         vray.utils.addSceneContent(animated_vrscene, prefix=id + '_')
-        plugin.set(param_name, vray.utils.Plugin(id + "_animated_param").output('color'))
+        value = vray.utils.create('TexAColorOp', id + "_animated_param@color")
+        value.set('color_a', vray.utils.Plugin(id + "_animated_param"))
+        print value, value.output('red')
+        plugin.set(param_name, value.output('red'))
 
 
 class TransformConverter(ParamConverter):
@@ -49,9 +52,9 @@ class TransformConverter(ParamConverter):
     def destination_plugin(self, plugin):
         return plugin.type(), plugin.name()
 
-    def convert_value(self, value):
+    def convert_value(self, param_name, value):
         from value_types import Transform
-        return [("transform", Transform.from_maya_value(value).to_vray())]
+        return [(param_name, Transform.from_maya_value(value).to_vray())]
 
     def connect(self, vray, animated_vrscene, plugin, param_name):
         vray.utils.appendSceneContent(animated_vrscene)
@@ -59,10 +62,18 @@ class TransformConverter(ParamConverter):
 
 class ColorConverter(ParamConverter):
 
-    def convert_value(self, value):
+    def destination_plugin(self, plugin):
+        return "Float3ToAColor", "animated_param"
+
+    def convert_value(self, param_name, value):
         value = value[0]
         return [("float1", float(value[0])), ("float2", float(value[1])), ("float3", float(value[2]))]
 
+    def connect(self, vray, animated_vrscene, plugin, param_name):
+        id = os.path.basename(animated_vrscene)
+        vray.utils.addSceneContent(animated_vrscene, prefix=id + '_')
+        print vray.utils.Plugin(id + "_animated_param"), vray.utils.Plugin(id + "_animated_param").output('color')
+        plugin.set(param_name, vray.utils.Plugin(id + "_animated_param").output('color'))
 
 @etype
 class VRAKEntity(_Entity):
@@ -170,14 +181,14 @@ class VRAKEntity(_Entity):
             maya.cmds.currentTime(start-1)
             value = maya.cmds.getAttr(attribute)
             fp.write("%s %s {\n" % converter.destination_plugin(plugin))
-            for param, param_value in converter.convert_value(value):
+            for param, param_value in converter.convert_value(param_name, value):
                 fp.write("%s=%r;\n" % (param, param_value))
             fp.write("}\n\n")
             for frame in range(int(start), int(end)):
                 maya.cmds.currentTime(frame)
                 value = maya.cmds.getAttr(attribute)
                 fp.write("%s %s {\n" % converter.destination_plugin(plugin))
-                for param, param_value in converter.convert_value(value):
+                for param, param_value in converter.convert_value(param_name, value):
                     fp.write("%s=interpolate((%d, %r));\n" % (param, frame, param_value))
                 fp.write("}\n\n")
         converter.connect(vray, animated_vrscene, plugin, param_name)
@@ -192,6 +203,7 @@ class VRAKEntity(_Entity):
 
             attribute = value[1:]
             if cmds.keyframe(attribute.split('.')[0], q=True):
+                cook_context.debug_log("Set animated value")
                 start, end = cmds.getAttr(vray_settings_node + '.startFrame'), \
                              cmds.getAttr(vray_settings_node + '.endFrame')
                 self.set_animated_vray_param(cook_context, plugin, param_name, start, end, attribute)
