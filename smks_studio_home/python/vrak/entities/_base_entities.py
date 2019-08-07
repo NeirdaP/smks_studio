@@ -13,6 +13,10 @@ def etype(klass):
     return klass
 
 
+def vray_matrix(matrix_array):
+    from value_types import Transform
+    return Transform.from_maya_value(matrix_array).to_vray()
+
 class FileParam(Param):
 
     def __init__(self, default=None, enabled=True):
@@ -26,8 +30,50 @@ class FileParam(Param):
         return value
 
 
+class ParamConverter(object):
+
+    def destination_plugin(self, plugin):
+        return "Float3ToAColor", "animated_param"
+
+    def convert_value(self, value):
+        return [("float1", float(value))]
+
+    def connect(self, vray, animated_vrscene, plugin, param_name):
+        id = os.path.basename(animated_vrscene)
+        vray.utils.addSceneContent(animated_vrscene, prefix=id + '_')
+        plugin.set(param_name, vray.utils.Plugin(id + "_animated_param").output('color'))
+
+
+class TransformConverter(ParamConverter):
+
+    def destination_plugin(self, plugin):
+        return plugin.type(), plugin.name()
+
+    def convert_value(self, value):
+        from value_types import Transform
+        return [("transform", Transform.from_maya_value(value).to_vray())]
+
+    def connect(self, vray, animated_vrscene, plugin, param_name):
+        vray.utils.appendSceneContent(animated_vrscene)
+
+
+class ColorConverter(ParamConverter):
+
+    def convert_value(self, value):
+        value = value[0]
+        return [("float1", float(value[0])), ("float2", float(value[1])), ("float3", float(value[2]))]
+
+
 @etype
 class VRAKEntity(_Entity):
+
+    PARAM_CONVERTER = {
+        'matrix': TransformConverter(),
+        'double3':  ColorConverter(),
+        'float3':  ColorConverter(),
+        'default':  ParamConverter(),
+    }
+
     class ExecContext(_Entity.ExecContext):
         _MAYA = None
         _VRAY = None
@@ -37,6 +83,7 @@ class VRAKEntity(_Entity):
             # This is ugly but hey... I'm alone on this one :P
             from ..scene import Scene
             self.scene = Scene.get()
+            self.vray_settings_node = ''
 
         @classmethod
         def get_maya(cls):
@@ -74,6 +121,16 @@ class VRAKEntity(_Entity):
 
             return vray
 
+        def get_vray_settings_node(self):
+            if not self.vray_settings_node:
+                maya = self.get_maya()
+                vray_settings_nodes = maya.cmds.ls(type='VRaySettingsNode')
+                if vray_settings_nodes:
+                    self.vray_settings_node = sorted(vray_settings_nodes)[-1]
+                else:
+                    self.vray_settings_node = maya.cmds.createNode('VRaySettingsNode', name='vraySettings')
+            return self.vray_settings_node
+
         def build_all_entities(self):
             '''
             Ensure all entities are built.
@@ -100,6 +157,63 @@ class VRAKEntity(_Entity):
         else:
             cls.exec_name(method)
         return method
+
+    @classmethod
+    def set_animated_vray_param(cls, cook_context, plugin, param_name, start, end, attribute):
+        import tempfile
+        vray = cook_context.get_vray()
+        maya = cook_context.get_maya()
+
+        converter = cls.PARAM_CONVERTER.get(maya.cmds.getAttr(attribute, type=True), cls.PARAM_CONVERTER['default'])
+        with tempfile.NamedTemporaryFile('w', suffix='.vrscene', delete=False) as fp:
+            animated_vrscene = fp.name
+            maya.cmds.currentTime(start-1)
+            value = maya.cmds.getAttr(attribute)
+            fp.write("%s %s {\n" % converter.destination_plugin(plugin))
+            for param, param_value in converter.convert_value(value):
+                fp.write("%s=%r;\n" % (param, param_value))
+            fp.write("}\n\n")
+            for frame in range(int(start), int(end)):
+                maya.cmds.currentTime(frame)
+                value = maya.cmds.getAttr(attribute)
+                fp.write("%s %s {\n" % converter.destination_plugin(plugin))
+                for param, param_value in converter.convert_value(value):
+                    fp.write("%s=interpolate((%d, %r));\n" % (param, frame, param_value))
+                fp.write("}\n\n")
+        converter.connect(vray, animated_vrscene, plugin, param_name)
+
+    @classmethod
+    def set_vray_param(self, cook_context, plugin, param_name, value):
+        maya = cook_context.get_maya()
+        vray = cook_context.get_vray()
+        if isinstance(value, basestring) and value.startswith('$') and '.' in value:
+            cmds = maya.cmds
+            vray_settings_node = cook_context.get_vray_settings_node()
+
+            attribute = value[1:]
+            if cmds.keyframe(attribute.split('.')[0], q=True):
+                start, end = cmds.getAttr(vray_settings_node + '.startFrame'), \
+                             cmds.getAttr(vray_settings_node + '.endFrame')
+                self.set_animated_vray_param(cook_context, plugin, param_name, start, end, attribute)
+                return
+            value = cmds.getAttr(attribute)
+            if isinstance(value, list) and len(value) == 1:  # maya translate --'
+                value = value[0]
+            if isinstance(value, list) and len(value) == 3:
+                value = vray.color.Color(value)
+            elif isinstance(value, list) and len(value) == 16:
+                value = vray_matrix(value)
+
+        from value_types import _VrayValueWrapper
+        if isinstance(value, _VrayValueWrapper):
+            value = value.to_vray()
+        current_value = plugin.get(param_name)
+        if current_value and not isinstance(value, vray.vraytype.VRayType):
+            try:
+                value = type(plugin.get(param_name))(value)
+            except Exception:
+                cook_context.debug_log("Cannot convert %r to %r" % (value, type(plugin.get(param_name))))
+        plugin.set(param_name, value)
 
     def _after_scene_set(self):
         '''
@@ -165,6 +279,15 @@ class VRAKEntity(_Entity):
     def post_cook(self, cook_context):
         pass
 
+    def convert_value_to_vray(self, cook_context, param_name, value):
+        return param_name, value
+
+    def configure_plugin(self, cook_context, plugin):
+        for name, value in self.iter_params():
+            cook_context.debug_log('setting %s: %r', name, value)
+            param_name, value = self.convert_value_to_vray(cook_context, name, value)
+            self.set_vray_param(cook_context, plugin, param_name, value)
+
 
 @etype
 class Geom(VRAKEntity):
@@ -180,6 +303,15 @@ class Light(VRAKEntity):
         except AttributeError:
             pass
         raise NotImplementedError
+
+    def cook(self, cook_context):
+        vray = cook_context.get_vray()
+
+        # We must delete the default lighting since we added one light:
+        defaultLighting_list = vray.utils.findByName('defaultLighting')
+        if defaultLighting_list:
+            for plugin in defaultLighting_list:
+                vray.utils.delete(plugin)
 
 
 @etype
@@ -441,17 +573,13 @@ class Render(Executable):
 
         print("--> CONFIGURE VRAY")
         try:
-            vray_settings_nodes = maya.cmds.ls(type='VRaySettingsNode')
-            if vray_settings_nodes:
-                name = sorted(vray_settings_nodes)[-1]
-            else:
-                name = maya.cmds.createNode('VRaySettingsNode', name='vraySettings')
-                maya.cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
-                maya.cmds.setAttr(name + ".height", h)
-                maya.cmds.setAttr(name + ".width", w)
+            vray_settings_node = exec_context.get_vray_settings_node()
+            maya.cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
+            maya.cmds.setAttr(vray_settings_node + ".height", h)
+            maya.cmds.setAttr(vray_settings_node + ".width", w)
 
             maya.cmds.setAttr(
-                name + '.postTranslatePython',
+                vray_settings_node + '.postTranslatePython',
                 'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
                 type='string'
             )
@@ -469,10 +597,10 @@ class Render(Executable):
 
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
                 print ('USING VRAY FRAME BUFFER')
-                maya.cmds.setAttr(name + '.vfbOn', 1)
+                maya.cmds.setAttr(vray_settings_node + '.vfbOn', 1)
             if render_params.get('CONVERT_TO_SRGB', False):
                 print('USING sRGB ON')
-                maya.cmds.setAttr(name + '.sRGBOn', 1)
+                maya.cmds.setAttr(vray_settings_node + '.sRGBOn', 1)
             if use_yeti:
                 print('Using Yeti')
                 print(os.environ['MAYA_PLUG_IN_PATH'])
@@ -480,12 +608,12 @@ class Render(Executable):
                     maya.cmds.loadPlugin('pgYetiMaya.mll')
                     maya.cmds.loadPlugin('pgYetiVRayMaya.mll')
                     maya.mel.eval('source pgYeti;')
-
                 except Exception as e:
                     print e
-                clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").replace("pgYetiVRayPreRender", "")
-                maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
-                maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
+                else:
+                    clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").replace("pgYetiVRayPreRender", "")
+                    maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
+                    maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
             if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
                 print 'Using Golaem'
                 try:
@@ -497,7 +625,7 @@ class Render(Executable):
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
                 print('USING DEFAULT_LIGHTING:', default_lighting)
-                maya.cmds.setAttr(name + '.globopt_light_doDefaultLights', default_lighting and 1 or 0)
+                maya.cmds.setAttr(vray_settings_node + '.globopt_light_doDefaultLights', default_lighting and 1 or 0)
 
         if run_render:
             camera = self._get_camera()
