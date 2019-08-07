@@ -66,7 +66,7 @@ class Render(_Render):
         with cook_context.log_section('[Render %r: Pre-Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Pre-Cook %s', etype.__name__):
-                    eids = sorted(entities.get(etype,{}).keys())
+                    eids = sorted(entities.get(etype, {}).keys())
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Pre-Cook %r', eid):
@@ -127,8 +127,8 @@ class Render(_Render):
                 downstream_connections = {}
                 for plugin in vray.utils.findByName('*'):
                     if plugin.type() == 'SettingsEXR':
-                        continue # bugged plugin :/
-                    #cook_context.log("%s %s", plugin.type(), plugin.name())
+                        continue  # bugged plugin :/
+                    #  cook_context.log("%s %s", plugin.type(), plugin.name())
                     plugin_names.add(plugin.name())
                     params = vray.utils.getPluginParams(plugin, True)
                     for pname, pvalue in params.items():

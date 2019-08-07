@@ -26,15 +26,6 @@ class MayaGizmo(object):
     
     @classmethod
     def maya_matrix_to_vrak_transform(cls, m):
-        if 0:
-            return Transform(
-                Matrix(
-                    Vector(m[0], m[4], m[8]),
-                    Vector(m[1], m[5], m[9]),
-                    Vector(m[2], m[6], m[10]),
-                ),
-                Vector(m[12], m[13], m[14]),
-            )
         return Transform(
             Matrix(
                 Vector(m[0], m[1], m[2]),
