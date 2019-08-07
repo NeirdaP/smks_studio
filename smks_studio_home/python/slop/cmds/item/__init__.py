@@ -210,6 +210,24 @@ class GetExecutableIds(_ItemCmd):
                 self._result.append(item_id)
 
         print('Executable Entities queried in %s seconds'%(time.time()-start_t,))
+
+
+class GetItemIds(_ItemCmd):
+
+    def run(self, type, only_active=True):
+        import time
+        start_t = time.time()
+
+        print('Querying Entities with type %r' % (self,))
+        scene = self.app.session().stage().scene(refreshed=True)
+
+        self._result = []
+        for item_id, item in scene.iteritems():
+            if item.is_active() and item.kind() and (not only_active or item.is_branch_active()) and type in item.kind():
+                self._result.append(item_id)
+
+        print('Executable Entities queried in %s seconds' % (time.time() - start_t,))
+
         
 class Execute(_ItemCmd):
     
@@ -253,6 +271,7 @@ class ItemCmds(CmdCollection):
     add_note = AddNote
     get_report = GetReport
     get_executable_ids = GetExecutableIds
+    get_item_ids = GetItemIds
     apply_preset = ApplyPreset
     execute = Execute
     
