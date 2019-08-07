@@ -258,7 +258,7 @@ class OpenZbrushAction(_NullableNoArgExecution):
 
 
 class OpenSubstanceAction(_NoArgExecution):
-    ICON = 'substance'
+    ICON = 'substance_painter'
     EDITOR_NAME = 'Substance'
 
     @classmethod
