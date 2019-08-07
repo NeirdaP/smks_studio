@@ -437,9 +437,5 @@ class ShadAnim(AssetTask):
         elif rvs_file == self.for_anim_scene:
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
 
-        else:
-            self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-
     def summary(self):
         return self.for_anim_scene.summary()
