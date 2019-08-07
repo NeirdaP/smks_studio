@@ -377,7 +377,7 @@ def reap_for_anim(bksn_set_name, messager):
     messager('Reaping scene for Anim')
     
     import traceback
-    import maya.cmds #@UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
     
     messager('Importing all references.')
     ref_paths = maya.cmds.file(query=True, reference=True)
