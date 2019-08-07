@@ -22,12 +22,14 @@ class TDToolsGuiPlugin(GuiPlugin):
             toolbar.addAction('Maya Color Picker', self.colorPicker)
             toolbar.addAction('Export Partitions', self.export_partitions)
             toolbar.addAction('Export UV', self.export_uv)
+            toolbar.addAction('Find Matching Selector', self.find_matching_selector)
         except ImportError:
             pass
 
         toolbar.addAction('Go to Asset', self.go_to_asset)
         toolbar.addAction('Init Shading', self.init_shading)
         toolbar.addAction('File Set', self.file_set)
+
 
         toolbar = main_window.get_toolbar('Miscellaneous')
         if toolbar is None:
@@ -216,8 +218,32 @@ class TDToolsGuiPlugin(GuiPlugin):
                 file = fname
             self.app.cmds.item.set_properties(item_path, [], **{param_name: file})
 
-    def export_partitions(self):
+    def find_matching_selector(self):
+        import maya.cmds
+        current_objects = maya.cmds.ls(sl=True)
 
+        if not current_objects:
+            FormInput.message_box(self.app, "Error", "Please select maya objects you want to find related"
+                                                     " selectors")
+            return
+        results = []
+        selector_ids = self.app.cmds.item.get_item_ids("Selector")
+        for id in selector_ids:
+            self.app.cmds.item.execute(id, [], exec_name='select_in_maya')
+            matched = maya.cmds.ls(sl=True)
+            if any([match in current_objects for match in matched]):
+                results.append(id)
+
+        maya.cmds.select(current_objects)
+
+        if results:
+            FormInput.message_box(self.app, "Result",
+                                  "Following selectors match the current selection:\n" +
+                                  '\n'.join([' - %s' % id for id in results]))
+        else:
+            FormInput.message_box(self.app, "Result", "No selectors match the current selection")
+
+    def export_partitions(self):
         import maya.cmds
         scenename = maya.cmds.file(q=True, sn=True)
         json_filename = scenename.replace('\\', '/').replace('/_WORK_/', '/System/RVS/Repo/')\
