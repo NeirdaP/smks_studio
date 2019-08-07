@@ -153,8 +153,8 @@ class GetData(_SceneCmd):
         
         item_id, property_name = self._get_item_id_and_property_name(item_id)
         if property_name:
-            self._result = self._get_property_data(stage, item, item_id, property_name, use_entity_params)        
-            return 
+            self._result = self._get_property_data(stage, item, item_id, property_name, use_entity_params)
+            return
         
         name = item.name()
         if item_id == '':

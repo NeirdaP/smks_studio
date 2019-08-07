@@ -105,6 +105,9 @@ class _VrayValueWrapper(object):
     def __init__(self, *args):
         super(_VrayValueWrapper, self).__init__()
         self._args = args
+
+    def to_vray(self, prefix, vray):
+        raise RuntimeError()
     
     def as_label(self):
         return '%s(%s)'%(self.__class__.__name__, ', '.join([ repr(i) for i in self._args ]))

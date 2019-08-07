@@ -53,4 +53,3 @@ class ItemDelegate(QtWidgets.QStyledItemDelegate):
             value = _deal_with_pyqt_variant(value)
             model.setData(index, value, QtCore.Qt.EditRole)
         return 
-        
