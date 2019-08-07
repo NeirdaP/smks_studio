@@ -230,7 +230,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         current_paths = self.main_window.get_scene_selected_items()
         selector_ids = self.app.cmds.item.get_item_ids("Selector")
         for id in selector_ids:
-            if not any([id in path for path in current_paths]):
+            if not any([path in id for path in current_paths]):
                 continue
             self.app.cmds.item.execute(id, [], exec_name='select_in_maya')
             matched = maya.cmds.ls(sl=True)
