@@ -8,16 +8,20 @@ import os
 from qtpy import QtGui, QtWidgets
 
 
+def current_window():
+    import slop.gui.embedded
+    return slop.gui.embedded.MAIN_WIN
+
+
 def reboot():
     import slop.gui.embedded
 
     main_window = slop.gui.embedded.MAIN_WIN
-    if main_window is not None:
+    if main_window and main_window.isVisible():
         i = 0
         max_try = 2
         while i < max_try and not main_window.close():
             i = i + 1
-        main_window.deleteLater()
         slop.gui.embedded.MAIN_WIN = None
     
     import sys
