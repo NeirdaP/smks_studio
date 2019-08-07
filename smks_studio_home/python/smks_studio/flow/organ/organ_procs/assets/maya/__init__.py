@@ -481,7 +481,7 @@ def _add_asset_to_anim(
     messager('=> Added.')
     
     # find the root dag objectslib of the referenced scene:
-    roots = set([ '|'+(p.split('|')[1]) for p in new_nodes if '|' in p ])
+    roots = set([ '|'+(p.split('|')[1]) for p in maya.cmds.ls(new_nodes, l=True) if '|' in p ])
     if not roots:
         messager("[WARNING] No DAG Object found in this Asset scene: %r"%(for_anim_scene,))
         return []
