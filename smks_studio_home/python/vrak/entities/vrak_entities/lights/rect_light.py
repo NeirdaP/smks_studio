@@ -79,33 +79,25 @@ class RectLight(Light):
 
     def apply_gizmo_before_render(self, cook_context):
         self._gizmo.pre_cook(cook_context)
+
+    def convert_value_to_vray(self, cook_context, param_name, value):
+        if param_name == 'filename':
+            vray = cook_context.get_vray()
+            vrscene = VRScene()
+            filepath = value.get()
+            if filepath:
+                uv = [1, 1]
+                bitmap = SN_BitmapTex.create_plugin(vrscene, 'Default_light_bitmap', filepath, uv, 0.454, None)
+                value = vray.utils.create('TexAColorOp', self.eid + '/Default_light_op')
+                value.set('color_a', bitmap.plugin(self.eid, vray))
+            return 'rect_tex', ''
+        return super(RectLight, self).convert_value_to_vray(cook_context, param_name, value)
         
     def cook(self, cook_context):
-
+        super(RectLight, self).cook(cook_context)
         vray = cook_context.get_vray()
-        vrscene = VRScene()
-
         name = 'VRAK_LightRectangle_' + self.eid.replace('/', '_')
         light_plugin = vray.utils.create('LightRectangle', name)
-        for name, value in self.iter_params():
-            if name == 'filename':
-                filepath = value.get()
-                if filepath:
-                    uv = [1, 1]
-                    bitmap = SN_BitmapTex.create_plugin(vrscene, 'Default_light_bitmap', filepath, uv, 0.454, None)
-                    value = vray.utils.create('TexAColorOp', self.eid + '/Default_light_op')
-                    value.set('color_a', bitmap.plugin(self.eid, vray))
-                    light_plugin.set('use_rect_tex', 1)
-                    light_plugin.set('rect_tex', value)
-                continue
-            try:
-                value = value.to_vray()
-            except AttributeError:
-                pass
-            light_plugin.set(name, value)
-
-        # We must delete the default lighting since we added one light:
-        default_lights = vray.utils.findByName('defaultLighting')
-        if default_lights:
-            for plugin in default_lights:
-                vray.utils.delete(plugin)
+        self.configure_plugin(cook_context, light_plugin)
+        if self.filename:
+            light_plugin.set('use_rect_tex', 1)

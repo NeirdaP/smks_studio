@@ -214,7 +214,7 @@ class VSL_Export(Render, EntityWithTargets):
                     load_plugin(vray, scene, node)
 
     def _save_vsl(self, exec_context, scenes, vsl_path):
-        #print scenes.to_script()
+        # print scenes.to_script()
         
         inputs = FormInput('Export to VSL')
         inputs.add_field('Materials', 'select_one', value=scenes.scene_names(scene_type='materials'))
@@ -555,7 +555,7 @@ class VSL_PluginParam(Util):
                 if n.startswith('__'):
                     continue
                 try:
-                    plugin.set(n, v)
+                    self.set_vray_param(exec_context, plugin, n, v)
                 except Exception as err:
                     exec_context.log('Error setting param %s=%r (%s)'%(n, v, err))
 
@@ -747,24 +747,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             except KeyError:
                 exec_context.debug_log('Skipped un-recognized param %r'%(name,))
                 continue
-            try:
-                float(value)
-            except:
-                exec_context.debug_log('Not a float (%r), trying to_vray() conversion'%(value,))
-                try:
-                    value = value.to_vray()
-                except Exception as err:
-                    exec_context.log('error converting to_vray() (%s), using straight value.'%(err,))
-                    if 0:
-                        import traceback
-                        traceback.print_exc()
-                else:
-                    exec_context.debug_log('value converted to_vray(): %r'%(value,))
-            else:
-                exec_context.debug_log('float(able) value found %r: converting to color(v,0,0)'%(value,))
-                value = exec_context.get_vray().utils.Color(value, 0, 0)
-
-            plugin.set(exposed_param_name, value)
+            self.set_vray_param(exec_context, plugin, exposed_param_name, value)
         
         plugin_params = self._get_plugin_param_entities(exec_context)
         scene = scene_object.scene()
@@ -838,7 +821,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 for name, _value in smoothed_mesh_params.items():
                     try:
                         value = _value.to_vray('', vray)
-                    except Exception as err:
+                    except Exception:
                         value = _value
                     smoothed_mesh.set(name, value)
 
