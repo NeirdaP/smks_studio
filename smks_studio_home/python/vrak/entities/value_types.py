@@ -154,6 +154,13 @@ class Color(_VrayValueWrapper):
     def to_hex_color(self):
         return '#%02x%02x%02x'%tuple([ int(i*255) for i in self._args ])
 
+    def get(self, index):
+        return self._args[index]
+
+    def set(self, index, value):
+        self._args[index] = value
+
+
 class _VrayComposedValueWrapper(_VrayValueWrapper):
     '''
     Suitable for vray value wrapper composed of other vray value wrapper.
@@ -176,10 +183,22 @@ class Matrix(_VrayComposedValueWrapper):
     def _get_vray_type(cls):
         return vray.matrix.Matrix
 
+
 class Transform(_VrayComposedValueWrapper):
 
     def __init__(self, matrix, vector):
         super(Transform, self).__init__(matrix, vector)
+
+    @classmethod
+    def from_maya_value(cls, m):
+        return cls(
+            Matrix(
+                Vector(m[0], m[1], m[2]),
+                Vector(m[4], m[5], m[6]),
+                Vector(m[8], m[9], m[10]),
+            ),
+            Vector(m[12], m[13], m[14]),
+        )
         
     @classmethod
     def default(cls):

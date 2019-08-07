@@ -280,9 +280,9 @@ class Scene(object):
             # Configure Gizmo with current parameters
             params = self._entities[ent_type][name].get_params()
             color = params['color']
-            maya.cmds.setAttr(name+".colorR", color[0])
-            maya.cmds.setAttr(name+".colorG", color[1])
-            maya.cmds.setAttr(name+".colorB", color[2])
+            maya.cmds.setAttr(name+".colorR", color.get(0))
+            maya.cmds.setAttr(name+".colorG", color.get(1))
+            maya.cmds.setAttr(name+".colorB", color.get(2))
             maya.cmds.setAttr(name+'.intensity', params.get('intensity', 1.0))
             t = params['transform']
             m = vr_tr_to_m4(t)
@@ -383,6 +383,7 @@ class Scene(object):
     def cook(self, render_eid=None):
         render = self.get_entity(render_eid)
         render.execute(self._app, 'cook')
+
 
 def print_m4(m4):
     m4 = [ ('%7.4f'%i) for i in m4]
