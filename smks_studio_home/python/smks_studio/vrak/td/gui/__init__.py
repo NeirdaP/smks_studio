@@ -227,12 +227,17 @@ class TDToolsGuiPlugin(GuiPlugin):
                                                      " selectors")
             return
         results = []
+        current_path = self.app.cmds.item.current.get()
         selector_ids = self.app.cmds.item.get_item_ids("Selector")
         for id in selector_ids:
+            if current_path not in id:
+                continue
             self.app.cmds.item.execute(id, [], exec_name='select_in_maya')
             matched = maya.cmds.ls(sl=True)
-            if any([match in current_objects for match in matched]):
-                results.append(id)
+            for selected in current_objects:
+                if selected in matched:
+                    results.append(id)
+                    break
 
         maya.cmds.select(current_objects)
 
