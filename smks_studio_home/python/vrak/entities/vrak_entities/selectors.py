@@ -641,7 +641,7 @@ class Selector_V2(VRAKEntity):
             import maya.cmds
         except ImportError:
             raise RuntimeError("You must be in maya to execute this action")
-        to_select = cls.match(pattern, maya.cmds.ls('*'))
+        to_select = cls.match_objects(pattern, maya.cmds.ls('*'))
         maya.cmds.select(to_select)
 
     def match(self, objects):
