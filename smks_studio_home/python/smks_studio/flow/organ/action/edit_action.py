@@ -150,12 +150,14 @@ class AbstractEditor(object):
         self._action = action
         self._project = project
 
+    def get_default_executable(self):
+        raise RuntimeError()
+
     def get_executable(self):
         env = self._project.get_environment(self.EDITOR_NAME)
         if env:
             return self._project.get_environment(self.EDITOR_NAME).get_editor()
-        raise RuntimeError("Cannot find this application. No environment has been set for %r. Please refer to your lead"
-                           % self.EDITOR_NAME)
+        return self.get_default_executable()
 
     def _get_context_node(self, edited_object):
         return None
