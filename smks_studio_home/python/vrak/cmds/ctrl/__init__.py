@@ -29,12 +29,14 @@ class SelectRender(_base.VrakCmd):
             self._result = self.cmd_collection._LAST_RENDER_EID
         else:
             self._result = None
-        
+
+
 class GetLastRenderId(_base.VrakCmd):
     
     def run(self):
         self._result = self.cmd_collection._LAST_RENDER_EID
-        
+
+
 class CtrlCmds(_base.CmdCollection):
     _LAST_RENDER_EID = None
     

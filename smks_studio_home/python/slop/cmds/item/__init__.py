@@ -246,6 +246,22 @@ class Execute(_ItemCmd):
         #    raise ValueError('Entity at %r is not executable!')
         self._result = entity.execute(self.app, exec_name)
 
+
+class Call(_ItemCmd):
+
+    def run(self, item_id, selected_item_ids, func_name, *args, **kwargs):
+        print('Calling Entity', item_id, func_name, args, kwargs)
+        selected_item_ids = selected_item_ids or []
+        selected_item_ids.append(item_id)
+
+        self._result = []
+        for id in set(selected_item_ids):
+            item = self._get_item(id)
+            entity = item.entity()
+            self._result.append(getattr(entity, func_name)(*args, **kwargs))
+        self._result = self._result[0] if len(self._result) == 1 else self._result
+
+
 class ApplyPreset(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, preset_name=None):
@@ -257,6 +273,7 @@ class ApplyPreset(_ItemCmd):
         
         # use a cmd to apply preset do that ui updates correctly:
         self.app.cmds.item.set_properties(item_id, [], **properties)
+
 
 class ItemCmds(CmdCollection):
     set_properties = SetProperties
@@ -274,7 +291,8 @@ class ItemCmds(CmdCollection):
     get_item_ids = GetItemIds
     apply_preset = ApplyPreset
     execute = Execute
-    
+    call = Call
+
     def __init__(self, app):
         super(ItemCmds, self).__init__(app)
         self.add_cmds('current', current.CurrentPathCmds)

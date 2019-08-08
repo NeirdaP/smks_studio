@@ -604,14 +604,14 @@ class Selector_V2(VRAKEntity):
             return '%s: %r' % (self.path, self.children)
 
     @classmethod
-    def select_from_pattern(cls, pattern):
+    def match_objects(cls, pattern, objects):
         try:
             import maya.cmds
         except ImportError:
             raise RuntimeError("You must be in maya to execute this action")
 
         matcher = MatchExpr(pattern)
-        to_select = []
+        match = []
 
         def matches(object_name):
             def match_flag(pattern, obj=object_name):
@@ -630,10 +630,23 @@ class Selector_V2(VRAKEntity):
                 match_name=lambda pattern, obj=object_name: fnmatch.fnmatch(maya.cmds.ls(obj, shortNames=True)[0], pattern),
             )
             return eval(matcher.code(), context, context)
-        for object_name in maya.cmds.ls():
+        for object_name in objects:
             if matches(object_name):
-                to_select.append(object_name)
+                match.append(object_name)
+        return match
+
+    @classmethod
+    def select_from_pattern(cls, pattern):
+        try:
+            import maya.cmds
+        except ImportError:
+            raise RuntimeError("You must be in maya to execute this action")
+        to_select = cls.match(pattern, maya.cmds.ls('*'))
         maya.cmds.select(to_select)
+
+    def match(self, objects):
+        patterns = str(self.patterns).strip()
+        return self.match_objects(patterns, objects)
 
     @classmethod
     def get_maya_parents(cls, maya, objects, catch_vray_attribute):

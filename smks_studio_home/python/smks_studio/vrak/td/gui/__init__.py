@@ -220,26 +220,23 @@ class TDToolsGuiPlugin(GuiPlugin):
 
     def find_matching_selector(self):
         import maya.cmds
-        current_objects = maya.cmds.ls(sl=True)
+        selected = maya.cmds.ls(sl=True)
 
-        if not current_objects:
+        if not selected:
             FormInput.message_box(self.app, "Error", "Please select maya objects you want to find related"
                                                      " selectors")
             return
+
         results = []
         current_paths = self.main_window.get_scene_selected_items()
         selector_ids = self.app.cmds.item.get_item_ids("Selector")
         for id in selector_ids:
             if not any([path in id for path in current_paths]):
                 continue
-            self.app.cmds.item.execute(id, [], exec_name='select_in_maya')
-            matched = maya.cmds.ls(sl=True)
-            for selected in current_objects:
-                if selected in matched:
-                    results.append(id)
-                    break
+            if self.app.cmds.item.call(id, [], 'match', selected):
+                results.append(id)
 
-        maya.cmds.select(current_objects)
+        maya.cmds.select(selected)
 
         if results:
             FormInput.message_box(self.app, "Result",
