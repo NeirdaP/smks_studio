@@ -514,7 +514,7 @@ class MayaEnvironment(Environment):
 
         import supa_tools_install  # @UnresolvedImport
         logger.info('%r installation' % tools_root)
-        supa_tools_install.install(self.root().session(), self.oid(), os.environ.get('KABARET_CONTEXT_OID'), tools)
+        supa_tools_install.install(self.root().session(), self.oid(), os.environ.get('KABARET_CONTEXT_OID'))
         logger.info('%r successfully installed' % tools_root)
 
     def install(self):
