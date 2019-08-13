@@ -15,8 +15,6 @@ class Render(_Render):
     entities = Param(None)
     verbose = Param(False)
     camera = Param()
-    first = Param()
-    last = Param()
     use_yeti = Param(False)
     use_glm = Param(False)
 

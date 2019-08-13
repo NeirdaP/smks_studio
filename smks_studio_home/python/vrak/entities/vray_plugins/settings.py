@@ -1,16 +1,98 @@
-'''
-
-
-'''
-
-
 from .._base_entities import Settings, Util, Param, BoolParam
 from .factory import VrayPluginFactory
 
 from ..value_types import AColor, Color, Matrix, Vector
 
+
 class _VraySettingEntity(Settings):
-    
+
+    MAYA_TRANSLATE = {}
+
+    def __init__(self, eid, **param_values):
+        super(_VraySettingEntity, self).__init__(eid, **param_values)
+
+    @classmethod
+    def get_maya_attr(cls, node, vrak_attribute):
+        import maya.cmds
+
+        maya_attr = node + '.' + cls.MAYA_TRANSLATE.get(vrak_attribute, vrak_attribute)
+        try:
+            type = maya.cmds.getAttr(maya_attr, type=True)
+        except Exception:
+            if '_' not in vrak_attribute:
+                return '', None
+            maya_attribute = vrak_attribute.split('_')
+            maya_attribute = [maya_attribute[0]] + [_attr.title() for _attr in maya_attribute[1:]]
+            maya_attribute = ''.join(maya_attribute)
+            try:
+                maya_attr = node + '.' + maya_attribute
+                type = maya.cmds.getAttr(maya_attr, type=True)
+            except Exception:
+                return '', None
+        return maya_attr, type
+
+    @Settings.exec_name
+    def Update_From_Maya_Settings(self, exec_context):
+        self.apply_from_maya(exec_context)
+
+    @Settings.exec_name
+    def Update_Maya_Settings(self, exec_context):
+        self.apply_to_maya(exec_context)
+
+    def get_render_settings_nodes(self):
+        import maya.cmds
+
+        nodes = []
+        vray_settings_nodes = maya.cmds.ls(type='VRaySettingsNode')
+        if vray_settings_nodes:
+            nodes.append(sorted(vray_settings_nodes)[-1])
+        else:
+            nodes.append(maya.cmds.createNode('VRaySettingsNode', name='vraySettings'))
+        default_settings = maya.cmds.ls('defaultRenderGlobals')
+        if default_settings:
+            nodes.append(sorted(default_settings)[-1])
+        return nodes
+
+    def apply_to_maya(self, exec_context):
+        import maya.cmds
+
+        settings_nodes = self.get_render_settings_nodes()
+        for settings_node in settings_nodes:
+            for attribute, current_value in self.iter_params():
+                maya_attr, type = self.get_maya_attr(settings_node, attribute)
+                if not maya_attr:
+                    continue
+
+                if isinstance(current_value, (Color, AColor)):
+                    maya.cmds.setAttr(maya_attr, current_value._args[0], current_value._args[1], current_value._args[2], type=type)
+                elif isinstance(current_value, basestring):
+                    maya.cmds.setAttr(maya_attr, current_value, type='str')
+                else:
+                    maya.cmds.setAttr(maya_attr, current_value, type=type)
+
+    def apply_from_maya(self, exec_context):
+        import maya.cmds
+
+        settings_nodes = self.get_render_settings_nodes()
+        for settings_node in settings_nodes:
+            to_apply = {}
+            for attribute, current_value in self.iter_params():
+                maya_attr, type = self.get_maya_attr(settings_node, attribute)
+                if not maya_attr:
+                    continue
+
+                maya_value = maya.cmds.getAttr(maya_attr)
+                if maya_value == current_value:
+                    continue
+                exec_context.log("%s (%s)=%r" % (maya_attr, type, maya_value))
+                if type in ('double3', 'float3'):
+                    to_apply[attribute] = Color(*(maya_value[0]))
+                else:
+                    to_apply[attribute] = maya_value
+
+            for param, value in to_apply.items():
+                setattr(self, param, value)
+
     def _get_plugin_of_type(self, exec_context, plugin_type_name, name_salt=''):
         vray = exec_context.get_vray()
         plugins = vray.utils.findByType(plugin_type_name)
@@ -35,8 +117,32 @@ class SettingsRenderChannels(_VraySettingEntity):
     deep_merge_mode = BoolParam(False)
     deep_merge_coeff = Param(1)
 
+
 @VrayPluginFactory.register
 class SettingsOutput(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'img_file': 'fileName',
+        'img_width': 'width',
+        'img_height': 'height',
+        'img_dir': 'fileNamePrefix',
+        'img_pixelAspect': 'pixelAspect',
+        'img_separateAlpha': 'separateAlpha',
+        'img_noAlpha': 'noAlpha',
+        'img_dontSaveRgbChannel': 'dontSaveRgbChannel',
+        'img_deepFile': 'deepFile',
+        'img_rawFile': 'rawFile',
+        'img_rawFileVFB': 'rawFileVFB',
+        'anim_start': 'startFrame',
+        'anim_end': 'endFrame',
+        'anim_frame_padding': 'fileNamePadding',
+        'anim_renumber_on': 'modifyExtension',
+        'anim_renumber_start': 'startExtension',
+        'anim_renumber_step': 'byExtension',
+        'frames': 'animFrames',
+        'relements_separate_rgba': 'relements_separateRGBA',
+        'relements_divider': 'fileNameRenderElementSeparator',
+    }
+
     img_width = Param(80)
     img_height = Param(80)
     img_pixelAspect = Param(1)
@@ -77,6 +183,39 @@ class SettingsOutput(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsOptions(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'geom_displacement': 'globopt_geom_displacement',
+        'geom_doHidden': 'globopt_geom_doHidden',
+        'light_doLights': 'globopt_light_doLights',
+        'light_doDefaultLights': 'globopt_light_doDefaultLights',
+        'light_doHiddenLights': 'globopt_light_doHiddenLights',
+        'light_doShadows': 'globopt_light_doShadows',
+        'light_onlyGI': 'globopt_light_onlyGI',
+        'light_disableSelfIllumination': 'globopt_light_disableSelfIllumination',
+        'gi_dontRenderImage': 'globopt_gi_dontRenderImage',
+        'mtl_reflectionRefraction': 'globopt_mtl_reflectionRefraction',
+        'mtl_limitDepth': 'globopt_mtl_limitDepth',
+        'mtl_maxDepth': 'globopt_mtl_maxDepth',
+        'mtl_doMaps': 'globopt_mtl_doMaps',
+        'mtl_filterMaps': 'globopt_mtl_filterMaps',
+        'mtl_SSSEnabled': 'globopt_mtl_SSSEnabled',
+        'mtl_transpMaxLevels': 'globopt_mtl_transpMaxLevels',
+        'mtl_transpCutoff': 'globopt_mtl_transpCutoff',
+        'mtl_override_on': 'globopt_mtl_override_on',
+        'mtl_glossy': 'globopt_mtl_glossy',
+        'geom_backfaceCull': 'globopt_geom_backfaceCull',
+        'ray_bias': 'globopt_ray_bias',
+        'misc_lowThreadPriority': 'sys_low_thread_priority',
+        'gi_texFilteringMultiplier': 'gi_texFilteringMultiplier',
+        'misc_abortOnMissingAsset': 'abortOnMissingAsset',
+        'misc_transferAssets': 'transferAssets',
+        'misc_useCachedAssets': 'useCachedAssets',
+        'ray_max_intensity_on': 'globopt_ray_maxIntens_on',
+        'ray_max_intensity': 'globopt_ray_maxIntens',
+        'probabilistic_lights_on': 'globopt_probabilistic_lights_on',
+        'num_probabilistic_lights': 'globopt_num_probabilistic_lights',
+    }
+
     geom_displacement = Param(1)
     geom_doHidden = Param(1)
     light_doLights = Param(1)
@@ -91,8 +230,6 @@ class SettingsOptions(_VraySettingEntity):
     mtl_maxDepth = Param(5)
     mtl_doMaps = Param(1)
     mtl_filterMaps = Param(1)
-    #Added by Max
-    #mtl_SSSEnabled gives the ability to enable or disable sss
     mtl_SSSEnabled = Param(1)
     mtl_transpMaxLevels = Param(50)
     mtl_transpCutoff = Param(0.001)
@@ -110,15 +247,37 @@ class SettingsOptions(_VraySettingEntity):
     probabilistic_lights_on = Param(1)
     num_probabilistic_lights = Param(8)
 
+
 @VrayPluginFactory.register
 class SettingsImageSampler(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'type': 'samplerType',
+        'min_shade_rate': 'minShadeRate',
+        'fixed_subdivs': 'fixedSubdivs',
+        'dmc_minSubdivs': 'dmcMinSubdivs',
+        'dmc_maxSubdivs': 'dmcMaxSubdivs',
+        'dmc_threshold': 'dmcThreshold',
+        'subdivision_minRate': 'subdivMinRate',
+        'subdivision_maxRate': 'subdivMaxRate',
+        'subdivision_jitter': 'subdivJitter',
+        'subdivision_threshold': 'subdivThreshold',
+        'subdivision_edges': 'subdivEdges',
+        'subdivision_normals': 'subdivNormals',
+        'subdivision_normals_threshold': 'subdivNormalsThreshold',
+        'progressive_minSubdivs': 'progressiveMinSubdivs',
+        'progressive_maxSubdivs': 'progressiveMaxSubdivs',
+        'progressive_threshold': 'progressiveThreshold',
+        'progressive_maxTime': 'progressiveMaxTime',
+        'progressive_bundleSize': 'progressiveBundleSize',
+        'progressive_showMask':'progressiveShowMask'
+    }
+
     type = Param(1)
     min_shade_rate = Param(2)
     fixed_subdivs = Param(1)
     dmc_minSubdivs = Param(1)
     dmc_maxSubdivs = Param(4)
     dmc_threshold = Param(0.01)
-    #dmc_show_samples = Param(0)
     subdivision_minRate = Param(-1)
     subdivision_maxRate = Param(2)
     subdivision_jitter = Param(1)
@@ -126,21 +285,29 @@ class SettingsImageSampler(_VraySettingEntity):
     subdivision_edges = Param(1)
     subdivision_normals = Param(1)
     subdivision_normals_threshold = Param(0.1)
-    #subdivision_show_samples = Param(0)
     progressive_minSubdivs=Param(1)
     progressive_maxSubdivs=Param(100)
     progressive_threshold=Param(0)
     progressive_maxTime=Param(1)
-    progressive_bundleSize=Param(128)
-    progressive_showMask=0
+    progressive_bundleSize=Param(192)
+    progressive_showMask=Param(0)
 
 
 @VrayPluginFactory.register
 class SettingsCamera(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'auto_fit': 'cam_autoFit',
+        'curve': 'cam_curve',
+        'dist': 'cam_dist',
+        'fov': 'cam_fov',
+        'height': 'cam_height',
+        'image_planes': 'cam_image_planes',
+        'type': 'cam_type',
+    }
+
     auto_fit = BoolParam(True)
     curve = Param(1.0)
     dist = Param(2.0)
-    dont_affect_settings = Param(None)
     fov = Param(-1.0)
     height = Param(400.0)
     image_planes = Param(None)
@@ -148,6 +315,18 @@ class SettingsCamera(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsCameraDof(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'anisotropy': 'cam_dofAnisotropy',
+        'aperture': 'cam_dofAperture',
+        'center_bias': 'cam_dofCenter_bias',
+        'focal_dist': 'cam_dofFocal_dist',
+        'on': 'cam_dofOn',
+        'rotation': 'cam_dofRotation',
+        'sides_num': 'cam_dofSides_num',
+        'sides_on': 'cam_dofSides_on',
+        'subdivs': 'cam_dofSubdivs',
+    }
+
     anisotropy = Param(0.0)
     aperture = Param(5.0)
     center_bias = Param(0.0)
@@ -160,7 +339,18 @@ class SettingsCameraDof(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsMotionBlur(_VraySettingEntity):
-    #Max modif : add moblur
+    MAYA_TRANSLATE = {
+        'on': 'cam_mbOn',
+        'geom_samples': 'cam_mbGeomSamples',
+        'low_samples': 'cam_mbPrepassSamples',
+        'duration': 'cam_mbDuration',
+        'subdivs': 'cam_mbSubdivs',
+        'bias': 'cam_mbBias',
+        'shutter_efficiency': 'cam_mbShutterEfficiency',
+        'interval_center': 'cam_mbIntervalCenter',
+        'camera_motion_blur': 'cam_mbCameraMotionBlur',
+    }
+
     on = Param(0)
     geom_samples = Param(2)
     low_samples = Param(1)
@@ -174,6 +364,20 @@ class SettingsMotionBlur(_VraySettingEntity):
     
 @VrayPluginFactory.register
 class SettingsCaustics(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'auto_save': 'causticsAutoSave',
+        'auto_save_file': 'causticsAutoSaveFile',
+        'dont_delete': 'causticsDontDelete',
+        'file': 'causticsFile',
+        'max_density': 'causticsMaxDensity',
+        'max_photons': 'causticsMaxPhotons',
+        'mode': 'causticsMode',
+        'multiplier': 'causticsMultiplier',
+        'on': 'causticsOn',
+        'search_distance': 'causticsSearchDistance',
+        'show_calc_phase': 'showCalcPhase',
+    }
+
     auto_save = Param(True)
     auto_save_file = Param('')
     dont_delete = Param(True)
@@ -188,6 +392,19 @@ class SettingsCaustics(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsColorMapping(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'adaptation_only': 'cmap_adaptationOnly',
+        'affect_background': 'cmap_affectBackground',
+        'bright_mult': 'cmap_brightMult',
+        'clamp_level': 'cmap_clampLevel',
+        'clamp_output': 'cmap_clampOutput',
+        'dark_mult': 'cmap_darkMult',
+        'gamma': 'cmap_gamma',
+        'linearWorkflow': 'cmap_linearWorkflow',
+        'subpixel_mapping': 'cmap_subpixelMapping',
+        'type': 'cmap_type',
+    }
+
     adaptation_only = Param(0)
     affect_background = Param(1)
     bright_mult = Param(1.0)
@@ -202,6 +419,24 @@ class SettingsColorMapping(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsGI(_VraySettingEntity):
+    MAYA_TRANSLATE = {
+        'on': 'giOn',
+        'refract_caustics': 'refractiveCaustics',
+        'reflect_caustics': 'reflectiveCaustics',
+        'saturation': 'saturation',
+        'contrast': 'contrast',
+        'contrast_base': 'contrastBase',
+        'primary_engine': 'primaryEngine',
+        'primary_multiplier': 'primaryMultiplier',
+        'secondary_engine': 'secondaryEngine',
+        'secondary_multiplier': 'secondaryMultiplier',
+        'ray_distance_on': 'giRayDistOn',
+        'ray_distance': 'giRayDist',
+        'ao_on': 'aoOn',
+        'ao_amount': 'aoAmount',
+        'ao_radius': 'aoRadius',
+        'ao_subdivs': 'aoSubdivs',
+    }
     on = Param(0)
     refract_caustics = Param(1)
     reflect_caustics = Param(0)
@@ -255,19 +490,7 @@ class SettingsDMCGI(_VraySettingEntity):
     depth = Param(3)
     subdivs = Param(8)
 
-'''
-Added 05.04.16
-SettingsDMCSampler vraySettingsDMCSampler {
-  time_dependent=0;
-  adaptive_amount=0.85;
-  adaptive_threshold=0.01;
-  adaptive_min_samples=16;
-  subdivs_mult=1;
-  div_shade_subdivs=1;
-  random_seed=0;
-  use_local_subdivs=0;
-}
-'''
+
 @VrayPluginFactory.register
 class SettingsDMCSampler(_VraySettingEntity):
     adaptive_amount = Param(0.85000002384185791)
@@ -320,6 +543,7 @@ class RenderChannelNormals(_VraySettingEntity):
     name = Param("normals")
     filtering = Param(1)
 
+
 @VrayPluginFactory.register
 class RenderChannelZDepth(_VraySettingEntity):
     name = Param("zDepth")
@@ -329,6 +553,7 @@ class RenderChannelZDepth(_VraySettingEntity):
     depth_clamp = Param(0)
     filtering = Param(1)
 
+
 @VrayPluginFactory.register
 class RenderChannelVelocity(_VraySettingEntity):
     name = Param("velocity")
@@ -337,30 +562,16 @@ class RenderChannelVelocity(_VraySettingEntity):
     ignore_z = Param(1)
     filtering = Param(1)
 
+
 @VrayPluginFactory.register
 class SettingsLightCache(_VraySettingEntity):
     subdivs = Param(500)
     sample_size = Param(0.02)
-#    filter_type = Param(1)
-#    filter_samples = Param(5)
-#    filter_size = Param(0.06)
-#    prefilter = Param(0)
-#    prefilter_samples = Param(10)
-#    depth = Param(100)
     show_calc_phase = Param(0)
-#    store_direct_light = Param(1)
-#    world_scale = Param(0)
-#    mode = Param(0)
-#    file = Param("")
-#    dont_delete = Param(1)
-#    auto_save = Param(1)
-#    auto_save_file = Param("")
-#    num_passes = Param(8)
     use_for_glossy_rays = Param(0)
-#    adaptive_sampling = Param(0)
-#    multiple_views = Param(0)
     retrace_enabled = Param(0)
     retrace_threshold = Param(1)
+
 
 @VrayPluginFactory.register
 class RenderChannelLights(Util):
