@@ -1094,3 +1094,9 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
     def get_valid_filename(self):
         d, b = os.path.split(self.dirname.get())
         return os.path.join(d, 'VALID='+b)
+
+    def object_from_path(self, path):
+        path = path.split('=')[-1]
+        if self.path_basename() in path:
+            return self
+        return None
