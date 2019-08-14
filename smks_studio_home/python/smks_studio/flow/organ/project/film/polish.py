@@ -195,15 +195,17 @@ class PolishTaskScript(ReversionFile):
 
         dependencies = dict()
 
-        js_script_path = os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx')
-        exe_path = self.edit._get_executable()
+        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx'))
+        exe_path = self.edit._get_executable('')
 
         output_path = tempfile.NamedTemporaryFile(delete=False).name
         error_path = tempfile.NamedTemporaryFile(delete=False).name
 
-        args = [exe_path, '-s', "var args=%r; $.evalFile(%r);" % ([self.path(), output_path, error_path], js_script_path)]
-        logging.getLogger('kabaret.smks_studio').info("Exec %r" % (args, ))
-        subprocess.check_call(args)
+        paths = [self.path().replace('\\', '/'), output_path.replace('\\', '/'), error_path.replace('\\', '/')]
+        args = [exe_path, '-s',
+                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % p for p in paths]), js_script_path.replace('\\', '/')))]
+        logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
+        subprocess.call(args)
 
         with open(output_path) as fp:
             result = json.load(fp)

@@ -5,7 +5,7 @@
 }
 app.beginSuppressDialogs();
 
-$.evalFile("I:/apps/AE_SCRIPT/rootscript.jsx");
+$.evalFile("I:/bin/AEScript/rootscript.jsx");
 var stdout = new File(args[1]) ;
 var stderr = new File(args[2]) ;
 stdout.open("w");
