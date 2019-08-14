@@ -37,6 +37,8 @@ class OrganProject(flow.Object, FolderMixin):
     edith = flow.Child(Edith)
 
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
+    local_store = flow.Param(None).ui(hidden=True)
+
     muster = flow.Child(Muster)
 
     admin = flow.Child(Admin)
@@ -53,6 +55,9 @@ class OrganProject(flow.Object, FolderMixin):
                 os.listdir(self.path_dirname())
             except:
                 raise RuntimeError('Access not allowed to project %r'%self.name())
+        if not self.local_store.get():
+            self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
+
 
     def get_launcher_oid(self):
         return self.open.oid()
@@ -68,6 +73,9 @@ class OrganProject(flow.Object, FolderMixin):
     
     def get_work_path(self):
         return self.path()
+
+    def local_path(self):
+        return self.local_store.get()
     
     def get_system_path(self):
         return os.path.join(self.path_dirname(), 'SYSTEM')
@@ -116,3 +124,8 @@ class OrganProject(flow.Object, FolderMixin):
         in_repo_path = abs_work_path[len(work_path):]
         repo_root_path = self.admin.reversion.get_repo_path(linux=False)
         return repo_root_path, in_repo_path
+
+    def object_from_path(self, path):
+        repo_path = os.path.realpath(self.admin.reversion.get_repo_path(linux=False))
+        path = path.replace(repo_path, self.path())
+        return super(OrganProject, self).object_from_path(path)

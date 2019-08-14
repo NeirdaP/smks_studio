@@ -1,4 +1,5 @@
 import os
+import getpass
 
 # lib imports
 
@@ -8,7 +9,7 @@ from ..action.edit_action import ExploreEditAction
 from ..jobs.local_job import RunJobAction, Jobs, OrganLocalJob
 from ..utils.html import HtmlInfoLine
 
-from browsing.browser import BrowserItem, Entry, SeqItem, DirItem, FileItem
+from browsing.browser import BrowserItem
 
 
 class UpdateDependencies(flow.Action):
@@ -447,14 +448,16 @@ class PackageJob(OrganLocalJob):
         file_content = []
         current_content = []
         process = False
-        read_step = 4
+        read_step = 1
         with open(self._file.path(), "rb") as fp:
             while 1:
                 data = fp.read(read_step)
                 if not data:
                     break
                 try:
-                    data.decode('utf-8')  # from binary to text
+                    data.encode('ascii')  # from binary to text
+                    if ord(data) < 30 or ord(data) > 170:
+                        raise UnicodeError(data)
                 except UnicodeError:
                     current_text = ''.join(current_content)
                     current_content = []
@@ -471,7 +474,13 @@ class PackageJob(OrganLocalJob):
                     data = ''
                 if process:
                     for pattern, new_path in current_replacement[1]:
-                        current_text = current_text.replace(pattern, new_path)
+                        if pattern in current_text:
+                            print current_text, pattern, new_path
+                        try:
+                            current_text = current_text.replace(pattern, new_path)
+                        except Exception:
+                            print current_text, pattern, new_path
+                            raise
                     while next_replacement and fp.tell() >= next_replacement[0]:
                         try:
                             current_replacement, next_replacement = replace_iterator.next()
@@ -548,6 +557,15 @@ class Dependencies(flow.Object):
     def set(self, dependencies):
         self.list.set(dependencies)
 
+class UserValue(flow.values.HashValue):
+
+    def get(self):
+        key = getpass.getuser()
+        if not self.has_key(key):
+            self.set_key(key, {})
+
+    def set(self, value):
+        pass
 
 
 class File(flow.Object, FileMixin):
@@ -557,14 +575,23 @@ class File(flow.Object, FileMixin):
     filename = flow.Computed()
     exists = flow.Computed(cached=False).ui(editor='bool')
 
+    local_file = flow.Computed()
+
     explore = flow.Child(ExploreEditAction)
     dependencies = flow.Child(Dependencies)
+
+    def __init__(self, parent, name):
+        super(File, self).__init__(parent, name)
     
     def compute_child_value(self, child_value):
-        if child_value == self.filename:
+        if child_value is self.filename:
             self._compute_filename()
-        elif child_value == self.exists:
+        elif child_value is self.exists:
             self._compute_exists()
+        elif child_value is self.local_file:
+            remote_path = self.path()
+            project = self.root().project()
+            self.local_file.set(remote_path.replace(project.path(), project.local_path()))
         else:
             raise Exception('Not my ComputedValue, cannot compute it :/')
 

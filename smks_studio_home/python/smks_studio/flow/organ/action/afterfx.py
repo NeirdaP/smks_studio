@@ -46,6 +46,8 @@ class AfterFXEdit(EditAction):
 class AfterFXEditor(AbstractEditor):
     
     LABEL = 'AfterFX'
+    EDITOR_NAME = 'AfterFX'
+
 
     @classmethod
     def accepts_extension(cls, extension):

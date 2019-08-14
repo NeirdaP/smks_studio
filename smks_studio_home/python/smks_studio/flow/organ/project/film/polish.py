@@ -186,6 +186,33 @@ class PolishTaskScript(ReversionFile):
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish'+ext
 
+    def list_dependencies(self):
+        import subprocess
+        import tempfile
+        import json
+        import logging
+        from smks_studio.flow.organ.organ_procs import afterfx
+
+        dependencies = dict()
+
+        js_script_path = os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx')
+        exe_path = self.edit._get_executable()
+
+        output_path = tempfile.NamedTemporaryFile(delete=False).name
+        error_path = tempfile.NamedTemporaryFile(delete=False).name
+
+        args = [exe_path, '-s', "var args=%r; $.evalFile(%r);" % ([self.path(), output_path, error_path], js_script_path)]
+        logging.getLogger('kabaret.smks_studio').info("Exec %r" % (args, ))
+        subprocess.check_call(args)
+
+        with open(output_path) as fp:
+            result = json.load(fp)
+
+        for key, value in result.items():
+            dependencies[value] = [0]
+
+        return dependencies
+
 
 class OpenAEScriptAction(flow.Action):
 
