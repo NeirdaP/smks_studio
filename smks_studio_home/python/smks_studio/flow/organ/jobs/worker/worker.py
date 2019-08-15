@@ -4,6 +4,7 @@ import sys, os
 
 from kabaret.app.session import KabaretSession
 
+
 class WriteTee(object):
 
     def __init__(self, fh, orig, prefix=''):
@@ -21,7 +22,6 @@ class WriteTee(object):
     def flush(self):
         self._fh.flush()
         self._orig.flush()
-
 
 
 class WorkerSession(KabaretSession):
@@ -105,6 +105,7 @@ class WorkerSession(KabaretSession):
     def log_error(self, message, *args, **kwargs):
         print('ERROR:', message)
         self.job.on_error(message)
+
 
 def execute_job(job_oid, name='OrganWorker'):
     return_code = 0
