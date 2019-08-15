@@ -13,10 +13,11 @@ if __name__ == '__main__':
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
     from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
-    from worker import execute_job
 
     print("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_maya_python_environment()
+
+    from worker import execute_job
 
     args = sys.argv[1:]
     client_action_oid = args[0]

@@ -24,10 +24,10 @@ if __name__ == '__main__':
     import sys, os
     from smks_studio.flow.organ.utils.python.install_env import install_python_environment
 
-    from worker import execute_job
-
     print("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_python_environment()
+
+    from worker import execute_job
 
     args = sys.argv[1:]
     client_action_oid = args[0]
