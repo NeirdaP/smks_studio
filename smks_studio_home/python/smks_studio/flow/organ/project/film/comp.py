@@ -22,7 +22,7 @@ from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, Jobs, RunJobActi
 from ...utils.python import get_call_script
 
 
-def init_comp_script(worker, log_filename, comp_script, read_file_patterns):
+def init_comp_script(worker, log_filename, comp_script, read_file_patterns, first, last):
     import nuke  # @UnresolvedImport
 
     NB_STEPS = 2
@@ -39,6 +39,8 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns):
         for pattern in read_file_patterns:
             worker.message("Add Read Node %r" % pattern)
             r = nuke.nodes.Read(file=pattern)
+            r['first'].setValue(int(first))
+            r['last'].setValue(int(last))
             w.setInput(0, r)
     else:
         worker.message("No valid layer found")
@@ -698,6 +700,8 @@ class InitCompJob(NukeLocalJob):
             log_filename=self.get_log_filename(),
             comp_script=comp_script,
             read_file_patterns=read_file_patterns,
+            first=self._shot.montage.first.get(),
+            last=self._shot.montage.last.get(),
         )
         return def_script + '\n' + call_script
 
@@ -740,6 +744,9 @@ class InitializeCompAction(RunJobAction):
 
     _comp = flow.Parent()
 
+    def allow_context(self, context):
+        return True
+
     def get_buttons(self):
         return [self.CANCEL, self.FORCE]
 
@@ -767,6 +774,9 @@ class OpenNukeScriptAction(flow.Action):
     SHOW_IN_PARENT_INLINE = True
 
     _comp_parent = flow.Parent()
+
+    def allow_context(self, context):
+        return True
 
     def needs_dialog(self):
         return self._comp_parent.script.nuke_edit.needs_dialog()
