@@ -5,7 +5,24 @@ import sys
 
 from kabaret.app.session import KabaretSession
 
-from . import WriteTee
+
+class WriteTee(object):
+
+    def __init__(self, fh, orig, prefix=''):
+        super(WriteTee, self).__init__()
+        self._fh = fh
+        self._orig = orig
+        self._prefix = prefix
+
+    def write(self, text):
+        text = text.replace('\n', '\n'+self._prefix)
+        self._fh.write(text)
+        self._fh.flush()
+        self._orig.write(text)
+
+    def flush(self):
+        self._fh.flush()
+        self._orig.flush()
 
 
 class WorkerSession(KabaretSession):
@@ -91,11 +108,23 @@ class WorkerSession(KabaretSession):
         self.job.on_error(message)
 
 
+def execute_job(job_oid, name='OrganWorker'):
+    return_code = 0
+    try:
+        WorkerSession(job_oid, name).execute_job()
+    except Exception as err:
+        import traceback
+        print('----------- Error occurred while executing %s --------------' % __file__)
+        traceback.print_exc()
+        print('------------------------------------------------------------' + '-' * len(__file__))
+        return_code = -1
+    return return_code
+
+
 if __name__ == '__main__':
     import sys
 
     from smks_studio.flow.organ.utils.python.install_env import install_python_environment
-    from worker import execute_job
 
     print("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_python_environment()
@@ -104,4 +133,3 @@ if __name__ == '__main__':
     client_action_oid = args[0]
     return_code = execute_job(client_action_oid)
     exit(return_code)
-
