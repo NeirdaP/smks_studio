@@ -95,7 +95,7 @@ if __name__ == '__main__':
     import sys
 
     from smks_studio.flow.organ.utils.python.install_env import install_python_environment
-    from . import execute_job
+    from worker import execute_job
 
     print("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_python_environment()
