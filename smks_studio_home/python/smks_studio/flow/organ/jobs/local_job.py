@@ -205,10 +205,12 @@ class OrganLocalJob(LocalJob):
     def submit(self):
         import os
         import sys
+        import smks_studio
         import smks_studio.flow.organ.jobs.worker.organ_worker as organ_worker
 
         command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
+        env_dict['PYTHONPATH'] = smks_studio.__file__
 
         shell = False
         if self.show_console.get():
