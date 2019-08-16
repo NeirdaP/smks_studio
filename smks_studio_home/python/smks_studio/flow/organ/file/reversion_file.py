@@ -527,6 +527,9 @@ class PublishScenesAction(flow.Action):
 
     ICON = "rvs_publish"
 
+    def allow_context(self, context):
+        return True
+
     def needs_dialog(self):
         return True
 
@@ -602,6 +605,18 @@ class StealWorkAction(flow.Action):
     _file = flow.Parent()
     
     _NOTHING_BUTTON = 'Ok :/'
+
+    def allow_context(self, context):
+        if not self._file.is_reversioned.get():
+            return False
+
+        locker, has_lock = self._file.get_lock_infos()
+        if has_lock:
+            return False
+
+        if locker is None:
+            return False
+        return True
     
     def get_buttons(self):
         if not self._file.is_reversioned.get():
@@ -1047,13 +1062,13 @@ class ReversionFile(_Reversion_MIXIN, File):
     
     _parent = flow.Parent()
     
-    is_reversioned = flow.Computed(cached=False).ui(editor='bool')
-    add_to_reversion = flow.Child(AddToReVersionAction)
+    is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
+    add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
     
     locked_by = flow.Computed(cached=False)
     steal_work = flow.Child(StealWorkAction)
-    trash_work = flow.Child(TrashWorkAction)
-    history = flow.Child(ReversionFileHistory)
+    trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
+    history = flow.Child(ReversionFileHistory).ui(hidden=True)
     dependencies = flow.Child(File.dependencies.related_type)
 
     publish = flow.Child(PublishSceneAction)

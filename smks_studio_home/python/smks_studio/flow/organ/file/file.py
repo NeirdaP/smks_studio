@@ -40,51 +40,65 @@ class UpdateDependencies(flow.Action):
 
 class DependencyItem(BrowserItem):
 
+    full_path = flow.Param("").ui(editable=False)
     pattern = flow.Param("").ui(editable=False)
-    first = flow.Param(-1).ui(hidden=True)
-    last = flow.Param(-1).ui(hidden=True)
-    positions = flow.Param([])
+    first = flow.Param(-1).ui(hidden=True, editable=False)
+    last = flow.Param(-1).ui(hidden=True, editable=False)
+    positions = flow.Param([]).ui(editable=False)
 
     corresponding_object = flow.Connection(flow.Object)
+
+    SEQ_MATCHER = None
 
     def configure_from_path(self, path):
         import re
 
         self.pattern.set(path)
-        corresponding_object = self.root().project().object_from_path(os.path.realpath(path))
-        if corresponding_object:
-            self.corresponding_object.set(corresponding_object)
+        abs_path = os.path.abspath(path)
 
-        match = re.match(r'\.(#+)\.', path)
+        directory = os.path.dirname(path)
+        if not os.path.isdir(directory):
+            return
+        if not self.SEQ_MATCHER:
+            self.SEQ_MATCHER = re.compile(r'\.(#+|%0\dd)\.')
+
+        match = self.SEQ_MATCHER.search(path)
+        first, last = -1, -1
         if match:
-            first, last = -1, -1
-            pattern = re.sub(r'\.(#+)\.', r'.(\d+).', os.path.basename(path))
+            basename = os.path.basename(path)
+            pattern = self.SEQ_MATCHER.sub(r'.(\d+).', basename)
             frame_finder = re.compile(pattern)
-            directory = os.path.dirname(path)
+
             for file in os.listdir(directory):
                 match = frame_finder.match(file)
                 if match:
                     frame = int(match.group(1))
-                    if frame < last or frame < 0:
+                    if frame > last or last < 0:
                         last = frame
-                    if frame > first or frame < 0:
+                    if frame < first or first < 0:
                         first = frame
+                        abs_path = os.path.abspath(os.path.join(directory, file))
+        self.first.set(first)
+        self.last.set(last)
+        self.full_path.set(abs_path)
+        corresponding_object = self.root().project().object_from_path(os.path.realpath(abs_path))
+        if corresponding_object:
+            self.corresponding_object.set(corresponding_object)
+        self.touch()
 
     def compute_child_value(self, child_value):
-        abs_path = os.path.abspath(self.pattern.get())
-        path = os.path.normpath(self.pattern.get()).replace('\\', '/')
+        path = self.full_path.get().replace('\\', '/')
         dirname, basename = os.path.split(path)
         try:
             basename, extension = basename.rsplit('.', 1)
         except ValueError:
             extension = None
 
-        if child_value is self.full_path:
+        if child_value is self.path:
             self.root_path.set('')
             self.dirname.set(dirname)
             self.basename.set(basename)
             self.extension.set(extension)
-            self.full_path.set(abs_path)
             self.path.set(path)
             self.display_name.set(path)
             return
@@ -225,7 +239,7 @@ class DependencyBrowser(flow.Map):
         result = [(key, entry) for key, entry in self._files.get()]
         if DisplayModeChoice.DIR_ONLY in display_mode:
             result = [(key, entry) for key, entry in result
-                      if os.path.isdir(entry.is_dir()) or len(os.path.splitext(entry)) <= 1]
+                      if os.path.isdir(entry) or len(os.path.splitext(entry)) <= 1]
         elif DisplayModeChoice.FILE_ONLY in display_mode:
             result = [(key, entry) for key, entry in result if len(os.path.splitext(entry)) > 1]
         if DisplayModeChoice.EXISTING in display_mode:
@@ -338,44 +352,6 @@ class PackageJob(OrganLocalJob):
             self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
 
-    @classmethod
-    def copy_file(cls, source, destination_folder, destination_name='', force=True, logger=lambda message: None):
-        import shutil
-
-        if not destination_name:
-            destination_name = os.path.basename(source)
-        destination = os.path.join(destination_folder, destination_name)
-        do_it = False
-        if force or not os.path.exists(destination):
-            do_it = True
-        elif File.file_modification_date(source) > File.file_modification_date(destination):
-            do_it = True
-
-        if do_it:
-            logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
-            shutil.copyfile(source, destination)
-        else:
-            pass
-            # logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
-        return destination
-
-    @classmethod
-    def copy_folder(cls, source, destination_folder, destination_name='', force=True, logger=lambda message: None):
-        if not destination_name:
-            destination_name = os.path.basename(source)
-        destination_folder = os.path.join(destination_folder, destination_name)
-        for root, dirs, files in os.walk(source):
-            new_root = os.path.join(destination_folder, os.path.relpath(root, source))
-            logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
-            logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), os.path.relpath(root, source)))
-            try:
-                os.makedirs(new_root)
-            except OSError as e:
-                pass
-            for file in files:
-                cls.copy_file(os.path.join(root, file), new_root, file, force, logger)
-        return destination_folder
-
     def finish(self):
         super(PackageJob, self).finish()
         self._dependencies.list.touch()
@@ -383,8 +359,7 @@ class PackageJob(OrganLocalJob):
 
     def run_job(self, worker):
         import os
-        import shutil
-        import re
+        from . import targeted_search_n_replace
 
         worker.set_log_filename(self.get_log_filename())
         nb_step = 10
@@ -401,122 +376,45 @@ class PackageJob(OrganLocalJob):
 
         nb_step = len(dependencies) * 2 + 1
         dependencies_folder = self.destination_folder.get() or self._file.path() + '.dependencies'
-        force = self.force.get()
         try:
             os.makedirs(dependencies_folder)
         except OSError:
             pass
 
-        separator_regex = re.compile(r"[\\/]+")
         path_dirname = os.path.realpath(self.root().project().path_dirname())
         replacements = dict()
         new_dependencies = []
-        for path, positions in dependencies.items():
-            worker.set_progress(step, nb_step, 'Import %r' % path)
-            if os.path.exists(path) and path_dirname not in os.path.realpath(path):
-                separator = separator_regex.search(path).group()
-                try:
-                    if os.path.isfile(path):
-                        new_path = self.copy_file(path, dependencies_folder,
-                                                  destination_name=os.path.basename(path).replace("=", "__"),
-                                                  force=force, logger=worker.message)
-                    else:
-                        new_path = self.copy_folder(path, dependencies_folder,
-                                                    destination_name=os.path.basename(path).replace("=", "__"),
-                                                    force=force, logger=worker.message)
-                except (IOError, shutil.Error):
-                    new_path = path
-                else:
-                    new_path = separator.join(new_path.replace('\\', '/').split('/'))
+
+        def filter(dependency):
+            if path_dirname not in os.path.realpath(dependency.full_path.get()):
+                return True
             else:
-                new_path = path
-            if new_path:
-                for position in positions:
-                    replacements_set = replacements.get(position, set())
-                    replacements_set.add((path, new_path))
-                    replacements[position] = replacements_set
+                new_dependencies.append(dependency)
+                return False
+
+        for old_path, new_path in self._file.package(dependencies_folder, filter, self.force.get()):
+            positions = dependencies[old_path]
+            for position in positions:
+                replacements_set = replacements.get(position, set())
+                replacements_set.add((old_path, new_path))
+                replacements[position] = replacements_set
             new_dependencies.append((new_path, positions))
+            worker.set_progress(step, nb_step, '%r imported' % old_path)
             step = step + 1
         nb_step = len(dependencies) + len(replacements) + 1
 
-        worker.set_progress(step, nb_step, "Reading %s" % self._file.path())
+        worker.set_progress(step, nb_step, "Processing %s" % self._file.path())
+        for file_pos, current_replacement in self._file.replace_paths_in_file(replacements):
+            replacements = '\n'.join("\t - %s -> %s" % replacement for replacement in current_replacement[1])
+            worker.set_progress(step, nb_step,
+                                "File position: %d -> Replacements:\n%s" % (file_pos, replacements))
 
-        replacements = sorted(replacements.items(), key=lambda item: item[0])
-        replace_iterator = iter(zip(replacements, replacements[1:] + [None]))
-        current_replacement, next_replacement = replace_iterator.next()
-
-        file_content = []
-        current_content = []
-        process = False
-        read_step = 1
-        with open(self._file.path(), "rb") as fp:
-            while 1:
-                data = fp.read(read_step)
-                if not data:
-                    break
-                try:
-                    data.encode('ascii')  # from binary to text
-                    if ord(data) < 30 or ord(data) > 170:
-                        raise UnicodeError(data)
-                except UnicodeError:
-                    current_text = ''.join(current_content)
-                    current_content = []
-                    process = True
-                else:
-                    if '\n' in data:
-                        lines = data.split('\n', 1)
-                        current_content.append(lines[0] + '\n')
-                        current_text = ''.join(current_content)
-                        current_content = [lines[1]]
-                        process = True
-                    else:
-                        current_content.append(data)
-                    data = ''
-                if process:
-                    for pattern, new_path in current_replacement[1]:
-                        if pattern in current_text:
-                            print current_text, pattern, new_path
-                        try:
-                            current_text = current_text.replace(pattern, new_path)
-                        except Exception:
-                            print current_text, pattern, new_path
-                            raise
-                    while next_replacement and fp.tell() >= next_replacement[0]:
-                        try:
-                            current_replacement, next_replacement = replace_iterator.next()
-                        except StopIteration:
-                            break
-                        step = step + 1
-                        worker.set_progress(step, nb_step,
-                                            "Reading %s (%d)\n\tReplacements:\n%s" % (self._file.path(), fp.tell(),
-                                                                                    '\n'.join("\t - %s -> %s" % replacement for replacement in current_replacement[1]))
-                                            )
-                        for pattern, new_path in current_replacement[1]:
-                            current_text = current_text.replace(pattern, new_path)
-                    file_content.append(current_text)
-                    process = False
-                if data:
-                    file_content.append(data)
-
-            if current_content:
-                current_text = ''.join(current_content).strip()
-                for pattern, new_path in current_replacement[1]:
-                    current_text = current_text.replace(pattern, new_path)
-                for current_replacement, next_replacement in replace_iterator:
-                    for pattern, new_path in current_replacement[1]:
-                        current_text = current_text.replace(pattern, new_path)
-                file_content.append(current_text)
-
-        step = step + 1
-        if file_content:
-            worker.set_progress(step, nb_step, "Writing %s" % self._file.path())
-            with open(self._file.path(), 'wb') as fp:
-                for data in file_content:
-                    fp.write(data)
-            worker.set_progress(nb_step, nb_step, "Done")
+            step = step + 1
 
         self._dependencies.set(new_dependencies)
-        self._dependencies.touch()
+        self._dependencies.list.touch()
+        self._file.touch()
+        worker.set_progress(nb_step, nb_step, "Done.")
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
@@ -557,6 +455,13 @@ class Dependencies(flow.Object):
     def set(self, dependencies):
         self.list.set(dependencies)
 
+    def get(self):
+        return self.list.mapped_items()
+
+    def update(self, force=False):
+        self.list.update()
+
+
 class UserValue(flow.values.HashValue):
 
     def get(self):
@@ -568,6 +473,168 @@ class UserValue(flow.values.HashValue):
         pass
 
 
+class PullAction(RunJobAction):
+
+    ICON = 'pull'
+
+    _file = flow.Parent()
+
+    CANCEL = 'Cancel'
+
+    def allow_context(self, context):
+        return not self._file.has_local_file()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self._get_jobs('').locked.get():
+            self.message.set("A job is already running !")
+            return [self.CANCEL]
+        buttons = super(PullAction, self).get_buttons()
+        self.message.set("Pull to \n%s" % self._file.local_file.get())
+        return buttons
+
+    def _get_jobs(self, button):
+        return self._file.pull_jobs
+
+    def _configure_job(self, job, button):
+        pass
+
+    def run(self, button):
+        if button != self.CANCEL:
+            return super(PullAction, self).run(button)
+
+
+class PushAction(RunJobAction):
+
+    ICON = 'push'
+
+    _file = flow.Parent()
+    CANCEL = 'Cancel'
+
+    def allow_context(self, context):
+        return self._file.has_local_file()
+
+    def get_buttons(self):
+        if self._get_jobs('').locked.get():
+            self.message.set("A job is already running !")
+            return [self.CANCEL]
+        buttons = super(PushAction, self).get_buttons()
+        self.message.set("Push the current work to server")
+        return buttons
+
+    def _get_jobs(self, button):
+        return self._file.push_jobs
+
+    def _configure_job(self, job, button):
+        pass
+
+    def run(self, button):
+        if button != self.CANCEL:
+            return super(PushAction, self).run(button)
+
+
+class PullJob(OrganLocalJob):
+    _file = flow.Parent(2)
+    _jobs = flow.Parent()
+
+    def get_log_filename(self):
+        log_path = os.path.normpath(
+            self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def finish(self):
+        super(PullJob, self).finish()
+        self._file.filename.touch()
+        self._file.touch()
+        self._jobs.locked.set(False)
+
+    def on_error(self, message):
+        super(PullJob, self).on_error(message)
+        self._jobs.locked.set(False)
+
+    def start(self):
+        super(PullJob, self).start()
+        self._jobs.locked.set(True)
+
+    def run_job(self, worker):
+        worker.set_log_filename(self.get_log_filename())
+        nb_step = 1
+        step = 0
+
+        worker.set_progress(step, nb_step, 'Pulling')
+        self._file.pull_to_local()
+        worker.set_progress(nb_step, nb_step, "Done.")
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+
+class PullJobs(Jobs):
+
+    locked = flow.Param(False).ui(editable=False, hidden=True)
+
+    def create_job(self):
+        if self.locked.get():
+            return None
+        return super(PullJobs, self).create_job()
+
+    @classmethod
+    def mapped_type(cls):
+        return PullJob
+
+
+class PushJob(OrganLocalJob):
+    _file = flow.Parent(2)
+    _jobs = flow.Parent()
+
+    def get_log_filename(self):
+        log_path = os.path.normpath(
+            self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def finish(self):
+        super(PushJob, self).finish()
+        self._file.filename.touch()
+        self._file.touch()
+        self._jobs.locked.set(False)
+
+    def on_error(self, message):
+        super(PushJob, self).on_error(message)
+        self._jobs.locked.set(False)
+
+    def start(self):
+        super(PushJob, self).start()
+        self._jobs.locked.set(True)
+
+    def run_job(self, worker):
+        worker.set_log_filename(self.get_log_filename())
+        nb_step = 1
+        step = 0
+
+        worker.set_progress(step, nb_step, 'Pushing')
+        self._file.push_to_remote()
+        worker.set_progress(nb_step, nb_step, "Done.")
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+
+class PushJobs(Jobs):
+
+    locked = flow.Param(False).ui(editable=False, hidden=True)
+
+    def create_job(self):
+        if self.locked.get():
+            return None
+        return super(PushJobs, self).create_job()
+
+    @classmethod
+    def mapped_type(cls):
+        return PushJob
+
+
 class File(flow.Object, FileMixin):
 
     ICON = 'file'
@@ -575,10 +642,17 @@ class File(flow.Object, FileMixin):
     filename = flow.Computed()
     exists = flow.Computed(cached=False).ui(editor='bool')
 
-    local_file = flow.Computed()
+    local_file = flow.Computed().ui(hidden=True)
+    local_dependencies = flow.HashParam().ui(hidden=True)
 
     explore = flow.Child(ExploreEditAction)
     dependencies = flow.Child(Dependencies)
+
+    pull_action = flow.Child(PullAction).ui(label="Pull to Local")
+    push_action = flow.Child(PushAction).ui(label="Push to Server")
+
+    pull_jobs = flow.Child(PullJobs).ui(hidden=True)
+    push_jobs = flow.Child(PushJobs).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(File, self).__init__(parent, name)
@@ -589,14 +663,12 @@ class File(flow.Object, FileMixin):
         elif child_value is self.exists:
             self._compute_exists()
         elif child_value is self.local_file:
-            remote_path = self.path()
-            project = self.root().project()
-            self.local_file.set(remote_path.replace(project.path(), project.local_path()))
+            self.compute_local_path()
         else:
             raise Exception('Not my ComputedValue, cannot compute it :/')
 
     def _compute_filename(self):
-        self.filename.set(self.path())
+        self.filename.set(self.working_path())
     
     def _compute_exists(self):
         self.exists.set(self.path_exists())
@@ -606,8 +678,8 @@ class File(flow.Object, FileMixin):
         dependencies = dict()
 
         matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
-                             r"(\w[\w&\-. \[\]]*[\\/]+)+"
-                             r"\w[\w&. =#\-\[\]]*\w(\.\w+)?")
+                             r"(\w[\w&=\-. \[\]]*[\\/]+)+"
+                             r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")
         begin_matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
                                    r"\w[\w&\-. ]*")
 
@@ -665,6 +737,134 @@ class File(flow.Object, FileMixin):
         if not self.exists.get():
             ret.add('File does not exists').red().bold()
         return ret.to_html()
+
+    def compute_local_path(self):
+        remote_path = self.path()
+        project = self.root().project()
+        self.local_file.set(remote_path.replace(project.path(), project.local_path()))
+
+    def has_local_file(self):
+        return os.path.exists(self.local_file.get())
+
+    def working_path(self):
+        if self.has_local_file():
+            return self.local_file.get()
+        return super(File, self).path()
+
+    def pull_to_local(self):
+        import shutil
+
+        directory = os.path.dirname(self.local_file.get())
+        try:
+            os.makedirs(directory)
+        except OSError:
+            pass
+
+        shutil.copyfile(self.path(), self.local_file.get())
+        self.dependencies.update()
+        dependencies = self.dependencies.get()
+        if dependencies:
+            changements = dict({0: set()})
+            dependencies_path = os.path.join(directory, os.path.basename(self.local_file.get()) + "_dependencies")
+            try:
+                os.makedirs(dependencies_path)
+            except OSError:
+                pass
+
+            for old_path, new_path in self.package(dependencies_path):
+                changements[0].add((old_path, new_path))
+
+            for file_pos, current_replacement in self.replace_paths_in_file(changements):
+                pass
+
+            for old_path, new_path in changements[0]:
+                self.local_dependencies.set_key(new_path, old_path)
+
+    def replace_paths_in_file(self, replacements):
+        from . import targeted_search_n_replace
+
+        result = []
+        for file_pos, current_replacement in targeted_search_n_replace(self.filename.get(), replacements, result):
+            yield file_pos, current_replacement
+
+        if result:
+            with open(self.filename.get(), 'wb') as fp:
+                for data in result:
+                    fp.write(data)
+
+    def package(self, destination_path, filter=lambda dependency: True, force=False):
+        import re
+        import shutil
+        import logging
+
+        from . import copy_folder, copy_file
+
+        separator_regex = re.compile(r"[\\/]+")
+
+        logger = logging.getLogger('kabaret.smks_studio.file')
+        dependencies = self.dependencies.get()
+        copied = dict()
+        for dependency in dependencies:
+            path = dependency.full_path.get()
+            pattern = dependency.pattern.get()
+
+            if dependency.is_seq():
+                path = os.path.dirname(path)
+
+            if filter(dependency) and os.path.exists(path):
+                separator = separator_regex.search(pattern).group()
+                try:
+                    if path in copied:
+                        new_path = copied[path]
+                    elif os.path.isfile(path):
+                        new_path = copy_file(path, destination_path,
+                                             destination_name=os.path.basename(path).replace("=", "__"),
+                                             force=force, logger=logger.info)
+                    else:
+                        new_path = copy_folder(path, destination_path,
+                                               destination_name=os.path.basename(path).replace("=", "__"),
+                                               force=force, logger=logger.info)
+                except (IOError, shutil.Error):
+                    new_path = path
+                else:
+                    copied[path] = new_path
+                    if dependency.is_seq():
+                        new_path = os.path.join(new_path, os.path.basename(pattern))
+                    else:
+                        new_path = os.path.join(os.path.dirname(new_path), os.path.basename(pattern))
+                    new_path = separator.join(new_path.replace('\\', '/').split('/'))
+            else:
+                new_path = path
+            yield (pattern, new_path)
+
+    def push_to_remote(self):
+        import shutil
+
+        local_file = self.local_file.get()
+        if not os.path.exists(self.local_file.get()):
+            raise RuntimeError("Cannot push to remote, the local file does not exists")
+
+        changements = dict({0: set()})
+        for new_path, old_path in self.local_dependencies.get():
+            changements[0].add((new_path, old_path))
+
+        for file_pos, current_changement in self.replace_paths_in_file(changements):
+            pass
+
+        shutil.copyfile(local_file, self.path())
+
+        file_path, file_ext = os.path.splitext(local_file)
+        trash_dst = os.path.join(self.root().project().local_trash_path(), file_path + '%04d' + file_ext)
+
+        i = 1
+        while os.path.exists(trash_dst % i):
+            i = i + 1
+
+        shutil.move(local_file, trash_dst % i)
+
+        self.local_dependencies.set({})
+        self.touch()
+        self.filename.touch()
 
 
 class CreateFolderAction(flow.Action):
