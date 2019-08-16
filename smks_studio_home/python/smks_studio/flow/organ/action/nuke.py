@@ -59,6 +59,7 @@ class NukeXEdit(NukeEdit):
 class NukeEditor(AbstractEditor):
     
     LABEL = 'Nuke'
+    EDITOR_NAME = 'Nuke'
 
     @classmethod
     def accepts_extension(cls, extension):
