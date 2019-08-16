@@ -37,7 +37,7 @@ class OrganProject(flow.Object, FolderMixin):
     edith = flow.Child(Edith)
 
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
-    local_store = flow.Param(None).ui(hidden=True)
+    local_store = flow.SessionParam(None).ui(hidden=True)
 
     muster = flow.Child(Muster)
 
