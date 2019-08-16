@@ -151,7 +151,7 @@ class AbstractEditor(object):
         self._project = project
 
     def get_default_executable(self):
-        raise RuntimeError()
+        raise NotImplementedError()
 
     def get_executable(self):
         env = self._project.get_environment(self.EDITOR_NAME)
