@@ -265,7 +265,6 @@ class RenderSubmitAction(muster_submit.SubmitAction):
         return settings
 
 
-
 class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
 
     render = flow.Parent()

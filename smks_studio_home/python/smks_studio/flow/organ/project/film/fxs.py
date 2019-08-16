@@ -463,4 +463,3 @@ class Fxs(flow.Object, FolderMixin):
     in_files = flow.Child(FolderBrowser)
     scenes = flow.Child(FxScenes)
     out_files = flow.Child(FolderBrowser)
-

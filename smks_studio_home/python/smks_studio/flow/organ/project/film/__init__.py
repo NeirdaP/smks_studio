@@ -16,11 +16,15 @@ from .sequence import Sequences
 
 from ...utils.flow_utils import SyncWithDiskAction
 
+
 class CreateEditCutAction(flow.Action):
 
     _film = flow.Parent()
 
     cut_name = flow.Param('Delivery')
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
         self.message.set('Enter The Cut name and click "Create".')
@@ -59,6 +63,9 @@ class CreateFilmAction(flow.Action):
     lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
     compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
     maya = flow.Child(MayaSettings).ui(label="Maya Settings")
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
         self.message.set('Enter Film name and click "Create".')
