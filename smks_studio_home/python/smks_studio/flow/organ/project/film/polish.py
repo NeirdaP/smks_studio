@@ -215,6 +215,26 @@ class PolishTaskScript(ReversionFile):
 
         return dependencies
 
+    def replace_paths_in_file(self, replacements):
+        import subprocess
+        import tempfile
+        import json
+        import logging
+        from smks_studio.flow.organ.organ_procs import afterfx
+
+        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'replace_dependencies.jsx'))
+        exe_path = self.edit._get_executable('')
+
+        output_path = tempfile.NamedTemporaryFile(delete=False).name
+        error_path = tempfile.NamedTemporaryFile(delete=False).name
+
+        args = [self.path().replace('\\', '/'), json.dumps(list(replacements[0]), output_path.replace('\\', '/'),
+                error_path.replace('\\', '/'))]
+        args = [exe_path, '-s',
+                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % arg for arg in args]), js_script_path.replace('\\', '/')))]
+        logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
+        subprocess.call(args)
+
 
 class OpenAEScriptAction(flow.Action):
 
