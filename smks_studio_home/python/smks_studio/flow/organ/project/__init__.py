@@ -76,6 +76,14 @@ class OrganProject(flow.Object, FolderMixin):
 
     def local_path(self):
         return self.local_store.get()
+
+    def local_trash_path(self):
+        trash_path = os.path.join(self.local_path(), '.trash')
+        try:
+            os.makedirs(trash_path)
+        except OSError:
+            pass
+        return trash_path
     
     def get_system_path(self):
         return os.path.join(self.path_dirname(), 'SYSTEM')
