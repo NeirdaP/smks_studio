@@ -102,40 +102,13 @@ class PathMixin(object):
 
     @classmethod
     def file_creation_date(cls, path):
-        """
-        http://stackoverflow.com/a/39501288/1709587
-        """
-
-        import os
-        import platform
-
-        if not os.path.exists(path):
-            return 0
-        if platform.system() == 'Windows':
-            return os.path.getctime(path)
-        else:
-            stat = os.stat(path)
-            try:
-                return stat.st_birthtime  # Unix
-            except AttributeError:
-                return stat.st_ctime
+        from . import file_creation_date
+        return file_creation_date(path)
 
     @classmethod
     def file_modification_date(cls, path):
-        """
-        http://stackoverflow.com/a/39501288/1709587
-        """
-
-        import os
-        import platform
-
-        if not os.path.exists(path):
-            return 0
-        if platform.system() == 'Windows':
-            return os.path.getmtime(path)
-        else:
-            stat = os.stat(path)
-            return stat.st_mtime
+        from . import file_modification_date
+        return file_modification_date(path)
 
     def creation_date(self):
         return self.file_creation_date(self.path())
