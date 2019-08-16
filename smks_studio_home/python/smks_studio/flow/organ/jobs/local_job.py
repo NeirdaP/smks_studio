@@ -210,7 +210,7 @@ class OrganLocalJob(LocalJob):
 
         command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
-        env_dict['PYTHONPATH'] = smks_studio.__file__
+        env_dict['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
 
         shell = False
         if self.show_console.get():
@@ -220,6 +220,7 @@ class OrganLocalJob(LocalJob):
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
         env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
+
         subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
