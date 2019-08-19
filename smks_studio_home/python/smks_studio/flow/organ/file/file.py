@@ -60,24 +60,25 @@ class DependencyItem(BrowserItem):
         if not os.path.isdir(directory):
             return
         if not self.SEQ_MATCHER:
-            self.SEQ_MATCHER = re.compile(r'\.(#+|%0\dd)\.')
+            self.SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%0\dd|0\d+)\.')
 
-        match = self.SEQ_MATCHER.search(path)
         first, last = -1, -1
-        if match:
-            basename = os.path.basename(path)
-            pattern = self.SEQ_MATCHER.sub(r'.(\d+).', basename)
-            frame_finder = re.compile(pattern)
+        if not path.endswith('mov') and not path.endswith('avi'):
+            match = self.SEQ_MATCHER.search(path)
+            if match:
+                basename = os.path.basename(path)
+                pattern = self.SEQ_MATCHER.sub(r'.(\d+).', basename)
+                frame_finder = re.compile(pattern)
 
-            for file in os.listdir(directory):
-                match = frame_finder.match(file)
-                if match:
-                    frame = int(match.group(1))
-                    if frame > last or last < 0:
-                        last = frame
-                    if frame < first or first < 0:
-                        first = frame
-                        abs_path = os.path.abspath(os.path.join(directory, file))
+                for file in os.listdir(directory):
+                    match = frame_finder.match(file)
+                    if match:
+                        frame = int(match.group(1))
+                        if frame > last or last < 0:
+                            last = frame
+                        if frame < first or first < 0:
+                            first = frame
+                            abs_path = os.path.abspath(os.path.join(directory, file))
         self.first.set(first)
         self.last.set(last)
         self.full_path.set(abs_path)
@@ -108,7 +109,7 @@ class DependencyItem(BrowserItem):
         return super(BrowserItem, self).compute_child_value(child_value)
 
     def is_seq(self):
-        return self.first.get() >= 0
+        return self.first.get() != self.last.get()
 
     def is_dir(self):
         return os.path.isdir(self.full_path.get())
@@ -675,6 +676,8 @@ class File(flow.Object, FileMixin):
 
     def list_dependencies(self):
         import re
+        import logging
+
         dependencies = dict()
 
         matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
@@ -682,6 +685,7 @@ class File(flow.Object, FileMixin):
                              r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")
         begin_matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
                                    r"\w[\w&\-. ]*")
+        logger = logging.getLogger('kabaret.smks_studio.file')
 
         current_text = ''
         current_content = []
@@ -728,7 +732,7 @@ class File(flow.Object, FileMixin):
             if current_content:
                 for match in matcher.finditer(''.join(current_content)):
                     if not os.path.exists(match.group()):
-                        print "Cannot find %r" % match.group()
+                        logger.debug("Cannot find %r" % match.group())
                     dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
         return dependencies
 
@@ -751,6 +755,10 @@ class File(flow.Object, FileMixin):
             return self.local_file.get()
         return super(File, self).path()
 
+    def local_dependencies_path(self):
+        dirname = os.path.dirname(self.local_file.get())
+        return os.path.join(os.path.dirname(dirname), "__dependencies__")
+
     def pull_to_local(self):
         import shutil
 
@@ -759,13 +767,15 @@ class File(flow.Object, FileMixin):
             os.makedirs(directory)
         except OSError:
             pass
+        self.dependencies.update()
 
         shutil.copyfile(self.path(), self.local_file.get())
-        self.dependencies.update()
+        self.filename.touch()
+        self.touch()
         dependencies = self.dependencies.get()
         if dependencies:
             changements = dict({0: set()})
-            dependencies_path = os.path.join(directory, os.path.basename(self.local_file.get()) + "_dependencies")
+            dependencies_path = self.local_dependencies_path()
             try:
                 os.makedirs(dependencies_path)
             except OSError:
@@ -805,8 +815,8 @@ class File(flow.Object, FileMixin):
         dependencies = self.dependencies.get()
         copied = dict()
         for dependency in dependencies:
-            path = dependency.full_path.get()
             pattern = dependency.pattern.get()
+            path = dependency.full_path.get() or pattern
 
             if dependency.is_seq():
                 path = os.path.dirname(path)
