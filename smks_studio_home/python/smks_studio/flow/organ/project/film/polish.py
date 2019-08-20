@@ -70,6 +70,7 @@ class PolishRenderFolder(ReversionFolder):
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish-Render'
 
+
 class RenderVersion(flow.values.ChoiceValue):
 
     DEFAULT = '<New Version>'
@@ -108,6 +109,7 @@ class RenderVersion(flow.values.ChoiceValue):
             return value.split('(',1)[0].strip()
 
         return value
+
 
 class CreateNewRenderVersionAction(flow.Action):
     
@@ -186,11 +188,17 @@ class PolishTaskScript(ReversionFile):
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish'+ext
 
+    def local_dependencies_path(self):
+        dirname = os.path.dirname(self.local_file.get())
+        dirname = os.path.dirname(dirname)
+        return os.path.join(os.path.dirname(dirname), "__dependencies__")
+
     def list_dependencies(self):
         import subprocess
         import tempfile
         import json
         import logging
+        import codecs
         from smks_studio.flow.organ.organ_procs import afterfx
 
         dependencies = dict()
@@ -205,9 +213,23 @@ class PolishTaskScript(ReversionFile):
         args = [exe_path, '-s',
                 str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % p for p in paths]), js_script_path.replace('\\', '/')))]
         logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
-        subprocess.call(args)
+        return_code = subprocess.call(args)
 
-        with open(output_path) as fp:
+        if return_code > 1:
+            error_chars = []
+            with codecs.open(error_path, encoding='latin-1') as fp:
+                while 1:
+                    try:
+                        char = fp.read(4).encode('utf-8')
+                    except UnicodeError:
+                        char = '?'
+                    if not char:
+                        break
+                    error_chars.append(char)
+                if error_chars:
+                    raise RuntimeError("Error while running %s: %s\nAfter Return Code: %d" % (js_script_path, ''.join(error_chars), return_code))
+
+        with codecs.open(output_path, encoding='latin-1') as fp:
             result = json.load(fp)
 
         for key, value in result.items():
@@ -220,6 +242,7 @@ class PolishTaskScript(ReversionFile):
         import tempfile
         import json
         import logging
+        import codecs
         from smks_studio.flow.organ.organ_procs import afterfx
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'replace_dependencies.jsx'))
@@ -228,12 +251,28 @@ class PolishTaskScript(ReversionFile):
         output_path = tempfile.NamedTemporaryFile(delete=False).name
         error_path = tempfile.NamedTemporaryFile(delete=False).name
 
-        args = [self.path().replace('\\', '/'), json.dumps(list(replacements[0]), output_path.replace('\\', '/'),
-                error_path.replace('\\', '/'))]
+        args = [self.filename.get().replace('\\', '/'), json.dumps(list(replacements[0])), output_path.replace('\\', '/'),
+                error_path.replace('\\', '/')]
         args = [exe_path, '-s',
                 str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % arg for arg in args]), js_script_path.replace('\\', '/')))]
         logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
-        subprocess.call(args)
+        return_code = subprocess.call(args)
+
+        if return_code > 1:
+            error_chars = []
+            with codecs.open(error_path, encoding='latin-1') as fp:
+                while 1:
+                    try:
+                        char = fp.read(4).encode('utf-8')
+                    except UnicodeError:
+                        char = '?'
+                    if not char:
+                        break
+                    error_chars.append(char)
+                if error_chars:
+                    raise RuntimeError("Error while running %s: %s\nAfter Return Code: %d" % (js_script_path, ''.join(error_chars), return_code))
+        yield 0, replacements[0]
+
 
 
 class OpenAEScriptAction(flow.Action):
