@@ -833,6 +833,29 @@ class _Reversion_MIXIN(object):
         self.trigger_on_validate()
     
     def trigger_on_validate(self):
+        refs = self._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        for oid in refs:
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    print parent_oid
+                    session.cmds.Flow.set_value(parent_oid + '/dirty', True)
+                except (AttributeError, TypeError):
+                    pass
+        for oid in to_remove:
+            print "Remove invalid reference " + oid
+
+            class FakeObject:
+                @staticmethod
+                def oid():
+                    return oid
+
+            self._mng.remove_ref(FakeObject)
         try:
             self._parent.on_validate
         except AttributeError:
@@ -1115,3 +1138,4 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
         if self.path_basename() in path:
             return self
         return None
+

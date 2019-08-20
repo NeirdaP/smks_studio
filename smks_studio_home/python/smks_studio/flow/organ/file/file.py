@@ -45,6 +45,7 @@ class DependencyItem(BrowserItem):
     first = flow.Param(-1).ui(hidden=True, editable=False)
     last = flow.Param(-1).ui(hidden=True, editable=False)
     positions = flow.Param([]).ui(editable=False)
+    dirty = flow.Param(False).ui(editor='bool', editable=False)
 
     corresponding_object = flow.Connection(flow.Object)
 
@@ -84,6 +85,14 @@ class DependencyItem(BrowserItem):
         self.full_path.set(abs_path)
         corresponding_object = self.root().project().object_from_path(os.path.realpath(abs_path))
         self.corresponding_object.set(corresponding_object)
+        self.touch()
+
+    def configure_from_dependency(self, path, dependency):
+        self.pattern.set(path)
+        self.first.set(dependency.first.get())
+        self.last.set(dependency.last.get())
+        self.full_path.set(os.path.join(os.path.dirname(os.path.abspath(path)), os.path.basename(dependency.full_path.get())))
+        self.corresponding_object.set(dependency.corresponding_object.get())
         self.touch()
 
     def compute_child_value(self, child_value):
@@ -209,17 +218,13 @@ class SetDisplayMode(flow.Action):
         self._dependencies.touch()
 
 
-class DependencyBrowser(flow.Map):
+class StaticDependencyBrowser(flow.Map):
 
-    _file = flow.Parent(2)
+    _file = flow.Parent()
 
     _files = flow.HashParam()
     _display_mode = flow.Param(DisplayModeChoice.default(), DisplayModeChoice)
     _filter = flow.Param('')
-
-    last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
-    update_dependencies = flow.Child(UpdateDependencies)
-    set_display_mode = flow.Child(SetDisplayMode).ui(label="Display Mode...")
 
     @classmethod
     def mapped_type(cls):
@@ -273,8 +278,6 @@ class DependencyBrowser(flow.Map):
             style['icon'] = 'file'
 
     def set(self, dependencies):
-        import time
-
         self.clear()
         if isinstance(dependencies, dict):
             dependencies = dependencies.items()
@@ -285,6 +288,35 @@ class DependencyBrowser(flow.Map):
             entry.configure_from_path(path)
             entry.positions.set(positions)
 
+    def get_item(self, path):
+        path = os.path.realpath(path)
+        for key, entry in self._files.get():
+            if path == os.path.realpath(entry):
+                return self.get_mapped(key)
+        return None
+
+    def summary(self):
+        summary = str(self._display_mode)
+        if self._filter.get():
+            summary = summary + ' | filter: ' + self._filter.get()
+        return summary
+
+    def clear(self):
+        super(StaticDependencyBrowser, self).clear()
+        self._files.set({})
+
+
+class DependencyBrowser(StaticDependencyBrowser):
+    _file = flow.Parent(2)
+
+    last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
+    update_dependencies = flow.Child(UpdateDependencies)
+    set_display_mode = flow.Child(SetDisplayMode).ui(label="Display Mode...")
+
+    def set(self, dependencies):
+        import time
+
+        super(DependencyBrowser, self).set(dependencies)
         self.last_update.set(time.time())
 
     def update(self, force=False):
@@ -294,15 +326,49 @@ class DependencyBrowser(flow.Map):
                 return
         self.set(self._file.list_dependencies())
 
-    def summary(self):
-        summary = str(self._display_mode)
-        if self._filter.get():
-            summary = summary + ' | filter: ' + self._filter.get()
-        return summary
+
+class LocalDependecyItem(DependencyItem):
+
+    original_pattern = flow.Param("").ui(editable=False)
+
+
+class LocalDependencyBrowser(StaticDependencyBrowser):
+
+    @classmethod
+    def mapped_type(cls):
+        return LocalDependecyItem
+
+    def set(self, dependencies):
+        self.clear()
+        if isinstance(dependencies, dict):
+            dependencies = dependencies.items()
+        for i, (path, original_dependency) in enumerate(dependencies):
+            entry_name = 'C%04i' % (i,)
+            self._files.set_key(entry_name, path)
+            entry = self.add(entry_name)
+            entry.configure_from_dependency(path, original_dependency)  # should not work
+            entry.original_pattern.set(original_dependency.pattern.get())
+
+    def add_item(self, path, original_dependency):
+        if not self.get_item(path):
+            entry_name = 'C%04i' % len(self)
+            self._files.set_key(entry_name, path)
+            entry = self.add(entry_name)
+            entry.configure_from_dependency(path, original_dependency)
+            entry.original_pattern.set(original_dependency.pattern.get())
 
     def clear(self):
-        super(DependencyBrowser, self).clear()
-        self._files.set({})
+
+        for item in self.mapped_items():
+            try:
+                if item.is_seq():
+                    os.rmdir(os.path.dirname(os.path.dirname(item.full_path.get())))
+                else:
+                    os.remove(item.full_path.get())
+            except OSError:
+                pass
+
+        super(LocalDependencyBrowser, self).clear()
 
 
 class PackageAction(RunJobAction):
@@ -359,7 +425,6 @@ class PackageJob(OrganLocalJob):
 
     def run_job(self, worker):
         import os
-        from . import targeted_search_n_replace
 
         worker.set_log_filename(self.get_log_filename())
         nb_step = 10
@@ -459,7 +524,10 @@ class Dependencies(flow.Object):
         return self.list.mapped_items()
 
     def update(self, force=False):
-        self.list.update()
+        self.list.update(force)
+
+    def get_item(self, path):
+        return self.list.get_item(path)
 
 
 class UserValue(flow.values.HashValue):
@@ -478,6 +546,8 @@ class PullAction(RunJobAction):
     ICON = 'pull'
 
     _file = flow.Parent()
+
+    clear_local_dependencies = flow.SessionParam(False).ui(editor='bool')
 
     CANCEL = 'Cancel'
 
@@ -503,6 +573,8 @@ class PullAction(RunJobAction):
 
     def run(self, button):
         if button != self.CANCEL:
+            if self.clear_local_dependencies.get():
+                self._file.local_pulled_dependencies.clear()
             return super(PullAction, self).run(button)
 
 
@@ -643,15 +715,17 @@ class File(flow.Object, FileMixin):
     exists = flow.Computed(cached=False).ui(editor='bool')
 
     local_file = flow.Computed().ui(hidden=True)
-    local_dependencies = flow.HashParam().ui(hidden=True)
+    local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
 
     explore = flow.Child(ExploreEditAction)
     dependencies = flow.Child(Dependencies)
 
     pull_action = flow.Child(PullAction).ui(label="Pull to Local")
+    # update_local_dependencies_action = flow.Child(UpdateLocalDependencies).ui(label="Update Local Dependencies")
     push_action = flow.Child(PushAction).ui(label="Push to Server")
 
     pull_jobs = flow.Child(PullJobs).ui(hidden=True)
+    update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
     push_jobs = flow.Child(PushJobs).ui(hidden=True)
 
     def __init__(self, parent, name):
@@ -781,13 +855,14 @@ class File(flow.Object, FileMixin):
                 pass
 
             for old_path, new_path in self.package(dependencies_path):
-                changements[0].add((old_path, new_path))
+                if old_path != new_path:
+                    changements[0].add((old_path, new_path))
 
             for file_pos, current_replacement in self.replace_paths_in_file(changements):
                 pass
 
             for old_path, new_path in changements[0]:
-                self.local_dependencies.set_key(new_path, old_path)
+                self.local_pulled_dependencies.add_item(new_path, self.dependencies.get_item(old_path))
 
     def replace_paths_in_file(self, replacements):
         from . import targeted_search_n_replace
@@ -801,50 +876,66 @@ class File(flow.Object, FileMixin):
                 for data in result:
                     fp.write(data)
 
-    def package(self, destination_path, filter=lambda dependency: True, force=False):
+    def copy_dependency(self, destination_root_path, dependency, force=False):
         import re
         import shutil
         import logging
 
-        from . import copy_folder, copy_file
-
-        separator_regex = re.compile(r"[\\/]+")
+        from . import copy_folder, copy_file, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
 
         logger = logging.getLogger('kabaret.smks_studio.file')
-        dependencies = self.dependencies.get()
-        copied = dict()
-        for dependency in dependencies:
-            pattern = dependency.pattern.get()
-            path = dependency.full_path.get() or pattern
+        separator_regex = re.compile(r"[\\/]+")
+        path = dependency.full_path.get() or dependency.pattern.get()
+        print path
+        if dependency.is_seq():
+            destination_path = os.path.join(destination_root_path, os.path.basename(path).split('.', 1)[0])
+            path = os.path.dirname(path)
+        else:
+            destination_path = os.path.join(destination_root_path, os.path.basename(os.path.dirname(path)))
 
-            if dependency.is_seq():
-                path = os.path.dirname(path)
+        pattern = dependency.pattern.get()
+        separator = separator_regex.search(pattern).group()
+        if force:
+            if_exists_behavior = REPLACE_IF_EXISTS
+        else:
+            if_exists_behavior = UPDATE_IF_EXISTS
 
-            if filter(dependency) and os.path.exists(path):
-                separator = separator_regex.search(pattern).group()
-                try:
-                    if path in copied:
-                        new_path = copied[path]
-                    elif os.path.isfile(path):
-                        new_path = copy_file(path, destination_path,
-                                             destination_name=os.path.basename(path).replace("=", "__"),
-                                             force=force, logger=logger.info)
-                    else:
-                        new_path = copy_folder(path, destination_path,
-                                               destination_name=os.path.basename(path).replace("=", "__"),
-                                               force=force, logger=logger.info)
-                except (IOError, shutil.Error):
-                    new_path = path
-                else:
-                    copied[path] = new_path
-                    if dependency.is_seq():
-                        new_path = os.path.join(new_path, os.path.basename(pattern))
-                    else:
-                        new_path = os.path.join(os.path.dirname(new_path), os.path.basename(pattern))
-                    new_path = separator.join(new_path.replace('\\', '/').split('/'))
+        try:
+            if os.path.isfile(path):
+                new_path = copy_file(path, destination_path,
+                                     destination_name=os.path.basename(path).replace("=", "__"),
+                                     if_exists_behavior=if_exists_behavior, logger=logger.info)
             else:
-                new_path = path
-            yield (pattern, new_path)
+                new_path = copy_folder(path, destination_path,
+                                       destination_name=os.path.basename(path).replace("=", "__"),
+                                       if_exists_behavior=if_exists_behavior, logger=logger.info)
+        except (IOError, shutil.Error):
+            new_path = pattern
+        else:
+            if dependency.is_seq():
+                new_path = os.path.join(new_path, os.path.basename(pattern))
+            else:
+                new_path = os.path.join(os.path.dirname(new_path), os.path.basename(pattern))
+            new_path = separator.join(new_path.replace('\\', '/').split('/'))
+        return new_path
+
+    def package(self, destination_path, filter=lambda dependency: True, force=False):
+        dependencies = self.dependencies.get()
+        for dependency in dependencies:
+            if filter(dependency):
+                new_path = self.copy_dependency(destination_path, dependency, force)
+            else:
+                new_path = dependency.pattern.get()
+            yield (dependency.pattern.get(), new_path)
+
+    def update_local_dependencies(self):
+        if not self.has_local_file():
+            return
+        destination_path = self.local_dependencies_path()
+        for dependency in self.local_pulled_dependencies.mapped_items():
+            if dependency.dirty.get():
+                self.copy_dependency(destination_path, dependency, True)
+                dependency.dirty.set(False)
 
     def push_to_remote(self):
         import shutil
@@ -854,8 +945,8 @@ class File(flow.Object, FileMixin):
             raise RuntimeError("Cannot push to remote, the local file does not exists")
 
         changements = dict({0: set()})
-        for new_path, old_path in self.local_dependencies.get():
-            changements[0].add((new_path, old_path))
+        for dependency in self.local_pulled_dependencies.mapped_items():
+            changements[0].add((dependency.pattern.get(), dependency.original_pattern.get()))
 
         for file_pos, current_changement in self.replace_paths_in_file(changements):
             pass
@@ -871,7 +962,6 @@ class File(flow.Object, FileMixin):
 
         shutil.move(local_file, trash_dst % i)
 
-        self.local_dependencies.set({})
         self.touch()
         self.filename.touch()
 

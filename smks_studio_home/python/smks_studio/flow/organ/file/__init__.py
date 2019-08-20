@@ -1,3 +1,9 @@
+REPLACE_IF_EXISTS = 1
+UPDATE_IF_EXISTS = 2
+RENAME_IF_EXISTS = 3
+SKIP_IF_EXISTS = 4
+
+
 def file_creation_date(path):
     """
     http://stackoverflow.com/a/39501288/1709587
@@ -35,7 +41,7 @@ def file_modification_date(path):
         return stat.st_mtime
 
 
-def copy_file(source, destination_folder, destination_name='', force=True, logger=lambda message: None):
+def copy_file(source, destination_folder, destination_name='', if_exists_behavior=REPLACE_IF_EXISTS, logger=lambda message: None):
     import shutil
     import os
 
@@ -43,21 +49,30 @@ def copy_file(source, destination_folder, destination_name='', force=True, logge
         destination_name = os.path.basename(source)
     destination = os.path.join(destination_folder, destination_name)
     do_it = False
-    if force or not os.path.exists(destination):
-        do_it = True
-    elif file_modification_date(source) > file_modification_date(destination):
+    if os.path.exists(destination):
+        if if_exists_behavior == REPLACE_IF_EXISTS:
+            do_it = True
+        elif if_exists_behavior == UPDATE_IF_EXISTS:
+            if file_modification_date(source) > file_modification_date(destination):
+                do_it = True
+        elif if_exists_behavior == RENAME_IF_EXISTS:
+            destination_name = "%d_" + destination_name
+            i = 2
+            while os.path.exists(os.path.join(destination_folder, destination_name % i)):
+                i = i + 1
+            do_it = True
+    else:
         do_it = True
 
     if do_it:
         logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
         shutil.copyfile(source, destination)
     else:
-        pass
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
 
 
-def copy_folder(source, destination_folder, destination_name='', force=True, logger=lambda message: None):
+def copy_folder(source, destination_folder, destination_name='', if_exists_behavior=REPLACE_IF_EXISTS, logger=lambda message: None):
     import os
 
     if not destination_name:
@@ -67,12 +82,22 @@ def copy_folder(source, destination_folder, destination_name='', force=True, log
         new_root = os.path.join(destination_folder, os.path.relpath(root, source))
         logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
         logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), os.path.relpath(root, source)))
-        try:
+        do_it = False
+        if os.path.exists(new_root):
+            if if_exists_behavior == REPLACE_IF_EXISTS or if_exists_behavior == UPDATE_IF_EXISTS:
+                do_it = True
+            elif if_exists_behavior == RENAME_IF_EXISTS:
+                new_root_name = os.path.relpath(root, source) + "_%d"
+                i = 2
+                while os.path.exists(os.path.join(destination_folder, new_root_name % i)):
+                    i = i + 1
+                do_it = True
+        else:
             os.makedirs(new_root)
-        except OSError as e:
-            pass
-        for file in files:
-            copy_file(os.path.join(root, file), new_root, file, force, logger)
+            do_it = True
+        if do_it:
+            for file in files:
+                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, logger)
     return destination_folder
 
 

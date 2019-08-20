@@ -125,6 +125,11 @@ class EditAction(flow.Action):
             return
         env = self.get_environment_dict(button)
 
+        try:
+            self._get_edited_object().update_local_dependencies()
+        except (AttributeError, NotImplementedError) as e:
+            print e
+
         logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
             '',
             '-------------------',
