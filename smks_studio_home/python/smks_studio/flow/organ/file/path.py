@@ -118,8 +118,6 @@ class PathMixin(object):
 
     def object_from_path(self, path):
         from kabaret import flow
-        if os.path.realpath(self.path()) not in path:
-            return None
 
         if os.path.realpath(self.path()) == path:
             return self
@@ -132,9 +130,11 @@ class PathMixin(object):
             for relation_name in (relations+ mapped_names):
                 child_oid = '/'.join((oid, relation_name))
                 child = root.get_object(child_oid)
+                result = None
                 try:
-                    result = child.object_from_path(path)
-                except AttributeError:
+                    if os.path.realpath(child.path()) in path:
+                        result = child.object_from_path(path)
+                except (AttributeError, TypeError):
                     pass
                 else:
                     if result:
@@ -147,6 +147,7 @@ class FileMixin(PathMixin):
     def _path_create_leaf(self, path):
         with open(path, 'w') as fh:
             fh.write('#\n# init file for %s\n#\n' % (self.oid(),))
+
 
 class FolderMixin(PathMixin):
     

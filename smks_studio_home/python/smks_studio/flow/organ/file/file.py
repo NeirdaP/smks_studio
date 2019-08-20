@@ -83,8 +83,7 @@ class DependencyItem(BrowserItem):
         self.last.set(last)
         self.full_path.set(abs_path)
         corresponding_object = self.root().project().object_from_path(os.path.realpath(abs_path))
-        if corresponding_object:
-            self.corresponding_object.set(corresponding_object)
+        self.corresponding_object.set(corresponding_object)
         self.touch()
 
     def compute_child_value(self, child_value):
