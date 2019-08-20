@@ -195,6 +195,17 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     def get_all_layers(self):
         return [self.get_mapped(name) for name in self.mapped_names()]
 
+    def object_from_path(self, path):
+        for child in self.mapped_items():
+            try:
+                result = child.object_from_path(path)
+            except (AttributeError, TypeError):
+                pass
+            else:
+                if result:
+                    return result
+        return None
+
 
 class RenderSettings(muster_submit.VrakSettingsGroup):
 
