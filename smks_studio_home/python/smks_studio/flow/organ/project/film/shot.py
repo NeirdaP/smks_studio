@@ -230,6 +230,12 @@ class Shot(GenericShot):
                 self.sequence.film.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
         logger(" Sync Settings of", self.oid(), "done")
 
+    def object_from_path(self, path):
+        result = self.lighting.object_from_path(path)
+        if result:
+            return result
+        return super(Shot, self).object_from_path(path)
+
 
 class CreateShotAction(flow.Action):
 
