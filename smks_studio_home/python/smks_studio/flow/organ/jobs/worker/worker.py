@@ -72,6 +72,8 @@ class WorkerSession(KabaretSession):
         print('######### JOB END')
 
     def set_log_filename(self, filename):
+        import logging
+
         if self._log_fh is not None:
             self.close_log()
 
@@ -89,6 +91,7 @@ class WorkerSession(KabaretSession):
         self._orig_stderr = sys.stderr
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
+        logging.getLogger('kabaret').addHandler(logging.StreamHandler(sys.stdout))
 
     def close_log(self):
         sys.stdout = self._orig_stdout

@@ -54,7 +54,7 @@ class OrganProject(flow.Object, FolderMixin):
             try:
                 os.listdir(self.path_dirname())
             except:
-                raise RuntimeError('Access not allowed to project %r'%self.name())
+                raise RuntimeError('Access not allowed to project %r' % self.name())
         if not self.local_store.get():
             self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
 
