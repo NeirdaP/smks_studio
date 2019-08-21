@@ -27,14 +27,21 @@ try {
     error("error when reading argument \n" + args[1]);
 }
 
-if (app.project.file && app.project.file.exists)
-    app.exitAfterLaunchAndEval = false;
-
 var project_file = new File(args[0]);
-if (app.project.file && app.project.file.name == project_file.name)
-    project = app.project;
+var current_project_file = null;
+if (app.project.file && app.project.file.exists)
+{
+    app.exitAfterLaunchAndEval = false;
+    current_project_file = app.project.file;
+    if (app.project.file.name != project_file.name)
+        project = app.open(project_file);
+    else
+        project = app.project;
+}
 else
-    project = app.open(project_file); 
+{
+    project = app.open(project_file);
+}
 
 var result = {};
 print_paths = "";
@@ -78,4 +85,9 @@ if (app.exitAfterLaunchAndEval)
     app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
     app.exitCode = 0;
     app.quit();
+}
+else
+{
+    if (current_project_file)
+         app.open(current_project_file);
 }

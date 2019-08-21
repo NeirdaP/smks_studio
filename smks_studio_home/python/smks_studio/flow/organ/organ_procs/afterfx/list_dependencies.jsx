@@ -20,14 +20,22 @@ stderr.open("w");
 function err(errString) { stderr.writeln(errString); }
 app.onError = err;
 
-if (app.project.file && app.project.file.exists)
-    app.exitAfterLaunchAndEval = false;
- 
 var project_file = new File(args[0]);
-if (app.project.file && app.project.file.name != project_file.name)
-    project = app.open(project_file); 
+var current_project_file = null;
+if (app.project.file && app.project.file.exists)
+{
+    app.exitAfterLaunchAndEval = false;
+    current_project_file = app.project.file;
+    if (app.project.file.name != project_file.name)
+        project = app.open(project_file);
+    else
+        project = app.project;
+}
 else
-    project = app.project;
+{
+    project = app.open(project_file);
+}
+
 
 var result = {};
 for(var i = 1; i <= app.project.numItems; i++) 
@@ -47,4 +55,9 @@ if (app.exitAfterLaunchAndEval)
     app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
     app.exitCode = 0;
     app.quit();
+}
+else
+{
+    if (current_project_file)
+         app.open(current_project_file);
 }
