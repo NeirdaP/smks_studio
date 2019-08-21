@@ -669,6 +669,9 @@ class PushAction(RunJobAction):
     ICON = 'push'
 
     _file = flow.Parent()
+
+    remove_local = flow.Param(False).ui(editor='bool', editable=False)
+
     CANCEL = 'Cancel'
 
     def allow_context(self, context):
@@ -686,7 +689,7 @@ class PushAction(RunJobAction):
         return self._file.push_jobs
 
     def _configure_job(self, job, button):
-        pass
+        job.remove_local.set(self.remove_local.get())
 
     def run(self, button):
         if button != self.CANCEL:
@@ -752,6 +755,8 @@ class PushJob(OrganLocalJob):
     _file = flow.Parent(2)
     _jobs = flow.Parent()
 
+    remove_local = flow.Param(False).ui(editor='bool', editable=False)
+
     def get_log_filename(self):
         log_path = os.path.normpath(
             self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
@@ -777,7 +782,7 @@ class PushJob(OrganLocalJob):
         step = 0
 
         worker.set_progress(step, nb_step, 'Pushing')
-        self._file.push_to_remote()
+        self._file.push_to_remote(self.remove_local.get())
         worker.set_progress(nb_step, nb_step, "Done.")
 
     def _build_script(self):
@@ -1057,7 +1062,7 @@ class File(flow.Object, FileMixin):
         shutil.move(local_file, trash_dst % i)
         self._user_who_pulled.remove(self.session_uid())
 
-    def push_to_remote(self):
+    def push_to_remote(self, remove_local):
         import shutil
 
         local_file = self.local_file.get()
@@ -1072,7 +1077,8 @@ class File(flow.Object, FileMixin):
             pass
 
         shutil.copyfile(local_file, self.path())
-        self.trash_local()
+        if remove_local:
+            self.trash_local()
 
         self.touch()
         self.filename.touch()
