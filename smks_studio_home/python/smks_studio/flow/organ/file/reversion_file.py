@@ -664,7 +664,19 @@ class TrashWorkAction(flow.Action):
     
     _DO_IT_BUTTON = 'Yes, I am!'
     _NOTHING_BUTTON = 'Ok :/'
-    
+
+    def allow_context(self, context):
+        if not self._file.is_reversioned.get():
+            return False
+
+        locker, has_lock = self._file.get_lock_infos()
+        if has_lock:
+            return True
+
+        if locker is None:
+            return False
+        return False
+
     def get_buttons(self):
         if not self._file.is_reversioned.get():
             self.message.set('Cannot trash: file is not revresioned.')

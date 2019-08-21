@@ -12,6 +12,7 @@ from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, Comp
 
 from ...utils.flow_utils import SyncWithDiskAction
 
+
 class _CreateAssetAction(flow.Action):
 
     _assets = flow.Parent()
@@ -253,7 +254,6 @@ class Assets(flow.Map, FolderMixin):
 
     @classmethod
     def mapped_type(cls):
-        #return Film
         return Asset
 
     def columns(self):
@@ -499,9 +499,6 @@ class Banks(flow.Map, FolderMixin):
                     return asset
         raise RuntimeError("There is no default camera in banks !")
 
-    def children_names(self):
-        return self.mapped_names()
-
     def _sync_with_disk(self, logger, recursive=False):
         import os
 
@@ -527,4 +524,3 @@ class Banks(flow.Map, FolderMixin):
                 bank._sync_with_disk(logger, recursive)
 
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
-

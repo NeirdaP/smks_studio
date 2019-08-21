@@ -233,28 +233,32 @@ class StaticDependencyBrowser(flow.Map):
     def has_mapped_name(self, name):
         return name in self._files.keys()
 
-    def mapped_names(self, page_num=0, page_size=None):
+    def _filter_items(self, items):
         display_mode = self._display_mode.get()
 
+        if DisplayModeChoice.DIR_ONLY in display_mode:
+            items = [(key, entry) for key, entry in items
+                      if os.path.isdir(entry) or len(os.path.splitext(entry)) <= 1]
+        elif DisplayModeChoice.FILE_ONLY in display_mode:
+            items = [(key, entry) for key, entry in items if len(os.path.splitext(entry)) > 1]
+        if DisplayModeChoice.EXISTING in display_mode:
+            items = [(key, entry) for key, entry in items if os.path.exists(entry)]
+        elif DisplayModeChoice.NOT_EXISTING in display_mode:
+            items = [(key, entry) for key, entry in items if not os.path.exists(entry)]
+        if self._filter.get():
+            from fnmatch import fnmatch
+            pattern = self._filter.get()
+            items = [(key, entry) for key, entry in items if fnmatch(entry, pattern)]
+        return items
+
+    def mapped_names(self, page_num=0, page_size=None):
         try:
             self._files.get()
         except Exception:
             self._files._mng.del_value()
 
         result = [(key, entry) for key, entry in self._files.get()]
-        if DisplayModeChoice.DIR_ONLY in display_mode:
-            result = [(key, entry) for key, entry in result
-                      if os.path.isdir(entry) or len(os.path.splitext(entry)) <= 1]
-        elif DisplayModeChoice.FILE_ONLY in display_mode:
-            result = [(key, entry) for key, entry in result if len(os.path.splitext(entry)) > 1]
-        if DisplayModeChoice.EXISTING in display_mode:
-            result = [(key, entry) for key, entry in result if os.path.exists(entry)]
-        elif DisplayModeChoice.NOT_EXISTING in display_mode:
-            result = [(key, entry) for key, entry in result if not os.path.exists(entry)]
-        if self._filter.get():
-            from fnmatch import fnmatch
-            pattern = self._filter.get()
-            result = [(key, entry) for key, entry in result if fnmatch(entry, pattern)]
+        result = self._filter_items(result)
         return [key for key, entry in result]
 
     def columns(self):
@@ -334,6 +338,8 @@ class LocalDependecyItem(DependencyItem):
 
 class LocalDependencyBrowser(StaticDependencyBrowser):
 
+    _users_entries = flow.HashParam()
+
     @classmethod
     def mapped_type(cls):
         return LocalDependecyItem
@@ -349,26 +355,42 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
             entry.configure_from_dependency(path, original_dependency)  # should not work
             entry.original_pattern.set(original_dependency.pattern.get())
 
+    def mapped_names(self, page_num=0, page_size=None):
+        try:
+            entries = self._users_entries.get_key(self._file.session_uid())
+        except:
+            entries = []
+        result = [(key, self._files.get_key(key)) for key in entries]
+        result = self._filter_items(result)
+        return [key for key, entry in result]
+
     def add_item(self, path, original_dependency):
         if not self.get_item(path):
-            entry_name = 'C%04i' % len(self)
+            try:
+                entries = self._users_entries.get_key(self._file.session_uid())
+            except:
+                entries = []
+            entry_name = 'C%04i' % self._files.len()
             self._files.set_key(entry_name, path)
             entry = self.add(entry_name)
             entry.configure_from_dependency(path, original_dependency)
             entry.original_pattern.set(original_dependency.pattern.get())
+            entries.append(entry_name)
+            self._users_entries.set_key(self._file.session_uid(), entries)
 
     def clear(self):
-
         for item in self.mapped_items():
             try:
                 if item.is_seq():
                     os.rmdir(os.path.dirname(os.path.dirname(item.full_path.get())))
                 else:
                     os.remove(item.full_path.get())
-            except OSError:
-                pass
-
-        super(LocalDependencyBrowser, self).clear()
+            except OSError as e:
+                print e
+        names = self.mapped_names()
+        for name in names:
+            self.remove(name)
+        self._users_entries.set_key(self._file.session_uid(), [])
 
 
 class PackageAction(RunJobAction):
@@ -562,7 +584,12 @@ class PullAction(RunJobAction):
             self.message.set("A job is already running !")
             return [self.CANCEL]
         buttons = super(PullAction, self).get_buttons()
-        self.message.set("Pull to \n%s" % self._file.local_file.get())
+        message = []
+        if self._file._user_who_pulled.get():
+            message.append("<font color='orange'>The following sessions have already pulled this asset:</font>%s<br/>\n" %
+                           "\n<br/>".join([" - %s" % user for user in self._file._user_who_pulled.get()]))
+        message.append("Pull to \n%s" % self._file.local_file.get())
+        self.message.set("<br/>\n".join(message))
         return buttons
 
     def _get_jobs(self, button):
@@ -576,6 +603,65 @@ class PullAction(RunJobAction):
             if self.clear_local_dependencies.get():
                 self._file.local_pulled_dependencies.clear()
             return super(PullAction, self).run(button)
+
+
+class UpdateLocalDependencies(RunJobAction):
+
+    ICON = 'pull'
+
+    _file = flow.Parent()
+    CANCEL = 'Cancel'
+
+    def allow_context(self, context):
+        return self._file.has_local_file()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self._get_jobs('').locked.get():
+            self.message.set("A job is already running !")
+            return [self.CANCEL]
+        buttons = super(UpdateLocalDependencies, self).get_buttons()
+        self.message.set("Update %s" % self._file.local_dependencies_path())
+        return buttons
+
+    def _get_jobs(self, button):
+        return self._file.pull_jobs
+
+    def _configure_job(self, job, button):
+        job.only_dependencies.set(True)
+
+    def run(self, button):
+        if button != self.CANCEL:
+            return super(UpdateLocalDependencies, self).run(button)
+
+
+class TrashLocalAction(flow.Action):
+
+    ICON = ('icons.gui', 'opened_garbage')
+
+    _file = flow.Parent()
+    clear_local_dependencies = flow.SessionParam(False).ui(editor='bool')
+
+    CANCEL, OK = 'Cancel', 'Trash'
+
+    def allow_context(self, context):
+        return self._file.has_local_file()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You're about to remove the pulled asset. <b>Are you sure to continue ?</b>")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if self.clear_local_dependencies.get():
+            self._file.local_pulled_dependencies.clear()
+        self._file.trash_local()
 
 
 class PushAction(RunJobAction):
@@ -611,6 +697,8 @@ class PullJob(OrganLocalJob):
     _file = flow.Parent(2)
     _jobs = flow.Parent()
 
+    only_dependencies = flow.Param(False).ui(editor="bool", editable=False)
+
     def get_log_filename(self):
         log_path = os.path.normpath(
             self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
@@ -636,7 +724,10 @@ class PullJob(OrganLocalJob):
         step = 0
 
         worker.set_progress(step, nb_step, 'Pulling')
-        self._file.pull_to_local()
+        if self.only_dependencies.get():
+            self._file.pull_dependencies()
+        else:
+            self._file.pull_to_local()
         worker.set_progress(nb_step, nb_step, "Done.")
 
     def _build_script(self):
@@ -716,12 +807,14 @@ class File(flow.Object, FileMixin):
 
     local_file = flow.Computed().ui(hidden=True)
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
+    _user_who_pulled = flow.OrderedStringSetParam()
 
     explore = flow.Child(ExploreEditAction)
     dependencies = flow.Child(Dependencies)
 
     pull_action = flow.Child(PullAction).ui(label="Pull to Local")
-    # update_local_dependencies_action = flow.Child(UpdateLocalDependencies).ui(label="Update Local Dependencies")
+    update_local_dependencies_action = flow.Child(UpdateLocalDependencies).ui(label="Update Local Dependencies")
+    trash_local_file = flow.Child(TrashLocalAction)
     push_action = flow.Child(PushAction).ui(label="Push to Server")
 
     pull_jobs = flow.Child(PullJobs).ui(hidden=True)
@@ -832,19 +925,7 @@ class File(flow.Object, FileMixin):
         dirname = os.path.dirname(self.local_file.get())
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
-    def pull_to_local(self):
-        import shutil
-
-        directory = os.path.dirname(self.local_file.get())
-        try:
-            os.makedirs(directory)
-        except OSError:
-            pass
-        self.dependencies.update()
-
-        shutil.copyfile(self.path(), self.local_file.get())
-        self.filename.touch()
-        self.touch()
+    def pull_dependencies(self):
         dependencies = self.dependencies.get()
         if dependencies:
             changements = dict({0: set()})
@@ -863,6 +944,30 @@ class File(flow.Object, FileMixin):
 
             for old_path, new_path in changements[0]:
                 self.local_pulled_dependencies.add_item(new_path, self.dependencies.get_item(old_path))
+
+    @classmethod
+    def session_uid(cls):
+        import platform
+        return '%s@%s' % (
+            getpass.getuser(),
+            platform.node()
+        )
+
+    def pull_to_local(self):
+        import shutil
+
+        directory = os.path.dirname(self.local_file.get())
+        try:
+            os.makedirs(directory)
+        except OSError:
+            pass
+        self.dependencies.update()
+
+        shutil.copyfile(self.path(), self.local_file.get())
+        self.filename.touch()
+        self.touch()
+        self.pull_dependencies()
+        self._user_who_pulled.add(self.session_uid(), 0)
 
     def replace_paths_in_file(self, replacements):
         from . import targeted_search_n_replace
@@ -937,6 +1042,21 @@ class File(flow.Object, FileMixin):
                 self.copy_dependency(destination_path, dependency, True)
                 dependency.dirty.set(False)
 
+    def trash_local(self):
+        import shutil
+
+        local_file = self.local_file.get()
+
+        file_path, file_ext = os.path.splitext(local_file)
+        trash_dst = os.path.join(self.root().project().local_trash_path(), file_path + '%04d' + file_ext)
+
+        i = 1
+        while os.path.exists(trash_dst % i):
+            i = i + 1
+
+        shutil.move(local_file, trash_dst % i)
+        self._user_who_pulled.remove(self.session_uid())
+
     def push_to_remote(self):
         import shutil
 
@@ -952,15 +1072,7 @@ class File(flow.Object, FileMixin):
             pass
 
         shutil.copyfile(local_file, self.path())
-
-        file_path, file_ext = os.path.splitext(local_file)
-        trash_dst = os.path.join(self.root().project().local_trash_path(), file_path + '%04d' + file_ext)
-
-        i = 1
-        while os.path.exists(trash_dst % i):
-            i = i + 1
-
-        shutil.move(local_file, trash_dst % i)
+        self.trash_local()
 
         self.touch()
         self.filename.touch()
