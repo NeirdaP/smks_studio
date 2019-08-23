@@ -14,6 +14,7 @@ from ..action.nuke import NukeEdit, NukeXEdit
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import PDPlayer
+from ..file.browsing.browser import ConvertVideoAction
 
 
 class InitMayaSettings(flow.Action):
@@ -355,6 +356,22 @@ class OpenMusterAction(OpenMusterConsoleAction):
         super(OpenMusterAction, self).run(button)
 
 
+class OpenVideoConverter(ConvertVideoAction):
+
+    ICON = 'vide_convert'
+
+    source = flow.Param('')
+    conversion_preset = ConvertVideoAction.conversion_preset
+    export_path = ConvertVideoAction.export_path
+    export_name = ConvertVideoAction.export_name
+
+    def allow_context(self, context):
+        return True
+
+    def source_path(self):
+        return self.source.get()
+
+
 class Launchers(flow.Object):
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
@@ -384,3 +401,4 @@ class Launchers(flow.Object):
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
+    video_converter = flow.Child(OpenVideoConverter).ui(group='Others')

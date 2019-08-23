@@ -112,7 +112,7 @@ class ImportFileAction(flow.Action):
 
     def allow_context(self, context):
         destination_folder = self._dest_directory.path.get()
-        return os.path.isdir(destination_folder) or not os.path.exists(destination_folder)
+        return destination_folder and (os.path.isdir(destination_folder) or not os.path.exists(destination_folder))
 
     def needs_dialog(self):
         return False
@@ -311,21 +311,28 @@ class ConvertVideoAction(EditAction):
     export_path = flow.Param("")
     export_name = flow.Param("")
 
-    CANCEL, OK = "Hmmm finally, Don't do that", "Time to Export !"
+    FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
 
     def needs_dialog(self):
         return True
 
+    def source_path(self):
+        return self._item.full_path.get()
+
     def get_buttons(self):
         import os
         from ..video import ConvertVideo
+
+        if not self.conversion_preset.choices():
+            self.message.set("<font color='red'>There is no preset</font>")
+            return [self.FAIL]
 
         if not self.conversion_preset.get():
             self.conversion_preset.set(self.conversion_preset.default())
 
         preset = self.conversion_preset.get_preset()
 
-        path = self._item.full_path.get()
+        path = self.source_path()
         mins, seconds = "<minutes>", "<seconds>"
         width, height = preset.frame_width.get(), preset.frame_height.get()
         if self.export_name.get():
@@ -377,11 +384,11 @@ class ConvertVideoAction(EditAction):
 
     def allow_context(self, context):
         import os
-        path = self._item.full_path.get()
+        path = self.source_path()
         return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
 
     def _get_edited_path(self, button):
-        path = self._item.full_path.get()
+        path = self.source_path()
         return path
 
     @classmethod
@@ -406,6 +413,9 @@ class ConvertVideoAction(EditAction):
 
     def run(self, button):
         import subprocess
+
+        if button in [self.CANCEL, self.FAIL]:
+            return
 
         if '<' in self.export_name.get() or '>' in self.export_name.get():
             self.message.set("<font color='red'>Please set a valid filename !</font>")
@@ -488,8 +498,8 @@ class PDPlayer(EditAction):
                             "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if data:
-            command += ["--timeline=%s" % data.get('frame_count'), "--wa_begin=0",
-                        "--wa_end=%s" % data.get('frame_count')]
+            command += ["--timeline=%s" % (data.get('frame_count')+1), "--wa_begin=0",
+                        "--wa_end=%s" % (data.get('frame_count')+1)]
         else:
             command.append("--fps=%s" % self._get_fps())
             shot = self._get_shot()
