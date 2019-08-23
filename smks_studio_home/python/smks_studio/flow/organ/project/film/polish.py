@@ -165,12 +165,60 @@ class CreateNewRenderVersionAction(flow.Action):
         self.run('_force_new_version_')
 
 
+class PolishInputChoices(flow.values.MultiChoiceValue):
+
+    _shot = flow.Parent(4)
+
+    def __init__(self, parent, name):
+        super(PolishInputChoices, self).__init__(parent, name)
+        self._choices = {}
+
+    def clear(self):
+        self.set([])
+        self._choices = {}
+
+    def choices(self):
+        if not self._choices:
+            for layer in self._shot.lighting.layers.mapped_items():
+                for name, product in layer.products().items():
+                    self._choices[name] = (name, product, product.endswith('.exr') or product.endswith('.png') or product.endswith('.jpg'))
+            for layer in self._shot.comp.layers.mapped_items():
+                for name, product in layer.products().items():
+                    self._choices[name] = (name, product, product.endswith('.exr') or product.endswith('.png') or product.endswith('.jpg'))
+        return sorted(self._choices.keys())
+
+    def get_inputs(self):
+        print self._choices, self.get()
+        return [self._choices[key] for key in self.get()]
+
+
+class InitializePolishAction(flow.Action):
+
+    _file = flow.Parent()
+    inputs = flow.Param([], PolishInputChoices)
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.inputs.clear()
+        return ['Initialize']
+
+    def run(self, button):
+        self._file.do_init(self.inputs.get_inputs())
+
+
 class PolishTaskScript(ReversionFile):
 
     ICON = 'afterfx'
 
+    _shot = flow.Parent(2)
     polish = flow.Parent()
     edit = flow.Child(AfterFXEdit)
+    initialize = flow.Child(InitializePolishAction)
 
     def path_extension(self):
         return '.aep'
@@ -193,6 +241,26 @@ class PolishTaskScript(ReversionFile):
         dirname = os.path.dirname(dirname)
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
+    def _handle_error(self, error_path, return_code):
+        import logging
+        import codecs
+        error_chars = []
+
+        with codecs.open(error_path, encoding='latin-1') as fp:
+            while 1:
+                try:
+                    char = fp.read(4).encode('utf-8')
+                except UnicodeError:
+                    char = '?'
+                if not char:
+                    break
+                error_chars.append(char)
+        if error_chars:
+            logging.getLogger('kabaret.smks_studio').error(''.join(error_chars))
+            if return_code > 1:
+                raise RuntimeError("\tJS ERROR\n%s\n\n\tJS Return Code\n%d" % (''.join(error_chars), return_code))
+
+
     def list_dependencies(self):
         import subprocess
         import tempfile
@@ -200,7 +268,6 @@ class PolishTaskScript(ReversionFile):
         import logging
         import codecs
         from smks_studio.flow.organ.organ_procs import afterfx
-
         dependencies = dict()
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx'))
@@ -215,23 +282,14 @@ class PolishTaskScript(ReversionFile):
         logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
         return_code = subprocess.call(args)
 
-        if return_code > 1:
-            error_chars = []
-            with codecs.open(error_path, encoding='latin-1') as fp:
-                while 1:
-                    try:
-                        char = fp.read(4).encode('utf-8')
-                    except UnicodeError:
-                        char = '?'
-                    if not char:
-                        break
-                    error_chars.append(char)
-                if error_chars:
-                    raise RuntimeError("Error while running %s: %s\nAfter Return Code: %d" % (js_script_path, ''.join(error_chars), return_code))
+        try:
+            self._handle_error(error_path, return_code)
+        except RuntimeError as e:
+            raise RuntimeError("Error while running %s: %s\n" % (js_script_path, e.message))
 
         with codecs.open(output_path, encoding='latin-1') as fp:
             result = json.load(fp)
-
+        print result
         for key, value in result.items():
             dependencies[value] = [0]
 
@@ -243,6 +301,7 @@ class PolishTaskScript(ReversionFile):
         import json
         import logging
         import codecs
+        import re
         from smks_studio.flow.organ.organ_procs import afterfx
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'replace_dependencies.jsx'))
@@ -251,28 +310,53 @@ class PolishTaskScript(ReversionFile):
         output_path = tempfile.NamedTemporaryFile(delete=False).name
         error_path = tempfile.NamedTemporaryFile(delete=False).name
 
-        args = [self.filename.get().replace('\\', '/'), json.dumps(list(replacements[0])), output_path.replace('\\', '/'),
+        replacements_parameter = []
+        frame_finder = re.compile(r'\d{3}\.')
+        for repl in replacements:
+            is_seq = os.path.splitext(repl[1])[-1] in ['exr', 'png', 'jpg'] and (frame_finder.search(repl[1]) is not None)
+            replacements_parameter.append((repl[0], repl[1], is_seq))
+        args = [self.filename.get().replace('\\', '/'), json.dumps(replacements_parameter), output_path.replace('\\', '/'),
                 error_path.replace('\\', '/')]
         args = [exe_path, '-s',
                 str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % arg for arg in args]), js_script_path.replace('\\', '/')))]
         logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
         return_code = subprocess.call(args)
 
-        if return_code > 1:
-            error_chars = []
-            with codecs.open(error_path, encoding='latin-1') as fp:
-                while 1:
-                    try:
-                        char = fp.read(4).encode('utf-8')
-                    except UnicodeError:
-                        char = '?'
-                    if not char:
-                        break
-                    error_chars.append(char)
-                if error_chars:
-                    raise RuntimeError("Error while running %s: %s\nAfter Return Code: %d" % (js_script_path, ''.join(error_chars), return_code))
+        try:
+            self._handle_error(error_path, return_code)
+        except RuntimeError as e:
+            raise RuntimeError("Error while running %s: %s\n" % (js_script_path, e.message))
+
         yield 0, replacements[0]
 
+    def do_init(self, inputs):
+        import subprocess
+        import tempfile
+        import json
+        import logging
+        import codecs
+        from smks_studio.flow.organ.organ_procs import afterfx
+
+        self.do_add_to_reversion()
+
+        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
+        exe_path = self.edit._get_executable('')
+
+        output_path = tempfile.NamedTemporaryFile(delete=False).name
+        error_path = tempfile.NamedTemporaryFile(delete=False).name
+
+        args = [self.filename.get().replace('\\', '/'), json.dumps(inputs), output_path.replace('\\', '/'),
+                error_path.replace('\\', '/')]
+        args = [exe_path, '-s',
+                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % arg for arg in args]), js_script_path.replace('\\', '/')))]
+        logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
+        return_code = subprocess.call(args)
+
+        try:
+            self._handle_error(error_path, return_code)
+        except RuntimeError as e:
+            raise RuntimeError("Error while running %s: %s\n" % (js_script_path, e.message))
+        self.edit.run('')
 
 
 class OpenAEScriptAction(flow.Action):

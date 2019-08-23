@@ -22,7 +22,7 @@ app.onError = err;
 
 var replacements = [];
 try {
-    var replacements = JSON.parse(args[1].split("\\").join("\\\\"));
+    replacements = JSON.parse(args[1].split("\\").join("\\\\"));
 } catch(e) {
     error("error when reading argument \n" + args[1]);
 }
@@ -34,7 +34,10 @@ if (app.project.file && app.project.file.exists)
     app.exitAfterLaunchAndEval = false;
     current_project_file = app.project.file;
     if (app.project.file.name != project_file.name)
+    {
+        app.project.close(CloseOptions.PROMPT_TO_SAVE_CHANGES);
         project = app.open(project_file);
+    }
     else
         project = app.project;
 }
@@ -44,12 +47,6 @@ else
 }
 
 var result = {};
-print_paths = "";
-for (var i = 0; i < replacements.length; i++)
-{
-    paths = replacements[i];
-    print_paths = print_paths + " " + paths[0];
-}
 for(var i = 1; i <= app.project.numItems; i++) 
 { 
     item = app.project.item(i);
@@ -59,12 +56,16 @@ for(var i = 1; i <= app.project.numItems; i++)
         {
             paths = replacements[j];
             current_name = item.name;
-            if (current_name && item.file.fsName == paths[0])
+            current_path = paths[0];
+            new_path = paths[1];
+            is_seq = paths[2];
+            if (current_name && item.file.fsName == current_path)
             {
-                new_file = new File(paths[1]);
+
+                new_file = new File(new_path);
                 if (new_file.exists)
                 {
-                    if (current_name.indexOf('[0') < 0)
+                    if (!is_seq)
                         item.replace(new_file);
                     else
                         item.replaceWithSequence(new_file, true);
@@ -77,9 +78,9 @@ for(var i = 1; i <= app.project.numItems; i++)
     }
 }
 
+app.project.save(project_file);
 stdout.close();
 stderr.close();
-app.project.save(project_file)
 if (app.exitAfterLaunchAndEval)
 {
     app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);

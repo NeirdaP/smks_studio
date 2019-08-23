@@ -27,7 +27,10 @@ if (app.project.file && app.project.file.exists)
     app.exitAfterLaunchAndEval = false;
     current_project_file = app.project.file;
     if (app.project.file.name != project_file.name)
+    {
+        app.project.close(CloseOptions.PROMPT_TO_SAVE_CHANGES);
         project = app.open(project_file);
+    }
     else
         project = app.project;
 }

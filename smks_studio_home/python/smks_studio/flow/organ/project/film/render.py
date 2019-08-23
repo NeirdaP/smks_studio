@@ -39,6 +39,7 @@ class RenderLayer(ReversionFolder):
     render = flow.Parent(2)
     open = flow.Child(PDPlayer)
     validate_last_version = flow.Child(ValidateLastVersion)
+    _products = flow.Param({})
 
     DEFAULT_PASS = ('rgb', 'rgba')
     
@@ -91,6 +92,43 @@ class RenderLayer(ReversionFolder):
     def path_basename(self):
         shot = self.render.shot
         return self.get_layer_folder_prefix_for_shot(shot) + self.name()
+
+    def update_products_list(self):
+        products = {}
+        files = []
+        root = self.get_direct_read_path()
+        for item in os.listdir(root):
+            file = os.path.join(root, item)
+            if os.path.isdir(file):
+                sub_files = [os.path.join(file, sub_file) for sub_file in os.listdir(file)]
+                files += [sub_file for sub_file in sub_files if os.path.isfile(sub_file)]
+            elif os.path.isfile(file):
+                files.append(file)
+
+        seq_imported = set()
+        for file in sorted(files):
+            if file.endswith('.exr') or file.endswith('.png') or file.endswith('.jpg'):
+                frame = []
+                seq_base = os.path.basename(os.path.dirname(file))
+                basename = os.path.basename(file)
+                for i, char in enumerate(reversed(basename)):
+                    if char.isdigit():
+                        frame.append(char)
+                    elif frame:
+                        i = i + 1
+                        seq_base = basename[:-i]
+                        break
+                if seq_base not in seq_imported:
+                    seq_imported.add(seq_base)
+                    products[seq_base] = file
+                continue
+            products[os.path.basename(file)] = file
+        self._products.set(products)
+
+    def products(self):
+        if not self._products.get():
+            self.update_products_list()
+        return self._products.get()
 
 
 class ExploreRenderLayersAction(ExploreEditAction):
@@ -200,7 +238,7 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
             try:
                 result = child.object_from_path(path)
             except (AttributeError, TypeError):
-                pass
+                passp
             else:
                 if result:
                     return result
