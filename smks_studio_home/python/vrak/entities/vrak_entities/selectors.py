@@ -253,15 +253,9 @@ class MatchExpr(object):
                     last_is_op = False
                     
             tokens.extend(extra)
-                
+        print ' '.join(tokens)
         return ' '.join(tokens)
-        
-        andeds = []
-        for anded in self._expr.split('and'):
-            oreds = ' or '.join([ repr(i) for i in anded.split('or') ])
-            andeds.append(oreds)
-        code = ' and '.join(andeds)
-        return code
+
     
     def code(self):
         if self._code is None:
@@ -627,7 +621,7 @@ class Selector_V2(VRAKEntity):
 
             context = dict(
                 match_flag=match_flag,
-                match_name=lambda pattern, obj=object_name: fnmatch.fnmatch(maya.cmds.ls(obj, shortNames=True)[0], pattern),
+                match_name=lambda pattern, obj=object_name: fnmatch.fnmatch(maya.cmds.ls(obj, shortNames=True)[0].split(':')[-1], pattern),
             )
             return eval(matcher.code(), context, context)
         for object_name in objects:
@@ -641,7 +635,7 @@ class Selector_V2(VRAKEntity):
             import maya.cmds
         except ImportError:
             raise RuntimeError("You must be in maya to execute this action")
-        to_select = cls.match_objects(pattern, maya.cmds.ls('*'))
+        to_select = cls.match_objects(pattern, maya.cmds.ls(shapes=True))
         maya.cmds.select(to_select)
 
     def match(self, objects):
@@ -656,7 +650,6 @@ class Selector_V2(VRAKEntity):
         parents = dict()
         for selected in all_shapes:
             shape_parents = maya.cmds.listRelatives(selected, allParents=True, path=True) or []
-            print shape_parents
             if shape_parents:
                 parent = shape_parents[0]
                 for p in shape_parents:  # in case of instances
@@ -670,7 +663,6 @@ class Selector_V2(VRAKEntity):
             if parent_short_name not in parents:
                 parents[parent_short_name] = cls._MayaParent(parent, catch_vray_attribute)
             parents[parent_short_name].add_child(selected)
-        print parents.items()
         return parents
 
     @classmethod
