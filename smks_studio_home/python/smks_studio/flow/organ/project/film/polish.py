@@ -312,8 +312,8 @@ class PolishTaskScript(ReversionFile):
 
         replacements_parameter = []
         frame_finder = re.compile(r'\d{3}\.')
-        for repl in replacements:
-            is_seq = os.path.splitext(repl[1])[-1] in ['exr', 'png', 'jpg'] and (frame_finder.search(repl[1]) is not None)
+        for repl in replacements[0]:
+            is_seq = os.path.splitext(repl[1])[-1] in ['.exr', '.png', '.jpg'] and (frame_finder.search(repl[1]) is not None)
             replacements_parameter.append((repl[0], repl[1], is_seq))
         args = [self.filename.get().replace('\\', '/'), json.dumps(replacements_parameter), output_path.replace('\\', '/'),
                 error_path.replace('\\', '/')]

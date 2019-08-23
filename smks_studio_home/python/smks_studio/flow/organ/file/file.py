@@ -379,16 +379,18 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
             self._users_entries.set_key(self._file.session_uid(), entries)
 
     def clear(self):
+        import shutil
         for item in self.mapped_items():
             try:
                 if item.is_seq():
-                    os.rmdir(os.path.dirname(os.path.dirname(item.full_path.get())))
+                    shutil.rmtree(os.path.dirname(os.path.dirname(item.full_path.get())))
                 else:
                     os.remove(item.full_path.get())
             except OSError as e:
                 print e
         names = self.mapped_names()
         for name in names:
+            self._files.del_key(name)
             self.remove(name)
         self._users_entries.set_key(self._file.session_uid(), [])
 
@@ -661,6 +663,7 @@ class TrashLocalAction(flow.Action):
             return
         if self.clear_local_dependencies.get():
             self._file.local_pulled_dependencies.clear()
+            self._file.local_pulled_dependencies.touch()
         self._file.trash_local()
 
 
@@ -949,6 +952,7 @@ class File(flow.Object, FileMixin):
 
             for old_path, new_path in changements[0]:
                 self.local_pulled_dependencies.add_item(new_path, self.dependencies.get_item(old_path))
+            self.local_pulled_dependencies.touch()
 
     @classmethod
     def session_uid(cls):
