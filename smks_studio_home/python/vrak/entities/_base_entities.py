@@ -603,17 +603,18 @@ class Render(Executable):
                 maya.cmds.setAttr(vray_settings_node + '.sRGBOn', 1)
             if use_yeti:
                 print('Using Yeti')
-                print(os.environ['MAYA_PLUG_IN_PATH'])
                 try:
                     maya.cmds.loadPlugin('pgYetiMaya.mll')
                     maya.cmds.loadPlugin('pgYetiVRayMaya.mll')
                     maya.mel.eval('source pgYeti;')
                 except Exception as e:
                     print e
-                else:
+                try:
                     clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").replace("pgYetiVRayPreRender", "")
                     maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
                     maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
+                except Exception as e:
+                    print e
             if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
                 print 'Using Golaem'
                 try:
