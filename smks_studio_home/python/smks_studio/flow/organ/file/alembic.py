@@ -52,25 +52,3 @@ class AlembicArchive(ReversionFile):
     
     def path_extension(self):
         return 'abc'
-
-    def get_direct_read_path(self):
-        # Return the VALID version in repository:
-        return self.get_version_path(version='VALID', in_repo=True)
-    
-    def get_future_direct_write_path(self):
-        '''same as get_direct_write_path() but does not prepare the path to be writable.'''
-        return self.get_version_path(version='WORK', in_repo=True)
-    
-    def get_direct_write_path(self):
-        # ensure exists and is reversionned:
-        self.do_add_to_reversion()
-        import time
-        time.sleep(1)
-
-        # Truncate the file to create a WORK revision (this also assert we have or can obtain the rvs lock)
-        with open(self.path(), 'w'):
-            pass
-
-        # Return the WORK version in repository:
-        write_path = self.get_version_path(version='WORK', in_repo=True)
-        return write_path

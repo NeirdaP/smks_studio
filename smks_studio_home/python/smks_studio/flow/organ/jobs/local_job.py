@@ -121,9 +121,11 @@ class LocalJob(flow.Action):
     '''
     ICON = 'job'
 
+    WAIT_STATUS, ERROR_STATUS, WIP_STATUS, DONE_STATUS, CANCELLED_STATUS = "WAIT", "ERROR", "WIP", "DONE", "CANCELLED"
+
     timestamp = flow.Param(0).ui(editor='datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
-    status = flow.Param('Waiting').ui(editable=False)
+    status = flow.Param(WAIT_STATUS).ui(editable=False)
     progress = flow.Param(0).ui(editor='percent').ui(editable=False)
     message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
 
@@ -134,6 +136,8 @@ class LocalJob(flow.Action):
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
 
     show_console = flow.Param(True).ui(editor='bool')
+
+    _should_stop = flow.Param(False).ui(editor='bool')
 
     def compute_child_value(self, child_value):
         if child_value == self.log_filename:
@@ -149,6 +153,12 @@ class LocalJob(flow.Action):
             self.message.set('Error building script:\n%s' % (err,))
             raise
 
+    def should_stop(self):
+        return self._should_stop.get()
+
+    def is_running(self):
+        return self.status.get() == self.WIP_STATUS
+
     def _build_script(self):
         raise NotImplementedError('YOU MUST IMPLEMENT THE _build_script() METHOD!!!')
 
@@ -156,7 +166,7 @@ class LocalJob(flow.Action):
         '''
         This will be called by the worker before excecuting the job script.
         '''
-        self.status.set('WAIT')
+        self.status.set(self.WIP_STATUS)
         self.message.set('')
         self.progress.set(0)
 
@@ -170,7 +180,7 @@ class LocalJob(flow.Action):
         '''
         This will be called by the worker to show the progression.
         '''
-        self.status.set('WIP')
+        self.status.set(self.WIP_STATUS)
         self.message.set('%s/%s %s' % (step, nb_step, message))
         self.progress.set((step*100.0)/nb_step)
 
@@ -178,16 +188,31 @@ class LocalJob(flow.Action):
         '''
         This will be called by the worker if an exception is raised by the job script.
         '''
-        self.status.set('Error')
+        self.status.set(self.ERROR_STATUS)
         self.message.set('Error: %s' % (message,))
 
     def finish(self):
         '''
         This will be called by the worker if the job script ran w/o error.
         '''
-        self.status.set('DONE')
+        self.status.set(self.DONE_STATUS)
         self.progress.set(100)
         self.message.set('Job Finished without error.')
+
+    def cancel(self):
+        '''
+        This will be called by the worker if the job has been cancelled
+        '''
+        self.status.set(self.CANCELLED_STATUS)
+        self.message.set('Job has been cancelled.')
+
+    def final(self):
+        '''
+        This will be called at the very end whatever the job state (normal end, error, cancel, ...)
+        '''
+
+    def stop(self):
+        self._should_stop.set(True)
 
     def submit(self):
         '''
@@ -407,3 +432,61 @@ class RunJobAction(flow.Action):
         self._configure_job(job, button)
         job.submit()
         self._get_jobs(button).touch()
+
+
+class StopCurrentJobAction(flow.Action):
+
+    _jobs = flow.Parent()
+
+    CANCEL, OK = 'Cancel', 'Stop It Now !'
+
+    def allow_context(self, context):
+        return self._jobs.locked()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You are about to ask the current job to stop<br/>\nWould you continue ?")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._jobs.unlock()
+
+
+class SingleRunningJobs(Jobs):
+    """
+    Jobs which forbids many jobs to run at the same time
+    """
+
+    running_job = flow.relations.Connection(LocalJob).ui(editable=False)
+    stop_current_job = flow.Child(StopCurrentJobAction)
+
+    def create_job(self):
+        if self.running_job.get():
+            raise RuntimeError("Cannot run a new Job when another is currently running")
+        job = super(SingleRunningJobs, self).create_job()
+        return job
+
+    def unlock(self):
+        import time
+        current_job = self.running_job.get()
+        if current_job:
+            i, end = 0, 10
+            while current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
+                                                   OrganLocalJob.CANCELLED_STATUS):
+                current_job.stop()
+                time.sleep(1)
+                i = i + 1
+                if i > end:
+                    break
+            self.running_job.set(None)
+
+    def lock(self, job):
+        self.unlock()
+        self.running_job.set(job)
+
+    def locked(self):
+        return self.running_job.get() is not None

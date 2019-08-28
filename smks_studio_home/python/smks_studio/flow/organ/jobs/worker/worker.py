@@ -1,8 +1,13 @@
 from __future__ import print_function
 
 import sys, os
+import signal
 
 from kabaret.app.session import KabaretSession
+
+
+class CancelException(Exception):
+    pass
 
 
 class WriteTee(object):
@@ -44,17 +49,31 @@ class WorkerSession(KabaretSession):
 
         self.job_oid = job_oid
 
+        for sig in (signal.SIGABRT, signal.SIGTERM):
+            signal.signal(sig, self.cancel)
+
+    def cancel(self):
+        self.job.stop()
+        if self.job.is_running():
+            self.job.cancel()
+
     def execute_job(self):
         print('######### EXECUTING CLIENT ACTION OBJECT', self.job_oid)
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
 
         # execute the script
+        if self.job.should_stop():
+            self.job.cancel()
+            return
+
         try:
             script = self.job.get_script()
             self.job.start()
             namespace = dict(worker=self)
             exec (script, namespace, namespace)
+        except CancelException:
+            self.cancel()
         except Exception as err:
             import traceback
             import time
@@ -69,6 +88,7 @@ class WorkerSession(KabaretSession):
                 time.sleep(1)
         else:
             self.job.finish()
+        self.job.final()
         print('######### JOB END')
 
     def set_log_filename(self, filename):
@@ -98,10 +118,14 @@ class WorkerSession(KabaretSession):
         self._stdout = None
 
     def message(self, message):
+        if self.job.should_stop():
+            raise CancelException()
         print('MESSAGE:', message)
         self.job.show_message(message)
 
     def set_progress(self, step, nb_step, message):
+        if self.job.should_stop():
+            raise CancelException()
         print('PROGRESS: %s/%s %s' % (step, nb_step, message))
         self.job.set_progress(step, nb_step, message)
 

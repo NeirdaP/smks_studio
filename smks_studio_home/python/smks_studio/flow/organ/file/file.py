@@ -6,10 +6,12 @@ import getpass
 import kabaret.flow as flow
 from .path import FileMixin, FolderMixin
 from ..action.edit_action import ExploreEditAction
-from ..jobs.local_job import RunJobAction, Jobs, OrganLocalJob
+from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
 from ..utils.html import HtmlInfoLine
 
 from browsing.browser import BrowserItem
+
+from smks_kabaret.values import UserValue
 
 
 class UpdateDependencies(flow.Action):
@@ -455,7 +457,10 @@ class PackageJob(OrganLocalJob):
         step = 0
 
         worker.set_progress(step, nb_step, 'Updating Dependencies')
-        self._dependencies.list.update()
+        if not self._file.local_mode.get():
+            self._dependencies.list.update()
+        else:
+            worker.message("Skip dependencies scanning while local mode is active.")
 
         dependencies = self._dependencies.get_dependencies_positions()
 
@@ -509,7 +514,7 @@ class PackageJob(OrganLocalJob):
         return "worker.job.run_job(worker)"
 
 
-class PackageJobs(Jobs):
+class PackageJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -554,43 +559,35 @@ class Dependencies(flow.Object):
         return self.list.get_item(path)
 
 
-class UserValue(flow.values.HashValue):
-
-    def get(self):
-        key = getpass.getuser()
-        if not self.has_key(key):
-            self.set_key(key, {})
-
-    def set(self, value):
-        pass
-
-
 class PullAction(RunJobAction):
 
     ICON = 'pull'
 
     _file = flow.Parent()
 
+    pull_work = flow.Param(False).ui(editor='bool')
     clear_local_dependencies = flow.SessionParam(False).ui(editor='bool')
 
-    CANCEL = 'Cancel'
+    CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
     def allow_context(self, context):
-        return not self._file.has_local_file()
+        return True
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        if self._get_jobs('').locked.get():
-            self.message.set("A job is already running !")
-            return [self.CANCEL]
+        if self._get_jobs('').running_job.get():
+            self.message.set("<font color='#AA5555'><b>A job is already running !</b></font>")
+            return [self.CANCEL, self.FORCE]
         buttons = super(PullAction, self).get_buttons()
-        message = []
+        message = ["This action pull all dependencies to your local workspace and update work file to refer to"
+                   " the new paths."]
         if self._file._user_who_pulled.get():
             message.append("<font color='orange'>The following sessions have already pulled this asset:</font>%s<br/>\n" %
                            "\n<br/>".join([" - %s" % user for user in self._file._user_who_pulled.get()]))
-        message.append("Pull to \n%s" % self._file.local_file.get())
+        message.append("Tick 'Pull Work' to pull <font color='#BBB'>%s</white> into \n<font color='#BBB'>%s</white>"
+                       % (self._file.path(), self._file.local_file.get()))
         self.message.set("<br/>\n".join(message))
         return buttons
 
@@ -598,13 +595,21 @@ class PullAction(RunJobAction):
         return self._file.pull_jobs
 
     def _configure_job(self, job, button):
-        pass
+        job.only_dependencies.set(not self.pull_work.get())
 
     def run(self, button):
+        import time
+
         if button != self.CANCEL:
+            if button == self.FORCE:
+                self._get_jobs('').unlock()
             if self.clear_local_dependencies.get():
                 self._file.local_pulled_dependencies.clear()
-            return super(PullAction, self).run(button)
+            result = super(PullAction, self).run(button)
+            time.sleep(5)
+            if result:
+                return result.update(self.get_result(goto=self._file.oid()))
+            return self.get_result(goto=self._file.oid())
 
 
 class UpdateLocalDependencies(RunJobAction):
@@ -612,18 +617,18 @@ class UpdateLocalDependencies(RunJobAction):
     ICON = 'pull'
 
     _file = flow.Parent()
-    CANCEL = 'Cancel'
+    CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
     def allow_context(self, context):
-        return self._file.has_local_file()
+        return self._file.local_mode.get()
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        if self._get_jobs('').locked.get():
-            self.message.set("A job is already running !")
-            return [self.CANCEL]
+        if self._get_jobs('').running_job.get():
+            self.message.set("<font color='#AA5555'><b>A job is already running !</b></font>")
+            return [self.CANCEL, self.FORCE]
         buttons = super(UpdateLocalDependencies, self).get_buttons()
         self.message.set("Update %s" % self._file.local_dependencies_path())
         return buttons
@@ -636,6 +641,8 @@ class UpdateLocalDependencies(RunJobAction):
 
     def run(self, button):
         if button != self.CANCEL:
+            if button == self.FORCE:
+                self._get_jobs('').unlock()
             return super(UpdateLocalDependencies, self).run(button)
 
 
@@ -673,17 +680,17 @@ class PushAction(RunJobAction):
 
     _file = flow.Parent()
 
-    remove_local = flow.Param(False).ui(editor='bool', editable=False)
+    remove_local = flow.Param(False).ui(editor='bool')
 
-    CANCEL = 'Cancel'
+    CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
-    def allow_context(self, context):
-        return self._file.has_local_file()
+    # def allow_context(self, context):
+    #     return self._file.local_mode.get()
 
     def get_buttons(self):
-        if self._get_jobs('').locked.get():
-            self.message.set("A job is already running !")
-            return [self.CANCEL]
+        if self._get_jobs('').running_job.get():
+            self.message.set("<font color='#AA5555'><b>A job is already running !</b></font>")
+            return [self.CANCEL, self.FORCE]
         buttons = super(PushAction, self).get_buttons()
         self.message.set("Push the current work to server")
         return buttons
@@ -695,8 +702,16 @@ class PushAction(RunJobAction):
         job.remove_local.set(self.remove_local.get())
 
     def run(self, button):
-        if button != self.CANCEL:
-            return super(PushAction, self).run(button)
+        import time
+        if button == self.CANCEL:
+            return
+        if button == self.FORCE:
+            self._get_jobs('').unlock()
+        result = super(PushAction, self).run(button)
+        time.sleep(5)
+        if result:
+            return result.update(self.get_result(goto=self._file.oid()))
+        return self.get_result(goto=self._file.oid())
 
 
 class PullJob(OrganLocalJob):
@@ -710,19 +725,18 @@ class PullJob(OrganLocalJob):
             self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
 
-    def finish(self):
-        super(PullJob, self).finish()
-        self._file.filename.touch()
-        self._file.touch()
-        self._jobs.locked.set(False)
-
-    def on_error(self, message):
-        super(PullJob, self).on_error(message)
-        self._jobs.locked.set(False)
-
     def start(self):
         super(PullJob, self).start()
-        self._jobs.locked.set(True)
+        self._jobs.lock(self)
+
+    def final(self):
+        super(PullJob, self).final()
+        self._file.filename.touch()
+        self._file.touch()
+        self._jobs.unlock()
+
+    def watch_progress(self, worker, progression):
+        worker.set_progress(progression*100, 100, 'Pulling')
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -731,23 +745,16 @@ class PullJob(OrganLocalJob):
 
         worker.set_progress(step, nb_step, 'Pulling')
         if self.only_dependencies.get():
-            self._file.pull_dependencies()
+            self._file.pull_dependencies(lambda progression: self.watch_progress(worker, progression))
         else:
-            self._file.pull_to_local()
+            self._file.pull_to_local(lambda progression: self.watch_progress(worker, progression))
         worker.set_progress(nb_step, nb_step, "Done.")
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
 
 
-class PullJobs(Jobs):
-
-    locked = flow.Param(False).ui(editable=False, hidden=True)
-
-    def create_job(self):
-        if self.locked.get():
-            return None
-        return super(PullJobs, self).create_job()
+class PullJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -765,19 +772,15 @@ class PushJob(OrganLocalJob):
             self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
 
-    def finish(self):
-        super(PushJob, self).finish()
-        self._file.filename.touch()
-        self._file.touch()
-        self._jobs.locked.set(False)
-
-    def on_error(self, message):
-        super(PushJob, self).on_error(message)
-        self._jobs.locked.set(False)
-
     def start(self):
         super(PushJob, self).start()
-        self._jobs.locked.set(True)
+        self._jobs.lock(self)
+
+    def final(self):
+        super(PushJob, self).final()
+        self._file.filename.touch()
+        self._file.touch()
+        self._jobs.unlock()
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -792,14 +795,7 @@ class PushJob(OrganLocalJob):
         return "worker.job.run_job(worker)"
 
 
-class PushJobs(Jobs):
-
-    locked = flow.Param(False).ui(editable=False, hidden=True)
-
-    def create_job(self):
-        if self.locked.get():
-            return None
-        return super(PushJobs, self).create_job()
+class PushJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -816,12 +812,13 @@ class File(flow.Object, FileMixin):
     local_file = flow.Computed().ui(hidden=True)
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
     _user_who_pulled = flow.OrderedStringSetParam()
+    local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
 
     explore = flow.Child(ExploreEditAction)
     dependencies = flow.Child(Dependencies)
 
     pull_action = flow.Child(PullAction).ui(label="Pull to Local")
-    update_local_dependencies_action = flow.Child(UpdateLocalDependencies).ui(label="Update Local Dependencies")
+    update_local_dependencies_action = flow.Child(UpdateLocalDependencies).ui(hidden=True, label="Update Local Dependencies")
     trash_local_file = flow.Child(TrashLocalAction)
     push_action = flow.Child(PushAction).ui(label="Push to Server")
 
@@ -926,15 +923,25 @@ class File(flow.Object, FileMixin):
 
     def working_path(self):
         if self.has_local_file():
-            return self.local_file.get()
-        return super(File, self).path()
+            if File.file_modification_date(self.local_file.get()) > File.file_modification_date(self.path()):
+                return self.local_file.get()
+        return self.path()
 
     def local_dependencies_path(self):
         dirname = os.path.dirname(self.local_file.get())
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
-    def pull_dependencies(self):
+    def pull_dependencies(self, progress_visitor=None):
+        if not progress_visitor:
+            progress_visitor = lambda progression: None
+
+        if not self.local_mode.get():
+            self.dependencies.update()
+
+        self.local_mode.set(True)
         dependencies = self.dependencies.get()
+        end = float(len(dependencies))
+        i = 0.0
         if dependencies:
             changements = dict({0: set()})
             dependencies_path = self.local_dependencies_path()
@@ -944,11 +951,15 @@ class File(flow.Object, FileMixin):
                 pass
 
             for old_path, new_path in self.package(dependencies_path):
+                i = i + 1
                 if old_path != new_path:
                     changements[0].add((old_path, new_path))
+                progress_visitor(i / end)
 
+            end = end + len(changements[0])
             for file_pos, current_replacement in self.replace_paths_in_file(changements):
-                pass
+                i = i + 1
+                progress_visitor(i / end)
 
             for old_path, new_path in changements[0]:
                 self.local_pulled_dependencies.add_item(new_path, self.dependencies.get_item(old_path))
@@ -962,20 +973,24 @@ class File(flow.Object, FileMixin):
             platform.node()
         )
 
-    def pull_to_local(self):
+    def pull_to_local(self, progress_visitor=None):
         import shutil
+
+        if not progress_visitor:
+            progress_visitor = lambda progression: None
 
         directory = os.path.dirname(self.local_file.get())
         try:
             os.makedirs(directory)
         except OSError:
             pass
-        self.dependencies.update()
 
         shutil.copyfile(self.path(), self.local_file.get())
         self.filename.touch()
         self.touch()
-        self.pull_dependencies()
+
+        self.pull_dependencies(progress_visitor)
+
         self._user_who_pulled.add(self.session_uid(), 0)
 
     def replace_paths_in_file(self, replacements):
@@ -1043,7 +1058,7 @@ class File(flow.Object, FileMixin):
             yield (dependency.pattern.get(), new_path)
 
     def update_local_dependencies(self):
-        if not self.has_local_file():
+        if not self.local_mode.get():
             return
         destination_path = self.local_dependencies_path()
         for dependency in self.local_pulled_dependencies.mapped_items():
@@ -1054,24 +1069,21 @@ class File(flow.Object, FileMixin):
     def trash_local(self):
         import shutil
 
-        local_file = self.local_file.get()
+        if self.has_local_file():
+            local_file = self.local_file.get()
 
-        file_path, file_ext = os.path.splitext(local_file)
-        trash_dst = os.path.join(self.root().project().local_trash_path(), file_path + '%04d' + file_ext)
+            file_path, file_ext = os.path.splitext(local_file)
+            trash_dst = os.path.join(self.root().project().local_trash_path(), file_path + '%04d' + file_ext)
 
-        i = 1
-        while os.path.exists(trash_dst % i):
-            i = i + 1
+            i = 1
+            while os.path.exists(trash_dst % i):
+                i = i + 1
 
-        shutil.move(local_file, trash_dst % i)
-        self._user_who_pulled.remove(self.session_uid())
+            shutil.move(local_file, trash_dst % i)
+            self._user_who_pulled.remove(self.session_uid())
 
     def push_to_remote(self, remove_local):
         import shutil
-
-        local_file = self.local_file.get()
-        if not os.path.exists(self.local_file.get()):
-            raise RuntimeError("Cannot push to remote, the local file does not exists")
 
         changements = dict({0: set()})
         for dependency in self.local_pulled_dependencies.mapped_items():
@@ -1080,10 +1092,12 @@ class File(flow.Object, FileMixin):
         for file_pos, current_changement in self.replace_paths_in_file(changements):
             pass
 
-        shutil.copyfile(local_file, self.path())
+        if os.path.realpath(self.working_path()) != os.path.realpath(self.path()):
+            shutil.copyfile(self.working_path(), self.path())
         if remove_local:
             self.trash_local()
 
+        self.local_mode.set(False)
         self.touch()
         self.filename.touch()
 
