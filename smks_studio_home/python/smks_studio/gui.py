@@ -60,8 +60,13 @@ class Run_Action(Cmd):
         except Exception as e:
             import traceback
             import logging
-            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
-                                                           (self.oid, e.__class__.__name__, e.message))
+            import sys
+
+            exc_type, exc_value, exc_traceback = sys.exc_info()
+
+            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s\n\n%s" %
+                                                           (self.oid, e.__class__.__name__, str(e),
+                                                            '\n'.join(traceback.format_exception(exc_type, exc_value, exc_traceback))))
 
 
 class SmksFlow(Flow):
@@ -296,11 +301,16 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
 
-    def start_log(self):
+    def start_log(self, debug):
         import logging
         import time
         import os
         import getpass
+        import sys
+
+        if not debug:
+            sys.stdout = StreamRedirection(sys.stdout)
+            sys.stderr = StreamRedirection(sys.stderr)
 
         try:
             os.makedirs(self.LOG_PATH)
@@ -310,18 +320,25 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         logger = logging.getLogger('kabaret')
         formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n\t%(message)s\n")
 
-        handler = MessageBoxLogger()
-        handler.setLevel(logging.ERROR)
-        logger.addHandler(handler)
-        handler = logging.StreamHandler(open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
-        handler.setLevel(logging.WARN)
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-        handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
-                             'Error Occurred !', credentials=('supa.bugs@gmail.com', 'supamonk09,'))
-        handler.setLevel(logging.ERROR)
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
+        if not debug:
+            handler = MessageBoxLogger()
+            handler.setLevel(logging.ERROR)
+            logger.addHandler(handler)
+            handler = logging.StreamHandler(open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
+            handler.setLevel(logging.WARN)
+            handler.setFormatter(formatter)
+            logger.addHandler(handler)
+            handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
+                                 'Error Occurred !', credentials=('supa.bugs@gmail.com', 'supamonk09,'))
+            handler.setLevel(logging.ERROR)
+            handler.setFormatter(formatter)
+            logger.addHandler(handler)
+        else:
+            handler = logging.StreamHandler(
+                open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
+            handler.setLevel(logging.DEBUG)
+            handler.setFormatter(formatter)
+            logger.addHandler(handler)
 
         logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
@@ -335,8 +352,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         import logging
         from qtpy import QtWidgets
 
-        if not self.debug_mode:
-            self.start_log()
+        self.start_log(self.debug_mode)
 
         app = QtWidgets.QApplication(sys.argv)
         QtWidgets.QApplication.setOrganizationName("Supamonks")
@@ -412,10 +428,6 @@ def configuration_from_preset(preset_name):
 
 
 def run_session(session_name, host, port, cluster_name, db, password, debug):
-    import sys
-    sys.stdout = StreamRedirection(sys.stdout)
-    sys.stderr = StreamRedirection(sys.stderr)
-
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start()
