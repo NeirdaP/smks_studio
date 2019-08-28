@@ -208,14 +208,6 @@ class Asset(flow.Object, FolderMixin):
     
     def _get_thumbnail_path(self):
         return os.path.join(self.path(), 'thumbnails', self.name()+'_thumbnail.png')
-     
-#    def debug_info(self):
-#        try:
-#            import reversion
-#        except Exception as err:
-#            import traceback
-#            return traceback.format_exc()
-#        return str(reversion)
     
     def asset_type_name(self):
         return self.__class__.__name__.upper()
@@ -229,9 +221,6 @@ class Asset(flow.Object, FolderMixin):
 
     def get_settings(self):
         return self.bank.settings
-    
-#    def get_render_camera_name(self):
-#        return None
 
     def _sync_with_disk(self, logger, recursive=False):
         self.usable.set(True)
@@ -262,7 +251,7 @@ class Asset(flow.Object, FolderMixin):
 
         try:
             self.asset_cofig
-        except Exception:
+        except AttributeError:
             pass
         else:
             self.asset_cofig.has_hair.set(self.hair.scene.exists.get())
@@ -290,8 +279,6 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
         super(_CrossProjectAssetRef_, self).set(new_source_object)
 
     def get(self):
-        # print('GET SOURCE FOR', self.oid())
-        # print('   >', self.get_source_oid())
         if self.source_object is None:
             source_oid = self.get_source_oid()
             if source_oid is None:
@@ -300,6 +287,7 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
         return self.source_object
 
 GrabAction.from_asset.related_type = _CrossProjectAssetRef_
+
 
 class AssetConfig(flow.Object):
 
@@ -430,7 +418,7 @@ class CamAssetConfig(NoHairAssetConfig):
             AssetType=self.asset.asset_type_name(),
             BankName=self.asset.bank.name()
         )
-        return self.render_cam_name.get()%tokens
+        return self.render_cam_name.get() % tokens
 
 class Cam(Asset):
 
