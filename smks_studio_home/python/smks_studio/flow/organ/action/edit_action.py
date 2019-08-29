@@ -11,9 +11,12 @@ class EditAction(flow.Action):
     TRACK_PROCESS = True
     EDITOR_NAME = 'Editor'
 
+    CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Open Anyway'
+
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
         self.popen = None
+        self._ask_wait = False
 
     def allow_context(self, context):
         return True
@@ -104,31 +107,44 @@ class EditAction(flow.Action):
         if self.is_running():
             self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
             return ['Open another one...']
-        else:
-            return []
+        if self._ask_wait:
+            return [self.CANCEL, self.FORCE]
+        return []
 
     def needs_dialog(self):
+        self._ask_wait = False
         if self.is_running():
             return True
-        else:
-            return False
+        try:
+            if self._get_edited_object().pull_jobs.locked():
+                self.message.set("<font color='#BBB'><b>Please wait while pulling assets...</b></font>")
+                self._ask_wait = True
+                return True
+        except (AttributeError, NotImplementedError) as e:
+            print e
+        return False
 
     def run(self, button):
+        if button == self.CANCEL:
+            return
         if self.is_running():
             if button != 'Open another one...':
                 self.message.set(self.message.get() + '!!')
                 return
-        self.message.set('Running the %s.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
-
-        command_args = self._get_command_args(button)
-        if command_args is None:
+        if self._ask_wait and button != self.FORCE:
             return
-        env = self.get_environment_dict(button)
+
+        self.message.set('Running the %s.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
 
         try:
             self._get_edited_object().update_local_dependencies()
         except (AttributeError, NotImplementedError) as e:
             print e
+
+        command_args = self._get_command_args(button)
+        if command_args is None:
+            return
+        env = self.get_environment_dict(button)
 
         logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
             '',

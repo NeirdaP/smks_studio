@@ -14,7 +14,7 @@ from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
 from ..utils.html import HtmlInfoLine
 from ..organ_procs import utils as reversion_utils
 
-from ..file.file import File, Folder
+from ..file.file import File, Folder, PushJobs, PushJob, PushAction
 from ..file.browsing.browser import Browser
 
 # smks_studio imports
@@ -453,7 +453,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
         row.update(
             dict(
                 Time=time.ctime(item.time.get()),
-                Versions=', '.join(item.versions.get()),
+                Versions='next_action, '.join(item.versions.get()),
                 Owner=item.owner.get(),
                 Exists=not item.file_exists.get() and 'X' or '',
                 Message=item.message.get().strip().replace('\n', ' | '),
@@ -514,9 +514,33 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 class PublishSceneAction(_AbstractPublishAction):
 
     _file = flow.Parent()
-    
+
     def _file_object(self):
         return self._file
+
+    def get_buttons(self):
+        if self._file.local_mode.get():
+            return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]
+        return super(PublishSceneAction, self).get_buttons()
+
+    def run(self, button):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowDialogView
+
+        if button == self._CANCEL_BUTTON:
+            return
+        if self._file.local_mode.get():
+            self._file._push_and_publish.publish_message.set(self.publish_message.get())
+            self._file._push_and_publish.validate.set(self.validate.get())
+            return self.get_result(next_action=self._file._push_and_publish.oid())
+        super(PublishSceneAction, self).run(button)
+
+
+class PublishFolderAction(_AbstractPublishAction):
+
+    _folder = flow.Parent()
+
+    def _file_object(self):
+        return self._folder
 
 
 class PublishScenesAction(flow.Action):
@@ -1113,12 +1137,93 @@ class _Reversion_MIXIN(object):
     def get_future_direct_write_path(self):
         '''same as get_direct_write_path() but does not prepare the path to be writable.'''
         return self.get_version_path(version='WORK', in_repo=True)
-        
+
+
+class PushAndPublishJob(PushJob):
+
+    publish = flow.Param(False).ui(editor='bool')
+    stash = flow.Param(False).ui(editor='bool')
+    publish_message = flow.Param("")
+    also_validate = flow.Param(False).ui(editor='bool')
+
+    def run_job(self, worker):
+        import tempfile
+        import shutil
+
+        worker.set_log_filename(self.get_log_filename())
+        nb_step = 4
+        step = 0
+
+        stash_file = ''
+        if self.stash.get():
+            stash_file = tempfile.mktemp()
+            worker.set_progress(step, nb_step, "Stash Push.")
+            shutil.copyfile(self._file.working_path(), stash_file)
+
+        step = step + 1
+        worker.set_progress(step, nb_step, 'Pushing')
+        self._file.push_to_remote(self.remove_local.get())
+
+        step = step + 1
+        worker.set_progress(step, nb_step, "Publish.")
+        if self.publish.get():
+            self._file.do_publish(self.publish_message.get(), self.also_validate.get())
+
+        step = step + 1
+        if self.stash.get():
+            worker.set_progress(step, nb_step, "Stash Pop.")
+            shutil.copyfile(stash_file, self._file.working_path())
+
+        worker.set_progress(nb_step, nb_step, "Done.")
+
+
+class PushAndPublishJobs(PushJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return PushAndPublishJob
+
+
+class PushAndPublishAction(PushAction):
+
+    remove_local = flow.Param(PushAction.remove_local.get_default_value,
+                              PushAction.remove_local.related_type).ui(editor='bool', hidden=True)
+    publish_message = flow.Param("").ui()
+    validate = flow.Param(False).ui(editor='bool')
+    stash = flow.Param(False).ui(editor='bool', label="Keep Local Mode")
+
+    def _configure_job(self, job, button):
+        job.publish.set(True)
+        job.publish_message.set(self.publish_message.get())
+        job.also_validate.set(self.validate.get())
+        job.stash.set(self.stash.get())
+        job.remove_local.set(not self.stash.get())
+
+
+class PushAndAskPublishAction(PushAction):
+
+    publish = flow.SessionParam(True).ui(editor='bool')
+
+    def _configure_job(self, job, button):
+        job.publish.set(False)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if self.publish.get():
+            self._file._push_and_publish.remove_local.set(self.remove_local.get())
+            return self.get_result(next_action=self._file._push_and_publish.get())
+        return super(PushAndAskPublishAction, self).run(button)
+
+
 
 class ReversionFile(_Reversion_MIXIN, File):
     
     _parent = flow.Parent()
-    
+
+    push_action = flow.Child(PushAndAskPublishAction).ui(hidden=True)
+    _push_and_publish = flow.Child(PushAndPublishAction)
+
     is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
     add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
     
@@ -1130,13 +1235,14 @@ class ReversionFile(_Reversion_MIXIN, File):
 
     publish = flow.Child(PublishSceneAction)
 
+    push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
+
     def object_from_path(self, path):
         basename = os.path.basename(path)
         basename = basename.split('=')[-1]
         if basename == self.path_basename():
             return self
         return None
-
 
 
 class ReversionFolder(_Reversion_MIXIN, Folder):
@@ -1153,7 +1259,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
     trash_work = flow.Child(TrashWorkAction)
     history = flow.Child(ReversionFileHistory)
 
-    publish = flow.Child(PublishSceneAction)
+    publish = flow.Child(PublishFolderAction)
 
     def get_version_folder(self, version, revision=None, in_repo=False):
         '''
