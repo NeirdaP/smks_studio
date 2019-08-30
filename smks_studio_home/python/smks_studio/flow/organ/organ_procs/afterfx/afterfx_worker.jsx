@@ -41,7 +41,7 @@ function err(errString) { stderr.writeln(errString); progress_dialog.close();}
 app.onError = err;
 
 var current_project_file = null;
-if (app.project.numItems > 1)
+if (app.project.numItems > 0)
 {
     app.exitAfterLaunchAndEval = false;
 }
@@ -57,7 +57,7 @@ function open_project() {
     if (open)
     {
         current_project_file = app.project.file;
-        if (app.project.numItems > 1)
+        if (app.project.numItems > 0)
             app.project.close(CloseOptions.SAVE_CHANGES);
          project = app.open(project_file);
     }
@@ -68,14 +68,14 @@ function open_project() {
 function new_project() {
     open = false;
     if (!app.project.file || !app.project.file.exists)
-        open = true
+        open = true;
     else
-        open = app.project.file.absoluteURI != project_file.absoluteURI
+        open = app.project.file.absoluteURI != project_file.absoluteURI;
 
     if (open)
     {
         current_project_file = app.project.file;
-        if (app.project.numItems > 1)
+        if (app.project.numItems > 0)
             app.project.close(CloseOptions.SAVE_CHANGES);
         project = app.newProject();
     }

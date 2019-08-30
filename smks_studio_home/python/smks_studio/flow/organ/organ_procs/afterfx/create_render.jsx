@@ -14,7 +14,7 @@ for(var i=1; i <= app.project.numItems; i++)
 
 if (main_comp)
 {
-    new_render = app.project.renderQueue.items.add(app.project.activeItem);
+    new_render = app.project.renderQueue.items.add(main_comp);
     for (var i=1; i <=new_render.numOutputModules; ++i) {
         var curOM = new_render.outputModule(i);
 
@@ -24,3 +24,4 @@ if (main_comp)
 }
 
 app.endUndoGroup();
+save_project();
