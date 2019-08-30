@@ -55,15 +55,16 @@ class CutComp(ReversionFile):
 
         dependencies = dict()
 
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx'))
+        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx')).replace('\\', '/')
+        worker_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')).replace('\\', '/')
         exe_path = self.edit._get_executable('')
 
         output_path = tempfile.NamedTemporaryFile(delete=False).name
         error_path = tempfile.NamedTemporaryFile(delete=False).name
 
-        paths = [self.path().replace('\\', '/'), output_path.replace('\\', '/'), error_path.replace('\\', '/')]
+        paths = [self.path(), js_script_path, output_path.replace('\\', '/'), error_path.replace('\\', '/')]
         args = [exe_path, '-s',
-                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % p for p in paths]), js_script_path.replace('\\', '/')))]
+                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % p for p in paths]), worker_path))]
         logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
         return_code = subprocess.call(args)
 

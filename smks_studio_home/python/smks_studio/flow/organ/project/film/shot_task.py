@@ -57,6 +57,9 @@ class ShotTask(Task):
     def get_settings(self):
         return self.shot.get_settings()
 
+    def get_duration(self):
+        return int(self.shot.montage.last.get() - self.shot.montage.first.get())
+
     def get_maya_settings(self):
         return self.get_settings().maya
 

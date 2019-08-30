@@ -1,46 +1,21 @@
-﻿function error(message)
-{
-    alert(message);
-    app.exitCode = 2;
-    throw new Error(message);
-    app.quit();
-}
-if (typeof(args) === "undefined")
-{
-    error("no arguments !");
-}
-app.beginSuppressDialogs();
-
-$.evalFile("I:/bin/AEScript/rootscript.jsx");
-var stdout = new File(args[2]) ;
-var stderr = new File(args[3]) ;
-stdout.open("w");
-stderr.open("w");
-
-function err(errString) { stderr.writeln(errString); stderr.flush();}
-app.onError = err;
-
+﻿var main_comp_name = args[1];
+var comp_settings = {};
 var inputs = [];
 try {
-    inputs = JSON.parse(args[1].split("\\").join("\\\\"));
+    comp_settings = JSON.parse(args[2]);
 } catch(e) {
-    error("error when reading argument \n" + args[1]);
+    error("error when reading argument \n" + args[2]);
+}
+try {
+    inputs = JSON.parse(args[3].split("\\").join("\\\\"));
+} catch(e) {
+    error("error when reading argument \n" + args[3]);
 }
 
-var project_file = new File(args[0]);
-var current_project_file = null;
-if (app.project.file && app.project.file.exists)
-{
-    app.exitAfterLaunchAndEval = false;
-    current_project_file = app.project.file;
-    if (app.project.file.name != project_file.name)
-    {
-        app.project.close(CloseOptions.PROMPT_TO_SAVE_CHANGES);
-    }
-}
-app.newProject();
-project = app.project;
-for(var i = 0; i < inputs.length; i++) 
+new_project();
+app.project.items.addComp(main_comp_name, comp_settings['width'], comp_settings['height'], 1, comp_settings['duration'], comp_settings['frame_rate'])
+
+for(var i = 0; i < inputs.length; i++)
 { 
     name = inputs[i][0];
     path = inputs[i][1];
@@ -58,19 +33,7 @@ for(var i = 0; i < inputs.length; i++)
     catch(e) {
         stderr.writeln(e.toString());
     }
+    progress(5.0 + 90.0 * i /inputs.length);
 }
 
-app.project.save(project_file);
-stdout.close();
-stderr.close();
-if (app.exitAfterLaunchAndEval)
-{
-    app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
-    app.exitCode = 0;
-    app.quit();
-}
-else
-{
-    if (current_project_file)
-         app.open(current_project_file);
-}
+save_project()
