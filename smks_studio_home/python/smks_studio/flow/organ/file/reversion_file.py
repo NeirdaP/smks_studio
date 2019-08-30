@@ -453,7 +453,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
         row.update(
             dict(
                 Time=time.ctime(item.time.get()),
-                Versions='next_action, '.join(item.versions.get()),
+                Versions=', '.join(item.versions.get()),
                 Owner=item.owner.get(),
                 Exists=not item.file_exists.get() and 'X' or '',
                 Message=item.message.get().strip().replace('\n', ' | '),
