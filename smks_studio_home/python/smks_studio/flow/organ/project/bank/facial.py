@@ -137,12 +137,6 @@ class Facial(AssetTask):
     def on_validate(self, rvs_file):
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-        
-        bakake = self.on_validate_options.bakake.get()
-        if bakake:
-            self.log.add_entry('Validate', 'BAKAKEEEEEE !!!')
-        else:
-            self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
 
     def summary(self):
         return self.scene.summary()
