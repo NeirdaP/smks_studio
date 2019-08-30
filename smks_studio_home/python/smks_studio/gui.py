@@ -393,6 +393,11 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if got_jobs:
             jobs_actor.Jobs(self)
+            
+    def log(self, context, *words):
+        if 'broadcast' in context.lower():
+            return
+        super(SmksGuiSession, self).log(context, *words)
 
 
 def configuration_from_preset(preset_name):
