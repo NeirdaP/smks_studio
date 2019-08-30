@@ -57,8 +57,9 @@ function open_project() {
     if (open)
     {
         current_project_file = app.project.file;
-        app.project.close(CloseOptions.SAVE_CHANGES);
-        project = app.open(project_file);
+        if (app.project.numItems > 1)
+            app.project.close(CloseOptions.SAVE_CHANGES);
+         project = app.open(project_file);
     }
     else
         project = app.project;
@@ -74,7 +75,8 @@ function new_project() {
     if (open)
     {
         current_project_file = app.project.file;
-        app.project.close(CloseOptions.SAVE_CHANGES);
+        if (app.project.numItems > 1)
+            app.project.close(CloseOptions.SAVE_CHANGES);
         project = app.newProject();
     }
     else

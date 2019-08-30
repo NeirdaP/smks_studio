@@ -1,12 +1,11 @@
 import os
 
 import kabaret.flow as flow
-from ..action.afterfx import AfterFXEdit
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExploreEditAction
 from ..file.browsing.browser import FolderBrowser
 from ..file.path import FolderMixin
-from ..file.reversion_file import ReversionFile, ReversionFolder
+from ..file.afterfx import AfterFXScript
 
 from ..utils.flow_utils import SyncWithDiskAction
 
@@ -19,114 +18,21 @@ class ExploreFolderMixinEditAction(ExploreEditAction):
         return self._file.path()
 
 
-class CutComp(ReversionFile):
-    
-    ICON = 'afterfx'
-    
+class CutComp(AfterFXScript):
+
     cut = flow.Parent()
 
-    edit = flow.Child(AfterFXEdit)
-        
     def path_extension(self):
         return 'aep'
     
     def path_basename(self):
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
-        
-        
+
         cut_name = self.cut.name()
         edit_name = self.cut.edit.name()
         
         return '%s_%s-%s%s' % (edit_name, cut_name, self.name(), ext)
-
-    def local_dependencies_path(self):
-        dirname = os.path.dirname(self.local_file.get())
-        dirname = os.path.dirname(dirname)
-        return os.path.join(os.path.dirname(dirname), "__dependencies__")
-
-    def list_dependencies(self):
-        import subprocess
-        import tempfile
-        import json
-        import logging
-        import codecs
-        from smks_studio.flow.organ.organ_procs import afterfx
-
-        dependencies = dict()
-
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx')).replace('\\', '/')
-        worker_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')).replace('\\', '/')
-        exe_path = self.edit._get_executable('')
-
-        output_path = tempfile.NamedTemporaryFile(delete=False).name
-        error_path = tempfile.NamedTemporaryFile(delete=False).name
-
-        paths = [self.path(), js_script_path, output_path.replace('\\', '/'), error_path.replace('\\', '/')]
-        args = [exe_path, '-s',
-                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % p for p in paths]), worker_path))]
-        logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
-        return_code = subprocess.call(args)
-
-        if return_code > 1:
-            error_chars = []
-            with codecs.open(error_path, encoding='latin-1') as fp:
-                while 1:
-                    try:
-                        char = fp.read(4).encode('utf-8')
-                    except UnicodeError:
-                        char = '?'
-                    if not char:
-                        break
-                    error_chars.append(char)
-                if error_chars:
-                    raise RuntimeError("Error while running %s: %s\nAfter Return Code: %d" % (js_script_path, ''.join(error_chars), return_code))
-
-        with codecs.open(output_path, encoding='latin-1') as fp:
-            result = json.load(fp)
-
-        for key, value in result.items():
-            dependencies[value] = [0]
-
-        return dependencies
-
-    def replace_paths_in_file(self, replacements):
-        import subprocess
-        import tempfile
-        import json
-        import logging
-        import codecs
-        import os
-        from smks_studio.flow.organ.organ_procs import afterfx
-
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'replace_dependencies.jsx'))
-        exe_path = self.edit._get_executable('')
-
-        output_path = tempfile.NamedTemporaryFile(delete=False).name
-        error_path = tempfile.NamedTemporaryFile(delete=False).name
-
-        args = [self.filename.get().replace('\\', '/'), json.dumps(list(replacements[0])), output_path.replace('\\', '/'),
-                error_path.replace('\\', '/')]
-        args = [exe_path, '-s',
-                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % arg for arg in args]), js_script_path.replace('\\', '/')))]
-        logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
-        return_code = subprocess.call(args)
-
-        if return_code > 1:
-            error_chars = []
-            with codecs.open(error_path, encoding='latin-1') as fp:
-                while 1:
-                    try:
-                        char = fp.read(4).encode('utf-8')
-                    except UnicodeError:
-                        char = '?'
-                    if not char:
-                        break
-                    error_chars.append(char)
-                if error_chars:
-                    raise RuntimeError("Error while running %s: %s\nAfter Return Code: %d" % (js_script_path, ''.join(error_chars), return_code))
-        yield 0, replacements[0]
-
 
     
 class Cut(flow.Object, FolderMixin):

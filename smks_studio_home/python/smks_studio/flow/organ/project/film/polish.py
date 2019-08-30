@@ -6,12 +6,12 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.browsing.browser import Browser
-from ...file.reversion_file import ReversionFile, ReversionFolder
+from ...file.reversion_file import ReversionFolder
+from ...file.afterfx import AfterFXScript, InitializeScriptAction
+
 
 from .shot_task import ShotTask
 from ...event_log import EventLog
-
-from ...action.afterfx import AfterFXEdit
 
 
 class OnValidateParams(flow.Object):
@@ -164,52 +164,25 @@ class PolishInputChoices(flow.values.MultiChoiceValue):
         return [self._choices[key] for key in self.get()]
 
 
-class InitializePolishAction(flow.Action):
-
-    _file = flow.Parent()
-    _task = flow.Parent(2)
+class InitializePolishAction(InitializeScriptAction):
     inputs = flow.Param([], PolishInputChoices)
-
-    def allow_context(self, context):
-        return True
-
-    def needs_dialog(self):
-        return True
 
     def get_buttons(self):
         self.inputs.clear()
         return ['Initialize']
 
-    def get_settings(self):
-        image_settings = self._task.get_settings().image
-        return dict(
-            duration=self._task.get_duration(),
-            width=image_settings.width.get(),
-            height=image_settings.height.get(),
-            frame_rate=image_settings.frame_rate.get(),
-            pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
-        )
-
     def run(self, button):
         self._file.do_init(self.get_settings(), self.inputs.get_inputs())
 
 
-class PolishTaskScript(ReversionFile):
+class PolishTaskScript(AfterFXScript):
 
-    ICON = 'afterfx'
-
-    _shot = flow.Parent(2)
-    polish = flow.Parent()
-    edit = flow.Child(AfterFXEdit)
     initialize = flow.Child(InitializePolishAction)
 
-    def path_extension(self):
-        return '.aep'
-    
     def path_basename(self):
         ext = self.path_extension()
         
-        shot = self.polish.shot
+        shot = self.task.shot
         seq = shot.sequence
         film = seq.film
         
@@ -218,116 +191,6 @@ class PolishTaskScript(ReversionFile):
         film_name = film.name()
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish'+ext
-
-    def main_comp_name(self):
-        name = self.path_basename().replace(self.path_extension(), '')
-        return name + '-Render'
-
-    def local_dependencies_path(self):
-        dirname = os.path.dirname(self.local_file.get())
-        dirname = os.path.dirname(dirname)
-        return os.path.join(os.path.dirname(dirname), "__dependencies__")
-
-    def _handle_error(self, error_path, return_code):
-        import logging
-        import codecs
-        error_chars = []
-
-        with codecs.open(error_path, encoding='latin-1') as fp:
-            while 1:
-                try:
-                    char = fp.read(4).encode('utf-8')
-                except UnicodeError:
-                    char = '?'
-                if not char:
-                    break
-                error_chars.append(char)
-        if error_chars:
-            logging.getLogger('kabaret.smks_studio').error(''.join(error_chars))
-            if return_code > 1:
-                raise RuntimeError("\tJS ERROR\n%s\n\n\tJS Return Code\n%d" % (''.join(error_chars), return_code))
-
-    def call_afterfx_worker(self, js_script_path, *args):
-        import subprocess
-        import tempfile
-        import json
-        import logging
-        import codecs
-        from smks_studio.flow.organ.organ_procs import afterfx
-
-        worker_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')).replace('\\', '/')
-        exe_path = self.edit._get_executable('')
-
-        output_path = tempfile.NamedTemporaryFile(delete=False).name.replace('\\', '/')
-        error_path = tempfile.NamedTemporaryFile(delete=False).name.replace('\\', '/')
-
-        js_script_path = js_script_path.replace('\\', '/')
-        paths = [self.path().replace('\\', '/'), js_script_path, output_path, error_path] + list(args)
-        args = [exe_path, '-s',
-                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % p for p in paths]), worker_path))]
-        logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
-        return_code = subprocess.call(args)
-
-        try:
-            self._handle_error(error_path, return_code)
-        except RuntimeError as e:
-            raise RuntimeError("Error while running %s: %s\n" % (js_script_path, e.message))
-
-        with codecs.open(output_path, encoding='latin-1') as fp:
-            output = fp.read()
-        if output:
-            return json.loads(output)
-        else:
-            return None
-
-    def list_dependencies(self):
-        from smks_studio.flow.organ.organ_procs import afterfx
-
-        dependencies = dict()
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx')).replace('\\', '/')
-
-        result = self.call_afterfx_worker(js_script_path)
-
-        for key, value in result.items():
-            dependencies[value] = [0]
-
-        return dependencies
-
-    def replace_paths_in_file(self, replacements):
-        import json
-        import re
-        from smks_studio.flow.organ.organ_procs import afterfx
-
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'replace_dependencies.jsx')).replace('\\', '/')
-        replacements_parameter = []
-        frame_finder = re.compile(r'\d{3}\.')
-        for repl in replacements[0]:
-            is_seq = os.path.splitext(repl[1])[-1] in ['.exr', '.png', '.jpg'] and (frame_finder.search(repl[1]) is not None)
-            replacements_parameter.append((repl[0], repl[1], is_seq))
-
-        self.call_afterfx_worker(js_script_path, json.dumps(replacements_parameter))
-        yield 0, replacements[0]
-
-    def do_init(self, settings, inputs):
-        """
-        :param settings: dict of comp settings ('width', 'height', 'duration', 'frame_rate')
-        :param inputs:
-        :return:
-        """
-        import json
-        from smks_studio.flow.organ.organ_procs import afterfx
-
-        self.do_add_to_reversion()
-
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
-        self.call_afterfx_worker(js_script_path, self.main_comp_name(), json.dumps(settings), json.dumps(inputs))
-        self.edit.run('')
-
-    def create_render(self, output_folder):
-        from smks_studio.flow.organ.organ_procs import afterfx
-
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'create_render.jsx'))
-        self.call_afterfx_worker(js_script_path, self.main_comp_name(), output_folder.replace('\\', '/'))
 
 
 class OpenAEScriptAction(flow.Action):
