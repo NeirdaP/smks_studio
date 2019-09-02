@@ -18,6 +18,7 @@ app.beginSuppressDialogs();
 var progress_dialog = new Window("palette{text:'Kabaret Processing...',bounds:[100,100,580,140]," +
                                          "progress: Progressbar{bounds:[20,10,460,30] , minvalue:0, maxvalue:100}};" );
 function progress(value) {
+    progress_dialog.progress.value = value;
     if (value > 99)
     {
         progress_dialog.close();
@@ -25,7 +26,6 @@ function progress(value) {
     }
     progress_dialog.center();
     progress_dialog.show();
-    progress_dialog.progress.value = value;
     progress_dialog.update();
     progress_dialog.layout.layout(true);
 }
@@ -98,6 +98,7 @@ $.evalFile(script_file);
 stdout.close();
 stderr.close();
 app.endSuppressDialogs(false);
+progress(100);
 if (app.exitAfterLaunchAndEval)
 {
     app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
@@ -106,7 +107,9 @@ if (app.exitAfterLaunchAndEval)
 }
 else
 {
-    progress(100);
     if (current_project_file)
-         app.open(current_project_file);
+    {
+        app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+        app.open(current_project_file);
+    }
 }
