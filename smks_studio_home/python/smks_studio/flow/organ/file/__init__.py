@@ -177,12 +177,13 @@ def find_frame_range(path):
         SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%0\dd|0\d+)\.')
 
     first, last = -1, -1
+    base = os.path.basename(path)
     if not path.endswith('mov') and not path.endswith('avi'):
         directory = os.path.dirname(path)
         match = SEQ_MATCHER.search(path)
         if match:
-            basename = os.path.basename(path)
-            pattern = SEQ_MATCHER.sub(r'.(\d+).', basename)
+            pattern = SEQ_MATCHER.sub(r'.(\d+).', base)
+            base = base.split(match.group(), 1)[0]
             frame_finder = re.compile(pattern)
 
             for file in os.listdir(directory):
@@ -194,7 +195,7 @@ def find_frame_range(path):
                     if frame < first or first < 0:
                         first = frame
                     path = path.split(match.group(), 1)[0]
-    return os.path.basename(path), first, last
+    return base, path, first, last
 
 
 def seq_matcher():
