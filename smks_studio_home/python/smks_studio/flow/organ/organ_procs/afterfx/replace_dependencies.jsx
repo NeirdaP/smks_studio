@@ -1,6 +1,7 @@
 ﻿var replacements = [];
 try {
-    replacements = JSON.parse(args[1].split("\\").join("\\\\"));
+    args[1] = args[1].split("\\").join("/");
+    replacements = JSON.parse(args[1]);
 } catch(e) {
     error("error when reading argument \n" + args[1]);
 }
@@ -23,7 +24,7 @@ for(var i = 1; i <= app.project.numItems; i++)
             new_path = paths[1];
             start = paths[2];
             end = paths[3];
-            if (current_name && item.file.fsName == current_path)
+            if (current_name && item.file.fsName.split("\\").join("/") == current_path)
             {
                 new_file = new File(new_path);
                 if (new_file.exists)
