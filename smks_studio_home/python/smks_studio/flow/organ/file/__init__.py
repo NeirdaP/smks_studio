@@ -168,21 +168,19 @@ def targeted_search_n_replace(path, replacements, content_buffer):
 
 
 def find_frame_range(path):
-    global SEQ_MATCHER
 
     import os
     import re
 
-    if not SEQ_MATCHER:
-        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%0\dd|0\d+)\.')
+    matcher = seq_matcher()
 
     first, last = -1, -1
     base = os.path.basename(path)
     if not path.endswith('mov') and not path.endswith('avi'):
         directory = os.path.dirname(path)
-        match = SEQ_MATCHER.search(path)
+        match = matcher.search(path)
         if match:
-            pattern = SEQ_MATCHER.sub(r'.(\d+).', base)
+            pattern = matcher.sub(r'.(\d+).', base)
             base = base.split(match.group(), 1)[0]
             frame_finder = re.compile(pattern)
 
@@ -194,7 +192,6 @@ def find_frame_range(path):
                         last = frame
                     if frame < first or first < 0:
                         first = frame
-                    path = path.split(match.group(), 1)[0]
     return base, path, first, last
 
 
@@ -203,5 +200,5 @@ def seq_matcher():
 
     global SEQ_MATCHER
     if not SEQ_MATCHER:
-        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%0\dd|0\d+)\.')
+        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%\dd|\d+)\.')
     return SEQ_MATCHER
