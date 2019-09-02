@@ -150,13 +150,16 @@ class PolishInputChoices(flow.values.MultiChoiceValue):
         self._choices = {}
 
     def choices(self):
+        from smks_studio.flow.organ.file import find_frame_range
         if not self._choices:
             for layer in self._shot.lighting.layers.mapped_items():
                 for name, product in layer.products().items():
-                    self._choices[name] = (name, product, product.endswith('.exr') or product.endswith('.png') or product.endswith('.jpg'))
+                    base, file, first, last = product
+                    self._choices[name] = (name, file, first, last)
             for layer in self._shot.comp.layers.mapped_items():
                 for name, product in layer.products().items():
-                    self._choices[name] = (name, product, product.endswith('.exr') or product.endswith('.png') or product.endswith('.jpg'))
+                    base, file, first, last = product
+                    self._choices[name] = (name, file, first, last)
         return sorted(self._choices.keys())
 
     def get_inputs(self):

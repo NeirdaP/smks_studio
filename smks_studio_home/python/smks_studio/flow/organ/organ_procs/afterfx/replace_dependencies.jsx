@@ -21,18 +21,22 @@ for(var i = 1; i <= app.project.numItems; i++)
             current_name = item.name;
             current_path = paths[0];
             new_path = paths[1];
-            is_seq = paths[2];
+            start = paths[2];
+            end = paths[3];
             if (current_name && item.file.fsName == current_path)
             {
-
                 new_file = new File(new_path);
                 if (new_file.exists)
                 {
-                    if (!is_seq)
+                    if (end == start)
+                    {
                         item.replace(new_file);
+                    }
                     else
+                    {
                         item.replaceWithSequence(new_file, true);
-                     item.name = current_name;
+                    }
+                    item.name = current_name;
                 }
                 break;
             }

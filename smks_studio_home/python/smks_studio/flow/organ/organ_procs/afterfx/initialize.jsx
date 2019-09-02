@@ -19,13 +19,15 @@ for(var i = 0; i < inputs.length; i++)
 { 
     name = inputs[i][0];
     path = inputs[i][1];
-    is_seq = inputs[i][2];
+    start = inputs[i][2];
+    end = inputs[i][3];
     try{
         import_options = new ImportOptions(new File(path));
-        if (is_seq)
+        if (end > start)
         {
             import_options.sequence = true;
-            import_options.forceAlphabetical = true;
+            import_options.rangeStart = start;
+            import_options.rangeEnd = end;
         }
         item = project.importFile(import_options);
         item.name = name;

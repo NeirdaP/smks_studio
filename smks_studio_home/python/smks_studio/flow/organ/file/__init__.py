@@ -3,6 +3,8 @@ UPDATE_IF_EXISTS = 2
 RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
 
+SEQ_MATCHER = None
+
 
 def file_creation_date(path):
     """
@@ -164,3 +166,41 @@ def targeted_search_n_replace(path, replacements, content_buffer):
                     current_text = current_text.replace(pattern, new_path)
             content_buffer.append(current_text)
 
+
+def find_frame_range(path):
+    global SEQ_MATCHER
+
+    import os
+    import re
+
+    if not SEQ_MATCHER:
+        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%0\dd|0\d+)\.')
+
+    first, last = -1, -1
+    if not path.endswith('mov') and not path.endswith('avi'):
+        directory = os.path.dirname(path)
+        match = SEQ_MATCHER.search(path)
+        if match:
+            basename = os.path.basename(path)
+            pattern = SEQ_MATCHER.sub(r'.(\d+).', basename)
+            frame_finder = re.compile(pattern)
+
+            for file in os.listdir(directory):
+                match = frame_finder.match(file)
+                if match:
+                    frame = int(match.group(1))
+                    if frame > last or last < 0:
+                        last = frame
+                    if frame < first or first < 0:
+                        first = frame
+                    path = path.split(match.group(), 1)[0]
+    return os.path.basename(path), first, last
+
+
+def seq_matcher():
+    import re
+
+    global SEQ_MATCHER
+    if not SEQ_MATCHER:
+        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%0\dd|0\d+)\.')
+    return SEQ_MATCHER

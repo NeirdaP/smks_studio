@@ -39,7 +39,7 @@ class RenderLayer(ReversionFolder):
     render = flow.Parent(2)
     open = flow.Child(PDPlayer)
     validate_last_version = flow.Child(ValidateLastVersion)
-    _products = flow.Param({})
+    _products_info = flow.Param({})
 
     DEFAULT_PASS = ('rgb', 'rgba')
     
@@ -94,6 +94,8 @@ class RenderLayer(ReversionFolder):
         return self.get_layer_folder_prefix_for_shot(shot) + self.name()
 
     def update_products_list(self):
+        from smks_studio.flow.organ.file import seq_matcher
+
         products = {}
         files = []
         root = self.get_direct_read_path()
@@ -105,30 +107,27 @@ class RenderLayer(ReversionFolder):
             elif os.path.isfile(file):
                 files.append(file)
 
-        seq_imported = set()
+        matcher = seq_matcher()
         for file in sorted(files):
-            if file.endswith('.exr') or file.endswith('.png') or file.endswith('.jpg'):
-                frame = []
-                seq_base = os.path.basename(os.path.dirname(file))
-                basename = os.path.basename(file)
-                for i, char in enumerate(reversed(basename)):
-                    if char.isdigit():
-                        frame.append(char)
-                    elif frame:
-                        i = i + 1
-                        seq_base = basename[:-i]
-                        break
-                if seq_base not in seq_imported:
-                    seq_imported.add(seq_base)
-                    products[seq_base] = file
-                continue
-            products[os.path.basename(file)] = file
-        self._products.set(products)
+            basename = os.path.basename(file)
+            if not file.endswith('mov') and not file.endswith('avi'):
+                match = matcher.search(file)
+                if match:
+                    basename = basename.split(match.group(), 1)[0]
+                    frame = int(match.group(2))
+                    if basename not in products:
+                        products[basename] = (basename, file, frame, frame)
+                    else:
+                        product = products[basename]
+                        products[basename] = (basename, file, min(frame, product[2]), max(frame, product[3]))
+            else:
+                products[basename] = (basename, file, -1, -1)
+        self._products_info.set(products)
 
     def products(self):
-        if not self._products.get():
+        if not self._products_info.get():
             self.update_products_list()
-        return self._products.get()
+        return self._products_info.get()
 
 
 class ExploreRenderLayersAction(ExploreEditAction):
@@ -238,7 +237,7 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
             try:
                 result = child.object_from_path(path)
             except (AttributeError, TypeError):
-                passp
+                pass
             else:
                 if result:
                     return result

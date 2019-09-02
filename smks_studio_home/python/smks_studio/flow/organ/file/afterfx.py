@@ -43,6 +43,8 @@ class AfterFXScript(ReversionFile):
     edit = flow.Child(AfterFXEdit)
     initialize = flow.Child(InitializeScriptAction)
 
+    SEQ_MATCHER = None
+
     def path_extension(self):
         return '.aep'
 
@@ -123,17 +125,16 @@ class AfterFXScript(ReversionFile):
 
     def replace_paths_in_file(self, replacements):
         import json
-        import re
+        from smks_studio.flow.organ.file import find_frame_range
         from smks_studio.flow.organ.organ_procs import afterfx
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'replace_dependencies.jsx')).replace('\\',
                                                                                                                   '/')
         replacements_parameter = []
-        frame_finder = re.compile(r'\d{3}\.')
+
         for repl in replacements[0]:
-            is_seq = os.path.splitext(repl[1])[-1] in ['.exr', '.png', '.jpg'] and (
-                        frame_finder.search(repl[1]) is not None)
-            replacements_parameter.append((repl[0], repl[1], is_seq))
+            base, file, first, last = find_frame_range(repl[1])
+            replacements_parameter.append((repl[0], repl[1], first, last))
 
         self.call_afterfx_worker(js_script_path, json.dumps(replacements_parameter))
         yield 0, replacements[0]
@@ -141,7 +142,7 @@ class AfterFXScript(ReversionFile):
     def do_init(self, settings, inputs):
         """
         :param settings: dict of comp settings ('width', 'height', 'duration', 'frame_rate')
-        :param inputs:
+        :param inputs: list of tuple (name, path, start, end)
         :return:
         """
         import json
