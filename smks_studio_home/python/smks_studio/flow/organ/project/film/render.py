@@ -116,12 +116,12 @@ class RenderLayer(ReversionFolder):
                     basename = basename.split(match.group(), 1)[0]
                     frame = int(match.group(2))
                     if basename not in products:
-                        products[basename] = (basename, file, frame, frame)
+                        products[basename] = (basename, file, frame, frame, self.oid())
                     else:
                         product = products[basename]
-                        products[basename] = (basename, file, min(frame, product[2]), max(frame, product[3]))
+                        products[basename] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
             else:
-                products[basename] = (basename, file, -1, -1)
+                products[basename] = (basename, file, -1, -1, self.oid())
         self._products_info.set(products)
 
     def products(self):
@@ -129,6 +129,25 @@ class RenderLayer(ReversionFolder):
             self.update_products_list()
         return self._products_info.get()
 
+    def match_products(self, paths):
+        from smks_studio.flow.organ.file import seq_matcher
+
+        matcher = seq_matcher()
+        paths_corresponding = dict()
+        for path in sorted(paths):
+            basename = os.path.basename(path)
+            if not path.endswith('mov') and not path.endswith('avi'):
+                match = matcher.search(path)
+                if match:
+                    basename = basename.split(match.group(), 1)[0]
+            if basename not in paths_corresponding:
+                paths_corresponding[basename] = path
+
+        result = dict([(path, '') for path in paths])
+        for product in self.products():
+            if product[0] in paths_corresponding:
+                result[paths_corresponding[product[0]]] = product[1]
+        return result
 
 class ExploreRenderLayersAction(ExploreEditAction):
 
@@ -242,6 +261,12 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
                 if result:
                     return result
         return None
+
+    def products(self):
+        products = dict()
+        for layer in self.mapped_items():
+            products.update(layer.products())
+        return products
 
 
 class RenderSettings(muster_submit.VrakSettingsGroup):

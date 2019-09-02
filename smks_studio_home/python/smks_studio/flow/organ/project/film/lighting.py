@@ -847,7 +847,6 @@ class LightingRenderLayer(RenderLayer):
         return self.render.render.submit.sequence_settings.extension.resolved()
 
 
-
 class RenderGroupRenderLayers(RenderLayers):
     
     lighting = flow.Parent()

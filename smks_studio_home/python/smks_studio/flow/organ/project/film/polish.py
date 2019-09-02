@@ -139,7 +139,7 @@ class CreateNewRenderVersionAction(flow.Action):
 
 class PolishInputChoices(flow.values.MultiChoiceValue):
 
-    _shot = flow.Parent(4)
+    _ae_script = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(PolishInputChoices, self).__init__(parent, name)
@@ -150,16 +150,8 @@ class PolishInputChoices(flow.values.MultiChoiceValue):
         self._choices = {}
 
     def choices(self):
-        from smks_studio.flow.organ.file import find_frame_range
         if not self._choices:
-            for layer in self._shot.lighting.layers.mapped_items():
-                for name, product in layer.products().items():
-                    base, file, first, last = product
-                    self._choices[name] = (name, file, first, last)
-            for layer in self._shot.comp.layers.mapped_items():
-                for name, product in layer.products().items():
-                    base, file, first, last = product
-                    self._choices[name] = (name, file, first, last)
+            self._choices.update(self._ae_script.available_inputs())
         return sorted(self._choices.keys())
 
     def get_inputs(self):
@@ -194,6 +186,14 @@ class PolishTaskScript(AfterFXScript):
         film_name = film.name()
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish'+ext
+
+    def available_inputs(self):
+        shot = self.task.shot
+
+        products = dict()
+        products.update(shot.lighting.layers.products())
+        products.update(shot.comp.layers.products())
+        return products
 
 
 class OpenAEScriptAction(flow.Action):
