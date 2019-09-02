@@ -732,8 +732,10 @@ class TrashWorkAction(flow.Action):
             self.message.set('ERROR: '+msg)
         else:
             self.message.set('The revision has been trashed!')
-        
+        if self._file.local_mode.get():
+            self._file.local_mode.set(False)
         self._file.history.touch()
+        return self.get_result(goto=self._file.oid())
         
 class _Reversion_MIXIN(object):
     '''
@@ -1212,7 +1214,7 @@ class PushAndAskPublishAction(PushAction):
             return
         if self.publish.get():
             self._file._push_and_publish.remove_local.set(self.remove_local.get())
-            return self.get_result(next_action=self._file._push_and_publish.get())
+            return self.get_result(next_action=self._file._push_and_publish.oid())
         return super(PushAndAskPublishAction, self).run(button)
 
 
