@@ -1,4 +1,6 @@
-﻿var result = {};
+﻿open_project();
+
+var result = {};
 for(var i = 1; i <= app.project.numItems; i++) 
 { 
     item = app.project.item(i);
