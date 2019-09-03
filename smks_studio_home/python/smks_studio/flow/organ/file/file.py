@@ -719,6 +719,8 @@ class UpdateLocalDependencies(RunJobAction):
     ICON = 'pull'
 
     _file = flow.Parent()
+
+    force = flow.Param(False).ui(editor='bool')
     CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
     def allow_context(self, context):
@@ -740,6 +742,7 @@ class UpdateLocalDependencies(RunJobAction):
 
     def _configure_job(self, job, button):
         job.only_dependencies.set(True)
+        job.force.set(self.force.get())
 
     def run(self, button):
         if button != self.CANCEL:
@@ -822,6 +825,7 @@ class PullJob(OrganLocalJob):
 
     only_dependencies = flow.Param(False).ui(editor="bool", editable=False)
     collected_media_path = flow.Param(None)
+    force = flow.Param(False).ui(editor="bool", editable=False)
 
     def get_log_filename(self):
         log_path = os.path.normpath(
@@ -851,6 +855,7 @@ class PullJob(OrganLocalJob):
             self._file.local_pulled_dependencies.safe_clear()
             self._file.local_mode.set(True)
         if self.only_dependencies.get():
+            self._file.update_local_dependencies(self.force.get())
             self._file.pull_dependencies(lambda progression: self.watch_progress(worker, progression))
         else:
             self._file.pull_to_local(lambda progression: self.watch_progress(worker, progression))
@@ -1154,7 +1159,6 @@ class File(flow.Object, FileMixin):
         logger = logging.getLogger('kabaret.smks_studio.file')
         separator_regex = re.compile(r"[\\/]+")
         path = dependency.full_path.get() or dependency.pattern.get()
-        print path
         if dependency.is_seq():
             destination_path = os.path.join(destination_root_path, os.path.basename(path).split('.', 1)[0])
             path = os.path.dirname(path)
@@ -1194,15 +1198,15 @@ class File(flow.Object, FileMixin):
                 new_path = self.copy_dependency(destination_path, dependency, force)
             else:
                 new_path = dependency.pattern.get()
-            yield (dependency.pattern.get(), new_path)
+            if os.path.exists(new_path):
+                yield (dependency.pattern.get(), new_path)
 
-    def update_local_dependencies(self):
+    def update_local_dependencies(self, force=False):
         if not self.local_mode.get():
             return
-        destination_path = self.local_dependencies_path()
         for dependency in self.local_pulled_dependencies.mapped_items():
-            if dependency.dirty.get():
-                self.dependency.update_file()
+            if force or dependency.dirty.get():
+                dependency.update_file()
                 dependency.dirty.set(False)
 
     def trash_local(self):

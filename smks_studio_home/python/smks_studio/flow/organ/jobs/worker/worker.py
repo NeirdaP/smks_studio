@@ -82,7 +82,8 @@ class WorkerSession(KabaretSession):
             traceback.print_exc()
             print('-------------------------------------------------')
             print('logging error in client action:', str(err))
-            self.job.on_error(str(err) + '\n' + '*' * 10 + '\n\nInternal:\n' + traceback.format_exc())
+            self.job.on_error(err.message.encode('utf-8') + '\n' + '*' * 10
+                              + '\n\nInternal:\n' + unicode(traceback.format_exc()).encode('utf-8'))
             for i in range(10):
                 sys.stderr.write('.')
                 time.sleep(1)
