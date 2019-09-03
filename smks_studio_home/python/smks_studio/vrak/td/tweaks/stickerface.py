@@ -1,7 +1,12 @@
-from vrak.entities._base_entities import Geom
+from vrak.entities._base_entities import Util, Param
+from vrak.entities.value_types import AColor, Color
 
 
-class StickerfaceSwitch(Geom):
+class StickerfaceSwitch(Util):
+
+    map_path_find = Param('')
+    replace_by = Param('')
+    body_override = Param(None)
 
     def post_cook(self, cook_context):
         import maya.cmds as cmds
@@ -17,8 +22,21 @@ class StickerfaceSwitch(Geom):
             for maya_texture in maya_sticker_textures:
                 if maya_texture.name() in vsl_texture.name():
                     correspondances[vsl_texture.name()] = maya_texture
-        plugins = vray.utils.findByName('*')
 
+        if self.map_path_find:
+            old, new = self.map_path_find, self.replace_by
+            for texture in stickerface_list:
+                path = texture.get('spriteSheet')
+                cook_context.debug_log('Replacing %r by %r' % (path, path.replace(old, new)))
+                texture.set('spriteSheet', str(path.replace(old, new)))
+                cook_context.debug_log('Replacing %r by %r' % (path, texture.get('spriteSheet')))
+
+        if isinstance(self.body_override, (AColor, Color)):
+            for texture in stickerface_list:
+                cook_context.debug_log('Replacing %r by %r' % (texture.get('bodyTexture'), self.body_override.to_vray()))
+                texture.set('bodyTexture', self.body_override.to_vray())
+
+        plugins = vray.utils.findByName('*')
         for plugin in plugins:
             for parameter in plugin.params():
                 value = plugin.get(parameter)
