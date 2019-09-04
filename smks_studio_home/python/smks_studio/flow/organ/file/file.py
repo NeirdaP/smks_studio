@@ -368,21 +368,25 @@ class LocalDependecyItem(DependencyItem):
 class LocalDependencyBrowser(StaticDependencyBrowser):
 
     _users_entries = flow.HashParam()
+    last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
+    _last_entry = flow.Param(0, flow.values.IntValue)
 
     @classmethod
     def mapped_type(cls):
         return LocalDependecyItem
 
     def set(self, dependencies):
-        self.clear()
-        if isinstance(dependencies, dict):
-            dependencies = dependencies.items()
-        for i, (path, original_dependency) in enumerate(dependencies):
-            entry_name = 'C%04i' % (i,)
-            self._files.set_key(entry_name, path)
-            entry = self.add(entry_name)
-            entry.configure_from_dependency(path, original_dependency)  # should not work
-            entry.original_pattern.set(original_dependency.pattern.get())
+        # self.clear()
+        # if isinstance(dependencies, dict):
+        #     dependencies = dependencies.items()
+        # for i, (path, original_dependency) in enumerate(dependencies):
+        #     entry_name = 'C%04i' % (i,)
+        #     self._files.set_key(entry_name, path)
+        #     entry = self.add(entry_name)
+        #     entry.configure_from_dependency(path, original_dependency)  # should not work
+        #     entry.original_pattern.set(original_dependency.pattern.get())
+        print "WARNING! LocalDependencyBrowser.set() should not be used"
+        return
 
     def mapped_names(self, page_num=0, page_size=None):
         try:
@@ -393,13 +397,20 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
         result = self._filter_items(result)
         return [key for key, entry in result]
 
+    def new_entry(self):
+        id = self._last_entry.get()
+        while self.has_mapped_name('C%04i' % id):
+            id = id + 1
+        self._last_entry.set(id)
+        return 'C%04i' % id
+
     def add_item(self, path, original_dependency):
         if not self.get_item(path):
             try:
                 entries = self._users_entries.get_key(self._file.session_uid())
             except:
                 entries = []
-            entry_name = 'C%04i' % self._files.len()
+            entry_name = self.new_entry()
             self._files.set_key(entry_name, path)
             entry = self.add(entry_name)
             entry.configure_from_dependency(path, original_dependency)
@@ -407,13 +418,26 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
             entries.append(entry_name)
             self._users_entries.set_key(self._file.session_uid(), entries)
 
+    def get_item(self, path):
+        try:
+            entries = self._users_entries.get_key(self._file.session_uid())
+        except:
+            entries = []
+        path = os.path.realpath(path)
+        for key in entries:
+            entry = self._files.get_key(key)
+            if path == os.path.realpath(entry):
+                return self.get_mapped(key)
+        return None
+
     def add_custom_item(self, path, full_path, first, last, original_path, corresponding_object):
         if not self.get_item(path):
             try:
                 entries = self._users_entries.get_key(self._file.session_uid())
             except:
                 entries = []
-            entry_name = 'C%04i' % self._files.len()
+
+            entry_name = self.new_entry()
             self._files.set_key(entry_name, path)
             entry = self.add(entry_name)
             entry.pattern.set(path)
@@ -435,6 +459,21 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
             self._files.del_key(name)
             self.remove(name)
         self._users_entries.set_key(self._file.session_uid(), [])
+
+    def update(self, force=False):
+        import time
+        if not force:
+            last_modification = self._file.modification_date()
+            if last_modification < self.last_update.get():
+                return
+        actual_dependencies = self._file.list_dependencies()
+        for key, value in actual_dependencies.items():
+            if not self._file.local_pulled_dependencies.get_item(key):
+                inputs = self._file.find_matching_inputs(os.path.dirname(key))
+                if inputs:
+                    for input in inputs:
+                        self.add_custom_item(input[0].replace('\\', '/'), *input)
+        self.last_update.set(time.time())
 
     def clear(self):
         import shutil
@@ -989,6 +1028,36 @@ class File(flow.Object, FileMixin):
     def available_inputs(self):
         return dict()
 
+    def find_matching_inputs(self, path):
+        from smks_studio.flow.organ.file import seq_matcher
+
+        matcher = seq_matcher()
+        available_inputs = self.available_inputs()
+        result = []
+        for root, folder, files in os.walk(path):
+            medias = {}
+            for file in sorted(files):
+                basename = file
+                path = os.path.join(root, file)
+                if not file.endswith('mov') and not file.endswith('avi'):
+                    match = matcher.search(file)
+                    if match:
+                        basename = basename.split(match.group(), 1)[0]
+                        frame = int(match.group(2))
+                        if basename not in medias:
+                            medias[basename] = (basename, path, frame, frame)
+                        else:
+                            product = medias[basename]
+                            medias[basename] = (basename, product[1], min(frame, product[2]), max(frame, product[3]))
+                else:
+                    medias[basename] = (basename, path, -1, -1)
+
+            for basename, file, start, end in medias.values():
+                matched_product = available_inputs.get(basename)
+                if matched_product:
+                    result.append((file, start, end, matched_product[1].replace('\\', '/'), matched_product[4]))
+        return result
+
     def list_dependencies(self):
         import re
         import logging
@@ -1107,6 +1176,7 @@ class File(flow.Object, FileMixin):
 
             for old_path, new_path in changements[0]:
                 self.local_pulled_dependencies.add_item(new_path, self.dependencies.get_item(old_path))
+            self.local_pulled_dependencies.update()
             self.local_pulled_dependencies.touch()
 
     @classmethod

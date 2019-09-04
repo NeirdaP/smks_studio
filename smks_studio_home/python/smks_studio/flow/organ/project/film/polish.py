@@ -163,16 +163,29 @@ class InitializePolishAction(InitializeScriptAction):
     inputs = flow.Param([], PolishInputChoices)
 
     def get_buttons(self):
-        self.inputs.clear()
         return ['Initialize']
 
     def run(self, button):
         self._file.do_init(self.get_settings(), self.inputs.get_inputs())
 
 
+class AddPolishInputsAction(InitializeScriptAction):
+    inputs = flow.Param([], PolishInputChoices)
+
+    def allow_context(self, context):
+        return self._file.exists.get()
+
+    def get_buttons(self):
+        return ['Add']
+
+    def run(self, button):
+        self._file.add_inputs(self.inputs.get_inputs())
+
+
 class PolishTaskScript(AfterFXScript):
 
     initialize = flow.Child(InitializePolishAction)
+    add_input = flow.Child(AddPolishInputsAction)
 
     def path_basename(self):
         ext = self.path_extension()
