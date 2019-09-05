@@ -20,6 +20,11 @@ for(var i = 1; i <= app.project.numItems; i++)
         {
             paths = replacements[j];
             current_name = item.name;
+            current_source_data = [
+                item.mainSource.alphaMode,
+                item.mainSource.fieldSeparationType,
+                item.mainSource.premulColor
+            ];
             current_path = paths[0];
             new_path = paths[1];
             start = paths[2];
@@ -38,6 +43,9 @@ for(var i = 1; i <= app.project.numItems; i++)
                         item.replaceWithSequence(new_file, true);
                     }
                     item.name = current_name;
+                    item.mainSource.alphaMode = current_source_data[0];
+                    item.mainSource.fieldSeparationType = current_source_data[1];
+                    item.mainSource.premulColor = current_source_data[2];
                 }
                 break;
             }
