@@ -57,8 +57,17 @@ class TransformConverter(ParamConverter):
         return [(param_name, Transform.from_maya_value(value).to_vray())]
 
     def connect(self, vray, animated_vrscene, plugin, param_name):
+        print "Append ", animated_vrscene
+        params = dict()
+        for param in plugin.params():
+            params[param] = plugin.get(param)
+        plugin_name = plugin.name()
+        # vray.utils.delete(plugin_name)
         vray.utils.appendSceneContent(animated_vrscene)
-
+        # plugin = vray.utils.Plugin(plugin_name)
+        # for param in params:
+        #     if param != param_name:
+        #         plugin.set(param, params[param])
 
 class ColorConverter(ParamConverter):
 
@@ -66,13 +75,11 @@ class ColorConverter(ParamConverter):
         return "Float3ToAColor", "animated_param"
 
     def convert_value(self, param_name, value):
-        value = value[0]
         return [("float1", float(value[0])), ("float2", float(value[1])), ("float3", float(value[2]))]
 
     def connect(self, vray, animated_vrscene, plugin, param_name):
         id = os.path.basename(animated_vrscene)
         vray.utils.addSceneContent(animated_vrscene, prefix=id + '_')
-        print vray.utils.Plugin(id + "_animated_param"), vray.utils.Plugin(id + "_animated_param").output('color')
         plugin.set(param_name, vray.utils.Plugin(id + "_animated_param").output('color'))
 
 @etype
@@ -170,26 +177,38 @@ class VRAKEntity(_Entity):
         return method
 
     @classmethod
+    def get_value_at(cls, maya, node, attribute, frame):
+        if not maya.cmds.keyframe(node, q=True):
+            return maya.cmds.getAttr(node + '.' + attribute)
+        if attribute == 'matrix':
+            from vrak.maya_utils import Matrix, convert_to_radian
+            translation = maya.cmds.keyframe(node, at='t', t=(frame, frame), q=True, eval=True)
+            rotation = maya.cmds.keyframe(node, at='r', t=(frame, frame), q=True, eval=True)
+            scale = maya.cmds.keyframe(node, at='s', t=(frame, frame), q=True, eval=True)
+            return Matrix(translation, convert_to_radian(rotation), scale).as_array()
+        return maya.cmds.keyframe(node, at=attribute, t=(frame, frame), q=True, eval=True)
+
+    @classmethod
     def set_animated_vray_param(cls, cook_context, plugin, param_name, start, end, attribute):
         import tempfile
         vray = cook_context.get_vray()
         maya = cook_context.get_maya()
 
         converter = cls.PARAM_CONVERTER.get(maya.cmds.getAttr(attribute, type=True), cls.PARAM_CONVERTER['default'])
+        node, attribute = attribute.rsplit('.', 1)
         with tempfile.NamedTemporaryFile('w', suffix='.vrscene', delete=False) as fp:
             animated_vrscene = fp.name
-            maya.cmds.currentTime(start-1)
-            value = maya.cmds.getAttr(attribute)
-            fp.write("%s %s {\n" % converter.destination_plugin(plugin))
+            frame = maya.cmds.currentTime(q=True)
+            value = cls.get_value_at(maya, node, attribute, frame)
             for param, param_value in converter.convert_value(param_name, value):
-                fp.write("%s=%r;\n" % (param, param_value))
-            fp.write("}\n\n")
-            for frame in range(int(start), int(end)):
-                maya.cmds.currentTime(frame)
-                value = maya.cmds.getAttr(attribute)
+                plugin.set(param, param_value)
+            for frame in range(int(start+1), int(end+1)):
+                value = cls.get_value_at(maya, node, attribute, frame)
+                fp.write("\n// Frame at time %d\n\n" % frame)
                 fp.write("%s %s {\n" % converter.destination_plugin(plugin))
                 for param, param_value in converter.convert_value(param_name, value):
-                    fp.write("%s=interpolate((%d, %r));\n" % (param, frame, param_value))
+                    fp.write("  %s=interpolate((%d, %r));\n" % (param, frame-1, param_value))
+                    fp.write("  nsamples=interpolate((%d, 0));\n" % frame)
                 fp.write("}\n\n")
         converter.connect(vray, animated_vrscene, plugin, param_name)
 
@@ -199,15 +218,14 @@ class VRAKEntity(_Entity):
         vray = cook_context.get_vray()
         if isinstance(value, basestring) and value.startswith('$') and '.' in value:
             cmds = maya.cmds
-            vray_settings_node = cook_context.get_vray_settings_node()
 
             attribute = value[1:]
             if cmds.keyframe(attribute.split('.')[0], q=True):
-                cook_context.debug_log("Set animated value")
-                start, end = cmds.getAttr(vray_settings_node + '.startFrame'), \
-                             cmds.getAttr(vray_settings_node + '.endFrame')
+                start, end = cmds.getAttr('defaultRenderGlobals.startFrame'), \
+                             cmds.getAttr('defaultRenderGlobals.endFrame')
                 self.set_animated_vray_param(cook_context, plugin, param_name, start, end, attribute)
                 return
+
             value = cmds.getAttr(attribute)
             if isinstance(value, list) and len(value) == 1:  # maya translate --'
                 value = value[0]
@@ -215,7 +233,6 @@ class VRAKEntity(_Entity):
                 value = vray.color.Color(value)
             elif isinstance(value, list) and len(value) == 16:
                 value = vray_matrix(value)
-
         from value_types import _VrayValueWrapper
         if isinstance(value, _VrayValueWrapper):
             value = value.to_vray()
