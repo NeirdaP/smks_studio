@@ -14,11 +14,37 @@ from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
 from ..file.path import FolderMixin
+from ..file.browsing.browser import Browser
 from ..muster import Muster
 from .environment_manager import EnvironmentManager
 
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
+
+
+class SetPathAction(flow.Action):
+
+    _parent = flow.Parent()
+    path = flow.SessionParam('').ui(editor='path')
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        self._parent.path.set(self.path.get())
+        self._parent.touch()
+
+
+class CustomBrowser(Browser):
+
+    path = flow.Param('')
+    set_path = flow.Child(SetPathAction)
+
+    def get_root_path(self):
+        return self.path.get()
 
 
 class OrganProject(flow.Object, FolderMixin):
@@ -43,11 +69,12 @@ class OrganProject(flow.Object, FolderMixin):
 
     admin = flow.Child(Admin)
     environments = flow.Child(EnvironmentManager)
-    
+    custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
+
     def __init__(self, *args, **kwargs):
         super(OrganProject, self).__init__(*args, **kwargs)
         # self.admin.project_monkey_patch.apply()
-        
+
         # For project access restriction, we use the filesystem permissions:
         # If the user can't read the project folder, we raise an exception...
         if os.path.isdir(self.path_dirname()):
@@ -59,6 +86,7 @@ class OrganProject(flow.Object, FolderMixin):
             self.local_store.set(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
         if not self.local_store.get():
             self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
+
 
     def get_launcher_oid(self):
         return self.open.oid()
