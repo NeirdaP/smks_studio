@@ -356,11 +356,11 @@ class LocalDependecyItem(DependencyItem):
             if os.path.isfile(source_path):
                 copy_file(source_path, destination_path,
                          destination_name=os.path.basename(source_path).replace("=", "__"),
-                         if_exists_behavior=if_exists_behavior, logger=logger.info)
+                         if_exists_behavior=if_exists_behavior, logger=logger.debug)
             else:
                 copy_folder(source_path, destination_path,
                            destination_name=os.path.basename(source_path).replace("=", "__"),
-                           if_exists_behavior=if_exists_behavior, logger=logger.info)
+                           if_exists_behavior=if_exists_behavior, logger=logger.debug)
         except (IOError, shutil.Error):
             pass
 
@@ -1242,11 +1242,11 @@ class File(flow.Object, FileMixin):
             if os.path.isfile(path):
                 new_path = copy_file(path, destination_path,
                                      destination_name=os.path.basename(path).replace("=", "__"),
-                                     if_exists_behavior=if_exists_behavior, logger=logger.info)
+                                     if_exists_behavior=if_exists_behavior, logger=logger.debug)
             else:
                 new_path = copy_folder(path, destination_path,
                                        destination_name=os.path.basename(path).replace("=", "__"),
-                                       if_exists_behavior=if_exists_behavior, logger=logger.info)
+                                       if_exists_behavior=if_exists_behavior, logger=logger.debug)
         except (IOError, shutil.Error):
             new_path = pattern
         else:
