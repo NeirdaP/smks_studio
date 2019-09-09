@@ -658,7 +658,7 @@ class PublishBlastAction(flow.Action):
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
         log_info = ['%r=%r' % (key, value) for key, value in blast_info.iteritems()]
-        log.info("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
+        log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
@@ -679,22 +679,22 @@ class PublishBlastAction(flow.Action):
         if not blast_folder.is_reversioned.get():
             blast_folder.do_add_to_reversion()
 
-        log.info('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
+        log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
         def printer(text):
-            log.info(text)
+            log.debug(text)
         import smks_studio.flow.organ.organ_procs.utils as utils
         utils.ensure_folder_version_exists(
             blast_folder.dirname.get(), 
             publish_message_with_version+(validate and '\nVALIDATE' or ''), 
             messager=printer
         )
-        log.info('Listing Blast files to copy:')
-        log.info(src_path)
-        log.info(src_pattern)
+        log.debug('Listing Blast files to copy:')
+        log.debug(src_path)
+        log.debug(src_pattern)
         if meta_file:
-            log.info(meta_file)
+            log.debug(meta_file)
             if sound_file:
-                log.info(sound_file)
+                log.debug(sound_file)
 
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         import glob, shutil

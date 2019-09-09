@@ -212,7 +212,7 @@ class UpdateForAnimJob(MayaLocalJob):
         try:
             return self._task_group.shad_anim.asset.asset_config.bksn_static_set_name.get()
         except RuntimeError:
-            logging.getLogger('kabaret.smks_studio.organ').info('No BKSN Static set in %r' % self.oid())
+            logging.getLogger('kabaret.smks_studio.organ').warn('No BKSN Static set in %r' % self.oid())
             return None
 
     def get_after_reap_script(self):

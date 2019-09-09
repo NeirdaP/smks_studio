@@ -55,24 +55,24 @@ def submit_vray_job(
 
     scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
 
-    logger.info('-------------- VRay Job --------')
-    logger.info('dept        : %r' % dept)
-    logger.info('scene_path  : %r' % scene_path)
-    logger.info('vrak_path   : %r' % vrak_path)
-    logger.info('output_path : %r' % output_path)
-    logger.info('maya_project_path: %r' % maya_project_path)
-    logger.info('cam name   : %r' % cam_name)
-    logger.info('render eids : %r' % render_eids)
-    logger.info('range       : %r, %r, %r' % (first, last, step))
-    logger.info('extension   : %r' % image_extension)
-    logger.info('width       : %r' % image_width)
-    logger.info('height      : %r' % image_height)
-    logger.info('env         : %r keys' % len(env))
-    logger.info('pools       : %r' % pools)
-    logger.info('priority    : %r' % priority)
-    logger.info('packet_size : %r' % packet_size)
-    logger.info('paused      : %r' % paused)
-    logger.info('--------------------------------')
+    logger.debug('-------------- VRay Job --------')
+    logger.debug('dept        : %r' % dept)
+    logger.debug('scene_path  : %r' % scene_path)
+    logger.debug('vrak_path   : %r' % vrak_path)
+    logger.debug('output_path : %r' % output_path)
+    logger.debug('maya_project_path: %r' % maya_project_path)
+    logger.debug('cam name   : %r' % cam_name)
+    logger.debug('render eids : %r' % render_eids)
+    logger.debug('range       : %r, %r, %r' % (first, last, step))
+    logger.debug('extension   : %r' % image_extension)
+    logger.debug('width       : %r' % image_width)
+    logger.debug('height      : %r' % image_height)
+    logger.debug('env         : %r keys' % len(env))
+    logger.debug('pools       : %r' % pools)
+    logger.debug('priority    : %r' % priority)
+    logger.debug('packet_size : %r' % packet_size)
+    logger.debug('paused      : %r' % paused)
+    logger.debug('--------------------------------')
 
     env_str = muster.dict_to_env_str(env)
 
@@ -94,7 +94,7 @@ def submit_vray_job(
             scene_basename,
             render_name
         )
-        logger.info(' -> ' + job_name)
+        logger.debug(' -> ' + job_name)
         newJob = muster._MClientAPI.MJob()
         newJob.setName(str(job_name))
 
@@ -149,7 +149,7 @@ def submit_vray_job(
             muster.submit_error(scene_path, err.getDescription())
         else:
             job_id = newJob.getJobId()
-            logger.info('  -> ' + str(job_id))
+            logger.debug('  -> ' + str(job_id))
             muster._log('Job Submitted', 'ID=%r (%s)' % (job_id, scene_path))
             job_ids.append(job_id)
 
