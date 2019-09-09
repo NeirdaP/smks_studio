@@ -173,7 +173,8 @@ def save_to_file(path, lines, messager):
     
     with open(path, 'w') as fh:
         fh.write('\n'.join(lines))
-        
+
+
 def publish_file(path, message, also_validate, messager):
     '''
     Returns error_message, succeeded

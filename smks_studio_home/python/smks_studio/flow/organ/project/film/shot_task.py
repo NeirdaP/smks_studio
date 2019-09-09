@@ -32,14 +32,33 @@ class MayaShotTaskScene(MayaScene):
 
     def get_environment_namespace(self):
         return self._shot_task.env_namespace()
+    
+    def local_dependencies_path(self):
+        dirname = os.path.dirname(self.local_file.get())
+        dirname = os.path.dirname(dirname)
+        return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
 
 class ShotTask(Task):
     
     shot = flow.Parent()
 
+    def get_film_seq_shot_dept(self):
+        shot = self.shot
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name, seq_name, shot_name, self.__class__.__name__
+
     def get_settings(self):
         return self.shot.get_settings()
+
+    def get_duration(self):
+        return int(self.shot.montage.last.get() - self.shot.montage.first.get())
 
     def get_maya_settings(self):
         return self.get_settings().maya

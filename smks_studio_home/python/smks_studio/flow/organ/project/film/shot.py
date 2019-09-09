@@ -70,7 +70,10 @@ class RemoveThisShotAction(flow.Action):
     _shots = flow.Parent(2)
     
     confirm = flow.Param('')
-    
+
+    def allow_context(self, context):
+        return True
+
     def get_buttons(self):
         self.confirm.set('')
         self.message.set('NO UNDO!, please confirm by entering "CONFIRM" in the confirm field.')
@@ -159,7 +162,7 @@ class GrabAction(CloneAction):
         return super(GrabAction, self).run(button)
 
 
-class Shot(GenericShot):#, NamedConfigProvider):
+class Shot(GenericShot):
         
     sequence = flow.Parent(2)
 
@@ -227,6 +230,12 @@ class Shot(GenericShot):#, NamedConfigProvider):
                 self.sequence.film.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
         logger(" Sync Settings of", self.oid(), "done")
 
+    def object_from_path(self, path):
+        result = self.lighting.object_from_path(path)
+        if result:
+            return result
+        return super(Shot, self).object_from_path(path)
+
 
 class CreateShotAction(flow.Action):
 
@@ -235,6 +244,9 @@ class CreateShotAction(flow.Action):
     _shots = flow.Parent()
 
     shot_name = flow.Param('P001')
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
         self.message.set('Enter Shot name and click "Create".')
@@ -273,7 +285,10 @@ class CreateManyShots(flow.Action):
     padding = flow.Param(3).watched()
     
     shot_names = flow.Computed()
-    
+
+    def allow_context(self, context):
+        return True
+
     def child_value_changed(self, child_value):
         if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
             self.shot_names.touch()
@@ -376,6 +391,9 @@ GrabAction.from_shot.related_type = _CrossProjectShotRef_
 class EditImageSettings(flow.Action):
 
     _shots = flow.Parent()
+
+    def allow_context(self, context):
+        return True
 
     def needs_dialog(self):
         return False

@@ -557,17 +557,6 @@ class Anim(ShotTask):
 
     log = flow.Child(EventLog).ui(hidden=True)
 
-    def get_film_seq_shot_dept(self):
-        shot = self.shot
-        seq = shot.sequence
-        film = seq.film
-
-        shot_name = shot.name()
-        seq_name = seq.name()
-        film_name = film.name()
-
-        return film_name, seq_name, shot_name, 'Anim'
-
     def get_montage(self):
         return self.shot.montage
 

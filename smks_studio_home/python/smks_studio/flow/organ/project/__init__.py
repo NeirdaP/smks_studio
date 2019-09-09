@@ -37,7 +37,7 @@ class OrganProject(flow.Object, FolderMixin):
     edith = flow.Child(Edith)
 
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
-    local_store = flow.Param(None).ui(hidden=True)
+    local_store = flow.SessionParam(None).ui(hidden=True)
 
     muster = flow.Child(Muster)
 
@@ -54,7 +54,9 @@ class OrganProject(flow.Object, FolderMixin):
             try:
                 os.listdir(self.path_dirname())
             except:
-                raise RuntimeError('Access not allowed to project %r'%self.name())
+                raise RuntimeError('Access not allowed to project %r' % self.name())
+        if not self.local_store.get():
+            self.local_store.set(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
         if not self.local_store.get():
             self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
 
@@ -76,6 +78,14 @@ class OrganProject(flow.Object, FolderMixin):
 
     def local_path(self):
         return self.local_store.get()
+
+    def local_trash_path(self):
+        trash_path = os.path.join(self.local_path(), '.trash')
+        try:
+            os.makedirs(trash_path)
+        except OSError:
+            pass
+        return trash_path
     
     def get_system_path(self):
         return os.path.join(self.path_dirname(), 'SYSTEM')

@@ -102,40 +102,13 @@ class PathMixin(object):
 
     @classmethod
     def file_creation_date(cls, path):
-        """
-        http://stackoverflow.com/a/39501288/1709587
-        """
-
-        import os
-        import platform
-
-        if not os.path.exists(path):
-            return 0
-        if platform.system() == 'Windows':
-            return os.path.getctime(path)
-        else:
-            stat = os.stat(path)
-            try:
-                return stat.st_birthtime  # Unix
-            except AttributeError:
-                return stat.st_ctime
+        from . import file_creation_date
+        return file_creation_date(path)
 
     @classmethod
     def file_modification_date(cls, path):
-        """
-        http://stackoverflow.com/a/39501288/1709587
-        """
-
-        import os
-        import platform
-
-        if not os.path.exists(path):
-            return 0
-        if platform.system() == 'Windows':
-            return os.path.getmtime(path)
-        else:
-            stat = os.stat(path)
-            return stat.st_mtime
+        from . import file_modification_date
+        return file_modification_date(path)
 
     def creation_date(self):
         return self.file_creation_date(self.path())
@@ -145,8 +118,6 @@ class PathMixin(object):
 
     def object_from_path(self, path):
         from kabaret import flow
-        if os.path.realpath(self.path()) not in path:
-            return None
 
         if os.path.realpath(self.path()) == path:
             return self
@@ -159,9 +130,11 @@ class PathMixin(object):
             for relation_name in (relations+ mapped_names):
                 child_oid = '/'.join((oid, relation_name))
                 child = root.get_object(child_oid)
+                result = None
                 try:
-                    result = child.object_from_path(path)
-                except AttributeError:
+                    if os.path.realpath(child.path()) in path:
+                        result = child.object_from_path(path)
+                except (AttributeError, TypeError):
                     pass
                 else:
                     if result:
@@ -174,6 +147,7 @@ class FileMixin(PathMixin):
     def _path_create_leaf(self, path):
         with open(path, 'w') as fh:
             fh.write('#\n# init file for %s\n#\n' % (self.oid(),))
+
 
 class FolderMixin(PathMixin):
     

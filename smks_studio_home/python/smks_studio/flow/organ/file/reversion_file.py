@@ -14,7 +14,7 @@ from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
 from ..utils.html import HtmlInfoLine
 from ..organ_procs import utils as reversion_utils
 
-from ..file.file import File, Folder
+from ..file.file import File, Folder, PushJobs, PushJob, PushAction
 from ..file.browsing.browser import Browser
 
 # smks_studio imports
@@ -514,9 +514,33 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 class PublishSceneAction(_AbstractPublishAction):
 
     _file = flow.Parent()
-    
+
     def _file_object(self):
         return self._file
+
+    def get_buttons(self):
+        if self._file.local_mode.get():
+            return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]
+        return super(PublishSceneAction, self).get_buttons()
+
+    def run(self, button):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowDialogView
+
+        if button == self._CANCEL_BUTTON:
+            return
+        if self._file.local_mode.get():
+            self._file._push_and_publish.publish_message.set(self.publish_message.get())
+            self._file._push_and_publish.validate.set(self.validate.get())
+            return self.get_result(next_action=self._file._push_and_publish.oid())
+        super(PublishSceneAction, self).run(button)
+
+
+class PublishFolderAction(_AbstractPublishAction):
+
+    _folder = flow.Parent()
+
+    def _file_object(self):
+        return self._folder
 
 
 class PublishScenesAction(flow.Action):
@@ -526,6 +550,9 @@ class PublishScenesAction(flow.Action):
     CANCEL, OK = "Cancel", "Publish"
 
     ICON = "rvs_publish"
+
+    def allow_context(self, context):
+        return True
 
     def needs_dialog(self):
         return True
@@ -602,6 +629,18 @@ class StealWorkAction(flow.Action):
     _file = flow.Parent()
     
     _NOTHING_BUTTON = 'Ok :/'
+
+    def allow_context(self, context):
+        if not self._file.is_reversioned.get():
+            return False
+
+        locker, has_lock = self._file.get_lock_infos()
+        if has_lock:
+            return False
+
+        if locker is None:
+            return False
+        return True
     
     def get_buttons(self):
         if not self._file.is_reversioned.get():
@@ -649,7 +688,19 @@ class TrashWorkAction(flow.Action):
     
     _DO_IT_BUTTON = 'Yes, I am!'
     _NOTHING_BUTTON = 'Ok :/'
-    
+
+    def allow_context(self, context):
+        if not self._file.is_reversioned.get():
+            return False
+
+        locker, has_lock = self._file.get_lock_infos()
+        if has_lock:
+            return True
+
+        if locker is None:
+            return False
+        return False
+
     def get_buttons(self):
         if not self._file.is_reversioned.get():
             self.message.set('Cannot trash: file is not revresioned.')
@@ -681,8 +732,10 @@ class TrashWorkAction(flow.Action):
             self.message.set('ERROR: '+msg)
         else:
             self.message.set('The revision has been trashed!')
-        
+        if self._file.local_mode.get():
+            self._file.local_mode.set(False)
         self._file.history.touch()
+        return self.get_result(goto=self._file.oid())
         
 class _Reversion_MIXIN(object):
     '''
@@ -818,6 +871,29 @@ class _Reversion_MIXIN(object):
         self.trigger_on_validate()
     
     def trigger_on_validate(self):
+        refs = self._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        for oid in refs:
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    print parent_oid
+                    session.cmds.Flow.set_value(parent_oid + '/dirty', True)
+                except (AttributeError, TypeError):
+                    pass
+        for oid in to_remove:
+            print "Remove invalid reference " + oid
+
+            class FakeObject:
+                @staticmethod
+                def oid():
+                    return oid
+
+            self._mng.remove_ref(FakeObject)
         try:
             self._parent.on_validate
         except AttributeError:
@@ -1042,21 +1118,126 @@ class _Reversion_MIXIN(object):
             rev = rvs.get_version_revision('HEAD')
         return rvs._get_revision_entry(rev)
 
+    def get_direct_read_path(self):
+        # Return the VALID version in repository:
+        return self.get_version_path(version='VALID', in_repo=True)
+
+    def get_direct_write_path(self):
+        # ensure exists and is reversionned:
+        self.do_add_to_reversion()
+        import time
+        time.sleep(1)
+
+        # Truncate the file to create a WORK revision (this also assert we have or can obtain the rvs lock)
+        with open(self.path(), 'w'):
+            pass
+
+        # Return the WORK version in repository:
+        write_path = self.get_version_path(version='WORK', in_repo=True)
+        return write_path
+
+    def get_future_direct_write_path(self):
+        '''same as get_direct_write_path() but does not prepare the path to be writable.'''
+        return self.get_version_path(version='WORK', in_repo=True)
+
+
+class PushAndPublishJob(PushJob):
+
+    publish = flow.Param(False).ui(editor='bool')
+    stash = flow.Param(False).ui(editor='bool')
+    publish_message = flow.Param("")
+    also_validate = flow.Param(False).ui(editor='bool')
+
+    def run_job(self, worker):
+        import tempfile
+        import shutil
+
+        worker.set_log_filename(self.get_log_filename())
+        nb_step = 4
+        step = 0
+
+        stash_file = ''
+        if self.stash.get():
+            stash_file = tempfile.mktemp()
+            worker.set_progress(step, nb_step, "Stash Push.")
+            shutil.copyfile(self._file.working_path(), stash_file)
+
+        step = step + 1
+        worker.set_progress(step, nb_step, 'Pushing')
+        self._file.push_to_remote(self.remove_local.get())
+
+        step = step + 1
+        worker.set_progress(step, nb_step, "Publish.")
+        if self.publish.get():
+            self._file.do_publish(self.publish_message.get(), self.also_validate.get())
+
+        step = step + 1
+        if self.stash.get():
+            worker.set_progress(step, nb_step, "Stash Pop.")
+            shutil.copyfile(stash_file, self._file.working_path())
+
+        worker.set_progress(nb_step, nb_step, "Done.")
+
+
+class PushAndPublishJobs(PushJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return PushAndPublishJob
+
+
+class PushAndPublishAction(PushAction):
+
+    remove_local = flow.Param(PushAction.remove_local.get_default_value,
+                              PushAction.remove_local.related_type).ui(editor='bool', hidden=True)
+    publish_message = flow.Param("").ui()
+    validate = flow.Param(False).ui(editor='bool')
+    stash = flow.Param(False).ui(editor='bool', label="Keep Local Mode")
+
+    def _configure_job(self, job, button):
+        job.publish.set(True)
+        job.publish_message.set(self.publish_message.get())
+        job.also_validate.set(self.validate.get())
+        job.stash.set(self.stash.get())
+        job.remove_local.set(not self.stash.get())
+
+
+class PushAndAskPublishAction(PushAction):
+
+    publish = flow.SessionParam(True).ui(editor='bool')
+
+    def _configure_job(self, job, button):
+        job.publish.set(False)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if self.publish.get():
+            self._file._push_and_publish.remove_local.set(self.remove_local.get())
+            return self.get_result(next_action=self._file._push_and_publish.oid())
+        return super(PushAndAskPublishAction, self).run(button)
+
+
 
 class ReversionFile(_Reversion_MIXIN, File):
     
     _parent = flow.Parent()
-    
-    is_reversioned = flow.Computed(cached=False).ui(editor='bool')
-    add_to_reversion = flow.Child(AddToReVersionAction)
+
+    push_action = flow.Child(PushAndAskPublishAction).ui(hidden=True)
+    _push_and_publish = flow.Child(PushAndPublishAction)
+
+    is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
+    add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
     
     locked_by = flow.Computed(cached=False)
     steal_work = flow.Child(StealWorkAction)
-    trash_work = flow.Child(TrashWorkAction)
-    history = flow.Child(ReversionFileHistory)
+    trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
+    history = flow.Child(ReversionFileHistory).ui(hidden=True)
     dependencies = flow.Child(File.dependencies.related_type)
 
     publish = flow.Child(PublishSceneAction)
+
+    push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
 
     def object_from_path(self, path):
         basename = os.path.basename(path)
@@ -1065,7 +1246,7 @@ class ReversionFile(_Reversion_MIXIN, File):
             return self
         return None
 
-    
+
 class ReversionFolder(_Reversion_MIXIN, Folder):
     
     ICON = 'folder'
@@ -1080,7 +1261,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
     trash_work = flow.Child(TrashWorkAction)
     history = flow.Child(ReversionFileHistory)
 
-    publish = flow.Child(PublishSceneAction)
+    publish = flow.Child(PublishFolderAction)
 
     def get_version_folder(self, version, revision=None, in_repo=False):
         '''
@@ -1100,3 +1281,4 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
         if self.path_basename() in path:
             return self
         return None
+

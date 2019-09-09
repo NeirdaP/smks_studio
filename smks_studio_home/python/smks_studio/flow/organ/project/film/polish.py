@@ -6,12 +6,12 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.browsing.browser import Browser
-from ...file.reversion_file import ReversionFile, ReversionFolder
+from ...file.reversion_file import ReversionFolder
+from ...file.afterfx import AfterFXScript, InitializeScriptAction
+
 
 from .shot_task import ShotTask
 from ...event_log import EventLog
-
-from ...action.afterfx import AfterFXEdit
 
 
 class OnValidateParams(flow.Object):
@@ -70,6 +70,7 @@ class PolishRenderFolder(ReversionFolder):
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish-Render'
 
+
 class RenderVersion(flow.values.ChoiceValue):
 
     DEFAULT = '<New Version>'
@@ -80,7 +81,7 @@ class RenderVersion(flow.values.ChoiceValue):
         print('--------- FETCH VERSION LIST ----------', self.oid())
         script = self._create_action._polish.script
         versions = script.get_incremental_versions()
-        next = script.get_next_version(versions) +' (Will be created)'
+        next = script.get_next_version(versions) + ' (Will be created)'
         return [next]+versions
 
     def set_new_version(self):
@@ -109,6 +110,7 @@ class RenderVersion(flow.values.ChoiceValue):
 
         return value
 
+
 class CreateNewRenderVersionAction(flow.Action):
     
     SHOW_IN_PARENT_INLINE = False
@@ -116,67 +118,79 @@ class CreateNewRenderVersionAction(flow.Action):
     _polish = flow.Parent()
     
     version_to_create = flow.Param(RenderVersion.DEFAULT, RenderVersion)
+
+    CANCEL, OK, NEW_VERSION = 'Cancel', 'Ok', '_new_version_'
     
     def get_script_path_no_version(self):
         return self._polish.script.filename.get()
-    
-    def get_output_sequence(self):
-        folder = self._polish.render
-        first_frame = self._polish.shot.montage.first.get()
-        return os.path.join(
-            folder.dirname.get(), 
-            '%s.%04i.png' % (folder.path_basename(), first_frame)
-        )
             
     def run(self, button):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-        
-        import sys
-        messager = lambda *x: sys.stderr.write('%s\n' % (' '.join([ str(i) for i in x ]),))
-        
-        if button == '_force_new_version_':
+        if button == self.NEW_VERSION:
             self.version_to_create.set_new_version()
 
         version = self.version_to_create.resolve_version()
         
-        script_path = self.get_script_path_no_version()
-        utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
+        output_folder = self._polish.create_new_render_folder(version)
+        self._polish.script.create_render(output_folder)
 
-        output_sequence = self.get_output_sequence()
-        print(output_sequence)
-        parent = os.path.dirname(output_sequence)
-        dir, base = os.path.split(parent)
-        try:
-            _version, base = base.split('=')
-        except ValueError:
-            base = base
-        rvs_output = os.path.join(dir, base)
-        print('----PREPARING RENDER FOLDER--->', version)
-        path = utils.ensure_folder_version_exists(rvs_output, version, messager)
-        first_frame = os.path.join(path, os.path.basename(output_sequence))
-        with open(first_frame, 'w') as fh:
-            fh.write('#\n# Template file name done by Kabaret\n#\n\n')
         self._polish.render.touch()
         self._polish.render.history.touch()
-        
-    def run_after_script_validation(self):
-        self.run('_force_new_version_')
 
 
-class PolishTaskScript(ReversionFile):
+class PolishInputChoices(flow.values.MultiChoiceValue):
 
-    ICON = 'afterfx'
+    _ae_script = flow.Parent(2)
 
-    polish = flow.Parent()
-    edit = flow.Child(AfterFXEdit)
+    def __init__(self, parent, name):
+        super(PolishInputChoices, self).__init__(parent, name)
+        self._choices = {}
 
-    def path_extension(self):
-        return '.aep'
-    
+    def clear(self):
+        self.set([])
+        self._choices = {}
+
+    def choices(self):
+        if not self._choices:
+            self._choices.update(self._ae_script.available_inputs())
+        return sorted(self._choices.keys())
+
+    def get_inputs(self):
+        print self._choices, self.get()
+        return [self._choices[key] for key in self.get()]
+
+
+class InitializePolishAction(InitializeScriptAction):
+    inputs = flow.Param([], PolishInputChoices)
+
+    def get_buttons(self):
+        return ['Initialize']
+
+    def run(self, button):
+        self._file.do_init(self.get_settings(), self.inputs.get_inputs())
+
+
+class AddPolishInputsAction(InitializeScriptAction):
+    inputs = flow.Param([], PolishInputChoices)
+
+    def allow_context(self, context):
+        return self._file.exists.get()
+
+    def get_buttons(self):
+        return ['Add']
+
+    def run(self, button):
+        self._file.add_inputs(self.inputs.get_inputs())
+
+
+class PolishTaskScript(AfterFXScript):
+
+    initialize = flow.Child(InitializePolishAction)
+    add_input = flow.Child(AddPolishInputsAction)
+
     def path_basename(self):
         ext = self.path_extension()
         
-        shot = self.polish.shot
+        shot = self.task.shot
         seq = shot.sequence
         film = seq.film
         
@@ -186,32 +200,13 @@ class PolishTaskScript(ReversionFile):
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish'+ext
 
-    def list_dependencies(self):
-        import subprocess
-        import tempfile
-        import json
-        import logging
-        from smks_studio.flow.organ.organ_procs import afterfx
+    def available_inputs(self):
+        shot = self.task.shot
 
-        dependencies = dict()
-
-        js_script_path = os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx')
-        exe_path = self.edit._get_executable()
-
-        output_path = tempfile.NamedTemporaryFile(delete=False).name
-        error_path = tempfile.NamedTemporaryFile(delete=False).name
-
-        args = [exe_path, '-s', "var args=%r; $.evalFile(%r);" % ([self.path(), output_path, error_path], js_script_path)]
-        logging.getLogger('kabaret.smks_studio').info("Exec %r" % (args, ))
-        subprocess.check_call(args)
-
-        with open(output_path) as fp:
-            result = json.load(fp)
-
-        for key, value in result.items():
-            dependencies[value] = [0]
-
-        return dependencies
+        products = dict()
+        products.update(shot.lighting.layers.products())
+        products.update(shot.comp.layers.products())
+        return products
 
 
 class OpenAEScriptAction(flow.Action):
@@ -253,7 +248,41 @@ class Polish(ShotTask):
             else:
                 self.log.add_entry('Validate Polish Script', 'New Render Version not requested in on_validate_options, nothing to do...')
                 return
-            self.create_new_render_version.run_after_script_validation()
+            self.create_new_render_folder()
+
+    def get_output_sequence(self):
+        folder = self.render
+        first_frame = self.shot.montage.first.get()
+        return os.path.join(
+            folder.dirname.get(),
+            '%s.%04i.png' % (folder.path_basename(), first_frame)
+        )
+
+    def create_new_render_folder(self, version=None):
+        import logging
+
+        import smks_studio.flow.organ.organ_procs.utils as utils
+
+        if not version:
+            versions = self.script.get_incremental_versions()
+            version = self.script.get_next_version(versions)
+
+        logger = logging.getLogger('kabaret.smks_studio.polish')
+        utils.set_version_on_version(self.script.path(), to_set=version, on_version='VALID', messager=logger.info)
+
+        output_sequence = self.get_output_sequence()
+        parent = os.path.dirname(output_sequence)
+        dir, base = os.path.split(parent)
+        try:
+            _version, base = base.split('=')
+        except ValueError:
+            base = base
+        rvs_output = os.path.join(dir, base)
+        path = utils.ensure_folder_version_exists(rvs_output, version, logger.info)
+        first_frame = os.path.join(path, os.path.basename(output_sequence))
+        with open(first_frame, 'w') as fh:
+            fh.write('#\n# Template file name done by Kabaret\n#\n\n')
+        return path
 
     def summary(self):
         return self.script.summary()

@@ -858,9 +858,15 @@ class RenderGroupRenderLayers(RenderLayers):
         return LightingRenderLayer
 
     def on_validate(self, render_layer_folder):
+        import threading
+        import time
+
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
         if render_layer_folder.on_validate_options.export_camera_data.get():
             render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
+            time.sleep(1)
+        threading.Thread(target=render_layer_folder.update_products_list).start()
+        time.sleep(2)
 
 
 class InitializeFromAnimAction(flow.Action):

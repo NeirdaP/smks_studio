@@ -20,7 +20,10 @@ class RemoveThisSequenceAction(flow.Action):
     _sequences = flow.Parent(2)
     
     confirm = flow.Param('')
-    
+
+    def allow_context(self, context):
+        return True
+
     def get_buttons(self):
         self.confirm.set('')
         self.message.set('NO UNDO!, please confirm by entering "CONFIRM" in the confirm field.')
@@ -51,6 +54,9 @@ class SetRangeFromSheetAction(flow.Action):
     shots_splitting = flow.SessionParam('').ui(editor="textarea")
 
     OK_BTN, CANCEL_BTN = "Set", "Cancel"
+
+    def allow_context(self, context):
+        return True
 
     def needs_dialog(self):
         return True
@@ -107,6 +113,9 @@ class CreateSequenceAction(flow.Action):
     _sequences = flow.Parent()
 
     sequence_name = flow.Param('S001')
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
         self.message.set('Enter Sequence name and click "Create".')

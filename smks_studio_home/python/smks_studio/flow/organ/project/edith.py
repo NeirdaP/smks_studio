@@ -1,10 +1,11 @@
+import os
+
 import kabaret.flow as flow
-from ..action.afterfx import AfterFXEdit
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExploreEditAction
 from ..file.browsing.browser import FolderBrowser
 from ..file.path import FolderMixin
-from ..file.reversion_file import ReversionFile, ReversionFolder
+from ..file.afterfx import AfterFXScript
 
 from ..utils.flow_utils import SyncWithDiskAction
 
@@ -17,22 +18,17 @@ class ExploreFolderMixinEditAction(ExploreEditAction):
         return self._file.path()
 
 
-class CutComp(ReversionFile):
-    
-    ICON = 'afterfx'
-    
+class CutComp(AfterFXScript):
+
     cut = flow.Parent()
 
-    open = flow.Child(AfterFXEdit)
-        
     def path_extension(self):
         return 'aep'
     
     def path_basename(self):
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
-        
-        
+
         cut_name = self.cut.name()
         edit_name = self.cut.edit.name()
         

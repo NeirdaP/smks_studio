@@ -786,7 +786,7 @@ class PlayBlastGroup(flow.Object, FolderMixin):
         return self._task.scene
     
     def on_validate(self, rvs_file):
-        print('Fuck the BAB')
+        pass
     
     def summary(self):
         return self.folder.summary()

@@ -18,6 +18,9 @@ class CloneAction(flow.Action):
         self.warned = ''
         self.current_process = None
 
+    def allow_context(self, context):
+        return True
+
     def sources(self):
         """
         :return: File Objects to clone

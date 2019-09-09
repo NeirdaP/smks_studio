@@ -39,6 +39,7 @@ class RenderLayer(ReversionFolder):
     render = flow.Parent(2)
     open = flow.Child(PDPlayer)
     validate_last_version = flow.Child(ValidateLastVersion)
+    _products_info = flow.Param({})
 
     DEFAULT_PASS = ('rgb', 'rgba')
     
@@ -92,6 +93,61 @@ class RenderLayer(ReversionFolder):
         shot = self.render.shot
         return self.get_layer_folder_prefix_for_shot(shot) + self.name()
 
+    def update_products_list(self):
+        from smks_studio.flow.organ.file import seq_matcher
+
+        products = {}
+        files = []
+        root = self.get_direct_read_path()
+        for item in os.listdir(root):
+            file = os.path.join(root, item)
+            if os.path.isdir(file):
+                sub_files = [os.path.join(file, sub_file) for sub_file in os.listdir(file)]
+                files += [sub_file for sub_file in sub_files if os.path.isfile(sub_file)]
+            elif os.path.isfile(file):
+                files.append(file)
+
+        matcher = seq_matcher()
+        for file in sorted(files):
+            basename = os.path.basename(file)
+            if not file.endswith('mov') and not file.endswith('avi'):
+                match = matcher.search(file)
+                if match:
+                    basename = basename.split(match.group(), 1)[0]
+                    frame = int(match.group(2))
+                    if basename not in products:
+                        products[basename] = (basename, file, frame, frame, self.oid())
+                    else:
+                        product = products[basename]
+                        products[basename] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
+            else:
+                products[basename] = (basename, file, -1, -1, self.oid())
+        self._products_info.set(products)
+
+    def products(self):
+        if not self._products_info.get():
+            self.update_products_list()
+        return self._products_info.get()
+
+    def match_products(self, paths):
+        from smks_studio.flow.organ.file import seq_matcher
+
+        matcher = seq_matcher()
+        paths_corresponding = dict()
+        for path in sorted(paths):
+            basename = os.path.basename(path)
+            if not path.endswith('mov') and not path.endswith('avi'):
+                match = matcher.search(path)
+                if match:
+                    basename = basename.split(match.group(), 1)[0]
+            if basename not in paths_corresponding:
+                paths_corresponding[basename] = path
+
+        result = dict([(path, '') for path in paths])
+        for product in self.products():
+            if product[0] in paths_corresponding:
+                result[paths_corresponding[product[0]]] = product[1]
+        return result
 
 class ExploreRenderLayersAction(ExploreEditAction):
 
@@ -195,6 +251,23 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     def get_all_layers(self):
         return [self.get_mapped(name) for name in self.mapped_names()]
 
+    def object_from_path(self, path):
+        for child in self.mapped_items():
+            try:
+                result = child.object_from_path(path)
+            except (AttributeError, TypeError):
+                pass
+            else:
+                if result:
+                    return result
+        return None
+
+    def products(self):
+        products = dict()
+        for layer in self.mapped_items():
+            products.update(layer.products())
+        return products
+
 
 class RenderSettings(muster_submit.VrakSettingsGroup):
 
@@ -263,7 +336,6 @@ class RenderSubmitAction(muster_submit.SubmitAction):
         settings.update(self.sequence_settings.as_dict('sequence'))
         settings.update(self.image_settings.as_dict('image'))
         return settings
-
 
 
 class LightingMusterSubmit(muster_submit.MusterSubmitGroup):

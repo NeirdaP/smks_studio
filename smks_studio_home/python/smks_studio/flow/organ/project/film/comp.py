@@ -560,6 +560,11 @@ class NukeShotTaskScript(NukeScript):
         film_name = film.name()
         return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext
 
+    def local_dependencies_path(self):
+        dirname = os.path.dirname(self.local_file.get())
+        dirname = os.path.dirname(dirname)
+        return os.path.join(os.path.dirname(dirname), "__dependencies__")
+
 
 class NukeToolActionScript(flow.Action):
 
