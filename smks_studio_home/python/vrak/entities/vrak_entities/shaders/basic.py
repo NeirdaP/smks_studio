@@ -16,18 +16,12 @@ class BasicShader(VrayShadingNetwork):
     
     def _create_plugins(self, render_context):
         vray = render_context.get_vray()
-        
-        try:
-            color = self.color.to_vray()
-        except:
-            print('warning: could not use %r as %s.color, using default (RED).'%(self.color, self.eid))
-            color = vray.color.Color(1.0, 0.0, 0.0)
-            
+
         lambert = self._create(
             vray, 'lambert',
             alpha=None,
             blue=None,
-            color_a=color,
+            color_a=vray.color.Color(1.0, 0.0, 0.0),
             color_b=None,
             difference=None,
             division=None,
@@ -36,7 +30,7 @@ class BasicShader(VrayShadingNetwork):
             maximum=None,
             minimum=None,
             mode=0,
-            mult_a=0.80000001192092896,
+            mult_a=0.8,
             mult_b=None,
             power=None,
             product=None,
@@ -46,7 +40,9 @@ class BasicShader(VrayShadingNetwork):
             result_b=None,
             sum=None,
         )
-        
+        print lambert
+        self.set_vray_param(render_context, lambert, 'color_a', self.color)
+
         diffuse = self._create(
             vray, 'diffuse',
             color=vray.color.Color(0.000000, 0.000000, 0.000000),
