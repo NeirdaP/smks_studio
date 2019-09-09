@@ -121,7 +121,8 @@ class AColor(_VrayValueWrapper):
         
     def to_hex_color(self):
         return '#%02x%02x%02x'%tuple([ int(i*255) for i in self._args[:3] ])
-    
+
+
 class Color(_VrayValueWrapper):
 
     def __init__(self, r, g, b):

@@ -3,6 +3,9 @@ from vrak.entities.value_types import AColor, Color
 
 
 class StickerfaceSwitch(Util):
+    """
+Entity which replace all Stickerface texture in the maya scene by those corresponding in the VSL scene
+    """
 
     map_path_find = Param('')
     replace_by = Param('')
@@ -14,7 +17,7 @@ class StickerfaceSwitch(Util):
         vray = cook_context.get_vray()
         # Get netmarboule_tex
         stickerface_list = vray.utils.findByType('*StickerFace*')
-        maya_sticker_textures = [plugin for plugin in stickerface_list if "VSL_Load" not in plugin.name()]
+        maya_sticker_textures = [plugin for plugin in stickerface_list if "VRAK_" not in plugin.name()]
         vsl_sticker_textures = [plugin for plugin in stickerface_list if plugin not in maya_sticker_textures]
         correspondances = dict()
 

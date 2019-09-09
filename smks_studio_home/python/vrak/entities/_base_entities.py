@@ -275,8 +275,8 @@ class VRAKEntity(_Entity):
             self._scene.forget_entity(self.eid)
 
     def get_report(self, app):
-        ret = super(VRAKEntity, self).get_report(app)
-        ret += '<b>etype:</b> %s<br>' % (self.etype.__name__,)
+        ret = '<h2>%s</h2>' % (self.etype.__name__,)
+        ret += super(VRAKEntity, self).get_report(app)
         return ret
 
     def _get_id_for_pattern(self):
