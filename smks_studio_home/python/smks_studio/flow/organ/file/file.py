@@ -704,8 +704,6 @@ class PullAction(RunJobAction):
 
     pull_work = flow.Param(False).ui(editor='bool')
     clear_local_dependencies = flow.SessionParam(False).ui(editor='bool')
-    laura_hack = flow.Param(getpass.getuser() == 'lst').ui(editor='bool')
-    _laura_hack_action = flow.Child(LauraHackedPullAction)
 
     CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
@@ -740,8 +738,6 @@ class PullAction(RunJobAction):
         import time
 
         if button != self.CANCEL:
-            if self.laura_hack.get():
-                return self.get_result(next_action=self._laura_hack_action.oid())
             if button == self.FORCE:
                 self._get_jobs('').unlock()
             if self.clear_local_dependencies.get():
