@@ -96,7 +96,7 @@ class AfterFXScript(ReversionFile):
         args = paths + list(args)
         args = ', '.join(["'%s'" % a for a in args])
         args = [exe_path, '-s', str("var args=[%s]; $.evalFile('%s');" % (args, worker_path.replace('\\', '/')))]
-        logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
+        logging.getLogger('kabaret.smks_studio').debug("Exec %s" % ' '.join(args))
         return_code = subprocess.call(args)
 
         try:

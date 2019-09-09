@@ -454,7 +454,7 @@ class MayaEnvironment(Environment):
 
         python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
 
-        logging.getLogger('kabaret.smks_studio.maya').info("  Removing System Python Path: " + python_dir)
+        logging.getLogger('kabaret.smks_studio.maya').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
             if python_dir not in os.path.realpath(path).lower()

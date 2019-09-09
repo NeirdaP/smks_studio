@@ -390,14 +390,14 @@ class Muster(flow.Object):
 
     def test(self):
         session = self.get_session()
-        logging.getLogger('kabaret.smks_studio.muster').info("Retrieving jobs...")
+        logging.getLogger('kabaret.smks_studio.muster').debug("Retrieving jobs...")
         jobs = self._MClientAPI.MJobs()
         err = self._MClientAPI.GetJobs(session, 0, jobs, False)
         if err.getErrorCode() != 0:
             logging.getLogger('kabaret.smks_studio.muster').error('ABORT: ' + err.getDescription())
             return
 
-        logging.getLogger('kabaret.smks_studio.muster').info(str(len(jobs)) + " jobs retrieved")
+        logging.getLogger('kabaret.smks_studio.muster').debug(str(len(jobs)) + " jobs retrieved")
         for job in jobs:
             if job.getJobType() == job.kJobTypeFolder:
                 parentId = job.getParentId()
@@ -405,9 +405,9 @@ class Muster(flow.Object):
                 parentJob = self._MClientAPI.MJob()
                 err = self._MClientAPI.GetJob(session, parentJob, parentId)
                 if err.getErrorCode() != 0:
-                    logging.getLogger('kabaret.smks_studio.muster').info(job.getName())
+                    logging.getLogger('kabaret.smks_studio.muster').debug(job.getName())
                 else:
-                    logging.getLogger('kabaret.smks_studio.muster').info(parentJob.getName() + ' -> ' + job.getName())
+                    logging.getLogger('kabaret.smks_studio.muster').debug(parentJob.getName() + ' -> ' + job.getName())
 
     def _get_folder_path(self, session, folder_job):
         path = folder_job.getName()
@@ -465,7 +465,7 @@ class Muster(flow.Object):
             self._MClientAPI.Disconnect(session)
             raise Exception(err.getDescription())
 
-        logging.getLogger('kabaret.smks_studio.muster').info(
+        logging.getLogger('kabaret.smks_studio.muster').debug(
             '-> NEW FOLDER CREATED ' + name + ' ' + str(newJob.getJobId()))
         return self._create_folders(session, path[1:], newJob.getJobId())
 
@@ -633,7 +633,7 @@ class Muster(flow.Object):
                 destination_folder = utils.get_in_repo(destination_folder, messager)
 
                 job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_name)
-                logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
+                logging.getLogger('kabaret.smks_studio.muster').debug(' -> ' + job_name)
 
                 specific_params = {
                     'MAYADIGITS': ('int', 1),
@@ -725,7 +725,7 @@ class Muster(flow.Object):
                 destination_folder = utils.get_in_repo(destination_folder, messager)
 
                 job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_layer)
-                logging.getLogger('kabaret.smks_studio.muster').info(' -> ' + job_name)
+                logging.getLogger('kabaret.smks_studio.muster').debug(' -> ' + job_name)
 
                 specific_params = {
                     'MAYADIGITS': ('int', 1),
@@ -802,19 +802,19 @@ class Muster(flow.Object):
 
         render_node_names = [str(n) for n in render_node_names]
 
-        logging.getLogger('kabaret.smks_studio.muster').info('-------------- Nuke Job --------')
-        logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % dept)
-        logging.getLogger('kabaret.smks_studio.muster').info('script_path : %r' % script_path)
-        logging.getLogger('kabaret.smks_studio.muster').info('output_path : %r' % output_path)
-        logging.getLogger('kabaret.smks_studio.muster').info('version     : %r' % version)
-        logging.getLogger('kabaret.smks_studio.muster').info('render nodes: %r' % render_node_names)
-        logging.getLogger('kabaret.smks_studio.muster').info('range       : %r, %r, %r' % (first, last, step))
-        logging.getLogger('kabaret.smks_studio.muster').info('extension   : %r' % image_extension)
-        logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % pools)
-        logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % priority)
-        logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % packet_size)
-        logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % paused)
-        logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
+        logging.getLogger('kabaret.smks_studio.muster').debug('-------------- Nuke Job --------')
+        logging.getLogger('kabaret.smks_studio.muster').debug('dept        : %r' % dept)
+        logging.getLogger('kabaret.smks_studio.muster').debug('script_path : %r' % script_path)
+        logging.getLogger('kabaret.smks_studio.muster').debug('output_path : %r' % output_path)
+        logging.getLogger('kabaret.smks_studio.muster').debug('version     : %r' % version)
+        logging.getLogger('kabaret.smks_studio.muster').debug('render nodes: %r' % render_node_names)
+        logging.getLogger('kabaret.smks_studio.muster').debug('range       : %r, %r, %r' % (first, last, step))
+        logging.getLogger('kabaret.smks_studio.muster').debug('extension   : %r' % image_extension)
+        logging.getLogger('kabaret.smks_studio.muster').debug('pools       : %r' % pools)
+        logging.getLogger('kabaret.smks_studio.muster').debug('priority    : %r' % priority)
+        logging.getLogger('kabaret.smks_studio.muster').debug('packet_size : %r' % packet_size)
+        logging.getLogger('kabaret.smks_studio.muster').debug('paused      : %r' % paused)
+        logging.getLogger('kabaret.smks_studio.muster').debug('--------------------------------')
 
         render_folder = ''
 
@@ -893,14 +893,14 @@ class Muster(flow.Object):
 
         project_name = str(self.root().project().name())
 
-        logging.getLogger('kabaret.smks_studio.muster').info('-------------- Kabaret MayaPy Job --------')
-        logging.getLogger('kabaret.smks_studio.muster').info('dept        : %r' % (dept,))
-        logging.getLogger('kabaret.smks_studio.muster').info('env         : %r keys' % (len(env),))
-        logging.getLogger('kabaret.smks_studio.muster').info('pools       : %r' % (pools,))
-        logging.getLogger('kabaret.smks_studio.muster').info('priority    : %r' % (priority,))
-        logging.getLogger('kabaret.smks_studio.muster').info('packet_size : %r' % (packet_size,))
-        logging.getLogger('kabaret.smks_studio.muster').info('paused      : %r' % (paused,))
-        logging.getLogger('kabaret.smks_studio.muster').info('--------------------------------')
+        logging.getLogger('kabaret.smks_studio.muster').debug('-------------- Kabaret MayaPy Job --------')
+        logging.getLogger('kabaret.smks_studio.muster').debug('dept        : %r' % (dept,))
+        logging.getLogger('kabaret.smks_studio.muster').debug('env         : %r keys' % (len(env),))
+        logging.getLogger('kabaret.smks_studio.muster').debug('pools       : %r' % (pools,))
+        logging.getLogger('kabaret.smks_studio.muster').debug('priority    : %r' % (priority,))
+        logging.getLogger('kabaret.smks_studio.muster').debug('packet_size : %r' % (packet_size,))
+        logging.getLogger('kabaret.smks_studio.muster').debug('paused      : %r' % (paused,))
+        logging.getLogger('kabaret.smks_studio.muster').debug('--------------------------------')
 
         job_ids = []
 

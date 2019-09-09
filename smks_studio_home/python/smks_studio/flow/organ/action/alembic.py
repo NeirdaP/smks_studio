@@ -29,7 +29,7 @@ class AlembitchEnv(object):
         ) 
 
     def setup(self):
-        logging.getLogger('kabaret.smks_studio.organ').info('Setting Up %s Environment...' % self.__class__.__name__)
+        logging.getLogger('kabaret.smks_studio.organ').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
         

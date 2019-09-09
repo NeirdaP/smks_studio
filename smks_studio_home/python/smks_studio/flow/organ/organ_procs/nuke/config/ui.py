@@ -139,7 +139,7 @@ def _init_session():
     _SESSION = SmksNukeSession(session_name="SmksNuke")
     print('Installing Kabaret Embedded Session')
     _SESSION.cmds.Cluster.connect_from_env()
-    logging.getLogger('kabaret.smks_studio.client').info('Session Start')
+    logging.getLogger('kabaret.smks_studio.client').debug('Session Start')
 
     nuke.addOnScriptClose(uninit_session)
 
@@ -176,7 +176,7 @@ def my_registerWidgetAsPanel(widget, name, id):
         if get_session():
             return Panel(widget, name, id).addToPane()
         else:
-            logging.getLogger('kabaret.smks_studio.client').info("Trying to installing panel while session is not yet "
+            logging.getLogger('kabaret.smks_studio.client').debug("Trying to installing panel while session is not yet "
                                                                  "initialized")
             return None
 

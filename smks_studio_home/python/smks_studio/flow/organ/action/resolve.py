@@ -22,7 +22,7 @@ class ResolveEnv(object):
         return self._env
     
     def setup(self):
-        logging.getLogger('kabaret.smks_studio.resolve').info('Setting Up %s Environment...' % self.__class__.__name__)
+        logging.getLogger('kabaret.smks_studio.resolve').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
         logging.getLogger('kabaret.smks_studio.resolve').debug('---------- Resolve ENV')
         for k, v in sorted(self._env.items()):

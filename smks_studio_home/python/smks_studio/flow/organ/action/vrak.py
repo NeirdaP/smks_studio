@@ -34,7 +34,7 @@ class VrakEnv(object):
         ) 
 
     def setup(self):
-        logging.getLogger('kabaret.smks_studio.resolve').info('Setting Up %s Environment...' % self.__class__.__name__)
+        logging.getLogger('kabaret.smks_studio.resolve').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
 

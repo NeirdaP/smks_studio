@@ -157,11 +157,11 @@ def install_kabaret_client():
             )
 
         def log(self, context, *words):
-            if 'broadcast' in context.lower():
+            if 'cluster' in context.lower():
                 return
             super(SmksMayaSession, self).log(context, *words)
 
-    logging.getLogger('kabaret.smks_studio.maya').info('Installing Kabaret Embedded Session')
+    logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
 

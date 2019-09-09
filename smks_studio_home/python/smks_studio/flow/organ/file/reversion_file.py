@@ -969,7 +969,7 @@ class _Reversion_MIXIN(object):
             if 'VALID' in e.vers:
                 versions = list(e.vers)
                 break
-        logging.getLogger('kabaret.smks_studio.file').info('--->' + str(versions))
+        logging.getLogger('kabaret.smks_studio.file').debug('--->' + str(versions))
         
         if incremental_versions_only:
             incr_vers = self.get_incremental_versions()
@@ -1065,7 +1065,7 @@ class _Reversion_MIXIN(object):
                 self.oid(), err_msg
                 )
             )
-        logging.getLogger('kabaret.smks_studio.file').info('\n'.join((
+        logging.getLogger('kabaret.smks_studio.file').debug('\n'.join((
             "#",
             "# Waiting...",
             "# For the server...",
@@ -1074,7 +1074,7 @@ class _Reversion_MIXIN(object):
             "# ..."
         )))
         time.sleep(1)
-        logging.getLogger('kabaret.smks_studio.file').info("# Should be Ok by now (finger crossed!)")
+        logging.getLogger('kabaret.smks_studio.file').debug("# Should be Ok by now (finger crossed!)")
         
         if not publish_msg:
             return

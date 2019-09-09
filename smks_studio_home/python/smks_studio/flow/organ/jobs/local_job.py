@@ -211,6 +211,14 @@ class LocalJob(flow.Action):
         This will be called at the very end whatever the job state (normal end, error, cancel, ...)
         '''
 
+        import getpass
+        import json
+
+        self.root().session().publish(message=json.dumps(dict(
+            user=getpass.getuser(),
+            content="The job %s:%s ended with status %s" % (self.__class__.__name__, self.name(), self.status.get())
+        )))
+
     def stop(self):
         self._should_stop.set(True)
 
@@ -275,7 +283,7 @@ class MayaLocalJob(LocalJob):
             command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
-        logging.getLogger('kabaret.smks_studio.maya').info('### MayaLocalJob Command Line ###\n' +
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
         subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
 

@@ -78,7 +78,7 @@ class NatronEnv(object):
         self._env['SMKS_STUDIO_HOME'] = self.get_smks_studio_home()
 
     def setup(self):
-        logging.getLogger('kabaret.smks_studio.natron').info('Setting Up %s Environment...' % self.__class__.__name__)
+        logging.getLogger('kabaret.smks_studio.natron').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
         self.setup_context_oid()
@@ -91,7 +91,7 @@ class NatronEnv(object):
             # conflicts with maya's internal python (which is a
             # damn old version)
             python_dir = os.path.dirname(sys.executable)
-            logging.getLogger('kabaret.smks_studio.natron').info("  Removing System Python Path:" + python_dir)
+            logging.getLogger('kabaret.smks_studio.natron').debug("  Removing System Python Path:" + python_dir)
             PYTHONPATH = PYTHONPATH.split(';')
             PYTHONPATH = [
                 path for path in PYTHONPATH

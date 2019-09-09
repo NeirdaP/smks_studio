@@ -8,7 +8,7 @@ from qtpy import QtCore
 from kabaret import flow
 
 from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, ProjectsMap, CreateProjectAction
-from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
+from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd, Actor
 from kabaret.app.ui import gui
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 from kabaret.app import resources
@@ -169,7 +169,7 @@ class SmksSessionToolBar(SessionToolBar):
 
 class MessageBoxLogger(logging.Handler):
 
-    def __init__(self):
+    def __init__(self, window_parent=None):
         from qtpy import QtWidgets
         super(MessageBoxLogger, self).__init__()
         self.level_to_icon = {
@@ -180,6 +180,7 @@ class MessageBoxLogger(logging.Handler):
             logging.ERROR: QtWidgets.QMessageBox.Critical,
             logging.CRITICAL: QtWidgets.QMessageBox.Critical,
         }
+        self.window_parent = window_parent
         self.dialog = None
 
     def message_box(self):
@@ -188,7 +189,7 @@ class MessageBoxLogger(logging.Handler):
 
         from qtpy import QtWidgets
 
-        self.dialog = QtWidgets.QMessageBox()
+        self.dialog = QtWidgets.QMessageBox(self.window_parent)
         self.dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
         return self.dialog
 
@@ -201,6 +202,8 @@ class MessageBoxLogger(logging.Handler):
             message_box = self.message_box()
             message_box.setText(msg)
             message_box.setIcon(self.level_to_icon[record.levelno])
+            if self.window_parent:
+                self.window_parent.raise_()
             message_box.exec_()
         except (KeyboardInterrupt, SystemExit):
             raise
@@ -292,6 +295,39 @@ class MailLogger(SMTPHandler):
         threading.Thread(target=self.send_mail, args=[msg]).start()
 
 
+class MessageHandlerActor(Actor):
+
+    def __init__(self, session):
+        super(MessageHandlerActor, self).__init__(session)
+        self.touch_unsubscribe = None
+        self.logger = logging.getLogger('kabaret.smks_studio.messenger')
+
+    def _create_cmds(self):
+        pass
+
+    def _on_message(self, packet):
+        import json
+        import getpass
+
+        data = json.loads(packet['data'])
+        if 'user' not in data:
+            self.logger.debug("Cannot handle data %r" % data)
+            return
+        user = data['user']
+        if user == '*' or user == getpass.getuser():
+            self.logger.info(data['content'])
+
+    def on_session_connected(self):
+        self.log('Subcribing to flow_touched messages.')
+        self.touch_unsubscribe = self.session().channels_subscribe(
+            message=self._on_message
+        )
+
+    def die(self):
+        if self.touch_unsubscribe is not None:
+            self.touch_unsubscribe()
+
+
 class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
     LOG_PATH = './.errors'
@@ -317,30 +353,31 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         except OSError:
             pass
 
-        logger = logging.getLogger('kabaret')
+        k_logger = logging.getLogger('kabaret')
+        smks_logger = logging.getLogger('kabaret.smks_studio')
         formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n\t%(message)s\n")
 
         if not debug:
-            handler = MessageBoxLogger()
-            handler.setLevel(logging.ERROR)
-            logger.addHandler(handler)
+            handler = MessageBoxLogger(self.main_window_manager.main_window)
+            handler.setLevel(logging.INFO)
+            smks_logger.addHandler(handler)
             handler = logging.StreamHandler(open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
             handler.setLevel(logging.WARN)
             handler.setFormatter(formatter)
-            logger.addHandler(handler)
+            k_logger.addHandler(handler)
             handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
                                  'Error Occurred !', credentials=('supa.bugs@gmail.com', 'supamonk09,'))
             handler.setLevel(logging.ERROR)
             handler.setFormatter(formatter)
-            logger.addHandler(handler)
+            k_logger.addHandler(handler)
         else:
             handler = logging.StreamHandler(
                 open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
             handler.setLevel(logging.DEBUG)
             handler.setFormatter(formatter)
-            logger.addHandler(handler)
+            k_logger.addHandler(handler)
 
-        logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
+        k_logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
     def end_log(self):
         sys.stdout.close()
@@ -352,14 +389,13 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         import logging
         from qtpy import QtWidgets
 
-        self.start_log(self.debug_mode)
-
         app = QtWidgets.QApplication(sys.argv)
         QtWidgets.QApplication.setOrganizationName("Supamonks")
         QtWidgets.QApplication.setApplicationName("Kabaret")
         self.main_window_manager = self.create_window_manager()
         self.main_window_manager.install()
 
+        self.start_log(self.debug_mode)
         timer = QtCore.QTimer(self.main_window_manager.main_window)
         timer.timeout.connect(self.tick)
         timer.start(self.tick_every_ms)
@@ -407,11 +443,16 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         '''
         SmksFlow(self, CustomHomeRootType=SmksHomeRoot)
 
+        MessageHandlerActor(self)
+
         if got_jobs:
             jobs_actor.Jobs(self)
-            
+
+    def _on_cluster_connected(self):
+        super(SmksGuiSession, self)._on_cluster_connected()
+
     def log(self, context, *words):
-        if 'broadcast' in context.lower():
+        if 'cluster' in context.lower():
             return
         super(SmksGuiSession, self).log(context, *words)
 
