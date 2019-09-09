@@ -111,6 +111,8 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
         newJob.attributeSetString('SMKS_STUDIO_HOME', os.path.dirname(os.path.dirname(smks_studio.__file__)))
 
         print("Job: %r: %s" % (newJob.getJobId(), newJob.getName()))
+        sys.stdout.flush()
+
         env_str = dict_to_env_str(env)
         newJob.attributeSetString('environmental_variables', env_str)
 
@@ -120,6 +122,8 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
         if parent_id is not None:
             newJob.setParentId(parent_id)
         print("Sending Job %r: %s" % (newJob.getJobId(), newJob.getName()))
+        sys.stdout.flush()
+
         err = MClientAPI.ActionSendJob(session, newJob)
         if err.getErrorCode() != 0:
             raise RuntimeError("Muster Error %d: %s" % (err.getErrorCode(), err.getDescription()))
@@ -523,10 +527,14 @@ class Muster(flow.Object):
         import time
         import logging
 
-        time.sleep(25)
+        process_time = 0
+        for i in range(1, 5):
+            time.sleep(7)
+            process_time = process_time + 7
+            logging.getLogger('kabaret.smks_studio.muster').debug("Process is running since %ds" % process_time)
 
         if process and process.poll() is None:
-            logging.getLogger('kabaret.smks_studio.muster').warn("Process %r too long, killing it" % process)
+            logging.getLogger('kabaret.smks_studio.muster').error("Process %r too long, killing it" % process)
             process.terminate()
             time.sleep(2)
             try:
@@ -544,7 +552,7 @@ class Muster(flow.Object):
 
         try:
             while process and process.returncode is None:
-                time.sleep(0.2)
+                time.sleep(0.5)
                 line = process.stdout.readline()
                 while line:
                     if 'FATAL' in line.upper():
@@ -558,6 +566,7 @@ class Muster(flow.Object):
                     errors.append(line)
                     line = process.stderr.readline()
                 process.poll()
+                sys.stdout.flush()
         except (OSError, IOError, RuntimeError) as e:
             print e
         if errors:
