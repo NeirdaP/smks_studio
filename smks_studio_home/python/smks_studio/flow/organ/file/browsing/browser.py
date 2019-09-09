@@ -498,8 +498,8 @@ class PDPlayer(EditAction):
                             "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if data:
-            command += ["--timeline=%s" % (data.get('frame_count')+1), "--wa_begin=0",
-                        "--wa_end=%s" % (data.get('frame_count')+1)]
+            command += ["--fps=%s" % self._get_fps(), "--timeline=%s" % data.get('frame_count'), "--wa_begin=0",
+                        "--wa_end=%s" % data.get('frame_count')]
         else:
             command.append("--fps=%s" % self._get_fps())
             shot = self._get_shot()
