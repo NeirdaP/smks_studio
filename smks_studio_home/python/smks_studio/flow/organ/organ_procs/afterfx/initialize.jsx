@@ -38,4 +38,4 @@ for(var i = 0; i < inputs.length; i++)
     progress(5.0 + 90.0 * i /inputs.length);
 }
 
-save_project()
+save_project();

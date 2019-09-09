@@ -84,16 +84,18 @@ class AfterFXScript(ReversionFile):
         import codecs
         from smks_studio.flow.organ.organ_procs import afterfx
 
-        worker_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')).replace('\\', '/')
+        worker_path =  os.path.abspath(str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')))
         exe_path = self.edit._get_executable('')
 
         output_path = tempfile.NamedTemporaryFile(delete=False).name.replace('\\', '/')
         error_path = tempfile.NamedTemporaryFile(delete=False).name.replace('\\', '/')
 
         js_script_path = js_script_path.replace('\\', '/')
-        paths = [self.path().replace('\\', '/'), js_script_path, output_path, error_path] + list(args)
-        args = [exe_path, '-s',
-                str("var args=[%s]; $.evalFile('%s');" % (', '.join(["'%s'" % p for p in paths]), worker_path))]
+        paths = [self.path(), js_script_path, output_path, error_path]
+        paths = [os.path.abspath(path).replace('\\', '/') for path in paths]
+        args = paths + list(args)
+        args = ', '.join(["'%s'" % a for a in args])
+        args = [exe_path, '-s', str("var args=[%s]; $.evalFile('%s');" % (args, worker_path.replace('\\', '/')))]
         logging.getLogger('kabaret.smks_studio').info("Exec %s" % ' '.join(args))
         return_code = subprocess.call(args)
 
