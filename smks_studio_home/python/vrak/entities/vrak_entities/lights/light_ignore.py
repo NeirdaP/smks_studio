@@ -61,5 +61,3 @@ class LightIgnore(UtilWithTargets):
             if self.ignore_shadows:
                 cook_context.debug_log('Applying ignore shadow: %r', ignored_shadow_lights)
                 light_linker.set('ignored_shadow_lights', ignored_shadow_lights)
-            
-            

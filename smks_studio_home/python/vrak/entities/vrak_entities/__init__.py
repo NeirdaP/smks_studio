@@ -104,8 +104,10 @@ class ShaderAssign(GeomWithTargets):
         try:
             material = shader.get_material_plugin(cook_context)
         except AttributeError, err:
-            raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
-        
+            import traceback
+            traceback.print_exc()
+            print ('There was an error in the get_material_plugin() method or %r (%s).' % (shader, err))
+            return shader, None
         return shader, material
 
     def _filter_nodes(self, nodes, pattern):
@@ -167,7 +169,7 @@ class ShaderAssign(GeomWithTargets):
             shader_ent, material = self._get_shader_and_material(cook_context)
             if material is None:
                 cook_context.log('No material found. Failing...')
-                raise Exception('No material found for %s %r'%(self.__class__.__name__, self.eid))
+                return
             
             cook_context.log('Material found: %r %r', material.type(), material.name())
             

@@ -23,6 +23,7 @@ class DirectionalLightGizmo(LightGizmo):
             # but we are sure the gizmo does not exists so... fuck maya!
             maya.cmds.rename(name, gizmo_name)
 
+
 @VRAKLightsFactory.register
 class DirectionalLight(Light):
     affectDiffuse = Param(1)
@@ -66,20 +67,8 @@ class DirectionalLight(Light):
         self._gizmo.pre_cook(cook_context)
         
     def cook(self, cook_context):
+        super(DirectionalLight, self).cook(cook_context)
         vray = cook_context.get_vray()
         name = 'VRAK_MayaLightDirect_'+self.eid.replace('/', '_')
         light_plugin = vray.utils.create('MayaLightDirect', name)
-        for name, value in self.iter_params():
-            try:
-                value = value.to_vray()
-            except AttributeError:
-                pass
-            cook_context.debug_log('setting %s: %r', name, value) 
-            light_plugin.set(name, value)
-        
-        # We must delete the default lighting since we added one light:
-        defaultLighting_list = vray.utils.findByName('defaultLighting')
-        if defaultLighting_list:
-            for plugin in defaultLighting_list:
-                vray.utils.delete(plugin)
-                
+        self.configure_plugin(cook_context, light_plugin)
