@@ -253,7 +253,6 @@ class MatchExpr(object):
                     last_is_op = False
                     
             tokens.extend(extra)
-        print ' '.join(tokens)
         return ' '.join(tokens)
 
     
