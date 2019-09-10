@@ -1,4 +1,5 @@
 import sys
+import os
 import getpass
 import logging
 from logging.handlers import SMTPHandler
@@ -103,27 +104,35 @@ class SmksHomeRoot(AbstractHomeRoot):
 class SmksSessionToolBar(SessionToolBar):
 
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
-    
+    SUPA_DISCORD = "https://discord.gg/armdDJP"
+    SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
+
     def __init__(self, *args, **kwargs):
         super(SmksSessionToolBar, self).__init__(*args, **kwargs)
         self.supa_network_btn = None
-        self.init_supa_network_btn()
+        self.supa_discord_btn = None
 
         self.launcher_btn = None
         self.launcher_dialog = None
 
-        self.init_launcher_btn()
+        if os.path.isfile(os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND)):
+            SmksSessionToolBar.SUPA_DISCORD_COMMAND = os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND) + ' --processStart Discord.exe'
+        else:
+            SmksSessionToolBar.SUPA_DISCORD_COMMAND = ''
+
+        self.init_btns()
 
         actions = self.actions()
         sep_action = self.insertSeparator(actions[4])
         self.insertWidget(sep_action, self.launcher_btn)
         self.insertWidget(sep_action, self.supa_network_btn)
+        self.insertWidget(sep_action, self.supa_discord_btn)
 
     def flow_view(self):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
         return self.session.find_view(FlowView.view_type_name())
 
-    def init_supa_network_btn(self):
+    def init_btns(self):
         from qtpy import QtWidgets
 
         self.supa_network_btn = QtWidgets.QPushButton(self)
@@ -135,8 +144,14 @@ class SmksSessionToolBar(SessionToolBar):
         self.supa_network_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.supa_network_btn.clicked.connect(self.open_supa_network)
 
-    def init_launcher_btn(self):
-        from qtpy import QtWidgets
+        self.supa_discord_btn = QtWidgets.QPushButton(self)
+        icon = resources.get_icon(('icons.gui', 'discord'))
+        self.supa_discord_btn.setMinimumSize(30, 30)
+
+        self.supa_discord_btn.resize(30, 30)
+        self.supa_discord_btn.setIcon(icon)
+        self.supa_discord_btn.setIconSize(icon.actualSize(self.supa_discord_btn.size()))
+        self.supa_discord_btn.clicked.connect(self.open_discord)
 
         self.launcher_btn = QtWidgets.QPushButton(self)
         icon = resources.get_icon(('icons.gui', 'apps'))
@@ -151,6 +166,16 @@ class SmksSessionToolBar(SessionToolBar):
     def open_supa_network(cls):
         import webbrowser
         webbrowser.open(cls.SUPA_NETWORK)
+
+    @classmethod
+    def open_discord(cls):
+        import os
+        import time
+
+        if cls.SUPA_DISCORD_COMMAND:
+            os.system(cls.SUPA_DISCORD_COMMAND)
+            time.sleep(2)
+        os.startfile(cls.SUPA_DISCORD)
 
     def open_launcher(self):
         from qtpy import QtWidgets
