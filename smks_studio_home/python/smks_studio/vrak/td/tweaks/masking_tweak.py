@@ -48,7 +48,6 @@ class MaskingTweak(UtilWithTargets):
             if not vray_plugin:
                 light.set('color', Color(0,0,0).to_vray())
             else:
-                print vray_plugin, vray_plugin.name()
                 color_op = vray.utils.create('TexAColorOp', new_material_name + '@light_brdf@color')
                 color_op.set('color_a', vray_plugin)
                 light.set('color', color_op)
