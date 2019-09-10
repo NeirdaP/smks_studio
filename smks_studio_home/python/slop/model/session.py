@@ -48,8 +48,8 @@ class Session(object):
             try:
                 return new_value_type()
             except:
-                raise ValueError('Could not convert %r to a %r'%(value, new_value_type))
-            
+                raise ValueError('Could not convert %r to a %r' % (value, new_value_type))
+
     def interpret_value(self, value):
         namespace = self.plugins().get_value_type_namespace()
                         

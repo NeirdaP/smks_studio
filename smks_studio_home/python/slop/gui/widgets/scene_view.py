@@ -162,6 +162,16 @@ class SceneView(_tree_view.TreeView):
             self._ensure_item_current(item_id)
             self.ensure_current_visible(also_expand=changed)
 
+    def _on_item_click(self, event, index):
+        if index.internalPointer().check_state(index.column()) is not None:
+            style = self.tree.style()
+
+            item_option = QtWidgets.QStyleOptionViewItem()
+            item_option.rect = self.tree.visualRect(index)
+            rect = style.subElementRect(QtWidgets.QStyle.SE_CheckBoxIndicator, item_option, self.tree)
+            if rect.contains(event.pos()):
+                self.tree.model().setData(index, not bool(self.tree.model().data(index, QtCore.Qt.DisplayRole)), QtCore.Qt.EditRole)
+
     def _on_current_changed(self, current, previous):
         pass
 

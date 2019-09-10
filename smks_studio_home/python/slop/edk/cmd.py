@@ -41,7 +41,7 @@ class Cmd(object):
                 )
             )
         
-    def run(self): 
+    def run(self, *args):
         '''
         Subclasses must override this method and sign it as required.
         '''

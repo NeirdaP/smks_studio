@@ -107,7 +107,7 @@ class GetData(_SceneCmd):
                 nb_ops = '%s/%s'%(used, nb)
         
         value_column_features = {'editor_type':editor_type, 'drop':True, 'tooltip': str(value).replace(' ', '<br>')}
-        if value in (True, False):
+        if isinstance(value, bool):
             value_column_features['checked'] = value
         else:
             try:
@@ -413,7 +413,12 @@ class GetSceneActions(_SceneCmd):
 
 class UiRenameItem(_SceneCmd):
     
-    def run(self, item_id, selected_item_ids):
+    def run(self, *args):
+        item_id = args[0]
+        if len(args) > 1:
+            selected_item_ids = args[1]
+        else:
+            selected_item_ids = [item_id]
         inputs = FormInput('Rename Item')
         if '.' in item_id:
             raise Exception('Invalid item_id')
@@ -594,7 +599,9 @@ class UiDeleteItem(_SceneCmd):
 class GetDoubleClickedAction(_SceneCmd):
     
     def run(self, item_id, column=0):
-        self._result = None
+        if '.' in item_id:
+            return None
+        self._result = self.app.cmds.ctrl.scenes.ui_rename_item
 
 
 class CreateUnder(_SceneCmd):
