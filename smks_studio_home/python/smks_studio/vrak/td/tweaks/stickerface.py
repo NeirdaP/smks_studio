@@ -17,7 +17,7 @@ Entity which replace all Stickerface texture in the maya scene by those correspo
         vray = cook_context.get_vray()
         # Get netmarboule_tex
         stickerface_list = vray.utils.findByType('*StickerFace*')
-        maya_sticker_textures = [plugin for plugin in stickerface_list if "VRAK_" not in plugin.name()]
+        maya_sticker_textures = [plugin for plugin in stickerface_list if "VSL_" not in plugin.name()]
         vsl_sticker_textures = [plugin for plugin in stickerface_list if plugin not in maya_sticker_textures]
         correspondances = dict()
 

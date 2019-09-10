@@ -75,19 +75,15 @@ class _AbstractPublishAction(flow.Action):
 
         self.message.set('Publishing')
         file_object = self._file_object()
+        result = self.get_result(close=True)
         try:
-            file_object.do_publish(publish_message, also_validate)
+            result = file_object.do_publish(publish_message, also_validate)
         except Exception as err:
             self.message.set('ERROR: '+str(err))
         else:
             self.message.set('Publish done, refreshing history...')
-            # file.history.refresh_history.run(None)
-            # file_object.history.touch()
             self.message.set('Done.')
 
-        result = self.get_result(close=True)
-        if also_validate:
-            result = file_object.trigger_on_validate() or result
         file_object.locked_by.touch()
         file_object.touch()
         return result
@@ -524,15 +520,13 @@ class PublishSceneAction(_AbstractPublishAction):
         return super(PublishSceneAction, self).get_buttons()
 
     def run(self, button):
-        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowDialogView
-
         if button == self._CANCEL_BUTTON:
             return
         if self._file.local_mode.get():
             self._file._push_and_publish.publish_message.set(self.publish_message.get())
             self._file._push_and_publish.validate.set(self.validate.get())
             return self.get_result(next_action=self._file._push_and_publish.oid())
-        super(PublishSceneAction, self).run(button)
+        return super(PublishSceneAction, self).run(button)
 
 
 class PublishFolderAction(_AbstractPublishAction):
@@ -819,38 +813,25 @@ class _Reversion_MIXIN(object):
 
         rvs = self.get_client()
         if not rvs.is_reversioned:
-            #TODO: all files in the pipe should be versioned by default...
-            if 0:
-                filename = self.filename.get()
-                logging.getLogger('kabaret.smks_studio.file').debug('Activating Reversion on ' + filename)
-                self.path_ensure_exists()
-                # we create an working version to activate reversion:
-                with open(filename, 'w') as fh:
-                    fh.write('\nEnabling Reversion...\n\n')
-                # update the rvs client:
-                rvs = self.get_client()
-                if not rvs.is_reversioned:
-                    raise Exception('Could not activate ReVersion on path %r' % (filename,))
-            else:
-                self.do_add_to_reversion()
-                if also_validate:
-                    self.do_validate_version('HEAD')
+            self.do_add_to_reversion()
         else:
-            #FIXME: this is not kool since the publish message is lost if the file was not already reversionned...
-            # (but most of time the pipe creates the first revision so who cares ?..)
             msg, ok = rvs.publish(message)
             if not ok:
                 raise Exception(msg)
-            self.history.touch()
-            self.touch()
-            self._mng.parent.touch()
+        self.history.touch()
+        self.touch()
+        self._mng.parent.touch()
+
+        if also_validate:
+            return self.do_validate_version('HEAD')
+        return None
 
     def do_validate_version(self, version):
         rvs = self.get_client()
         revision_name = rvs.get_version_revision(version)
         if revision_name is None:
             raise Exception('Could not validate version %r (version not found).' % (version,))
-        self.do_validate(revision_name)
+        return self.do_validate(revision_name)
     
     def do_add_version_to_version(self, new_version, target_version):
         rvs = self.get_client()
@@ -860,7 +841,8 @@ class _Reversion_MIXIN(object):
             raise Exception(msg)
         self.history.touch()
         if new_version == 'VALID':
-            self.trigger_on_validate()
+            return self.trigger_on_validate()
+        return None
             
     def do_validate(self, revision_name):
         rvs = self.get_client()
@@ -868,7 +850,7 @@ class _Reversion_MIXIN(object):
         if not ok:
             raise Exception(msg)
         self.history.touch()
-        self.trigger_on_validate()
+        return self.trigger_on_validate()
     
     def trigger_on_validate(self):
         refs = self._mng.refs()
@@ -881,13 +863,10 @@ class _Reversion_MIXIN(object):
                 to_remove.append(oid)
             else:
                 try:
-                    print parent_oid
                     session.cmds.Flow.set_value(parent_oid + '/dirty', True)
                 except (AttributeError, TypeError):
                     pass
         for oid in to_remove:
-            print "Remove invalid reference " + oid
-
             class FakeObject:
                 @staticmethod
                 def oid():
@@ -895,11 +874,11 @@ class _Reversion_MIXIN(object):
 
             self._mng.remove_ref(FakeObject)
         try:
-            self._parent.on_validate
+            self._mng.parent.on_validate
         except AttributeError:
             return None
         else:
-            return self._parent.on_validate(self)
+            return self._mng.parent.on_validate(self)
         
     def do_trash(self, force_user=False):
         '''
@@ -1168,8 +1147,9 @@ class PushAndPublishJob(PushJob):
 
         step = step + 1
         worker.set_progress(step, nb_step, "Publish.")
+        result = None
         if self.publish.get():
-            self._file.do_publish(self.publish_message.get(), self.also_validate.get())
+            result = self._file.do_publish(self.publish_message.get(), self.also_validate.get())
 
         step = step + 1
         if self.stash.get():
@@ -1177,6 +1157,7 @@ class PushAndPublishJob(PushJob):
             shutil.copyfile(stash_file, self._file.working_path())
 
         worker.set_progress(nb_step, nb_step, "Done.")
+        return result
 
 
 class PushAndPublishJobs(PushJobs):
