@@ -47,6 +47,7 @@ class _VrayValueWrapper(Value):
 class File(_VrayValueWrapper):
 
     def __init__(self, filepath=None):
+        filepath = str(filepath) if filepath else ''
         super(File, self).__init__(filepath if filepath is not None else File.default())
 
     @classmethod

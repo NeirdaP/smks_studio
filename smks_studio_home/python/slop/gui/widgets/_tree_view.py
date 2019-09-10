@@ -34,23 +34,29 @@ class TreeViewEventFilter(QtCore.QObject):
         self._keys[key] = callback
 
 class DNDTree(QtWidgets.QTreeView):
+
+    itemClicked = QtCore.Signal(QtGui.QMouseEvent, QtCore.QModelIndex)
     
     def __init__(self, view):
         super(DNDTree, self).__init__(view)
         self.view = view
         self.setDragEnabled(False)
         self.setDragDropMode(self.NoDragDrop)
-        
+
     def mousePressEvent(self, event):
         if event.button() == QtCore.Qt.MidButton:
             self.setDragEnabled(True)
             self.setDragDropMode(self.DragDrop)
-
         return super(DNDTree, self).mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
-        self.setDragEnabled(False)
-        self.setDragDropMode(self.NoDragDrop)
+        if self.dragEnabled():
+            self.setDragEnabled(False)
+            self.setDragDropMode(self.NoDragDrop)
+        else:
+            index = self.indexAt(event.pos())
+            if index.isValid() and index.internalPointer():
+                self.itemClicked.emit(event, index)
         return super(DNDTree, self).mouseReleaseEvent(event)
 
     def dropEvent(self, event):
@@ -96,14 +102,9 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         self.tree.setSelectionMode(self.tree.ExtendedSelection)
         self.tree.header().setStretchLastSection(False) # makes annoying horizontal scroll
         self.tree.setAutoScroll(False)
-        try:
-            # Qt4
-            self.tree.header().setResizeMode(QtWidgets.QHeaderView.ResizeToContents)
-        except:
-            # Qt5
-            self.tree.header().setSectionResizeMode(QtWidgets.QHeaderView.ResizeToContents)
 
         self.tree.doubleClicked.connect(self._on_double_click)
+        self.tree.itemClicked.connect(self._on_item_click)
         self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_context_menu)
 
@@ -194,7 +195,7 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
             c_index = self.tree.model().index(row, 0, index)
             self.collapse_branch(c_index)
         self.tree.setExpanded(index, False)
-        
+
     def ensure_current_visible(self, also_expand=False):
         self.tree.scrollTo(
             self.tree.currentIndex(),
@@ -202,6 +203,7 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         )
         if also_expand:
             self.tree.setExpanded(self.tree.currentIndex(), True)
+        self.tree.resizeColumnToContents(0)
 
     def _ensure_item_current(self, item_id):
         if self.selection_lock.locked():
@@ -237,6 +239,9 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
      
     def _on_double_click(self, index):
         raise NotImplementedError
+
+    def _on_item_click(self, event, index):
+        pass
     
     def _get_items(self, point):
         '''
