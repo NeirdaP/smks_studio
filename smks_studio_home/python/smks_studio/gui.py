@@ -115,6 +115,8 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn = None
         self.launcher_dialog = None
 
+        self.message_btn = None
+
         if os.path.isfile(os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND)):
             SmksSessionToolBar.SUPA_DISCORD_COMMAND = os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND) + ' --processStart Discord.exe'
         else:
@@ -127,6 +129,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.insertWidget(sep_action, self.launcher_btn)
         self.insertWidget(sep_action, self.supa_network_btn)
         self.insertWidget(sep_action, self.supa_discord_btn)
+        self.insertWidget(sep_action, self.message_btn)
 
     def flow_view(self):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
@@ -162,6 +165,15 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.launcher_btn.clicked.connect(self.open_launcher)
 
+        self.message_btn = QtWidgets.QPushButton(self)
+        icon = resources.get_icon(('icons.flow', 'note'))
+        self.message_btn.setMinimumSize(30, 30)
+
+        self.message_btn.resize(30, 30)
+        self.message_btn.setIcon(icon)
+        self.message_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
+        self.message_btn.clicked.connect(self.open_message_dialog)
+
     @classmethod
     def open_supa_network(cls):
         import webbrowser
@@ -176,6 +188,30 @@ class SmksSessionToolBar(SessionToolBar):
             os.system(cls.SUPA_DISCORD_COMMAND)
             time.sleep(2)
         os.startfile(cls.SUPA_DISCORD)
+
+    def open_message_dialog(self):
+        from qtpy.QtWidgets import QInputDialog
+        import json
+
+        destination, ok = QInputDialog.getText(
+            self.parentWidget(),
+            'User(s) to send a message to',
+            'User(s) (separate names with ";"):', text='*'
+        )
+        if not ok:
+            return
+
+        content, ok = QInputDialog.getText(
+            self.parentWidget(),
+            'Message',
+            'Message:', text='Coucou'
+        )
+        if not ok:
+            return
+        self.session.publish(message=json.dumps(dict(
+            user=destination,
+            content=content
+        )))
 
     def open_launcher(self):
         from qtpy import QtWidgets
@@ -339,7 +375,7 @@ class MessageHandlerActor(Actor):
             self.logger.debug("Cannot handle data %r" % data)
             return
         user = data['user']
-        if user == '*' or user == getpass.getuser():
+        if user == '*' or getpass.getuser() in user.split(';'):
             self.logger.info(data['content'])
 
     def on_session_connected(self):
