@@ -115,6 +115,8 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn = None
         self.launcher_dialog = None
 
+        self.message_btn = None
+
         if os.path.isfile(os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND)):
             SmksSessionToolBar.SUPA_DISCORD_COMMAND = os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND) + ' --processStart Discord.exe'
         else:
@@ -127,6 +129,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.insertWidget(sep_action, self.launcher_btn)
         self.insertWidget(sep_action, self.supa_network_btn)
         self.insertWidget(sep_action, self.supa_discord_btn)
+        self.insertWidget(sep_action, self.message_btn)
 
     def flow_view(self):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
@@ -162,6 +165,16 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.launcher_btn.clicked.connect(self.open_launcher)
 
+        if getpass.getuser() in ('firegreen', 'max', 'zwib'):
+            self.message_btn = QtWidgets.QPushButton(self)
+            icon = resources.get_icon(('icons.flow', 'note'))
+            self.message_btn.setMinimumSize(30, 30)
+
+            self.message_btn.resize(30, 30)
+            self.message_btn.setIcon(icon)
+            self.message_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
+            self.message_btn.clicked.connect(self.open_message_dialog)
+
     @classmethod
     def open_supa_network(cls):
         import webbrowser
@@ -176,6 +189,39 @@ class SmksSessionToolBar(SessionToolBar):
             os.system(cls.SUPA_DISCORD_COMMAND)
             time.sleep(2)
         os.startfile(cls.SUPA_DISCORD)
+
+    def open_message_dialog(self):
+        from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit
+        import json
+
+        dialog = QDialog(self.parentWidget())
+        dialog.setWindowTitle('Send a message to Kabaret user(s)')
+        main_layout = QVBoxLayout()
+        form_layout = QFormLayout()
+        form_layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        user_line_edit = QLineEdit(self)
+        user_line_edit.setText('*')
+        message_text = QTextEdit(self)
+        message_text.setText('')
+
+        form_layout.addRow("User(s) to send a message to", user_line_edit)
+        form_layout.addRow("Message", message_text)
+
+        main_layout.addLayout(form_layout)
+        main_layout.addWidget(buttons)
+
+        dialog.setLayout(main_layout)
+
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+
+        if dialog.exec_() == QDialog.Rejected:
+            return
+        self.session.publish(message=json.dumps(dict(
+            user=user_line_edit.text(),
+            content="%s send:\n\n%s" % (getpass.getuser(), message_text.toPlainText())
+        )))
 
     def open_launcher(self):
         from qtpy import QtWidgets
@@ -228,7 +274,9 @@ class MessageBoxLogger(logging.Handler):
             message_box.setText(msg)
             message_box.setIcon(self.level_to_icon[record.levelno])
             if self.window_parent:
+                self.window_parent.setWindowState((self.window_parent.windowState() & ~QtCore.Qt.WindowMinimized) | QtCore.Qt.WindowActive)
                 self.window_parent.raise_()
+                self.window_parent.activateWindow()
             message_box.exec_()
         except (KeyboardInterrupt, SystemExit):
             raise
@@ -339,7 +387,7 @@ class MessageHandlerActor(Actor):
             self.logger.debug("Cannot handle data %r" % data)
             return
         user = data['user']
-        if user == '*' or user == getpass.getuser():
+        if user == '*' or getpass.getuser() in user.split(';'):
             self.logger.info(data['content'])
 
     def on_session_connected(self):
