@@ -101,7 +101,7 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
         newJob.attributeSetString('job_file', job_file)
         newJob.attributeSetString('job_project', job_project)
         newJob.attributeSetString('output_folder', output_folder)
-        newJob.attributeSetString('frames_range', '%r-%r' % (frames[0], frames[1]))
+        newJob.attributeSetString('frames_range', '%r-%rx%r' % (frames[0], frames[1], frames[2]))
         newJob.attributeSetFloat('by_frame', frames[2])
         newJob.attributeSetInt('step_by', frames[2])
 

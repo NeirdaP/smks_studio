@@ -7,7 +7,7 @@ This section has been built around Nuke
 
 import os
 import logging
-
+import contextlib
 
 import kabaret.flow as flow
 from .shot_task import ShotTask
@@ -466,7 +466,7 @@ class CompSubmitAction(muster_submit.SubmitAction):
 
     def get_buttons(self):
         self.message.set('Submit a compo job to Muster:')
-        return [self.CANCEL, self.OK]
+        return [self.CANCEL, self.OK, self.DRAFT]
 
     def get_shot(self):
         return self._muster_group.render.shot
@@ -490,6 +490,23 @@ class CompSubmitAction(muster_submit.SubmitAction):
         settings.update(self.sequence_settings.as_dict('sequence'))
         settings.update(self.image_settings.as_dict('image'))
         return settings
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        current_job = self.job_settings.values()
+        current_seq = self.sequence_settings.values()
+        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
+        self.job_settings.packet_size.set(1)
+        error = None
+        try:
+            yield
+        except Exception as e:
+            error = e
+        finally:
+            self.job_settings.set_dict(current_job)
+            self.sequence_settings.set_dict(current_seq)
+        if error:
+            raise error
 
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
