@@ -19,6 +19,7 @@
 import time
 import os
 import getpass
+import contextlib
 
 import kabaret.flow as flow
 
@@ -443,26 +444,56 @@ class VrakRenderLayerValue(flow.values.Value):
 class SettingsGroup(flow.Object):
 
     _parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SettingsGroup, self).__init__(parent, name)
+        self._parameters = dict()
     
     def get_muster_group(self):
         return self._parent.get_muster_group()
-    
-    def reset(self):
-        '''
-        Must be implemented to make all setting value use the default.
-        '''
-        raise NotImplementedError()
-    
+
     def _with_namespace(self, namespace, d):
         if namespace is None:
             return d
         return dict([ ('.'.join((namespace,k)), v) for k, v in d.items() ])
-        
-    def as_dict(self, namespace=None):
-        '''
-        Must be implemented to return a dict with all settings of this group.
-        '''
+
+    def parameters(self):
+        """ Returns a dict of (parameter name, SettingValue) """
         raise NotImplementedError()
+
+    def set(self, name, value):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        self.parameters()[name].set(value)
+
+    def get(self, name):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        return self.parameters()[name].resolved()
+
+    def reset(self):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        for value in self._parameters.values():
+            value.reset()
+
+    def as_dict(self, namespace=None):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        return self._with_namespace(namespace, dict(
+            (param, value.resolved()) for param, value in self._parameters.items()
+        ))
+
+    def values(self):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        return dict(
+            (param, value.get()) for param, value in self._parameters.items()
+        )
+
+    def set_dict(self, dict):
+        for param, value in dict.items():
+            self.set(param, value)
 
 
 class ImageSettingsGroup(SettingsGroup):
@@ -497,19 +528,17 @@ class SequenceSettingsGroup(SettingsGroup):
     step = flow.Param('', StepFrameValue)
     extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
 
-    def reset(self):
-        self.first.reset()
-        self.last.reset()
-        self.step.reset()
-        self.extension.reset()
+    def parameters(self):
+        return dict([
+            (self.first.name(), self.first),
+            (self.last.name(), self.last),
+            (self.step.name(), self.step),
+            (self.extension.name(), self.extension),
+        ])
 
-    def as_dict(self, namespace=None):
-        return self._with_namespace(namespace, dict(
-            first=self.first.resolved(),
-            last=self.last.resolved(),
-            step=self.step.resolved(),
-            extension=self.extension.resolved(),
-        ))
+    def duration(self):
+        return int(self.last.resolved()) - int(self.first.resolved())
+
 
 class VrakSettingsGroup(SettingsGroup):
 
@@ -556,20 +585,13 @@ class JobSettingsGroup(SettingsGroup):
     packet_size = flow.Param(5, PacketSizeValue)
     paused = flow.Param(True, PausedValue).ui(editor='bool')
 
-    def reset(self):
-        self.pool.reset()
-        self.priority.reset()
-        self.packet_size.reset()
-        self.paused.reset()
-
-    def as_dict(self, namespace=None):
-        return self._with_namespace(namespace, dict(
-            pool=self.pool.resolved(),
-            priority=self.priority.resolved(),
-            packet_size=self.packet_size.resolved(),
-            paused=self.paused.resolved()
-        ))
-        
+    def parameters(self):
+        return dict([
+            (self.pool.name(), self.pool),
+            (self.priority.name(), self.priority),
+            (self.packet_size.name(), self.packet_size),
+            (self.paused.name(), self.paused)
+        ])
 
 #
 #
@@ -629,10 +651,13 @@ class SubmitAction(flow.Action):
 
     reset_all_settings = flow.Child(ResetAllSettingsAction)
 
-    CANCEL, OK = 'Cancel', 'Submit'
+    CANCEL, OK, DRAFT = 'Cancel', 'Submit', 'Submit Draft'
 
     def get_muster_group(self):
         return self._muster_group
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK, self.DRAFT]
 
     def reset(self):
         '''
@@ -646,13 +671,26 @@ class SubmitAction(flow.Action):
         '''
         raise NotImplementedError()
 
+    @contextlib.contextmanager
+    def configure_draft(self):
+        '''
+        Must be implemented to configure job with draft parameter and after yield reset original parameters
+        '''
+        raise NotImplementedError()
+
     def needs_dialog(self):
         return True
 
     def run(self, button):
-        if button != self.CANCEL:
+        if button == self.CANCEL:
+            return
+
+        if button == self.DRAFT:
+            with self.configure_draft():
+                self._muster_group.do_submit()
+        else:
             self._muster_group.do_submit()
-            self._muster_group.jobs.touch()
+        self._muster_group.jobs.touch()
 
 
 class SubmitMusterAction(flow.Action):

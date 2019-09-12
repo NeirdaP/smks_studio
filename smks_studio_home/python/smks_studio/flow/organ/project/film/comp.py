@@ -7,7 +7,7 @@ This section has been built around Nuke
 
 import os
 import logging
-
+import contextlib
 
 import kabaret.flow as flow
 from .shot_task import ShotTask
@@ -23,7 +23,11 @@ from ...utils.python import get_call_script
 
 
 def init_comp_script(worker, log_filename, comp_script, read_file_patterns, first, last):
+    import random
+    import hashlib
     import nuke  # @UnresolvedImport
+
+    from smks_studio.flow.organ.utils import color
 
     NB_STEPS = 2
 
@@ -32,19 +36,60 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
 
     for node in nuke.allNodes():
         nuke.delete(node)
-
-    w = nuke.nodes.Write(name="Out")
-    v = nuke.nodes.Viewer(name="Viewer")
+    nodes = dict()
     if read_file_patterns:
-        for pattern in read_file_patterns:
-            worker.message("Add Read Node %r" % pattern)
-            r = nuke.nodes.Read(file=pattern)
-            r['first'].setValue(int(first))
-            r['last'].setValue(int(last))
-            w.setInput(0, r)
+        for key, patterns in read_file_patterns.items():
+            created_nodes = []
+            for pattern in patterns:
+                worker.message("Add Read Node %r" % pattern)
+                r = nuke.nodes.Read(file=pattern)
+                r['first'].setValue(int(first))
+                r['last'].setValue(int(last))
+                created_nodes.append(r)
+            nodes[key] = created_nodes
+        x, y = 0, 0
+        margin_x = 10
+        margin_y = 20
+        default_width = 80  # cannot get real width due to batch mode
+        default_height = 80  # cannot get real height due to batch mode
+        font_size = 32
+        for i, item in enumerate(nodes.items()):
+            key, nodes_list = item
+            x = 0
+            key = key.replace('_', ' ')
+            backdrop = nuke.createNode('BackdropNode')
+            backdrop['label'].setValue(key)
+            backdrop['note_font_size'].setValue(font_size)
+            backdrop['xpos'].setValue(x - margin_x*2)
+            backdrop['ypos'].setValue(y)
+            r, g, b = 20, 30, 125
+            if len(key) > 3:
+                r, g, b = 30 + ord(key[-1]) * 2 % 150, 60 + ord(key[i-4]) * 3 % 150, 90 + ord(key[i-6]) * 4 % 150
+            backdrop['tile_color'].setValue(color.hex_from_rgb((r, g, b)))
+            width = margin_x*4
+            height = 0
+            y = y + margin_y + font_size
+            for node in nodes_list:
+                node['xpos'].setValue(x)
+                node['ypos'].setValue(y)
+                offset = (node.screenWidth() or default_width) + margin_x
+                x = x + offset
+                width = width + offset
+                height = max(height, (node.screenHeight() or default_height))
+            backdrop['bdwidth'].setValue(width)
+            backdrop['bdheight'].setValue(height + margin_y * 2 + font_size)
+            y = backdrop.ypos() + backdrop['bdheight'].getValue() + margin_y
+
+        w = nuke.nodes.Write(name="Out")
+        v = nuke.nodes.Viewer(name="Viewer")
+        v.setInput(0, w)
+        w.setInput(0, nodes.values()[-1][-1])
+        w['ypos'].setValue(y + margin_y * 4)
+        v['ypos'].setValue(y + margin_y * 8)
     else:
         worker.message("No valid layer found")
-    v.setInput(0, w)
+        nuke.nodes.Write(name="Out")
+        nuke.nodes.Viewer(name="Viewer")
     worker.set_progress(1, NB_STEPS, 'Save Compo %r' % comp_script)
     nuke.scriptSave(comp_script.replace('\\', '/'))
     worker.set_progress(2, NB_STEPS, 'Done.')
@@ -421,7 +466,7 @@ class CompSubmitAction(muster_submit.SubmitAction):
 
     def get_buttons(self):
         self.message.set('Submit a compo job to Muster:')
-        return [self.CANCEL, self.OK]
+        return [self.CANCEL, self.OK, self.DRAFT]
 
     def get_shot(self):
         return self._muster_group.render.shot
@@ -445,6 +490,23 @@ class CompSubmitAction(muster_submit.SubmitAction):
         settings.update(self.sequence_settings.as_dict('sequence'))
         settings.update(self.image_settings.as_dict('image'))
         return settings
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        current_job = self.job_settings.values()
+        current_seq = self.sequence_settings.values()
+        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
+        self.job_settings.packet_size.set(1)
+        error = None
+        try:
+            yield
+        except Exception as e:
+            error = e
+        finally:
+            self.job_settings.set_dict(current_job)
+            self.sequence_settings.set_dict(current_seq)
+        if error:
+            raise error
 
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
@@ -718,9 +780,10 @@ class InitCompJob(NukeLocalJob):
 
     def get_read_file_patterns(self):
         import fnmatch
-        patterns = dict()
+        result = dict()
         for layer in self._shot.lighting.layers.mapped_items():
             directory = layer.get_valid_dirname()
+            patterns = dict()
             for root, directory, files in os.walk(directory):
                 for file in files:
                     if fnmatch.fnmatch(file, "*.png") or fnmatch.fnmatch(file, "*.exr"):
@@ -733,7 +796,8 @@ class InitCompJob(NukeLocalJob):
                             pattern = '.'.join([base, '#' * len(image[-2]), image[-1]])
                             pattern = os.path.join(directory, pattern)
                             patterns[base] = pattern.replace('\\', '/')
-        return patterns.values()
+            result[layer.name()] = patterns.values()
+        return result
 
 
 class InitializeJobs(Jobs):

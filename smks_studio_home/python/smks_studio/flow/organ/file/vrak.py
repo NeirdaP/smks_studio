@@ -7,10 +7,37 @@ from .reversion_file import ReversionFile
 from ..action.vrak import VrakEdit
 
 
+class InitializeVrakAction(flow.Action):
+
+    ICON = ('icons.gui', 'plus-sign-in-a-black-circle')
+
+    _vrak = flow.Parent()
+
+    CANCEL, OK, FORCE = 'Cancel', 'Do it !', 'Reset !'
+
+    def needs_dialog(self):
+        return self._vrak.exists.get()
+
+    def get_buttons(self):
+        if self._vrak.exists.get():
+            self.message.set("%s already exists ! Want you override it ?" % self._vrak.filename.get())
+            return [self.CANCEL, self.FORCE]
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._vrak.do_add_to_reversion()
+        with open(self._vrak.filename.get(), 'w') as fd:
+            fd.write("# Initial Vrak\n")
+        self._vrak.touch()
+
+
 class VrakStage(ReversionFile):
 
     ICON = 'vrak'
 
+    initialize = flow.Child(InitializeVrakAction)
     vrak_edit = flow.Child(VrakEdit).ui(label='Open in VRak')
 
     def path_extension(self):
