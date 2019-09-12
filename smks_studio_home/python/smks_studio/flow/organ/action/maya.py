@@ -214,8 +214,8 @@ class MayaEdit(EditAction):
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.maya').warning('No _maya_context node found, using the scene parent...')
-            logging.getLogger('kabaret.smks_studio.maya').warning('\n'.join((
+            logging.getLogger('kabaret.smks_studio.maya').debug('No _maya_context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.maya').debug('\n'.join((
                 '<<<<<-------',
                 traceback.format_exc(),
                 '>>>>>-------'
@@ -257,7 +257,7 @@ class MayaEditor(AbstractEditor):
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.maya').warning('No Maya context found for %s<%r>'
+            logging.getLogger('kabaret.smks_studio.maya').debug('No Maya context found for %s<%r>'
                                                                   % (edited_object.name(), edited_object))
             context_node = self._action._no_context
         return context_node

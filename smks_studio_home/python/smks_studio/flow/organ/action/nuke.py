@@ -24,9 +24,9 @@ class NukeEdit(EditAction):
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.nuke').warning(
+            logging.getLogger('kabaret.smks_studio.nuke').debug(
                 'No nuke context node found, using the scene parent...')
-            logging.getLogger('kabaret.smks_studio.nuke').warning('\n'.join((
+            logging.getLogger('kabaret.smks_studio.nuke').debug('\n'.join((
                 '<<<<<-------',
                 traceback.format_exc(),
                 '>>>>>-------'
@@ -73,9 +73,9 @@ class NukeEditor(AbstractEditor):
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.nuke').warning(
+            logging.getLogger('kabaret.smks_studio.nuke').debug(
                 'No nuke context node found, using the scene parent...')
-            logging.getLogger('kabaret.smks_studio.nuke').warning('\n'.join((
+            logging.getLogger('kabaret.smks_studio.nuke').debug('\n'.join((
                 '<<<<<-------',
                 traceback.format_exc(),
                 '>>>>>-------'
