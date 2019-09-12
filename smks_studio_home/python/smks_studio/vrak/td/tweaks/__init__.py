@@ -9,3 +9,4 @@ import netmarboule_switch
 import proxy_tweak
 import stickerface
 import masking_tweak
+import plugin_switch

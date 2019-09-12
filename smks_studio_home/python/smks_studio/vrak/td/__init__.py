@@ -106,6 +106,7 @@ def install_tweak_factory(factory):
     factory.register(tweaks.netmarboule_switch.NetmarbouleSwitch)
     factory.register(tweaks.proxy_tweak.ProxyTweak)
     factory.register(tweaks.stickerface.StickerfaceSwitch)
+    factory.register(tweaks.plugin_switch.PluginSwitch)
     factory.register(tweaks.masking_tweak.MaskingTweak)
 
 
