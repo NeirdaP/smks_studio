@@ -229,6 +229,7 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
                 new_current_index,
                 selection_model.ClearAndSelect | selection_model.Rows
             )
+        self.tree.resizeColumnToContents(0)
         return True # We updated the current item
     
     def _on_current_changed(self, current, previous):
