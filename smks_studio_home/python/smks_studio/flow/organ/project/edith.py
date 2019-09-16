@@ -54,6 +54,13 @@ class Cut(flow.Object, FolderMixin):
     def _sync_with_disk(self, logger, recursive=False):
         logger('  Not Disk Sync for Cuts...')
 
+    def get_settings(self):
+        return self.edit.settings
+
+    def get_duration(self):
+        return 100
+
+
 class CreateCutAction(flow.Action):
 
     _edit = flow.Parent()
