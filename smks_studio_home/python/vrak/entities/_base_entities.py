@@ -167,6 +167,13 @@ class VRAKEntity(_Entity):
         self._scene = None
 
     @classmethod
+    def create_vray_plugin(cls, vray, plugin_type, name, **params):
+        plugin = vray.utils.create(plugin_type, name)
+        for name, value in params.items():
+            plugin.set(name, value)
+        return plugin
+
+    @classmethod
     def maya_exec_name(cls, method):
         try:
             import maya.cmds
