@@ -108,6 +108,7 @@ def install_tweak_factory(factory):
     factory.register(tweaks.stickerface.StickerfaceSwitch)
     factory.register(tweaks.plugin_switch.PluginSwitch)
     factory.register(tweaks.masking_tweak.MaskingTweak)
+    factory.register(tweaks.plugin_tweak.PluginTweak)
 
 
 def install_lights_factory(factory):

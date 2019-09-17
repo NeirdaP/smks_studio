@@ -10,3 +10,4 @@ import proxy_tweak
 import stickerface
 import masking_tweak
 import plugin_switch
+import plugin_tweak

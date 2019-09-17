@@ -9,6 +9,10 @@ class MaskingTweak(UtilWithTargets):
     to_hide_targets = Param('')
     to_keep_condition = Param('*VRayTex*')
 
+    @classmethod
+    def _get_targets_property_name(cls):
+        return 'to_hide_targets'
+
     def find_vray_plugin(self, vray, plugin, filter):
         if isinstance(plugin, list):
             for sub_value in plugin:
@@ -18,13 +22,13 @@ class MaskingTweak(UtilWithTargets):
         if isinstance(plugin, vray.plugin.Plugin):
             if fnmatch.fnmatch(plugin.name().lower(), filter):
                 return plugin
-            for parameter in plugin.params():
-                value = plugin.get(parameter)
-                result = self.find_vray_plugin(vray, value, filter)
-                if result:
-                    return result
-        elif isinstance(plugin, vray.pluginoutput.PluginOutput):
-            return self.find_vray_plugin(vray, plugin.plugin, filter)
+            try:
+                for _, value in self.vray_params(plugin).items():
+                    result = self.find_vray_plugin(vray, value, filter)
+                    if result:
+                        return result
+            except:
+                print "ERROR while fetching params of ", plugin
         return None
 
     def post_cook(self, cook_context):
@@ -44,7 +48,8 @@ class MaskingTweak(UtilWithTargets):
             brdf = vray.utils.create('MtlSingleBRDF', new_material_name + '@material')
             light = vray.utils.create('BRDFLight', new_material_name + '@light_brdf')
 
-            vray_plugin = self.find_vray_plugin(vray, material_plugin, self.to_keep_condition.lower())
+            vray_plugin = self.find_vray_plugin(vray, material_plugin, self.to_keep_condition.lower()) \
+                if self.to_keep_condition else None
             if not vray_plugin:
                 light.set('color', Color(0,0,0).to_vray())
             else:
@@ -54,4 +59,3 @@ class MaskingTweak(UtilWithTargets):
             brdf.set('brdf', light)
             new_material.set('base_mtl', brdf)
             node.set('material', new_material)
-

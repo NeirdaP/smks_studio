@@ -24,13 +24,10 @@ class PluginSwitch(Util):
         if isinstance(plugin, vray.plugin.Plugin):
             if fnmatch.fnmatch(plugin.name().lower(), filter):
                 return plugin
-            for parameter in plugin.params():
-                value = plugin.get(parameter)
+            for _, value in cls.vray_params(plugin).items():
                 result = cls.find_vray_plugin(vray, value, filter)
                 if result:
                     return result
-        elif isinstance(plugin, vray.pluginoutput.PluginOutput):
-            return cls.find_vray_plugin(vray, plugin.plugin, filter)
         return None
 
     @classmethod
@@ -72,8 +69,7 @@ class PluginSwitch(Util):
         if self.map_path_find:
             old, new = self.map_path_find, self.map_replace_by
             for texture in ending_plugins:
-                for param in texture.params():
-                    value = texture.get(param)
+                for param, value in self.vray_params(texture).items():
                     if isinstance(value, basestring):
                         if '.' in value:
                             path = value
@@ -82,8 +78,7 @@ class PluginSwitch(Util):
 
         if self.plugin_find and self.plugin_replace_by:
             for plugin in plugins:
-                for parameter in plugin.params():
-                    value = plugin.get(parameter)
+                for parameter, value in self.vray_params(plugin).items():
                     if isinstance(value, vray.plugin.Plugin):
                         if value.name() in correspondances:
                             cook_context.log("Put %s into %s.%s" % (correspondances[value.name()].name(), plugin.name(), parameter))
@@ -100,18 +95,15 @@ class PluginSwitch(Util):
                                     cook_context.log("\t --- FAILED")
 
         if isinstance(self.body_override, (AColor, Color)):
-            cook_context.debug_log('Processing body_override \n%r\n%r' % (plugins, ending_plugins))
             new_value = self.body_override.to_vray()
             for node in plugins:
-                for param in node.params():
-                    value = node.get(param)
+                for param, value in self.vray_params(node).items():
                     if isinstance(value, vray.pluginoutput.PluginOutput):
                         value = value.plugin
 
                     if not isinstance(value, vray.plugin.Plugin):
                         continue
 
-                    cook_context.debug_log('Processing %s.%s: %r' % (node, param, value))
                     if value not in ending_plugins:
                         continue
                     new_material_name = value.name() + "_Override"
