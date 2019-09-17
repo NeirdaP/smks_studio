@@ -169,6 +169,7 @@ class ToggleChoiceSelectionAction(flow.Action):
     def run(self, button):
         self._choice.is_selected.set(not self._choice.is_selected.get())
         self._choices.touch()
+        return self.get_result(close=False)
 
 
 class AssetChoice(flow.SessionObject):
