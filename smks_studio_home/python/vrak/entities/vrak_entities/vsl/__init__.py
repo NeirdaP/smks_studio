@@ -25,14 +25,9 @@ class VSL_Export(Render, EntityWithTargets):
     def create_material_selector(self, exec_context):
         super(VSL_Export, self).create_selector(exec_context)
 
-    def _create_selector(self, app, path, targets):
-        parent_path, name = self.eid.rsplit('/', 1)
-        selector_path = '/'.join((path, name + 'Selector'))
-        app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
-        app.cmds.item.set_properties(selector_path, [], patterns=targets)
-        app.cmds.item.set_properties(self.eid, [],
-                                     material_shape_pattern='@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/'))
-        return selector_path
+    @classmethod
+    def _get_targets_property_name(cls):
+        return 'material_shape_pattern'
     
     @Render.exec_name
     def reset_node_editor_tools(self, exec_context):

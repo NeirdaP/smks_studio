@@ -229,7 +229,7 @@ class ShapesDelete(GeomWithTargets):
             cook_context.log('No target set. Skipping...')
             return
 
-        plugins = self.get_nodes_from_pattern(cook_context, targets)
+        plugins = self.get_nodes_from_pattern(cook_context, targets, type='*')
            
         if plugins:
             with cook_context.log_section('Deleting %d nodes.', len(plugins)):

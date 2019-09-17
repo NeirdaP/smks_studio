@@ -151,7 +151,6 @@ class SetMatID(UtilWithTargets):
                     if auto_increment:
                         object_id += 1
 
-
             matId_element = cook_context.get_vray().utils.create('RenderChannelColor', 'vrak_Material_ID')
             matId_element.set('name', "vrak_Material_ID")
             matId_element.set('alias', 115)

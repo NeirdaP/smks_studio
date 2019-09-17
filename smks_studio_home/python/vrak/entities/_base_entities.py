@@ -174,6 +174,17 @@ class VRAKEntity(_Entity):
         return plugin
 
     @classmethod
+    def vray_params(cls, plugin):
+        params = dict()
+        for param in plugin.params():
+            try:
+                params[param] = plugin.get(param)
+            except:  # some parameters cannot be fetch from VRay
+                pass
+        return params
+
+
+    @classmethod
     def maya_exec_name(cls, method):
         try:
             import maya.cmds
@@ -497,13 +508,19 @@ class TargetingEntity(object):
 
 class EntityWithTargets(TargetingEntity):
 
+    @classmethod
+    def _get_targets_property_name(cls):
+        return 'targets'
+
     def _create_selector(self, app, path, targets):
         parent_path, name = self.eid.rsplit('/', 1)
         selector_path = '/'.join((path, name + 'Selector'))
         app.cmds.item.change_kind(selector_path, [], None, 'Selector_V2')
         app.cmds.item.set_properties(selector_path, [], patterns=targets)
-        app.cmds.item.set_properties(self.eid, [],
-                                     targets='@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/'))
+        properties = {
+            self._get_targets_property_name(): '@./' + os.path.relpath(selector_path, self.eid).replace('\\', '/')
+        }
+        app.cmds.item.set_properties(self.eid, [], **properties)
         return selector_path
 
     def get_nodes_from_pattern(self, cook_context, patterns, type='Node'):
