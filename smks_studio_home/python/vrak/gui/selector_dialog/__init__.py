@@ -94,6 +94,10 @@ class CreateSelectorDialog(QtWidgets.QDialog):
         self.main_layout.addWidget(self.from_selection_option)
         self.main_layout.addWidget(container)
 
+        self.inverse_option = QtWidgets.QCheckBox(self)
+        self.inverse_option.setText("Inverse")
+        self.main_layout.addWidget(self.inverse_option)
+
         self.space_item = QtWidgets.QSpacerItem(20, 40, QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Maximum)
         self.main_layout.addSpacerItem(self.space_item)
 
@@ -178,11 +182,12 @@ class CreateSelectorDialog(QtWidgets.QDialog):
 
                 selections = maya.cmds.ls(transforms=True, selection=True, long=True) or []
                 self.ensure_vray_attributes(selections)
-            return Selector_V2.get_pattern_from_selection(self.catch_vray_attributes_option.isChecked())
+            result = Selector_V2.get_pattern_from_selection(self.catch_vray_attributes_option.isChecked())
         else:
-            return self.pattern_line_edit.text().strip()
-    
-    
+            result = self.pattern_line_edit.text().strip()
+        return 'not (%s)' % result if self.inverse_option.isChecked() else result
+
+
 class ExtendedCreateSelectorDialog(CreateSelectorDialog):
     
     def __init__(self, parent=None, flags=QtCore.Qt.Dialog):
@@ -190,6 +195,7 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
 
         buttons_item = self.main_layout.takeAt(self.main_layout.count() - 1)
         space_item = self.main_layout.takeAt(self.main_layout.count() - 1)
+        inverse_item = self.main_layout.takeAt(self.main_layout.count() - 1)
 
         self.vsl_load_items = dict()
 
@@ -247,6 +253,7 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
         layout.addWidget(self.use_hypershade_frame)
         self.main_layout.addWidget(container)
 
+        self.main_layout.addItem(inverse_item)
         self.main_layout.addItem(space_item)
         self.main_layout.addItem(buttons_item)
 
@@ -335,8 +342,10 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
             if self.ensure_attribute_hypershade_option.isChecked():
                 import maya
                 self.ensure_vray_attributes(Selector_V2.get_assigned(maya, material_name))
-            return Selector_V2.get_pattern_from_hypershade(material_name,
+            result = Selector_V2.get_pattern_from_hypershade(material_name,
                                                             self.catch_vray_attributes_hypershade_option.isChecked())
-        if self.use_vray_targeting_option.isChecked():
-            return self.get_assignations_from_vsl(self.vsl_scenes_list.currentItem().text(), material_name)
-        return super(ExtendedCreateSelectorDialog, self).process_pattern(material_name)
+        elif self.use_vray_targeting_option.isChecked():
+            result = self.get_assignations_from_vsl(self.vsl_scenes_list.currentItem().text(), material_name)
+        else:
+            return super(ExtendedCreateSelectorDialog, self).process_pattern(material_name)
+        return 'not (%s)' % result if self.inverse_option.isChecked() else result
