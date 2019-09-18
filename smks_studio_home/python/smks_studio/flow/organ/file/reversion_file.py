@@ -338,11 +338,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     _file = flow.Parent()
 
-#   _items = flow.Computed(dict)
-
     _show_revisions = flow.Param(False).ui(editor='bool')
-
-#   refresh_history = flow.Child(RefreshHistoryAction)
     toggle_revisions = flow.Child(ToggleHistoryShowRevisionsAction)
 
     @classmethod
@@ -1199,10 +1195,46 @@ class PushAndAskPublishAction(PushAction):
         return super(PushAndAskPublishAction, self).run(button)
 
 
+class OpenHistoryAction(flow.Action):
+
+    ICON = 'time'
+
+    _file = flow.Parent()
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self._file.history.oid(), goto_target='_NEW_')
+
+
+class HistoryGroupVersions(ReversionFileHistory):
+
+    ICON = 'rvs_rev'
+
+    _file = flow.Parent(2)
+
+
+class HistoryGroup(flow.Object):
+    _file = flow.Parent()
+
+    versions = flow.Child(HistoryGroupVersions)
+
 
 class ReversionFile(_Reversion_MIXIN, File):
     
     _parent = flow.Parent()
+
+    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
+    exists = flow.Computed().ui(hidden=True)
+    local_mode = flow.Param(File.local_mode.get_default_value(), File.local_mode.related_type)\
+        .ui(editable=False, editor="bool", hidden=True)
+
+    explore = File.explore
+    pull_action = File.pull_action
 
     push_action = flow.Child(PushAndAskPublishAction).ui(hidden=True)
     _push_and_publish = flow.Child(PushAndPublishAction)
@@ -1210,10 +1242,11 @@ class ReversionFile(_Reversion_MIXIN, File):
     is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
     add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
     
-    locked_by = flow.Computed(cached=False)
+    locked_by = flow.Computed(cached=False).ui(hidden=True)
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
-    history = flow.Child(ReversionFileHistory).ui(hidden=True)
+    history = flow.Child(HistoryGroup).ui(hidden=True)
+    open_history = flow.Child(OpenHistoryAction)
     dependencies = flow.Child(File.dependencies.related_type)
 
     publish = flow.Child(PublishSceneAction)
@@ -1226,6 +1259,27 @@ class ReversionFile(_Reversion_MIXIN, File):
         if basename == self.path_basename():
             return self
         return None
+
+    def compute_child_value(self, child_value):
+        if child_value is self.sum_up:
+            sum_up = ""
+            if not self.exists.get():
+                sum_up = "<font color='#C42'>File not initialized.</font>"
+            elif not self.is_reversioned.get():
+                sum_up = "<font color='#C42'>File not reversionned.</font>"
+            else:
+                locker, is_you = self.get_lock_infos()
+                if locker:
+                    sum_up = "<font color='%s'>%s lock this file.</font>" % (("#9CA", "You") if is_you else ("#F85", locker))
+                else:
+                    sum_up = "<font color='#9CA'>Ready for edit.</font>"
+                    if not self.is_validated():
+                        sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
+            if self.local_mode.get():
+                sum_up += "<br/>\n<font color='#AB5'>Local Mode Activated (Dependencies in local disk)</font>"
+            self.sum_up.set("<h4>%s</h4>" % sum_up)
+        else:
+            return super(ReversionFile, self).compute_child_value(child_value)
 
 
 class ReversionFolder(_Reversion_MIXIN, Folder):
@@ -1240,7 +1294,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
     locked_by = flow.Computed(cached=False)
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction)
-    history = flow.Child(ReversionFileHistory)
+    history = flow.Child(HistoryGroup).ui(hidden=True)
 
     publish = flow.Child(PublishFolderAction)
 
