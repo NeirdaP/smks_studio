@@ -1295,6 +1295,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction)
     history = flow.Child(HistoryGroup).ui(hidden=True)
+    open_history = flow.Child(OpenHistoryAction)
 
     publish = flow.Child(PublishFolderAction)
 
