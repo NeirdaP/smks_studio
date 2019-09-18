@@ -64,10 +64,10 @@ class Run_Action(Cmd):
             import sys
 
             exc_type, exc_value, exc_traceback = sys.exc_info()
-
-            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s\n\n%s" %
-                                                           (self.oid, e.__class__.__name__, str(e),
-                                                            '\n'.join(traceback.format_exception(exc_type, exc_value, exc_traceback))))
+            d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
+            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
+                                                           (self.oid, e.__class__.__name__, str(e)),
+                                                           extra=d)
 
 
 class SmksFlow(Flow):
@@ -363,8 +363,13 @@ class MailLogger(SMTPHandler):
             self.mailport = smtplib.SMTP_PORT
 
         msg = self.format(record)
-        msg = "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n\r\n%s\n\nTRACEBACK:\n%s" % (
-            self.fromaddr, ", ".join(self.toaddrs), self.getSubject(record), formatdate(), msg, traceback.format_exc())
+        traceback = ""
+        try:
+            traceback = record.traceback
+        except AttributeError:
+            pass
+        msg = "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n\r\n%s\r\n\r\n%s" % (
+            self.fromaddr, ", ".join(self.toaddrs), self.getSubject(record), formatdate(), msg, traceback)
         threading.Thread(target=self.send_mail, args=[msg]).start()
 
 
@@ -428,7 +433,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         k_logger = logging.getLogger('kabaret')
         smks_logger = logging.getLogger('kabaret.smks_studio')
-        formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n\t%(message)s\n")
+        formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n%(message)s\n")
 
         if not debug:
             handler = MessageBoxLogger(self.main_window_manager.main_window)
