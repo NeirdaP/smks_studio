@@ -1240,6 +1240,9 @@ class HistoryGroup(flow.Object):
     def get_mapped(self, name):
         return self.versions.get_mapped(name)
 
+    def mapped_items(self):
+        return self.versions.mapped_items()
+
 
 class ReversionFile(_Reversion_MIXIN, File):
     
