@@ -101,14 +101,14 @@ class ValidateAction(flow.Action):
     ICON = 'rvs_valid'
     
     _entry = flow.Parent()
-    _file = flow.Parent(3)
-    
+    _history = flow.Parent(2)
+
     _CONFIRM_BUTTON = 'Validate this revision'
     _REVALIDATE_BUTTON = 'Re-Validate to trigger pipeline.'
     _NOTHING_BUTTON = 'Ok :/'
     
     def get_buttons(self):
-        if not self._file.is_revision_public(self._entry._revision.get()):
+        if not self._history._file.is_revision_public(self._entry._revision.get()):
             self.message.set('You can\'t validate private revision.')
             return [self._NOTHING_BUTTON]
             
@@ -128,14 +128,14 @@ class ValidateAction(flow.Action):
             return
         
         revision_name = self._entry._revision.get()
-        rvs = self._file.get_client()
+        rvs = self._history._file.get_client()
         msg, ok = rvs.set_version('VALID', revision_name)
         if not ok:
             self.message.set('ERROR: '+str(msg))
             raise RuntimeError("Cannot Re-Validate:" + msg)
         else:
-            self._file.touch()  # update parent summary
-            return self._file.trigger_on_validate()
+            self._history._file.touch()  # update parent summary
+            return self._history._file.trigger_on_validate()
 
 
 class AddVersionAction(flow.Action):
@@ -143,7 +143,7 @@ class AddVersionAction(flow.Action):
     ICON = 'add'
 
     _entry = flow.Parent()
-    _file = flow.Parent(3)
+    _history = flow.Parent(2)
     
     new_versions = flow.Param('')
 
@@ -152,10 +152,10 @@ class AddVersionAction(flow.Action):
     
     def _get_addable_user_versions(self):
         versions = self._entry.versions.get()
-        return [ v for v in self._file.get_user_version_names() if v not in versions ]
+        return [ v for v in self._history._file.get_user_version_names() if v not in versions ]
         
     def get_buttons(self):
-        if not self._file.is_revision_public(self._entry._revision.get()):
+        if not self._history._file.is_revision_public(self._entry._revision.get()):
             self.message.set('You can\'t add a version to a private revision.')
             return [self._NOTHING_BUTTON]
         else:
@@ -176,7 +176,7 @@ class AddVersionAction(flow.Action):
         
         self.message.set('Adding %i version(s).' % (len(versions),))
         revision_name = self._entry._revision.get()
-        rvs = self._file.get_client()
+        rvs = self._history._file.get_client()
         errors = []
         for v in versions:
             msg, ok = rvs.set_version(v, revision_name)
@@ -186,7 +186,7 @@ class AddVersionAction(flow.Action):
         if not errors:
             self.message.set('Versions %r added.' % (versions,))
 
-        self._file.history.touch()
+        self._history._file.history.touch()
 
 
 class RemoveVersionAction(flow.Action):
@@ -194,12 +194,12 @@ class RemoveVersionAction(flow.Action):
     ICON = 'delete'
 
     _entry = flow.Parent()
-    _file = flow.Parent(3)
+    _history = flow.Parent(2)
     
     _NOTHING_BUTTON = 'Ok :/'
     
     def get_buttons(self):
-        versions = self._file.filter_user_version_names(self._entry.versions.get())
+        versions = self._history._file.filter_user_version_names(self._entry.versions.get())
         if versions:
             self.message.set('Click the Version to remove')
             return versions
@@ -215,15 +215,16 @@ class RemoveVersionAction(flow.Action):
             return
 
         version = button
-        rvs = self._file.get_client()
+        rvs = self._history._file.get_client()
         msg, ok = rvs.remove_version(version)
         if not ok:
             self.message.set('Error: '+msg)
         else:
             self.message.set('Version %r removed.' % (version,))
 
-        self._file.history.touch()
-        
+        self._history._file.history.touch()
+
+
 class TextEditEntryAction(TextEditorsAction):
 
     _entry = flow.Parent()
@@ -231,7 +232,8 @@ class TextEditEntryAction(TextEditorsAction):
     def _get_edited_path(self, button):
         path = self._entry.get_filename()
         return path.replace('/', '\\')
-    
+
+
 class EditEntryAction(ExtensionBasedEditAction):
 
     ICON = 'rvs_rev'
@@ -1222,6 +1224,21 @@ class HistoryGroup(flow.Object):
     _file = flow.Parent()
 
     versions = flow.Child(HistoryGroupVersions)
+
+    def columns(self):
+        return self.versions.columns()
+
+    def clear_cache(self):
+        self.versions.clear_cache()
+
+    def has_mapped_name(self, name):
+        return self.versions.has_mapped_name(name)
+
+    def mapped_names(self, page_num=0, page_size=None):
+        return self.versions.mapped_names(page_num, page_size)
+
+    def get_mapped(self, name):
+        return self.versions.get_mapped(name)
 
 
 class ReversionFile(_Reversion_MIXIN, File):
