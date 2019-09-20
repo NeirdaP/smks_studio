@@ -91,7 +91,7 @@ class _AbstractPublishAction(flow.Action):
             
 class PublishEntryAction(_AbstractPublishAction):
 
-    _file = flow.Parent(3)
+    _file = flow.Parent(4)
     
     def _file_object(self):
         return self._file
