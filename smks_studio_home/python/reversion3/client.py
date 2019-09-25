@@ -83,10 +83,9 @@ def _needs_reversioned(f):
             raise UnreversionedError(self)
         return f(self, *args, **kwargs)
     wrapped.__doc__ += '''
-    
         The current item must be reversioned or a UnreversionedError will
         raise.
-'''
+    '''
     return wrapped
 
 class Client(object):
@@ -307,6 +306,19 @@ class Client(object):
                 
         entries.sort(cmp=lambda a, b: cmp(b.timestamp, a.timestamp)) #warning: cmp must be reversed!
         return entries
+
+    @_needs_reversioned
+    def get_last_version(self):
+        """
+        :return: the last version
+        """
+        locker = self.get_locker(force_read=True)
+        # get all the versions and associate each one to the revision is points to
+        ver = os.listdir(self.vers_path)[-1]
+        rev = self.get_version_revision(ver)
+        entry = self._get_revision_entry(rev)
+        entry.add_version(ver)
+        return entry
 
     @_needs_reversioned
     def has_lock(self):

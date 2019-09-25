@@ -24,7 +24,7 @@ class ValidateLastVersion(flow.Action):
         return False
 
     def run(self, button):
-        revision_name = self._reversionned_object.history.mapped_items()[0]._revision.get()
+        revision_name = self._reversionned_object.get_last_version().name
         try:
             self._reversionned_object.do_validate(revision_name)
         except Exception as err:
