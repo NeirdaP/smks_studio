@@ -1,8 +1,4 @@
-'''
-
-
-
-'''
+import logging
 import cgi
 import re
 import os
@@ -302,7 +298,7 @@ class GetSceneActions(_SceneCmd):
                     try:
                         ent = item.entity()
                     except RuntimeError as e:
-                        print e.message
+                        logging.getLogger("slop").warning(str(e))
                     else:
                         entities.append(ent)
             if entities:
@@ -382,7 +378,7 @@ class GetSceneActions(_SceneCmd):
                 try:
                     ent = item.entity()
                 except RuntimeError as e:
-                    print e.message
+                    logging.getLogger("slop").warning(str(e))
                 else:
                     if ent is not None:
                         preset_names = [ n for n in ent.preset_names() if not n.startswith('_') ]

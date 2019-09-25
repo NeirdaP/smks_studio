@@ -92,7 +92,7 @@ class RvsItem(object):
         self.is_folder = os.path.isdir('%s/%s' % (self.dir, self.base))
         
         self.rvs_base = '%s/.rvs/%s' % (self.dir,self.base)
-        self.locks_dir = '%s/locks' % (self.rvs_base)
+        self.locks_dir = '%s/locks' % self.rvs_base
         self.lock_file = '%s/%s' % (self.locks_dir, self.login)
         self.revisions_dir = '%s/%s' % (self.rvs_base, 'revisions')
         self.versions_dir = '%s/%s' % (self.rvs_base, 'versions')
@@ -505,6 +505,7 @@ class _BaseCmd(object):
     def _execute(self, content):
         raise NotImplementedError
 
+
 class RvsCmd(_BaseCmd):
     
     NEEDS_LOCK = True
@@ -527,7 +528,7 @@ class RvsCmd(_BaseCmd):
             locker = self.item.get_locker()
             if has_lock:
                 return False
-            return (not locker and True or False)
+            return locker is not None
         
         if self.NEEDS_LOCK:
             return has_lock
@@ -753,7 +754,7 @@ class RvsPath(object):
             raise KeyError('Cmd type not found: %r' % (cmd_name,))
 
 
-ALL_OPS = set([
+ALL_OPS = {
     'access',
     'chmod',
     'chown'
@@ -778,78 +779,43 @@ ALL_OPS = set([
     'unlink',
     'utimens',
     'write',
-])
+}
 
-READ_OPS = set([
+READ_OPS = {
     'access',
-#    'chmod',
-#    'chown'
-#    'create',
     'flush',
-#    'fsync',
-#    'getattr',
-#    'getattrx',
-#    'link',
-#    'listxattr',
-#    'mkdir',
-#    'mknod',
     'open',
-#    'read', -> done in read...
     'readdir',
     'release',
-#    'rename',
-#    'rmdir',
-#    'statfs',
-#    'symlink',
-#    'truncate',
-#    'unlink',
-#    'utimens',
-#    'write',
-])
+}
 
-WRITE_OPS = set([
+WRITE_OPS = {
     'access',
-#    'chmod',
-#    'chown'
     'create',
     'flush',
     'fsync',
-#    'getattr',
-#    'getattrx',
-#    'link',
-#    'listxattr',
     'mkdir',
     'mknod',
-#    'open',
-#    'read',
-#    'readdir',
     'release',
     'rename',
-#    'rmdir',
-#    'statfs',
-#    'symlink',
     'truncate',
     'unlink',
-#    'utimens',
     'write',
-])
+}
 
-TEST_OPS = set([
+TEST_OPS = {
     'access',
     'chmod',
     'chown'
     'create',
     'flush',
     'fsync',
-#    'getattr',
     'getattrx',
     'link',
     'listxattr',
     'mkdir',
     'mknod',
     'open',
-#    'read',
-#    'readdir',
     'release',
     'rename',
     'rmdir',
@@ -858,8 +824,7 @@ TEST_OPS = set([
     'truncate',
     'unlink',
     'utimens',
-#    'write',
-])
+}
 
 
 USE_LOCK = True
@@ -902,14 +867,14 @@ class RvsFs(Operations):
                     ret = getattr(self, op)(path, *args)
                     self._logger.debug('[<OP %s] %s', op, repr(ret)[:100])
                     return ret
-                except FuseOSError, e:
+                except FuseOSError as e:
                     self._logger.exception('FuseOSError in op: %s, path: %s', op, path)
                     raise
             else:
                 return super(RvsFs, self).__call__(op, path, *args)
         except FuseOSError:
             raise
-        except OSError, e:
+        except OSError as e:
             self._logger.exception('Error calling %s(%r)', op, (path,)+args)
             raise
         

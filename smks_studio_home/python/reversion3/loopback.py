@@ -18,35 +18,14 @@ from _fuse import FUSE, FuseOSError, Operations, EFAULT
 
 
 class CallLoggingMixIn:
-    
+
     def __init__(self):
-        self._logged_ops = set([
-#            'access',
-#            'chmod',
-#            'chown'
-#            'create',
-#            'flush',
-#            'fsync',
-#            'getattr',
-#            'getattrx',
-#            'link',
-#            'listxattr',
-#            'mkdir',
-#            'mknod',
-#            'open',
+        self._logged_ops = {
             'read',
             'readdir',
-#            'release',
-#            'rename',
-#            'rmdir',
-#            'statfs',
-#            'symlink',
-#            'truncate',
-#            'unlink',
-#            'utimens',
             'write',
-        ])
-    
+        }
+
     def __call__(self, op, path, *args):
         if op in self._logged_ops:
             print('->', op, path, repr(args))
@@ -54,7 +33,7 @@ class CallLoggingMixIn:
             try:
                 ret = getattr(self, op)(path, *args)
                 return ret
-            except OSError, e:
+            except OSError as e:
                 ret = str(e)
                 raise
             finally:
@@ -63,13 +42,14 @@ class CallLoggingMixIn:
             if not hasattr(self, op):
                 raise FuseOSError(EFAULT)
             return getattr(self, op)(path, *args)
-            
+
+
 class Loopback(CallLoggingMixIn, Operations):
-    
+
     def __init__(self, root):
         CallLoggingMixIn.__init__(self)
         Operations.__init__(self)
-        
+
         self.root = realpath(root)
         self.rwlock = Lock()
 
@@ -96,7 +76,8 @@ class Loopback(CallLoggingMixIn, Operations):
         # NB: file_info is always None
         st = os.lstat(path)
         return dict((key, getattr(st, key)) for key in ('st_atime', 'st_ctime',
-            'st_gid', 'st_mode', 'st_mtime', 'st_nlink', 'st_size', 'st_uid'))
+                                                        'st_gid', 'st_mode', 'st_mtime', 'st_nlink', 'st_size',
+                                                        'st_uid'))
 
     getxattr = None
 
@@ -129,8 +110,9 @@ class Loopback(CallLoggingMixIn, Operations):
     def statfs(self, path):
         stv = os.statvfs(path)
         return dict((key, getattr(stv, key)) for key in ('f_bavail', 'f_bfree',
-            'f_blocks', 'f_bsize', 'f_favail', 'f_ffree', 'f_files', 'f_flag',
-            'f_frsize', 'f_namemax'))
+                                                         'f_blocks', 'f_bsize', 'f_favail', 'f_ffree', 'f_files',
+                                                         'f_flag',
+                                                         'f_frsize', 'f_namemax'))
 
     def symlink(self, target, source):
         return os.symlink(source, target)
@@ -152,12 +134,9 @@ if __name__ == '__main__':
     if len(argv) != 3:
         print('usage: %s <root> <mountpoint>' % argv[0])
         exit(1)
-    
+
     root = argv[1]
     mountpoint = argv[2]
     print('root:', root)
     print('mountpoint:', mountpoint)
     fuse = FUSE(Loopback(root), mountpoint, foreground=True, allow_other=True)
-
-    
-    

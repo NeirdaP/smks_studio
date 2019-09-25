@@ -1,9 +1,4 @@
-'''
-
-
-
-'''
-import sys
+import logging
 import os
 import datetime
 import traceback
@@ -63,7 +58,7 @@ class PluginManager(object):
         return self.session().stage().scene()
     
     def load_plugin(self, slop_plugin_init_filename):
-        print("#--- Loading Slop plugins from", slop_plugin_init_filename)
+        logging.getLogger('slop.app').debug("#--- Loading Slop plugins from", slop_plugin_init_filename)
         context = {'__file__': slop_plugin_init_filename, 'plugins': self}
         execfile(slop_plugin_init_filename, context)
 
@@ -91,10 +86,11 @@ class PluginManager(object):
             else:
                 try:
                     self.load_plugin(path)
-                except Exception as err:
-                    traceback.print_exc()
-                    print 'WARNING: Could not load path from env var SLOP_PLUGIN_PATH: %r'%(path,)
-                 
+                except:
+                    logger = logging.getLogger('slop')
+                    logger.warning('\n%s\n' % traceback.format_exc())
+                    logger.warning('Could not load path from env var SLOP_PLUGIN_PATH: %r' % path)
+
     def add_entity_factory(self, factory):
         self._entity_factories.add_factory(factory)
         
@@ -204,9 +200,10 @@ class PluginManager(object):
         '''
         Will install all the gui plugin not yet installed. 
         '''
-        print('INSTALL GUI')
+        logger = logging.getLogger('slop')
+        logger.debug('INSTALL GUI')
         for gui_plugin, installed in self._gui_plugins.items():
-            print(gui_plugin, installed)
+            logger.debug("\t %s %s", gui_plugin, installed)
             if not installed:
                 self._gui_plugins[gui_plugin] = True
                 gui_plugin.install(self._app, self._gui_main_window)

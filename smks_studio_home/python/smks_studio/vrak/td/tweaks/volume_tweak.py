@@ -54,7 +54,7 @@ class VolumeTweak(UtilWithTargets):
                             node.set('transfext', self.scatter_strength)
                             node.set('shad_strength', self.shadow_strength)
                             node.set('simple_color', self.smoke_color.to_vray())
-                except Exception, e:
+                except Exception as e:
                     cook_context.log(e)
         cook_context.log('Looking for volume status')
         base_volume.set('phoenix_sim', volume_list)

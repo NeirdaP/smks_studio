@@ -43,6 +43,6 @@ class SwitchGPUCache(UtilWithTargets):
                                 self.get_vrscene(file_path, cook_context, prefix)
                                 cook_context.get_vray().utils.delete(node_plugin)
 
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.log('Warning: could not set object id on %r: %s', node_plugin.name(), err)
 

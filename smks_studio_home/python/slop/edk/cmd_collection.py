@@ -1,9 +1,5 @@
-'''
-
-
-
-'''
 from .cmd import Cmd
+
 
 class CmdCaller(object):
     '''
@@ -16,34 +12,30 @@ class CmdCaller(object):
     
     def __init__(self, cmd_type):
         super(CmdCaller, self).__init__()
-        self._cmd_collection_type = None # Will be set by the CmdCollectionType
+        self._cmd_collection_type = None  # Will be set by the CmdCollectionType
         self._cmd_type = cmd_type
         
     def __eq__(self, other):
-        try:
-            return self._cmd_type == other._cmd_type and self._cmd_collection_type is other._cmd_collection_type
-        except:
-            return False
+        if not isinstance(other, CmdCaller):
+            return
+        return self._cmd_type is other._cmd_type and self._cmd_collection_type is other._cmd_collection_type
+
     
     def __call__(self, *args, **kwargs):
         cmd = self._cmd_type(*args, **kwargs)
         cmd.cmd_collection = self._cmd_collection_type.instance()
         cmd.app = self.app()
-        cmd.app.push_cmd(cmd) # app will call self._cmd.doit() when appropriate
-
-        # NB: we would need to return a "FutureResult" here to be asynchronous
+        cmd.app.push_cmd(cmd)
         ret = cmd.result()
         return ret
     
     def app(self):
-        return self._cmd_collection_type.instance()._app
+        return self._cmd_collection_type.instance().app()
         
     def cmd_type(self):
         return self._cmd_type
-    
-    def cmd(self):
-        return self._cmd
-                
+
+
 class CmdCollectionType(type):
 
     def __new__(cls, class_name, bases, class_dict):
@@ -66,6 +58,7 @@ class CmdCollectionType(type):
             
         return cmd_collection_type
 
+
 class CmdCollection(object):
     __metaclass__ = CmdCollectionType
     
@@ -75,18 +68,18 @@ class CmdCollection(object):
     def instance(cls):
         if cls._INSTANCE is not None:
             return cls._INSTANCE
-        raise RuntimeError('Could not find a %r CmdCollection.'%(cls.__name__,))
+        raise RuntimeError('Could not find a %r CmdCollection.' % (cls.__name__,))
         
     def __init__(self, app):
-        if self.__class__._INSTANCE is not None:
-            if self.__class__._INSTANCE._app == app:
-                raise RuntimeError('Cannot instantiate a CmdCollection (%r) more than once per app.'%(self.__class__.__name__,))
-            else:
-                # This is ugly and we could fix it but we will more SLOP and VRAK to Kabaret.core framework and it handles it better anyway:
-                print('WARNING: A new instance of CmdCollection (%r) is create for a new app, the old app cannot be used anymore!!!'%(self.__class__.__name__,) )
+        if self._INSTANCE._app is app:
+            raise RuntimeError('Cannot instantiate a CmdCollection (%r) more than once per app.'%(self.__class__.__name__,))
+        else:
+            logging.getLogger("slop").warning('WARNING: A new instance of CmdCollection (%r) is '
+                                              'create for a new app, '
+                                              'the old app cannot be used anymore!!!' %( self.__class__.__name__,) )
         super(CmdCollection, self).__init__()
         self._app = app
-        self.__class__._INSTANCE = self
+        self._INSTANCE = self
         
     def add_cmds(self, name, cmd_collection_type):
         try:
@@ -101,5 +94,3 @@ class CmdCollection(object):
             
     def app(self):
         return self._app
-    
-    
