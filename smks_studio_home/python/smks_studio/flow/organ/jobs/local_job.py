@@ -473,7 +473,7 @@ class SingleRunningJobs(Jobs):
     stop_current_job = flow.Child(StopCurrentJobAction)
 
     def create_job(self):
-        if self.running_job.get():
+        if self.running_job.get() and not self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
         job = super(SingleRunningJobs, self).create_job()
         return job

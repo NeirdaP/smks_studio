@@ -1,5 +1,6 @@
 import os
 import getpass
+import logging
 
 # lib imports
 
@@ -376,16 +377,7 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
         return LocalDependecyItem
 
     def set(self, dependencies):
-        # self.clear()
-        # if isinstance(dependencies, dict):
-        #     dependencies = dependencies.items()
-        # for i, (path, original_dependency) in enumerate(dependencies):
-        #     entry_name = 'C%04i' % (i,)
-        #     self._files.set_key(entry_name, path)
-        #     entry = self.add(entry_name)
-        #     entry.configure_from_dependency(path, original_dependency)  # should not work
-        #     entry.original_pattern.set(original_dependency.pattern.get())
-        print "WARNING! LocalDependencyBrowser.set() should not be used"
+        logging.getLogger('kabaret.organ').debug("WARNING! LocalDependencyBrowser.set() should not be used")
         return
 
     def mapped_names(self, page_num=0, page_size=None):
@@ -477,14 +469,25 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
 
     def clear(self):
         import shutil
+
+        trash_dst = os.path.join(self.root().project().local_trash_path(), os.path.basename(self._file.path()))
         for item in self.mapped_items():
             try:
                 if item.is_seq():
-                    shutil.rmtree(os.path.dirname(os.path.dirname(item.full_path.get())))
+                    to_delete = os.path.dirname(item.full_path.get())
                 else:
-                    os.remove(item.full_path.get())
-            except OSError as e:
-                print e
+                    to_delete = item.full_path.get()
+                dst = os.path.join(trash_dst, os.path.basename(to_delete))
+                if os.path.isdir(to_delete):
+                    try:
+                        os.makedirs(dst)
+                    except OSError:
+                        pass
+                shutil.move(to_delete, dst)
+            except (OSError, IOError) as e:
+                logging.debug(str(e))
+        shutil.make_archive(trash_dst, "gztar", trash_dst)
+        shutil.rmtree(trash_dst)
         names = self.mapped_names()
         for name in names:
             self._files.del_key(name)
