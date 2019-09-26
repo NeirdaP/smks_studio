@@ -236,7 +236,6 @@ class OpenRenderedOCCAction(PDPlayer):
 
     def _get_edited_path(self, button):
         blasts, rgbs, occs = self.render_group.get_layers_frames(override_length=1)
-        print occs
         return occs[0]
 
 class ExploreRenderedAction(ExploreEditAction):
