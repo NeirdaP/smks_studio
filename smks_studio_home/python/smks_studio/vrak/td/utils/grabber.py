@@ -1,15 +1,10 @@
-'''
-
-Grab all files !
-
-'''
-
 import os
-from shutil import copyfile
 import glob
 import hashlib
 import shutil
 import datetime
+
+from six import string_types as basestring
 
 from vrak.entities._base_entities import Geom, Light, Shader, Util
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
@@ -101,8 +96,6 @@ class Grabber(Util):
                 except:
                     pass
                 if 'img_file' == param:
-                    print plug.name()
-                    print plug.get(param)
                     stockfile = dirstock+plug.get(param).split('/')[-1].split('.')[0]
                 else:
                     if isinstance(value, basestring):
@@ -110,7 +103,7 @@ class Grabber(Util):
                             path_check = False
                             if value[1] == ':':
                                 path_check = True
-                        except Exception, e:
+                        except Exception as e:
                             path_check = False
                         if path_check is True:
                             dirname, filename = os.path.split(value)

@@ -1,6 +1,8 @@
 import re
 import contextlib
 
+from six import string_types as basestring
+
 
 class Param(object):
     
@@ -174,8 +176,9 @@ class Entity(object):
             finally:
                 self._log_indent_len -= 1
                     
-        def log(self, text, *format):
-            print((self._log_indent_len*self._log_indent_str)+(text%format))
+        def log(self, text, *format_args):
+            import logging
+            logging.getLogger('slop.cook').info((self._log_indent_len*self._log_indent_str) + text % format_args)
         
         def verbose_debug_log(self, text, *format):
             self.log(text, *format)

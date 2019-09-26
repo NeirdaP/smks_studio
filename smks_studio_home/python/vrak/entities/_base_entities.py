@@ -1,5 +1,7 @@
 import os
 
+from six import string_types as basestring
+
 from slop.app.input import FormInput
 
 from slop.edk import Entity as _Entity
@@ -43,7 +45,6 @@ class ParamConverter(object):
         vray.utils.addSceneContent(animated_vrscene, prefix=id + '_')
         value = vray.utils.create('TexAColorOp', id + "_animated_param@color")
         value.set('color_a', vray.utils.Plugin(id + "_animated_param"))
-        print value, value.output('red')
         plugin.set(param_name, value.output('red'))
 
 
@@ -57,7 +58,6 @@ class TransformConverter(ParamConverter):
         return [(param_name, Transform.from_maya_value(value).to_vray())]
 
     def connect(self, vray, animated_vrscene, plugin, param_name):
-        print "Append ", animated_vrscene
         params = dict()
         for param in plugin.params():
             params[param] = plugin.get(param)
@@ -156,9 +156,7 @@ class VRAKEntity(_Entity):
             import time
             start_t = time.time()
 
-            print('Building All SLOP Entities')
             self.app.session().stage().scene().build_all_entities()
-            print('SLOP Entities built in %s seconds' % (time.time() - start_t,))
 
     def __init__(self, eid, **param_values):
         super(VRAKEntity, self).__init__(eid, **param_values)
@@ -483,7 +481,6 @@ class TargetingEntity(object):
                     continue
                 attributes = []
                 for match in matcher.finditer(usr_attr):
-                    print match.group()
                     if not match.group(2):
                         attributes.append(match.group() + '=sel')
                         list_usr_attr.append(match.group(1))
@@ -624,7 +621,7 @@ class Render(Executable):
         h = maya.cmds.getAttr("defaultResolution.height")
         w = maya.cmds.getAttr("defaultResolution.width")
 
-        print("--> CONFIGURE VRAY")
+        exec_context.debug_log("--> CONFIGURE VRAY")
         try:
             vray_settings_node = exec_context.get_vray_settings_node()
             maya.cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
@@ -644,41 +641,41 @@ class Render(Executable):
         else:
             render_params = self.get_user_params()
             render_params.update(self.get_params())
-            print ("--> CONFIGURE RENDER", render_params)
+            exec_context.debug_log("--> CONFIGURE RENDER", render_params)
 
             use_yeti = render_params.get('USE_YETI', False) or render_params.get('use_yeti', False)
 
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
-                print ('USING VRAY FRAME BUFFER')
+                exec_context.debug_log('USING VRAY FRAME BUFFER')
                 maya.cmds.setAttr(vray_settings_node + '.vfbOn', 1)
             if render_params.get('CONVERT_TO_SRGB', False):
-                print('USING sRGB ON')
+                exec_context.debug_log('USING sRGB ON')
                 maya.cmds.setAttr(vray_settings_node + '.sRGBOn', 1)
             if use_yeti:
-                print('Using Yeti')
+                exec_context.debug_log('Using Yeti')
                 try:
                     maya.cmds.loadPlugin('pgYetiMaya.mll')
                     maya.cmds.loadPlugin('pgYetiVRayMaya.mll')
                     maya.mel.eval('source pgYeti;')
                 except Exception as e:
-                    print e
+                    exec_context.debug_log(e)
                 try:
                     clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").replace("pgYetiVRayPreRender", "")
                     maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
                     maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
                 except Exception as e:
-                    print e
+                    exec_context.debug_log(e)
             if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
-                print 'Using Golaem'
+                exec_context.debug_log('Using Golaem')
                 try:
                     maya.cmds.loadPlugin('glmCrowd.mll')
-                except Exception, e:
-                    print e
+                except Exception as e:
+                    exec_context.debug_log(e)
                 maya.mel.eval('glmRenderCallback("PreRender")')
 
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
-                print('USING DEFAULT_LIGHTING:', default_lighting)
+                exec_context.debug_log('USING DEFAULT_LIGHTING:', default_lighting)
                 maya.cmds.setAttr(vray_settings_node + '.globopt_light_doDefaultLights', default_lighting and 1 or 0)
 
         if run_render:
@@ -691,13 +688,13 @@ class Render(Executable):
 
     @Executable.exec_name
     def install(self, exec_context):
-        exec_context.log('Installing VRAK Render for entity %r.', self.eid)
+        exec_context.debug_log('Installing VRAK Render for entity %r.', self.eid)
         exec_context.build_all_entities()
         self._configure_and_launch_maya_render(exec_context, run_render=False)
 
     @Executable.exec_name
     def render(self, exec_context):
-        exec_context.log('Initializing Execution for entity %r.', self.eid)
+        exec_context.debug_log('Initializing Execution for entity %r.', self.eid)
         exec_context.build_all_entities()
         self._configure_and_launch_maya_render(exec_context)
 

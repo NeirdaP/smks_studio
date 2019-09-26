@@ -1,3 +1,5 @@
+from six import string_types as basestring
+
 from vrak.entities._base_entities import UtilWithTargets, Param
 from vrak.entities.value_types import AColor, Color
 

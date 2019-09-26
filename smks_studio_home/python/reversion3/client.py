@@ -40,7 +40,11 @@ class Entry:
     '''
     An Entry represents a revision or a work of an reversion item.
     '''
-    def __init__(self, timestamp, name, rev_type, owner, msg, vers=[], file_exists=None, infos={}):
+    def __init__(self, timestamp, name, rev_type, owner, msg, vers=None, file_exists=None, infos=None):
+        if vers is None:
+            vers = []
+        if infos is None:
+            infos = {}
         self.name = name
         self.timestamp = timestamp
         self.time = datetime.datetime.fromtimestamp(timestamp)
@@ -113,8 +117,11 @@ class Client(object):
         self.user = user or os.environ['USERNAME']
 
         self.USER_WORK = self.WORK+'_'+user
-
-        self.clear_item()
+        self.dir = None
+        self.base = None
+        self.is_reversioned = False
+        self._locker = None
+        self._setup_item()
     
     @classmethod
     def is_dynamic_versions(cls, version):
@@ -304,7 +311,7 @@ class Client(object):
                 entry.add_version(ver)
                 rev_to_entry[rev] = entry
                 
-        entries.sort(cmp=lambda a, b: cmp(b.timestamp, a.timestamp)) #warning: cmp must be reversed!
+        sorted(entries, key=lambda e: e.timestamp)
         return entries
 
     @_needs_reversioned

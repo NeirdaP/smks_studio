@@ -1,3 +1,5 @@
+from six import string_types as basestring
+
 from .._base_entities import Settings, Util, Param, BoolParam
 from .factory import VrayPluginFactory
 

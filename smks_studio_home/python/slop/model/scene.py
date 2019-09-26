@@ -3,6 +3,9 @@ import fnmatch
 
 from . import visitors
 
+from six import string_types as basestring
+
+
 class Item(object):
 
     def __init__(self, scene, path):
@@ -324,9 +327,6 @@ class Scene(object):
         self._items[path] = item
         
     def refresh(self):
-        import time
-        t = time.time()
-        
         self.forget_all_entities()
         self._items = {}
         self._root = None
@@ -334,7 +334,6 @@ class Scene(object):
         
         v = visitors.GetPathsOpinions(self)
         v.run()                
-        print('Scene refresh time:', time.time()-t)
 
     def create_entity_for(self, item):
         # We finally not apply this filter
@@ -348,12 +347,6 @@ class Scene(object):
             item.kind(), item.path(), item.properties()
         )
         return ret
-    
-    def pprint(self):
-        print("Scene Content:")
-        for path in sorted(self._items.keys()):
-            item = self._items[path]
-            print(path, item.properties(), item.metadata())
 
     def forget_all_entities(self):
         for item in self._items.itervalues():

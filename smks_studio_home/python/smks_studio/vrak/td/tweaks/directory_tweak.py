@@ -1,3 +1,5 @@
+from six import string_types as basestring
+
 from vrak.entities._base_entities import Util
 from vrak.entities._base_entities import BoolParam
 

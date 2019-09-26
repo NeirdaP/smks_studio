@@ -3,9 +3,9 @@
     A Qt model working for items using a string (using '/' as separator) or a list as item_id.
 
 '''
-from types import NoneType
-
 from ..qt import QtCore, QtWidgets, QtGui
+
+from six import string_types as basestring
 
 
 class Item(object):
@@ -32,11 +32,13 @@ class Item(object):
             self._load()
             
         value = self._data.get(self._column_labels[column], None)
+        if value is None:
+            return value
         if isinstance(value, (bool, basestring, int, float)):
             return value
         if hasattr(value, 'to_string'):
             return value.to_string()
-        if not isinstance(value, (basestring, NoneType)):
+        if not isinstance(value, basestring):
             value = repr(value)
         return value
     

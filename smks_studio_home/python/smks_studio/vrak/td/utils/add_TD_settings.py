@@ -1,12 +1,4 @@
-'''
-
-RenderChannelColor vrayRE_Atmospheric_Effects {
-  name="atmosphere";
-  alias=100;
-  color_mapping=1;
-}
-
-'''
+from six import string_types as basestring
 
 
 from vrak.entities._base_entities import Geom, Light, Shader, Util

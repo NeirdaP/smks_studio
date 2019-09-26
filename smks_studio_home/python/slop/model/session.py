@@ -1,13 +1,9 @@
-'''
-
-
-
-
-'''
+from six import string_types as basestring
 
 from . import stage as _stage
 from . import values
 from . import file_protocol
+
                 
 class Session(object):
     

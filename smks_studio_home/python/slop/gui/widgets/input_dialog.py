@@ -3,6 +3,8 @@ import fnmatch
 
 from ..qt import QtCore, QtWidgets
 
+from six import string_types as basestring
+
 from . import log_widget
 
 
@@ -288,7 +290,7 @@ class FileSelectorWidget(QtWidgets.QWidget):
             # OPEN
             try:
                 protocol_file = self.app.session().get_read_protocol(value)
-            except ValueError, err:
+            except ValueError as err:
                 if self._open_mode:
                     self._default_browse_path = None
                 open_infos = 'Open Error :'+str(err)
@@ -308,7 +310,7 @@ class FileSelectorWidget(QtWidgets.QWidget):
             # SAVE
             try:
                 protocol_file = self.app.session().get_write_protocol(value)
-            except ValueError, err:
+            except ValueError as err:
                 if not self._open_mode:
                     self._default_browse_path = None
                 save_infos = 'Save Error: '+str(err)
@@ -333,7 +335,7 @@ class FileSelectorWidget(QtWidgets.QWidget):
                 if default_path:
                     try:
                         protocol_file = self.app.session().get_read_protocol(default_path)
-                    except ValueError, err:
+                    except ValueError as err:
                         self._default_browse_path = None
                         browse_infos = 'Browse Error: '+str(err)
                     else:
@@ -557,12 +559,12 @@ class InputDialog(QtWidgets.QDialog):
         return self.input_request
     
     def deleteLater(self):
+        import logging
+        logger = logging.getLogger('slop')
+
         for w in self._w_to_field.keys():
             try:
-                w.die()
+                w.deleteLater()
             except (AttributeError, TypeError):
-                print('!!!!!!!!!  DIE FAILED', w)
-            else:
-                pass #print 'DIED', w
+                logger.warning('!!!!!!!!!  DIE FAILED', w)
         super(InputDialog, self).deleteLater()
-        
