@@ -79,7 +79,7 @@ class ShaderAssign(GeomWithTargets):
 
         try:
             shader = self.get_entity_from_path(cook_context.app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -87,7 +87,7 @@ class ShaderAssign(GeomWithTargets):
             # when only check it has the callable we would use
             try:
                 ok = callable(shader.get_material_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_material_plugin() method (%s).'%(shader, err))
             else:
                 if not ok:
@@ -103,10 +103,9 @@ class ShaderAssign(GeomWithTargets):
         
         try:
             material = shader.get_material_plugin(cook_context)
-        except AttributeError, err:
+        except AttributeError as err:
             import traceback
             traceback.print_exc()
-            print ('There was an error in the get_material_plugin() method or %r (%s).' % (shader, err))
             return shader, None
         return shader, material
 
@@ -344,7 +343,6 @@ class ObjectProperties(GeomWithTargets):
     def _insert_mtl_wrapper(self, vray, node):
         material = node.get('material')
         if material is None:
-            print("WARNING: inserting MtlWrapper: No Material on %s %s"%(node.type(), node.name()))
             mtl_wrapper = vray.utils.create('MtlWrapper', 'NO_MATERIAL_for_'+node.name()+'@mtlwrapper_by_VRAK')
             node.set('material', mtl_wrapper)
         elif material.type() == 'MtlWrapper':
@@ -453,7 +451,6 @@ class RenderStats(GeomWithTargets):
         vray = cook_context.get_vray()
         material = node.get('material')
         if material is None:
-            print("WARNING: inserting RenderStats: No Material on %s %s"%(node.type(), node.name()))
             render_stats = vray.utils.create('MtlRenderStats', 'NO_MATERIAL_for_'+node.name()+'@renderStats_by_VRAK')
             node.set('material', render_stats)
         elif material.type() == 'MtlRenderStats':
@@ -543,14 +540,12 @@ class MayaShapesOverride(Geom):
             return None
 
         path = str(ref)
-        if cook_context is not None:
+        if cook_context:
             cook_context.log('Looking for Shader Entity %r', path)
-        else:
-            print('#-------- Looking for Shader Entity %r'%(path,))
             
         try:
             shader = self.get_entity_from_path(cook_context and cook_context.app or app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -558,7 +553,7 @@ class MayaShapesOverride(Geom):
             # when only check it has the callable we would use
             try:
                 ok = callable(shader.get_material_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_material_plugin() method (%s).'%(shader, err))
             else:
                 if not ok:
@@ -567,7 +562,7 @@ class MayaShapesOverride(Geom):
         
         try:
             material = shader.get_material_plugin(cook_context)
-        except AttributeError, err:
+        except AttributeError as err:
             raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
         
         return material
@@ -880,7 +875,7 @@ class ExtraTex(Util):
         path = str(ref)
         try:
             texture = self.get_entity_from_path(cook_context.app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -888,7 +883,7 @@ class ExtraTex(Util):
             # when only check it has the callable we would use
             try:
                 ok = callable(texture.get_texture_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_texture_plugin() method (%s).'%(texture, err))
             else:
                 if not ok:

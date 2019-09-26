@@ -3,12 +3,18 @@ This module give several functions to manipulate Maya scene. These functions are
 """
 import os
 import datetime
+import logging
 
 from .. import utils
 
+logger = None
+
 
 def print_message(text):
-    print(__name__+': '+text)
+    global logger
+    if logger is None:
+        logger = logging.getLogger('kabaret.organ.maya')
+    logger.debug(text)
 
 
 def ensure_file_exists(filename, force, default_file_content=None, messager=None):
@@ -256,9 +262,6 @@ def str_change_in_file(src_path, replace_map, dst_path):
         content = r.read()
 
     for (pattern, repl) in replace_map:
-        print('   replace:', pattern)
-        print('   by     :', repl)
-        print('')
         content = re.sub(pattern, repl, content)
     # time.sleep(0.5) # We has issue that come from the rvs file-system (But I think this is useless.)
 

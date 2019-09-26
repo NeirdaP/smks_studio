@@ -59,9 +59,6 @@ def load_vrscene(scene_path):
     '''
     Returns a scene with the content of the given vrscene file.
     '''
-    print("Reading VRSCENE", scene_path)
-    start_t = time.time()
-
     # Read the whole content
     with open(scene_path, 'r') as fh:
         vrscene_text = fh.read()
@@ -95,7 +92,6 @@ def load_vrscene(scene_path):
                 scene_path, '..', '_tmp_'+os.path.splitext(os.path.basename(scene_path))[0]+'.py'
             )
         )
-        print('Saving tmp py file:', pyvrscene_path)
         with open(pyvrscene_path, 'w') as fh:
             fh.write(vrscene_text)
 
@@ -108,11 +104,7 @@ def load_vrscene(scene_path):
         exec_context[name] = getattr(plugins, name)
     for name in dir(values):
         exec_context[name] = getattr(values, name)
-    eval_start_t = time.time()
     _do_exec(vrscene_text, exec_context, True)
-
-    t = time.time()
-    print('Loaded %i plugins in %.02f" (eval time: %.02f")'%(len(scene), t-start_t, t-eval_start_t))
     return scene
 
 def _create_plugin_class(plugin_class_name):
@@ -126,10 +118,9 @@ def _do_exec(vrscene_text, exec_context, allow_missing_plugin_type=False):
 
     try:
         exec(vrscene_text, exec_context)
-    except NameError, err:
+    except NameError as err:
         if allow_missing_plugin_type:
             name = str(err)[6:].split("'")[0]
-            print('class '+name+'(_VrayPluginWrapper): pass')
             plugin_class = _create_plugin_class(name)
             exec_context[name] = plugin_class
             _do_exec(vrscene_text, exec_context, allow_missing_plugin_type)

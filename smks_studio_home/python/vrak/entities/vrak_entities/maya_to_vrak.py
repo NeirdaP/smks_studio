@@ -82,7 +82,6 @@ class VRScene(object):
         try:
             exec(script, context, context)
         except:
-            print('VRScene.from_script Error:')
             import traceback
             traceback.print_exc()
             raise

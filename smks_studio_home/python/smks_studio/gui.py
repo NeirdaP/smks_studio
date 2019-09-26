@@ -4,6 +4,8 @@ import getpass
 import logging
 from logging.handlers import SMTPHandler
 
+from six import text_type as unicode
+
 from qtpy import QtCore
 
 from kabaret import flow
@@ -66,7 +68,7 @@ class Run_Action(Cmd):
             exc_type, exc_value, exc_traceback = sys.exc_info()
             d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
             logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
-                                                           (self.oid, e.__class__.__name__, str(e)),
+                                                           (self.oid, e.__class__.__name__, unicode(e)),
                                                            extra=d)
 
 
@@ -350,7 +352,7 @@ class MailLogger(SMTPHandler):
             smtp.sendmail(self.fromaddr, self.toaddrs, msg)
             smtp.quit()
         except (KeyboardInterrupt, SystemExit, smtplib.SMTPException) as e:
-            print e
+            logging.getLogger('kabaret.smks_studio').warning(str(e))
             raise
 
     def emit(self, record):

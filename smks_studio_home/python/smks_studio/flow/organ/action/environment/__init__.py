@@ -238,7 +238,6 @@ class PluginEnvironment(flow.Object):
         maya.utils.executeDeferred(
             "import maya.cmds as cmds\n"
             "if not cmds.pluginInfo('%(plugin_file)s', loaded=True, q=True):\n"
-            "\tprint('Loading %(plugin_file)s Plugin...')\n"
             "\tcmds.loadPlugin('%(plugin_file)s')" % {'plugin_file': plugin_file}
         )
 

@@ -1,4 +1,5 @@
 import fnmatch
+import logging
 
 from vrak.entities._base_entities import UtilWithTargets, Param
 from vrak.entities.value_types import Color
@@ -28,7 +29,7 @@ class MaskingTweak(UtilWithTargets):
                     if result:
                         return result
             except:
-                print "ERROR while fetching params of ", plugin
+                logging.warning("ERROR while fetching params of ", plugin)
         return None
 
     def post_cook(self, cook_context):

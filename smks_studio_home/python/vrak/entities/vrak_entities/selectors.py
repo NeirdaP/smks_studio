@@ -525,7 +525,6 @@ class Selector_V2(VRAKEntity):
                     continue
                 attributes = []
                 for match in matcher.finditer(usr_attr):
-                    print match.group()
                     if not match.group(2):
                         attributes.append(match.group() + '=sel')
                         list_usr_attr.append(match.group(1))
@@ -573,7 +572,6 @@ class Selector_V2(VRAKEntity):
                             if not usr_attr:
                                 continue
                             for match in matcher.finditer(usr_attr):
-                                print match.group()
                                 value = match.group(2)
                                 if value == "=sel":
                                     self.vray_attributes.add(match.group(1))

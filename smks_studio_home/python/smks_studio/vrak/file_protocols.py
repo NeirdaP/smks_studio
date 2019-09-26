@@ -56,27 +56,13 @@ class NamedFileProtocol(FileProtocol):
             raise ValueError('NamedFileProtocol url should start with "named://"')
         url = self._url[len('named://'):]
 
-        if 0:
-            get_config = lambda **kwargs: kwargs
-            try:
-                input_config = eval(url.strip(), {'config':get_config}, {})
-            except Exception as err:
-                print('-----------TRYED EVAL, failed', err)
-                input_config = None
-            if input_config is None:
-                try:
-                    input_config = dict([ v.split(':') for v in url.split('/') ])
-                except Exception as err:
-                    print('----------TRYED DICT, failed', err, url, [ v.split(':') for v in url.split('/') ])
-                    raise ValueError('NamedFileProtocol error, bad named config syntaxe: %r' % (url.strip(),))
-        else:
-            try:
-                input_config = dict([ v.split(':') for v in url.split('/') ])
-            except:
-                raise ValueError('NamedFileProtocol error, bad named config syntaxe: %r' % (url.strip(),))
-            for k, v in input_config.items():
-                if v == 'None':
-                    input_config[k] = None
+        try:
+            input_config = dict([ v.split(':') for v in url.split('/') ])
+        except:
+            raise ValueError('NamedFileProtocol error, bad named config syntaxe: %r' % (url.strip(),))
+        for k, v in input_config.items():
+            if v == 'None':
+                input_config[k] = None
                     
         current_stage = self._session.stage()
         if current_stage is None:

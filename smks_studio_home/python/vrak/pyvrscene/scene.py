@@ -42,9 +42,6 @@ class Scene(object):
             if plugin.is_root():
                 ret.extend(plugin.pformat_tree())
         return ret
-
-    def pprint(self):
-        print('\n'.join(self.pformat()))
     
     def to_script(self, indent=0):
         script = ['#---- SCENE', 'scene = Scene()']
@@ -72,10 +69,8 @@ class SceneCollection(object):
         try:
             exec(script, context, context)
         except:
-            print('############ Exception in VRSceneCollection.from_script (BEGIN)' )
             import traceback
             traceback.print_exc()
-            print('############ (END)' )
             raise
         try:
             scene = context['scene_collection']
