@@ -1,5 +1,6 @@
 # lib imports
 import os
+import logging
 
 import kabaret.flow as flow
 
@@ -25,11 +26,9 @@ class InitMayaSettings(flow.Action):
 
     def run(self, button):
         from ..organ_procs.assets.maya import apply_maya_settings
+        from ..organ_procs.assets import print_message
 
-        def messager(message):
-            print message
-
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), print_message)
 
 
 class EmptyMayaContext(flow.Object):

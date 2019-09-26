@@ -114,13 +114,9 @@ class BakeJob(MayaLocalJob):
         return self._bake_group.bake_task.archive.filename.get()
     
     def get_alembic_write_path(self):
-        # We must ensure it exists and is reversionned first!
         archive = self._bake_group.bake_task.archive
         archive.do_add_to_reversion()
-        # THE SERVER CAN'T HANDLE TOO QUICK close/open :( so:
-        print('---- PAUSING 2 SECONDS ---- (I know -___-)')
-        import time
-        time.sleep(2)
+        # WARNING: THE SERVER CAN'T HANDLE TOO QUICK close/open :( so:
         return archive.get_direct_write_path()
 
     def get_maya_settings(self):

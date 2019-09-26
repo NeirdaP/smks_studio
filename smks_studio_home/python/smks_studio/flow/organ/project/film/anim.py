@@ -350,7 +350,6 @@ class PlayBlastPlaySeqAction(PDPlayer):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('View sequence path', path)
         return path
 
 
@@ -358,7 +357,6 @@ class PlayBlastPlayMovAction(VLC):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('View movie', path)
         return path
 
 
@@ -405,7 +403,6 @@ class PlayBlastExploreAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('Exploring path', path)
         return path
 
 

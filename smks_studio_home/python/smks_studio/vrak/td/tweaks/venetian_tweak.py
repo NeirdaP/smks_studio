@@ -29,7 +29,6 @@ class VenetianTweak(Geom):
                 for color in glossicolor:
                     cook_context.log('Tweaking plugin %s' % glossicolor)
                     color.set('texture', cook_context.get_vray().utils.AColor(self.skin_glossiness, self.skin_glossiness, self.skin_glossiness, 1))
-                    print color.get('texture')
 
         if self.skin_reflection_amount is not None:
             cook_context.log('Looking for Map__113@tex_40 to set value %s'%self.skin_reflection_amount)
@@ -48,7 +47,6 @@ class VenetianTweak(Geom):
                 for color in glossicolor:
                     cook_context.log('Tweaking plugin %s' % glossicolor)
                     color.set('texture', cook_context.get_vray().utils.AColor(self.bones_glossiness, self.bones_glossiness, self.bones_glossiness, 1))
-                    print color.get('texture')
 
         if self.bones_glossiness is not None:
             cook_context.log('Looking for Map__99@tex_31 to set value %s' % self.bones_glossiness)
@@ -58,4 +56,3 @@ class VenetianTweak(Geom):
                 for color in glossicolor:
                     cook_context.log('Tweaking plugin %s' % glossicolor)
                     color.set('texture', cook_context.get_vray().utils.AColor(self.bones_glossiness, self.bones_glossiness, self.bones_glossiness, 1))
-                    print color.get('texture')

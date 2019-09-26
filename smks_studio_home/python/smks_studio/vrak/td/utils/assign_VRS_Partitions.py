@@ -196,7 +196,7 @@ class AssignVRSPartitions(GeomWithTargets):
     def set_face_mtlIDs(self, cook_context, mesh, imported_mesh, node, prefix):
         try:
             imported_face_mtlIDs = imported_mesh.get('face_mtlIDs')
-        except Exception, e:
+        except Exception as e:
             cook_context('Error : %s' % e)
         else:
             if imported_face_mtlIDs is not None:
@@ -204,7 +204,7 @@ class AssignVRSPartitions(GeomWithTargets):
 
     def set_uvs_channels(self, cook_context, mesh, imported_mesh, node, prefix, uvs):
         node_name = self.clean_node_name(node.name(), prefix)
-        for k, v in uvs.iteritems():
+        for k, v in uvs.items():
             k_name = self.clean_node_name(k, prefix)
             if node_name in k_name:
                 mesh.set('map_channels', v)
@@ -281,25 +281,21 @@ class AssignVRSPartitions(GeomWithTargets):
                                                                 imported_mesh, geometry, imported_geometry)
                                     if uvs is not None:
                                         self.set_uvs_channels(cook_context, mesh, imported_mesh, node, prefix, uvs)
-                            except Exception, e:
-                                cook_context.log('Error on %s: %s' % (node_name, e.message))
+                            except Exception as e:
+                                cook_context.log('Error on %s: %s' % (node_name, e))
                 if 'proxy' in node_name:
-                    try:
-                        material = node.get('material')
-                        shader_sets_list = material.get('shader_sets_list')
-                        mtls_list = material.get('mtls_list')
-                        for i, set in enumerate(shader_sets_list):
-                            imported_materials = [x if prefix in x.name() else None for x in
-                                                  vray.utils.findByType('MtlSingleBRDF')]
-                            imported_materials = filter(lambda a: a is not None, imported_materials)
-                            for imported_material in imported_materials:
-                                if set in imported_material.name():
-                                    mtls_list[i] = imported_material
-                        print mtls_list
-                        material.set('mtls_list', mtls_list)
+                    material = node.get('material')
+                    shader_sets_list = material.get('shader_sets_list')
+                    mtls_list = material.get('mtls_list')
+                    for i, set in enumerate(shader_sets_list):
+                        imported_materials = [x if prefix in x.name() else None for x in
+                                              vray.utils.findByType('MtlSingleBRDF')]
+                        imported_materials = filter(lambda a: a is not None, imported_materials)
+                        for imported_material in imported_materials:
+                            if set in imported_material.name():
+                                mtls_list[i] = imported_material
+                    material.set('mtls_list', mtls_list)
 
-                    except Exception, e:
-                        print e
 
             if self.force_uv_channels is not None:
                 imported_uvgen = [x if prefix in x.name() else None for x in vray.utils.findByType('UVWGenChannel')]
@@ -315,7 +311,7 @@ class AssignVRSPartitions(GeomWithTargets):
                 if i is not None:
                     try:
                         vray.utils.delete(i)
-                    except Exception, e:
+                    except Exception as e:
                         cook_context.log('Error cleaning geometry : %s' % e)
 
             for i in imported_nodes:

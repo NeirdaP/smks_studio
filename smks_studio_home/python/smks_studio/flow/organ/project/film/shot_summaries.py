@@ -40,7 +40,6 @@ class Summaries(flow.Object):
             try:
                 asset = casting_item.asset.get()
             except:
-                print('error getting asset for', name)
                 continue
             if asset in seen_assets:
                 continue

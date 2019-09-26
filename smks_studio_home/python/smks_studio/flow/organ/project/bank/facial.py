@@ -75,12 +75,9 @@ class InitializeFacialAction(flow.Action):
         try:
             assets_module.update_facial(mod_filename, facial_filename, publish_message, messager)
         except Exception as error:
-            print('#################################### facial.initalize.do_init_from_mod() error')
             import traceback
             trace = traceback.format_exc()
-            print(trace)
             msg = ('ERROR %s:\n' % (error,))+trace
-            print('####################################')
         self._facial.log.add_entry('Initialize', msg)
         
         # This must be called because smks_studio.organ has validated the scene outside the flow:

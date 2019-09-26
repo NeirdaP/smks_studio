@@ -571,12 +571,11 @@ class PublishScenesAction(flow.Action):
         error = False
         message = ''
 
-        def print_message(message):
-            print message
+        logger = logging.getLogger('kabaret.organ.reversion')
 
         for scene in self.scenes_to_validate():
             # prevent pipeline trigger
-            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, print_message)
+            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, logger.debug)
             if not ok:
                 error = True
                 message = message + '\n' + msg
@@ -787,6 +786,11 @@ class _Reversion_MIXIN(object):
         self.exists.touch()
         self.touch()
         self._mng.parent.touch()
+
+        # Waiting server acknowledgement
+        time.sleep(0.5)
+        while not os.path.exists(self.get_version_path(in_repo=True)):
+            time.sleep(0.5)
             
     def get_valid_filename(self):
         d, b = os.path.split(self.filename.get())
@@ -982,6 +986,10 @@ class _Reversion_MIXIN(object):
         sortable = [(v_to_int(v), v) for v in versions]
         sortable.sort(reverse=True)
         return [v for i, v in sortable if i is not None]
+
+    def get_last_version(self):
+        rvs = self.get_client()
+        return rvs.get_last_version()
         
     @classmethod
     def get_next_version(cls, incremetal_versions, default_prefix='V', forced_prefix=None):

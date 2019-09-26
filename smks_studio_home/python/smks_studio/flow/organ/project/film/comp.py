@@ -682,7 +682,7 @@ class ShowReadManagerAction(NukeToolActionScript):
         logger = logging.getLogger('kabaret.smks_studio.nuke')
         try:
             show_read_manager()
-        except Exception, e:
+        except Exception as e:
             logger.error(e.message)
         return self.get_result(close=True)
 
@@ -692,7 +692,6 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
         import nuke  # @UnresolvedImport
     except ImportError:
         import traceback
-        print 'Please run this in Nuke/nError:/n'
         traceback.print_exc()
         return
 
