@@ -83,7 +83,7 @@ class SubstanceEnvironment(Environment):
         return "Allegorithmic/SubstancePainter"
 
     def install(self):
-        print "Nothing to install"
+        logging.getLogger('kabaret.organ.substance').debug("Nothing to install")
 
     def setup_editor_variable(self, for_rendering):
         import _winreg as winreg

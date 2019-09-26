@@ -72,7 +72,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -93,7 +93,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -113,7 +113,7 @@ class VrayEnvironment(PluginEnvironment):
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -172,7 +172,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -193,7 +193,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -213,7 +213,7 @@ class GolaemEnvironment(PluginEnvironment):
         def get_golaem_path(vray_filename):
             path = os.path.join(golaem_dir, vray_filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -250,7 +250,7 @@ class YetiEnvironment(PluginEnvironment):
         def get_yeti_path(filename):
             path = os.path.join(root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 

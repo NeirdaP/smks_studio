@@ -1,11 +1,10 @@
 import time
 import os
-import subprocess
 
 from kabaret import flow
 
 from smks_studio.flow.organ.file.file import FolderMixin
-from smks_studio.flow.organ.action.local_job import MayaLocalJob, RunJobAction, Jobs
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, RunJobAction, Jobs
 from smks_studio.flow.organ.utils.python import get_call_script
 
 from .script_file import PythonScript
@@ -14,10 +13,12 @@ from .script_file import PythonScript
 def batch_items(worker, log_filename, maya_settings, script, destination_folder):
     import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
     import imp
+    import logging
     import sys, os
 
+    logger = logging.getLogger("kabaret.entorgan")
     def print_message(message):
-        print(message)
+        logger.debug(message)
 
     items = worker.job.get_batch_items()
 
@@ -26,7 +27,7 @@ def batch_items(worker, log_filename, maya_settings, script, destination_folder)
     worker.set_log_filename(log_filename)
 
     module = os.path.dirname(script), os.path.basename(script).replace('.py', '')
-    print("Import script: %r" % script)
+    print_message("Import script: %r" % script)
 
     sys.path.append(module[0])
     module = imp.load_source(module[1].replace("=",'_').replace('.','_'), script)
@@ -332,11 +333,10 @@ class BatchesMap(flow.Map):
 class DropFile(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
-        print urls
         return ["Vas y gro"]
 
     def run(self, objects, urls):
-        print urls
+        pass
 
 
 class Batches(flow.Object, FolderMixin):

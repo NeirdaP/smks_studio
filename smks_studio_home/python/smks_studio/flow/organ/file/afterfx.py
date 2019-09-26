@@ -102,7 +102,7 @@ class AfterFXScript(ReversionFile):
         try:
             self._handle_error(error_path, return_code)
         except RuntimeError as e:
-            raise RuntimeError("Error while running %s: %s\n" % (js_script_path, e.message))
+            raise RuntimeError("Error while running %s: %s\n" % (js_script_path, str(e)))
 
         with codecs.open(output_path, encoding='latin-1') as fp:
             output = fp.read()

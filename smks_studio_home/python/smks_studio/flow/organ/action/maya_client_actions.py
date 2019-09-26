@@ -193,6 +193,7 @@ class ExportToAssetMod(flow.Action):
     def run(self, button):
         import tempfile
         import os
+        import logging
 
         import maya.cmds as cmds
         from ..organ_procs.assets.maya import add_selection_to_set
@@ -234,7 +235,7 @@ class ExportToAssetMod(flow.Action):
             if cmds.ls(object):
                 to_select.append(object)
             else:
-                print "WARNING: Cannot find %r !" % object
+                logging.getLogger('kabaret.organ.maya').debug(" Cannot find %r !" % object)
         cmds.select(to_select)
         add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
 
@@ -268,7 +269,6 @@ class ExportToAssetMod(flow.Action):
                 parents = parents + cmds.listRelatives(parents[-1], parent=True, fullPath=True)
             for parent in parents:
                 try:
-                    print "Deleting", parent
                     cmds.delete(parent)
                 except (ValueError, RuntimeError):
                     pass

@@ -408,7 +408,7 @@ class ConvertVideoAction(EditAction):
         preset = self.conversion_preset.get_preset()
 
         args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
-        print args
+        logging.getLogger('kabaret.organ.file').debug(repr(args))
         return args
 
     def run(self, button):
@@ -486,12 +486,11 @@ class PDPlayer(EditAction):
             meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
         command = [executable]
         data = {}
-        print "Loading meta: %r" % meta_file
+        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
                 data = json.load(fp)
             sound = data.get("sound")
-            print "Loading sound: %r" % sound
             if sound:
                 sound_path = os.path.join(directory, sound["filename"])
                 command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
@@ -508,7 +507,6 @@ class PDPlayer(EditAction):
                 command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
         if self.occ_multiply.get():
             command.append('--blend=multiply')
-        print command
         return command
 
 
@@ -617,7 +615,6 @@ class MrViewer(EditAction):
                 return parent.get_image_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().admin.default_settings.maya
 
 

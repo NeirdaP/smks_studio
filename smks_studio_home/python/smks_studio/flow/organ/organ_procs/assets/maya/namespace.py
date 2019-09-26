@@ -136,6 +136,4 @@ def prune_all():
                     #print '########## REMOVE NS', ns
                     # removing the current namespace is allowed, but
                     # the current namespace becomes ':'
-                    print('Removing namespace', ns)
                     maya.cmds.namespace(removeNamespace=ns)
-            

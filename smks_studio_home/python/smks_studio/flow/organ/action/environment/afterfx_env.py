@@ -64,7 +64,7 @@ class AfterFXEnvironment(Environment):
         return os.path.join('Support Files', 'AfterFX.exe')
 
     def install(self):
-        print "Nothing to install"
+        logging.getLogger('kabaret.organ.afterfx').debug("Nothing to install")
 
     def empty_file_content(self, filename):
         import datetime

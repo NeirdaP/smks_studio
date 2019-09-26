@@ -236,7 +236,7 @@ class MayaEdit(EditAction):
                 return parent.get_maya_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
+        logging.getLogger('kabaret.organ.maya').warning("There is no maya settings defined. Default settings will be used...")
         return self.root().project().get_default_settings().maya
 
 
@@ -269,5 +269,5 @@ class MayaEditor(AbstractEditor):
                 return parent.get_maya_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
+        logging.getLogger('kabaret.organ.maya').warning("There is no maya settings defined. Default settings will be used...")
         return self._project.get_default_settings().maya

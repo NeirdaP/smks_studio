@@ -228,7 +228,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._central_view.add_key_handler(key, callback)
 
     def _app_message(self, msg):
-        print('SLOP Message:', msg)
         self.status_bar.showMessage(msg)
 
     def _app_progress(self, title, step, nb_step):

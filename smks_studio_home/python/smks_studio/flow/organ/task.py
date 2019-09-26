@@ -63,12 +63,11 @@ class InitMayaSettings(flow.Action):
         return False
 
     def run(self, button):
+        import logging
         from .organ_procs.assets.maya import apply_maya_settings
 
-        def messager(message):
-            print message
-
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+        logger = logging.getLogger('kabaret.organ')
+        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), logger.debug)
 
 
 class EmptyMayaContext(flow.Object):
