@@ -254,6 +254,11 @@ def ensure_folder_version_exists(path, version, messager):
         messager('Creating Folder: %s' % (path,))
         os.makedirs(path)
     ensure_reversionned(path, messager)
+
+    messager("Waiting for server acknowledgement")
+    time.sleep(0.5)
+    while not os.path.isdir(path):
+        time.sleep(0.5)
     
     if 'version:' in version:
         rev_message = version
@@ -273,25 +278,13 @@ def ensure_folder_version_exists(path, version, messager):
             None, True, path, err_msg
             )
         )
-    print("#" )
-    print("# Waiting...")
-    print("# For the server..." )
-    print("# To acknowledge...")
-    print("# This new version !")
-    print("# ...")
-    time.sleep(2)
-    print("# Should be Ok by now (finger crossed!)")
 
     err_msg, ok = client.publish(rev_message)
     if not ok:
         raise Exception(err_msg)
-    print("#" )
-    print("# Re-Waiting...")
-    print("# For the server..." )
-    print("#" )
-    time.sleep(2)
 
     return get_at_version(path, version, messager)
+
 
 def get_version_message(path, version, messager):
     '''

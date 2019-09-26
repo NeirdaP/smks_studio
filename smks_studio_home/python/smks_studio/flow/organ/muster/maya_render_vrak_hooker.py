@@ -57,9 +57,6 @@ def get_muster_pre_render_cmd(stage_path, render_eid, project_name, project_pyth
 
 
 def vrak_pre_render_cmd(stage_path, render_eid, kabaret_home, smks_studio_home, project_name, project_python_path):
-    print(10*'#\n')
-    print('-----> HOOKING VRAK IN MAYA\'S ASS')
-
     import os
     os.environ['SMKS_PROJ'] = project_name
     os.environ['SMKS_PROJ_PYTHON_PATH'] = project_python_path
@@ -67,8 +64,6 @@ def vrak_pre_render_cmd(stage_path, render_eid, kabaret_home, smks_studio_home, 
     import sys
     sys.path.insert(0, smks_studio_home)
     sys.path.insert(0, kabaret_home)
-
-    print('Loading VRAK Script App with stage:', stage_path)
 
     # Import slop
     import slop.app.script_app
@@ -87,12 +82,7 @@ def vrak_pre_render_cmd(stage_path, render_eid, kabaret_home, smks_studio_home, 
     # Create the app: it will load vrak and smks.vrak plugin thanks to SLOP_PLUGIN_PATH
     app = slop.app.script_app.ScriptApp('VRAK for Organ', stage_to_open=stage_path)
 
-    print(10*'#\n')
-    print('Running VRAK Render install')
     # Execute the render we requested:
     app.cmds.item.execute(render_eid, [], exec_name='install')
 
-    print(10*'#\n')
-    print('VRAK Prepared.')
-    print('')
 

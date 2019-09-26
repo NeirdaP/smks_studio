@@ -29,12 +29,10 @@ if __name__ == '__main__':
         blast_info_path = sys.argv[1]
         scene = sys.argv[2].replace('\\', '/')
         type = sys.argv[3]
-
-        print blast_info_path, scene, type
-
         run(blast_info_path, scene, type)
-    except Exception, e:
+    except Exception as e:
         import traceback
         traceback.print_exc()
-        raw_input("Error occurred: %r...." % e.args)
+        sys.stdout.write("Error occurred: %r...." % e.args)
+        sys.stdin.readline()
         exit(-1)

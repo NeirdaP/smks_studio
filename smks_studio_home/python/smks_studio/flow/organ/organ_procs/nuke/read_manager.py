@@ -108,9 +108,6 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         a, b = path.split('=')
         a = a.rsplit('/', 1)[0]
         new_path = a+'/'+version+'='+b
-        print('--->')
-        print(path)
-        print(new_path)
         self.set_path(new_path)
 
     def select_node(self, clear_selection=True, fit_view=True, show_properties=True):
@@ -131,7 +128,6 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         return self.node.name()
 
     def shorten_name(self, remove_prefix):
-        print('shorten', self.node.name(), remove_prefix)
         self.node.setName(self.node.name()[len(remove_prefix):])
         self.refresh()
 
@@ -151,11 +147,9 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
     def fix(self):
         path = self.path()
         if '/WORK/' in path:
-            print('Fixing /WORK/ path for '+self.node.name())
             path = path.replace('/WORK/', '/SYSTEM/RVS/REPO/')
             self.set_path(path)
         elif '/_WORK_/' in path:
-            print('Fixing /_WORK_/ path for '+self.node.name())
             path = path.replace('/_WORK_/', '/System/Admin/Repository/')
             self.set_path(path)
 
@@ -371,11 +365,11 @@ class ReadManagerPanel(QtWidgets.QWidget):
         for item in items:
             item.set_range(first, last)
 
-def _create_panel(parent):
-    print('Creating Read Manager Panel')
 
+def _create_panel(parent):
     w = ReadManagerPanel()
     return w
+
 
 def show_panel():
 
@@ -386,4 +380,3 @@ def show_panel():
 
     _THE_PANEL.show()
     _THE_PANEL.raise_()
-    

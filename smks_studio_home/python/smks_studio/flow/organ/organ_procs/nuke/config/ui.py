@@ -132,18 +132,20 @@ def get_session():
         _init_session()
     return _SESSION
 
+
 def _init_session():
     global _SESSION
     global _TICK_TIMER
 
     _SESSION = SmksNukeSession(session_name="SmksNuke")
-    print('Installing Kabaret Embedded Session')
+    logging.getLogger('kabaret.smks_studio.client').debug('Installing Kabaret Embedded Session')
     _SESSION.cmds.Cluster.connect_from_env()
     logging.getLogger('kabaret.smks_studio.client').debug('Session Start')
 
     nuke.addOnScriptClose(uninit_session)
 
     return _SESSION
+
 
 def uninit_session():
     session = get_session()
@@ -176,7 +178,7 @@ def my_registerWidgetAsPanel(widget, name, id):
         if get_session():
             return Panel(widget, name, id).addToPane()
         else:
-            logging.getLogger('kabaret.smks_studio.client').debug("Trying to installing panel while session is not yet "
+            logging.getLogger('kabaret.organ.nuke').debug("Trying to installing panel while session is not yet "
                                                                  "initialized")
             return None
 
@@ -198,22 +200,18 @@ def install_kabaret():
         session.start()
     except:
         import traceback
-        print(traceback.format_exc())
-        traceback.print_exc()
+        logging.getLogger('kabaret.organ.nuke').error(traceback.format_exc())
         raise
 
 
 def generic_init():
-    print('Installing Organ Nuke GUI.')
+    logging.getLogger('kabaret.organ.nuke').debug('Installing Organ Nuke GUI.')
 
-    print('Installing Supa Nodes')
     menu = nuke.menu("Nodes")
     smks_nodes_menu = menu.addMenu("S u p a m o n k S")
     smks_nodes_menu.addCommand('Supa Mattes', '__import__("smks_nuke.supa_matte", fromlist=["smks_nuke"]).create_supa_mattes()')
 
-    print('Branding UI Colors')
     nuke.toNode("preferences")['DAGBackColor'].setValue(824123903)
 
-    print('Installing Embedded Kabaret')
     install_kabaret()
 

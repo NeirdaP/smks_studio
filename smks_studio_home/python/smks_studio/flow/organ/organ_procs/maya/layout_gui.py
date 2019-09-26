@@ -51,7 +51,6 @@ def select_visible_assets(maya, frame, layout):
         cameras = cameras + [cam_name for cam_name in maya_cameras if render_cam in cam_name]
 
     if cameras:
-        print "Use camera: %r" % cameras[0]
         visible_assets_in_cameras(maya, cameras[0], frame)
     else:
         raise RuntimeError("No valid cameras !")
@@ -905,14 +904,11 @@ class LayoutPanel(QtWidgets.QWidget):
         shots = sorted([ (shot.shot_name, shot) for shot in self.shot_line.shots() ])
         last_last = None
         for _, shot in shots:
-            print('...', _)
             if last_last is None:
                 last_last = shot.last
-                print('  first one...')
                 continue
             new_first = last_last+1
             new_last = new_first+shot.nb_frames
-            print('   ', new_first, new_last)
             last_last = new_last
             shot.set_first(new_first)
             shot.set_last(new_last)

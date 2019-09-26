@@ -12,30 +12,32 @@
 from __future__ import print_function
 
 import os
+import logging
 
 def check_cache_path(cache_path):
     '''
     Ensure the cache path exists.
     '''
+    logger = logging.getLogger('kabaret.organ.nuke')
     if not os.path.exists(cache_path):
         drive, path = os.path.splitdrive(cache_path)
         if os.path.exists(drive):
             try:
                 os.makedirs(cache_path)
             except Exception as err:
-                print(3*'WARNING\n' + 'CACHE PATH %r cannot be created (error %r)' % (cache_path, err))
-                print('We will be using nuke default...')
+                logger.warning('CACHE PATH %r cannot be created (error %r)\n'
+                                                                'We will be using nuke default...' %
+                                                                (cache_path, err))
         else:
-            print(3*'WARNING\n' + 'CACHE PATH %r cannot be created (missing drive %r)' % (cache_path, drive))
-            print('We will be using nuke default...')
-            
+            logger.warning('CACHE PATH %r cannot be created (missing drive %r)\n'
+                                                            'We will be using nuke default...' %
+                                                            (cache_path, drive))
+
     elif not os.path.isdir(cache_path):
-        print(3*'WARNING\n'+(
-            "This path cant be used for nuke cache, it is not a folder: "
-            +repr(cache_path)
-        ))
-        print('We will be using nuke default...')
-        
+        logger.warning(
+            "This path cant be used for nuke cache, it is not a folder"
+        )
+
 
 def set_resolution(write_node, width, height):
     import nuke
@@ -58,7 +60,9 @@ def set_resolution(write_node, width, height):
 
 
 def prepare_write_node(write_node):
-    print('Organ preparing Write Node', write_node.name())
+    logger = logging.getLogger('kabaret.organ.nuke')
+
+    logger.debug('Organ preparing Write Node', write_node.name())
 
     out_sequence = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE')
     out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
@@ -66,19 +70,17 @@ def prepare_write_node(write_node):
         raise Exception('Could not configure the write node %r to render, no sequence path found in env :/' % (write_node.name(),))
     
     out_sequence = out_sequence.replace('#', '%04d')
-    print('Organ setting output path:', out_sequence)
+    logger.debug('Organ setting output path:', out_sequence)
     write_node['file'].fromUserText(out_sequence)
 
     width = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH')
     height = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT')
     if width and height:
-        print('Organ applying out resolution: %rx%r' % (width, height))
         set_resolution(write_node, width, height)
 
     from .out_config import OutConfig
     out_config_name = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
     config = OutConfig.get_config(out_config_name)
-    print('Organ applying out config:', config.name)
     config.apply(write_node)
 
 

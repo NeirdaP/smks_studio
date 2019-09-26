@@ -131,7 +131,7 @@ def install_kabaret_client():
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
                               label="Show Kabaret Context", command=show_kabaret_context)
             except RuntimeError:
-                print "Error occured when installing Kabaret Menu:"
+                logging.getLogger('kabaret.organ.maya').error("Error occured when installing Kabaret Menu")
                 raise
 
         def register_view_types(self):
@@ -180,13 +180,10 @@ def generic_init():
     import maya.mel  # @UnresolvedImport
     from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
 
-    print "-" * 6 + " SMKS INITIALISATION " + "-" * 6
-
     install_maya_python_environment()
 
     for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
         if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
-            print('Loading %s Plugin...' % plugin)
             maya.cmds.loadPlugin(plugin)
 
     # prevent incremental save

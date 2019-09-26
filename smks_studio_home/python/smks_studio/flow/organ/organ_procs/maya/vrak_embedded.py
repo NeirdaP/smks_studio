@@ -1,11 +1,7 @@
-'''
-
-
-'''
-
 import os
+import logging
 
-from qtpy import QtGui, QtWidgets
+from qtpy import QtWidgets
 
 
 def current_window():
@@ -27,16 +23,12 @@ def reboot():
     import sys
     for k, v in sys.modules.items():
         if k.startswith('slop'):
-            print('reboot %s' % k)
             del sys.modules[k]
         elif k.startswith('vrak'):
-            print('reboot %s' % k)
             del sys.modules[k]
         elif k.startswith('smks_studio.vrak'):
-            print('reboot %s' % k)
             del sys.modules[k]
         elif k.startswith('project_vrak'):
-            print('reboot %s' % k)
             del sys.modules[k]
 
 
@@ -74,6 +66,5 @@ def show(proj_name, project_python_path, stage_path=None):
     # Patch the main window for maya fucking focus behavior:
     # see http://alamoureux.net/2015/02/09/qtmaya-switch-focus-sur-les-widgets-qt/
     def EatKeyPress(*args):
-        print('EAT KEYPRESS! FUCK MAYA!!!!!! \o/')
+        logging.debug("Catch %r" % args)
     slop.gui.embedded.MAIN_WIN.keyPressEvent = EatKeyPress
-    

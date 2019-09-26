@@ -36,10 +36,13 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
     """
     import sys
     import os
+    import logging
     import smks_studio
 
     import MClientAPI
     import MTemplateAPI
+
+    logger = logging.getLogger('kabaret.muster')
 
     def get_session():
         err = MClientAPI.InitializeLibrary("")
@@ -110,7 +113,7 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
 
         newJob.attributeSetString('SMKS_STUDIO_HOME', os.path.dirname(os.path.dirname(smks_studio.__file__)))
 
-        print("Job: %r: %s" % (newJob.getJobId(), newJob.getName()))
+        logger.debug("Job: %r: %s" % (newJob.getJobId(), newJob.getName()))
         sys.stdout.flush()
 
         env_str = dict_to_env_str(env)
@@ -121,13 +124,13 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
 
         if parent_id is not None:
             newJob.setParentId(parent_id)
-        print("Sending Job %r: %s" % (newJob.getJobId(), newJob.getName()))
+        logger.debug("Sending Job %r: %s" % (newJob.getJobId(), newJob.getName()))
         sys.stdout.flush()
 
         err = MClientAPI.ActionSendJob(session, newJob)
         if err.getErrorCode() != 0:
             raise RuntimeError("Muster Error %d: %s" % (err.getErrorCode(), err.getDescription()))
-        print("Success !")
+        logger.debug("Success !")
     except Exception:
         import traceback
         traceback.print_exc()
@@ -568,9 +571,9 @@ class Muster(flow.Object):
                 process.poll()
                 sys.stdout.flush()
         except (OSError, IOError, RuntimeError) as e:
-            print e
+            errors.append(repr(e))
         if errors:
-            logging.getLogger("kabaret.smks_studio.muster").error('\n'.join(errors))
+            logging.getLogger("kabaret.muster").error('\n'.join(errors))
 
     def run_mypython(self, script):
         import smks_studio
@@ -633,53 +636,59 @@ class Muster(flow.Object):
         job_ids = []
         parent_id = self.ensure_folder_exists(session, scene_object, dept)
 
+        targets = []
         for cam_name in cam_names:
             for render_eid in render_eids:
+                target = dict()
                 render_name = render_eid.rsplit('/', 1)[-1]
                 img_basename = scene_basename + '-Render_' + render_name
                 output_folder = os.path.join(output_path, img_basename)
                 destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
-                destination_folder = utils.get_in_repo(destination_folder, messager)
+                target['destination'] = utils.get_in_repo(destination_folder, messager)
+                target['render_eid'] = render_eid
+                target['job_name'] = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_name)
+                target['camera'] = cam_name
+                target['image_name'] = os.path.join(target['destination'], img_basename).replace('\\', '/')
+                targets.append(target)
 
-                job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_name)
-                logging.getLogger('kabaret.smks_studio.muster').debug(' -> ' + job_name)
+        for target in targets:
+            logging.getLogger('kabaret.smks_studio.muster').debug(' -> ' + target['job_name'])
 
-                specific_params = {
-                    'MAYADIGITS': ('int', 1),
-                    'KABARET_CLUSTER_ARGS':
-                        ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-                    'ENV_OID': ('string', environment.oid()),
-                }
-                image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
+            specific_params = {
+                'MAYADIGITS': ('int', 1),
+                'KABARET_CLUSTER_ARGS':
+                    ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+                'ENV_OID': ('string', environment.oid()),
+            }
 
-                pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
-                    vrak_path, render_eid, project_name, project_tools_path,
-                )
-                extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
-                    vrak_render_layer,
-                    image_name,
-                    image_extension,
-                    image_width,
-                    image_height,
-                    cam_name,
-                    pre_render_cmd,
-                )
-                def_script, call_script = get_call_script(
-                    submit_job,
-                    session_params=self.get_session_params(), template_id=template_id,
-                    parent_id=parent_id, job_name=job_name, priority=priority,
-                    packet_size=packet_size, pools=pools, project_name=project_name,
-                    dept=dept, job_file=scene_path, job_project=maya_project_path, paused=paused,
-                    specific_params=specific_params,
-                    output_folder=destination_folder, frames=(first, last, step),
-                    env=environment.get_env(None, for_rendering=True),
-                    extra=extra,
-                    notes=notes
-                )
-                script = def_script + '\n' + call_script
+            pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
+                vrak_path, target['render_eid'], project_name, project_tools_path,
+            )
+            extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
+                vrak_render_layer,
+                target['image_name'],
+                image_extension,
+                image_width,
+                image_height,
+                target['camera'],
+                pre_render_cmd,
+            )
+            def_script, call_script = get_call_script(
+                submit_job,
+                session_params=self.get_session_params(), template_id=template_id,
+                parent_id=parent_id, job_name=target['job_name'], priority=priority,
+                packet_size=packet_size, pools=pools, project_name=project_name,
+                dept=dept, job_file=scene_path, job_project=maya_project_path, paused=paused,
+                specific_params=specific_params,
+                output_folder=target['destination'], frames=(first, last, step),
+                env=environment.get_env(None, for_rendering=True),
+                extra=extra,
+                notes=notes
+            )
+            script = def_script + '\n' + call_script
 
-                self.run_mypython(script)
-                self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), scene_oid))
+            self.run_mypython(script)
+            self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), scene_oid))
         return job_ids
 
     def submit_mental_ray_job(
