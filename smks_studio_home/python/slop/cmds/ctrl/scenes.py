@@ -1,7 +1,10 @@
 import logging
-import cgi
 import re
 import os
+try:
+    from html import escape as html_escape
+except ImportError:
+    from cgi import escape as html_escape
 
 from slop.app.input import FormInput
 from slop.app.event import Event
@@ -178,7 +181,7 @@ class GetData(_SceneCmd):
             for note in notes:
                 source = note.get('short_source', '???')
                 text = note.get('text', '???')
-                notes_text.append('<li><b>%s</b><pre>%s</pre></li>'%(cgi.escape(source), cgi.escape(text)))
+                notes_text.append('<li><b>%s</b><pre>%s</pre></li>' % (html_escape(source), html_escape(text)))
             notes_text.append('</ul>')
             note_indic = '(%s)'%(len(notes)*'+',)
         
