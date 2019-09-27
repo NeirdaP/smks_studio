@@ -503,8 +503,11 @@ class MayaEnvironment(Environment):
         self.log_env()
         super(MayaEnvironment, self).setup(context, for_rendering)
 
-    def install_supa_tools(self, tools=[]):
+    def install_supa_tools(self, tools=None):
         import sys
+
+        if tools is None:
+            tools = []
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
 

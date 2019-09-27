@@ -268,7 +268,7 @@ class Entity(object):
         
         # init entity params
         self._param_values = {}
-        for param in self.__class__._PARAMS.values():
+        for param in self._PARAMS.values():
             self._param_values[param.name] = param.default
         
         # init user params
@@ -286,34 +286,24 @@ class Entity(object):
     eid = property(_get_eid)
             
     def update_params(self, **param_values):
-        if 0:
-            # old way, without user params
-            for param in self.__class__._PARAMS.values():
-                name = param.name
-                try:
-                    value = param_values[name]
-                except KeyError:
-                    continue
-                setattr(self, name, value) # use the descriptor!
-        else:
-            # new way, setting user param if no such param exists
-            for param_name, param_value in param_values.items():
-                try:
-                    param = self.__class__._PARAMS[param_name]
-                except KeyError:
-                    self._user_params[param_name] = param_value
-                else:
-                    setattr(self, param_name, param_value) # use the descriptor!
+        # new way, setting user param if no such param exists
+        for param_name, param_value in param_values.items():
+            try:
+                param = self._PARAMS[param_name]
+            except KeyError:
+                self._user_params[param_name] = param_value
+            else:
+                setattr(self, param_name, param_value) # use the descriptor!
 
     def get_defaults(self):
         params = sorted(
-            self.__class__._PARAMS.values(),
-            cmp=lambda a,b: cmp(a._param_index, b._param_index)
+            self._PARAMS.values(),
+            key=lambda x: x._param_index
         ) 
-        return dict([ (p.name, p.default) for p in params ])
+        return dict([(p.name, p.default) for p in params])
     
     def iter_params(self):
-        return self._param_values.iteritems()
+        return self._param_values.items()
     
     def get_params(self):
         return self._param_values.copy()

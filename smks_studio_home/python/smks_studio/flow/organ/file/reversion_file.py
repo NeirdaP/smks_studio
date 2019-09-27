@@ -1298,7 +1298,11 @@ class ReversionFile(_Reversion_MIXIN, File):
             else:
                 locker, is_you = self.get_lock_infos()
                 if locker:
-                    sum_up = "<font color='%s'>%s lock this file.</font>" % (("#9CA", "You") if is_you else ("#F85", locker))
+                    if is_you:
+                        owner = ("#9CA", "You")
+                    else:
+                        owner = ("#F85", locker)
+                    sum_up = "<font color='%s'>%s lock this file.</font>" % owner
                 else:
                     sum_up = "<font color='#9CA'>Ready for edit.</font>"
                     if not self.is_validated():

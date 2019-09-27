@@ -157,12 +157,14 @@ class InitWithBodyTemplateJob(MayaLocalJob):
 
 class InitSetupWithModJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return InitSetupWithModJob
 
 
 class InitWithBodyTemplateJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return InitWithBodyTemplateJob
 

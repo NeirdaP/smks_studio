@@ -260,7 +260,7 @@ class FileSelectorWidget(QtWidgets.QWidget):
         self.set_value(value)
 
     def get_value(self):
-        return get_string(str(self._le.text()).strip())
+        return str(self._le.text()).strip()
     
     def set_value(self, value):
         self._le.setText(value)

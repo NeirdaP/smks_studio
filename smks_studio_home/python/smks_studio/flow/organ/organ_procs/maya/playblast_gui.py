@@ -902,7 +902,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             if button == QtWidgets.QMessageBox.No:
                 return
         publish_message, ok = QtWidgets.QInputDialog.getText(
-            self, 'Supa Blast - Publish', 'Publish Message'
+            self, 'Supa Blast - Publish', 'Publish Message', echo=QtWidgets.QLineEdit.Normal
         )
         if not ok:
             return

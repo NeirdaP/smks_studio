@@ -68,9 +68,9 @@ def install_kabaret_client():
                                           dockToPanel=[sibling_workspace, 'left', True])
 
             settings = QtCore.QSettings()
-            showRepr = settings.value("kabaret/%s/showRepr" % self.workspace_control, '')
+            showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
             if showRepr and 'left' not in showRepr:
-                exec 'self.' + showRepr in globals(), locals()
+                exec('self.' + showRepr, globals(), locals())
             return self
 
         def moveEvent(self, event):
@@ -92,7 +92,7 @@ def install_kabaret_client():
         class MayaWindowManager(MainWindowManager):
 
             def __init__(self, session):
-                super(SmksMayaSession.MayaWindowManager, self).__init__(session, self.find_main_window(), True)
+                MainWindowManager.__init__(session, self.find_main_window(), True)
 
             def find_main_window(self):
                 from maya import OpenMayaUI as omui

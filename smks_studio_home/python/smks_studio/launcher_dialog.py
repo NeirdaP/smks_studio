@@ -19,12 +19,12 @@ class FlowLayout(QtWidgets.QLayout):
         return len(self.itemList)
 
     def itemAt(self, index):
-        if index >= 0 and index < len(self.itemList):
+        if 0 <= index < len(self.itemList):
             return self.itemList[index]
         return None
 
     def takeAt(self, index):
-        if index >= 0 and index < len(self.itemList):
+        if 0 <= index < len(self.itemList):
             return self.itemList.pop(index)
         return None
 
@@ -144,7 +144,7 @@ class LauncherDialog(QtWidgets.QDialog):
                 group_box = QtWidgets.QGroupBox(self)
                 group_box.setTitle(group)
                 group_layout = FlowLayout()
-                group_layout.setSpacing(5)
+                # group_layout.setSpacing(5)
                 group_box.setLayout(group_layout)
 
                 main_layout.addWidget(group_box)
@@ -175,7 +175,7 @@ class LauncherDialog(QtWidgets.QDialog):
 
                 group_box.setMinimumSize(165, 60)
                 group_box.setMaximumSize(max(60 * len(actions), 200), 1000)
-        self.resize(370, 150)
+        self.resize(375, 150)
         QtCore.QTimer.singleShot(100, lambda dialog=self:dialog.setFixedSize(dialog.size()))
 
     def flow_view(self):

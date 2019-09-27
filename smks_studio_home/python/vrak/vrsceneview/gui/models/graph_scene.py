@@ -27,7 +27,7 @@ class ParamLabel(QtWidgets.QGraphicsItemGroup):
         self._margin = 5
         
         self.data = param_data
-        self._label = QtWidgets.QGraphicsSimpleTextItem('%s = %r'%(param_name, self.data.get('value'))[:20], self)
+        self._label = QtWidgets.QGraphicsSimpleTextItem('%s = %r' % (param_name, self.data.get('value')[:20]), self)
         self.addToGroup(self._label)
         
         #QtWidgets.QGraphicsRectItem(self.boundingRect(), self)
@@ -100,7 +100,12 @@ class GraphNode(QtWidgets.QGraphicsItemGroup):
         self._param_name_to_label = {}
             
         self._layouting = False
-        
+        self._branch_height = 0
+        self._node_id_to_node_item = {}
+        self._connection_items = {}
+        self._leaf_items = []
+        self._root_items = []
+
     def _query_data(self):
         return {
             'label': self._node_id, 
@@ -394,8 +399,14 @@ class RootNode(QtWidgets.QGraphicsRectItem):
         
         self._node_item_to_node_id = {}
         # NB: all other attributes are declared in clear()
-        self.clear()
-    
+        self._node_item_to_node_id = {}
+        self._node_id_to_node_item = {}
+
+        self._connection_items = []
+
+        self._leaf_items = []
+        self._root_items = []
+
     def _query_node_ids(self):
         raise NotImplementedError
     
@@ -485,15 +496,11 @@ class RootNode(QtWidgets.QGraphicsRectItem):
             connection_item = GraphConnection(from_node, from_param_name, to_node, to_param_name, self)
             self._connection_items.append(connection_item)
 
-        focus_ids = []#self.use_focus_ids() and self.get_focus_node_ids() or []
-        node_cmp = lambda a, b, ids=focus_ids: cmp((a._node_id in ids, a.node_type(), a.label()), (b._node_id in ids, a.node_type(), b.label()))
-        node_cmp = lambda a, b: cmp((a.node_type(), a.label()), (b.node_type(), b.label()))
-
-        self._leaf_items = [ i for i in self._node_item_to_node_id.keys() if i.is_leaf() ]
-        self._leaf_items.sort(cmp=node_cmp)
+        self._leaf_items = [i for i in self._node_item_to_node_id.keys() if i.is_leaf()]
+        sorted(self._leaf_items, key=lambda a: (a.node_type(), a.label()))
         
         self._root_items = [ i for i in self._node_item_to_node_id.keys() if i.is_root() ]
-        self._root_items.sort(cmp=node_cmp)
+        sorted(self._root_items, key=lambda a: (a.node_type(), a.label()))
         
         self.layout()
     
@@ -513,7 +520,8 @@ class RootNode(QtWidgets.QGraphicsRectItem):
         for node_item in self._leaf_items:
             node_item.layout_pos(x, y)
             y += node_item.branch_height()
-                            
+
+
 class GraphScene(QtWidgets.QGraphicsScene):
 
     def __init__(self):

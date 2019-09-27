@@ -431,7 +431,6 @@ class TreeModel(QtCore.QAbstractItemModel):
     def clear(self):
         try:
             # Valid in Qt4
-            QtWidgets.QHeader.setResizeMode # <- to test qt4 and raise early
             self._root = self._root_item_type(self, None, None)
             self._column_labels = []
             self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
@@ -447,7 +446,6 @@ class TreeModel(QtCore.QAbstractItemModel):
     def reset(self):
         try:
             # Valid in Qt4
-            QtWidgets.QHeader.setResizeMode # <- to test qt4 and raise early
             if self._root is None:
                 self._root = self._root_item_type(self, None, None)
             else:

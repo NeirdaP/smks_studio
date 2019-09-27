@@ -334,24 +334,6 @@ class AddMaxAction(flow.Action):
 
 
 class AddNukeAction(flow.Action):
-    _fxs = flow.Parent()
-    script_name = flow.Param('')
-
-    def get_buttons(self):
-        return ['Create']
-
-    def run(self, button):
-        script_name = self.script_name.get().strip()
-        if not script_name:
-            self.message.set('Please enter a script name.')
-            return self.get_result(close=False)
-
-        script_name = str(script_name)
-        self._fxs.add(script_name, NukeScript)
-        self._fxs.touch()
-
-
-class AddNukeAction(flow.Action):
     
     _fxs = flow.Parent()
     script_name = flow.Param('')
@@ -368,6 +350,7 @@ class AddNukeAction(flow.Action):
         script_name = str(script_name)
         self._fxs.add(script_name, NukeScript)
         self._fxs.touch()
+
 
 class AddMayaPyAction(flow.Action):
     
@@ -386,7 +369,8 @@ class AddMayaPyAction(flow.Action):
         script_name = str(script_name)
         self._fxs.add(script_name, MayaPyScript)
         self._fxs.touch()
-        
+
+
 class RemoveFx(flow.Action):
 
     SHOW_IN_PARENT_INLINE = False
@@ -396,10 +380,10 @@ class RemoveFx(flow.Action):
     confirm = flow.Param(False).ui(editor='bool')
     
     def get_buttons(self):
-        return self._fxs.mapped_names()
         self.confirm.set(False)
         self.message.set('Warning: NO UNDO!')
-        
+        return self._fxs.mapped_names()
+
     def run(self, button):
         if not self.confirm.get():
             self.message.set('Please check the confirm box.')

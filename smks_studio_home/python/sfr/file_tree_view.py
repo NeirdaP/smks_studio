@@ -139,7 +139,13 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
             self.horizontalScrollBar().setValue(self.visualRect(self.currentIndex()).x() - self.indentation())
         super(FileTreeWidget, self).resizeEvent(event)
 
+    @classmethod
+    def skip_nodes(cls, nodes, skip=True):
+        for n in nodes:
+            n.skip_it(skip)
+
     def open_context_menu(self, point):
+        import functools
         index = self.indexAt(point)
         if not index.isValid():
             return
@@ -155,9 +161,9 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
         if file_nodes:
             context_menu = QtWidgets.QMenu(self)
             if self.currentItem().file_node._skipped:
-                context_menu.addAction('Process', lambda _fns=file_nodes: [fn.skip_it(False) for fn in _fns])
+                context_menu.addAction('Process', functools.partial(self.skip_nodes, nodes=file_nodes, skip=False))
             else:
-                context_menu.addAction('Skip', lambda _fns=file_nodes: [fn.skip_it(True) for fn in _fns])
+                context_menu.addAction('Skip', functools.partial(self.skip_nodes, nodes=file_nodes, skip=True))
             context_menu.exec_(self.viewport().mapToGlobal(point))
 
 

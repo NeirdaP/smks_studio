@@ -20,13 +20,12 @@ class PackReport(InGridConfig):
         self._action_libs_cache = None
 
     def clear_cache(self):
-        print '--- CLEAR INGRID CACHE', self.oid()
         self._row_cache = None
         self._col_cache = None
         self._action_libs_cache = None
 
     def get_related_config_oids(self):
-        return []#self.root().project().get_ingrid_config_oids()
+        return []  # self.root().project().get_ingrid_config_oids()
 
     def _get_asset_and_action_libs(self):
         if self._action_libs_cache is not None:
