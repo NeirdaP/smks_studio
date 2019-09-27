@@ -83,7 +83,7 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
         w = nuke.nodes.Write(name="Out")
         v = nuke.nodes.Viewer(name="Viewer")
         v.setInput(0, w)
-        w.setInput(0, nodes.values()[-1][-1])
+        w.setInput(0, list(nodes.values())[-1][-1])
         w['ypos'].setValue(y + margin_y * 4)
         v['ypos'].setValue(y + margin_y * 8)
     else:
@@ -683,7 +683,7 @@ class ShowReadManagerAction(NukeToolActionScript):
         try:
             show_read_manager()
         except Exception as e:
-            logger.error(e.message)
+            logger.error(str(e))
         return self.get_result(close=True)
 
 

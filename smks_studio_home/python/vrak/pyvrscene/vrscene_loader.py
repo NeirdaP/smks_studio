@@ -78,7 +78,7 @@ def load_vrscene(scene_path):
     lines.extend(
         [ 
         '%s = ParserPluginDeclaration(%r)'%(variable_name, plugin_name) 
-        for variable_name, plugin_name in plugin_names.iteritems() ]
+        for variable_name, plugin_name in plugin_names.items() ]
     )
     lines += ['', '']
     vrscene_text = '\n'.join(lines)+vrscene_text

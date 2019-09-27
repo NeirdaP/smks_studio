@@ -660,11 +660,11 @@ class PlayBlastManager(object):
         maya = self._get_maya()
 
         try:
-            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.iteritems():
+            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
                 maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
 
             if not maya.cmds.about(batch=True):
-                for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.iteritems():
+                for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
                     maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
         except RuntimeError as err:
             logging.getLogger('kabaret.organ.playblast').warning("RuntimeError cannot update display: %r" % err)
@@ -877,7 +877,7 @@ class PlayBlastManager(object):
 
         if maya.cmds.about(batch=True):
             cams_state = restore_data.get('cams_state', {})
-            for _camera, value in cams_state.iteritems():
+            for _camera, value in cams_state.items():
                 maya.cmds.setAttr(_camera + '.rnd', value)
         else:
             model_panel = self._get_visible_model_panel()
@@ -929,7 +929,7 @@ class PlayBlastManager(object):
 
         displayRGBColor = restore_data.get('displayRGBColor')
         if displayRGBColor:
-            for param, value in displayRGBColor.iteritems():
+            for param, value in displayRGBColor.items():
                 maya.cmds.displayRGBColor(param, *value)
 
     def _restore_hud_overrides(self, restore_data):

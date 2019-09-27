@@ -205,7 +205,7 @@ class Scene(object):
         self._add_ent('cube', name, params)
 
     def ZZ__set_params(self, plugin, **params):
-        for k, v in params.iteritems():
+        for k, v in params.items():
             plugin.set(k, v)
 
     def ZZ_create_gizmo(self, name):
@@ -268,13 +268,14 @@ class Scene(object):
             raise Exception('Unknown entity %r'%(name,))
 
         if ent_type == 'directionalLight':
-            params = {}
-            params['color'] = (
-                maya.cmds.getAttr(name+'.colorR'),
-                maya.cmds.getAttr(name+'.colorG'),
-                maya.cmds.getAttr(name+'.colorB'),
-            )
-            params['intensity'] = maya.cmds.getAttr(name+'.intensity')
+            params = {
+                'color': (
+                    maya.cmds.getAttr(name + '.colorR'),
+                    maya.cmds.getAttr(name + '.colorG'),
+                    maya.cmds.getAttr(name + '.colorB'),
+                ),
+                'intensity': maya.cmds.getAttr(name + '.intensity')
+            }
             m = maya.cmds.xform(name, q=True, m=True, ws=True )
             t = m4_to_vr_tr(m)
             params['transform'] = t

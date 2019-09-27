@@ -264,7 +264,7 @@ class ProjectMonkeyPatch(File):
             project=self._admin.project
         )
         try:
-            execfile(script_filename, namespace, namespace)
+            exec(open(script_filename).read(), namespace, namespace)
         except:
             import traceback
             traceback.print_exc()

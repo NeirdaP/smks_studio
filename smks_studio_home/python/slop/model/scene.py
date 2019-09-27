@@ -103,7 +103,7 @@ class Item(object):
             self._metadata = {}
             to_apply = []
             #variants = self.get_selected_variant_path()
-            for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.iteritems():
+            for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.items():
                 skiped = False
                 if variant_infos:
                     for (path, set_name), name in variant_infos:
@@ -136,7 +136,7 @@ class Item(object):
             self._properties = {}
             to_apply = []
             #variants = self.get_selected_variant_path()
-            for variant_infos, strengthened_opinions in self._variant_to_property_opinions.iteritems():
+            for variant_infos, strengthened_opinions in self._variant_to_property_opinions.items():
                 skiped = False
                 if variant_infos:
                     for (path, set_name), name in variant_infos:
@@ -176,10 +176,10 @@ class Item(object):
         return opinion in self._used_opinions
     
     def get_opinion_variant_infos(self, opinion):
-        for variant_infos, strengthened_opinions in self._variant_to_property_opinions.iteritems():
+        for variant_infos, strengthened_opinions in self._variant_to_property_opinions.items():
             if opinion in [ o for s, o in strengthened_opinions]:
                 return variant_infos
-        for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.iteritems():
+        for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.items():
             if opinion in [ o for s, o in strengthened_opinions]:
                 return variant_infos
     
@@ -349,7 +349,7 @@ class Scene(object):
         return ret
 
     def forget_all_entities(self):
-        for item in self._items.itervalues():
+        for item in self._items.values():
             item.forget_entity()
     
     def get_entities(self, filters):
@@ -360,27 +360,27 @@ class Scene(object):
         A filter string may be a path: it allows the entity with this path and 
         every entity under it, or a pattern that must match the item_id.
         '''
-        if not filters:
-            filters = None
-            match= lambda(path): True
-        else:
+        import functools
+
+        match = lambda path: True
+        if filters:
             if isinstance(filters, basestring):
                 filters = [filters]
             patterns = []
-            if filters:
-                for filter in filters:
-                    if not '*' in filter and not '?' in filter:
-                        patterns.append(filter.strip().rstrip('/')+'/*')
-                    patterns.append(filter)
-                
-                def match(path, patterns=patterns):
-                    for pat in patterns:
-                        if fnmatch.fnmatch(path, pat):
-                            return True
-                    return False
+            for filter in filters:
+                if not '*' in filter and not '?' in filter:
+                    patterns.append(filter.strip().rstrip('/')+'/*')
+                patterns.append(filter)
+
+            def _match(path, patterns):
+                for pat in patterns:
+                    if fnmatch.fnmatch(path, pat):
+                        return True
+                return False
+            match = functools.partial(_match, patterns=patterns)
 
         ret = []
-        for path, item in self._items.iteritems():
+        for path, item in self._items.items():
             if not match(path):
                 continue
             if not item.is_branch_active():
@@ -391,13 +391,12 @@ class Scene(object):
         return ret    
             
     def build_all_entities(self):
-        for item in self._items.itervalues():
+        for item in self._items.values():
             if not item.is_branch_active():
                 item.forget_entity()
             else:
                 # requesting will create it if needed:
                 item.entity()
     
-    def iteritems(self):
-        return self._items.iteritems()
-    
+    def items(self):
+        return self._items.items()

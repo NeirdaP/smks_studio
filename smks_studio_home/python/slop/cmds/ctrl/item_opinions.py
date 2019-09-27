@@ -236,7 +236,7 @@ class CleanOpinions(_ItemOpinionsCmd):
         for stage in stages:
             scene = stage.scene(True)
             reduced = dict()
-            for path, item in scene.iteritems():
+            for path, item in scene.items():
                 opinions = item.get_opinions(used_only=False)
                 for opinion in opinions:
                     path = opinion.path()
@@ -352,6 +352,7 @@ class SaveStages(_ItemOpinionsCmd):
     
     def run(self, opinion_id, opinion_ids):
         stages = []
+        allow_overwrite = False
         if opinion_ids:
             ids = set(opinion_ids + [opinion_id]) # is that usefull? o_O
             opinions = [ self._get_opinion(opinion_id) for opinion_id in ids ]
@@ -388,7 +389,6 @@ class SaveStages(_ItemOpinionsCmd):
                 stages = [ stage for stage in stages if stage.filename() in selected_file_names ]
         
             allow_overwrite = inputs.get_value('Allow File Overwrite')
-            
         elif opinion_id:
             #
             #    One stage to save

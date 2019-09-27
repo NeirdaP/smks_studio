@@ -6,7 +6,7 @@ if __name__ == '__main__':
     MAYAPY_PATH = [r'D:\Autodesk\Maya2015\bin', r'C:\Autodesk\Maya2015\bin']
     mayapy = ""
 
-    # for key, value in os.environ.iteritems():
+    # for key, value in os.environ.items():
     #     if 'Maya2015' in value:
     #         os.environ[key] = value.replace('2015', '2018')
 

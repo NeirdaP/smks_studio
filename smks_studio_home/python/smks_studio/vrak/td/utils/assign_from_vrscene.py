@@ -40,6 +40,7 @@ class AssignVRSMaterial(GeomWithTargets):
 
         filename = self.filename.get().replace('\\', '/')
         filename = filename.replace('/WORK/', '/System/RVS/Repo/')
+        prefix = 'import_'+self.eid+'__'
 
         dirname, basename = os.path.split(filename)
 
@@ -49,26 +50,21 @@ class AssignVRSMaterial(GeomWithTargets):
             cook_context.log('No file found to export material')
             return
 
-        split_scene = False
         if os.path.exists(filename.replace('.vrscene', '_nodes.vrscene')):
-            split_scene = True
             nodes_to_import = filename.replace('.vrscene', '_nodes.vrscene')
             geometry_to_import = filename.replace('.vrscene', '_geometry.vrscene')
             materials_to_import = filename.replace('.vrscene', '_materials.vrscene')
             textures_to_import = filename.replace('.vrscene', '_textures.vrscene')
             bitmaps_to_import = filename.replace('.vrscene', '_bitmaps.vrscene')
-
-        prefix = 'import_'+self.eid+'__'
-
-        nodes = self.get_nodes(cook_context)
-        if not split_scene:
-            vray.utils.appendSceneContent( filename, prefix )
-        else:
             vray.utils.appendSceneContent( nodes_to_import, prefix )
             vray.utils.appendSceneContent(geometry_to_import, prefix)
             vray.utils.appendSceneContent( materials_to_import, prefix )
             vray.utils.appendSceneContent( textures_to_import, prefix )
             vray.utils.appendSceneContent( bitmaps_to_import, prefix )
+        else:
+            vray.utils.appendSceneContent( filename, prefix )
+
+        nodes = self.get_nodes(cook_context)
 
         imported_nodes = [x if prefix in x.name() else None for x in vray.utils.findByType('Node')]
         imported_nodes = filter(lambda a: a is not None, imported_nodes)
@@ -108,7 +104,7 @@ class AssignVRSMaterial(GeomWithTargets):
                             imported_geometry.set('mesh', geometry)
                             if geometry.type() == 'GeomStaticSmoothedMesh':
                                 imported_displacement_dict = vray.utils.getPluginParams(imported_geometry, getValues = True)
-                                for k, v in imported_displacement_dict.iteritems():
+                                for k, v in imported_displacement_dict.items():
                                     if not k == 'mesh':
                                         geometry.set(k, v)
 

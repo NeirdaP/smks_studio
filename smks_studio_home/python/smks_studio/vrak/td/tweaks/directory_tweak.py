@@ -32,12 +32,12 @@ class DirectoryTweak(Util):
                 'VRayScene': vrscenes
             }
 
-            for node_type, activation in allowed.iteritems():
+            for node_type, activation in allowed.items():
                 if activation:
                     nodes = cook_context.get_vray().utils.findByType(node_type)
                     for node in nodes:
                         params = cook_context.get_vray().utils.getPluginParams(node, getValues=True, onlyExisting=True)
-                        for param, value in params.iteritems():
+                        for param, value in params.items():
                             if isinstance(value, basestring):
                                 if 'WORK' in value and 'KABARET' in value:
                                     cook_context.debug_log('Node : %s, old value : %s, new value : %s' % (node.name(), str(value), str(value).replace('WORK', 'SYSTEM/RVS/Repo')))

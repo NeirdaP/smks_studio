@@ -105,17 +105,17 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
 
 def targeted_search_n_replace(path, replacements, content_buffer):
     import re
+    import codecs
     replacements_regex = dict()
     for position, replacements_set in replacements.items():
         replacements_regex[position] = [(re.compile(r'(?<!\w)' + paths[0] + r'(?!\w)'), paths[1]) for paths in replacements_set]
     replacements = sorted(replacements_regex.items(), key=lambda item: item[0])
     replace_iterator = iter(zip(replacements, replacements[1:] + [None]))
-    current_replacement, next_replacement = replace_iterator.next()
+    current_replacement, next_replacement = next(replace_iterator)
 
     current_content = []
     process = False
-
-    with open(path, "rb") as fp:
+    with codecs.open(path, "rb", "latin-1") as fp:
         while 1:
             data = fp.read(1)
             if not data:
@@ -146,7 +146,7 @@ def targeted_search_n_replace(path, replacements, content_buffer):
                         raise
                 while next_replacement and fp.tell() >= next_replacement[0]:
                     try:
-                        current_replacement, next_replacement = replace_iterator.next()
+                        current_replacement, next_replacement = next(replace_iterator)
                     except StopIteration:
                         break
                     yield fp.tell(), current_replacement

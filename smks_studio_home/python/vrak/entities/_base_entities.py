@@ -410,7 +410,7 @@ class StaticInput(object):
             try:
                 targets = cls.input_dialog.process_pattern(path.rsplit('/', 1)[-1])
             except RuntimeError as e:
-                FormInput.message_box(cls.current_context.app, "Create Selector", e.message)
+                FormInput.message_box(cls.current_context.app, "Create Selector", str(e))
                 return
 
             inputs = FormInput('Assigner Path')
@@ -497,7 +497,7 @@ class TargetingEntity(object):
     def get_vsl_load_items(app):
         vsl_scenes = dict()
         scene = app.session().stage().scene(refreshed=True)
-        for item_id, item in scene.iteritems():
+        for item_id, item in scene.items():
             if item.is_active() and item.is_branch_active() and (item.kind() == 'VSL_Load'):
                 vsl_scenes[item_id] = item
         return vsl_scenes
@@ -508,6 +508,12 @@ class EntityWithTargets(TargetingEntity):
     @classmethod
     def _get_targets_property_name(cls):
         return 'targets'
+
+    def _get_patterns(self, patterns):
+        raise NotImplementedError()
+
+    def get_entity_from_path(self, app, pattern):
+        raise NotImplementedError()
 
     def _create_selector(self, app, path, targets):
         parent_path, name = self.eid.rsplit('/', 1)

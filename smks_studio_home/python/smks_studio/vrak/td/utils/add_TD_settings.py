@@ -84,7 +84,7 @@ class TD_SettingsOptions(Util):
         plugin_type_name = self.__class__.__name__.split('TD_')[-1]
         with exec_context.log_section('Apply Settings %r', plugin_type_name):
             plugin = self._get_plugin_of_type(exec_context, plugin_type_name)
-            for k, v in self.get_params().iteritems():
+            for k, v in self.get_params().items():
                 plugin.set(k, v)
         return plugin
 
@@ -127,7 +127,7 @@ class TD_SettingsLightCache(Util):
         plugin_type_name = self.__class__.__name__.split('TD_')[-1]
         with exec_context.log_section('Apply Settings %r', plugin_type_name):
             plugin = self._get_plugin_of_type(exec_context, plugin_type_name)
-            for k, v in self.get_params().iteritems():
+            for k, v in self.get_params().items():
                 plugin.set(k, v)
         return plugin
 
@@ -148,6 +148,7 @@ class TD_RenderChannelLights(Util):
         for_light.set(light_channel, [light_select])
 
     def post_cook(self, cook_context):
+        import fnmatch
         vray = cook_context.get_vray()
 
         light_type_patterns = ('Light*', 'SunLight', 'MayaLight*')

@@ -108,7 +108,7 @@ class PluginManager(object):
         The value_types argument must be a mapping of
         name to type.
         '''
-        for name, klass in value_types.iteritems():
+        for name, klass in value_types.items():
             self._value_types_namespaces.add(name, klass)            
     
     def get_value_type_namespace(self):

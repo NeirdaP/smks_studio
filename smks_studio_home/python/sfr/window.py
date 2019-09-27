@@ -562,10 +562,10 @@ class Window(QtWidgets.QMainWindow):
         self.file_nodes = []
         self.replacement = []
 
-        for wildcard, replacing_text in data.replacement.iteritems():
+        for wildcard, replacing_text in data.replacement.items():
             self.add_replacement(wildcard, replacing_text)
 
-        for source, destination in data.files.iteritems():
+        for source, destination in data.files.items():
             source_node = self.source_tree.add_file(source)
             destination_node = self.destination_tree.add_file(destination)
             if source_node.is_file():

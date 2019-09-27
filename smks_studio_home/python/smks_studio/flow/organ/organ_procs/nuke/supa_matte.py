@@ -49,13 +49,13 @@ class SupaMattesData(object):
         manifest = json.loads(json_dump)
         
         self.names[self.SHAPE] = manifest['shapes']
-        self.ids[self.SHAPE] = dict([ (v, k) for k, v in self.names[self.SHAPE].iteritems() ])
+        self.ids[self.SHAPE] = dict([ (v, k) for k, v in self.names[self.SHAPE].items() ])
         
         self.names[self.MATERIAL] = manifest['materials']
-        self.ids[self.MATERIAL] = dict([ (v, k) for k, v in self.names[self.MATERIAL].iteritems() ])
+        self.ids[self.MATERIAL] = dict([ (v, k) for k, v in self.names[self.MATERIAL].items() ])
         
         self.names[self.SELECTION] = manifest['selections']
-        self.ids[self.SELECTION] = dict([ (v, k) for k, v in self.names[self.SELECTION].iteritems() ])
+        self.ids[self.SELECTION] = dict([ (v, k) for k, v in self.names[self.SELECTION].items() ])
     
         # also remove selected that are not in names:
         new_selected = []
@@ -100,7 +100,7 @@ class SupaMattesData(object):
         # but nuke.sample() is fucked up so until we implement our own we do that :/
         matte_id = int(matte_id) 
         names = self.names[matte_type]
-        return [ n for i, n in names.iteritems() if abs(int(i)-matte_id) < threshold ]
+        return [ n for i, n in names.items() if abs(int(i)-matte_id) < threshold ]
     
     def get_nb_layers(self, node, matte_type):
         metanames = {

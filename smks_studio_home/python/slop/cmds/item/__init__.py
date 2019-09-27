@@ -199,7 +199,7 @@ class GetExecutableIds(_ItemCmd):
         scene = self.app.session().stage().scene(refreshed=True)
         
         self._result = []
-        for item_id, item in scene.iteritems():
+        for item_id, item in scene.items():
             if item.can_exec(exec_name):
                 self._result.append(item_id)
 
@@ -210,7 +210,7 @@ class GetItemIds(_ItemCmd):
         scene = self.app.session().stage().scene(refreshed=True)
 
         self._result = []
-        for item_id, item in scene.iteritems():
+        for item_id, item in scene.items():
             if item.is_active() and item.kind() and (not only_active or item.is_branch_active()) and type in item.kind():
                 self._result.append(item_id)
 

@@ -387,9 +387,9 @@ class KawaTable(QtWidgets.QTableWidget):
         self.setRowCount(0)
         self.setColumnCount(2)
         self.dataHasChanged.disable()
-        for search_oid, content in results.iteritems():
+        for search_oid, content in results.items():
             name_pattern = re.compile(search_oid.replace('*', '(\w+)'))
-            sorted_content = sorted(content.iteritems(), key=lambda x: self._session.cmds.Flow.split_oid(x[0])[-1])
+            sorted_content = sorted(content.items(), key=lambda x: self._session.cmds.Flow.split_oid(x[0])[-1])
 
             for object_oid, params in sorted_content:
                 groups = name_pattern.match(object_oid).groups()
@@ -544,7 +544,7 @@ class KawaWindow(QtWidgets.QMainWindow):
         self.set_oids(self._oids)
 
     def apply(self):
-        for oid, value in self.changes.iteritems():
+        for oid, value in self.changes.items():
             self._session.cmds.Flow.set_value(oid, value)
         self.changes = {}
 

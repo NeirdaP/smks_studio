@@ -8,7 +8,7 @@ import reversion3.client
 
 def wild_import(py_filename, raise_on_fail=True):
     path, name = os.path.split(py_filename)
-    py_name = name.split('.',1)[0]
+    py_name = str(name.split('.',1)[0])
     if path in sys.path:
         try:
             mod = __import__(py_name)
@@ -326,4 +326,4 @@ def exec_hook(script_path):
     _globals.update({"__file__": script_path})
     _globals.update({"__path__": dir(script_path)})
 
-    execfile(script_path, locals(), _globals)
+    exec(open(script_path).read(), locals(), _globals)

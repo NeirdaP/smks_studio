@@ -71,6 +71,7 @@ class CmdCollection(object):
         raise RuntimeError('Could not find a %r CmdCollection.' % (cls.__name__,))
         
     def __init__(self, app):
+        import logging
         if self._INSTANCE._app is app:
             raise RuntimeError('Cannot instantiate a CmdCollection (%r) more than once per app.'%(self.__class__.__name__,))
         else:

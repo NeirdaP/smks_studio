@@ -25,7 +25,7 @@ class Scene(object):
         return len(self._plugins)
 
     def iter_plugins(self):
-        return self._plugins.itervalues()
+        return self._plugins.values()
 
     def plugin(self, plugin_name):
         return self._plugins.get(plugin_name)
@@ -100,7 +100,7 @@ class SceneCollection(object):
                 if infos.get(k) != v:
                     return False
             return True
-        return sorted([ name for name, (_scene, infos) in self._scenes.iteritems() if match(infos)])
+        return sorted([ name for name, (_scene, infos) in self._scenes.items() if match(infos)])
     
     def has_scene(self, scene_name):
         return scene_name in self._scenes
