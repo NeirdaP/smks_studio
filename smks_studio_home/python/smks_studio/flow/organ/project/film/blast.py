@@ -7,8 +7,6 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from ...action.maya import MayaEnv2015
-
 from ...file.path import FolderMixin
 from ...file.reversion_file import ReversionFolder
 from ...file.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
@@ -552,16 +550,11 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     def get_default_extension(self):
         return 'png'
 
-    def get_env(self):
-        maya_env = MayaEnv2015(os.environ.copy())
+    def get_environment_namespace(self):
+        return "Maya"
 
-        env = maya_env.get_env()
-        keys_to_remove = []
-        for key, value in env.iteritems():
-            if ('D:' in value or 'C:' in value) and 'MAYA' in key.upper():
-                keys_to_remove.append(key)
-        for key in keys_to_remove:
-            del env[key]
+    def get_env(self):
+        env = self._anim.scene.maya_edit.get_environment_dict('', for_rendering=True)
         env['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'  # force usage of DirectX 11 instead of OpenGL
         return env
 
@@ -660,7 +653,7 @@ class PublishBlastAction(flow.Action):
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
-        log_info = ['%r=%r' % (key, value) for key, value in blast_info.iteritems()]
+        log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
         log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
 
         # Publish the scene with the auto versions

@@ -11,13 +11,13 @@ from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.file.maya import MayaScene
 from smks_studio.flow.organ.file.vrak import VrakStage
 from smks_studio.flow.organ.project.film.lighting import (
-    Lighting, RunJobAction, Jobs, InitLightingJob, MayaContextTools,
+    MayaContextTools,
     RenderGroupRenderLayers
 )
 from smks_studio.flow.organ.project.film.render import RenderSubmitAction
 from smks_studio.flow.organ.muster import submit as muster_submit
 
-from smks_studio.flow.organ.action.local_job import MayaLocalJob, MayaEnv2015, logging, subprocess
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, logging, subprocess
 
 from .asset_render_scene_init import InitializeGroup
 
@@ -111,9 +111,6 @@ class RenderScene(MayaScene):
             maya.cmds.file(new=True, force=True)
 
         if casting:
-            print "###########"
-            print "########### CASTING STUFFS"
-            print "###########"
             asset = self.render_group.asset_action_framing.asset_actions.asset
             casting_infos = asset.anim.get_casting_asset_infos(with_lightset=with_lightset)
 
@@ -131,19 +128,12 @@ class RenderScene(MayaScene):
                 except Exception as err:
                     import traceback
                     traceback.print_exc()
-                    print '!!!'
-                    print '!!! Error Building RenderScene', self.oid()
-                    print '!!! could not cast asset: %r'%(casting_info,)
-                    print '!!!'
                     raise
 
         if poses:
             self.maya_load_poses_and_anim(with_lightset)
 
     def maya_load_poses_and_anim(self, with_lightset):
-        print "###########"
-        print "########### LOADING POSES/ANIM"
-        print "###########"
         import maya.cmds
 
 
@@ -185,7 +175,6 @@ class RenderScene(MayaScene):
 
         if not movie_path:
             movie_path = self.render_group.get_dyn_blast_path()
-        print '--> BLASTING TO', movie_path
 
         start = 1
         end = maya.cmds.playbackOptions(q=True, aet=True)
@@ -305,11 +294,6 @@ class SubmitGroup(muster_submit.MusterSubmitGroup):
             return self.render.scene
 
         def get_vrak_object(self):
-            print '@@@@@@!!!!'
-            print '@@@@@@!!!! USE THE ASSET VRAK INSTEAD OF THE PACK VRAK !!!'
-            print '@@@@@@!!!!'
-            print '@@@@@@!!!!'
-            #return self.render.asset_action_framing.asset_actions.asset.vrak
             return self.render.asset_action_framing.asset_actions.asset.pack.master_vrak
 
         def get_output_path(self):
@@ -414,10 +398,10 @@ class DynBlastLocalJob(MayaLocalJob):
         # !!!! THIS IS A FULL DUPLICATE OF BASE CLASSE
         # just to add MAYA_VP2_DEVICE_OVERRIDE env var !!!
 
-        env = MayaEnv2015(os.environ.copy())
+        env = MayaEnv2015(os.environ.copy())  # Obsolete, should use Editor get_environment_dict
 
         # mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
-        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.maya_worker', self.oid()]
         env_dict = env.get_env()
         env_dict['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'
 

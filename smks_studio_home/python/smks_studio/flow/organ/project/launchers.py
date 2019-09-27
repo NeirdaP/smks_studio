@@ -5,8 +5,8 @@ import logging
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ..action.edit_action import EditAction, TextEditorsAction, NoContextView
-from ..action.maya import MayaEdit, MayaEnv2015
+from ..action.edit_action import EditAction
+from ..action.maya import MayaEdit
 from ..action.max import MaxEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
