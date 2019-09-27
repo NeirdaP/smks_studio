@@ -31,11 +31,15 @@ class TD_Render(Render):
             logging.warning(e)
         bat_file_path = file_path.replace('vrscene', 'bat')
 
-        # Get current renderlayer cause vray is a bitch and add render layer name to vrscene file when there is multiple renderlayer
-        if len(maya.cmds.ls(type='renderLayer')) > 1:
+        # Get current render layer cause vray is a bitch and add render layer name to
+        # vrscene file when there is multiple render layer
+        layers = maya.cmds.ls(type='renderLayer')
+        if layers > 1:
             current_renderlayer = maya.cmds.editRenderLayerGlobals(query=True, currentRenderLayer=True)
             if current_renderlayer == 'defaultRenderLayer':
                 current_renderlayer = 'masterLayer'
+        else:
+            current_renderlayer = layers[0]
 
         bat_file_content = r'''
             @echo off
@@ -62,7 +66,7 @@ class TD_Render(Render):
             yeti_root_path,
             yeti_root_path,
             vray_root_path,
-            file_path.replace('/','\\').replace('.vrscene', '_%s.vrscene'%current_renderlayer),
+            file_path.replace('/','\\').replace('.vrscene', '_%s.vrscene' % current_renderlayer),
             file_path.replace('.vrscene', '').replace('/','\\'),
             frame_range[0],
             frame_range[1]

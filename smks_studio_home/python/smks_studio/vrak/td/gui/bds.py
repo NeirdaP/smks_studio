@@ -3,8 +3,6 @@ import os
 from slop.app.input import FormInput
 from slop.edk.gui import GuiPlugin
 
-from vrak.entities.value_types import Color, AColor, File
-
 
 class BDSGuiPlugin(GuiPlugin):
 
@@ -27,10 +25,8 @@ class BDSGuiPlugin(GuiPlugin):
         elif 'SHADERS' in curr:
             next = curr.replace('SHADERS', 'ASSIGN')
         else:
-            inputs = FormInput('Oops, What do you want to do ?')
-            inputs.add_text('Current selection is not a shading network one')
-            inputs.add_button('Ok', 1)
-            inputs = self.get_inputs(inputs)
-            if inputs.result != 1:
-                return
+            FormInput.message_box(self.app,
+                                  'Oops, What do you want to do ?',
+                                  'Current selection is not a shading network one')
+            return
         self.app.cmds.item.current.set(next)

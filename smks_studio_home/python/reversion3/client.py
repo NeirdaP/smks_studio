@@ -505,6 +505,7 @@ def cut_path(path):
     '''
     # If path is inside the rvs folder, use it to get dir and base:
     rvs = '/.rvs/'
+    dir = path
     if rvs in path:
         dir, more = path.split(rvs)
         base, more = more.split('/',1)
@@ -515,16 +516,12 @@ def cut_path(path):
     # If path has a version (possibly in the middle of it),
     # we use it to know where the rvs folder should be:
     if '=' in path:
-#        print('cutting with version', path)
         dir_ver, base_sub = path.split('=',1)
-#        print('dir_ver, base_sub', dir_ver, base_sub)
         dir, version = os.path.split(dir_ver)
-#        print('dir, version', dir, version)
         if '/' in base_sub:
             base, subpath = base_sub.split('/', 1)
         else:
             base, subpath = base_sub, None
-#        print('base, subpath', base, subpath)
         if not os.path.isdir('%s/.rvs/%s' % (dir, base)):
             raise PathError('Path has a version but item is not reversioned: %r'%path)
         return dir, base, True

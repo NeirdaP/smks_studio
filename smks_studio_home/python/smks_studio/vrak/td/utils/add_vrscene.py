@@ -8,26 +8,22 @@ class AddVRScene(Util):
     prefix = BoolParam(True)
 
     def get_vrscene(self, filename, cook_context, prefix):
-
-        split_scene = False
         if os.path.exists(filename.replace('.vrscene', '_nodes.vrscene')):
-            split_scene = True
             nodes_to_import = filename.replace('.vrscene', '_nodes.vrscene')
             geometry_to_import = filename.replace('.vrscene', '_geometry.vrscene')
             materials_to_import = filename.replace('.vrscene', '_materials.vrscene')
             textures_to_import = filename.replace('.vrscene', '_textures.vrscene')
             bitmaps_to_import = filename.replace('.vrscene', '_bitmaps.vrscene')
 
-        if split_scene == False:
-            cook_context.log('Appending whole scene from %s' % filename)
-            cook_context.get_vray().utils.appendSceneContent(filename, prefix)
-        if split_scene == True:
             cook_context.log('Appending splitted scene from %s' % filename)
             cook_context.get_vray().utils.appendSceneContent(nodes_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(geometry_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(materials_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(textures_to_import, prefix)
             cook_context.get_vray().utils.appendSceneContent(bitmaps_to_import, prefix)
+        else:
+            cook_context.log('Appending whole scene from %s' % filename)
+            cook_context.get_vray().utils.appendSceneContent(filename, prefix)
 
     def pre_cook(self, cook_context):
         cook_context.log("Adding VRScene: %r", self.vrscene_path)

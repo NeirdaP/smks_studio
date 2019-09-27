@@ -182,7 +182,7 @@ class FileNode(object):
                             logging.getLogger('sfr.io').exception(str(e))
                             self.cache = ''
                 except (IOError, OSError) as e:
-                    self.cache = 'Error while reading file:\n%r' % e.message
+                    self.cache = 'Error while reading file:\n%r' % str(e)
             elif self.is_dir():
                 self.cache = '\n\t- '.join([''] + os.listdir(self.path))
             else:

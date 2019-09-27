@@ -25,7 +25,7 @@ def clean_path(path):
 
 def submit_job(session_params, template_id, parent_id, job_name, priority, packet_size, pools,
                project_name, dept, job_file, job_project, output_folder, frames, env, paused,
-               specific_params=dict(), extra='', notes=''):
+               specific_params=None, extra='', notes=''):
     """
     This function send a Job configured with the given parameters
     The Muster Client API will be initialised and a connection will be set with the server thanks to the session params
@@ -41,6 +41,9 @@ def submit_job(session_params, template_id, parent_id, job_name, priority, packe
 
     import MClientAPI
     import MTemplateAPI
+
+    if specific_params is None:
+        specific_params = dict()
 
     logger = logging.getLogger('kabaret.muster')
 
@@ -578,9 +581,9 @@ class Muster(flow.Object):
     def run_mypython(self, script):
         import smks_studio
 
-        muster_env = dict((key, value) for key, value in os.environ.iteritems()
+        muster_env = dict((key, value) for key, value in os.environ.items()
                           if 'python' not in key.lower() or 'python' not in value.lower())
-        muster_env = dict((key, value) for key, value in muster_env.iteritems()
+        muster_env = dict((key, value) for key, value in muster_env.items()
                           if 'muster' not in key.lower() or 'muster' not in value.lower())
         muster_env['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
         muster_env = dict([(str(key), str(value)) for key, value in muster_env.items()])
@@ -786,9 +789,12 @@ class Muster(flow.Object):
             render_node_names,
             first, last, step, image_extension,
             environment, width, height,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=[]
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=None
     ):
         import json
+
+        if job_path is None:
+            job_path = []
 
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
 
@@ -847,7 +853,6 @@ class Muster(flow.Object):
         }
 
         for render_node_name in render_node_names:
-            import time
             render_name = render_node_name
             img_basename = script_basename + '-Render_' + render_name
             output_folder = os.path.join(output_path, img_basename)

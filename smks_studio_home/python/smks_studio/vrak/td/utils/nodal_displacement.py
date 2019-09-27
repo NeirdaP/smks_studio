@@ -82,7 +82,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
 
         ssm.set('displacement_tex_float', disptex)
 
-        for param_name, value in self.get_params().iteritems():
+        for param_name, value in self.get_params().items():
             if param_name in ('targets', 'smooth_uv', 'dipslacement_tex', 'displacement_tex_float'):
                 continue
             try:

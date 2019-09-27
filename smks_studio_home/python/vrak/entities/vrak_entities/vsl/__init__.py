@@ -1,6 +1,7 @@
 import fnmatch
 import os
 import logging
+from six.moves import reload_module as reload
 
 from six import string_types as basestring
 
@@ -412,7 +413,7 @@ class VSL_Load(Util):
                     modifier = self.add_user_attributes_in_pattern
                 pattern = self.get_assignations_from_vsl_entity(exec_context, self.eid, material_name, modifier)
             except RuntimeError as e:
-                error_messages.append(e.message)
+                error_messages.append(str(e))
                 item.entity()._create_selector(app, path, 'VSL')
             else:
                 item.entity()._create_selector(app, path, pattern)
@@ -517,7 +518,7 @@ class VSL_Setting(Settings, VSL_Plugin_MIXIN):
         self._show_scene(exec_context)
 
     def _affect_scene_object(self, exec_context, scene_object):
-        for name, value in self.get_user_params().iteritems():
+        for name, value in self.get_user_params().items():
             if name.startswith('_'):
                 continue
             if scene_object.has_param(name):
@@ -702,7 +703,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
     
     def _affect_scene_object(self, exec_context, scene_object):
         params = self._get_exposable_params(scene_object)
-        for name, value in self.get_user_params().iteritems():
+        for name, value in self.get_user_params().items():
             if name == '__vsl_scene':
                 continue
 

@@ -103,16 +103,14 @@ class Stage(opinions.Group):
         self._need_save = False
 
         self._filename_label = '<UntitledStage>'
-        if filename:
-            protocol_file = session.get_read_protocol(filename)
-            filename = protocol_file.cleaned_up_url()
-            self._filename_label = protocol_file.as_label()
+        protocol_file = None
         self._filename = filename
-        
         self._scene = None
-
-        if filename:
-            if protocol_file.read_exists():
+        if self._filename:
+            protocol_file = session.get_read_protocol(filename)
+            self._filename = protocol_file.cleaned_up_url()
+            self._filename_label = protocol_file.as_label()
+            if self._filename and protocol_file.read_exists():
                 self.read()
 
     def uid(self):

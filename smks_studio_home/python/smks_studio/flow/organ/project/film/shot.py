@@ -264,7 +264,7 @@ class CreateShotAction(flow.Action):
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
             self.message.set("Shot %r created.\n"
-                             "<font color='orange'>WARNING: %s</font>" % (shot_name, e.message))
+                             "<font color='orange'>WARNING: %s</font>" % (shot_name, str(e)))
             cam = None
         else:
             new_shot.casting.add_asset(cam)
@@ -335,7 +335,7 @@ class CreateManyShots(flow.Action):
         try:
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
-            self.message.set("<font color='orange'>WARNING: %s</font>" % e.message)
+            self.message.set("<font color='orange'>WARNING: %s</font>" % str(e))
             cam = None
         for name in self._compute_shot_names():
             if name in existing:

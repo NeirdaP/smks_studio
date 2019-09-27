@@ -303,7 +303,7 @@ class Environment(flow.Object):
         if child_value is self.user_override:
             current_user_override = self.get_user_overrides()
             changed = False
-            for key, value in self.user_override.get().iteritems():
+            for key, value in self.user_override.get().items():
                 if value != current_user_override.get(key, ""):
                     current_user_override[key] = value
                     changed = True
@@ -449,7 +449,13 @@ class Environment(flow.Object):
         self.setup_smks_studio_home()
         self.setup_kabaret_variable()
         self.setup_editor_variable(for_rendering)
-
+        keys_to_remove = []
+        if for_rendering:  # remove local path
+            for key, value in self._env.items():
+                if 'D:' in value or 'C:' in value:
+                    keys_to_remove.append(key)
+            for key in keys_to_remove:
+                del self._env[key]
 
     def status(self):
         try:

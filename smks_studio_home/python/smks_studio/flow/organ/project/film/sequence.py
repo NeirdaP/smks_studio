@@ -133,7 +133,7 @@ class CreateSequenceAction(flow.Action):
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
             self.message.set("Shot %r created.\n"
-                             "<font color='orange'>WARNING: %s</font>" % (seq_name, e.message))
+                             "<font color='orange'>WARNING: %s</font>" % (seq_name, str(e)))
             cam = None
         else:
             new_seq.layout.casting.add_asset(cam)

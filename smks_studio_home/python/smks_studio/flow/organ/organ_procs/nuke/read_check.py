@@ -169,9 +169,7 @@ def check_input(node):
         pass
     
     show_log(log)
-#    txt = str(log)
-#    print txt
-#    nuke.message(txt)
+
 
 def check_read(read, do_show_log=True):
     log = Log('Check')

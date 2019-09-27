@@ -343,7 +343,7 @@ class SendVrakToBank(flow.Action):
         try:
             asset = self.get_asset()
         except Exception as e:
-            self.message.set(e.message)
+            self.message.set(str(e))
             return [self.CANCEL]
 
         lighting_stage_path = self._lighting.stage.filename.get()
@@ -1035,6 +1035,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
 
 class ExportVrayAttributesJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return ExportVrayAttributesJob
 
