@@ -26,7 +26,7 @@ _to_unit = {
     30: 'ntsc', 48: 'show', 50: 'palf',
     60: 'ntscf',
 }
-_to_rate = dict([(value, key) for key, value in _to_unit.iteritems()])
+_to_rate = dict([(value, key) for key, value in _to_unit.items()])
 
 
 def get_maya_time_unit(frame_rate):
@@ -56,6 +56,7 @@ FETCHED MAYA SETTINGS
 ---------------------
     '''
     import maya.cmds #@UnresolvedImport outside maya
+    import maya.mel
 
     frame_rate = settings.get('frame_rate') or 25
 
@@ -375,7 +376,6 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
 def reap_for_anim(bksn_set_name, messager):
     messager('Reaping scene for Anim')
     
-    import traceback
     import maya.cmds  # @UnresolvedImport
     
     messager('Importing all references.')
@@ -807,7 +807,7 @@ def get_shape_parent(shape):
     return maya.cmds.listRelatives(shape, parent=True, fullPath=True)[0]
 
 def reparent_under_group(parent, group_name, to_move):
-    import maya #@UnresolvedImport
+    import maya.cmds #@UnresolvedImport
     
     group = maya.cmds.group(em=True, n=group_name, p=parent)
     maya.cmds.parent(to_move, group)
@@ -884,6 +884,7 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
     messager('Cooking Hair for %s|%s from scalp set (%s:)%s' % (asset_name, asset_id, asset_hair_ns, scalp_set_name,))
     
     import maya.cmds #@UnresolvedImport
+    import maya.mel
 
     scalps = maya.cmds.sets(asset_hair_ns+':'+scalp_set_name, q=True)
     messager('# --- Blendshaping %i scalp(s) on Anim' % (len(scalps),))
@@ -943,7 +944,8 @@ def bake_hair(export_path, messager):
 
     import os
 
-    import maya.mel #@UnresolvedImport
+    import maya.mel  # @UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
 
     exported = []
     yeti_nodes = maya.cmds.ls(type='pgYetiMaya')
