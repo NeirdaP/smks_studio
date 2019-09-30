@@ -66,13 +66,13 @@ class CmdCollection(object):
 
     @classmethod
     def instance(cls):
-        if cls._INSTANCE is not None:
+        if cls._INSTANCE:
             return cls._INSTANCE
         raise RuntimeError('Could not find a %r CmdCollection.' % (cls.__name__,))
         
     def __init__(self, app):
         import logging
-        if self._INSTANCE._app is app:
+        if self.__class__._INSTANCE and self.__class__._INSTANCE._app is app:
             raise RuntimeError('Cannot instantiate a CmdCollection (%r) more than once per app.'%(self.__class__.__name__,))
         else:
             logging.getLogger("slop").warning('WARNING: A new instance of CmdCollection (%r) is '
@@ -80,7 +80,7 @@ class CmdCollection(object):
                                               'the old app cannot be used anymore!!!' %( self.__class__.__name__,) )
         super(CmdCollection, self).__init__()
         self._app = app
-        self._INSTANCE = self
+        self.__class__._INSTANCE = self
         
     def add_cmds(self, name, cmd_collection_type):
         try:
