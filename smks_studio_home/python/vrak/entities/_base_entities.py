@@ -16,7 +16,7 @@ def etype(klass):
 
 
 def vray_matrix(matrix_array):
-    from value_types import Transform
+    from .value_types import Transform
     return Transform.from_maya_value(matrix_array).to_vray()
 
 class FileParam(Param):
@@ -54,7 +54,7 @@ class TransformConverter(ParamConverter):
         return plugin.type(), plugin.name()
 
     def convert_value(self, param_name, value):
-        from value_types import Transform
+        from .value_types import Transform
         return [(param_name, Transform.from_maya_value(value).to_vray())]
 
     def connect(self, vray, animated_vrscene, plugin, param_name):
@@ -249,7 +249,7 @@ class VRAKEntity(_Entity):
                 value = vray.color.Color(value)
             elif isinstance(value, list) and len(value) == 16:
                 value = vray_matrix(value)
-        from value_types import _VrayValueWrapper
+        from .value_types import _VrayValueWrapper
         if isinstance(value, _VrayValueWrapper):
             value = value.to_vray()
         current_value = plugin.get(param_name)

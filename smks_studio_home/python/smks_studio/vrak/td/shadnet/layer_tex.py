@@ -1,5 +1,5 @@
 from vrak.entities.vrak_entities.shadnet.material import VRSceneObject, SN_Material
-from skin_base import Shader, SN_BaseEntity
+from .skin_base import Shader, SN_BaseEntity
 from vrak.entities.vrak_entities.shadnet.bitmap_tex import SN_BitmapTex, Param
 from vrak.entities.vrak_entities.shadnet.color import SN_Color
 

@@ -8,7 +8,7 @@ View displaying a tree of FileNode via a QTreeWidget
 
 from qtpy import QtWidgets, QtCore, QtGui
 
-from file_tree_model import FileNode
+from .file_tree_model import FileNode
 
 
 class FileTreeItem(QtWidgets.QTreeWidgetItem):

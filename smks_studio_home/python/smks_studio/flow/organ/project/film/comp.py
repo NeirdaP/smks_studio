@@ -23,8 +23,6 @@ from ...utils.python import get_call_script
 
 
 def init_comp_script(worker, log_filename, comp_script, read_file_patterns, first, last):
-    import random
-    import hashlib
     import nuke  # @UnresolvedImport
 
     from smks_studio.flow.organ.utils import color

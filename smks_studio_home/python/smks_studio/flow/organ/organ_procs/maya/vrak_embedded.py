@@ -44,7 +44,10 @@ def show(proj_name, project_python_path, stage_path=None):
 
 
     mayaMainWindowPtr = MQtUtil.mainWindow()
-    main_window = wrapInstance(long(mayaMainWindowPtr), QtWidgets.QMainWindow)
+    try:
+        main_window = wrapInstance(long(mayaMainWindowPtr), QtWidgets.QMainWindow)
+    except NameError:
+        main_window = wrapInstance(int(mayaMainWindowPtr), QtWidgets.QMainWindow)
 
     import vrak
     vrak_path = os.path.dirname(vrak.__file__)

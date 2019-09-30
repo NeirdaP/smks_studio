@@ -35,8 +35,8 @@ if __name__ == '__main__':
 
     from qtpy import QtWidgets
 
-    from window import Window
-    from descriptor import Descriptor
+    from .window import Window
+    from .descriptor import Descriptor
 
     logging.basicConfig(stream=sys.stdout, format="%(levelname)s: %(message)s")
     logging.root.name = 'Asset Cloning'

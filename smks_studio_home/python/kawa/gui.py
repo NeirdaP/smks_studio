@@ -52,7 +52,7 @@ class KawaSearchBar(QtWidgets.QWidget):
         self.oid = '/'
 
     def search(self):
-        from session import KawaSession
+        from .session import KawaSession
 
         oid = self.search_field.text()
         if oid:
@@ -369,7 +369,7 @@ class KawaTable(QtWidgets.QTableWidget):
             goto_button.setEnabled(True)
 
     def goto(self, row):
-        from session import KawaSession
+        from .session import KawaSession
 
         goto_list = self.cellWidget(row, 1)
         if goto_list:
@@ -458,7 +458,7 @@ class KawaTable(QtWidgets.QTableWidget):
         pass
 
     def refresh(self, oid):
-        from session import KawaSession
+        from .session import KawaSession
 
         for row, object in enumerate(self.objects):
             object_oid = object[0]
@@ -549,7 +549,7 @@ class KawaWindow(QtWidgets.QMainWindow):
         self.changes = {}
 
     def set_oids(self, oids):
-        from session import KawaSession
+        from .session import KawaSession
 
         oids = oids.strip()
         self.update_current_oid(oids)

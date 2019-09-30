@@ -1,20 +1,20 @@
-import base
-import chrome
-import cloth_fur
-import cornea
-import eyeball
-import eyeball_map
-import fur
-import hair
-import hair2
-import hair_direct
-import hair_base
-import iris
-import lashes
-import metal
-import skin
-import skin_fSSS
-import surface_shader_tex
-import teeth
-import tongue
-import velvet
+from . import base
+from . import chrome
+from . import cloth_fur
+from . import cornea
+from . import eyeball
+from . import eyeball_map
+from . import fur
+from . import hair
+from . import hair2
+from . import hair_direct
+from . import hair_base
+from . import iris
+from . import lashes
+from . import metal
+from . import skin
+from . import skin_fSSS
+from . import surface_shader_tex
+from . import teeth
+from . import tongue
+from . import velvet
