@@ -176,7 +176,7 @@ class TestConnectAction(flow.Action):
 class OverridPasswordAction(flow.Action):
     _v = flow.Parent()
 
-    new_password = flow.Param('')
+    new_password = flow.Param('').ui(editor="password")
 
     def get_buttons(self):
         self.message.set('Enter the password you want to use.')
@@ -288,7 +288,6 @@ class OpenMusterConsoleAction(flow.Action):
         return True
 
     def run(self, button):
-        session = self._muster.get_session()
         config = self._muster.config
         username, password = config.get_user_and_password()
         cmd = [config.get_console_exe()]

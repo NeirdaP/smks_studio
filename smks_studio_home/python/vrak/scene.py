@@ -1,6 +1,5 @@
-import contextlib
-from collections import defaultdict
 import fnmatch
+from collections import defaultdict
 
 from six import string_types as basestring
 
@@ -84,7 +83,6 @@ class Scene(object):
         entity._scene = self
         self._eid_to_etype[entity.eid] = entity.etype
         self._entities[entity.etype][entity.eid] = entity
-        #print '#--------- ADDED VRAK ENTITY', entity.eid, entity
         entity._after_scene_set()
         
     def get_typed_entity(self, etype, eid):
@@ -117,9 +115,6 @@ class Scene(object):
         The etype_filters argument must be None or a list of pattern matching
         the __name__ of the entity etype.
         '''
-        #print '==============================1'
-        #print 'I', eid_filters
-        #print 'T', etype_filters
         if eid_filters:
             if isinstance(eid_filters, basestring):
                 eid_filters = [ i.strip() for i in eid_filters.split(' ') ]
@@ -152,10 +147,7 @@ class Scene(object):
                                 )
                             )
                         eid_filters.extend([ e.eid for e in group.get_entities() ])
-                
-        #print '==============================2'
-        #print 'I', eid_filters
-        #print 'T', etype_filters
+
         entities = self._app.session().stage().scene().get_entities(eid_filters)
         
         if etype_filters is None:
@@ -166,12 +158,10 @@ class Scene(object):
         ret = {}
         for entity in entities:
             if not isinstance(entity, _base_entities.VRAKEntity):
-                #print 'get_typed_entities: SKIPPING NOT VRAK ENTITY', entity
                 continue
             skip = False
             for etype_filter in etype_filters:
                 if not fnmatch.fnmatch(entity.etype.__name__, etype_filter):
-                    #print 'get_typed_entities: SKIPPING MATCHING ENTITY TYPE', entity.etype.__name__, etype_filter
                     skip = True
                     break
             if skip:
@@ -198,118 +188,6 @@ class Scene(object):
         del self._entities[etype][eid]
         entity._scene = None
 
-    def ZZ_add_directional_light(self, name, **params):
-        self._add_ent('directionalLight', name, params)
-
-    def ZZ_add_cube(self, name, **params):
-        self._add_ent('cube', name, params)
-
-    def ZZ__set_params(self, plugin, **params):
-        for k, v in params.items():
-            plugin.set(k, v)
-
-    def ZZ_create_gizmo(self, name):
-        ent_type = self._name_to_type.get(name)
-        if ent_type is None:
-            raise Exception('Unknown entity %r'%(name,))
-
-        if ent_type == 'directionalLight':
-            if name not in self.gizmos or not maya.cmds.ls(name):
-                if not maya.cmds.ls(name):
-                    default_name = maya.cmds.shadingNode('directionalLight', asLight=True)
-                    if default_name != name:
-                        final_name = maya.cmds.rename(default_name, name)
-                        if final_name != name:
-                            # name already in use, gizmo exists but not found by ls() ?!?
-                            maya.cmds.delete(final_name)
-                            return
-
-                self.gizmos.add(name)
-
-            # Configure Gizmo with current parameters
-            params = self._entities[ent_type][name].get_params()
-            color = params['color']
-            maya.cmds.setAttr(name+".colorR", color.get(0))
-            maya.cmds.setAttr(name+".colorG", color.get(1))
-            maya.cmds.setAttr(name+".colorB", color.get(2))
-            maya.cmds.setAttr(name+'.intensity', params.get('intensity', 1.0))
-            t = params['transform']
-            m = vr_tr_to_m4(t)
-            maya.cmds.xform(name, m=m)
-
-        else:
-            if name not in self.gizmos or not maya.cmds.ls(name):
-                if not maya.cmds.ls(name):
-                    default_name, crap = maya.cmds.sphere()
-                    if default_name != name:
-                        final_name = maya.cmds.rename(default_name, name)
-                        if final_name != name:
-                            # name already in use, gizmo exists but not found by ls() ?!?
-                            maya.cmds.delete(final_name)
-                            return
-                self.gizmos.add(name)
-
-            # Configure Gizmo with current parameters
-            params = self._entities[ent_type][name]
-            t = params['transform']
-            m = vr_tr_to_m4(t)
-            maya.cmds.xform(name, m=m)
-
-    def ZZ_apply_gizmo_from_maya(self, name):
-        if name not in self.gizmos:
-            return
-
-        if not maya.cmds.ls(name):
-            self.gizmos.remove(name)
-            return
-
-        ent_type = self._name_to_type.get(name)
-        if ent_type is None:
-            raise Exception('Unknown entity %r'%(name,))
-
-        if ent_type == 'directionalLight':
-            params = {
-                'color': (
-                    maya.cmds.getAttr(name + '.colorR'),
-                    maya.cmds.getAttr(name + '.colorG'),
-                    maya.cmds.getAttr(name + '.colorB'),
-                ),
-                'intensity': maya.cmds.getAttr(name + '.intensity')
-            }
-            m = maya.cmds.xform(name, q=True, m=True, ws=True )
-            t = m4_to_vr_tr(m)
-            params['transform'] = t
-
-        else:
-            params = {}
-            m = maya.cmds.xform(name, q=True, m=True, ws=True )
-            t = m4_to_vr_tr(m)
-            params['transform'] = t
-
-        self._entities[ent_type][name].update(params)
-
-    def ZZ_apply_gizmo_from_vray(self, name):
-        ent_type = self._name_to_type[name]
-
-        if ent_type == 'directionalLight':
-            plugins = findByName(name+'Shape')
-            if not plugins:
-                self.gizmos.remove(name)
-                return
-
-            pnames = ('color', 'intensity', 'transform')
-            params = plugins[0].params(getValues=True)
-            params = [ (pname, params[pname]) for pname in pnames ]
-
-        else:
-            plugins = findByName(name+'Shape@node')
-            if not plugins:
-                self.gizmos.remove(name)
-                return
-
-            params = {'transform': plugins[0].get('transform')}
-        self._entities[ent_type][name].update(params)
-
     def cook(self, render_eid=None):
         render = self.get_entity(render_eid)
         render.execute(self._app, 'cook')
@@ -327,6 +205,10 @@ def print_vr_tr(tr):
     print(tr.offs)
 
 def m4_to_vr_tr(m):
+    from vray.matrix import Matrix
+    from vray.transform import Transform
+    from vray.vector import Vector
+
     return Transform(
         Matrix(
             Vector(m[0], m[1], m[2]),

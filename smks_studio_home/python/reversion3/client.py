@@ -311,7 +311,7 @@ class Client(object):
                 entry.add_version(ver)
                 rev_to_entry[rev] = entry
                 
-        sorted(entries, key=lambda e: e.timestamp)
+        sorted(entries, reverse=True, key=lambda e: e.timestamp)
         return entries
 
     @_needs_reversioned

@@ -388,7 +388,14 @@ class Environment(flow.Object):
         else:
             self._env = dict()
         self.setup(context, for_rendering)
-        self._env = dict([(str(key), str(value)) for key, value in self._env.items()])
+        new_env = dict()
+        for key, value in self._env.items():
+            new_env[str(key)] = str(value)
+        if for_rendering:
+            for key, value in new_env.items():
+                if 'D:' in value or 'C:' in value:
+                    del new_env[key]
+        self._env = new_env
         return self._env
 
     def setup_context_oid(self, context_oid):
@@ -449,13 +456,6 @@ class Environment(flow.Object):
         self.setup_smks_studio_home()
         self.setup_kabaret_variable()
         self.setup_editor_variable(for_rendering)
-        keys_to_remove = []
-        if for_rendering:  # remove local path
-            for key, value in self._env.items():
-                if 'D:' in value or 'C:' in value:
-                    keys_to_remove.append(key)
-            for key in keys_to_remove:
-                del self._env[key]
 
     def status(self):
         try:
