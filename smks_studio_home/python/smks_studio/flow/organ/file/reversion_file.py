@@ -789,7 +789,7 @@ class _Reversion_MIXIN(object):
 
         # Waiting server acknowledgement
         time.sleep(0.5)
-        while not os.path.exists(self.get_version_path(in_repo=True)):
+        while not os.path.exists(self.get_version_path(version="HEAD", in_repo=True)):
             time.sleep(0.5)
             
     def get_valid_filename(self):
@@ -904,7 +904,7 @@ class _Reversion_MIXIN(object):
             if locked_by == getpass.getuser():
                 col.green()
         elif not self.is_reversioned.get():
-            ret.add('Not Yet Reversioned').red().bold()
+            ret.add('Not Reversionned').red().bold()
         else:
             ret.add('Ready for edit.').italic()
             if not self.is_validated():
