@@ -1,6 +1,5 @@
 from __future__ import print_function
 
-import sys
 import os
 from six import text_type as unicode
 import logging
@@ -61,6 +60,8 @@ class WorkerSession(KabaretSession):
             self.job.cancel()
 
     def execute_job(self):
+        import sys
+
         logging.debug('######### EXECUTING CLIENT ACTION OBJECT', self.job_oid)
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
@@ -93,9 +94,11 @@ class WorkerSession(KabaretSession):
         else:
             self.job.finish()
         self.job.final()
+        self.close_log()
         logging.debug('######### JOB END')
 
     def set_log_filename(self, filename):
+        import sys
         import logging
 
         if self._log_fh is not None:
@@ -115,26 +118,38 @@ class WorkerSession(KabaretSession):
         self._orig_stderr = sys.stderr
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
-        logging.getLogger('kabaret').addHandler(logging.StreamHandler(sys.stdout))
+
+        handler = logging.StreamHandler(self._log_fh)
+        handler.setLevel(logging.INFO)
+        self.logger.addHandler(handler)
+        sys.stdout.write("Start LOGGING\n")
 
     def close_log(self):
+        import sys
+
+        if not self._log_fh:
+            return
+        sys.stdout.write("End LOGGING\n")
         sys.stdout = self._orig_stdout
+        self._log_fh.flush()
+        self._log_fh.close()
+        self._log_fh = None
         self._stdout = None
 
     def message(self, message):
         if self.job.should_stop():
             raise CancelException()
-        logging.info('MESSAGE:', message)
+        self.logger.info('MESSAGE: %s', message)
         self.job.show_message(message)
 
     def set_progress(self, step, nb_step, message):
         if self.job.should_stop():
             raise CancelException()
-        logging.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
+        self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
         self.job.set_progress(step, nb_step, message)
 
     def log_error(self, message, *args, **kwargs):
-        logging.error('ERROR:', message)
+        self.logger.error('ERROR:', message)
         self.job.on_error(message)
 
 
