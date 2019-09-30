@@ -92,7 +92,7 @@ def install_kabaret_client():
         class MayaWindowManager(MainWindowManager):
 
             def __init__(self, session):
-                MainWindowManager.__init__(session, self.find_main_window(), True)
+                MainWindowManager.__init__(self, session, self.find_main_window(), True)
 
             def find_main_window(self):
                 from maya import OpenMayaUI as omui
@@ -177,7 +177,7 @@ def install_env():
 
 
 def generic_init():
-    import maya.mel  # @UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
     from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
 
     install_maya_python_environment()

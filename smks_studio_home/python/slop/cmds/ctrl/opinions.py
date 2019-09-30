@@ -1,7 +1,4 @@
-'''
-
-
-'''
+import logging
 
 from slop.app.input import FormInput
 from slop.app.event import Event
@@ -152,7 +149,7 @@ class SelectOpinionItem(_OpinionCmd):
                 # If only one property is affected by this opinion,
                 # the property is selected:
                 if len(opinion._data) == 1:
-                    path += '.'+opinion._data.keys()[0]
+                    path += '.' + next(iter(opinion._data.keys()))
         else:
             path = None
         

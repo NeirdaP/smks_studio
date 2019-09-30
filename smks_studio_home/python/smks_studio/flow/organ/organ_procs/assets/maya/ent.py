@@ -2,6 +2,7 @@
 class Error(Exception):
     pass
 
+
 class Ent(str):
     '''
     Represents a maya dag or attribute path.
@@ -39,7 +40,7 @@ class Ent(str):
     def __new__(cls, name):
         if isinstance(name, cls):
             return name
-        ent = str.__new__(name)
+        ent = str.__new__(cls, name.__str__())
         return ent
 
     def __getattribute__(self, name):

@@ -231,7 +231,7 @@ class Item(object):
             choices = opinion.get_variant_set_choices()
             if not choices:
                 continue
-            variant_set_name = choices.keys()[0]
+            variant_set_name = next(iter(choices.keys()))
             if metadata is None:
                 metadata = self.metadata()
             selected = metadata.get('variant:'+variant_set_name)

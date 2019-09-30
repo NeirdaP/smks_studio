@@ -303,7 +303,7 @@ class PluginChoices(flow.values.ChoiceValue):
 
     @classmethod
     def get_default(cls):
-        return cls.CHOICES.keys()[0]
+        return next(iter(cls.CHOICES.keys()))
 
     def choices(self):
         return self.CHOICES.keys()
@@ -375,7 +375,7 @@ class MusterTemplate(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return cls.CHOICES.keys()[0]
+        return next(iter(cls.CHOICES.keys()))
 
     def choices(self):
         return self.CHOICES.keys()
@@ -521,7 +521,9 @@ class MayaEnvironment(Environment):
         logger.info('%r successfully installed' % tools_root)
 
     def install(self):
-        import maya  # @UnresolvedImport
+        import maya.cmds  # @UnresolvedImport
+        import maya.mel  # @UnresolvedImport
+        import maya.utils  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
         try:
