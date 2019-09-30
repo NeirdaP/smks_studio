@@ -92,6 +92,10 @@ class InitAnimJob(MayaLocalJob):
         )
         return def_script + '\n' + call_script
 
+    def final(self):
+        self._anim.scene.touch()
+        self._anim.touch()
+
     def get_anim_scene(self):
         return self._anim.scene.filename.get()
 
