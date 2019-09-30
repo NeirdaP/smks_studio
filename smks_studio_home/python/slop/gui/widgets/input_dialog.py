@@ -166,7 +166,7 @@ class ListWidget(QtWidgets.QWidget):
             # in multi selection, the item in the selected listwidget are hidden:
             selected = self.get_selected()
             
-        for i in xrange(self.lw.count()):
+        for i in range(self.lw.count()):
             item = self.lw.item(i)
             if not filters and not selected:
                 item.setHidden(False)
@@ -185,7 +185,7 @@ class ListWidget(QtWidgets.QWidget):
             item.setHidden(hidden)
     
     def get_selected(self):
-        ret = [ str(self.selected_lw.item(row).text()) for row in xrange(self.selected_lw.count()) ]
+        ret = [ str(self.selected_lw.item(row).text()) for row in range(self.selected_lw.count()) ]
         return ret
 
     def get_value(self):
