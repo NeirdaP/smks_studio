@@ -2,10 +2,10 @@ import os, time
 
 from qtpy import QtWidgets, QtGui, QtCore
 
-from file_tree_view import FileTreeWidget
-from replacement_table_view import ReplacementTableView
-from descriptor import Descriptor
-from text_view import FinderView
+from .file_tree_view import FileTreeWidget
+from .replacement_table_view import ReplacementTableView
+from .descriptor import Descriptor
+from .text_view import FinderView
 
 
 class _SearchItemsData(QtGui.QTextBlockUserData):
@@ -442,12 +442,12 @@ class Window(QtWidgets.QMainWindow):
             iterator = iter(self.source_tree.root)
         else:
             iterator = iter(self.current_source_node)
-        next_node = iterator.next()
+        next_node = next(iterator)
         while next_node:
             if not next_node.skipped() and next_node.is_file():
                 self.source_tree.select_file(next_node.path)
                 return
-            next_node = iterator.next()
+            next_node = next(iterator)
         self.source_tree.select_file(self.source_tree.root.path)
 
     def select_unresolved(self):

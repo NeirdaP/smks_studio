@@ -6,7 +6,10 @@
 
 from __future__ import with_statement
 
-import StringIO
+try:
+    from io import StringIO
+except ImportError:
+    import StringIO
 import contextlib
 import errno
 import glob
@@ -22,7 +25,7 @@ import traceback
 
 import pwd  # @UnresolvedImport on windows
 
-from _fuse import FUSE, fuse_get_context, FuseOSError, Operations
+from ._fuse import FUSE, fuse_get_context, FuseOSError, Operations
 
 
 #=========================
@@ -523,9 +526,9 @@ class RvsCmd(_BaseCmd):
         if not self.NEEDS_LOCK and not self.NEEDS_LOCKABLE:
             return True
         
-        has_lock = self.item.has_lock()
+        has_lock = self.rvs_item.has_lock()
         if self.NEEDS_LOCKABLE:
-            locker = self.item.get_locker()
+            locker = self.rvs_item.get_locker()
             if has_lock:
                 return False
             return locker is not None
@@ -597,9 +600,9 @@ class StealCmd(RvsCmd):
         '''
         Returns True if the lock is owned by someone else.
         '''
-        if self.item.has_lock():
+        if self.rvs_item.has_lock():
             return False
-        return self.item.get_locker() is not None
+        return self.rvs_item.get_locker() is not None
 
 class GrabEmptyCmd(RvsCmd):
     
@@ -735,7 +738,7 @@ class RvsPath(object):
             return False
         
         if self.revision:
-            return '_w_' in self.revsion
+            return '_w_' in self.revision
         if self.version:
             return self.version.startswith('WORK')
         return False

@@ -86,7 +86,10 @@ class SubstanceEnvironment(Environment):
         logging.getLogger('kabaret.organ.substance').debug("Nothing to install")
 
     def setup_editor_variable(self, for_rendering):
-        import _winreg as winreg
+        try:
+            import _winreg as winreg
+        except ImportError:
+            raise NotImplementedError("setup_editor_variable: Only implemented for Windows")
 
         super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
         ShelfPath = self.shelf_path.get()

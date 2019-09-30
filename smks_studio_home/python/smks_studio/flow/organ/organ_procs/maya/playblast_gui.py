@@ -1011,8 +1011,9 @@ class PlayBlastPanel(QtWidgets.QWidget):
         import sys
         import subprocess
         import maya.cmds
-        import playblast_async  # check module
         import threading
+
+        import smks_studio.flow.organ.organ_procs.maya.playblast_async as playblast_async  # check module
 
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
         type = params.pop('type')
@@ -1075,7 +1076,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
 def show_panel(montage_range_value, play_seq_action,
                play_movie_action, play_bab_action, explore_action,
                publish_blast_action, default_camera, local_path, scene_path):
-    import utils
+    from . import utils
     try:
         mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 

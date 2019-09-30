@@ -1,5 +1,5 @@
-from edit_action import ExtensionBasedEditAction, AbstractEditor
-from environment import AbstractEnvironment
+from .edit_action import ExtensionBasedEditAction, AbstractEditor
+from .environment import AbstractEnvironment
 
 
 class HoudiniEnvironment(AbstractEnvironment):

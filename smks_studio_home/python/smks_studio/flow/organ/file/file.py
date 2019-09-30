@@ -10,7 +10,7 @@ from ..action.edit_action import ExploreEditAction
 from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
 from ..utils.html import HtmlInfoLine
 
-from browsing.browser import BrowserItem
+from .browsing.browser import BrowserItem
 
 from smks_kabaret.values import UserValue
 
@@ -1090,7 +1090,7 @@ class File(flow.Object, FileMixin):
                         current_text = ''.join(current_content).strip()
                         match = begin_matcher.search(current_text)
                         if match:
-                            start, end = match.regs[0]
+                            start, end = match.start(0), match.end(0)
                             current_content = current_content[start/step:]
                             if start <= step:
                                 current_text = current_text[start:]
@@ -1103,7 +1103,7 @@ class File(flow.Object, FileMixin):
                     end = None
                     limit = len(current_text) - step
                     for match in matcher.finditer(current_text):
-                        start, end = match.regs[0]
+                        start, end = match.start(0), match.end(0)
                         if end < limit:
                             dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
                     if end and end >= limit:
@@ -1122,7 +1122,7 @@ class File(flow.Object, FileMixin):
     def summary(self):
         ret = HtmlInfoLine()
         if not self.exists.get():
-            ret.add('File does not exists').red().bold()
+            ret.add('Not Exist').red().bold()
         return ret.to_html()
 
     def compute_local_path(self):
@@ -1376,5 +1376,5 @@ class Folder(flow.Object, FolderMixin):
     def summary(self):
         ret = HtmlInfoLine()
         if not self.exists.get():
-            ret.add('Folder does not exists').red().bold()
+            ret.add('Not exist').red().bold()
         return ret.to_html()

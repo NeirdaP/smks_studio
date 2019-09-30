@@ -13,7 +13,7 @@ from collections import OrderedDict
 from six import text_type as unicode
 
 
-from finder import Finder
+from .finder import Finder
 
 
 class FileNode(object):
@@ -135,7 +135,7 @@ class FileNode(object):
         file
         """
         if not self.is_root() and len(self.children) == 1:
-            child = self.children.values()[0]
+            child = next(iter(self.children.values()))
             if child.children:
                 self.set_name('/'.join((self.name, child.name)))
                 self.children = child.children

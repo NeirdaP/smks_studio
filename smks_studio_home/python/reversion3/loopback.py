@@ -14,7 +14,7 @@ from threading import Lock
 
 import os
 
-from _fuse import FUSE, FuseOSError, Operations, EFAULT
+from ._fuse import FUSE, FuseOSError, Operations, EFAULT
 
 
 class CallLoggingMixIn:
