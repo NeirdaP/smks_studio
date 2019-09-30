@@ -280,6 +280,7 @@ class CreateManyShots(flow.Action):
 
     first = flow.Param(1).watched()
     last = flow.Param(1).watched()
+    duration = flow.Param(100).watched()
     step = flow.Param(1).watched()
     prefix = flow.Param('P').watched()
     padding = flow.Param(3).watched()
@@ -332,6 +333,7 @@ class CreateManyShots(flow.Action):
     def run(self, button):
         existing = set(self._shots.mapped_names())
         project = self.root().project()
+        first, last, duration = 1, 0, self.duration.get()
         try:
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
@@ -349,6 +351,10 @@ class CreateManyShots(flow.Action):
             else:
                 if cam:
                     new_shot.casting.add_asset(cam)
+                last = first + duration
+                new_shot.montage.first.set(first)
+                new_shot.montage.last.set(last)
+                first = last + 1
                 self.message.set('Shot %r created.' % (name,))
 
         self._shots.touch()
