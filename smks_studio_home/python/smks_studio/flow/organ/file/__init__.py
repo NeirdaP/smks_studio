@@ -6,6 +6,14 @@ SKIP_IF_EXISTS = 4
 SEQ_MATCHER = None
 
 
+def url_to_path(url):
+    try:
+        import urllib.request as urllib
+    except ImportError:
+        import urllib
+    return urllib.url2pathname(url.replace('file:', ''))
+
+
 def file_creation_date(path):
     """
     http://stackoverflow.com/a/39501288/1709587
