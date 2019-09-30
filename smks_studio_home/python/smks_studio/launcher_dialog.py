@@ -54,10 +54,10 @@ class FlowLayout(QtWidgets.QLayout):
         min_height = max(size.height(), self.parentWidget().minimumSize().height())
         return QtCore.QSize(min_width, min_height)
 
-    def doLayout(self, rect, testOnly):
-        line_start = rect.x() + self.contentsMargins().left()
+    def doLayout(self, bounds, testOnly):
+        line_start = bounds.x() + self.contentsMargins().left()
         x = line_start
-        y = rect.y() + self.contentsMargins().top()
+        y = bounds.y() + self.contentsMargins().top()
         lineHeight = 0
         current_line_items = []
 
@@ -71,37 +71,36 @@ class FlowLayout(QtWidgets.QLayout):
             else:
                 spaceX = spaceY = 0
 
-            area = QtCore.QRect(QtCore.QPoint(x, y), item.sizeHint())
+            item_bounds = QtCore.QRect(QtCore.QPoint(x, y), item.sizeHint())
             if not testOnly:
-                item.setGeometry(area)
-                area.setSize(item.sizeHint())
+                item.setGeometry(item_bounds)
 
-            if area.right() > rect.right():
-                area.moveTo(QtCore.QPoint(line_start, y))
+            if item_bounds.right() > bounds.right():
+                item_bounds.moveTo(QtCore.QPoint(line_start, y))
                 for item_area in current_line_items:
-                    if item_area.contains(area):
-                        if item_area.height() + area.height() + spaceY < lineHeight:
-                            area.moveTo(QtCore.QPoint(item_area.x(), item_area.bottom() + spaceY))
+                    if item_area.intersects(item_bounds):
+                        if item_area.height() + item_bounds.height() + spaceY < lineHeight:
+                            item_bounds.moveTo(QtCore.QPoint(item_area.x(), item_area.bottom() + spaceY))
                         else:
-                            area.moveTo(QtCore.QPoint(item_area.right() + spaceX, y))
-                if area.right() > rect.right() or area.bottom() - y > lineHeight:
+                            item_bounds.moveTo(QtCore.QPoint(item_area.right() + spaceX, y))
+                if item_bounds.right() > bounds.right() or item_bounds.bottom() - y > lineHeight:
                     y = y + lineHeight + spaceY
-                    area.moveTo(QtCore.QPoint(line_start, y))
+                    item_bounds.moveTo(QtCore.QPoint(line_start, y))
                     lineHeight = 0
-                    current_line_items = [area]
+                    current_line_items = [item_bounds]
                 else:
                     i = 0
                     for line_item in current_line_items:
-                        if line_item.left() > area.left():
+                        if line_item.left() > item_bounds.left():
                             break
                         i = i + 1
-                    current_line_items.insert(i, area)
+                    current_line_items.insert(i, item_bounds)
             else:
-                current_line_items.append(area)
-            lineHeight = max(lineHeight, area.height())
+                current_line_items.append(item_bounds)
+            lineHeight = max(lineHeight, item_bounds.height())
             if not testOnly:
-                item.setGeometry(area)
-            x = area.right() + spaceX
+                item.setGeometry(item_bounds)
+            x = item_bounds.right() + spaceX
 
         height = y + lineHeight + self.contentsMargins().bottom()
         return height
@@ -173,9 +172,9 @@ class LauncherDialog(QtWidgets.QDialog):
                     self.buttons[oid] = button
                     group_layout.addWidget(button)
 
-                group_box.setMinimumSize(165, 60)
+                group_box.setMinimumSize(150, 60)
                 group_box.setMaximumSize(max(60 * len(actions), 200), 1000)
-        self.resize(375, 150)
+        self.resize(350, 150)
         QtCore.QTimer.singleShot(100, lambda dialog=self:dialog.setFixedSize(dialog.size()))
 
     def flow_view(self):
