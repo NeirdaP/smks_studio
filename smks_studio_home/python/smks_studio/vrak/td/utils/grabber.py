@@ -6,26 +6,12 @@ import datetime
 
 from six import string_types as basestring
 
-from vrak.entities._base_entities import Geom, Light, Shader, Util
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-
-
+from vrak.entities._base_entities import Util
 
 
 class Grabber(Util):
     now_time = datetime.datetime.now().time()
     path = str(now_time)
-
-    def get_report(self, app):
-        report = super(BitmapStock, self).get_report(app)
-        report += '<br>'.join((
-            'Grab all files.',
-            '',
-            'The <b>targets</b> parameter accepts a space separated list of node name patterns and @selector references.',
-            '',
-            '.'
-        ))
-        return report
 
     def localize(self, cook_context, network_value, hashpath=None):
 
