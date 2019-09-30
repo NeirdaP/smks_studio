@@ -10,6 +10,8 @@ from qtpy import QtCore
 
 from kabaret import flow
 
+from kabaret.flow_button_pages.button_home import ButtonHome
+
 from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, ProjectsMap, CreateProjectAction
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd, Actor
 from kabaret.app.ui import gui
@@ -93,8 +95,7 @@ class OrganProjectMap(ProjectsMap):
     create_organ_project = flow.Child(CreateOrganProjectAction)
 
 
-class SmksHome(Home):
-
+class SmksHome(ButtonHome):
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap)
 
@@ -237,7 +238,7 @@ class SmksSessionToolBar(SessionToolBar):
             self.launcher_dialog = launcher_dialog.LauncherDialog(self, self.session)
             self.launcher_dialog.show()
         except RuntimeError as e:
-            QtWidgets.QMessageBox.critical(self, "Launcher error", e.message)
+            QtWidgets.QMessageBox.critical(self, "Launcher error", str(e))
 
 
 class MessageBoxLogger(logging.Handler):
