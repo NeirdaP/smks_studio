@@ -108,7 +108,7 @@ class ShotsChoiceValue(flow.values.MultiChoiceValue):
         
 class SubmitSplitAction(RunJobAction):
 
-    _sequence = flow.Parent(3)
+    _sequence = flow.Parent(4)
 
     shots = flow.Param(None, ShotsChoiceValue).ui(default_height=200)
 
