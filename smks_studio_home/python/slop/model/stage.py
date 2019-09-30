@@ -162,7 +162,7 @@ class Stage(opinions.Group):
         
         protocol_file.read_starting()
         try:
-            execfile(local_filename, reader.make_context(value_types_context))
+            exec(open(local_filename).read(), reader.make_context(value_types_context))
         except Exception as err:
             import traceback
             traceback.print_exc()

@@ -60,7 +60,7 @@ class PluginManager(object):
     def load_plugin(self, slop_plugin_init_filename):
         logging.getLogger('slop.app').debug("#--- Loading Slop plugins from", slop_plugin_init_filename)
         context = {'__file__': slop_plugin_init_filename, 'plugins': self}
-        execfile(slop_plugin_init_filename, context)
+        exec(open(slop_plugin_init_filename).read(), context)
 
     def init(self):
         # Load default plugins first:

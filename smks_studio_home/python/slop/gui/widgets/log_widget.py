@@ -1,5 +1,8 @@
 from ..qt import QtCore, QtWidgets, QtGui
 
+from six import text_type as unicode
+
+
 class LogHighlighter(QtGui.QSyntaxHighlighter):
     def __init__(self, *args, **kwargs):
         super(LogHighlighter, self).__init__(*args, **kwargs)

@@ -416,7 +416,7 @@ class BlastInfos(object):
         info_path = path+'/'+self.info_name()
 
         if os.path.exists(info_path):
-            execfile(info_path, {}, {'blast': self})
+            exec(open(info_path).read(), {}, {'blast': self})
         
         self.check_results()
 

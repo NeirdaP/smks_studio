@@ -160,8 +160,9 @@ worker.action.get_anim_casting_infos(usable_only=True): return detailed informat
 client: the kabaret studio client. All commands are in client.cmds.<ActorName>
 '''
         )
-        execfile(script_path, namespace, namespace)
-        
+        exec(open(script_path).read(), namespace, namespace)
+
+
 class MayaPyJob(MayaLocalJob):
     
     _script = flow.Parent(2)

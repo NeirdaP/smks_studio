@@ -14,7 +14,7 @@ logging.debug("Execution of %r at time: %r\n\n" % (sys.argv, time.ctime(time.tim
 logging.debug("=" * 15)
 try:
     sys.argv = sys.argv[1:]
-    execfile(sys.argv[0])
+    exec(open(sys.argv[0]).read())
 except Exception:
     logging.debug("=" * 4 + " Error " + "=" * 4)
     traceback.print_exc()

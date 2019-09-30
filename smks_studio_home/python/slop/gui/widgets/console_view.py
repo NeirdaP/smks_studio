@@ -1,19 +1,14 @@
 '''
-
     Taken from alembic.google.com
-
 '''
-
-
-
-import os
-import re
 import sys
 import traceback
+from six import text_type as unicode
 
 from ..qt import QtCore, QtWidgets, QtGui
 
 from ...app.view import ViewMixin
+
 
 class ConsoleView(QtWidgets.QPlainTextEdit, ViewMixin):
     """

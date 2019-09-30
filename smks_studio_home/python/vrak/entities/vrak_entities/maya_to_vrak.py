@@ -1,3 +1,5 @@
+from six import text_type as unicode
+
 from vrak.entities._base_entities import Render, Shader, Param
 
 from vrak.entities.vrak_entities.factory import VRAKRenderFactory, VRAKToolsFactory
