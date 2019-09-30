@@ -262,7 +262,7 @@ class MusterConfig(flow.Object):
                 python_folder = "python27"
             else:
                 python_folder = "python33"
-            self.sdk_path.set(os.path.join(r"I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64" + python_folder))
+            self.sdk_path.set(os.path.join(r"I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64", python_folder))
         else:
             super(MusterConfig, self).compute_child_value(child_value)
 
