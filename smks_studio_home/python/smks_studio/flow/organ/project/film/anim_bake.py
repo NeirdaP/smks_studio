@@ -126,18 +126,23 @@ class BakeJob(MayaLocalJob):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._bake_group.bake_task.archive.trigger_on_validate()
-        
+
+
 class SubmitBakeAction(RunJobAction):
     
     def __init__(self, *args, **kwargs):
         super(SubmitBakeAction, self).__init__(*args, **kwargs)
+
+    def allow_context(self, context):
+        return True
 
     def _configure_job(self, job, button):
         pass
 
     def submit_from_anim_validation(self):
         self.run('any button')
-        
+
+
 class BakeJobs(Jobs):
 
     @classmethod
@@ -146,6 +151,7 @@ class BakeJobs(Jobs):
     
     def _update_stats(self, message):
         message.set('No Statistics for BakeJobs :/')
+
 
 class BakeGroup(flow.Object):
 
@@ -315,11 +321,29 @@ class OpenCacheAction(flow.Action):
         self._anim_bake_parent.archive.alembitch.run(button)
 
 
+class SubmitBakeActionMirror(RunJobAction):
+
+    ICON = "alembic"
+
+    def _get_jobs(self, button):
+        return self._parent.update_archive.jobs
+
+    def allow_context(self, context):
+        return True
+
+    def _configure_job(self, job, button):
+        pass
+
+    def submit_from_anim_validation(self):
+        self.run('any button')
+
+
 class AnimBake(ShotTask):
 
-    open_archive = flow.Child(OpenCacheAction)
-    open_bake = flow.Child(OpenSceneAction).ui(default=True)
+    # open_archive = flow.Child(OpenCacheAction)
+    # open_bake = flow.Child(OpenSceneAction).ui(default=True)
 
+    update_archive_action = flow.Child(SubmitBakeActionMirror).ui(hidden=True, label="Update Bake")
     archive = flow.Child(AnimCacheArchive)
     update_archive = flow.Child(BakeGroup)
     on_validate_archive_options = flow.Child(OnValidateArchiveParams)
