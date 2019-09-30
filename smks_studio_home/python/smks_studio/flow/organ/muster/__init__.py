@@ -258,7 +258,11 @@ class MusterConfig(flow.Object):
         if child_value is self.install_path:
             self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.12')
         elif child_value is self.sdk_path:
-            self.sdk_path.set(r'I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64\python27')
+            if sys.version_info[0] < 3:
+                python_folder = "python27"
+            else:
+                python_folder = "python33"
+            self.sdk_path.set(os.path.join(r"I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64" + python_folder))
         else:
             super(MusterConfig, self).compute_child_value(child_value)
 
@@ -676,6 +680,7 @@ class Muster(flow.Object):
                 pre_render_cmd,
             )
             def_script, call_script = get_call_script(
+                submit_job,
                 submit_job,
                 session_params=self.get_session_params(), template_id=template_id,
                 parent_id=parent_id, job_name=target['job_name'], priority=priority,
