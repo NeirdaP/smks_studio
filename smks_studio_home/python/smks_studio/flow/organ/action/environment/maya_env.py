@@ -215,7 +215,7 @@ class BCSEnvironment(PluginEnvironment):
 
 class SOuPEnvironment(PluginEnvironment):
     soup_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
-    soup_version = flow.Param('2019_07_31')
+    soup_version = flow.Param('2016')
 
     def install(self, maya_version):
         soup_version = self.soup_version.get()
