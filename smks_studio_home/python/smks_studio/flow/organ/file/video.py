@@ -296,6 +296,11 @@ class ConvertVideo(EditAction):
             if double_audio:
                 args += ['-filter_complex', '[1:a]channelsplit']
             args += ['-metadata:s:a', 'language=fra']
+        elif os.path.isfile(source_path):
+            args += ['-map', '0:a']
+            if double_audio:
+                args += ['-filter_complex', '[0:a]channelsplit']
+            args += ['-metadata:s:a', 'language=fra']
         args += ['-map', '0:v']
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
@@ -310,7 +315,8 @@ class ConvertVideo(EditAction):
             args += ['-pix_fmt', output_pixel_format]
         if video_bits_rate:
             args += ['-b:v', '%sk' % video_bits_rate, "-maxrate:v",
-                     '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75)]
+                     '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75),
+                     "-bufsize", '%sk' % int(video_bits_rate * 2)]
         if audio_bits_rate:
             args += ['-b:a', '%sk' % audio_bits_rate]
         if audio_sampling_frequency:

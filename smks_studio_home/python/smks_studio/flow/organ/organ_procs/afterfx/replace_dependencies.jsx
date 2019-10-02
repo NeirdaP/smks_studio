@@ -23,7 +23,8 @@ for(var i = 1; i <= app.project.numItems; i++)
             current_source_data = [
                 item.mainSource.alphaMode,
                 item.mainSource.fieldSeparationType,
-                item.mainSource.premulColor
+                item.mainSource.premulColor,
+                item.mainSource.isStill
             ];
             current_path = paths[0];
             new_path = paths[1];
@@ -34,7 +35,7 @@ for(var i = 1; i <= app.project.numItems; i++)
                 new_file = new File(new_path);
                 if (new_file.exists)
                 {
-                    if (end == start)
+                    if (end == start || current_source_data[3])
                     {
                         item.replace(new_file);
                     }
@@ -46,6 +47,7 @@ for(var i = 1; i <= app.project.numItems; i++)
                     item.mainSource.alphaMode = current_source_data[0];
                     item.mainSource.fieldSeparationType = current_source_data[1];
                     item.mainSource.premulColor = current_source_data[2];
+                    item.mainSource.isStill = current_source_data[3];
                 }
                 break;
             }

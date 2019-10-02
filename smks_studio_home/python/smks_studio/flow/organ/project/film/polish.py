@@ -268,7 +268,7 @@ class Polish(ShotTask):
             version = self.script.get_next_version(versions)
 
         logger = logging.getLogger('kabaret.smks_studio.polish')
-        utils.set_version_on_version(self.script.path(), to_set=version, on_version='VALID', messager=logger.info)
+        utils.set_version_on_version(self.script.path(), to_set=version, on_version='VALID', messager=logger.debug)
 
         output_sequence = self.get_output_sequence()
         parent = os.path.dirname(output_sequence)
@@ -278,7 +278,7 @@ class Polish(ShotTask):
         except ValueError:
             base = base
         rvs_output = os.path.join(dir, base)
-        path = utils.ensure_folder_version_exists(rvs_output, version, logger.info)
+        path = utils.ensure_folder_version_exists(rvs_output, version, logger.debug)
         first_frame = os.path.join(path, os.path.basename(output_sequence))
         with open(first_frame, 'w') as fh:
             fh.write('#\n# Template file name done by Kabaret\n#\n\n')
