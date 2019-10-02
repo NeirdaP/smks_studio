@@ -69,7 +69,7 @@ class CustomPluginEnvironment(PluginEnvironment):
     plugin_module = flow.Param('module.mll')
 
     def install(self, maya_version):
-        plugin_version = self.plugin_version.get()
+        plugin_version = str(self.plugin_version.get())
         plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
 
         def get_path(filename):
@@ -88,7 +88,7 @@ class CustomPluginEnvironment(PluginEnvironment):
             self.load_plugin(self.plugin_module.get())
 
     def status(self, editor_version):
-        plugin_version = self.plugin_version.get()
+        plugin_version = str(self.plugin_version.get())
         plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
 
         if not plugin_root or not os.path.exists(plugin_root):
