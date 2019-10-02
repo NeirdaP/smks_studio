@@ -101,12 +101,18 @@ class CustomPluginEnvironment(PluginEnvironment):
                 return ''
             return path
 
-        path = get_path("plugin/%s/win64/" % editor_version + self.plugin_module.get())
-        if not path:
-            path = get_path("plug-ins/maya%s_win/" % editor_version + self.plugin_module.get())
-            if not path:
-                return False, "Cannot find %r" % self.plugin_module.get()
-
+        paths = [
+            get_path("plugin/%s/win64/" % editor_version + self.plugin_module.get()),
+            get_path("plug-ins/maya%s_win/" % editor_version + self.plugin_module.get()),
+            get_path('scripts')
+        ]
+        ok = False
+        for path in paths:
+            if path:
+                ok = True
+                break
+        if not ok:
+            return False, "Cannot find %r or scripts folder" % self.plugin_module.get()
         return True, "Ready (Directory: %s)" % path
 
 
