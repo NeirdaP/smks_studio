@@ -42,6 +42,9 @@ class AddMayaEnvironment(flow.Action):
 
 
 class MayaEnvironments(EditorEnvironments):
+
+    NAMESPACE = "Maya"
+
     create_environment = flow.Child(AddMayaEnvironment)
 
     def environment_type(self):
@@ -79,6 +82,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_MODULE_PATH', plugin_root)
         self.add_environment_path('MAYA_SCRIPT_PATH', get_path('scripts'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plugin/%s/win64" % maya_version))
+        self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plug-ins/maya%s_win" % maya_version))
 
         if self.active.get():
             self.load_plugin(self.plugin_module.get())
@@ -97,7 +101,13 @@ class CustomPluginEnvironment(PluginEnvironment):
                 return ''
             return path
 
-        return True, "Ready (Directory: %s)" % get_path
+        path = get_path("plugin/%s/win64/" % editor_version + self.plugin_module.get())
+        if not path:
+            path = get_path("plug-ins/maya%s_win/" % editor_version + self.plugin_module.get())
+            if not path:
+                return False, "Cannot find %r" % self.plugin_module.get()
+
+        return True, "Ready (Directory: %s)" % path
 
 
 class VrayEnvironment(PluginEnvironment):
@@ -203,6 +213,48 @@ class BCSEnvironment(PluginEnvironment):
         return True, "Ready (Directory: %s)" % bcs_root
 
 
+class SOuPEnvironment(PluginEnvironment):
+    soup_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
+    soup_version = flow.Param('2019_07_31')
+
+    def install(self, maya_version):
+        soup_version = self.soup_version.get()
+        soup_root = os.path.join(self.soup_root.get(), soup_version)
+
+        def get_soup_path(filename):
+            path = os.path.join(soup_root, filename)
+            if not os.path.exists(path):
+                print("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        # self.add_environment_path('MAYA_MODULE_PATH', soup_root)
+        self.add_environment_path('MAYA_SCRIPT_PATH', get_soup_path('scripts'))
+        self.add_environment_path('MAYA_PLUG_IN_PATH', get_soup_path("plug-ins/maya%s_win" % maya_version))
+
+        if self.active.get():
+            self.load_plugin("SOuP.mll")
+
+    def status(self, editor_version):
+        soup_version = self.soup_version.get()
+        soup_root = os.path.join(self.soup_root.get(), soup_version)
+
+        if not soup_root or not os.path.exists(soup_root):
+            return False, "Cannot find %r" % soup_root
+
+        def get_soup_path(filename):
+            path = os.path.join(soup_root, filename)
+            if not os.path.exists(path):
+                print("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        if not get_soup_path('plug-ins'):
+            return False, "Cannot find %r" % os.path.join(soup_root, 'plug-ins')
+
+        return True, "Ready (Directory: %s)" % soup_root
+
+
 class GolaemEnvironment(PluginEnvironment):
     golaem_root = flow.Param('I:/bin/Golaem/Golaem')
 
@@ -298,6 +350,7 @@ class PluginChoices(flow.values.ChoiceValue):
         'Golaem': GolaemEnvironment,
         'BCS': BCSEnvironment,
         'Yeti': YetiEnvironment,
+        'SOuP': SOuPEnvironment,
         'Custom': CustomPluginEnvironment
     }
 

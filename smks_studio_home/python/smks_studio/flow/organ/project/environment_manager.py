@@ -23,7 +23,6 @@ class EnvironmentsMap(flow.DynamicMap):
         'Nuke': NukeEnvironments,
         'Mari': MariEnvironments,
         'AfterFX': AfterFXEnvironments,
-        # 'Guerilla': CustomEnvironments,
         'Vrak': VrakEnvironments,
         'ZBrush': ZBrushEnvironment,
         'Substance': SubstanceEnvironments,

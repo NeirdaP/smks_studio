@@ -110,6 +110,8 @@ class RemoveEnvironmentsAction(flow.Action):
 
 class EditorEnvironments(flow.Object):
 
+    NAMESPACE = ''
+
     environments = flow.Child(Environments)
     _remove_env = flow.Child(RemoveEnvironmentsAction)
 

@@ -38,6 +38,9 @@ class AddNukeEnvironment(flow.Action):
 
 
 class NukeEnvironments(EditorEnvironments):
+
+    NAMESPACE = "Nuke"
+
     create_environment = flow.Child(AddNukeEnvironment)
 
     def environment_type(self):

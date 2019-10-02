@@ -39,6 +39,9 @@ class AddAfterFXEnvironment(flow.Action):
 
 
 class AfterFXEnvironments(EditorEnvironments):
+
+    NAMESPACE = "AfterFX"
+
     create_environment = flow.Child(AddAfterFXEnvironment)
 
     def environment_type(self):
