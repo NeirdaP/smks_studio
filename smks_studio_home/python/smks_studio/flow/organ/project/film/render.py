@@ -7,7 +7,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
-from ...file.reversion_file import ReversionFolder
+from ...file.reviewable import ReviewableFolder
 from ...file.browsing.browser import PDPlayer
 from ...action.edit_action import ExploreEditAction
 
@@ -35,7 +35,7 @@ class ValidateLastVersion(flow.Action):
             self._reversionned_object.touch()
 
 
-class RenderLayer(ReversionFolder):
+class RenderLayer(ReviewableFolder):
 
     render = flow.Parent(2)
     open = flow.Child(PDPlayer)

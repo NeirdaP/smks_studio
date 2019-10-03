@@ -6,7 +6,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ...file.browsing.browser import Browser
-from ...file.reversion_file import ReversionFolder
+from ...file.reviewable import ReviewableFolder
 from ...file.afterfx import AfterFXScript, InitializeScriptAction
 
 
@@ -50,7 +50,7 @@ class ShowPathAction(flow.Action):
         pass
 
 
-class PolishRenderFolder(ReversionFolder):
+class PolishRenderFolder(ReviewableFolder):
     
     polish = flow.Parent()
     

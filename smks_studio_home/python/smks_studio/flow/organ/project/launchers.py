@@ -4,9 +4,10 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ..action.edit_action import EditAction, TextEditorsAction, NoContextView
-from ..action.maya import MayaEdit, MayaEnv2015
+from ..action.edit_action import EditAction
+from ..action.maya import MayaEdit
 from ..action.max import MaxEdit
+from ..action.krita import KritaEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
 from ..action.vrak import VrakEdit
@@ -236,14 +237,11 @@ class OpenGuerillaAction(_NullableNoArgExecution):
 
 class OpenKritaAction(_NullableNoArgExecution):
     ICON = 'krita'
-    EXES = (
-        r'C:\software\krita\4.1.7\bin\krita.exe',
-        r'I:\bin\krita\bin\krita.exe',
-        r'D:\krita\bin\krita.exe'
-    )
+    EXES = KritaEdit.EXES
 
     def get_environment_dict(self, button, for_rendering=False):
-        return os.environ.copy()
+        env = os.environ.copy()
+        return env
 
 
 class OpenBlenderAction(_NullableNoArgExecution):

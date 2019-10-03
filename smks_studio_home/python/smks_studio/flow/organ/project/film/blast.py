@@ -10,7 +10,7 @@ import kabaret.flow as flow
 from ...action.maya import MayaEnv2015
 
 from ...file.path import FolderMixin
-from ...file.reversion_file import ReversionFolder
+from ...file.reviewable import ReviewableFolder
 from ...file.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
 from ...muster import submit as muster_submit
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -593,7 +593,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
         return job_ids
 
 
-class BlastFolder(ReversionFolder):
+class BlastFolder(ReviewableFolder):
     
     blast = flow.Parent()
     
