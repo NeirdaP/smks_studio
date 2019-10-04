@@ -9,9 +9,11 @@ def change_workspace(name):
     app = Krita.instance()
 
     workspaces = app.action('window')
-    workspace_action = find_action(workspaces.menu().actions(), 'workspaces')
+    workspace_action = find_action(workspaces.menu().actions(), 'workspace')
     if not workspace_action:
-        return
+        workspace_action = find_action(workspaces.menu().actions(), 'espace')
+        if not workspace_action:
+            return
     anim_workspace_action = find_action(workspace_action.menu().actions(), name)
     if not anim_workspace_action:
         return
@@ -23,9 +25,23 @@ def is_image(file):
     return any(file.endswith(ext) for ext in img_ext)
 
 
-def main(args):
+def is_krita_doc(file_path):
+    import codecs
+    first_line = []
+    with codecs.open(file_path, encoding='latin-1') as fp:
+        while 1:
+            try:
+                chars = fp.read(4)
+            except UnicodeError:
+                chars = '?'
+            if not chars or '\n' in chars:
+                break
+            first_line.append(chars)
+    return 'krita' in ''.join(first_line)
+
+
+def main(smks_krita, args):
     import os
-    import json
 
     from PyQt5.QtWidgets import QMessageBox, QWidget
     from PyQt5.QtGui import QImageReader
@@ -46,6 +62,22 @@ def main(args):
         def createActions(self, window):
             app = Krita.instance()
             document_path = args[0]
+            change_workspace('anim')
+            if os.path.isfile(document_path) and is_krita_doc(document_path):
+                try:
+                    document = app.openDocument(document_path)
+                except:
+                    pass
+                else:
+                    if document and len(document.topLevelNodes()) > 1:
+                        window.addView(document)
+                        return
+            else:
+                try:
+                    os.makedirs(os.path.dirname(document_path))
+                except OSError:
+                    pass
+
             if not document_path.endswith('.kra'):
                 document_path = document_path + '.kra'
 
@@ -54,9 +86,10 @@ def main(args):
             rez = QSize(settings.get('width', 256), settings.get('height', 256))
             animations = []
             image_inputs = []
+            basename = os.path.basename(document_path)
             for input in inputs:
+                basename = os.path.basename(input)
                 if os.path.isdir(input):
-                    basename = os.path.basename(input)
                     files = [os.path.join(input, filename) for filename in os.listdir(input)]
                     files = sorted(file for file in files if os.path.isfile(file) and is_image(file))
                     if not files:
@@ -71,18 +104,21 @@ def main(args):
                 rez.setHeight(max(size.height(), rez.height()))
 
             document = app.createDocument(rez.width(), rez.height(), basename,
-                                          settings.get('color_model', 'RGBA'), 'U8', '', 300)
+                                          settings.get('color_model', 'RGBA'), 'U16', '', 300)
             document.setFramesPerSecond(settings.get('fps', 25))
+            max_animation_length = 10
             for animation in animations:
+                max_animation_length = max(max_animation_length, len(animation))
                 document.importAnimation(animation, 0, 1)
+            document.setFullClipRangeEndTime(max_animation_length+1)
             for image_input in image_inputs:
                 document.createFileLayer(image_input, 0, 1)
-            app.activeWindow().addView(document)
             root = document.rootNode()
             retake = document.createNode("work", "paintLayer")
             root.addChildNode(retake, None)
-            change_workspace('animation')
             document.setFileName(document_path)
-            document.save()
+            smks_krita.force_save()
+            app.setBatchmode(False)
+            window.addView(document)
 
     Krita.instance().addExtension(InitDocument(Krita.instance()))
