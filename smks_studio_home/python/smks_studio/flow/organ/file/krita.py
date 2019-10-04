@@ -14,10 +14,11 @@ from ..action.krita import KritaEdit
 class ReversionnedKritaEdit(KritaEdit):
 
     def run(self, button):
+        import threading
         object = self._get_edited_object()
-        if not object.is_reversioned.get():
-            self._get_edited_object().do_add_to_reversion()
         super(ReversionnedKritaEdit, self).run(button)
+        if not object.is_reversioned.get():
+            threading.Timer(15, object.do_add_to_reversion).start()
 
 
 class KritaDocument(ReversionFile):

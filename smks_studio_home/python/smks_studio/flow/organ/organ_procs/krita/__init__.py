@@ -26,6 +26,7 @@ def configure_krita_startup(startup_script_file, args, output_path=''):
             os.makedirs(module_path)
         except OSError:
             pass
+        shutil.copy(startup.__file__.replace('.pyc', '.py'), module_path)
 
         with open(os.path.join(module_path, '__init__.py'), 'w') as fp:
             fp.write('\n'.join([
@@ -33,5 +34,4 @@ def configure_krita_startup(startup_script_file, args, output_path=''):
                 'from . import startup',
                 'startup.execute(%r, %r, %r)' % (startup_script_file, args, output_path)
             ]))
-        shutil.copy(startup.__file__, module_path)
         Timer(50.0, lambda: os.remove(descriptor_file)).start()

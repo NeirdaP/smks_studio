@@ -13,7 +13,8 @@ class FolderReview(KritaDocument):
     _folder = flow.Parent(1)
 
     def path_dirname(self):
-        return os.path.dirname(self._folder.path())
+        directory_name = os.path.basename(self._folder.path()) + "_review"
+        return os.path.join(os.path.dirname(self._folder.path()), directory_name)
 
     def inputs(self):
         return [self._folder.path()]
