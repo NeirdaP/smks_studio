@@ -225,7 +225,7 @@ class Muster(flow.Object):
             'password': str(password)
         }
 
-    def get_vray_job_name(self, project_name, scene_path, version, cam_name, render_name):
+    def get_job_name(self, project_name, scene_path, version, cam_name, render_name):
         scene_name = os.path.basename(scene_path).split('=')[-1]
         return '%s %s (%s) %s' % (
             project_name,
@@ -399,7 +399,7 @@ class Muster(flow.Object):
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
                 )
-                target['job_name'] = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_name)
+                target['job_name'] = self.get_job_name(project_name, scene_path, version, cam_name, render_name)
                 target['job_file'] = scene_path
                 target['job_output_folder'] = utils.get_in_repo(destination_folder, messager)
                 target['extra'] = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
@@ -442,13 +442,10 @@ class Muster(flow.Object):
     ):
         import json
         from . import maya_render_vrak_hooker
+        from .worker import submit_job
 
         from smks_studio.flow.organ.organ_procs import utils
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
-
-        session = self.get_session()
-        if session is None:
-            self.submit_error(scene_object.oid(), 'Could not connect to muster')
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -473,28 +470,21 @@ class Muster(flow.Object):
             notes = notes.replace('\n', ' | ')
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
-        job_ids = []
-        parent_id = self.ensure_folder_exists(session, scene_object, dept)
+        job_folder_path = self.job_folder_path(dept, scene_object)
 
+        jobs = []
         for cam_name in cam_names:
             for render_layer in render_layers:
+                job = dict()
                 img_basename = scene_basename + '-Render_' + render_layer
                 output_folder = os.path.join(output_path, img_basename)
                 destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
-                destination_folder = utils.get_in_repo(destination_folder, messager)
-
-                job_name = self.get_vray_job_name(project_name, scene_path, version, cam_name, render_layer)
-                logging.getLogger('kabaret.smks_studio.muster').debug(' -> ' + job_name)
-
-                specific_params = {
-                    'MAYADIGITS': ('int', 1),
-                    'KABARET_CLUSTER_ARGS':
-                        ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-                    'ENV_OID': ('string', environment.oid()),
-                }
+                job['job_name'] = self.get_job_name(project_name, scene_path, version, cam_name, render_layer)
+                job['job_file'] = scene_path
+                job['job_output_folder'] = utils.get_in_repo(destination_folder, messager)
                 image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
 
-                extra = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s' % (
+                job['extra'] = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s' % (
                     render_layer,
                     image_name,
                     image_extension,
@@ -502,23 +492,26 @@ class Muster(flow.Object):
                     image_height,
                     cam_name,
                 )
-                def_script, call_script = get_call_script(
-                    submit_job,
-                    session_params=self.get_session_params(), template_id=template_id,
-                    parent_id=parent_id, job_name=job_name, priority=priority,
-                    packet_size=packet_size, pools=pools, project_name=project_name,
-                    dept=dept, job_file=scene_path, job_project_path=maya_project_path, paused=paused,
-                    specific_params=specific_params,
-                    output_folder=destination_folder, frames=(first, last, step),
-                    env=environment.get_env(None, for_rendering=True),
-                    extra=extra,
-                    notes=notes
-                )
-                script = def_script + '\n' + call_script
+                jobs.append(job)
+        specific_params = {
+            'MAYADIGITS': ('int', 1),
+            'KABARET_CLUSTER_ARGS':
+                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+            'ENV_OID': ('string', environment.oid()),
+        }
 
-                self.run_mpython(script)
-                self._log('Submited', '%i Mental Ray Job(s) for %s' % (len(job_ids), scene_oid))
-        return job_ids
+        jobs_id = self.run_mpython(
+            submit_job.__file__.replace('.pyc', '.py'),
+            template_id=template_id, project_name=project_name,
+            env=environment.get_env(None, for_rendering=True), jobs=jobs,
+            job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
+            priority=priority, packet_size=packet_size, pools=pools,
+            dept=dept, paused=paused,
+            specific_params=specific_params,
+            notes=notes
+        )
+        self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
+        return jobs_id
 
     def submit_nuke_job(
             self,
@@ -530,15 +523,11 @@ class Muster(flow.Object):
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=None
     ):
         import json
+        from . import maya_render_vrak_hooker
+        from .worker import submit_job
 
-        if job_path is None:
-            job_path = []
-
+        from smks_studio.flow.organ.organ_procs import utils
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
-
-        session = self.get_session()
-        if session is None:
-            self.submit_error(script_object.oid(), 'Could not connect to muster')
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -561,134 +550,93 @@ class Muster(flow.Object):
             notes = notes.replace('\n', ' | ')
 
         script_basename = os.path.split(script_path)[-1].split('.', 1)[0]
+        job_folder_path = self.job_folder_path(dept, script_object)
 
-        render_node_names = [str(n) for n in render_node_names]
+        jobs = []
+        job_env = environment.get_env(None, for_rendering=True)
+        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
+        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
+        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
 
-        logging.getLogger('kabaret.smks_studio.muster').debug('-------------- Nuke Job --------')
-        logging.getLogger('kabaret.smks_studio.muster').debug('dept        : %r' % dept)
-        logging.getLogger('kabaret.smks_studio.muster').debug('script_path : %r' % script_path)
-        logging.getLogger('kabaret.smks_studio.muster').debug('output_path : %r' % output_path)
-        logging.getLogger('kabaret.smks_studio.muster').debug('version     : %r' % version)
-        logging.getLogger('kabaret.smks_studio.muster').debug('render nodes: %r' % render_node_names)
-        logging.getLogger('kabaret.smks_studio.muster').debug('range       : %r, %r, %r' % (first, last, step))
-        logging.getLogger('kabaret.smks_studio.muster').debug('extension   : %r' % image_extension)
-        logging.getLogger('kabaret.smks_studio.muster').debug('pools       : %r' % pools)
-        logging.getLogger('kabaret.smks_studio.muster').debug('priority    : %r' % priority)
-        logging.getLogger('kabaret.smks_studio.muster').debug('packet_size : %r' % packet_size)
-        logging.getLogger('kabaret.smks_studio.muster').debug('paused      : %r' % paused)
-        logging.getLogger('kabaret.smks_studio.muster').debug('--------------------------------')
+        for render_node_name in render_node_names:
+            job = dict()
+            img_basename = script_basename + '-Render_' + render_node_name
+            output_folder = os.path.join(output_path, img_basename)
+            output_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+            destination_folder = utils.get_in_repo(output_folder, messager)
+            image_name = os.path.join(destination_folder, img_basename) + '.%04d.' + image_extension
 
-        render_folder = ''
+            destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
+            job['job_file'] = script_basename
+            job['job_output_folder'] = utils.get_in_repo(destination_folder, messager)
+            job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
+            job['env'] = job_env.copy()
 
-        job_ids = []
-        parent_id = self.ensure_folder_exists(session, script_object, dept)
+            job['extra'] = '-X ' + render_node_name
+            jobs.append(job)
 
         specific_params = {
-            'MAYADIGITS': ('int', 1),
             'KABARET_CLUSTER_ARGS':
                 ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
             'ENV_OID': ('string', environment.oid()),
         }
 
-        for render_node_name in render_node_names:
-            render_name = render_node_name
-            img_basename = script_basename + '-Render_' + render_name
-            output_folder = os.path.join(output_path, img_basename)
-            output_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
-            output_folder = utils.get_in_repo(output_folder, messager)
-            try:
-                os.makedirs(output_folder)
-            except OSError:
-                pass
-            job_name = '%s %s (%s) %s' % (
-                project_name,
-                script_basename,
-                version,
-                render_node_name
-            )
-            image_name = os.path.join(output_folder, img_basename) + '.%04d.' + image_extension
+        jobs_id = self.run_mpython(
+            submit_job.__file__.replace('.pyc', '.py'),
+            template_id=40, project_name=project_name,
+            env=job_env, jobs=jobs,
+            job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
+            priority=priority, packet_size=packet_size, pools=pools,
+            dept=dept, paused=paused,
+            specific_params=specific_params,
+            notes=notes
+        )
+        self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), script_oid))
+        return jobs_id
 
-            this_env = environment.get_env(None, for_rendering=True)
-
-            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
-            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
-            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
-            this_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
-
-            extra = '-X ' + render_node_name
-
-            def_script, call_script = get_call_script(
-                submit_job,
-                session_params=self.get_session_params(), template_id=40,
-                parent_id=parent_id, job_name=job_name, priority=priority,
-                packet_size=packet_size, pools=pools, project_name=project_name,
-                dept=dept, job_file=script_path, job_project_path='', paused=paused,
-                output_folder=output_folder, frames=(first, last, step),
-                specific_params=specific_params,
-                env=this_env,
-                extra=extra,
-                notes=notes
-            )
-            script = def_script + '\n' + call_script
-            self.run_mpython(script)
-
-            self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), script_path))
-        return job_ids
-
-    def submit_script_job(self, cmd, flags, dept, parent, env=None, pools='SUPA_ALL',
+    def submit_script_job(self, edited_object, cmd, flags, dept, parent,
+                          env=None, pools='SUPA_ALL',
                           priority=1, packet_size=1, paused=True):
-        # FIXME: many things here duplicate from flow.minus.jobs, it should be built from arguments
-        if env is None:
-            env = dict()
-
-        session = self.get_session()
-        if session is None:
-            self.submit_error(parent.oid(), 'Could not connect to muster')
+        from . import maya_render_vrak_hooker
+        from .worker import submit_job
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
         pools = str(pools)
-
-        job_oid = str(parent.oid())
-        self._log('Creating', 'Kabaret MayaPy Job for ' + job_oid)
-
+        job_ids = []
         project_name = str(self.root().project().name())
 
-        logging.getLogger('kabaret.smks_studio.muster').debug('-------------- Kabaret MayaPy Job --------')
-        logging.getLogger('kabaret.smks_studio.muster').debug('dept        : %r' % (dept,))
-        logging.getLogger('kabaret.smks_studio.muster').debug('env         : %r keys' % (len(env),))
-        logging.getLogger('kabaret.smks_studio.muster').debug('pools       : %r' % (pools,))
-        logging.getLogger('kabaret.smks_studio.muster').debug('priority    : %r' % (priority,))
-        logging.getLogger('kabaret.smks_studio.muster').debug('packet_size : %r' % (packet_size,))
-        logging.getLogger('kabaret.smks_studio.muster').debug('paused      : %r' % (paused,))
-        logging.getLogger('kabaret.smks_studio.muster').debug('--------------------------------')
-
-        job_ids = []
+        self._log('Creating', 'Script Job')
 
         job_name = '%s %s' % (
             project_name,
             ' '.join(parent.oid().split('/')[3:-1])
         )
+        job_folder_path = self.job_folder_path(dept, edited_object)
 
         specific_params = {'SCRIPTFLAGS': ('string', str(flags))}
 
         env_dict = env
         if 'COMPUTERNAME' in env_dict:
             del env_dict['COMPUTERNAME']
-        for k, v in env_dict.items():
-            if v.lower().startswith('e:'):
-                del env_dict[k]
 
-        def_script, call_script = get_call_script(
-            submit_job,
-            session_params=self.get_session_params(), template_id=42,
-            parent_id=None, job_name=job_name, priority=priority,
-            packet_size=packet_size, pools=pools, project_name=project_name, specific_params=specific_params,
-            dept=dept, job_file=str(cmd.replace('/', '\\')), job_project_path='', paused=paused,
-            output_folder='', frames=(0, 0, 0), env=env_dict,
+        job = dict()
+        job['job_name'] = job_name
+        job['job_file'] = str(cmd.replace('/', '\\'))
+        job['job_output_folder'] = ''
+
+        jobs_id = self.run_mpython(
+            submit_job.__file__.replace('.pyc', '.py'),
+            template_id=42, project_name=project_name,
+            env=env_dict, jobs=[job],
+            job_folder_path=job_folder_path, project_path='',
+            frames=(0, 1, 1), priority=priority,
+            packet_size=packet_size, pools=pools,
+            dept=dept, paused=paused,
+            specific_params=specific_params,
+            notes=''
         )
-        script = def_script + '\n' + call_script
-        self.run_mpython(script)
 
         self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), str(cmd.replace('/', '\\'))))
-        return job_ids
+        return jobs_id

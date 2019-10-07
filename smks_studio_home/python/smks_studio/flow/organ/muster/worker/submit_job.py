@@ -8,7 +8,7 @@ def main(session, MClientAPI, MTemplateAPI, template_id, project_name, env, jobs
     for job in jobs:
         parent_id = utils.ensure_folder_exists(session, job.get('job_folder_path', global_parameters.get('job_folder_path', [])))
         jobs_id.append(utils.submit_job(
-            session, template_id, project_name, env, parent_id,
+            session, template_id, project_name, job.get("env", global_parameters.get("env")), parent_id,
             job["job_name"], job["job_file"], job["job_output_folder"],
             job.get("project_path", global_parameters.get("project_path")),
             job.get("frames", global_parameters.get("frames")),
