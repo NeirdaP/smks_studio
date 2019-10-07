@@ -320,6 +320,9 @@ class Muster(flow.Object):
                           if 'muster' not in key.lower() or 'muster' not in value.lower())
         muster_env['PYTHONPATH'] = os.path.dirname(muster_worker.__file__)
         muster_env = dict([(str(key), str(value)) for key, value in muster_env.items()])
+        install_path = str(self.config.install_path.get())
+        muster_env['MUSTER'] = install_path
+        muster_env['MUSTER9'] = install_path
 
         session_param = self.get_session_params()
 
