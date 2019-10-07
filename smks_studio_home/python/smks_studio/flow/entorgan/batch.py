@@ -21,6 +21,7 @@ def load_source_as_module(source, module_name, import_it=True):
     if py_3:
         spec = imp.util.spec_from_file_location(module_name, source)
         module = imp.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
     else:
         module = imp.load_source(module_name, source)
     if import_it:
