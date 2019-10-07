@@ -42,12 +42,12 @@ def get_muster_pre_render_cmd(stage_path, render_eid, project_name, project_pyth
     PROJECT_PYTHON_PATH = project_python_path
 
     pre_render_cmd = (
-        '"python \\"'
-            'import sys; sys.path.insert(0, %r); '
-            'import pprint; pprint.pprint(sys.path); '
-            'import %s as hooker; '
-            'hooker.vrak_pre_render_cmd(%r, %r, %r, %r, %r, %r); '
-        '\\""' % (
+        '"python \''
+        'import sys; sys.path.insert(0, \\\'%s\\\');'
+        'import pprint; pprint.pprint(sys.path); '
+        'import %s as hooker; '
+        'hooker.vrak_pre_render_cmd(\\\'%s\\\', \\\'%s\\\', \\\'%s\\\', \\\'%s\\\', \\\'%s\\\', \\\'%s\\\'); '
+        '\'"' % (
             clean_path(hooker_path), hooker_name, clean_path(stage_path), render_eid,
             clean_path(KABARET_HOME), SMKS_STUDIO_HOME, PROJECT_NAME,
             clean_path(PROJECT_PYTHON_PATH)
