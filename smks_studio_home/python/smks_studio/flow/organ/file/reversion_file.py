@@ -7,6 +7,8 @@ import time
 import getpass
 import logging
 
+from collections import OrderedDict
+
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
@@ -349,7 +351,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def __init__(self, parent, name):
         super(ReversionFileHistory, self).__init__(parent, name)
-        self._entries_cache = None
+        self._entries_cache = OrderedDict()
 
     def _configure_child(self, child):
         entry = self._entries_cache[child.name()][0]
@@ -383,7 +385,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def refresh_cache(self):
         self.clear_cache()
-        self._entries_cache = {}
+        self._entries_cache = OrderedDict()
         show_revisions = self._show_revisions.get() and True or False
         rvs = self._file.get_client()
         if not rvs.is_reversioned:
@@ -393,7 +395,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
         my_login = getpass.getuser()
 
-        for index, row in enumerate(rows):
+        for index, row in enumerate(reversed(rows)):
             T = None  # use default
             if row.rev_type == 'p':  # public revision
                 if 'VALID' in row.vers:
@@ -424,7 +426,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def mapped_names(self, page_num=0, page_size=None):
         self.refresh_cache()
-        return sorted(self._entries_cache.keys())
+        return self._entries_cache.keys()
 
     def _get_mapped_item_type(self, mapped_name):
         try:
