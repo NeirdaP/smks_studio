@@ -568,7 +568,7 @@ class Muster(flow.Object):
 
             destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
             job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
-            job['job_file'] = script_basename
+            job['job_file'] = script_path
             job['job_output_folder'] = utils.get_in_repo(destination_folder, messager)
             job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             job['env'] = job_env.copy()

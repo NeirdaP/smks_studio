@@ -29,7 +29,7 @@ if __name__ == '__main__':
     logging.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_python_environment()
 
-    from .worker import execute_job
+    from worker import execute_job
 
     args = sys.argv[1:]
     client_action_oid = args[0]
