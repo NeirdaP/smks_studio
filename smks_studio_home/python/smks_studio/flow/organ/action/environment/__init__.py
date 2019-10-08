@@ -393,7 +393,9 @@ class Environment(flow.Object):
             new_env[str(key)] = str(value)
         if for_rendering:
             for key, value in new_env.items():
-                if 'D:' in value or 'C:' in value:
+                if ';' in value:
+                    new_env[key] = ';'.join(path for path in value.split(';') if 'D:' not in path and 'C:' not in path)
+                elif 'D:' in value or 'C:' in value:
                     del new_env[key]
         self._env = new_env
         return self._env
