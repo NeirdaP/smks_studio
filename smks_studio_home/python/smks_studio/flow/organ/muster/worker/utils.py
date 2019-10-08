@@ -214,7 +214,7 @@ def submit_job(session, template_id, project_name, env, parent_id,
         if notes:
             newJob.attributeSetString('memo', notes)
         newJob.attributeSetString('job_file', job_file)
-        newJob.attributeSetString('project_path', project_path)
+        newJob.attributeSetString('job_project', project_path)
         newJob.attributeSetString('output_folder', output_folder)
         newJob.attributeSetString('frames_range', '%r-%rx%r' % (frames[0], frames[1], frames[2]))
         newJob.attributeSetFloat('by_frame', frames[2])
