@@ -434,10 +434,13 @@ class ShowPlayBlastManager(MayaToolActionScript):
     def needs_dialog(self):
         return False
 
+    def get_scene(self):
+        return self._anim.scene
+
     def run(self, button):
         self.message.set(
             "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
-        scene_path = self._anim.scene.filename.get()
+        scene_path = self.get_scene().path()
         dir, base = os.path.split(scene_path)
         local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + base.split('.', 1)[0] + '_blasts'
 
@@ -556,9 +559,6 @@ class Anim(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     log = flow.Child(EventLog).ui(hidden=True)
-
-    def get_montage(self):
-        return self.shot.montage
 
     def get_casting(self):
         return self.shot.casting

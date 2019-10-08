@@ -11,6 +11,7 @@ from ....action.maya_client_actions import MayaToolActionScript, SupaSaveClientA
 from ....file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ....utils.python import get_call_script
 
+from smks_studio.flow.organ.project.film import anim
 
 # kabaret.flow.objects imports
 # smks_studio.flow.organ imports
@@ -235,57 +236,22 @@ class PlayBlastExploreAction(ExploreEditAction):
         path = button.replace('/', '\\')
         print('Exploring path', path)
         return path
-        
-class ShowPlayBlastManager(MayaToolActionScript):
-    
-    _cfx_task = flow.Parent(2)
-    
-    montage_range = flow.Computed([-1, -1])
-    camera = flow.Param('')
-    
-    _play_blast_sequence = flow.Child(PlayBlastPlaySeqAction)
-    _play_blast_movie = flow.Child(PlayBlastPlayMovAction)
-    _play_bab = flow.Child(PlayBABAction)
-    _explore_blast = flow.Child(PlayBlastExploreAction)
-    
-    def compute_child_value(self, child_value):
-        if child_value == self.montage_range:
-            montage = self._cfx_task.shot.montage   
-            first = montage.first.get()
-            last = montage.last.get()
-            self.montage_range.set([first, last])
-        else:
-            super(ShowPlayBlastManager, self).compute_child_value(child_value)
-    
-    def get_publish_blast_action(self):
-        return self._cfx_task.blast._publish_blast
-    
-    def needs_dialog(self):
-        return True
-    
-    def run(self, button):
-        scene_path = self._cfx_task.cfx.filename.get()
-        dir, base = os.path.split(scene_path)
-        local_path = 'E:\\LOCAL_STORE_P'+os.path.splitdrive(dir)[-1]+'\\'+base.split('.',1)[0]+'_blasts'
-        default_camera = self.camera.get()
-        
-        montage_range_value = self.montage_range
-        play_seq_action = self._play_blast_sequence
-        play_movie_action = self._play_blast_movie
-        play_bab_action = self._play_bab
-        explore_action = self._explore_blast
-        publish_blast_action = self.get_publish_blast_action
-         
-        show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
-                               play_bab_action, explore_action, publish_blast_action,
-                               default_camera, local_path, scene_path)
-        return self.get_result(close=True)
+
+
+class ShowPlayBlastManager(anim.ShowPlayBlastManager):
+
+    _task = flow.Parent(2)
+
+    def get_scene(self):
+        return self._task.cfx
+
 
 class CFXSceneTools(flow.Object):
     
     supa_save = flow.Child(CFXSceneSupaSaveClientAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
+
 
 class CFXPlayBlastGroup(PlayBlastGroup):
     

@@ -36,6 +36,12 @@ class CastedTask(Task):
     def get_settings(self):
         return self.shot.get_settings()
 
+    def get_casting(self):
+        return self.shot.casting
+
+    def get_montage(self):
+        return self.shot.montage
+
     def get_maya_settings(self):
         return self.get_settings().maya
 

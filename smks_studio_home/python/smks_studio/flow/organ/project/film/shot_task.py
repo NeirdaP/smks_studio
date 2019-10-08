@@ -69,6 +69,9 @@ class ShotTask(Task):
     def env_namespace(self):
         return self.name().title()
 
+    def get_montage(self):
+        return self.shot.montage
+
     def is_workcase(self):
         return (
                 self.shot.sequence.name() == 'SHD' or
