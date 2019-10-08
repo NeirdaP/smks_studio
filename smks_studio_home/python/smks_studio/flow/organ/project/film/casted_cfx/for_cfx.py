@@ -28,10 +28,14 @@ def init_for_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, anim_
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_for_cfx_scene()
 
+
 class InitForCFXSceneJob(MayaLocalJob):
-    
     _group = flow.Parent(2)
-    
+    _task = flow.Parent(3)
+
+    def get_environment_namespace(self):
+        return "Maya", self._task.cfx.get_environment_namespace()
+
     def get_log_filename(self):
         for_cfx_scene_path = self.get_for_cfx_scene()
         log_path = os.path.normpath(for_cfx_scene_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
