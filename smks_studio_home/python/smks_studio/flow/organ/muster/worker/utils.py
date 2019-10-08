@@ -155,7 +155,7 @@ def check_connection(session_params):
 
 
 def submit_job(session, template_id, project_name, env, parent_id,
-               job_name, job_file, output_folder, job_project_path, frames,
+               job_name, job_file, output_folder, project_path, frames,
                priority, packet_size, pools, dept, paused,
                specific_params=None, extra='', notes=''):
     """
@@ -214,7 +214,7 @@ def submit_job(session, template_id, project_name, env, parent_id,
         if notes:
             newJob.attributeSetString('memo', notes)
         newJob.attributeSetString('job_file', job_file)
-        newJob.attributeSetString('job_project_path', job_project_path)
+        newJob.attributeSetString('project_path', project_path)
         newJob.attributeSetString('output_folder', output_folder)
         newJob.attributeSetString('frames_range', '%r-%rx%r' % (frames[0], frames[1], frames[2]))
         newJob.attributeSetFloat('by_frame', frames[2])
