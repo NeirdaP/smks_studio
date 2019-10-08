@@ -292,7 +292,7 @@ class Client(object):
         if public_only:
             patt = '*_p_*'
         rev_to_entry = {}
-        for rev in sorted(glob.glob1(self.revs_path, patt)):
+        for rev in glob.glob1(self.revs_path, patt):
             entry = self._get_revision_entry(rev)
             entries.append(entry)
             rev_to_entry[rev] = entry
@@ -310,8 +310,7 @@ class Client(object):
                 entries.append(entry)
                 entry.add_version(ver)
                 rev_to_entry[rev] = entry
-                
-        sorted(entries, reverse=True, key=lambda e: e.timestamp)
+        entries = sorted(entries, key=lambda e: float(e.timestamp))
         return entries
 
     @_needs_reversioned
