@@ -146,7 +146,12 @@ class VRAKEntity(_Entity):
                 if vray_settings_nodes:
                     self.vray_settings_node = sorted(vray_settings_nodes)[-1]
                 else:
+                    h = maya.cmds.getAttr("defaultResolution.height")
+                    w = maya.cmds.getAttr("defaultResolution.width")
                     self.vray_settings_node = maya.cmds.createNode('VRaySettingsNode', name='vraySettings')
+                    maya.cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
+                    maya.cmds.setAttr(self.vray_settings_node + ".height", h)
+                    maya.cmds.setAttr(self.vray_settings_node + ".width", w)
             return self.vray_settings_node
 
         def build_all_entities(self):
@@ -621,15 +626,10 @@ class Render(Executable):
 
     def _configure_and_launch_maya_render(self, exec_context, run_render=True):
         maya = exec_context.get_maya()
-        h = maya.cmds.getAttr("defaultResolution.height")
-        w = maya.cmds.getAttr("defaultResolution.width")
 
         print("--> CONFIGURE VRAY")
         try:
             vray_settings_node = exec_context.get_vray_settings_node()
-            maya.cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
-            maya.cmds.setAttr(vray_settings_node + ".height", h)
-            maya.cmds.setAttr(vray_settings_node + ".width", w)
 
             maya.cmds.setAttr(
                 vray_settings_node + '.postTranslatePython',
