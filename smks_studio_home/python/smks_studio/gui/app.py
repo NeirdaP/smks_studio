@@ -145,7 +145,7 @@ class SmksHome(button_home.ButtonHome):
     projects_settings = flow.Child(ProjectsSettings)
 
     def _fill_ui(self, ui):
-        from smks_studio._gui.smks_home_widget import SmksButtonHomePage
+        from smks_studio.gui.smks_home_widget import SmksButtonHomePage
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 

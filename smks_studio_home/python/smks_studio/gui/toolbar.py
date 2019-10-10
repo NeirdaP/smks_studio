@@ -273,7 +273,7 @@ class SmksSessionToolBar(SessionToolBar):
     def show_color_dialog(self):
         # NOTE: Hack because palette_dialog module disapear i don't know why --'
         import platform
-        from smks_studio._gui import palette_dialog
+        from smks_studio.gui import palette_dialog
         if platform.python_version().startswith('3'):
             import importlib
             importlib.reload(palette_dialog)
