@@ -6,20 +6,26 @@ from logging.handlers import SMTPHandler
 
 from six import text_type as unicode
 
-from qtpy import QtCore
+from qtpy import QtWidgets, QtCore
 
 from kabaret import flow
 
-from kabaret.flow_button_pages.button_home import ButtonHome
-
-from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, ProjectsMap, CreateProjectAction
+from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, \
+    ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd, Actor
+from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, DockWidget
+from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
-from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
-from kabaret.app import resources
 
-from smks_studio.resources import gui as _ # register our icons.gui resourses
+from kabaret.flow_button_pages import button_home
+
+from .style import SmksStyle
+from .subtitlebar import CustomTitleBar
+from .toolbar import SmksSessionToolBar
+
+from smks_studio.resources import gui as _  # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
+from smks_studio.resources import font as _  # register our icons.flow resourses
 
 try:
     from kabaret.script_view import ScriptView
@@ -42,6 +48,20 @@ except ImportError:
     got_ingrid = False
 else:
     got_ingrid = True
+
+
+class CustomWindowManager(MainWindowManager):
+
+    def __init__(self, session, main_window, embed_mode=False):
+        super(CustomWindowManager, self).__init__(session, main_window, embed_mode)
+        self._tbs = []
+
+    def create_docked_view_dock(self, view, hidden=False, area=None):
+        dock = super(CustomWindowManager, self).create_docked_view_dock(view, hidden, area)
+        self._tbs.append(CustomTitleBar(self, dock, view))
+        view.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+        dock.setFeatures(dock.features() | dock.DockWidgetFloatable)
+        return dock
 
 
 class SmksFlowCmds(FlowCmds):
@@ -86,159 +106,52 @@ class SmksFlow(Flow):
 
 
 class CreateOrganProjectAction(CreateProjectAction):
-
     project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
 
 
 class OrganProjectMap(ProjectsMap):
-
     create_organ_project = flow.Child(CreateOrganProjectAction)
 
 
-class SmksHome(ButtonHome):
+class ProjectSettings(button_home.ProjectSettings):
+    status = flow.Param('WIP', ProjectStatusChoiceValue).watched()
+
+    def __init__(self, parent, name):
+        super(ProjectSettings, self).__init__(parent, name)
+        actor = self.root().flow_actor
+        project_name = self.name()
+        self.status.set(actor.get_project_status(project_name))
+
+    def child_value_changed(self, child_value):
+        if child_value is self.status:
+            actor = self.root().flow_actor
+            project_name = self.name()
+            actor.set_project_status(project_name, self.status.get())
+
+
+class ProjectsSettings(button_home.ProjectsSettings):
+
+    @classmethod
+    def mapped_type(cls):
+        return ProjectSettings
+
+    def _get_mapped_item_type(self, name):
+        return ProjectSettings
+
+
+class SmksHome(button_home.ButtonHome):
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap)
+    projects_settings = flow.Child(ProjectsSettings)
+
+    def _fill_ui(self, ui):
+        from smks_studio._gui.smks_home_widget import SmksButtonHomePage
+        if self.use_custom_page:
+            ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
 
 class SmksHomeRoot(AbstractHomeRoot):
     Home = flow.Child(SmksHome)
-
-
-class SmksSessionToolBar(SessionToolBar):
-
-    SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
-    SUPA_DISCORD = "https://discord.gg/armdDJP"
-    SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
-
-    def __init__(self, *args, **kwargs):
-        super(SmksSessionToolBar, self).__init__(*args, **kwargs)
-        self.supa_network_btn = None
-        self.supa_discord_btn = None
-
-        self.launcher_btn = None
-        self.launcher_dialog = None
-
-        self.message_btn = None
-
-        if os.path.isfile(os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND)):
-            SmksSessionToolBar.SUPA_DISCORD_COMMAND = os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND) + ' --processStart Discord.exe'
-        else:
-            SmksSessionToolBar.SUPA_DISCORD_COMMAND = ''
-
-        self.init_btns()
-
-        actions = self.actions()
-        sep_action = self.insertSeparator(actions[4])
-        self.insertWidget(sep_action, self.launcher_btn)
-        self.insertWidget(sep_action, self.supa_network_btn)
-        self.insertWidget(sep_action, self.supa_discord_btn)
-        self.insertWidget(sep_action, self.message_btn)
-
-    def flow_view(self):
-        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
-        return self.session.find_view(FlowView.view_type_name())
-
-    def init_btns(self):
-        from qtpy import QtWidgets
-
-        self.supa_network_btn = QtWidgets.QPushButton(self)
-        icon = resources.get_icon(('icons.gui', 'supa_network'))
-        self.supa_network_btn.setMinimumSize(30, 30)
-
-        self.supa_network_btn.resize(30, 30)
-        self.supa_network_btn.setIcon(icon)
-        self.supa_network_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
-        self.supa_network_btn.clicked.connect(self.open_supa_network)
-
-        self.supa_discord_btn = QtWidgets.QPushButton(self)
-        icon = resources.get_icon(('icons.gui', 'discord'))
-        self.supa_discord_btn.setMinimumSize(30, 30)
-
-        self.supa_discord_btn.resize(30, 30)
-        self.supa_discord_btn.setIcon(icon)
-        self.supa_discord_btn.setIconSize(icon.actualSize(self.supa_discord_btn.size()))
-        self.supa_discord_btn.clicked.connect(self.open_discord)
-
-        self.launcher_btn = QtWidgets.QPushButton(self)
-        icon = resources.get_icon(('icons.gui', 'apps'))
-        self.launcher_btn.setMinimumSize(30, 30)
-
-        self.launcher_btn.resize(30, 30)
-        self.launcher_btn.setIcon(icon)
-        self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
-        self.launcher_btn.clicked.connect(self.open_launcher)
-
-        if getpass.getuser() in ('firegreen', 'max', 'zwib'):
-            self.message_btn = QtWidgets.QPushButton(self)
-            icon = resources.get_icon(('icons.flow', 'note'))
-            self.message_btn.setMinimumSize(30, 30)
-
-            self.message_btn.resize(30, 30)
-            self.message_btn.setIcon(icon)
-            self.message_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
-            self.message_btn.clicked.connect(self.open_message_dialog)
-
-    @classmethod
-    def open_supa_network(cls):
-        import webbrowser
-        webbrowser.open(cls.SUPA_NETWORK)
-
-    @classmethod
-    def open_discord(cls):
-        import os
-        import time
-
-        if cls.SUPA_DISCORD_COMMAND:
-            os.system(cls.SUPA_DISCORD_COMMAND)
-            time.sleep(2)
-        os.startfile(cls.SUPA_DISCORD)
-
-    def open_message_dialog(self):
-        from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit
-        import json
-
-        dialog = QDialog(self.parentWidget())
-        dialog.setWindowTitle('Send a message to Kabaret user(s)')
-        main_layout = QVBoxLayout()
-        form_layout = QFormLayout()
-        form_layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        user_line_edit = QLineEdit(self)
-        user_line_edit.setText('*')
-        message_text = QTextEdit(self)
-        message_text.setText('')
-
-        form_layout.addRow("User(s) to send a message to", user_line_edit)
-        form_layout.addRow("Message", message_text)
-
-        main_layout.addLayout(form_layout)
-        main_layout.addWidget(buttons)
-
-        dialog.setLayout(main_layout)
-
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-
-        if dialog.exec_() == QDialog.Rejected:
-            return
-        self.session.publish(message=json.dumps(dict(
-            user=user_line_edit.text(),
-            content="%s send:\n\n%s" % (getpass.getuser(), message_text.toPlainText())
-        )))
-
-    def open_launcher(self):
-        from qtpy import QtWidgets
-
-        from smks_studio import launcher_dialog
-
-        if self.launcher_dialog:
-            self.launcher_dialog.close()
-
-        try:
-            self.launcher_dialog = launcher_dialog.LauncherDialog(self, self.session)
-            self.launcher_dialog.show()
-        except RuntimeError as e:
-            QtWidgets.QMessageBox.critical(self, "Launcher error", str(e))
 
 
 class MessageBoxLogger(logging.Handler):
@@ -272,12 +185,16 @@ class MessageBoxLogger(logging.Handler):
         Emit a record.
         """
         try:
-            msg = self.format(record)
+            try:
+                msg = record.message % record.args
+            except:
+                msg = record.message
             message_box = self.message_box()
             message_box.setText(msg)
             message_box.setIcon(self.level_to_icon[record.levelno])
             if self.window_parent:
-                self.window_parent.setWindowState((self.window_parent.windowState() & ~QtCore.Qt.WindowMinimized) | QtCore.Qt.WindowActive)
+                self.window_parent.setWindowState(
+                    (self.window_parent.windowState() & ~QtCore.Qt.WindowMinimized) | QtCore.Qt.WindowActive)
                 self.window_parent.raise_()
                 self.window_parent.activateWindow()
             message_box.exec_()
@@ -288,7 +205,6 @@ class MessageBoxLogger(logging.Handler):
 
 
 class StreamRedirection(object):
-
     LOG_PATH = './.logs'
 
     def __init__(self, original_stream):
@@ -410,7 +326,6 @@ class MessageHandlerActor(Actor):
 
 
 class SmksGuiSession(gui.KabaretStandaloneGUISession):
-
     LOG_PATH = './.errors'
 
     def __init__(self, session_name='Standalone', tick_every_ms=10, debug=False):
@@ -442,7 +357,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             handler = MessageBoxLogger(self.main_window_manager.main_window)
             handler.setLevel(logging.INFO)
             smks_logger.addHandler(handler)
-            handler = logging.StreamHandler(open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
+            handler = logging.StreamHandler(
+                open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
             handler.setLevel(logging.WARN)
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
@@ -458,6 +374,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
 
+            formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(traceback)s')
+            handler = logging.StreamHandler(sys.stderr)
+            handler.setLevel(logging.WARN)
+            handler.setFormatter(formatter)
+            k_logger.addHandler(handler)
+
         k_logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
     def end_log(self):
@@ -465,16 +387,27 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         sys.stderr.close()
         sys.stdout = self._orig_stdout
         sys.stderr = self._orig_stderr
+        
+    def create_window_manager(self):
+        return CustomWindowManager.create_window(self)
 
     def start(self):
         import logging
         from qtpy import QtWidgets
 
         app = QtWidgets.QApplication(sys.argv)
+
         QtWidgets.QApplication.setOrganizationName("Supamonks")
         QtWidgets.QApplication.setApplicationName("Kabaret")
         self.main_window_manager = self.create_window_manager()
+        mw = self.main_window_manager.main_window
+
+        style = SmksStyle()
+        StylesManager.get().apply_style(SmksStyle.STYLE_NAME)
+        style.apply(mw)
         self.main_window_manager.install()
+
+        mw.resize(900, 700)
 
         self.start_log(self.debug_mode)
         timer = QtCore.QTimer(self.main_window_manager.main_window)
@@ -499,7 +432,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             pass
 
     def register_view_types(self):
-        super(SmksGuiSession, self).register_view_types()
+        from .flow_view import SmksFlowView
+        type_name = self.register_view_type(SmksFlowView)
+        self.add_view(type_name)
 
         type_name = self.register_view_type(SmksSessionToolBar)
         self.add_view(type_name)
