@@ -16,12 +16,14 @@ from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd, Actor
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, DockWidget
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
+from kabaret.app import resources
 
 from kabaret.flow_button_pages import button_home
 
 from .style import SmksStyle
 from .subtitlebar import CustomTitleBar
 from .toolbar import SmksSessionToolBar
+
 
 from smks_studio.resources import gui as _  # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
@@ -113,7 +115,32 @@ class OrganProjectMap(ProjectsMap):
     create_organ_project = flow.Child(CreateOrganProjectAction)
 
 
+class ChooseImageAction(flow.Action):
+
+    _value = flow.Parent()
+    _project = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        picture = self._value.get()
+        filename = QtWidgets.QFileDialog.getOpenFileName(None, "Open Image", picture,
+                                                         "Image Files (*.png *.jpg *.bmp)")
+        if filename[0]:
+            self._value.set(filename[0])
+
+
+class ThumbnailValue(button_home.ThumbnailValue):
+    '''
+    A Value with a preset action that generate a thumbnail resource
+    identifier from a bunch of choices.
+    '''
+    choose_image = flow.Child(ChooseImageAction).ui(label="Choose File...")
+
+
 class ProjectSettings(button_home.ProjectSettings):
+    thumbnail = flow.Param('', ThumbnailValue).watched()
     status = flow.Param('WIP', ProjectStatusChoiceValue).watched()
 
     def __init__(self, parent, name):
@@ -407,7 +434,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         style.apply(mw)
         self.main_window_manager.install()
 
-        mw.resize(900, 700)
+        mw.resize(950, 700)
 
         self.start_log(self.debug_mode)
         timer = QtCore.QTimer(self.main_window_manager.main_window)

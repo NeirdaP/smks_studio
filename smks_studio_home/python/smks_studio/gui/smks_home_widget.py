@@ -50,7 +50,7 @@ class ProjectButton(QtWidgets.QPushButton):
         settings = self.get_settings_object()
         settings = settings.as_dict()
         thumbnail = settings.get('thumbnail')
-        color = settings.get('color')
+        color = settings.get('color') or "#568978"
 
         status = info.get('status', 'NSY')
         if status:
@@ -103,19 +103,21 @@ class ProjectButton(QtWidgets.QPushButton):
         layout.addWidget(self.separator, 5, alignment=QtCore.Qt.AlignCenter)
         layout.addWidget(self.title_lbl, 20, alignment=QtCore.Qt.AlignCenter)
         layout.addWidget(self.status_lbl, 5, alignment=QtCore.Qt.AlignCenter)
+        layout.addStretch(5)
 
         self.clicked.connect(self.goto_project)
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.on_context_menu)
         self.setMinimumSize(layout.minimumSize())
+        self.setStyleSheet("QPushButton {border-bottom: 5px solid %s;"
+                           "border-bottom-right-radius:0; border-bottom-left-radius:0;} " % color)
 
     def resizeEvent(self, event):
         orig_size = self.thumbnail.size()
-        w = min(orig_size.width(), self.width())
-        h = min(orig_size.height(), self.height()*0.5)
-        if h > w:
-            h = w * orig_size.height() / orig_size.width()
-        else:
+        w = min(orig_size.width(), self.width()*0.8)
+        h = w * orig_size.height() / orig_size.width()
+        if h > self.height() * 0.5:
+            h = self.height() * 0.5
             w = h * orig_size.width() / orig_size.height()
         self.scaled_thumbnail = self.thumbnail.scaled(w, h, mode=QtCore.Qt.SmoothTransformation)
         self.thumbnail_lbl.setPixmap(self.scaled_thumbnail)
