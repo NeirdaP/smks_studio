@@ -207,7 +207,6 @@ class SmksButtonHomePage(ButtonHomePage):
             home_settings = self.get_home().home_settings
             button_height = home_settings.button_height.get()
             default_thumbnail = home_settings.default_thumbnail.get()
-            self.project_buttons['Working On'] = []
             self.project_buttons['WIP'] = []
             self.project_buttons['All'] = []
             for name, info in projects_infos:
@@ -219,11 +218,6 @@ class SmksButtonHomePage(ButtonHomePage):
                     self.project_buttons[status] = []
                 self.project_buttons[status].append(b)
                 self.project_buttons['All'].append(b)
-                if info.get("working_on"):
-                    self.project_buttons['Working On'].append(b)
-
-            if not self.project_buttons['Working On'] or len(self.project_buttons['Working On']) == len(projects_infos):
-                del self.project_buttons['Working On']
 
             labels = []
             for status in self.project_buttons:

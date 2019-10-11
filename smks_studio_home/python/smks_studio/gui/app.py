@@ -130,12 +130,17 @@ class Run_Action(Cmd):
 
 
 class UserType(flow.values.ChoiceValue):
+    _user = flow.Parent()
+
     ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Prod', 'Tech', 'Sup', 'Other'
-    CHOICES = ['Artist', 'Prod', 'Tech', 'Other']
+    CHOICES = [ARTIST, PROD, TECH, SUP, OTHER]
 
     @classmethod
     def default(cls):
         return cls.CHOICES[0]
+
+    def _fill_ui(self, ui):
+        ui['editable'] = not self._user.is_admin()
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -330,6 +335,12 @@ class User(flow.Object):
     def projects_list(self):
         return [project.get().name() for project in self.working_projects.mapped_items()]
 
+    def is_manager(self):
+        return self.is_admin() or self.type.get() == UserType.PROD
+
+    def is_admin(self):
+        return self.type.get() in (UserType.TECH, UserType.SUP)
+
 
 class Users(flow.Map):
 
@@ -402,11 +413,10 @@ class SmksFlow(Flow):
     def get_projects_info(self):
         user = self.users_root.current_user()
         projects_info = super(SmksFlow, self).get_projects_info()
+        if user.is_admin():
+            return projects_info
         user_projects = user.projects_list()
-        in_all = user.type.get() in (UserType.TECH, UserType.SUP)
-        for project_info in projects_info:
-            project_info[1]['working_on'] = in_all or project_info[0] in user_projects
-        return projects_info
+        return [project_info for project_info in projects_info if project_info[0] in user_projects]
 
     def add_user(self, username):
         self.users_root.add_user(username)
@@ -540,7 +550,7 @@ class SmksHome(button_home.ButtonHome):
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
         current_user = self.root().flow_actor.current_user()
-        ui['editable'] = current_user.type.get() in (UserType.TECH, UserType.SUP) or current_user.name() == "firegreen"
+        ui['editable'] = current_user.is_manager()
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
