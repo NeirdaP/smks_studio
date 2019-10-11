@@ -143,7 +143,8 @@ class LauncherDialog(QtWidgets.QDialog):
                 group_box = QtWidgets.QGroupBox(self)
                 group_box.setTitle(group)
                 group_layout = FlowLayout()
-                # group_layout.setSpacing(5)
+                group_layout.setSpacing(4)
+                group_layout.setContentsMargins(8,4,8,8)
                 group_box.setLayout(group_layout)
 
                 main_layout.addWidget(group_box)

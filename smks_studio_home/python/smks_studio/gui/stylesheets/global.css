@@ -1,10 +1,10 @@
 * {
- border-color: palette(dark);
  color: palette(window-text);
 }
 
 QAbstractButton {
     color: palette(button-text);
+    border: none;
 }
 
 QLineEdit, QAbstractViewItem, QAbstractScrollArea
@@ -34,17 +34,23 @@ QToolBar {
     border-width: 0;
     border-bottom: 5px solid;
     border-color: palette(highlight);
-    padding: 5px;
+    padding: 2px;
 }
 
-QToolBar QAbstractButton{
+QToolBar QPushButton {
     background-color: palette(midlight);
     border-width: 0;
-    border-bottom-width: 2px;
-    border-color: palette(highlight);
+    border-bottom: 2px solid palette(highlight);
     padding: 2px;
-    margin-left: 2px;
+    margin: 2px;
 }
+
+QToolBar QToolButton {
+    border-bottom: 2px solid palette(highlight);
+    padding: 3px;
+    margin: 0;
+}
+
 
 /********** Dialog **************/
 
@@ -140,12 +146,10 @@ View QToolButton[circle="true"] {
 }
 
 View QToolButton[no_border="true"]{
-    border-width: 1px;
     border-color: transparent;
 }
 
 View QToolButton[no_border="true"]:hover {
-    border-width: 1px;
     border-color: palette(highlight);
 }
 
@@ -157,10 +161,7 @@ QToolButton {
     padding: 1px;
     height: 22px;
     min-width: 22px;
-    margin: 4px;
-    border-style: solid;
-    border-width: 1px;
-    border-color: palette(button-text);
+    margin: 2px;
     color: palette(button-text);
 }
 

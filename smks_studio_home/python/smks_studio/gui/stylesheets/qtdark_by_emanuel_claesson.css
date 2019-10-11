@@ -51,21 +51,17 @@ QRadioButton::indicator, QCheckBox::indicator {
 }
 
 QRadioButton::indicator::unchecked, QCheckBox::indicator::unchecked {
-	border: 1px solid palette(midlight);
 	background: none;
 }
 
 QRadioButton::indicator:unchecked:hover, QCheckBox::indicator:unchecked:hover {
-	border: 1px solid palette(light);
 }
 
 QRadioButton::indicator::checked, QCheckBox::indicator::checked {
-	border: 1px solid palette(midlight);
 	background: palette(midlight);
 }
 
 QRadioButton::indicator:checked:hover, QCheckBox::indicator:checked:hover {
-	border: 1px solid palette(light);
 	background: palette(light);
 }
 
@@ -243,7 +239,6 @@ QAbstractSpinBox {
 }
 
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
-	border: 1px solid palette(midlight);
 	background: palette(mid);
 	subcontrol-origin: border;
 }
