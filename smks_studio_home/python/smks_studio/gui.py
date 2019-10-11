@@ -71,8 +71,6 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     
     def __init__(self, *args, **kwargs):
-        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
-
         super(SmksSessionToolBar, self).__init__(*args, **kwargs)
         self.supa_network_btn = None
         self.init_supa_network_btn()
@@ -80,12 +78,14 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn = None
         self.init_launcher_btn()
 
-        self.flow_view = self.session.find_view(FlowView.view_type_name())
-
         actions = self.actions()
         sep_action = self.insertSeparator(actions[4])
         self.insertWidget(sep_action, self.launcher_btn)
         self.insertWidget(sep_action, self.supa_network_btn)
+
+    def flow_view(self):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+        return self.session.find_view(FlowView.view_type_name())
 
     def init_supa_network_btn(self):
         from qtpy import QtWidgets
@@ -136,9 +136,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         type_name = self.register_view_type(SmksSessionToolBar)
         self.add_view(type_name)
 
-        type_name = self.register_view_type(ScriptView)
-        self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
-
+        if script_view:
+            type_name = self.register_view_type(script_view)
+            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
         if got_files:
             type_name = self.register_view_type(BrowserView)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)

@@ -128,6 +128,9 @@ class TextPadEditor(EditAction):
     def _get_edited_object(self):
         return None
 
+    def _get_edited_object(self):
+        return None
+
 
 class SublimeTextEditor(EditAction):
     LABEL = 'SublimeText'
