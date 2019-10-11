@@ -2,7 +2,7 @@ import re
 
 from qtpy import QtWidgets, QtGui, QtCore
 
-from finder import ReplaceState
+from .finder import ReplaceState
 
 
 class FinderHighLighter(QtGui.QSyntaxHighlighter):

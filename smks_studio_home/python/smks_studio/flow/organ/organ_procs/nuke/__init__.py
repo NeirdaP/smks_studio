@@ -1,1 +1,1 @@
-import read_check
+from . import read_check

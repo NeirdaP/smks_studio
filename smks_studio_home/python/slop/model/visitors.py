@@ -6,6 +6,7 @@
 
 from . import opinions
 
+
 class _Visitor(object):
     def __init__(self, scene, active_only=True):
         super(_Visitor, self).__init__()

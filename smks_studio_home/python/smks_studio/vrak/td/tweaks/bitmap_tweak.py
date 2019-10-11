@@ -25,7 +25,6 @@ class BitmapTweak(GeomWithTargets):
         parts = path.split('<')
         pattern = [parts[0]]
         for part in parts[1:]:
-            print part
             tail, head = part.split('>', 1)
             pattern.append(head)
             pattern = '*'.join(pattern)
@@ -150,13 +149,13 @@ class BitmapTweak(GeomWithTargets):
                         try:
                             file_path = self.localize(cook_context, file_path, self.local_dir)
                         except RuntimeError as e:
-                            print e.message + " for %r" % node.name()
+                            cook_context.log(str(e) + " for %r" % node.name())
 
                     if proxy:
                         try:
                             file_path = self.map_to_proxy(cook_context, file_path)
                         except RuntimeError as e:
-                            print e.message + " for %r" % node.name()
+                            cook_context.log(str(e) + " for %r" % node.name())
 
                     cook_context.debug_log('Forcing file for %s : %s' % (node.name(), file_path))
                     node.set('file', file_path)

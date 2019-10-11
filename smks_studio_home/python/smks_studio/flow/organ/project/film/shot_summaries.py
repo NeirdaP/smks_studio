@@ -40,7 +40,6 @@ class Summaries(flow.Object):
             try:
                 asset = casting_item.asset.get()
             except:
-                print('error getting asset for', name)
                 continue
             if asset in seen_assets:
                 continue
@@ -78,7 +77,7 @@ class Summaries(flow.Object):
         casting = self.shot.casting
         
         infos = []
-        for name, casting_item in casting.iteritems():
+        for name, casting_item in casting.items():
             infos.append(name+casting_item.hair.summary())
             
         self.hair_status.set('<br><br>'.join(infos))

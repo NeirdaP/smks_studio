@@ -78,7 +78,6 @@ class RenderVersion(flow.values.ChoiceValue):
     _create_action = flow.Parent()
 
     def choices(self):
-        print('--------- FETCH VERSION LIST ----------', self.oid())
         script = self._create_action._polish.script
         versions = script.get_incremental_versions()
         next = script.get_next_version(versions) + ' (Will be created)'
@@ -155,7 +154,6 @@ class PolishInputChoices(flow.values.MultiChoiceValue):
         return sorted(self._choices.keys())
 
     def get_inputs(self):
-        print self._choices, self.get()
         return [self._choices[key] for key in self.get()]
 
 

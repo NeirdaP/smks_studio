@@ -1,6 +1,7 @@
 import os
 import time
 import tempfile
+import logging
 
 from kabaret import flow
 
@@ -88,7 +89,7 @@ class CloneAction(flow.Action):
                 dest_path = scene.path()
                 ok, why = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
                 if not ok:
-                    print "Cannot Publish %s: %s" % (dest_path, why)
+                    logging.getLogger('kabaret.organ').error("Cannot Publish %s: %s" % (dest_path, why))
                 else:
                     rvs = utils.get_rvs(dest_path, lambda x: None)
                     rvs.validate_version('HEAD')

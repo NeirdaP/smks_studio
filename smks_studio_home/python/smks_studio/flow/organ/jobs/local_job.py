@@ -285,6 +285,7 @@ class MayaLocalJob(LocalJob):
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
+
         subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
 
 

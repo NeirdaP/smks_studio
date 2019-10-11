@@ -51,7 +51,6 @@ def select_visible_assets(maya, frame, layout):
         cameras = cameras + [cam_name for cam_name in maya_cameras if render_cam in cam_name]
 
     if cameras:
-        print "Use camera: %r" % cameras[0]
         visible_assets_in_cameras(maya, cameras[0], frame)
     else:
         raise RuntimeError("No valid cameras !")
@@ -651,7 +650,7 @@ class ShotLine(QtWidgets.QWidget):
         p.setRenderHint(p.Antialiasing, True)
         p.setPen(QtCore.Qt.NoPen)
         p.setBrush(QtGui.QBrush(QtGui.QColor('#901040')))
-        p.drawRect(self._time_offset-self.frame_width/2, 0, self.frame_width, self.height())
+        p.drawRect(self._time_offset-int(self.frame_width/2), 0, self.frame_width, self.height())
         
         # Shots
         p.setRenderHint(p.Antialiasing, False)
@@ -661,14 +660,14 @@ class ShotLine(QtWidgets.QWidget):
         
         # Frame center:
         p.setRenderHint(p.Antialiasing, True)
-        aw = self.width()/2
+        aw = int(self.width()/2)
         f = self.frame_at(aw)
         p.setPen(QtCore.Qt.NoPen)
         #p.setBrush(QtGui.QBrush(QtGui.QColor('#109040')))
         p.setBrush(QtCore.Qt.NoBrush)
         p.setPen(QtGui.QPen(QtGui.QColor('#109040')))
         p.drawRect(aw, 0, self.frame_width, self.height())
-        p.drawText(aw, self.height()/2, ' %i' % (f,))
+        p.drawText(aw, int(self.height()/2), ' %i' % (f,))
         
     def _set_playback_range(self, shot):
         self._maya.cmds.playbackOptions(min=shot.first, max=shot.last)
@@ -905,14 +904,11 @@ class LayoutPanel(QtWidgets.QWidget):
         shots = sorted([ (shot.shot_name, shot) for shot in self.shot_line.shots() ])
         last_last = None
         for _, shot in shots:
-            print('...', _)
             if last_last is None:
                 last_last = shot.last
-                print('  first one...')
                 continue
             new_first = last_last+1
             new_last = new_first+shot.nb_frames
-            print('   ', new_first, new_last)
             last_last = new_last
             shot.set_first(new_first)
             shot.set_last(new_last)

@@ -8,6 +8,7 @@ import logging
 import kabaret.flow as flow
 from .entry import Entry
 from ..path import FolderMixin
+from .. import url_to_path
 
 # smks_studio.flow.neopipe imports
 from ...action.edit_action import EditAction, ExploreEditAction, ExtensionBasedEditAction, TextEditorsAction
@@ -30,11 +31,18 @@ class _ConnectFileToFolderConnectAction(flow.ConnectAction):
     
     _browser = flow.Parent()
 
+    def filter_url(self, urls):
+        urls = [url_to_path(url.replace('file:', '')) for url in urls]
+        return [url for url in urls if os.path.exists(url)]
+
     def accept_label(self, objects, urls):
-        if [ url for url in urls if os.path.exists(url) ]:
-            return 'Drop %i File(s) here' % (len(urls))
+        urls = self.filter_url(urls)
+        if urls:
+            return '%s %i File(s) here' % (self.ACTION_NAME, len(urls))
+        return None
 
     def run(self, objects, urls):
+        urls = self.filter_url(urls)
         self._do_it(urls)
 
     def _do_it(self, urls):
@@ -48,17 +56,19 @@ class CopyFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
     def _do_it(self, urls):
         for path in urls:
             self._browser.copy_file_here(path)
-        self._browser._refresh()
+        self._browser.refresh_cache()
+        self._browser.touch()
 
 
 class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
     
-    ACTION_NAME = 'Move'
+    ACTION_NAME = 'Move /!\\'
 
     def _do_it(self, urls):
         for path in urls:
             self._browser.move_file_here(path)
-        self._browser._refresh()
+        self._browser.refresh_cache()
+        self._browser.touch()
 
 
 class CreateSubfolderAction(flow.Action):
@@ -125,21 +135,8 @@ class ImportFileAction(flow.Action):
         if ok:
             if os.path.exists(filename):
                 self.last_directory.set(os.path.dirname(filename))
-            destination_folder = self._dest_directory.path.get()
-            try:
-                os.makedirs(destination_folder)
-            except OSError:
-                pass
-            destination_file = os.path.join(destination_folder, os.path.basename(filename))
-            if os.path.exists(destination_file):
-                base, ext = os.path.splitext(destination_file)
-                i = 1
-                backup = base + ".%04d" % i + ext
-                while os.path.exists(backup):
-                    i = i + 1
-                    backup = base + ".%04d" % i + ext
-                shutil.copyfile(destination_file, backup)
-            shutil.copyfile(filename, destination_file)
+            self._dest_directory.copy_file_here(filename)
+            self._dest_directory.refresh_cache()
             self._dest_directory.touch()
 
 
@@ -195,7 +192,9 @@ class Browser(flow.DynamicMap):
             self._entry_cache[attr_name] = e
 
     def ensure_cache_is_updated(self):
-        if self._entry_cache is None:
+        if not os.path.exists(self.path.get()):
+            return
+        if len(self._entry_cache) != len(os.listdir(self.path.get())):
             self.refresh_cache()
 
     def has_mapped_name(self, name):
@@ -203,7 +202,7 @@ class Browser(flow.DynamicMap):
         return name in self._entry_cache.keys()
 
     def mapped_names(self, page_num=0, page_size=None):
-        self.refresh_cache()
+        self.ensure_cache_is_updated()
         return sorted(self._entry_cache.keys())
 
     def _configure_child(self, child):
@@ -244,28 +243,37 @@ class Browser(flow.DynamicMap):
     def get_import_path(self):
         return self.path.get()
 
-    def copy_file_here(self, path):
+    def prepare_destination_path(self, path):
         dst = self.get_import_path()
-        if not os.path.exists(dst):
+        try:
             os.makedirs(dst)
-        shutil.copy(path, dst)
+        except OSError:
+            pass
+        destination_file = os.path.join(dst, os.path.basename(path))
+        if os.path.exists(destination_file):
+            base, ext = os.path.splitext(destination_file)
+            i = 1
+            backup = base + ".%04d" % i + ext
+            while os.path.exists(backup):
+                i = i + 1
+                backup = base + ".%04d" % i + ext
+            shutil.copyfile(destination_file, backup)
+        return destination_file
+
+    def copy_file_here(self, path):
+        shutil.copyfile(path, self.prepare_destination_path(path))
 
     def move_file_here(self, path):
-        dst = self.get_import_path()
-        if not os.path.exists(dst):
-            os.makedirs(dst)
-        shutil.move(path, dst)
+        shutil.move(path, self.prepare_destination_path(path))
 
     def clear(self):
         item_names = self._entry_cache.keys()
-        self._entry_cache.clear()
-
         for name in item_names:
             try:
                 self._mng.destroy_child(name)
             except flow.MissingChildError:
-                # was not yet instantiated, nothing to destroy
-                pass
+                pass  # not yet instantiated
+        self._entry_cache.clear()
 
         
 class OpenAction(ExtensionBasedEditAction):
@@ -408,7 +416,7 @@ class ConvertVideoAction(EditAction):
         preset = self.conversion_preset.get_preset()
 
         args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
-        print args
+        logging.getLogger('kabaret.organ.file').debug(repr(args))
         return args
 
     def run(self, button):
@@ -486,12 +494,11 @@ class PDPlayer(EditAction):
             meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
         command = [executable]
         data = {}
-        print "Loading meta: %r" % meta_file
+        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
                 data = json.load(fp)
             sound = data.get("sound")
-            print "Loading sound: %r" % sound
             if sound:
                 sound_path = os.path.join(directory, sound["filename"])
                 command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
@@ -508,7 +515,6 @@ class PDPlayer(EditAction):
                 command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
         if self.occ_multiply.get():
             command.append('--blend=multiply')
-        print command
         return command
 
 
@@ -617,7 +623,6 @@ class MrViewer(EditAction):
                 return parent.get_image_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().admin.default_settings.maya
 
 

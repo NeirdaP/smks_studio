@@ -240,7 +240,6 @@ class PluginEnvironment(flow.Object):
         maya.utils.executeDeferred(
             "import maya.cmds as cmds\n"
             "if not cmds.pluginInfo('%(plugin_file)s', loaded=True, q=True):\n"
-            "\tprint('Loading %(plugin_file)s Plugin...')\n"
             "\tcmds.loadPlugin('%(plugin_file)s')" % {'plugin_file': plugin_file}
         )
 
@@ -306,7 +305,7 @@ class Environment(flow.Object):
         if child_value is self.user_override:
             current_user_override = self.get_user_overrides()
             changed = False
-            for key, value in self.user_override.get().iteritems():
+            for key, value in self.user_override.get().items():
                 if value != current_user_override.get(key, ""):
                     current_user_override[key] = value
                     changed = True
@@ -391,7 +390,16 @@ class Environment(flow.Object):
         else:
             self._env = dict()
         self.setup(context, for_rendering)
-        self._env = dict([(str(key), str(value)) for key, value in self._env.items()])
+        new_env = dict()
+        for key, value in self._env.items():
+            new_env[str(key)] = str(value)
+        if for_rendering:
+            for key, value in new_env.items():
+                if ';' in value:
+                    new_env[key] = ';'.join(path for path in value.split(';') if 'D:' not in path and 'C:' not in path)
+                elif 'D:' in value or 'C:' in value:
+                    del new_env[key]
+        self._env = new_env
         return self._env
 
     def setup_context_oid(self, context_oid):
@@ -452,7 +460,6 @@ class Environment(flow.Object):
         self.setup_smks_studio_home()
         self.setup_kabaret_variable()
         self.setup_editor_variable(for_rendering)
-
 
     def status(self):
         try:

@@ -103,25 +103,18 @@ class Stage(opinions.Group):
         self._need_save = False
 
         self._filename_label = '<UntitledStage>'
-        if filename:
-            protocol_file = session.get_read_protocol(filename)
-            filename = protocol_file.cleaned_up_url()
-            self._filename_label = protocol_file.as_label()
+        protocol_file = None
         self._filename = filename
-        
         self._scene = None
-
-        if filename:
-            if protocol_file.read_exists():
+        if self._filename:
+            protocol_file = session.get_read_protocol(filename)
+            self._filename = protocol_file.cleaned_up_url()
+            self._filename_label = protocol_file.as_label()
+            if self._filename and protocol_file.read_exists():
                 self.read()
-            else:
-                print('New Stage', filename)
 
     def uid(self):
-        if not self._session:
-            raise Exception('Stage without Session?!?')
-            return None
-        return (self._session.get_stage_id(self),)
+        return (self._session.get_stage_id(self), )
 
     def label(self):
         return '[%s%s]'%(
@@ -163,27 +156,20 @@ class Stage(opinions.Group):
         if not protocol_file.read_exists():
             raise Exception('File %r does not exist, cannot read stage.'%(self._filename,))
         
-        print('Reading Stage', self._filename)
         local_filename = protocol_file.get_read_local_filename()
-        if local_filename != self._filename:
-            print('   (local filename resolved to %r)'%(local_filename,))
-            
         reader = Reader(self)
         value_types_context = self.session().plugins().get_value_type_namespace().as_context()
         
         protocol_file.read_starting()
         try:
-            execfile(local_filename, reader.make_context(value_types_context))
+            exec(open(local_filename).read(), reader.make_context(value_types_context))
         except Exception as err:
             import traceback
             traceback.print_exc()
-            print(value_types_context)
             protocol_file.read_failed()
             raise Exception('Error reading stage file %r:\n    %s'%(self._filename, err))
 
         self._need_save = False
-        print('Stage Loaded.')
-
         protocol_file.read_succeed()
 
     def save(self, allow_overwrite=False):
@@ -194,10 +180,7 @@ class Stage(opinions.Group):
         if protocol_file.write_exists() and not allow_overwrite:
             raise Exception('File %r exists, you must allow overwrite.'%(self._filename,))
 
-        print('Saving Stage', self._filename)
         local_filename = protocol_file.get_write_local_filename()
-        if local_filename != self._filename:
-            print('   (local filename resolved to %r)'%(local_filename,))
 
         content = ['#\n# SLOP Stage File\n#\n']
 

@@ -222,7 +222,7 @@ class UpdateForAnimJob(MayaLocalJob):
                 with open(script):
                     return script
             except RuntimeError as e:
-                logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (e.message, script))
+                logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (str(e), script))
         return None
     
     def on_validated_for_anim(self):

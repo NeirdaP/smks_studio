@@ -708,7 +708,6 @@ class Standard_Base(SN_Material):
         if refraction_ent is None:
             refr = None
         else:
-            print 'Refractive material, activating refraction....'
             refr = self.create_refr(scene, cook_context)
 
         brdf = self.create_brdf(scene, cook_context, diff, refl, refr)

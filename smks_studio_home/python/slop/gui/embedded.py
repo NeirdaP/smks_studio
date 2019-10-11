@@ -13,7 +13,7 @@ from slop.gui.widgets import main_window
 from slop.gui import resources
 
 
-def show(title='SLOP', parent=None, argv=[]):
+def show(title='SLOP', parent=None, argv=None):
     global MAIN_WIN
     
     if MAIN_WIN is None:

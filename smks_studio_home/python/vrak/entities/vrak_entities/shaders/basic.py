@@ -40,7 +40,6 @@ class BasicShader(VrayShadingNetwork):
             result_b=None,
             sum=None,
         )
-        print lambert
         self.set_vray_param(render_context, lambert, 'color_a', self.color)
 
         diffuse = self._create(

@@ -260,7 +260,6 @@ class SubmitVersion(flow.values.ChoiceValue):
         return [next]+versions
 
     def set_new_version(self):
-
         self.set(self.choices()[0])
 
     def get(self):
@@ -311,18 +310,22 @@ def get_render_eids_from_vrak(vrak_path, result_flag):
     print Render items id of the vrak stage between result_flag
     :param result_flag:
     """
-    from slop.app.script_app import ScriptApp
+    import sys
     import json
+
+    from slop.app.script_app import ScriptApp
 
     title = 'Get Render Eids'
 
     eids = []
     slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
     scene = slop_app.session().stage().scene(refreshed=True)
-    for item_id, item in scene.iteritems():
+    for item_id, item in scene.items():
         if item.is_active() and item.is_branch_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
             eids.append(item_id)
-    print result_flag, json.dumps(eids), result_flag
+    sys.stdout.write(result_flag)
+    sys.stdout.write(json.dumps(eids))
+    sys.stdout.write(result_flag)
 
 
 class UpdateEidsFromVrakAction(flow.Action):
@@ -876,7 +879,6 @@ class MusterSubmitGroup(flow.Object):
                 return parent.get_maya_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().get_default_settings().maya
 
     def do_submit(self):

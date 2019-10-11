@@ -1,17 +1,7 @@
-'''
-
-to reload code in maya:
-
-import smks_studio.organ.assets.maya.playblast_manager
-reload(smks_studio.organ.assets.maya.playblast_manager)
-import smks_studio.flow.organ.organ_procs.maya.playblast_gui
-reload(smks_studio.flow.organ.organ_procs.maya.playblast_gui)
-
-'''
-
 import time
 import traceback
 import tempfile
+import logging
 import os
 
 from qtpy import QtCore
@@ -469,7 +459,7 @@ class PlayBlastParams(CtrlWidget):
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
-        self.async = self._add_bool(group, 'Asynchrone')
+        self.asynchronous = self._add_bool(group, 'Asynchrone')
 
         reset_butt, = self._add_buttons(self, 'Reset Options')
         self.connect(reset_butt, QtCore.SIGNAL('clicked(bool)'), self.set_defaults)
@@ -592,21 +582,19 @@ class PlayBlastParams(CtrlWidget):
         return True
     
     def on_set_size_from_montage_range(self):
-        print('on_set_size_from_montage_range')
         try:
             first, last = self.playblast_panel.manager.get_montage_range()
         except Exception as err:
-            print('Error getting range from Montage:\n'+str(err))
+            logging.getLogger('kabaret.organ.playblast').error('Error getting range from Montage:\n'+str(err))
             return False
         self.set_range(first, last)
         return True
     
     def on_set_size_from_render_setting(self):
-        print('on_set_size_from_render_setting')
         try:
             w, h = self.playblast_panel.manager.get_render_size()
         except Exception as err:
-            print('Error getting size from Render:\n'+str(err))
+            logging.getLogger('kabaret.organ.playblast').error('Error getting size from Render:\n'+str(err))
             return False
         self.set_size(w, h)
         return True
@@ -652,12 +640,12 @@ class PlayBlastParams(CtrlWidget):
 
         try:
             ret['camera'] = self.camera.currentText()
-        except Exception, e:
+        except Exception as e:
             raise self.ParamError('Camera')
 
         try:
             ret['sound'] = self.sound.currentText()
-        except Exception, e:
+        except Exception as e:
             raise self.ParamError('Sound')
 
         if ret['start'] >= ret['end']:
@@ -850,7 +838,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_refresh(self):
         try:
             history = self.playblast_panel.manager.get_history()
-        except playblast_manager.PlayblastError, err:
+        except playblast_manager.PlayblastError as err:
             QtWidgets.QMessageBox.critical(
                 self, 'Supa Blast Error', str(err)
             )
@@ -875,7 +863,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_extract_blast_images(self, blast):
         try:
             self.playblast_panel.manager.extract_blast_images(blast)
-        except playblast_manager.PlayblastError, err:
+        except playblast_manager.PlayblastError as err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Extract Images',
@@ -885,7 +873,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_make_blast_movie(self, blast):
         try:
             self.playblast_panel.manager.make_blast_movie(blast)
-        except playblast_manager.PlayblastError, err:
+        except playblast_manager.PlayblastError as err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Make Movie',
@@ -895,7 +883,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_blast_missing_range(self, blast):
         try:
             self.playblast_panel.manager.blast_missing_range(blast)
-        except playblast_manager.PlayblastError, err:
+        except playblast_manager.PlayblastError as err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Blast Missing Ranges',
@@ -914,7 +902,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             if button == QtWidgets.QMessageBox.No:
                 return
         publish_message, ok = QtWidgets.QInputDialog.getText(
-            self, 'Supa Blast - Publish', 'Publish Message'
+            self, 'Supa Blast - Publish', 'Publish Message', echo=QtWidgets.QLineEdit.Normal
         )
         if not ok:
             return
@@ -935,7 +923,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
 
         try:
             self.playblast_panel.manager.publish_blast(blast, publish_message, validate)
-        except playblast_manager.PlayblastError, err:
+        except playblast_manager.PlayblastError as err:
             traceback.print_exc()
             QtWidgets.QMessageBox.information(
                 self, 'Supa Blast - Publish',
@@ -987,7 +975,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
     def get_blast_options(self):
         try:
             return self.param_panel.get_blast_options()
-        except self.param_panel.ParamError, err:
+        except self.param_panel.ParamError as err:
             QtWidgets.QMessageBox.critical(
                 self, 'Supa Blast Error', str(err)
             )
@@ -1023,8 +1011,9 @@ class PlayBlastPanel(QtWidgets.QWidget):
         import sys
         import subprocess
         import maya.cmds
-        import playblast_async  # check module
         import threading
+
+        import smks_studio.flow.organ.organ_procs.maya.playblast_async as playblast_async  # check module
 
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
         type = params.pop('type')
@@ -1057,9 +1046,9 @@ class PlayBlastPanel(QtWidgets.QWidget):
         elif blast.has_mov:
             self.history_panel.on_play_movie(blast)
 
-    def blast(self, params, async):
+    def blast(self, params, asynchronous):
         try:
-            if async:
+            if asynchronous:
                 self._blast_async(params)
                 self.history_panel.on_refresh()
                 return
@@ -1076,20 +1065,18 @@ class PlayBlastPanel(QtWidgets.QWidget):
     def on_blast_mov(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.MOV
-        print('Supa Blast Movie:', params)
-        self.blast(params, async=self.param_panel.async.isChecked())
+        self.blast(params, asynchronous=self.param_panel.asynchronous.isChecked())
 
     def on_blast_seq(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.SEQ
-        print('Supa Blast Sequence:', params)
-        self.blast(params, async=self.param_panel.async.isChecked())
+        self.blast(params, asynchronous=self.param_panel.asynchronous.isChecked())
 
 
 def show_panel(montage_range_value, play_seq_action,
                play_movie_action, play_bab_action, explore_action,
                publish_blast_action, default_camera, local_path, scene_path):
-    import utils
+    from . import utils
     try:
         mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 

@@ -7,8 +7,6 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from ...action.maya import MayaEnv2015
-
 from ...file.path import FolderMixin
 from ...file.reviewable import ReviewableFolder
 from ...file.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
@@ -23,7 +21,9 @@ def render_blast(
 ):
     import os
     import tempfile
-    import glob, shutil
+    import glob
+    import shutil
+    import logging
 
     from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     from smks_studio.flow.organ.organ_procs.assets.maya import playblast_manager
@@ -31,6 +31,7 @@ def render_blast(
     NB_STEPS = 10
 
     worker.set_log_filename(log_filename)
+    logger = logging.getLogger('kabaret.organ.blast')
 
     _tmp_directory = tempfile.mkdtemp(suffix=os.path.basename(anim_scene.split('.')[0]), prefix='blast_')
     blast_path = os.path.join(_tmp_directory, blast_name)
@@ -58,13 +59,13 @@ def render_blast(
     worker.set_progress(7, NB_STEPS, 'Transfer')
     to_copy = glob.glob1(blast_path, file_pattern)
     for name in to_copy:
-        print('Copying %s -> %s' % ('%s/%s' % (blast_path, name), output_folder))
+        logger.info('Copying %s -> %s' % ('%s/%s' % (blast_path, name), output_folder))
         shutil.copyfile('%s/%s' % (blast_path, name), '%s/%s' % (output_folder, name))
     if meta_file:
-        print('Copying %s -> %s' % (blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file))))
+        logger.info('Copying %s -> %s' % (blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file))))
         shutil.copyfile(blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file)))
         if sound_file:
-            print('Copying %s -> %s' % (blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
+            logger.info('Copying %s -> %s' % (blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
             shutil.copyfile(blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file)))
     worker.set_progress(9, NB_STEPS, 'Cleaning')
     shutil.rmtree(_tmp_directory)
@@ -364,7 +365,7 @@ class BlastParams(flow.Object):
         self.params_ui = PlayBlastParams(dialog)
         self.params_ui.start.setText(str(self.first.get_default_value()))
         self.params_ui.end.setText(str(self.last.get_default_value()))
-        self.params_ui.async.setEnabled(False)
+        self.params_ui.asynchronous.setEnabled(False)
         self.buttons = QtWidgets.QDialogButtonBox()
         self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
         self.buttons.accepted.connect(dialog.accept)
@@ -549,16 +550,11 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     def get_default_extension(self):
         return 'png'
 
-    def get_env(self):
-        maya_env = MayaEnv2015(os.environ.copy())
+    def get_environment_namespace(self):
+        return "Maya"
 
-        env = maya_env.get_env()
-        keys_to_remove = []
-        for key, value in env.iteritems():
-            if ('D:' in value or 'C:' in value) and 'MAYA' in key.upper():
-                keys_to_remove.append(key)
-        for key in keys_to_remove:
-            del env[key]
+    def get_env(self):
+        env = self._anim.scene.maya_edit.get_environment_dict('', for_rendering=True)
         env['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'  # force usage of DirectX 11 instead of OpenGL
         return env
 
@@ -587,6 +583,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
         env = self.get_env()
 
         job_ids = muster.submit_script_job(
+            scene_object,
             r"I:/bin/Python273_KBR/python.exe", args, dept, scene_object, env=env, pools=pools,
             priority=priority, packet_size=packet_size, paused=paused
         )
@@ -634,7 +631,7 @@ class PublishBlastAction(flow.Action):
             version: the name of the version added to the new blast (and anim scene)
             published_path: the path of the published folder
         '''
-        log = logging.getLogger('kabaret.smks_studio.blast')
+        log = logging.getLogger('kabaret.organ.blast')
         handler = logging.FileHandler(os.path.join(os.path.dirname(self._blast.get_scene().filename.get()), 'blast_log.txt'))
         stream_formatter = logging.Formatter("%(asctime)s: %(name)s - %(levelname)s: %(message)s",
                                              datefmt='%m/%d/%Y %I:%M:%S %p')
@@ -657,7 +654,7 @@ class PublishBlastAction(flow.Action):
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
-        log_info = ['%r=%r' % (key, value) for key, value in blast_info.iteritems()]
+        log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
         log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
 
         # Publish the scene with the auto versions
@@ -700,13 +697,13 @@ class PublishBlastAction(flow.Action):
         import glob, shutil
         to_copy = glob.glob1(src_path, src_pattern)
         for name in to_copy:
-            print('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
+            log.info('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
             shutil.copy('%s/%s' % (src_path, name), dst)
         if meta_file:
-            print('Copying %s -> %s' % (meta_file, dst))
+            log.info('Copying %s -> %s' % (meta_file, dst))
             shutil.copy(meta_file, dst)
             if sound_file:
-                print('Copying %s -> %s' % (sound_file, dst))
+                log.info('Copying %s -> %s' % (sound_file, dst))
                 shutil.copy(sound_file, dst)
         # trigger validation pipeline if needed:
         if validate:

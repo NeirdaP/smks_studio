@@ -1,8 +1,6 @@
 def install():
     # NOTE: Here we set to "nuke" the attribute _ORIGINAL_CREATE_NODES which
     # is its original createNode function. It's ugly, but well, no matter :p...
-    print('')
-    print('Installing Organ Custom Nodes')
     import nuke
     try:
         _ = nuke._ORIGINAL_CREATE_NODES
@@ -11,7 +9,6 @@ def install():
         pass
     nuke._ORIGINAL_CREATE_NODES = nuke.createNode
     nuke.createNode = SmksCreateNode
-    print ("Organ Custom Nodes installed")
 
 
 def SmksCreateNode(node_class, knobs="", inpanel=True):

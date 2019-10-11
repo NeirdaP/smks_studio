@@ -68,7 +68,7 @@ class VrakEnvironment(Environment):
         return os.path.dirname(sys.executable)
 
     def install(self):
-        print "Nothing to install"
+        logging.getLogger('kabaret.organ.vrak').debug("Nothing to install")
 
     def setup_editor_variable(self, for_rendering):
         super(VrakEnvironment, self).setup_editor_variable(for_rendering)

@@ -46,7 +46,7 @@ class MakeTx(Util):
             dir, base = os.path.split(map_path)
             try:
                 drive, subpath = dir.split('/PROJECTS/')
-            except ValueError, err:
+            except ValueError as err:
                 self.warn('get_mipmap_path error: %s', err)
                 return None
             mipmap_path = '%s/%s/%s/%s%s'%(self.MIPMAP_STORE, drive.strip(':'), subpath, base, self.MIPMAP_SUFFIX)
@@ -90,7 +90,7 @@ class MakeTx(Util):
                 self.log('Executing cmd: %s', cmd)
                 try:
                     result = os.system(cmd)
-                except Exception, err:
+                except Exception as err:
                     self.warn('error while generating the mipmap %r from %s (%s)', mipmap_path, original_map_path, err)
                     return None
                 else:

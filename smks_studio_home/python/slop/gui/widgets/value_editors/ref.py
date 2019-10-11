@@ -1,14 +1,8 @@
-'''
-
-
-'''
-
 from ..value_editors.python_value import PythonValueEditor
 
 from ....app.input import FormInput
 from ..input_dialog import InputDialog
 
-#from ....model.values import Ref
 
 class RefValueEditor(PythonValueEditor):
 
@@ -24,12 +18,7 @@ class RefValueEditor(PythonValueEditor):
         inputs = dialog.get_inputs()
         dialog.deleteLater()
         if not inputs.get_result():
-            print('NO RESULT' )
             return
         
         selected = inputs.get_value('Item')
-        print('SELECTED', selected)
-        
         self._set_value('@'+selected)
-
-        

@@ -15,7 +15,9 @@ class AbstractApp(object):
     Manages the Models associated to the various controls
     and the View using them.
     '''
-    def __init__(self, resources, title='SLOP', argv=[]):
+    def __init__(self, resources, title='SLOP', argv=None):
+        if argv is None:
+            argv = []
         self._app_title = title
         self._session = session.Session(self)
         
@@ -23,6 +25,8 @@ class AbstractApp(object):
         self._progress = None
         
         self._views = []
+
+        self._argv = argv
 
         self._cmd_history = []
         self.cmds = CmdCollection(self)

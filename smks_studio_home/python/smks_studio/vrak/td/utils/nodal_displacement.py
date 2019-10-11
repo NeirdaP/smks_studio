@@ -1,4 +1,5 @@
 import os
+import logging
 
 from vrak.entities._base_entities import GeomWithTargets, Param
 from vrak.entities.vrak_entities.maya_to_vrak import VRScene
@@ -41,7 +42,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
 
         try:
             tex_file = self.dipslacement_tex
-        except Exception, err:
+        except Exception as err:
             raise Exception('Invalid Value for parameter "intensity" of %r (%s)' % (self.eid, err))
         else:
             disp_plugin_name = prefix + 'disp_bitmapBuffer'
@@ -63,7 +64,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
     def _insert_static_smoothed_mesh(self, vray, node, disptex):
         mesh = node.get('geometry')
         if mesh is None:
-            print "WARNING: inserting GeomStaticSmoothedMesh: No Mesh on %s %s" % (node.type(), node.name())
+            logging.warning( "inserting GeomStaticSmoothedMesh: No Mesh on %s %s" % (node.type(), node.name()))
             return
         elif mesh.type() == 'GeomStaticSmoothedMesh':
             ssm = mesh
@@ -81,7 +82,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
 
         ssm.set('displacement_tex_float', disptex)
 
-        for param_name, value in self.get_params().iteritems():
+        for param_name, value in self.get_params().items():
             if param_name in ('targets', 'smooth_uv', 'dipslacement_tex', 'displacement_tex_float'):
                 continue
             try:

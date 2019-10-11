@@ -7,7 +7,9 @@
 All code (c)2011 supamonks studio inc. all rights reserved
 '''
 
-import os, sys
+import os
+import sys
+import logging
 
 #
 #
@@ -15,9 +17,7 @@ import os, sys
 #
 #
 try:
-
-    print('Initializing smks_studio Maya Organ Pipe')
-
+    logging.debug("Initialize Organ Embedded")
     try:
         smks_studio_home = os.environ['SMKS_STUDIO_HOME']
     except KeyError:
@@ -29,7 +29,6 @@ try:
                 ' path %r does not exists.' % (smks_studio_home,)
             )
         if smks_studio_home not in sys.path:
-            print('Using SMKS_STUDIO_HOME:', smks_studio_home)
             sys.path.append(smks_studio_home)
             import smks_studio
             
@@ -37,9 +36,13 @@ try:
     smks_studio.flow.organ.organ_procs.maya.startup.generic_init()
 
 except Exception as err:
-    print('Error execution smks_studio.flow.organ.organ_procs.maya.userSetup file')
-    print('----------------------------')
     import traceback
-    traceback.print_exc()
-    print('----------------------------')
-    print('Organ Pipe not installed correctly!')
+
+    errors = [
+        'Error execution smks userSetup file',
+        '----------------------------',
+        traceback.format_exc(),
+        '----------------------------',
+        'Organ Pipe not installed correctly!'
+    ]
+    logging.error('\n'.join(errors))

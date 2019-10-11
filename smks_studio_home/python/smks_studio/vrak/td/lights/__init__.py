@@ -1,5 +1,5 @@
-import domelight
-import procedural_vrsky
-import rect_light_map
-import sun_light
-import rect_light
+from . import domelight
+from . import procedural_vrsky
+from . import rect_light_map
+from . import sun_light
+from . import rect_light

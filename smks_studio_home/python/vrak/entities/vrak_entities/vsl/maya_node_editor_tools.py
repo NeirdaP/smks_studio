@@ -4,7 +4,6 @@ Created on 11 oct. 2016
 @author: dee
 '''
 
-print('Loading VSL Node Editor Tools ')
 
 def _isClassified(node, classification):
     import maya.cmds #@UnresolvedImport
@@ -47,7 +46,6 @@ def add_expose_file_menu_item(node):
     import maya.cmds #@UnresolvedImport
     
     connected_user_color = maya.cmds.listConnections(node+'.outColor', type='VRayUserColor')
-    print('____',connected_user_color)
     if not connected_user_color:
         maya.cmds.menuItem(label='Expose this file...', radialPosition='S', c=lambda bool, node=node:do_expose_file(node))
         maya.cmds.menuItem(divider=True)
@@ -149,8 +147,6 @@ def _get_node_attr_hierarchy(node):
     ret = []
     
     already_connected = [ n.split('.', 1)[-1] for n in (maya.cmds.listConnections(node, connections=True) or [])[::2] ]
-    for i in already_connected:
-        print('  -', i)
     attrs = maya.cmds.listAttr(node, write=True, visible=True, connectable=True, multi=True) or []
     for attr in attrs:
         if attr in seen:
@@ -257,7 +253,6 @@ def do_expose_dialog(node):
         
 def create_exposition(node, attr, expo_name):
     import maya.cmds #@UnresolvedImport
-    print('Adding Exposition Node to', node, attr, '(as', expo_name, ')')
     cur_value = maya.cmds.getAttr(node+'.'+attr)
     user_color = maya.cmds.shadingNode('VRayUserColor', asUtility=True)
     maya.cmds.setAttr('%s.userAttribute'%(user_color,), expo_name, type="string")

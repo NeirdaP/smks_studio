@@ -10,7 +10,6 @@ class SmksVrakGuiPlugin(GuiPlugin):
         super(SmksVrakGuiPlugin, self).__init__()
         self._main_window = None
         self._slop = None
-        print('~~~~~~~~~~~~~~SmksVrakGuiPlugin INIT' )
-        
+
     def install(self, slop, main_window):
-        print('~~~~~~~~~~~~~~SmksVrakGuiPlugin' )
+        pass

@@ -26,7 +26,6 @@ class SkinShader(Shader):
         if os.path.isfile(asset_path.replace('<UDIM>', '1001')) is True: 
             return asset_path
         else: 
-            print 'No texture files for skin in %s, using default texture'%path
             return path
 
     def get_asset_name(self):

@@ -4,9 +4,13 @@ import getpass
 import logging
 from logging.handlers import SMTPHandler
 
+from six import text_type as unicode
+
 from qtpy import QtCore
 
 from kabaret import flow
+
+from kabaret.flow_button_pages.button_home import ButtonHome
 
 from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, ProjectsMap, CreateProjectAction
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd, Actor
@@ -66,7 +70,7 @@ class Run_Action(Cmd):
             exc_type, exc_value, exc_traceback = sys.exc_info()
             d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
             logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
-                                                           (self.oid, e.__class__.__name__, str(e)),
+                                                           (self.oid, e.__class__.__name__, unicode(e)),
                                                            extra=d)
 
 
@@ -92,7 +96,6 @@ class OrganProjectMap(ProjectsMap):
 
 
 class SmksHome(Home):
-
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap)
 
@@ -235,7 +238,7 @@ class SmksSessionToolBar(SessionToolBar):
             self.launcher_dialog = launcher_dialog.LauncherDialog(self, self.session)
             self.launcher_dialog.show()
         except RuntimeError as e:
-            QtWidgets.QMessageBox.critical(self, "Launcher error", e.message)
+            QtWidgets.QMessageBox.critical(self, "Launcher error", str(e))
 
 
 class MessageBoxLogger(logging.Handler):
@@ -350,7 +353,7 @@ class MailLogger(SMTPHandler):
             smtp.sendmail(self.fromaddr, self.toaddrs, msg)
             smtp.quit()
         except (KeyboardInterrupt, SystemExit, smtplib.SMTPException) as e:
-            print e
+            logging.getLogger('kabaret.smks_studio').warning(str(e))
             raise
 
     def emit(self, record):

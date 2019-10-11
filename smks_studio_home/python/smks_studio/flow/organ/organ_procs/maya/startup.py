@@ -68,9 +68,9 @@ def install_kabaret_client():
                                           dockToPanel=[sibling_workspace, 'left', True])
 
             settings = QtCore.QSettings()
-            showRepr = settings.value("kabaret/%s/showRepr" % self.workspace_control, '')
+            showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
             if showRepr and 'left' not in showRepr:
-                exec 'self.' + showRepr in globals(), locals()
+                exec('self.' + showRepr, globals(), locals())
             return self
 
         def moveEvent(self, event):
@@ -92,7 +92,7 @@ def install_kabaret_client():
         class MayaWindowManager(MainWindowManager):
 
             def __init__(self, session):
-                super(SmksMayaSession.MayaWindowManager, self).__init__(session, self.find_main_window(), True)
+                MainWindowManager.__init__(self, session, self.find_main_window(), True)
 
             def find_main_window(self):
                 from maya import OpenMayaUI as omui
@@ -131,7 +131,7 @@ def install_kabaret_client():
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
                               label="Show Kabaret Context", command=show_kabaret_context)
             except RuntimeError:
-                print "Error occured when installing Kabaret Menu:"
+                logging.getLogger('kabaret.organ.maya').error("Error occured when installing Kabaret Menu")
                 raise
 
         def register_view_types(self):
@@ -177,16 +177,13 @@ def install_env():
 
 
 def generic_init():
-    import maya.mel  # @UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
     from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
-
-    print "-" * 6 + " SMKS INITIALISATION " + "-" * 6
 
     install_maya_python_environment()
 
     for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
         if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
-            print('Loading %s Plugin...' % plugin)
             maya.cmds.loadPlugin(plugin)
 
     # prevent incremental save

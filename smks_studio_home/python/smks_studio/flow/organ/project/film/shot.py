@@ -264,7 +264,7 @@ class CreateShotAction(flow.Action):
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
             self.message.set("Shot %r created.\n"
-                             "<font color='orange'>WARNING: %s</font>" % (shot_name, e.message))
+                             "<font color='orange'>WARNING: %s</font>" % (shot_name, str(e)))
             cam = None
         else:
             new_shot.casting.add_asset(cam)
@@ -280,6 +280,7 @@ class CreateManyShots(flow.Action):
 
     first = flow.Param(1).watched()
     last = flow.Param(1).watched()
+    duration = flow.Param(100).watched()
     step = flow.Param(1).watched()
     prefix = flow.Param('P').watched()
     padding = flow.Param(3).watched()
@@ -332,10 +333,11 @@ class CreateManyShots(flow.Action):
     def run(self, button):
         existing = set(self._shots.mapped_names())
         project = self.root().project()
+        first, last, duration = 1, 0, self.duration.get()
         try:
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
-            self.message.set("<font color='orange'>WARNING: %s</font>" % e.message)
+            self.message.set("<font color='orange'>WARNING: %s</font>" % str(e))
             cam = None
         for name in self._compute_shot_names():
             if name in existing:
@@ -349,6 +351,10 @@ class CreateManyShots(flow.Action):
             else:
                 if cam:
                     new_shot.casting.add_asset(cam)
+                last = first + duration
+                new_shot.montage.first.set(first)
+                new_shot.montage.last.set(last)
+                first = last + 1
                 self.message.set('Shot %r created.' % (name,))
 
         self._shots.touch()

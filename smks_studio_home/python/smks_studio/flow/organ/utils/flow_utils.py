@@ -2,6 +2,7 @@
 import traceback
 import getpass
 import time
+import logging
 
 from kabaret import flow
 
@@ -78,7 +79,7 @@ class ParentLoggedFuncAction(flow.Action):
             str(i) for i in (stamp,)+txt
         )+'\n'
         if self.print_progress.get():
-            print message
+            logging.getLogger('kabaret.organ.utils').debug(message)
         self._log_fh.write(message)
 
 

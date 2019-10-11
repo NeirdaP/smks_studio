@@ -88,7 +88,7 @@ class AssetTypeChoice(flow.values.ChoiceValue):
 
 class CreateMultiAction(_CreateAssetAction):
 
-    type = flow.Param(AssetTypeChoice.CHOICES.keys()[0], AssetTypeChoice)
+    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
 
     def get_buttons(self):
         self.message.set("Enter assets names separated by space")

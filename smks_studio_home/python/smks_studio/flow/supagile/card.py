@@ -11,6 +11,7 @@ from . import utils
 from .task import Tasks
 from . import activity
 
+
 class CardTypeValue(flow.values.ChoiceValue):
 
     FEAT_REQ = 'Feature Request'
@@ -604,6 +605,7 @@ class Card(flow.Object):
             comm += comm_ref
             other_card.comments.set(comm)
 
+
 class ExportCardsAction(utils.ExportAction):
 
     def _get_export_type(self):
@@ -620,44 +622,6 @@ class ExportCardsAction(utils.ExportAction):
 
         return card_dicts
 
-# class ExportCardsAction(flow.Action):
-#
-#     filename = flow.Param().ui(editor='file_save')
-#     overwrite = flow.BoolParam()
-#
-#     def needs_dialog(self):
-#         return True
-#
-#     def get_buttons(self):
-#         self.overwrite.set(False)
-#         self.message.set('Enter the file to save.')
-#         return ['Save JSON file']
-#
-#     def _get_all_cards(self):
-#         return self.root().project().all_cards.cards
-#
-#     def run(self, button):
-#         all_cards = self._get_all_cards()
-#         card_dicts = []
-#         for card in all_cards.mapped_items():
-#             card_dicts.append(card.to_dict())
-#
-#         filename = self.filename.get()
-#         if not filename.endswith('.json'):
-#             filename += '.json'
-#
-#         if not self.overwrite.get() and os.path.exists(filename):
-#             self.message.set('<font color=red>File %r Exists !!!</font>'%(filename,))
-#             return self.get_result(close=False)
-#         else:
-#             dir = os.path.dirname(filename)
-#             if not os.path.isdir(dir):
-#                 os.makedirs(dir)
-#
-#         with open(filename, 'w') as fh:
-#             json.dump(card_dicts, fh)
-#
-#         print "Cards Export Done: ", filename
 
 class AllCards(flow.Map):
 
@@ -671,7 +635,7 @@ class AllCards(flow.Map):
         return ['Score', 'Weight', 'Epic', 'Type', 'Status', 'Client', 'With', '#Tasks', 'Title', 'Sprints']
 
     def _item_cmp(self, name_a, name_b):
-        return cmp(int(name_a[1:]), int(name_b[1:]))
+        return int(name_a[1:]) < int(name_b[1:])
 
     def _fill_row_cells(self, row, item):
         row.update(dict(
@@ -812,10 +776,15 @@ class CardsGroomingGroup(flow.Object):
 
     cards = flow.Child(CardsView).ui(default_height=600, show_filter=True)
 
+    @classmethod
+    def filter(cls, filters, subject):
+        return any(filter_func(subject) for filter_func in filters)
+
     def child_value_changed(self, child_value):
         self.cards.touch()
 
     def get_filter(self):
+        import functools
         lambdas = []
 
         if self.show_missing_epic.get():
@@ -830,7 +799,7 @@ class CardsGroomingGroup(flow.Object):
         if not lambdas:
             return lambda c: False
 
-        return lambda c, lambdas=lambdas: True in [ l(c) for l in lambdas ]
+        return functools.partial(self.filter, filters=lambdas)
 
 
 class _CreateTypedCardAction(flow.Action):

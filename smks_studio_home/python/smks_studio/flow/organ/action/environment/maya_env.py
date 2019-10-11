@@ -75,7 +75,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -97,7 +97,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -129,7 +129,7 @@ class VrayEnvironment(PluginEnvironment):
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -188,7 +188,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -209,7 +209,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -271,7 +271,7 @@ class GolaemEnvironment(PluginEnvironment):
         def get_golaem_path(vray_filename):
             path = os.path.join(golaem_dir, vray_filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -308,7 +308,7 @@ class YetiEnvironment(PluginEnvironment):
         def get_yeti_path(filename):
             path = os.path.join(root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -362,7 +362,7 @@ class PluginChoices(flow.values.ChoiceValue):
 
     @classmethod
     def get_default(cls):
-        return cls.CHOICES.keys()[0]
+        return next(iter(cls.CHOICES.keys()))
 
     def choices(self):
         return self.CHOICES.keys()
@@ -434,7 +434,7 @@ class MusterTemplate(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return cls.CHOICES.keys()[0]
+        return next(iter(cls.CHOICES.keys()))
 
     def choices(self):
         return self.CHOICES.keys()
@@ -562,8 +562,11 @@ class MayaEnvironment(Environment):
         self.log_env()
         super(MayaEnvironment, self).setup(context, for_rendering)
 
-    def install_supa_tools(self, tools=[]):
+    def install_supa_tools(self, tools=None):
         import sys
+
+        if tools is None:
+            tools = []
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
 
@@ -577,7 +580,9 @@ class MayaEnvironment(Environment):
         logger.info('%r successfully installed' % tools_root)
 
     def install(self):
-        import maya  # @UnresolvedImport
+        import maya.cmds  # @UnresolvedImport
+        import maya.mel  # @UnresolvedImport
+        import maya.utils  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
         try:

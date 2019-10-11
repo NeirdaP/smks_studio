@@ -28,13 +28,15 @@ def get_args_parser():
 
 
 if __name__ == '__main__':
-    import sys, os
+    import sys
+    import os
     import logging
+    import importlib
 
     from qtpy import QtWidgets
 
-    from window import Window
-    from descriptor import Descriptor
+    from .window import Window
+    from .descriptor import Descriptor
 
     logging.basicConfig(stream=sys.stdout, format="%(levelname)s: %(message)s")
     logging.root.name = 'Asset Cloning'
@@ -43,7 +45,6 @@ if __name__ == '__main__':
 
     parser = get_args_parser()
     args = parser.parse_args(sys.argv[1:])
-    print args
     file_to_read = args.descriptor
 
     data = Descriptor(file_to_read)
@@ -62,14 +63,15 @@ if __name__ == '__main__':
         with open(style_file) as fs:
             window.setStyleSheet(fs.read())
     else:
+        style_class = style_file.rsplit('.', 1)
         try:
-            import importlib
-            style_class = style_file.rsplit('.', 1)
+            if len(style_class) <= 1:
+                raise AttributeError("Invalid class")
             module = importlib.import_module(style_class[0])
-            getattr(module,style_class[1])().apply(app)
+            getattr(module, style_class[1])().apply(app)
             getattr(module, style_class[1])().apply(window)
-        except Exception, e:
-            print "Warning: Invalid style argument: %r" % e
+        except (ImportError, AttributeError):
+            logging.warning("Invalid style argument: %r" % style_class)
 
     window.show()
 

@@ -44,5 +44,6 @@ class Subdivs_Tweak(Geom):
                         params = cook_context.get_vray().utils.getPluginParams(light)
                         for i in params:
                             if 'ubdiv' in i:
-                                cook_context.debug_log('Setting %s to %d for %s'%(i, self.subdivs_value, light.name()))
-                                light.set(i, self.subdivs_value)
+                                subdiv = self.subdivs_value
+                                cook_context.debug_log('Setting %s to %r for %s' % (i, subdiv, light.name()))
+                                light.set(i, subdiv)

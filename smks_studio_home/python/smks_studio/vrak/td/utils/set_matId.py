@@ -146,7 +146,7 @@ class SetMatID(UtilWithTargets):
                         node_plugin.set('material_id_color', color_id)
                         cook_context.debug_log('material_id_color on %r: %s', node_plugin.name(), color_id)
 
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.debug_log('Warning: could not set object id on %r: %s', node_plugin.name(), err)
                     if auto_increment:
                         object_id += 1

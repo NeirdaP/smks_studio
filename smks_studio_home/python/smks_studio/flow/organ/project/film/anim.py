@@ -92,6 +92,10 @@ class InitAnimJob(MayaLocalJob):
         )
         return def_script + '\n' + call_script
 
+    def final(self):
+        self._anim.scene.touch()
+        self._anim.touch()
+
     def get_anim_scene(self):
         return self._anim.scene.filename.get()
 
@@ -190,28 +194,34 @@ class OnValidateParams(flow.Object):
 
 def apply_casting(message, status, asset_infos):
     log_lines = []
-    log = lambda txt, l=log_lines: (l.append(txt) or 1) and message.set('\n'.join(l))
-    set_step = lambda txt: (log('### ' + txt) or 1) and status.set('WIP: ' + txt)
-    set_failed = lambda why: (log('#> Oops, Failed:\n' + str(why)) or 1) and status.set('RTK: ' + str(why))
-    set_success = lambda: (log('#> Success!') or 1) and status.set('DONE with success')
 
-    set_step('Importing modules')
+    def log(txt): log_lines.append(txt)
+
+    def step(txt):
+        log('### ' + txt)
+        status.set('WIP: ' + txt)
+
+    def fail(why):
+        log('#> Oops, Failed:\n' + str(why))
+        status.set('RTK: ' + str(why))
+
+    def success():
+        log('#> Success!')
+        status.set('DONE with success')
+
+    step('Importing modules')
     try:
         import maya.cmds  # @UnresolvedImport
-    except:
-        set_failed('Cannot run outside Maya :/')
-        return
+    except ImportError:
+        fail('Cannot run outside Maya :/')
+        raise
 
-    try:
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
-    except:
-        set_failed('Cannot import smks_studio.flow.organ.organ_procs.maya module')
-        return
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
 
     errors = []
 
     for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
-        set_step('Checking %r' % (asset_name,))
+        step('Checking %r' % (asset_name,))
 
         try:
             assets_module.ensure_is_casted(
@@ -223,9 +233,10 @@ def apply_casting(message, status, asset_infos):
             errors.append('Error Checking Asset ref: %s' % (err,))
 
         if errors:
-            set_failed('\n' + '\n'.join(errors))
+            fail('\n' + '\n'.join(errors))
         else:
-            set_success()
+            success()
+    message.set('\n'.join(log_lines))
 
 
 class EditCastingAction(MayaToolActionScript):
@@ -350,7 +361,6 @@ class PlayBlastPlaySeqAction(PDPlayer):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('View sequence path', path)
         return path
 
 
@@ -358,7 +368,6 @@ class PlayBlastPlayMovAction(VLC):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('View movie', path)
         return path
 
 
@@ -405,7 +414,6 @@ class PlayBlastExploreAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('Exploring path', path)
         return path
 
 
@@ -442,7 +450,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
             "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
         scene_path = self.get_scene().path()
         dir, base = os.path.split(scene_path)
-        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + base.split('.', 1)[0] + '_blasts'
+        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
 
         default_camera = ''
         cameras = self._anim.get_casting().get_blast_camera_names()

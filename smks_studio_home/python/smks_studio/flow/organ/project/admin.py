@@ -228,14 +228,12 @@ class ReloadOrganAction(flow.Action):
                 continue
             n = m.__name__
             if n.startswith(module_name):
-                print('Unloading Module', n)
                 unloaded.append(n)
                 del sys.modules[k]
             else:
                 pass
         
         for name in unloaded:
-            print('Loading', name)
             __import__(name)
 
 
@@ -259,23 +257,17 @@ class ProjectMonkeyPatch(File):
     def apply(self):
         script_filename = self.filename.get()
         if not os.path.isfile(script_filename):
-            print('### Monkey Patch does not exists:', script_filename)
             return
         
-        print('### Monkey Patching project with', script_filename)
         namespace = dict(
             __file__=script_filename,
             project=self._admin.project
         )
         try:
-            execfile(script_filename, namespace, namespace)
+            exec(open(script_filename).read(), namespace, namespace)
         except:
-            print('!!! Error applying Project Monkey Patch:')
             import traceback
             traceback.print_exc()
-            print('!!! Project Monkey Patch Failed.')
-        else:
-            print('>>> Project Monkey Patch Done.')
 
 
 class AddExportPresetAction(flow.Action):

@@ -66,7 +66,9 @@ class SetRangeFromSheetAction(flow.Action):
         return [self.CANCEL_BTN, self.OK_BTN]
 
     def split(self, input):
+        import logging
         lines = input.split('\n')
+        errors = []
         for line in [l.split('\t') for l in lines]:
             line.remove('')
             shot_name, start, end = line
@@ -75,7 +77,9 @@ class SetRangeFromSheetAction(flow.Action):
                 shot.montage.first.set(int(start))
                 shot.montage.last.set(int(end))
             except flow.MissingChildError:
-                print "WARNING: No shot for name: %r" % shot_name
+                errors.append("No shot for name: %r" % shot_name)
+        if errors:
+            logging.getLogger("kabaret.organ").error('\n - '.join(["Following errors occurred:"] + errors))
 
     def run(self, button):
         if button == self.OK_BTN:
@@ -129,7 +133,7 @@ class CreateSequenceAction(flow.Action):
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
             self.message.set("Shot %r created.\n"
-                             "<font color='orange'>WARNING: %s</font>" % (seq_name, e.message))
+                             "<font color='orange'>WARNING: %s</font>" % (seq_name, str(e)))
             cam = None
         else:
             new_seq.layout.casting.add_asset(cam)

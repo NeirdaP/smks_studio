@@ -157,12 +157,14 @@ class InitWithBodyTemplateJob(MayaLocalJob):
 
 class InitSetupWithModJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return InitSetupWithModJob
 
 
 class InitWithBodyTemplateJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return InitWithBodyTemplateJob
 
@@ -247,12 +249,9 @@ class InitializeSetupAction(RunJobAction):
         try:
             assets_module.update_setup(mod_filename, setup_filename, publish_message, messager)
         except Exception as error:
-            print('#################################### setup.initalize.do_init_from_mod() error')
             import traceback
             trace = traceback.format_exc()
-            print(trace)
             msg = ('ERROR %s:\n' % (error,)) + trace
-            print('####################################')
         self._setup.log.add_entry('Initialize', msg)
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:

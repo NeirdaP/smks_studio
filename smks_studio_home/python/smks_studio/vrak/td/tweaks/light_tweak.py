@@ -18,7 +18,7 @@ class Light_Tweak(UtilWithTargets):
 
     def apply_params(self, light, cook_context):
         cook_context.debug_log('Applying light tweaks on node %s' % light.name())
-        for param_name, param_value in self.get_params().iteritems():
+        for param_name, param_value in self.get_params().items():
             if param_value is not None:
                 try:
                     param_value = param_value.to_vray()

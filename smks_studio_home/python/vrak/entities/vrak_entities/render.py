@@ -239,12 +239,12 @@ class VRSceneInspect(_Render):
     show_values = Param(True)
     
     def get_report(self, app):
-        ret = [super(VRSceneInspect, self).get_report(app)]
-        ret.append(
+        ret = [
+            super(VRSceneInspect, self).get_report(app),
             '<p>This Entity store informations about the vray scene content and shows it in its report.</p>'
             '<p>If the "inspect_after_cook" param is not empty it must contain the path of a '
             'Render node to trigger before the inspection.</p>'
-        )
+        ]
 
         data = self.__class__._DATA
         if not data:

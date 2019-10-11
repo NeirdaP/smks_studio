@@ -102,7 +102,7 @@ class ClearLogAction(flow.Action):
     _PASSWORD = 'FUCKIT'
     
     _jobs = flow.Parent()
-    password = flow.Param()
+    password = flow.Param().ui(editor="password")
 
     def __init__(self, *args, **kwargs):
         super(ClearLogAction, self).__init__(*args, **kwargs)

@@ -14,8 +14,8 @@ class Example(flow.Object):
 # status.set(<'WAIT' | 'WIP' | 'OOP' | 'DONE' | 'ERR'>)
 
 def run(worker, batch_item, destination_folder):
-    print "Hello Guy or Lady"
-    print worker, batch_item.item.get(), destination_folder
+    print ("Hello Guy or Lady")
+    print (worker, batch_item.item.get(), destination_folder)
     if batch_item.status != "DONE":
 	    if batch_item.item.get().name() == "Shot02":
 	        batch_item.progress.set(0)
@@ -25,7 +25,7 @@ def run(worker, batch_item, destination_folder):
 	        batch_item.progress.set(100)
 	        batch_item.status.set("DONE")
 	        batch_item.message.set("Sounds good man")
-    print "Bye"
+    print ("Bye")
     # raise RuntimeError("An error occurred")
 """).ui(editable=False, editor="textarea")
 

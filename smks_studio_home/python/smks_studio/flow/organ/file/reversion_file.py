@@ -7,6 +7,8 @@ import time
 import getpass
 import logging
 
+from collections import OrderedDict
+
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
@@ -343,7 +345,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def __init__(self, parent, name):
         super(ReversionFileHistory, self).__init__(parent, name)
-        self._entries_cache = None
+        self._entries_cache = OrderedDict()
 
     def _configure_child(self, child):
         entry = self._entries_cache[child.name()][0]
@@ -377,7 +379,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def refresh_cache(self):
         self.clear_cache()
-        self._entries_cache = {}
+        self._entries_cache = OrderedDict()
         show_revisions = self._show_revisions.get() and True or False
         rvs = self._file.get_client()
         if not rvs.is_reversioned:
@@ -387,7 +389,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
         my_login = getpass.getuser()
 
-        for index, row in enumerate(rows):
+        for index, row in enumerate(reversed(rows)):
             T = None  # use default
             if row.rev_type == 'p':  # public revision
                 if 'VALID' in row.vers:
@@ -418,7 +420,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def mapped_names(self, page_num=0, page_size=None):
         self.refresh_cache()
-        return sorted(self._entries_cache.keys())
+        return self._entries_cache.keys()
 
     def _get_mapped_item_type(self, mapped_name):
         try:
@@ -561,12 +563,11 @@ class PublishScenesAction(flow.Action):
         error = False
         message = ''
 
-        def print_message(message):
-            print message
+        logger = logging.getLogger('kabaret.organ.reversion')
 
         for scene in self.scenes_to_validate():
             # prevent pipeline trigger
-            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, print_message)
+            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, logger.debug)
             if not ok:
                 error = True
                 message = message + '\n' + msg
@@ -889,7 +890,7 @@ class _Reversion_MIXIN(object):
             if locked_by == getpass.getuser():
                 col.green()
         elif not self.is_reversioned.get():
-            ret.add('Not Yet Reversioned').red().bold()
+            ret.add('Not Reversionned').red().bold()
         else:
             ret.add('Ready for edit.').italic()
             if not self.is_validated():
@@ -1277,9 +1278,11 @@ class ReversionFile(_Reversion_MIXIN, File):
             else:
                 locker, is_you = self.get_lock_infos()
                 if locker:
-                    sum_up = "<font color='%s'>%s lock this file.</font>" % (
-                        ("#9CA", "You") if is_you else ("#F85", locker)
-                    )
+                    if is_you:
+                        owner = ("#9CA", "You")
+                    else:
+                        owner = ("#F85", locker)
+                    sum_up = "<font color='%s'>%s lock this file.</font>" % owner
                 else:
                     sum_up = "<font color='#9CA'>Ready for edit.</font>"
                     if not self.is_validated():

@@ -1,5 +1,6 @@
 # lib imports
 import os
+import logging
 
 import kabaret.flow as flow
 
@@ -26,11 +27,9 @@ class InitMayaSettings(flow.Action):
 
     def run(self, button):
         from ..organ_procs.assets.maya import apply_maya_settings
+        from ..organ_procs.assets import print_message
 
-        def messager(message):
-            print message
-
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), print_message)
 
 
 class EmptyMayaContext(flow.Object):
@@ -379,24 +378,24 @@ class Launchers(flow.Object):
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
     mari = flow.Child(OpenMariAction).ui(group='3D')
 
-    nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
-    nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
-    natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
-    pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
-    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
-    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
-    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
-
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
 
     sublime = flow.Child(SublimeTextEditor).ui(group='Text')
     text_pad = flow.Child(TextPadEditor).ui(group='Text')
 
-    # smedge = flow.Child(OpenSmedgeAction).ui(group='Others', hidden=True)
+    pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
+    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
+    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
+    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
+
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
+
+    nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
+    nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
+    natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')

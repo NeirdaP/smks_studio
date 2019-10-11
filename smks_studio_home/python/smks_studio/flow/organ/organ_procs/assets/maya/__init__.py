@@ -6,6 +6,8 @@ import contextlib
 
 from .. import utils
 
+import logging
+
 
 def is_mayapy(messager):
     try:
@@ -24,7 +26,7 @@ _to_unit = {
     30: 'ntsc', 48: 'show', 50: 'palf',
     60: 'ntscf',
 }
-_to_rate = dict([(value, key) for key, value in _to_unit.iteritems()])
+_to_rate = dict([(value, key) for key, value in _to_unit.items()])
 
 
 def get_maya_time_unit(frame_rate):
@@ -54,6 +56,7 @@ FETCHED MAYA SETTINGS
 ---------------------
     '''
     import maya.cmds #@UnresolvedImport outside maya
+    import maya.mel
 
     frame_rate = settings.get('frame_rate') or 25
 
@@ -104,7 +107,6 @@ FETCHED MAYA SETTINGS
 ---------------------
 ---------------------
     '''
-    print('Organ Applying Vray Settings.')
     import maya.cmds  # @UnresolvedImport outside maya
 
     w = settings.get('width', -1)
@@ -288,7 +290,6 @@ def add_selection_to_set(name, messager):
     try:
         selected = maya.cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
-        print name, selected
         maya.cmds.sets(selected, addElement=name)
     except:
         maya.cmds.sets(name=name)
@@ -300,7 +301,6 @@ def remove_selection_from_set(name, messager):
     try:
         selected = maya.cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
-        print name, selected
         maya.cmds.sets(selected, remove=name)
     except:
         maya.cmds.sets(name=name)
@@ -376,7 +376,6 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
 def reap_for_anim(bksn_set_name, messager):
     messager('Reaping scene for Anim')
     
-    import traceback
     import maya.cmds  # @UnresolvedImport
     
     messager('Importing all references.')
@@ -604,8 +603,10 @@ def get_bake_range(messager):
     messager('  -> %s to %s by %s (%s frames)' % (start, end, step, nb_frames))
     return start, end, step, nb_frames
 
+
 def bake_progress(start_frame, current_frame, nb_frames):
-    print('Bake progress: %.2f%%' % ( ((current_frame-start_frame)*100)/nb_frames*1.0, ))
+    print('Bake progress: %.2f%%' % (((current_frame-start_frame)*100)/nb_frames*1.0, ))
+
 
 def _ensure_alembic_loaded(messager):
     messager('Ensuring Alembic plugins are loaded.')
@@ -806,7 +807,7 @@ def get_shape_parent(shape):
     return maya.cmds.listRelatives(shape, parent=True, fullPath=True)[0]
 
 def reparent_under_group(parent, group_name, to_move):
-    import maya #@UnresolvedImport
+    import maya.cmds #@UnresolvedImport
     
     group = maya.cmds.group(em=True, n=group_name, p=parent)
     maya.cmds.parent(to_move, group)
@@ -883,6 +884,7 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
     messager('Cooking Hair for %s|%s from scalp set (%s:)%s' % (asset_name, asset_id, asset_hair_ns, scalp_set_name,))
     
     import maya.cmds #@UnresolvedImport
+    import maya.mel
 
     scalps = maya.cmds.sets(asset_hair_ns+':'+scalp_set_name, q=True)
     messager('# --- Blendshaping %i scalp(s) on Anim' % (len(scalps),))
@@ -942,7 +944,8 @@ def bake_hair(export_path, messager):
 
     import os
 
-    import maya.mel #@UnresolvedImport
+    import maya.mel  # @UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
 
     exported = []
     yeti_nodes = maya.cmds.ls(type='pgYetiMaya')
@@ -1040,9 +1043,7 @@ def render_blast(output_path, camera_name, width=1920, height=1080, compression=
     import maya.cmds
 
     if messager is None:
-        def _print(message):
-            print(message)
-        messager = _print
+        messager = logging.getLogger('kabaret.organ.maya').debug
 
     with solo_renderable(camera_name, 'camera'):
         messager('Rendering Playblast...')

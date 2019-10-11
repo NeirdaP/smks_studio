@@ -1,7 +1,4 @@
-'''
-
-
-'''
+import logging
 
 from slop.app.input import FormInput
 from slop.app.event import Event
@@ -239,7 +236,7 @@ class CleanOpinions(_ItemOpinionsCmd):
         for stage in stages:
             scene = stage.scene(True)
             reduced = dict()
-            for path, item in scene.iteritems():
+            for path, item in scene.items():
                 opinions = item.get_opinions(used_only=False)
                 for opinion in opinions:
                     path = opinion.path()
@@ -354,10 +351,9 @@ class MoveOpinions(_ItemOpinionsCmd):
 class SaveStages(_ItemOpinionsCmd):
     
     def run(self, opinion_id, opinion_ids):
+        stages = []
+        allow_overwrite = False
         if opinion_ids:
-            #
-            #    Several stages to save
-            #
             ids = set(opinion_ids + [opinion_id]) # is that usefull? o_O
             opinions = [ self._get_opinion(opinion_id) for opinion_id in ids ]
             stages = set([ opinion.stage() for opinion in opinions ])
@@ -393,7 +389,6 @@ class SaveStages(_ItemOpinionsCmd):
                 stages = [ stage for stage in stages if stage.filename() in selected_file_names ]
         
             allow_overwrite = inputs.get_value('Allow File Overwrite')
-            
         elif opinion_id:
             #
             #    One stage to save
@@ -415,7 +410,7 @@ class SaveStages(_ItemOpinionsCmd):
             stages = [stage]
         
         for stage in stages:
-            print('Saving Stage', stage.filename())
+            logging.getLogger('slop.cmds').debug('Saving Stage', stage.filename())
             stage.save(allow_overwrite)
             
 class ItemOpinionsCmds(CmdCollection):

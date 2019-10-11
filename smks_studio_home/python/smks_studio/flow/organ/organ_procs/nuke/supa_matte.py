@@ -1,27 +1,8 @@
-'''
-
-    Python module for the SMKS_Mattes group.
-
-'''
-
-
-'''
-
-import smks_studio.flow.organ.organ_procs.nuke.supa_matte as supa_matte
-
-supa_matte.remove_supa_mattes_knobs(nuke.selectedNode())
-reload(supa_matte)
-supa_matte.convert_to_supa_mattes(nuke.selectedNode())
-
-
-
-'''
-
 import contextlib
 import json
 
 import nuke
-from qtpy import QtGui, QtCore
+from qtpy import QtGui, QtCore, QtWidgets
 
 
 class SupaMattesData(object):
@@ -68,13 +49,13 @@ class SupaMattesData(object):
         manifest = json.loads(json_dump)
         
         self.names[self.SHAPE] = manifest['shapes']
-        self.ids[self.SHAPE] = dict([ (v, k) for k, v in self.names[self.SHAPE].iteritems() ])
+        self.ids[self.SHAPE] = dict([ (v, k) for k, v in self.names[self.SHAPE].items() ])
         
         self.names[self.MATERIAL] = manifest['materials']
-        self.ids[self.MATERIAL] = dict([ (v, k) for k, v in self.names[self.MATERIAL].iteritems() ])
+        self.ids[self.MATERIAL] = dict([ (v, k) for k, v in self.names[self.MATERIAL].items() ])
         
         self.names[self.SELECTION] = manifest['selections']
-        self.ids[self.SELECTION] = dict([ (v, k) for k, v in self.names[self.SELECTION].iteritems() ])
+        self.ids[self.SELECTION] = dict([ (v, k) for k, v in self.names[self.SELECTION].items() ])
     
         # also remove selected that are not in names:
         new_selected = []
@@ -109,9 +90,6 @@ class SupaMattesData(object):
         return int(matte_id)
     
     def get_name(self, matte_type, matte_id):
-        #matte_id = str(int(matte_id))
-        print('?????', matte_type, matte_id)
-        print('>>>>>', self.names[matte_type])
         try:
             return self.names[matte_type][matte_id]
         except KeyError:
@@ -122,7 +100,7 @@ class SupaMattesData(object):
         # but nuke.sample() is fucked up so until we implement our own we do that :/
         matte_id = int(matte_id) 
         names = self.names[matte_type]
-        return [ n for i, n in names.iteritems() if abs(int(i)-matte_id) < threshold ]
+        return [ n for i, n in names.items() if abs(int(i)-matte_id) < threshold ]
     
     def get_nb_layers(self, node, matte_type):
         metanames = {
@@ -136,7 +114,8 @@ class SupaMattesData(object):
             raise ValueError('Unknown matte type: %r' % (matte_type,))
         
         return int(node.metadata().get(metaname, 0))
-    
+
+
 class SupaMattesWidget(QtWidgets.QWidget):
         
     _PROGRESS_TASK = None
@@ -274,7 +253,6 @@ class SupaMattesWidget(QtWidgets.QWidget):
                     matte_type, i
                 )
                 value = nuke.sample(input, layer_name, x, y)
-                print('#############', layer_name, value)
                 if value:
                     picked.append((matte_type, value))
         
@@ -348,7 +326,6 @@ class SupaMattesWidget(QtWidgets.QWidget):
 
     def set_err_status(self, txt):
         self.status_lb.setStyleSheet('QLabel { border: 2px solid red; }')
-        print('Supa Read %r Error: %s' % (self.node.name(), txt))
         self.status_lb.setText(txt)
 
     def clear_status(self):
@@ -379,7 +356,6 @@ class SupaMattesWidget(QtWidgets.QWidget):
         self.set_node(node)
         
     def set_node(self, node):
-        print('Loading node', node.name())
         self.node = node
         try:
             str_value = node['data'].value()
@@ -387,14 +363,12 @@ class SupaMattesWidget(QtWidgets.QWidget):
             self.data = SupaMattesData()
             import traceback
             traceback.print_exc()
-            print('(ERROR While reading node data)')
         else:
             try:
                 self.data = SupaMattesData.from_str(str_value)
             except:
                 import traceback
                 traceback.print_exc()
-                print('(ERROR While loading node data to SupaMattesData)')
                 self.data = SupaMattesData()
         
         self.update()

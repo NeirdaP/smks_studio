@@ -51,7 +51,7 @@ class Descriptor:
         return self.files.get(asked_source)
 
     def get_source_for_destination(self, asked_destination):
-        for source, destination in self.files.iteritems():
+        for source, destination in self.files.items():
             if destination == asked_destination:
                 return source
         return None
@@ -78,7 +78,7 @@ class Descriptor:
         """
         content = dict()
         content['files'] = list()
-        for source, destination in self.files.iteritems():
+        for source, destination in self.files.items():
             content['files'].append(
                 dict(
                     source=source,
@@ -86,7 +86,7 @@ class Descriptor:
                 )
             )
         content['wildcard'] = list()
-        for expression, replace in self.replacement.iteritems():
+        for expression, replace in self.replacement.items():
             content['wildcard'].append(
                 dict(
                     expression=expression,

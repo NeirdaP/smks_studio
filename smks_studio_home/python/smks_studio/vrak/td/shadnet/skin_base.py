@@ -1387,10 +1387,10 @@ class Skin_Base(Shader):
             uvwgen=None,
         )
 
-        if normal is None:
-            brdf = scene['skin_vrBl_Mtl@brdf']
         if normal:
             brdf = scene['normal_brdf']
+        else:
+            brdf = scene['skin_vrBl_Mtl@brdf']
 
         scene['skin_vrBl_Mtl@mtl'].set(
             allow_negative_colors=1,

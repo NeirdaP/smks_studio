@@ -1,5 +1,8 @@
 from ..qt import QtCore, QtWidgets, QtGui
 
+from six import text_type as unicode
+
+
 class LogHighlighter(QtGui.QSyntaxHighlighter):
     def __init__(self, *args, **kwargs):
         super(LogHighlighter, self).__init__(*args, **kwargs)
@@ -139,8 +142,7 @@ class LogWidget(QtWidgets.QWidget):
         else:
             self.filter_menu.clear()
     
-        comp_filters = lambda a,b: cmp((a.group, a.name), (b.group, b.name))
-        sorted_filters = sorted(self.filters.values(), cmp=comp_filters)
+        sorted_filters = sorted(self.filters.values(), key=lambda a: (a.group, a.name))
         
         last_group = None
         got_one = False
@@ -153,9 +155,6 @@ class LogWidget(QtWidgets.QWidget):
             )
             action.setCheckable(True)
             action.setChecked(filter.active)
-            #if not filter.active:
-            #    self._on_toggle_filter(filter.name)
-    
             got_one = True
         
         
