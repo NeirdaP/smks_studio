@@ -9,6 +9,7 @@ from six import text_type as unicode
 from qtpy import QtWidgets, QtCore
 
 from kabaret import flow
+from kabaret.flow.object import Root
 
 from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, \
     ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
@@ -71,6 +72,38 @@ class SmksFlowCmds(FlowCmds):
 
 
 @SmksFlowCmds.cmd
+class Get_Users(Cmd):
+    '''
+    Returns the oid of the object pointed by 'path'.
+    Path may contain . and .., have several consecutive / etc...
+    If a coresponding oid of an existing object is not found, None
+    is returned
+    '''
+
+    def _decode(self, *args, **kwargs):
+        pass
+
+    def _execute(self):
+        return self.actor().get_users_info()
+
+
+@SmksFlowCmds.cmd
+class Current_User(Cmd):
+    '''
+    Returns the oid of the object pointed by 'path'.
+    Path may contain . and .., have several consecutive / etc...
+    If a coresponding oid of an existing object is not found, None
+    is returned
+    '''
+
+    def _decode(self, *args, **kwargs):
+        pass
+
+    def _execute(self):
+        return self.actor().current_user()
+
+
+@SmksFlowCmds.cmd
 class Run_Action(Cmd):
     '''
     Runs the action 'oid' with button 'button'.
@@ -96,23 +129,298 @@ class Run_Action(Cmd):
                                                            extra=d)
 
 
+class UserType(flow.values.ChoiceValue):
+    ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Prod', 'Tech', 'Sup', 'Other'
+    CHOICES = ['Artist', 'Prod', 'Tech', 'Other']
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES[0]
+
+
+class AddProjectConnectAction(flow.ConnectAction):
+    _projects = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (flow.Object.ref_type(), flow.Object)) and not o.oid().startswith(self._projects.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._projects._parent.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            project = None
+            if not o.oid().startswith(self._projects.oid()):
+                if isinstance(o, flow.Object.ref_type()) or isinstance(o, flow.Object):
+                    project = o
+                if project:
+                    self._projects.add_project(project)
+        self._projects.touch()
+
+
+class RemoveProjectConnectAction(flow.ConnectAction):
+    _projects = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        removable_objects = [o for o in objects if isinstance(o, flow.Object) and self._projects.has_project(o)]
+        if not removable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in removable_objects]
+        return 'Remove %s from %s' % (', '.join(labels), self._projects._parent.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if isinstance(o, flow.Object) and self._projects.has_project(o):
+                self._projects.remove_project(o)
+        self._projects.touch()
+
+
+class ProjectChoices(flow.values.MultiChoiceValue):
+
+    _parent_task = flow.Parent(5)
+
+    def __init__(self, name, parent):
+        super(ProjectChoices, self).__init__(name, parent)
+        self.projects = []
+
+    def choices(self):
+        if not self.projects:
+            self.projects = self._parent_task.available_project_names()
+        return self.projects
+
+    def get_projects(self):
+        return [self._parent_task.get_project(project_name) for project_name in self.get()]
+
+
+class AddProjectsProject(flow.Action):
+
+    _projects = flow.Parent()
+
+    CANCEL, OK = "Cancel", "Add"
+
+    new_projects = flow.Param([], ProjectChoices)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self.new_projects.choices():
+            self.message.set("Add a project:")
+            return [self.CANCEL, self.OK]
+        else:
+            self.message.set("There is no project to add")
+            return [self.CANCEL]
+
+    def run(self, button):
+        if button == self.OK:
+            if self.new_projects.get():
+                self._projects.add_projects(self.new_projects.get_projects())
+                self._projects.touch()
+            else:
+                self.message.set("<font color='red'>Please choose a project</font>")
+                self.get_result(close=False)
+        return self.get_result()
+
+
+class CrossProjectRef(flow.values.Ref):
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if not self.SOURCE_TYPE:
+            return source_object
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(CrossProjectRef, self).set(new_source_object)
+
+    def get(self):
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
+
+class WorkingProjects(flow.Map):
+    _parent = flow.Parent()
+    assign_project = flow.Child(AddProjectsProject)
+
+    _add_project = flow.Child(AddProjectConnectAction)
+    _remove_project = flow.Child(RemoveProjectConnectAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return CrossProjectRef
+
+    @classmethod
+    def ref_target_type(cls):
+        return flow.Object
+
+    def key_from_object(self, flow_object):
+        import hashlib
+        m = hashlib.sha1()
+        m.update(flow_object.oid().replace('/', ''))
+        return 'K' + m.hexdigest()[:16]
+
+    def row(self, item):
+        _oid, row = super(WorkingProjects, self).row(item)
+        return item.get().oid(), row
+
+    def add_ref(self, flow_object):
+        if not isinstance(flow_object, self.ref_target_type()):
+            raise RuntimeError("Cannot add %s to %s. Type does not correspond" % (flow_object.name(), self.name()))
+        entry_name = self.key_from_object(flow_object)
+        ref = self.add(entry_name, flow.values.Ref)
+        ref.set(flow_object)
+
+    def remove_ref(self, flow_object):
+        entry_name = self.key_from_object(flow_object)
+        self.remove(entry_name)
+
+    def add_project(self, project):
+        if isinstance(project, flow.Object.ref_type()):
+            project = project.get()
+        elif isinstance(project, flow.Object):
+            project = project
+        project_ref = self.add(project.name())
+        project_ref.set(project)
+
+    def add_projects(self, projects):
+        for project in projects:
+            self.add_project(project)
+
+    def remove_project(self, project):
+        if isinstance(project, flow.Object.ref_type()):
+            project = project.get()
+        elif isinstance(project, flow.Object):
+            project = project
+        project_ref = self.get_mapped(project.name())
+        project_ref.project.set(None)
+        self.remove(project.name())
+
+    def has_project(self, project):
+        if isinstance(project, flow.Object.ref_type()):
+            project = project.get().name()
+        elif isinstance(project, flow.Object):
+            project = project.name()
+        for ref in self.mapped_items():
+            if ref.get().name() == project:
+                return True
+        return False
+
+
+class User(flow.Object):
+
+    type = flow.Param(UserType.default(), UserType)
+    working_projects = flow.Child(WorkingProjects)
+
+    def projects_list(self):
+        return [project.get().name() for project in self.working_projects.mapped_items()]
+
+
+class Users(flow.Map):
+
+    def __init__(self, parent, name):
+        super(Users, self).__init__(parent, name)
+        self.current_user = getpass.getuser()
+        if not self.has_mapped_name(self.current_user):
+            self.current_user = self.add(self.current_user)
+        else:
+            self.current_user = self.get_mapped(self.current_user)
+
+    @classmethod
+    def mapped_type(cls):
+        return User
+
+
+class UsersRoot(Root):
+    users = flow.Child(Users)
+
+    def __init__(self, value_store):
+        super(UsersRoot, self).__init__(value_store)
+        self._session = None
+
+    def current_user(self):
+        return self.users.current_user
+
+    def add_user(self, username):
+        self.users.add(username)
+
+    def get_users_list(self):
+        return self.users.mapped_names()
+
+    def set_session(self, session):
+        self._session = session
+
+    def session(self):
+        return self._session
+
+
 class SmksFlow(Flow):
 
     def __init__(self, session, **kwargs):
         super(SmksFlow, self).__init__(session, **kwargs)
         self.actor_name = Flow.__name__
         self._session._register_actor(self)
+        self.users_root = None
 
     def _create_cmds(self):
         return SmksFlowCmds(self)
 
+    def on_session_connected(self):
+        super(SmksFlow, self).on_session_connected()
+        self.users_root = UsersRoot(self.create_project_value_store('_Users_'))
+        self.users_root.set_session(self.session())
+        self.users_root.add_object_touched_handler(self._on_object_touched)
 
-class CreateOrganProjectAction(CreateProjectAction):
-    project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
+    def get_users_info(self):
+        users = self.users_root.users.mapped_items()
+        ret = []
+        for user in users:
+            ret.append((
+                user.oid(),
+                dict(
+                    name=user.name(),
+                    type=user.type.get(),
+                )
+            ))
+        return ret
 
+    def get_projects_info(self):
+        user = self.users_root.current_user()
+        projects_info = super(SmksFlow, self).get_projects_info()
+        user_projects = user.projects_list()
+        in_all = user.type.get() in (UserType.TECH, UserType.SUP)
+        for project_info in projects_info:
+            project_info[1]['working_on'] = in_all or project_info[0] in user_projects
+        return projects_info
 
-class OrganProjectMap(ProjectsMap):
-    create_organ_project = flow.Child(CreateOrganProjectAction)
+    def add_user(self, username):
+        self.users_root.add_user(username)
+
+    def current_user(self):
+        return self.users_root.current_user()
+
+    def get_object(self, oid):
+        if oid and oid.startswith(self.users_root.users.oid()):
+            try:
+                return self.users_root._mng.get_object(oid)
+            except (flow.MissingChildError, flow.MissingRelationError):
+                raise
+        return super(SmksFlow, self).get_object(oid)
 
 
 class ChooseImageAction(flow.Action):
@@ -166,13 +474,73 @@ class ProjectsSettings(button_home.ProjectsSettings):
         return ProjectSettings
 
 
+class CreateOrganProjectAction(CreateProjectAction):
+    project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
+
+
+class OrganProjectMap(ProjectsMap):
+    create_organ_project = flow.Child(CreateOrganProjectAction)
+
+
+class AddUserAction(flow.Action):
+    _users = flow.Parent()
+
+    username = flow.Param("toto")
+
+    CANCEL, OK = 'Cancel', "Add"
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        flow_actor = self.root().flow_actor
+        flow_actor.add_user(self.username.get())
+        self._users.touch()
+
+
+class UsersMap(flow.Map):
+
+    ICON = 'asset_family'
+
+    add_user = flow.Child(AddUserAction).ui(group='Admin')
+
+    def __init__(self, parent, name):
+        super(UsersMap, self).__init__(parent, name)
+
+    def columns(self):
+        return ['Name']
+
+    def rows(self):
+        rows = []
+        users = self.root().flow_actor.get_users_info()
+        for oid, info in users:
+            rows.append((
+                oid,
+                dict(
+                    Name=info['name'],
+                )
+            ))
+        return rows
+
+
 class SmksHome(button_home.ButtonHome):
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap)
     projects_settings = flow.Child(ProjectsSettings)
+    users = flow.Child(UsersMap)
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
+        current_user = self.root().flow_actor.current_user()
+        ui['editable'] = current_user.type.get() in (UserType.TECH, UserType.SUP) or current_user.name() == "firegreen"
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 

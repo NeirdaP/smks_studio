@@ -140,6 +140,14 @@ class ProjectButton(QtWidgets.QPushButton):
         self.home_page.page.goto('/' + self.name)
 
 
+class SmksProjectButton(ProjectButton):
+    
+    def on_context_menu(self):
+        ui_config = self.home_page.session.cmds.Flow.get_object_ui(self.home_page.oid)
+        if ui_config.get('editable', False):
+            return super(SmksProjectButton, self).on_context_menu()
+
+
 class SmksButtonHomePage(ButtonHomePage):
 
     def __init__(self, host, session):
@@ -185,7 +193,6 @@ class SmksButtonHomePage(ButtonHomePage):
 
         projects_infos = self._get_project_infos()
         self.project_buttons = OrderedDict()
-        self.project_buttons['WIP'] = []
 
         if projects_infos:
             area = QtWidgets.QScrollArea(self)
@@ -200,15 +207,23 @@ class SmksButtonHomePage(ButtonHomePage):
             home_settings = self.get_home().home_settings
             button_height = home_settings.button_height.get()
             default_thumbnail = home_settings.default_thumbnail.get()
+            self.project_buttons['Working On'] = []
+            self.project_buttons['WIP'] = []
+            self.project_buttons['All'] = []
             for name, info in projects_infos:
                 status = info['status']
-                b = ProjectButton(self, name, info, button_height, default_thumbnail)
+                b = SmksProjectButton(self, name, info, button_height, default_thumbnail)
                 b.setFixedWidth(200)
                 b.setVisible(False)
                 if status not in self.project_buttons:
                     self.project_buttons[status] = []
                 self.project_buttons[status].append(b)
-            self.project_buttons['All'] = []
+                self.project_buttons['All'].append(b)
+                if info.get("working_on"):
+                    self.project_buttons['Working On'].append(b)
+
+            if not self.project_buttons['Working On'] or len(self.project_buttons['Working On']) == len(projects_infos):
+                del self.project_buttons['Working On']
 
             labels = []
             for status in self.project_buttons:
@@ -241,6 +256,13 @@ class SmksButtonHomePage(ButtonHomePage):
         main_layout.addWidget(menu, 30)
         main_layout.addLayout(vlo, 70)
         self.setSizePolicy(QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding))
+
+    def on_context_menu(self):
+        ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
+        if ui_config.get('editable', False):
+            m = QtWidgets.QMenu()
+            m.addAction('Admin...', self.on_goto_settings)
+            m.exec_(QtGui.QCursor.pos())
 
     def change_current_status(self, label):
         if self.current_status:
