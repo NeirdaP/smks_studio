@@ -908,23 +908,24 @@ class RemoveFromStaticBKSNAction(flow.Action):
         return self._scene.asset.asset_config.get_static_bksn_set_name()
 
 
-class OpenLibraryBrowserAction(flow.Action):
+# class OpenLibraryBrowserAction(flow.Action):
+#
+#     _scene = flow.Parent(2)
+#     _context = flow.Parent()
+#
+#     def needs_dialog(self):
+#         return False
+#
+#     def run(self, button):
+#         from qtpy import QtCore
+#
+#         from browser_view.view import BrowserView
+#
+#         view = BrowserView(self.root().session(), oid=self._context.oid())
+#         view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+#         view.show()
+#         view.on_show()
 
-    _scene = flow.Parent(2)
-    _context = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from qtpy import QtCore
-
-        from browser_view.view import BrowserView
-
-        view = BrowserView(self.root().session(), oid=self._context.oid())
-        view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        view.show()
-        view.on_show()
 
 class ExportToAssetMod(flow.Action):
     _task = flow.Parent(2)

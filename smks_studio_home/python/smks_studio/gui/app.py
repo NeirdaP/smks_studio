@@ -37,13 +37,14 @@ except ImportError:
 else:
     script_view = ScriptView
 
+
 try:
-    from kabaret.jobs import jobs_view
-    from kabaret.jobs import jobs_actor
+    from browser_view.view import BrowserView
 except ImportError:
-    got_jobs = False
+    browser_view = None
 else:
-    got_jobs = True
+    browser_view = BrowserView
+
 
 try:
     from kabaret.ingrid import ingrid_view
@@ -848,8 +849,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             type_name = self.register_view_type(script_view)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
-        if got_jobs:
-            type_name = self.register_view_type(jobs_view.JobsView)
+        if browser_view:
+            type_name = self.register_view_type(browser_view)
             self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
 
         if got_ingrid:
@@ -865,9 +866,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         SmksFlow(self, CustomHomeRootType=SmksHomeRoot)
 
         MessageHandlerActor(self)
-
-        if got_jobs:
-            jobs_actor.Jobs(self)
 
     def _on_cluster_connected(self):
         super(SmksGuiSession, self)._on_cluster_connected()
