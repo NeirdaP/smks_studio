@@ -8,15 +8,66 @@ reload(smks_studio.flow.organ.organ_procs.maya.layout_gui)
 import os
 
 try:
-    from PySide import QtGui, QtWidgets
-    from PySide import QtCore
-except ImportError:
     from qtpy import QtGui, QtWidgets
     from qtpy import QtCore
-    
+except ImportError:
+    from PySide import QtGui, QtWidgets
+    from PySide import QtCore
 
 _THE_PANEL = None
 
+
+def visible_assets_in_cameras(maya, camera, frame):
+    om = maya.OpenMaya
+    mui = maya.OpenMayaUI
+    cmds = maya.cmds
+
+    if cmds.window("Kabaret_Casting_Finder", exists=True):
+        cmds.deleteUI("Kabaret_Casting_Finder", window=True)
+    window = cmds.window("Kabaret_Casting_Finder", widthHeight=(500, 500))
+    cmds.paneLayout()
+    pan = cmds.modelPanel()
+    cmds.showWindow(window)
+
+
+    cmds.currentTime(frame)
+
+    cmds.modelPanel(pan, e=True, camera=camera)
+    cmds.modelEditor(pan, e=True, activeView=True)
+    activeView = mui.M3dView.active3dView()
+
+    om.MGlobal.selectFromScreen(0, 0, activeView.portWidth(), activeView.portHeight(), om.MGlobal.kReplaceList)
+    assets = cmds.listRelatives('_ASSETS_|Bank', fullPath=True, allDescendents=True)
+    items = cmds.ls(assets, sl=True, objectsOnly=True, long=True)
+
+    return items
+
+
+def select_visible_assets(maya, frame, layout):
+    render_cameras = [item.name() for item in layout.casting.mapped_items() if item.get_render_cam_name()]
+    maya_cameras = maya.cmds.ls(long=True, cameras=True)
+    cameras = []
+    for render_cam in render_cameras:
+        cameras = cameras + [cam_name for cam_name in maya_cameras if render_cam in cam_name]
+
+    if cameras:
+        print "Use camera: %r" % cameras[0]
+        visible_assets_in_cameras(maya, cameras[0], frame)
+    else:
+        raise RuntimeError("No valid cameras !")
+
+def set_selected_as_shot_casting(maya, shot, layout):
+    assets = maya.cmds.listRelatives('_ASSETS_|Bank', fullPath=True, allDescendents=True)
+    items = maya.cmds.ls(assets, sl=True, objectsOnly=True)
+    shot_infos = shot.shot_infos
+    casting = []
+    for asset_name in items:
+        asset_namespace = asset_name.split(':')[0]
+        casted_item = layout.casting.get_mapped(asset_namespace)
+        casting.append(casted_item.get_anim_casting_infos())
+    shot_infos['casting'] = casting
+    shot.set_infos(shot_infos)
+    shot.apply_edits()
 
 class ShotHandle(object):
     
@@ -78,6 +129,11 @@ class Shot(object):
         super(Shot, self).__init__()
         self._save_callback = save_callback
         self.shot_infos = None
+        self._edited_infos = {}
+        self.casting = None
+        self.first = self.last = self.nb_frames = 0
+        self.shot_name = self.label = ''
+
         self.set_infos(shot_infos)
         
         self.status = self.STATUS.STEADY
@@ -110,10 +166,6 @@ class Shot(object):
         self.right_handle = ShotHandle()
         
         self.update_colors()
-        self._edited_infos = {}
-        self.casting = None
-        self.first = self.last = self.nb_frames = 0
-        self.shot_name = self.label = ''
 
     def set_infos(self, shot_infos):
         self.shot_infos = shot_infos
@@ -168,8 +220,10 @@ class Shot(object):
     def edited_casting(self):
         casting = (self.casting or []) + self._edited_infos.get('added_casting', [])
         for i in self._edited_infos.get('removed_casting', []):
-            if i in casting:
-                casting.remove(i)
+            for index, casted_item in enumerate(casting):
+                if i[4] == casted_item[4]:
+                    casting.pop(index)
+                    break
         return casting
      
     def has_edits(self):
@@ -329,8 +383,8 @@ class ShotLine(QtWidgets.QWidget):
         self._edit_mode = self.LOCKED
         
         self.setMouseTracking(True)
-        
-        self.resize(100, 100)
+
+        self.setSizePolicy(QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding))
 
         self._on_selection_changed_cb = lambda shots: None
         
@@ -349,6 +403,8 @@ class ShotLine(QtWidgets.QWidget):
         else:
             self._shot_actions = (
                 ('Set playback range', self._set_playback_range),
+                ('Select visibles assets', self._select_visible_assets),
+                ('Define selected as casting', self._set_selected_as_shot_casting),
             )
             
     def set_edit_mode(self, mode):
@@ -378,15 +434,13 @@ class ShotLine(QtWidgets.QWidget):
     
     def _save_shot(self, shot):
         shot_infos = shot.shot_infos
-        self.layout_panel.save_shot(shot_infos, lambda result, err, _shot=shot: self._on_shot_saved(_shot, result, err))
+        self.layout_panel.save_shot(shot_infos)
+        self._on_shot_saved(shot)
         self.dirty = True
         self.update()
         
-    def _on_shot_saved(self, shot, result, err):
-        if err is not None:
-            raise Exception('Error saving Shot: '+err)
-        else:
-            shot.on_saved()
+    def _on_shot_saved(self, shot):
+        shot.on_saved()
         self.dirty = True
         self.update()
         
@@ -406,14 +460,14 @@ class ShotLine(QtWidgets.QWidget):
         shot.set_rect(rect)
 
     def _do_popup(self, shot, pos):
-        menu = QtGui.QMenu(self)
+        menu = QtWidgets.QMenu(self)
         for label, callback in self._shot_actions:
-            menu.addAction(label, lambda _shot=shot: callback(_shot))
+            menu.addAction(label, lambda _shot=shot, _cb=callback: _cb(_shot))
 
         menu.popup(self.mapToGlobal(pos))
         
     def _do_select(self, shot):
-        km = QtGui.QApplication.keyboardModifiers()
+        km = QtWidgets.QApplication.keyboardModifiers()
         if km & QtCore.Qt.ControlModifier:
             shot.set_selected(not shot.is_selected())
         elif km & QtCore.Qt.ShiftModifier:
@@ -618,6 +672,15 @@ class ShotLine(QtWidgets.QWidget):
         
     def _set_playback_range(self, shot):
         self._maya.cmds.playbackOptions(min=shot.first, max=shot.last)
+        self._maya.cmds.currentTime(shot.first)
+
+    def _select_visible_assets(self, shot):
+        self._set_playback_range(shot)
+        select_visible_assets(self._maya, shot.first, self.layout_panel.layout_task)
+
+    def _set_selected_as_shot_casting(self, shot):
+        set_selected_as_shot_casting(self._maya, shot, self.layout_panel.layout_task)
+
 
 class ShotLineCtrls(QtWidgets.QToolBar):
     
@@ -627,33 +690,33 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         self.layout_panel = layout_panel
         
         current_mode = self.shot_line.edit_mode()
-        modes = QtGui.QActionGroup(self)
-        a = QtGui.QAction('[x]', modes)
+        modes = QtWidgets.QActionGroup(self)
+        a = QtWidgets.QAction('[x]', modes)
         a.setCheckable(True)
         a.setChecked(current_mode==self.shot_line.LOCKED)
         a.triggered.connect(self._on_edit_mode_locked)
         self.addAction(a)
         
-        a = QtGui.QAction('<|', modes)
+        a = QtWidgets.QAction('<|', modes)
         a.setCheckable(True)
         a.setChecked(current_mode==self.shot_line.SINGLE)
         a.triggered.connect(self._on_edit_mode_single)
         self.addAction(a)
         
-        a = QtGui.QAction('<|>', modes)
+        a = QtWidgets.QAction('<|>', modes)
         a.setCheckable(True)
         a.setChecked(current_mode==self.shot_line.BOTH)
         a.triggered.connect(self._on_edit_mode_both)
         self.addAction(a)
         
-        a = QtGui.QAction('<|>+', modes)
+        a = QtWidgets.QAction('<|>+', modes)
         a.setCheckable(True)
         a.setChecked(current_mode==self.shot_line.ALL)
         a.triggered.connect(self._on_edit_mode_all)
         self.addAction(a)
 
         space = QtWidgets.QWidget()
-        space.setSizePolicy(QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Preferred)
+        space.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
         self.addWidget(space)
         
         self._auto_arrange_action = self.addAction('Auto Arrange Shots', self._on_auto_arrange_shots)
@@ -682,14 +745,14 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         self.layout_panel.update_shots()
     
     def _on_auto_arrange_shots(self):
-        button = QtGui.QMessageBox.question(
+        button = QtWidgets.QMessageBox.question(
             self, 'Auto Arrange Shots',
             'This will move every shot so they exactly follow the previous one.\n'
             'THERE IS NO UNDO !!!\n'
             'Confirm ?',
-            buttons=QtGui.QMessageBox.Ok|QtGui.QMessageBox.Cancel
+            buttons=QtWidgets.QMessageBox.Ok|QtWidgets.QMessageBox.Cancel
         )
-        if button != QtGui.QMessageBox.Ok:
+        if button != QtWidgets.QMessageBox.Ok:
             return
         self.layout_panel.auto_arrange_shots()
 
@@ -702,11 +765,11 @@ class LayoutPanel(QtWidgets.QWidget):
         self.layout_task = layout
         self._layout_scene = None
         
-        self.setLayout(QtGui.QVBoxLayout())
+        self.setLayout(QtWidgets.QVBoxLayout())
         
-        self.title_lb = QtGui.QLabel(self)
+        self.title_lb = QtWidgets.QLabel(self)
 
-        self.casting_tree = QtGui.QTreeWidget(self)
+        self.casting_tree = QtWidgets.QTreeWidget(self)
         self.casting_tree.setSortingEnabled(True)
         self.casting_tree.setHeaderLabels(('Asset', 'Type'))
         self.casting_tree.setSelectionMode(self.casting_tree.ExtendedSelection)
@@ -718,14 +781,16 @@ class LayoutPanel(QtWidgets.QWidget):
         shot_line_ctrls = ShotLineCtrls(self, self.shot_line, self)
         
         layout = self.layout()
-        layout.addWidget(self.title_lb)
-        layout.addWidget(self.casting_tree)
-        layout.addWidget(shot_line_ctrls)
-        layout.addWidget(self.shot_line, 100)
-        
+        layout.addWidget(self.title_lb, 10)
+
+        layout.addWidget(self.casting_tree, 30)
+        layout.addWidget(shot_line_ctrls, 10)
+        layout.addWidget(self.shot_line, 50)
+
         self.set_title(os.path.basename(self.get_layout_scene()))
         self.update_casting_tree()
         self.update_shots()
+        self.resize(500, 500)
     
     def closeEvent(self, event):
         global _THE_PANEL 
@@ -749,7 +814,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def _on_casting_tree_context_menu(self, pos):
         column = self.casting_tree.columnAt(pos.x())
         item = self.casting_tree.itemAt(pos)
-        m = QtGui.QMenu(self)
+        m = QtWidgets.QMenu(self)
         
         if item is None:
             m.addAction('Refresh', self.update_casting_tree)
@@ -772,7 +837,7 @@ class LayoutPanel(QtWidgets.QWidget):
             return
 
         for bank, asset_type, name, index, namespace, for_anim in result:
-            item = QtGui.QTreeWidgetItem(self.casting_tree)
+            item = QtWidgets.QTreeWidgetItem(self.casting_tree)
             item.setText(0, namespace)
             item.setText(1, asset_type)
             item._casting_info = [bank, asset_type, name, index, namespace, for_anim]
@@ -790,8 +855,8 @@ class LayoutPanel(QtWidgets.QWidget):
         for shot_infos in result:
             self.shot_line.add_shot(shot_infos)
     
-    def save_shot(self, shot_infos, result_cb):
-        result_cb(self.layout_task.set_shot_infos(shot_infos))
+    def save_shot(self, shot_infos):
+        self.layout_task.set_shot_infos([shot_infos])
             
     def _on_shot_selection_changed(self, selected_shots, clear_casting_selection=True):
         casting = set()
@@ -855,16 +920,19 @@ class LayoutPanel(QtWidgets.QWidget):
 
 
 def create_panel(layout):
+    import utils
 
-    tll = QtGui.QApplication.instance().topLevelWidgets()
-    mwl = [tl for tl in tll if tl.__class__.__name__ == 'QMainWindow']
-    if not mwl:
-        # try standalone main window
-        mwl = [tl for tl in tll if isinstance(tl, QtGui.QMainWindow)]
+    try:
+        mw = utils.get_main_window("Maya Panel creation aborted.")
+    except Exception:
+        tll = QtWidgets.QApplication.instance().topLevelWidgets()
+        mwl = [tl for tl in tll if tl.__class__.__name__ == 'QMainWindow']
         if not mwl:
-            raise Exception('Could not find the Main Window. PlayBlast Panel creation aborted.')
-    mw = mwl[0]
-
+            # try standalone main window
+            mwl = [tl for tl in tll if isinstance(tl, QtWidgets.QMainWindow)]
+            if not mwl:
+                raise Exception('Could not find the Main Window. PlayBlast Panel creation aborted.')
+        mw = mwl[0]
     return LayoutPanel(mw, layout)
 
 

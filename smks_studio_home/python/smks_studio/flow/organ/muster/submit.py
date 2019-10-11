@@ -16,8 +16,10 @@
     
 '''
 # lib imports
-import time 
+import time
+import os
 import getpass
+import contextlib
 
 import kabaret.flow as flow
 
@@ -126,44 +128,44 @@ class PausedValue(SettingValue):
 #
 #         PROJECT SETTINGS VALUE
 #
-
-class ProjectSettingsValue(SettingValue):
-
-    def get_project_settings(self):
-        return self.root().project().settings
+class ImageSettingsValue(SettingValue):
     
-    def get_project_value(self, project_settings):
+    _parent = flow.Parent()
+
+    def get_image_settings(self):
+        return self._parent.get_muster_group().get_image_settings()
+
+    def get_image_setting(self, image_settings):
         raise NotImplementedError()
-    
+
     def get_default_value(self):
-        return self.get_project_value(self.get_project_settings())
-        
-    from_project = flow.Child(SetDefaultValueAction)
+        return self.get_image_setting(self.get_image_settings())
 
-class FrameRateValue(ProjectSettingsValue):
-    
-    def get_project_value(self, project_settings):
-        return project_settings.image.frame_rate.get()
 
-class WidthValue(ProjectSettingsValue):
-    
-    def get_project_value(self, project_settings):
-        return project_settings.image.width.get()
+class FrameRateValue(ImageSettingsValue):
 
-class HeightValue(ProjectSettingsValue):
-    
-    def get_project_value(self, project_settings):
-        return project_settings.image.height.get()
+    def get_image_setting(self, image_settings):
+        return image_settings.frame_rate.get()
 
-class PaddingValue(ProjectSettingsValue):
-    
-    def get_project_value(self, project_settings):
-        return project_settings.image.padding.get()
+class WidthValue(ImageSettingsValue):
 
-class PixelAspectRatioValue(ProjectSettingsValue):
+    def get_image_setting(self, image_settings):
+        return image_settings.width.get()
+
+class HeightValue(ImageSettingsValue):
+
+    def get_image_setting(self, image_settings):
+        return image_settings.height.get()
+
+class PaddingValue(ImageSettingsValue):
+
+    def get_image_setting(self, image_settings):
+        return image_settings.padding.get()
+
+class PixelAspectRatioValue(ImageSettingsValue):
     
-    def get_project_value(self, project_settings):
-        return project_settings.image.pixel_aspect_ratio.get()
+    def get_image_setting(self, image_settings):
+        return image_settings.pixel_aspect_ratio.get()
 
 #
 #         MONTAGE VALUE
@@ -251,11 +253,14 @@ class SubmitVersion(flow.values.ChoiceValue):
     
     def choices(self):
         scene = self.get_muster_group().get_render_file_object()
+        if not scene.exists.get():
+            return ['V0']
         versions = scene.get_incremental_versions()
         next = scene.get_next_version(versions)+' (Will be created)'
         return [next]+versions
 
     def set_new_version(self):
+
         self.set(self.choices()[0])
 
     def get(self):
@@ -297,6 +302,110 @@ class SaveDefaultChoicesAction(flow.Action):
         saved = ' '.join(sorted(set(value)))
         self._value.defaults.set(saved)
         self.message.set('List saved !')
+        self._value.touch()
+
+
+
+def get_render_eids_from_vrak(vrak_path, result_flag):
+    """
+    print Render items id of the vrak stage between result_flag
+    :param result_flag:
+    """
+    from slop.app.script_app import ScriptApp
+    import json
+
+    title = 'Get Render Eids'
+
+    eids = []
+    slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
+    scene = slop_app.session().stage().scene(refreshed=True)
+    for item_id, item in scene.iteritems():
+        if item.is_active() and item.is_branch_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
+            eids.append(item_id)
+    print result_flag, json.dumps(eids), result_flag
+
+
+class UpdateEidsFromVrakAction(flow.Action):
+
+    _main_settings = flow.Parent(3)
+    _settings = flow.Parent()
+
+    CANCEL = 'Cancel'
+
+    def get_vrak_stage(self):
+        return self._main_settings.get_vrak_object()
+
+    def get_eids_value(self):
+        return self._settings.vrak_render_eids
+
+    def needs_dialog(self):
+        stage = self.get_vrak_stage()
+        return stage is None or not stage.exists.get()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        from smks_studio.flow.organ.utils.python import get_call_script
+        import subprocess
+        import sys
+        import json
+
+        RESULT_FLAG = "-- Result --"
+
+        stage = self.get_vrak_stage()
+        eids_value = self.get_eids_value()
+
+        eids = []
+        stage_path = stage.get_valid_filename()
+        if os.path.isfile(stage_path):
+            env = stage.vrak_edit.get_environment_dict('')
+            def_script, call_script = get_call_script(get_render_eids_from_vrak, vrak_path=stage_path, result_flag=RESULT_FLAG)
+            try:
+                result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
+                                              stderr=subprocess.STDOUT)
+                result = result.split(RESULT_FLAG)[-2]
+            except subprocess.CalledProcessError:
+                sys.stderr.write("Get render eids failed !\n")
+            else:
+                eids = json.loads(result)
+        if eids:
+            eids_value.defaults.set(' '.join(set(eids_value.get_default() + eids)))
+            eids_value.touch()
+
+
+class AddEidsValueAction(flow.Action):
+
+    eids_value = flow.Parent()
+    node_name = flow.SessionParam('')
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v and v not in self.eids_value.get():
+                self.eids_value.add(v)
+                self.eids_value.touch()
+        return self.get_result()
+
+
+class ResetDefaultEidsAction(flow.Action):
+
+    eids_value = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self.eids_value.reset()
+
 
 
 class AddEidsValueAction(flow.Action):
@@ -326,16 +435,17 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
 
     STRICT_CHOICES = False
     
-    defaults = flow.Param('Renderers/RGB Renderers/Mattes')
+    defaults = flow.Param('')
     add_eid = flow.Child(AddEidsValueAction)
     save_list = flow.Child(SaveDefaultChoicesAction)
+    reset_list = flow.Child(ResetDefaultEidsAction)
     
     @classmethod
     def get_default(cls):
         return ['Renderers/RGB']
 
     def reset(self):
-        self.set(self.get_default())
+        self.set([])
     
     def resolved(self):
         return self.get()
@@ -358,113 +468,154 @@ class VrakRenderLayerValue(flow.values.Value):
 class SettingsGroup(flow.Object):
 
     _parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SettingsGroup, self).__init__(parent, name)
+        self._parameters = dict()
     
     def get_muster_group(self):
         return self._parent.get_muster_group()
-    
-    def reset(self):
-        '''
-        Must be implemented to make all setting value use the default.
-        '''
-        raise NotImplementedError()
-    
+
     def _with_namespace(self, namespace, d):
         if namespace is None:
             return d
         return dict([ ('.'.join((namespace,k)), v) for k, v in d.items() ])
-        
-    def as_dict(self, namespace=None):
-        '''
-        Must be implemented to return a dict with all settings of this group.
-        '''
-        raise NotImplementedError()
-    
-class ImageSettingsGroup(SettingsGroup):
 
-    frame_rate = flow.Param('', FrameRateValue)
-    width = flow.Param('', WidthValue)
-    height = flow.Param('', HeightValue)
-    padding = flow.Param('', PaddingValue)
-    pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue)
+    def parameters(self):
+        """ Returns a dict of (parameter name, SettingValue) """
+        raise NotImplementedError()
+
+    def set(self, name, value):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        self.parameters()[name].set(value)
+
+    def get(self, name):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        return self.parameters()[name].resolved()
 
     def reset(self):
-        self.frame_rate.reset()
+        if not self._parameters:
+            self._parameters = self.parameters()
+        for value in self._parameters.values():
+            value.reset()
+
+    def as_dict(self, namespace=None):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        return self._with_namespace(namespace, dict(
+            (param, value.resolved()) for param, value in self._parameters.items()
+        ))
+
+    def values(self):
+        if not self._parameters:
+            self._parameters = self.parameters()
+        return dict(
+            (param, value.get()) for param, value in self._parameters.items()
+        )
+
+    def set_dict(self, dict):
+        for param, value in dict.items():
+            self.set(param, value)
+
+
+class ImageSettingsGroup(SettingsGroup):
+
+    width = flow.Param('', WidthValue).ui(placeholder='Film resolution by default')
+    height = flow.Param('', HeightValue).ui(placeholder='Film resolution by default')
+    padding = flow.Param('', PaddingValue).ui(placeholder='Film image padding by default')
+    pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue).ui(placeholder='Film ratio by default')
+    frame_rate = flow.Param('', FrameRateValue).ui(placeholder='Film fps by default')
+
+    def reset(self):
         self.width.reset()
         self.height.reset()
         self.padding.reset()
         self.pixel_aspect_ratio.reset()
+        self.frame_rate.reset()
 
     def as_dict(self, namespace=None):
         return self._with_namespace(namespace, dict(
-            frame_rate=self.frame_rate.resolved(),
             width=self.width.resolved(),
             height=self.height.resolved(),
             padding=self.padding.resolved(),
             pixel_aspect_ratio=self.pixel_aspect_ratio.resolved(),
+            frame_rate=self.frame_rate.resolved()
         ))
         
             
 class SequenceSettingsGroup(SettingsGroup):
 
-    first = flow.Param('', FirstFrameValue)
-    last = flow.Param('', LastFrameValue)
+    first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
+    last = flow.Param('', LastFrameValue).ui(placeholder='Montage settings by default')
     step = flow.Param('', StepFrameValue)
-    extension = flow.Param('exr', ExtensionValue)
+    extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
 
-    def reset(self):
-        self.first.reset()
-        self.last.reset()
-        self.step.reset()
-        self.extension.reset()
+    def parameters(self):
+        return dict([
+            (self.first.name(), self.first),
+            (self.last.name(), self.last),
+            (self.step.name(), self.step),
+            (self.extension.name(), self.extension),
+        ])
 
-    def as_dict(self, namespace=None):
-        return self._with_namespace(namespace, dict(
-            first=self.first.resolved(),
-            last=self.last.resolved(),
-            step=self.step.resolved(),
-            extension=self.extension.resolved(),
-        ))
+    def duration(self):
+        return int(self.last.resolved()) - int(self.first.resolved())
 
 
-class VrakRenderSettingsGroup(SettingsGroup):
-    
-    cam_names = flow.Param('', CamNamesValue)
+class VrakSettingsGroup(SettingsGroup):
+
+    update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+
     vrak_render_eids = flow.Param(
         VrakRenderEidsValue.get_default(), VrakRenderEidsValue
     ).ui(editor='multichoice')
     vrak_render_layer = flow.Param('VRAK', VrakRenderLayerValue)
-    
+
     def reset(self):
-        self.cam_names.reset()
-        self.vrak_render_eids.reset()
+        self.vrak_render_eids.set(VrakRenderEidsValue.get_default())
         self.vrak_render_layer.set('VRAK')
-        
+
     def as_dict(self, namespace=None):
+        if not namespace:
+            namespace = 'render'
         return self._with_namespace(namespace, dict(
-            cam_names=self.cam_names.resolved(),
             vrak_render_eids=self.vrak_render_eids.resolved(),
             vrak_render_layer=self.vrak_render_layer.get(),
         ))
-        
+
+
+class VrakRenderSettingsGroup(VrakSettingsGroup):
+
+    cam_names = flow.Param('', CamNamesValue)
+
+    def reset(self):
+        self.cam_names.reset()
+        super(VrakRenderSettingsGroup, self).reset()
+
+    def as_dict(self, namespace=None):
+        settings_dict = super(VrakRenderSettingsGroup, self).as_dict(namespace)
+        settings_dict.update(self._with_namespace(namespace, dict(
+            cam_names=self.cam_names.resolved(),
+        )))
+        return settings_dict
+
 
 class JobSettingsGroup(SettingsGroup):
 
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(1, PriorityValue)
     packet_size = flow.Param(5, PacketSizeValue)
+    paused = flow.Param(True, PausedValue).ui(editor='bool')
 
-    def reset(self):
-        self.pool.reset()
-        self.priority.reset()
-        self.packet_size.reset()
-
-    def as_dict(self, namespace=None):
-        return self._with_namespace(namespace, dict(
-            pool=self.pool.resolved(),
-            priority=self.priority.resolved(),
-            packet_size=self.packet_size.resolved(),
-        ))
-        
+    def parameters(self):
+        return dict([
+            (self.pool.name(), self.pool),
+            (self.priority.name(), self.priority),
+            (self.packet_size.name(), self.packet_size),
+            (self.paused.name(), self.paused)
+        ])
 
 #
 #
@@ -474,25 +625,28 @@ class JobSettingsGroup(SettingsGroup):
 class ResetAllSettingsAction(flow.Action):
     
     _settings = flow.Parent()
+
+    CANCEL, OK = 'Finally... Let it as it is...', 'DO IT !!'
     
     def get_buttons(self):
         self.message.set('Confirm ???\nNO UNDO !!!')
-        return ['Confirm reset all to default']
+        return [self.CANCEL, self.OK]
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        if button != 'Confirm reset all to default':
+        if button == self.CANCEL:
             return
         self._settings.reset()
-        
+
+
 class MusterSubmitSettings(flow.Object):
 
     _muster_group = flow.Parent()
-    
+
     reset_all_settings = flow.Child(ResetAllSettingsAction)
-    
+
     def get_muster_group(self):
         return self._muster_group
 
@@ -501,7 +655,7 @@ class MusterSubmitSettings(flow.Object):
         Must be implemented to make all setting value use the default.
         '''
         raise NotImplementedError()
-    
+
     def as_dict(self):
         '''
         Must be implemented to return a dict with all settings.
@@ -513,6 +667,56 @@ class MusterSubmitSettings(flow.Object):
 #    THE SUBMIT ACTION
 #
 #
+
+
+class SubmitAction(flow.Action):
+
+    _muster_group = flow.Parent()
+
+    reset_all_settings = flow.Child(ResetAllSettingsAction)
+
+    CANCEL, OK, DRAFT = 'Cancel', 'Submit', 'Submit Draft'
+
+    def get_muster_group(self):
+        return self._muster_group
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK, self.DRAFT]
+
+    def reset(self):
+        '''
+        Must be implemented to make all setting value use the default.
+        '''
+        raise NotImplementedError()
+
+    def as_dict(self):
+        '''
+        Must be implemented to return a dict with all settings.
+        '''
+        raise NotImplementedError()
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        '''
+        Must be implemented to configure job with draft parameter and after yield reset original parameters
+        '''
+        raise NotImplementedError()
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        if button == self.DRAFT:
+            with self.configure_draft():
+                self._muster_group.do_submit()
+        else:
+            self._muster_group.do_submit()
+        self._muster_group.jobs.touch()
+
+
 class SubmitMusterAction(flow.Action):
     
     ICON = 'muster8'
@@ -687,8 +891,18 @@ class MusterSubmitGroup(flow.Object):
         Must return the default extension for rendered files.
         (Used only when using a ExtensionValue in the settings)
         '''
-        raise NotImplementedError() 
-    
+        raise NotImplementedError()
+
+    def get_maya_settings(self):
+        parent = self._mng.parent
+        while parent:
+            try:
+                return parent.get_maya_settings()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        print "WARNING: There is no maya settings defined. Default settings will be used..."
+        return self.root().project().get_default_settings().maya
+
     def do_submit(self):
         project = self.root().project()
         muster = project.muster
@@ -698,7 +912,7 @@ class MusterSubmitGroup(flow.Object):
         scene_object = self.get_render_file_object()
         vrak_object = self.get_vrak_object()
         output_path = self.get_output_path()
-        maya_project_path = project.settings.maya.project_path.get()
+        maya_project_path = self.get_maya_settings().project_path.get()
         settings = self.get_settings().as_dict()
         
         job_ids = self._submit_job(

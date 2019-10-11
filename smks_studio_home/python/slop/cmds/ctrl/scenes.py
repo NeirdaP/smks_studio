@@ -7,7 +7,7 @@ import cgi
 import re
 import os
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 
 from slop.edk.cmd import Cmd
@@ -27,7 +27,7 @@ class _SceneCmd(Cmd):
             return None
 
         if item_id is None:
-            return None #item_id = '' 
+            return None  # item_id = ''
         
         item_id, _property_name = self._get_item_id_and_property_name(item_id)
         return stage.scene().get(item_id)
@@ -43,14 +43,13 @@ class _SceneCmd(Cmd):
             return item.properties()
         
         entity = item.entity()
+        ret = item.properties()
         if entity is not None:
             # It is useful to see the entity params instead of the 
             # slop property because they have default values...
-            ret = entity.get_params()
-            ret.update([ (k, v) for k, v in item.properties().items() if not k.startswith('__')])
-            return ret
-            
-        return item.properties()
+            ret.update(entity.get_params())
+        ret = dict([(key, value) for key, value in ret.items() if not key.startswith('__')])
+        return ret
     
 class GetColumnLabels(_SceneCmd):
     
@@ -108,7 +107,7 @@ class GetData(_SceneCmd):
                 nb_ops = '%s/%s'%(used, nb)
         
         value_column_features = {'editor_type':editor_type, 'drop':True, 'tooltip': str(value).replace(' ', '<br>')}
-        if value in (True, False):
+        if isinstance(value, bool):
             value_column_features['checked'] = value
         else:
             try:
@@ -143,15 +142,19 @@ class GetData(_SceneCmd):
         root_name = stage.label()
 
         item = self._get_item(stage, item_id)
-        if item is None:
+        if not item:
             # Root data:
-            self._result = {root_name:'items', 'has_children': True}
+            self._result = {
+                root_name: '<Root>',
+                'Kind': None,
+                'has_children': True,  # item._children and True or False
+            }
             return
         
         item_id, property_name = self._get_item_id_and_property_name(item_id)
         if property_name:
-            self._result = self._get_property_data(stage, item, item_id, property_name, use_entity_params)        
-            return 
+            self._result = self._get_property_data(stage, item, item_id, property_name, use_entity_params)
+            return
         
         name = item.name()
         if item_id == '':
@@ -227,8 +230,8 @@ class GetChildrenIds(_SceneCmd):
     
     def run(self, item_id, use_entity_params=True):
         stage = self.app.session().stage()
+        self._result = []
         if stage is None:
-            self._result = []
             return
         
         if item_id is None:
@@ -237,9 +240,10 @@ class GetChildrenIds(_SceneCmd):
             return 
         
         item_id, property_name = self._get_item_id_and_property_name(item_id)
-        item = self._get_item(stage, item_id)
-        self._result = sorted(item.children_paths())
         if not property_name:
+            item = self._get_item(stage, item_id)
+            self._result = sorted(item.children_paths())
+
             properties = self._get_properties(item, use_entity_params)
             if use_entity_params and properties is None:
                 properties = self._get_properties(item, False)
@@ -255,20 +259,28 @@ class GetSceneActions(_SceneCmd):
             selected_item_ids[1]
         except:
             has_selection = False
-            
-        if item_id is None:
-            #
-            # Actions for no item
-            #
-            self._result = [
+
+        ret = []
+
+        if not item_id:
+            ret = []
+            if item_id is not None:
+                ret.append(('Create Here...', self.app.cmds.ctrl.scenes.create_under))
+                ret.append((None, None))
+
+            ret += [
                 ('Refresh', self.app.cmds.ctrl.scenes.refresh),
                 (None, None),
-                ('Save', self.app.cmds.ctrl.scenes.ui_save),
-                (None, None),
-                ('Open', self.app.cmds.ctrl.scenes.ui_open),
                 ('New', self.app.cmds.ctrl.scenes.ui_new),
+                ('Open', self.app.cmds.ctrl.scenes.ui_open),
+                (None, None),
+                ('Save', self.app.cmds.ctrl.scenes.ui_save),
+                ('Save As', self.app.cmds.ctrl.scenes.ui_save_as),
             ]
-        elif has_selection:
+            self._result = ret
+            return
+
+        if has_selection:
             stage = self.app.session().stage()
             if stage is None:
                 # Actions for no stage (should not happen)
@@ -276,12 +288,44 @@ class GetSceneActions(_SceneCmd):
                 return
             item = self._get_item(stage, item_id)
             
-            ret = [(None, None)]
             if item.is_active():
                 ret.append(('Desactivate', self.app.cmds.item.desactivate))
             else:
                 ret.append(('Activate', self.app.cmds.item.activate))
+
+            ret.append((None, None))
+
+            entities = []
+            for selected_id in selected_item_ids:
+                item = self._get_item(stage, selected_id)
+                if item.is_branch_active():
+                    try:
+                        ent = item.entity()
+                    except RuntimeError as e:
+                        print e.message
+                    else:
+                        entities.append(ent)
+            if entities:
+                type = entities[0].__class__
+                same = True
+                for ent in entities:
+                    if ent is not None:
+                        if not isinstance(ent, type):
+                            same = False
+                            break
+                if same:
+                    ent = entities[0]
+                    preset_names = [n for n in ent.preset_names() if not n.startswith('_')]
+                    if preset_names:
+                        ret.append(({'Apply Preset': preset_names}, self.app.cmds.item.apply_preset))
+                    exec_names = [n for n in ent.exec_names() if not n.startswith('_')]
+                    if exec_names:
+                        if len(exec_names) == 1:
+                            ret.append((exec_names[0].replace('_', ' ').title(), self.app.cmds.item.execute))
+                        else:
+                            ret.append(({'Execute': exec_names}, self.app.cmds.item.execute))
             self._result = ret
+
             return
         
         else:
@@ -292,8 +336,7 @@ class GetSceneActions(_SceneCmd):
                 return
                     
             item_id, property_name = self._get_item_id_and_property_name(item_id)
-            ret = []
-            
+
             if property_name is not None:
                 #
                 # Actions for Property
@@ -335,18 +378,22 @@ class GetSceneActions(_SceneCmd):
                 ret.append(('Activate', self.app.cmds.item.activate))
                 
             ret.append((None, None))
-            if item.is_branch_active():            
-                ent = item.entity()
-                if ent is not None:
-                    preset_names = [ n for n in ent.preset_names() if not n.startswith('_') ]
-                    if preset_names:
-                        ret.append(({'Apply Preset': preset_names}, self.app.cmds.item.apply_preset))
-                    exec_names = [ n for n in ent.exec_names() if not n.startswith('_') ]
-                    if exec_names:
-                        if len(exec_names) == 1:
-                            ret.append((exec_names[0].replace('_', ' ').title(), self.app.cmds.item.execute))
-                        else:
-                            ret.append(({'Execute': exec_names}, self.app.cmds.item.execute))
+            if item.is_branch_active():
+                try:
+                    ent = item.entity()
+                except RuntimeError as e:
+                    print e.message
+                else:
+                    if ent is not None:
+                        preset_names = [ n for n in ent.preset_names() if not n.startswith('_') ]
+                        if preset_names:
+                            ret.append(({'Apply Preset': preset_names}, self.app.cmds.item.apply_preset))
+                        exec_names = [ n for n in ent.exec_names() if not n.startswith('_') ]
+                        if exec_names:
+                            if len(exec_names) == 1:
+                                ret.append((exec_names[0].replace('_', ' ').title(), self.app.cmds.item.execute))
+                            else:
+                                ret.append(({'Execute': exec_names}, self.app.cmds.item.execute))
                     
             ret.append(('Add Note', self.app.cmds.item.add_note))
             ret.append(('Show Report', self.app.cmds.item.get_report))
@@ -366,15 +413,20 @@ class GetSceneActions(_SceneCmd):
 
 class UiRenameItem(_SceneCmd):
     
-    def run(self, item_id, selected_item_ids):
-        inputs = Input('Rename Item')
+    def run(self, *args):
+        item_id = args[0]
+        if len(args) > 1:
+            selected_item_ids = args[1]
+        else:
+            selected_item_ids = [item_id]
+        inputs = FormInput('Rename Item')
         if '.' in item_id:
             raise Exception('Invalid item_id')
         
         stage = self.app.session().stage()
         item = self._get_item(stage, item_id)
         old_path = item.path()
-        inputs.add_field('New Path', 'str', old_path)
+        inputs.add_field('New Path', 'str', value=old_path)
         inputs.add_button('Rename', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -390,12 +442,12 @@ class UiRenameItem(_SceneCmd):
         stages = set([ o.stage() for o in item.get_opinions(branch=True) ])
         label_to_stage = [ (s.label(), s) for s in stages ]
         if len(stages) > 1:
-            inputs = Input('Rename Item')
+            inputs = FormInput('Rename Item')
             inputs.add_text(
                 'There are several stages participating in the construction of this Item or its children.\n'
                 'Please Select the stages you want to alter:'
             )
-            inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
+            inputs.add_field('Stages to modify', 'select_list', value=[ i[0] for i in label_to_stage ])
             inputs.add_button('Ok', 1)
             inputs.add_button('Cancel', 0)
             inputs = self.get_inputs(inputs)
@@ -408,7 +460,7 @@ class UiRenameItem(_SceneCmd):
                     stages.append(stage)
         
         if not stages:
-            inputs = Input('Rename Item')
+            inputs = FormInput('Rename Item')
             inputs.add_text('No stage allowed for modification.\nCannot rename Item.')
             inputs.add_button('Mmmmkay!', 0)
             self.get_inputs(inputs)
@@ -421,14 +473,14 @@ class UiRenameItem(_SceneCmd):
 class UiDuplicateItem(_SceneCmd):
     
     def run(self, item_id, selected_item_ids):
-        inputs = Input('Duplicate Item')
+        inputs = FormInput('Duplicate Item')
         if '.' in item_id:
             raise Exception('Invalid item_id')
         
         stage = self.app.session().stage()
         item = self._get_item(stage, item_id)
         old_path = item.path()
-        inputs.add_field('New Path', 'str', old_path)
+        inputs.add_field('New Path', 'str', value=old_path)
         inputs.add_button('Duplicate', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -438,51 +490,66 @@ class UiDuplicateItem(_SceneCmd):
         new_item_id = inputs.get_value('New Path')
         if not new_item_id or '.' in new_item_id:
             raise Exception('Invalid item path %r'%(new_item_id,))
-        if new_item_id == item_id:
-            return
         
         stages = set([ o.stage() for o in item.get_opinions(branch=True) ])
-        label_to_stage = [ (s.label(), s) for s in stages ]
-        if len(stages) > 1:
-            inputs = Input('Rename Item')
+
+        if not stages:
+            inputs = FormInput('Duplicate Item')
+            inputs.add_text('No stage allowed for modification.\nCannot duplicate Item.')
+            inputs.add_button('Mmmmkay!', 0)
+            self.get_inputs(inputs)
+            return
+
+        all_stages = [self.app.session().stage()] + self.app.session().stage().get_included_stages(True)
+        stage = all_stages[0]
+
+        label_to_stage = dict([(s.label(), s) for s in all_stages])
+        if len(all_stages) > 1:
+            inputs = FormInput('Duplicate Item')
             inputs.add_text(
-                'There are several stages participating in the construction of this Item or its children.\n'
-                'Please Select the stages you want to alter:'
+                'Please Select the destination stage which will contains these modifications:'
             )
-            inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
+            inputs.add_field('Stages', 'select_one', value=label_to_stage.keys())
             inputs.add_button('Ok', 1)
             inputs.add_button('Cancel', 0)
             inputs = self.get_inputs(inputs)
             if not inputs.result:
                 return
-            stages = []
-            labels_to_modify = inputs.get_value('Stages to modify')
-            for label, stage in label_to_stage:
-                if label in labels_to_modify:
-                    stages.append(stage)
-        
-        if not stages:
-            inputs = Input('Rename Item')
-            inputs.add_text('No stage allowed for modification.\nCannot rename Item.')
-            inputs.add_button('Mmmmkay!', 0)
-            self.get_inputs(inputs)
-            return
-        
-        self.app.cmds.item.duplicate(item_id, new_item_id, stages)
+            label_to_modify = inputs.get_value('Stages')
+            if label_to_modify:
+                stage = label_to_stage[label_to_modify]
+
+        if item_id == new_item_id:
+            inputs = FormInput('Duplicate Item')
+            inputs.add_text(
+                'WARNING\nYou are about to duplicate an element with the same id\nThe opinions will be duplicated '
+                'but it will not change the scene.\n Do you still want to duplicate ?'
+            )
+            inputs.add_button('No ! Abort please !', 0)
+            inputs.add_button("Shut up ! I know wha't I am doing !", 1)
+            inputs = self.get_inputs(inputs)
+            if not inputs.result:
+                return
+
+        self.app.cmds.item.duplicate(item_id, new_item_id, stage)
         self.app.cmds.ctrl.opinions.refresh(item_id, selected_item_ids)
         self.app.cmds.ctrl.scenes.refresh(item_id, selected_item_ids)
+
 
 class UiDeleteItem(_SceneCmd):
     
     def run(self, item_id, selected_item_ids):
-        inputs = Input('Delete Item')
-        if '.' in item_id:
+        if not item_id or '.' in item_id:
             raise Exception('Invalid item_id')
+
+        selected_item_ids = set([item_id] + selected_item_ids)
+
+        inputs = FormInput('Delete Item')
         
         stage = self.app.session().stage()
-        item = self._get_item(stage, item_id)
-        
-        inputs.add_field('Confirm delete ?', 'bool', False)
+
+        inputs.add_text("You are about to remove <br/>\n - %s" % '<br/>\n - '.join(selected_item_ids))
+        inputs.add_field('Confirm delete ?', 'bool', value=False)
         inputs.add_button('Yes', 1)
         inputs.add_button('Nope', 0)
         inputs = self.get_inputs(inputs)
@@ -492,43 +559,50 @@ class UiDeleteItem(_SceneCmd):
         confirmed = inputs.get_value('Confirm delete ?')
         if not confirmed:
             return
-        
-        stages = set([ o.stage() for o in item.get_opinions(branch=True) ])
-        label_to_stage = [ (s.label(), s) for s in stages ]
-        if len(stages) > 1:
-            inputs = Input('Delete Branch')
-            inputs.add_text('<h2>-= DELTE THIS ITEM AND ALL SUB ITEMS =-</h2>')
-            inputs.add_text(
-                'There are several stages participating in the construction of this Item or its children.\n'
-                'Please Select the stages you want to alter:'
-            )
-            inputs.add_field('Stages to modify', 'select_list', [ i[0] for i in label_to_stage ])
-            inputs.add_button('Ok', 1)
-            inputs.add_button('Cancel', 0)
-            inputs = self.get_inputs(inputs)
-            if not inputs.result:
-                return
-            stages = []
-            labels_to_modify = inputs.get_value('Stages to modify')
-            for label, stage in label_to_stage:
-                if label in labels_to_modify:
-                    stages.append(stage)
-        
-        if not stages:
-            inputs = Input('Delete Item')
-            inputs.add_text('No stage allowed for modification.\nCannot delete Item.')
-            inputs.add_button('Mmmmkay!', 0)
-            self.get_inputs(inputs)
-            return
-        parent_id = item_id.rsplit('/', 1 )[0]
-        self.app.cmds.item.delete(item_id, stages)
+
+        for selected in selected_item_ids:
+            item = self._get_item(stage, selected)
+            stages = set([o.stage() for o in item.get_opinions(branch=True)])
+            label_to_stage = [(s.label(), s) for s in stages]
+            if len(stages) > 1:
+                inputs = FormInput('Delete Branch')
+                inputs.add_text('<h2>-= DELTE THIS ITEM AND ALL SUB ITEMS =-</h2>')
+                inputs.add_text(
+                    'There are several stages participating in the construction of %r or its children.\n'
+                    'Please Select the stages you want to alter:' % selected
+                )
+                inputs.add_field('Stages to modify', 'select_list', value=[ i[0] for i in label_to_stage ])
+                inputs.add_button('Ok', 1)
+                inputs.add_button('Cancel', 0)
+                inputs = self.get_inputs(inputs)
+                if not inputs.result:
+                    continue
+                stages = []
+                labels_to_modify = inputs.get_value('Stages to modify')
+                for label, stage in label_to_stage:
+                    if label in labels_to_modify:
+                        stages.append(stage)
+
+            if not stages:
+                inputs = FormInput('Delete Item')
+                inputs.add_text('No stage allowed for modification.\nCannot delete Item %s.' % selected)
+                inputs.add_button('Mmmmkay!', 0)
+                self.get_inputs(inputs)
+                continue
+            self.app.cmds.item.delete(selected, stages)
+
+        parent_id = item_id.rsplit('/', 1)[0]
         self.app.cmds.ctrl.opinions.refresh(parent_id, [parent_id])
-        #self.app.cmds.ctrl.scenes.refresh(parent_id, [parent_id])
-        
+        self.app.cmds.ctrl.scenes.refresh(parent_id, [parent_id])
+
+
 class GetDoubleClickedAction(_SceneCmd):
     
     def run(self, item_id, column=0):
-        self._result = None
+        if '.' in item_id:
+            return None
+        self._result = self.app.cmds.ctrl.scenes.ui_rename_item
+
 
 class CreateUnder(_SceneCmd):
     
@@ -543,7 +617,7 @@ class CreateUnder(_SceneCmd):
         ent_type_version_patt = '(.+)_V(\d+)$'
         for factory_name, type_names in  item.scene().stage().session().plugins().get_entity_kinds().items():
             for type_name in type_names:
-                type_name_display = type_name
+                type_name_display = type_name or 'Group'
                 if type_name is not None:
                     match = re.match(ent_type_version_patt, type_name_display)
                     if match is not None:
@@ -566,9 +640,9 @@ class CreateUnder(_SceneCmd):
                         continue
                 label_to_factory_and_type_name[label] = (factory_name, type_name)
 
-        inputs = Input('Create Item')
-        inputs.add_field('Entity Type', ('select_one', 1), type_labels)
-        inputs.add_field('Item Name', 'str', '')
+        inputs = FormInput('Create Item')
+        inputs.add_field('Entity Type', ('select_one', 1), value=type_labels)
+        inputs.add_field('Item Name', 'str', value='')
         inputs.add_button('Create', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -630,11 +704,20 @@ class DropOnItem(_SceneCmd):
         
         self._ref_cache[item_id] = item_id
         return item_id
-        
+
+
 class UiSave(Cmd):
     
     def run(self, item_id, selected_item_ids):
+        stage = self.app.session().stage()
+        self.app.cmds.io.save(stage.filename())
+
+
+class UiSaveAs(Cmd):
+
+    def run(self, item_id, selected_item_ids):
         self.app.cmds.io.save()
+
 
 class UiOpen(Cmd):
     
@@ -664,6 +747,7 @@ class SceneCtrlCmds(CmdCollection):
     ui_duplicate_item = UiDuplicateItem
     ui_delete_item = UiDeleteItem
     ui_save = UiSave
+    ui_save_as = UiSaveAs
     ui_open = UiOpen
     ui_new = UiNew
 

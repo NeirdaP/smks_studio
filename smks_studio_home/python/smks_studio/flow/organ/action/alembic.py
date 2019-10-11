@@ -29,7 +29,7 @@ class AlembitchEnv(object):
         ) 
 
     def setup(self):
-        logging.getLogger('kabaret.smks_studio.organ').info('Setting Up %s Environment...' % self.__class__.__name__)
+        logging.getLogger('kabaret.smks_studio.organ').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
         self.setup_smks_studio_home()
         
@@ -50,15 +50,13 @@ class AlembitchEdit(EditAction):
 
     _alembic_archive = flow.Parent()
 
-    def _get_child_env(self, button):
-        env = AlembitchEnv(os.environ.copy())
-        return env.get_env()
-
-    def _get_edited_path(self, button):
-        return self._alembic_archive.filename.get()
-
-    def _get_executable(self, button):
+    @classmethod
+    def get_default_executable(cls, button):
         return 'I:/bin/SMKS_BIN/AlembicPlayer-1.0/AlembicPlayer-1.0.bat'
+
+    def _get_edited_object(self):
+        return self._alembic_archive
+
     
     
 @ExtensionBasedEditAction.add_editor
@@ -72,7 +70,7 @@ class AlembitchEditor(AbstractEditor):
 
     def get_executable(self):
         return 'I:/bin/SMKS_BIN/AlembicPlayer-1.0/AlembicPlayer-1.0.bat'
-        
-    def get_child_env(self):
+
+    def get_environment_dict(self, for_rendering=False):
         env = AlembitchEnv(os.environ.copy())
         return env.get_env()

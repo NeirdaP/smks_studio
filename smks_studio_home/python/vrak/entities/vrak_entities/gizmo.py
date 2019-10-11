@@ -1,12 +1,6 @@
-'''
-
-
-
-'''
-
-#from .._base_entities import Gizmo, Param
-from ..value_types import Transform, Vector, Matrix, from_vray_value
+from ..value_types import Transform, Vector, Matrix, from_vray_value, Color, AColor
 from .factory import VRAKGizmoFactory
+
 
 class MayaGizmo(object):
 
@@ -32,15 +26,6 @@ class MayaGizmo(object):
     
     @classmethod
     def maya_matrix_to_vrak_transform(cls, m):
-        if 0:
-            return Transform(
-                Matrix(
-                    Vector(m[0], m[4], m[8]),
-                    Vector(m[1], m[5], m[9]),
-                    Vector(m[2], m[6], m[10]),
-                ),
-                Vector(m[12], m[13], m[14]),
-            )
         return Transform(
             Matrix(
                 Vector(m[0], m[1], m[2]),
@@ -151,10 +136,9 @@ class MayaGizmo(object):
     
     def pre_cook(self, cook_context):
         with cook_context.log_section('Applying Gizmo %r', self.eid):
-            #cook_context.log('Transform Before: %r', getattr(self.entity, self.param_name))
             self.apply_from_vrscene(cook_context)
             self.delete_from_vrscene(cook_context)
-            #cook_context.log('Transform After: %r', getattr(self.entity, self.param_name))
+
 
 @VRAKGizmoFactory.register
 class TransformGizmo(MayaGizmo):
@@ -180,33 +164,35 @@ class TransformGizmo(MayaGizmo):
             raise Exception('Fuck maya, did not create entity with the correct name (got %r instead of %r)'%(name, gizmo_name))
 
     def get_vray_plugins(self, exec_context):
-        plugin_name = self._maya_gizmo_name().replace(':', '__')+'|*'
+        plugin_name = self._maya_gizmo_name().replace(':', '__') + '|*'
         plugins = exec_context.get_vray().utils.findByName(plugin_name)
         if not plugins:
             exec_context.log('Gizmo Plugin not found: %r (cannot apply it).', plugin_name)
             return None
-        exec_context.log('Gizmos found: %s', plugins)
         return plugins[0]
 
     def apply_from_vrscene(self, exec_context):
         gizmo_plugin = self.get_vray_plugins(exec_context)
         if gizmo_plugin is None:
             return
-        transform = gizmo_plugin.get(self.param_name)
-        exec_context.log('Gizmos Transform: %s', transform)
-        vrak_transform = from_vray_value(transform)
-        self._apply_to_entity(exec_context, **{self.param_name:vrak_transform})
+        to_update = {}
+        for name, value in gizmo_plugin.params(getValues=True, onlyExisting=True).iteritems():
+            try:
+                getattr(self.entity, name)
+            except AttributeError:
+                pass
+            else:
+                to_update[name] = from_vray_value(value)
+        exec_context.log('Updates: %r', to_update)
+        self._apply_to_entity(exec_context, **to_update)
 
     def apply_from_maya(self, exec_context):
         gizmo_name = self._maya_gizmo_name()
         self._ensure_exists_in_maya(exec_context, gizmo_name)
         
         maya = exec_context.get_maya()
-        try:
-            maya_matrix = maya.cmds.xform(gizmo_name, q=True, m=True, ws=True)
-        except ValueError:
-            raise Exception('Fuck maya, could not run "maya.cmds.xform(%r)"'%(gizmo_name,))
-        
+        maya_matrix = maya.cmds.xform(gizmo_name, q=True, m=True, ws=True)
+
         vrak_transform = self.maya_matrix_to_vrak_transform(maya_matrix)
         self._apply_to_entity(exec_context, **{self.param_name:vrak_transform})
 
@@ -218,7 +204,7 @@ class TransformGizmo(MayaGizmo):
         m = self.vray_transform_to_maya_matrix(transform.to_vray())
         
         maya = exec_context.get_maya()
-        maya.cmds.xform(self._maya_gizmo_name(), m=m)
+        maya.cmds.xform(gizmo_name, m=m)
 
     def delete_from_vrscene(self, exec_context):
         plugin = self.get_vray_plugins(exec_context)
@@ -226,5 +212,76 @@ class TransformGizmo(MayaGizmo):
             return
         exec_context.get_vray().utils.delete(plugin)
 
-    
-    
+
+@VRAKGizmoFactory.register
+class LightGizmo(TransformGizmo):
+
+    MAYA_TRANSLATE = {}
+
+    def _get_light_name(self):
+        return self._maya_gizmo_name()
+
+    def apply_to_maya(self, exec_context):
+        import maya.cmds
+
+        super(LightGizmo, self).apply_to_maya(exec_context)
+
+        gizmo_name = self._get_light_name()
+        for attribute, current_value in self.entity.iter_params():
+            if attribute in self.MAYA_TRANSLATE:
+                maya_attr = gizmo_name + '.' + self.MAYA_TRANSLATE[attribute]
+            else:
+                maya_attr = gizmo_name + '.' + attribute
+            try:
+                type = maya.cmds.getAttr(maya_attr, type=True)
+            except Exception:
+                if '_' not in attribute:
+                    continue
+                maya_attribute = attribute.split('_')
+                maya_attribute = [maya_attribute[0]] + [_attr.title() for _attr in maya_attribute[1:]]
+                maya_attribute = ''.join(maya_attribute)
+                try:
+                    maya_attr = gizmo_name + '.' + maya_attribute
+                    type = maya.cmds.getAttr(maya_attr, type=True)
+                except Exception:
+                    continue
+
+            if isinstance(current_value, (Color, AColor)):
+                maya.cmds.setAttr(maya_attr, current_value._args[0], current_value._args[1], current_value._args[2], type)
+            else:
+                maya.cmds.setAttr(maya_attr, current_value, type)
+
+    def apply_from_maya(self, exec_context):
+        import maya.cmds
+
+        super(LightGizmo, self).apply_from_maya(exec_context)
+
+        gizmo_name = self._get_light_name()
+        to_apply = {}
+        for attribute, current_value in self.entity.iter_params():
+            if attribute in self.MAYA_TRANSLATE:
+                maya_attr = gizmo_name + '.' + self.MAYA_TRANSLATE[attribute]
+            else:
+                maya_attr = gizmo_name + '.' + attribute
+            try:
+                type = maya.cmds.getAttr(maya_attr, type=True)
+            except Exception:
+                if '_' not in attribute:
+                    continue
+                maya_attribute = attribute.split('_')
+                maya_attribute = [maya_attribute[0]] + [_attr.title() for _attr in maya_attribute[1:]]
+                maya_attribute = ''.join(maya_attribute)
+                try:
+                    maya_attr = gizmo_name + '.' + maya_attribute
+                    type = maya.cmds.getAttr(maya_attr, type=True)
+                except Exception:
+                    continue
+            maya_value = maya.cmds.getAttr(maya_attr)
+
+            if maya_value == current_value:
+                continue
+            if type in ('numeric', 'float', 'string', 'bool'):
+                to_apply[attribute] = maya_value
+            elif type in ('double3', 'float3'):
+                to_apply[attribute] = Color(*(maya_value[0]))
+        self._apply_to_entity(exec_context, **to_apply)

@@ -1,13 +1,21 @@
+"""
+The Film Module list all steps of a shot which are mainly Animation, Lighting and Compo
+"""
+
 # lib imports
 
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
+from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
 from .shared_vrak import SharedVraks
 from .sequence import Sequences
+
+from ...utils.flow_utils import SyncWithDiskAction
+
 
 class CreateEditCutAction(flow.Action):
 
@@ -15,12 +23,15 @@ class CreateEditCutAction(flow.Action):
 
     cut_name = flow.Param('Delivery')
 
+    def allow_context(self, context):
+        return True
+
     def get_buttons(self):
         self.message.set('Enter The Cut name and click "Create".')
         return ['Create']
         
     def run(self, button):
-        cut_name = str(self.cut_name.get()) # cannot use unicode in **kwargs :/
+        cut_name = str(self.cut_name.get())  # cannot use unicode in **kwargs :/
         edit = self._film.project.edith.get_or_create_edit(self._film.name())
         edit.cuts.add(cut_name)
         edit.cuts.touch()
@@ -35,15 +46,26 @@ class Film(flow.Object, FolderMixin):
     
     bank = flow.Child(FilmBank)
     shared_vrak = flow.Child(SharedVraks)
-    sequences = flow.Child(Sequences).ui(sort_by="name")
-    create_edit_cut = flow.Child(CreateEditCutAction)
+    sequences = flow.Child(Sequences)
+    create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
+    settings = flow.Child(Settings)
+
+    def get_settings(self):
+        return self.settings
 
     
 class CreateFilmAction(flow.Action):
 
     _films = flow.Parent()
 
-    film_name = flow.Param()
+    film_name = flow.Param('Film01')
+    image = flow.Child(ImageSettings).ui(label="Image Settings")
+    lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
+    compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
+    maya = flow.Child(MayaSettings).ui(label="Maya Settings")
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
         self.message.set('Enter Film name and click "Create".')
@@ -51,9 +73,11 @@ class CreateFilmAction(flow.Action):
         
     def run(self, button):
         film_name = str(self.film_name.get()) # cannot use unicode in **kwargs :/
-        self._films.add(film_name)
+        film = self._films.add(film_name)
+        film.settings.set_settings(self)
         self.message.set('Film %r created.' % (film_name,))
         self._films.touch()
+
 
 class RemoveFilmAction(flow.Action):
     
@@ -72,7 +96,8 @@ class RemoveFilmAction(flow.Action):
         
         self._films.remove(button)
         self._films.force_touch()
-        
+
+
 class Films(flow.Map, FolderMixin):
 
     ICON = 'film'
@@ -81,7 +106,9 @@ class Films(flow.Map, FolderMixin):
 
     create_film = flow.Child(CreateFilmAction)
     _remove_film = flow.Child(RemoveFilmAction)
-    
+
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         return Film
@@ -95,3 +122,26 @@ class Films(flow.Map, FolderMixin):
 
     def _fill_row_cells(self, row, item):
         row['Name'] = item.name()
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.path()
+        folders = [
+            name for name in
+            os.listdir(path)
+            if os.path.isdir(path+'/'+name)
+        ]
+        for name in folders:
+            if name not in self.mapped_names():
+                logger('Adding Film', name)
+                self.create_film.film_name.set(name)
+                self.create_film.run(None)
+            else:
+                logger(' skipping creation of', name, '(already exists)')
+            if recursive:
+                film = self.get_mapped(name)
+                film.bank._sync_with_disk(logger, recursive)
+                film.sequences._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))

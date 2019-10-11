@@ -38,6 +38,45 @@ class AddAssetToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class AddMissingAssetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = []
+        existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
+        for o in objects:
+            if not o.oid().startswith(self._casting.oid()):
+                asset = None
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                print asset.name(), existing_assets
+                if asset and not asset.name() in existing_assets:
+                    dropable_objects.append(o)
+
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add missing (%s) to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
+        for o in objects:
+            asset = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset and not asset.name() in existing_assets:
+                    self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
+
+
 class RemoveAssetFromCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -78,16 +117,29 @@ class DuplicateCastingItemAction(flow.Action):
     ICON = 'add'
 
     _casting_item = flow.Parent()
+    count = flow.Param(1)
+
+    _CANCEL, _OK = "Cancel", "Duplicate"
 
     def __init__(self, parent, name):
         super(DuplicateCastingItemAction, self).__init__(parent, name)
 
     def needs_dialog(self):
-        return False
+        return True
+
+    def get_buttons(self):
+        self.message.set("Duplicate %r:" % self._casting_item.name())
+        return [self._CANCEL, self._OK]
 
     def run(self, button):
+        try:
+            count = int(self.count.get())
+        except:
+            self.message.set("Please set a number")
+            return self.get_result(close=False)
+
         casting = self._casting_item._casting
-        casting.add_asset(self._casting_item.asset.get())
+        casting.add_assets(self._casting_item.asset.get(), count)
         casting.touch()
         
 class RemoveCastingItemAction(flow.Action):
@@ -158,8 +210,8 @@ class CastingItem(flow.Object):
     asset = flow.Connection(Asset)
     
     cast_id = flow.Param(0).ui(editable=False)
-    namespace = flow.Param().ui(editable=False)
-    comment = flow.Param()
+    namespace = flow.Param('').ui(editable=False)
+    comment = flow.Param('')
     
     goto_asset_task = flow.Child(GotoAssetAction).ui(group='Goto')
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction)
@@ -198,7 +250,14 @@ class CastingItem(flow.Object):
     def get_shad_render_stage(self):
         asset = self.asset.get()
         return asset.shad_render.stage.filename.get()
-        
+
+    def get_shad_hair_stages(self):
+        asset = self.asset.get()
+        if not asset.asset_config.has_hair.get():
+            return []
+        hair_cache_stage = self.hair.hair_cache.get_VALID_vrak_filename()
+        return [hair_cache_stage]
+
     def get_render_cam_name(self):
         asset = self.asset.get()
         return asset.asset_config.get_render_camera_name()
@@ -405,7 +464,60 @@ class InitializeAllForCFXAction(flow.Action):
             return self.get_result(close=False)
         else:
             return self.get_result()
-            
+
+
+class CastingChoice(flow.values.MultiChoiceValue):
+
+    _casting = flow.Parent(2)
+
+    STRICT_CHOICES = True
+
+    def __init__(self, parent, name):
+        super(CastingChoice, self).__init__(parent, name)
+        self._choices = {}
+
+    def choices(self):
+        try:
+            self._choices = {i.namespace.get(): i.name() for i in self._casting.mapped_items()}
+        except:
+            return ['Error in choice list !']
+        return self._choices.keys()
+
+    def get_items_names(self):
+        return [self._choices[namespace] for namespace in self.get()]
+
+
+class RemoveAssetsAction(flow.Action):
+
+    ICON = 'delete'
+
+    _casting = flow.Parent()
+
+    assets_to_delete = flow.Param([], CastingChoice)
+
+    confirm_label = flow.Label("Are you sure ?")
+    confirm_param = flow.SessionParam(False).ui(editor='bool', label="I know what i'm doing !")
+
+    CANCEL, OK = 'Cancel', 'Remove Them Moda Fucka !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.assets_to_delete.set([])
+        self.confirm_param.set(False)
+        self.message.set("Select the assets to remove from casting:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.confirm_param.get():
+                self.message.set("<font color='orange'>Please confirm the removing.</font>")
+                return self.get_result(close=False)
+            self._casting.remove_assets(self.assets_to_delete.get_items_names())
+            return self.get_result()
+
+
 class Casting(flow.Map):
 
     ICON = 'casting'
@@ -414,13 +526,15 @@ class Casting(flow.Map):
 
     _add_asset = flow.Child(AddAssetToCasting)
     _remove_asset = flow.Child(RemoveAssetFromCasting)
+    _add_missing = flow.Child(AddMissingAssetToCasting)
     _add_casting = flow.Child(AddCastingToCasting)
     
     toggle_more_infos = flow.Child(ToggleMoreInfosAction).ui(group='ui')
     initialize_all_hair = flow.Child(InitializeAllHairAction).ui(group='batch_action')
     bake_all_hair = flow.Child(BakeAllHairAction).ui(group='batch_action')
     initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
-    
+
+    remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
     force_usable = flow.Param(False).ui(editor='bool')
 
@@ -437,6 +551,11 @@ class Casting(flow.Map):
         
     def columns(self):
         return ['Namespace', 'Bank']+(self._extended_infos and ['Usable', 'Hair', 'CFX', 'Comments'] or [])
+
+    def remove_assets(self, names):
+        for name in names:
+            self.remove(name)
+        self.touch()
 
     def _fill_row_cells(self, row, item):
         extended_infos = self._extended_infos
@@ -472,6 +591,13 @@ class Casting(flow.Map):
 
         return casting_item
 
+    def multi_add(self, asset_name, count):
+        cast_id = self.get_next_id(asset_name)
+        casting_items = []
+        for i in range(count):
+            casting_items.append(self.add(asset_name, cast_id+i))
+        return casting_items
+
     def accepts_asset(self, asset):
         # TMP FOR MAX (use cases needed for film's bank assets...)
         return True
@@ -486,6 +612,13 @@ class Casting(flow.Map):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
         casting_item = self.add(asset.name(), cast_id)
         casting_item.asset.set(asset)
+
+    def add_assets(self, asset, count):
+        if not self.accepts_asset(asset):
+            raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
+        casting_items = self.multi_add(asset.name(), count)
+        for item in casting_items:
+            item.asset.set(asset)
 
     def remove_asset(self, asset):
         next_id = self.get_next_id(asset.name())
@@ -526,7 +659,7 @@ class Casting(flow.Map):
 
     def get_maya_namespaces(self, for_dept=None):
         '''
-        Used by the Bake jobs.
+        Used by the Bake files.
         The for_dept param can be None or a string like 'Anim' (used by the old pipe)
         '''
         ret = []
@@ -560,7 +693,18 @@ class Casting(flow.Map):
                 stage = casting_item.get_shad_render_stage()
                 if stage not in ret:
                     ret.append(stage)
+                hair_stages = casting_item.get_shad_hair_stages()
+                for stage in hair_stages:
+                    if stage not in ret:
+                        ret.append(stage)
         return ret
+
+    def get_blast_camera_names(self):
+        '''
+        Returns a list of (namespaced) camera names usable for blast.
+        '''
+        return ["%s:camera" % casting_item.namespace.get()
+                for casting_item in self.mapped_items() if casting_item.get_render_cam_name()]
 
     def get_render_camera_names(self):
         '''
@@ -590,5 +734,47 @@ class Casting(flow.Map):
         Returns a dict of namespace->alembic_files with static content to use in the cook scene.
         '''
         ret = {}
-        [ ret.update(casting_item.get_namespaced_static_caches()) for _, casting_item in self.iteritems() ]
+        [ ret.update(casting_item.get_namespaced_static_caches()) for casting_item in self.mapped_items() ]
         return ret
+
+    def _sync_with_disk(self, logger, maya_scene_path):
+        import re
+        import os
+
+        namespace_pattern = re.compile("\"\w+\d+\" -rfn \"(.*)RN\"")
+        file_pattern = re.compile("\"P:/KABARET_PROJECTS(.*).ma\"")
+        if os.path.isfile(maya_scene_path):
+            self.clear()
+            with open(maya_scene_path) as fd:
+                for line in fd:
+                    if 'setAttr' in line:
+                        break
+                    if not line.startswith('file -rdi'):
+                        continue
+                    namespace = namespace_pattern.search(line)
+                    if not namespace:
+                        logger("Cannot find namespace in maya referencing for %r" % self.name())
+                        continue
+                    filename = file_pattern.search(line)
+                    if not filename:
+                        logger("Cannot find file path in maya referencing for %r" % self.name())
+                        continue
+                    namespace = namespace.group(1)
+                    filename = filename.group(1)
+                    oid = filename.replace('/WORK', '').split('/shad', 1)[0]
+                    for asset_type in ['CAMS', 'PROPS', 'CHARS', 'SETS', 'LIGHTSETS']:
+                        if asset_type in oid:
+                            oid = oid.replace(asset_type, 'assets')
+                    try:
+                        asset = self.root().session().get_actor('Flow').get_object(oid)
+                    except (flow.MappedNameError, flow.MissingRelationError):
+                        logger("Setting casting: ", oid, "does not exist, this asset has been skipped")
+                    else:
+                        if namespace not in self.mapped_names():
+                            try:
+                                self.add_asset(asset, cast_id=int(namespace.split('_id', 1)[-1]))
+                            except ValueError:
+                                logger("Setting casting: ", namespace, " already exists, this asset has been skipped")
+                        else:
+                            logger("Setting casting: ", namespace, " already exists, this asset has been skipped")
+        logger(" Sync Casting of", self.oid(), "done")

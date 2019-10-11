@@ -4,9 +4,13 @@ import os
 
 import kabaret.flow as flow
 
+
 # smks_studio.flow.organ imports
+from ...file.reversion_file import PublishScenesAction
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
+
+from ..cloning import CloneAction
 
 from .mod import Mod
 from .facial import Facial
@@ -45,12 +49,131 @@ class RemoveAssetAction(flow.Action):
         bank.assets.remove(asset_name)
         return self.get_result(goto=bank.oid())
 
+
 class AssetSourcesFolder(Browser):
     
     asset = flow.Parent()
-    
+
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
+
+
+class PublishAllAction(PublishScenesAction):
+
+    _asset = flow.Parent()
+
+    def scenes(self):
+        return [
+            self._asset.mod.scene,
+            self._asset.facial.scene,
+            self._asset.setup.scene,
+            self._asset.hair.scene,
+            self._asset.shad_anim.for_anim_scene,
+            self._asset.shad_anim.static_cache,
+            self._asset.shad_render.stage,
+            self._asset.shad_render.vsl,
+        ]
+
+
+class GrabAction(CloneAction):
+
+    _asset = flow.Parent()
+    from_asset = flow.Connection()
+    with_cases = flow.Param(True).ui(editor='bool')
+    with_maps = flow.Param(True).ui(editor='bool')
+
+    def files(self, asset):
+        sources = [
+            asset.mod.scene,
+            asset.facial.scene,
+            asset.setup.scene,
+            asset.hair.scene,
+            asset.shad_render.stage,
+            asset.shad_render.vsl,
+            asset.shad_anim.for_anim_scene,
+            asset.shad_anim.static_cache,
+        ]
+        return sources
+
+    def sources(self):
+        from_asset = self.from_asset.get()
+        sources = self.files(from_asset)
+        if self.with_cases.get():
+            cases = [from_asset.shad_render.goto_work_case.get_existing_case(),
+                     from_asset.shad_render.goto_use_case.get_existing_case()]
+            for case in cases:
+                if case:
+                    case.grab_from_shot.from_shot.set(case)
+                    sources = sources + [case.lighting.stage, case.lighting.scene]
+        return sources
+
+    def destinations(self):
+        to_asset = self._asset
+
+        destinations = self.files(to_asset)
+        if self.with_cases.get():
+            for case in self.ensure_cases_exists():
+                if case:
+                    destinations = destinations + [case.lighting.stage, case.lighting.scene]
+        return destinations
+
+    def replacements(self):
+        """
+        :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
+        """
+        from_asset = self.from_asset.get()
+        # \\\\\\\\ = \\\\ as regex string then = \\ when interpreted in regex
+        replacements = [(from_asset.path_dirname().replace('\\','(\\\\\\\\|/)'),
+                         self._asset.path_dirname().replace('\\', '/')),
+                        ("(?<![a-zA-Z])" + from_asset.name() + "(?![a-zA-Z])", self._asset.name())]
+
+        if self.with_cases.get():
+            dst_cases = self.ensure_cases_exists()
+            src_cases = [from_asset.shad_render.goto_work_case.get_existing_case(),
+                         from_asset.shad_render.goto_use_case.get_existing_case()]
+            for i, dst_case in enumerate(dst_cases):
+                src_case = src_cases[i]
+                if src_case and dst_case:
+                    replacements.insert(0, (src_case.lighting.path().replace('\\','(\\\\\\\\|/)'),
+                                         dst_case.lighting.path().replace('\\', '/'),))
+
+        if self.from_asset.get().root().project() != self._asset.root().project():
+            replacements.append(("(?<![a-zA-Z])" + from_asset.root().project().name() + "(?![a-zA-Z])",
+                                self._asset.root().project().name()))
+        return replacements
+
+    def paths(self):
+        paths = super(GrabAction, self).paths()
+        if self.with_maps.get():
+            from_asset = self.from_asset.get()
+            to_asset = self._asset
+            src_maps_path = from_asset.shad_render.maps.path.get()
+            dst_maps_path = to_asset.shad_render.maps.path.get()
+            for root, dirs, files in os.walk(src_maps_path):
+                for file in files:
+                    file_path = os.path.join(root, file)
+                    rel_path = os.path.relpath(file_path, src_maps_path)
+                    paths.append((file_path, os.path.join(dst_maps_path, rel_path)))
+        return paths
+
+    def ensure_cases_exists(self):
+        from_asset = self.from_asset.get()
+        to_asset = self._asset
+
+        cases = [(from_asset.shad_render.goto_work_case, to_asset.shad_render.goto_work_case),
+                 (from_asset.shad_render.goto_use_case, to_asset.shad_render.goto_use_case)]
+        d_cases =[]
+        for s_case, d_case in cases:
+            if s_case.get_existing_case():
+                d_cases.append(d_case.create_case())
+        return d_cases
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.from_asset.get():
+                self.status.set("Status:\n" + "<font color='orange'>Please set a asset from which we should grab</font>")
+                return self.get_result(close=False)
+        return super(GrabAction, self).run(button)
 
 
 class Asset(flow.Object, FolderMixin):
@@ -71,7 +194,9 @@ class Asset(flow.Object, FolderMixin):
     shad_anim = flow.Child(ShadAnim).ui(label='Actor')
 
     sources = flow.Child(AssetSourcesFolder)
-        
+
+    grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
+    publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
     def compute_child_value(self, child_value):
@@ -83,14 +208,6 @@ class Asset(flow.Object, FolderMixin):
     
     def _get_thumbnail_path(self):
         return os.path.join(self.path(), 'thumbnails', self.name()+'_thumbnail.png')
-     
-#    def debug_info(self):
-#        try:
-#            import reversion
-#        except Exception as err:
-#            import traceback
-#            return traceback.format_exc()
-#        return str(reversion)
     
     def asset_type_name(self):
         return self.__class__.__name__.upper()
@@ -101,9 +218,75 @@ class Asset(flow.Object, FolderMixin):
 
     def get_for_anim_path(self):
         return self.shad_anim.for_anim_scene.get_valid_filename()
-    
-#    def get_render_camera_name(self):
-#        return None
+
+    def get_settings(self):
+        return self.bank.settings
+
+    def _sync_with_disk(self, logger, recursive=False):
+        self.usable.set(True)
+        self._sync_bank_settings(logger)
+        logger('   Synced', self.oid())
+
+    def _sync_bank_settings(self, logger):
+        import re
+        from smks_studio.flow.organ.organ_procs.assets.maya import get_maya_frame_rate
+
+        resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
+        frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
+
+        if self.shad_anim.for_anim_scene.exists.get():
+            with open(self.shad_anim.for_anim_scene.path()) as fd:
+                content = fd.read()
+                match = resolution_pattern.search(content)
+                if not match:
+                    logger("Cannot find resolution info in maya for %r" % self.name())
+                    return
+                self.bank.settings.image.width.set(int(match.group(1)))
+                self.bank.settings.image.height.set(int(match.group(2)))
+                match = frame_rate_pattern.search(content)
+                if not match:
+                    logger("Cannot find frame_rate info in maya for %r" % self.name())
+                    return
+                self.bank.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
+
+        try:
+            self.asset_cofig
+        except AttributeError:
+            pass
+        else:
+            self.asset_cofig.has_hair.set(self.hair.scene.exists.get())
+
+        logger(" Sync Settings of", self.oid(), "done")
+
+
+class _CrossProjectAssetRef_(Asset.ref_type()):
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(_CrossProjectAssetRef_, self).set(new_source_object)
+
+    def get(self):
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
+GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 
 class AssetConfig(flow.Object):
@@ -128,6 +311,9 @@ class AssetConfig(flow.Object):
             return super(AssetConfig, self).compute_child_value(child_value)
 
     def get_bksn_set_name(self):
+        return None
+
+    def get_static_bksn_set_name(self):
         return None
     
     def get_hair_set_name(self):
@@ -162,7 +348,7 @@ class BakableAssetConfig(AssetConfig):
     def get_bksn_set_name(self):
         return self.bksn_set_name.get()
 
-    def get_bksn_static_set_name(self):
+    def get_static_bksn_set_name(self):
         return self.bksn_static_set_name.get()
 
 class CharAssetConfig(BakableAssetConfig):
@@ -232,7 +418,7 @@ class CamAssetConfig(NoHairAssetConfig):
             AssetType=self.asset.asset_type_name(),
             BankName=self.asset.bank.name()
         )
-        return self.render_cam_name.get()%tokens
+        return self.render_cam_name.get() % tokens
 
 class Cam(Asset):
 

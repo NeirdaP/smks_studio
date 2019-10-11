@@ -1,15 +1,24 @@
 # lib imports
 import os
+import getpass
 
 # kabaret.flow imports
 
 import kabaret.flow as flow
 
-# kabaret.flow.objects imports
-
 # smks_studio.flow.organ imports
 from ..action.edit_action import TextEditorsAction
 from ..file.file import File
+from ..file.video import ConversionParameters
+
+
+def map_linux_path(path):
+    path = path.replace('\\', '/')
+    if path.startswith('X:'):
+        path = path.replace('X:', '/data/SMKS_DEV')
+    else:
+        path = path.replace('P:', '/data/SMKS_SITE/WORKING')
+    return path
 
 
 class CreateMountScriptAction(flow.Action):
@@ -43,10 +52,15 @@ class CreateMountScriptAction(flow.Action):
         script_content = admin.get_mount_command()
         script_path = self.script_path()
         import io
+        try:
+            os.makedirs(os.path.dirname(script_path))
+        except OSError:
+            pass
         with io.open(script_path, 'w', newline='\n') as fh:
             fh.write(script_content)
         self.message.set('Script saved:\n%s'%(script_path,))
-        
+
+
 class ReversionAdmin(flow.Object):
 
     admin = flow.Parent()
@@ -83,6 +97,7 @@ class ReversionAdmin(flow.Object):
 
     def get_repo_path(self, linux):
         path = os.path.join(self.admin.project.get_system_path(), 'RVS', 'REPO')
+        path = os.path.abspath(path)
         if linux:
             path = path.replace('\\', '/').replace('P:', '/data/SMKS_SITE/WORKING')
         return path
@@ -105,7 +120,7 @@ class ReversionAdmin(flow.Object):
     
     def get_smks_studio_path(self, linux):
         import smks_studio
-        path = os.path.dirname(os.path.dirname(smks_studio.__file__))
+        path = os.path.abspath(os.path.dirname(os.path.dirname(smks_studio.__file__)))
         if linux:
             path = path.replace('\\', '/')
             if path.startswith('X:'):
@@ -143,7 +158,7 @@ class CreateFoldersAction(flow.Action):
     _CANCEL = 'Ok'
     
     _project = flow.Parent(2)
-    
+
     def _get_folders(self):
         project = self._project
         return {
@@ -155,7 +170,7 @@ class CreateFoldersAction(flow.Action):
             'AWAY': project.get_away_path(),
             'REFS': project.get_refs_path(),
             'PROD': project.get_prod_path(),
-            'MayaProjects': project.settings.maya.get_maya_project_path(),
+            'MayaProjects': project.get_maya_project_path(),
         }
     
     def _get_missign_folders(self):
@@ -261,15 +276,130 @@ class ProjectMonkeyPatch(File):
             print('!!! Project Monkey Patch Failed.')
         else:
             print('>>> Project Monkey Patch Done.')
-            
-        
+
+
+class AddExportPresetAction(flow.Action):
+
+    _presets = flow.Parent()
+
+    preset_name = flow.SessionParam("")
+
+    CANCEL, OK = "Cancel", "Add"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("New preset:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        preset = self._presets.add(self.preset_name.get())
+        return self.get_result(goto=preset.oid())
+
+
+class ConversionPresets(flow.Map):
+
+    add_preset = flow.Child(AddExportPresetAction)
+
+    def mapped_type(cls):
+        return ConversionParameters
+
+
+class InitializeProject(flow.Action):
+
+    _admin = flow.Parent()
+
+    CANCEL, OK = 'Cancel', 'I know what i\'m doing !'
+    AUTORIZED_USERS = ['dee', 'firegreen', 'max', 'zwib', 'simon']
+
+    def needs_dialog(self):
+        return True
+
+    def allow_context(self, context):
+        return getpass.getuser() in self.AUTORIZED_USERS
+
+    def get_buttons(self):
+        self.message.set("You are about to initialize the project in the server. Are you sure to do that ?")
+        return [self.CANCEL, self.OK]
+
+    def _get_folders(self):
+        project = self.root().project()
+        return {
+            'WORK': project.get_work_path(),
+            'SYSTEM': project.get_system_path(),
+            'RVS REPO': project.admin.reversion.get_repo_path(linux=False),
+            'TOOLS': project.get_tools_path(),
+            'TOOLS/NUKE': project.get_nuke_project_tools_path(),
+            'AWAY': project.get_away_path(),
+            'REFS': project.get_refs_path(),
+            'PROD': project.get_prod_path(),
+            'MayaProjects': project.get_maya_project_path(),
+        }
+
+    def run(self, button):
+        if button != self.OK:
+            return
+        for directory in self._get_folders().values():
+            try:
+                os.makedirs(directory)
+            except OSError:
+                pass
+        self.create_linux_script()
+
+    def project_mount_path(self):
+        admin = self._admin.reversion
+        return os.path.join(os.path.dirname(admin.get_repo_path(False)), 'rvs_mount.sh')
+
+    def system_mount_path(self):
+        project = self.root().project()
+        return os.path.join(os.path.dirname(project.store.get()), 'SYSTEM',
+                            'MountProject', project.name() + '.sh')
+
+    def system_mount_content(self):
+        project = self.root().project()
+        script_path = self.project_mount_path()
+        return """screen -d -m -S %(name)s
+screen -S %(name)s -X stuff "su -l rvs_user `echo -ne '\\015'`"
+screen -S %(name)s -X stuff "source %(project_mount_script)s `echo -ne '\\015'`"
+        """ % {'name': project.name(), 'project_mount_script': map_linux_path(script_path)}
+
+    def create_linux_script(self):
+        admin = self._admin.reversion
+        script_content = admin.get_mount_command()
+        script_path = self.project_mount_path()
+
+        import io
+        try:
+            os.makedirs(os.path.dirname(script_path))
+        except OSError:
+            pass
+        with io.open(script_path, 'w', newline='\n') as fh:
+            fh.write(script_content)
+        self.message.set('Script saved:\n%s' % (script_path,))
+
+        script_content = self.system_mount_content()
+        script_path = self.system_mount_path()
+
+        import io
+        try:
+            os.makedirs(os.path.dirname(script_path))
+        except OSError:
+            pass
+        with io.open(script_path, 'w', newline='\n') as fh:
+            fh.write(script_content)
+        self.message.set('Script saved:\n%s' % (script_path,))
+
+
 class Admin(flow.Object):
     
     project = flow.Parent()
     
-    create_folders = flow.Child(CreateFoldersAction)
+    initialize_project = flow.Child(InitializeProject)
     reversion = flow.Child(ReversionAdmin)
     organ = flow.Child(OrganActions)
+    conversion_presets = flow.Child(ConversionPresets)
+
     # We start kabaret2.0 without MonkeyPatch support
     # We'll re-activate them or get ride of them for good after a testing period...
     project_monkey_patch = flow.Child(ProjectMonkeyPatch).ui(hidden=True)

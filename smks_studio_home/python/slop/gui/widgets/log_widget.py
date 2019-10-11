@@ -1,9 +1,4 @@
-'''
-
-
-'''
-
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets, QtGui
 
 class LogHighlighter(QtGui.QSyntaxHighlighter):
     def __init__(self, *args, **kwargs):
@@ -65,7 +60,7 @@ class Filter(object):
         return True
 
 
-class LogWidget(QtGui.QWidget): 
+class LogWidget(QtWidgets.QWidget): 
     def __init__(self, parent):
         super(LogWidget, self).__init__(parent)
 
@@ -73,10 +68,10 @@ class LogWidget(QtGui.QWidget):
         
         self.search_text = None
         
-        self.setLayout(QtGui.QVBoxLayout())
+        self.setLayout(QtWidgets.QVBoxLayout())
         self.layout().setContentsMargins(0,0,0,0)
 
-        self.menu_bar = QtGui.QMenuBar(self)
+        self.menu_bar = QtWidgets.QMenuBar(self)
         self.layout().addWidget(self.menu_bar)
         
         # ACTION MENU
@@ -103,7 +98,7 @@ class LogWidget(QtGui.QWidget):
         # FILTER MENU
         self.filter_menu = None
         
-        self.t = QtGui.QTextEdit(self)
+        self.t = QtWidgets.QTextEdit(self)
         self.t.setReadOnly(True)
         self.t.setLineWrapMode(self.t.NoWrap)
         self.t_highlighter = LogHighlighter(self.t.document())
@@ -115,14 +110,14 @@ class LogWidget(QtGui.QWidget):
             self._on_t_rmb
         )
 
-        self.toggle_linewrap_action.setChecked(self.t.lineWrapMode() != QtGui.QTextEdit.NoWrap)
+        self.toggle_linewrap_action.setChecked(self.t.lineWrapMode() != QtWidgets.QTextEdit.NoWrap)
 
     def add_action(self, text, callable, at_top=False):
         if at_top:
             before = self.action_menu.actions()[0]
         else:
             before = self.action_menu_top_separator
-        action = QtGui.QAction(text, self.action_menu)
+        action = QtWidgets.QAction(text, self.action_menu)
         action.triggered.connect(callable)
         self.action_menu.insertAction(before, action)
         return action
@@ -196,7 +191,7 @@ class LogWidget(QtGui.QWidget):
         m.addAction(self.clear_action)
         m.addAction(self.toggle_linewrap_action)
         
-        m.exec_(QtGui.QCursor.pos())
+        m.exec_(QtWidgets.QCursor.pos())
 
     def clear(self):
         self.t.clear()
@@ -223,12 +218,12 @@ class LogWidget(QtGui.QWidget):
         self.t.setHtml(html)
         
     def toggle_linewrap(self):
-        if self.t.lineWrapMode() != QtGui.QTextEdit.NoWrap:
-            self.t.setLineWrapMode(QtGui.QTextEdit.NoWrap)
+        if self.t.lineWrapMode() != QtWidgets.QTextEdit.NoWrap:
+            self.t.setLineWrapMode(QtWidgets.QTextEdit.NoWrap)
         else:
-            self.t.setLineWrapMode(QtGui.QTextEdit.WidgetWidth)
+            self.t.setLineWrapMode(QtWidgets.QTextEdit.WidgetWidth)
         self.toggle_linewrap_action.setChecked(
-            self.t.lineWrapMode() != QtGui.QTextEdit.NoWrap
+            self.t.lineWrapMode() != QtWidgets.QTextEdit.NoWrap
         )
 
     def get_selected_text(self, raise_message=None):
@@ -239,7 +234,7 @@ class LogWidget(QtGui.QWidget):
         return str(self.t.textCursor().selectedText().replace(u'\u2029', '\n').replace(u'\u2028', '\n'))
 
     def _on_search_input(self):
-        text, ok = QtGui.QInputDialog.getText(
+        text, ok = QtWidgets.QInputDialog.getText(
             self.t,
             'Search in Listener View',
             'Search:', text=self.search_text and self.search_text or ''
@@ -260,7 +255,7 @@ class LogWidget(QtGui.QWidget):
     def _on_search_prev(self):
         self.search_text and self.t.find(
             self.search_text, 
-            QtGui.QTextDocument.FindBackward
+            QtWidgets.QTextDocument.FindBackward
         )
     
     def _on_search_next(self):

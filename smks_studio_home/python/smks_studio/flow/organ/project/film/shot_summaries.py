@@ -8,10 +8,10 @@ class Summaries(flow.Object):
     
     ICON = 'asset'
     
-    bake_status = flow.Computed(cached=False).ui(editor='textarea')
-    asset_for_anim = flow.Computed(cached=False).ui(editor='textarea')
-    hair_status = flow.Computed(cached=False).ui(editor='textarea')
-    cfx_status = flow.Computed(cached=False).ui(editor='textarea')
+    bake_status = flow.Computed(cached=False).ui(editor='textarea', html=True)
+    asset_for_anim = flow.Computed(cached=False).ui(editor='textarea', html=True)
+    hair_status = flow.Computed(cached=False).ui(editor='textarea', html=True)
+    cfx_status = flow.Computed(cached=False).ui(editor='textarea', html=True)
     
     def compute_child_value(self, child_value):
         if child_value == self.asset_for_anim:

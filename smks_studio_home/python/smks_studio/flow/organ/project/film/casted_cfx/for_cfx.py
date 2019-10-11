@@ -6,7 +6,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....utils.python import get_call_script
 
 from ..casted_task import CastedTaskMayaScene
@@ -28,10 +28,14 @@ def init_for_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, anim_
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_for_cfx_scene()
 
+
 class InitForCFXSceneJob(MayaLocalJob):
-    
     _group = flow.Parent(2)
-    
+    _task = flow.Parent(3)
+
+    def get_environment_namespace(self):
+        return "Maya", self._task.cfx.get_environment_namespace()
+
     def get_log_filename(self):
         for_cfx_scene_path = self.get_for_cfx_scene()
         log_path = os.path.normpath(for_cfx_scene_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
@@ -43,8 +47,7 @@ class InitForCFXSceneJob(MayaLocalJob):
         filter_attr_name = 'smks_cfx_contexts'
         filter_attr_values = self.get_anim_filter_values()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -67,12 +70,17 @@ class InitForCFXSceneJob(MayaLocalJob):
     
     def get_anim_filter_values(self):
         return [self._group.cfx_task._casting_item.namespace.get()]
+
+    def get_maya_settings(self):
+        return self._group.cfx_task.get_settings().get_maya_settings_dict()
     
     def on_validated_for_cfx_scene(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._group.cfx_task.for_cfx.trigger_on_validate()
-        
+        self._group.cfx_task.for_cfx.touch()
+        self._group.cfx_task.touch()
+
 class SubmitInitForCFXSceneAction(RunJobAction):
     
     def get_buttons(self):
@@ -110,7 +118,7 @@ class InitForCFXSceneGroup(flow.Object):
     cfx_task = flow.Parent()
     
     submit = flow.Child(SubmitInitForCFXSceneAction)
-    jobs = flow.Child(InitForCFXSceneJobs)
+    jobs = flow.Child(InitForCFXSceneJobs).ui(sort_by="Date", sort_order="desc")
         
 class ForCFXScene(CastedTaskMayaScene):
     pass

@@ -4,13 +4,13 @@
 '''
 
 from ..value_editor import ValueEditor as _ValueEditor
-from ...qt import QtCore, QtGui, _deal_with_pyqt_variant
+from ...qt import QtWidgets, _deal_with_pyqt_variant, QtCore, QtGui
 
 
-class PythonValueEditor(QtGui.QLineEdit, _ValueEditor):
+class PythonValueEditor(QtWidgets.QLineEdit, _ValueEditor):
     
     def __init__(self, app, widget_parent):
-        QtGui.QLineEdit.__init__(self, widget_parent)
+        QtWidgets.QLineEdit.__init__(self, widget_parent)
         _ValueEditor.__init__(self, app)
     
     def _set_value(self, value):

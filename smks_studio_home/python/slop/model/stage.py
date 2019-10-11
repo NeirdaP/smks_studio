@@ -77,7 +77,8 @@ class Reader(object):
         
     def _script_lock_save(self, message):
         return self._current_owner.lock_save(message)
-    
+
+
 class Stage(opinions.Group):
     class WriteLockedError(Exception):
         pass
@@ -99,7 +100,7 @@ class Stage(opinions.Group):
         super(Stage, self).__init__(None)
         
         self._save_locked = None
-        self._need_save = True
+        self._need_save = False
 
         self._filename_label = '<UntitledStage>'
         if filename:

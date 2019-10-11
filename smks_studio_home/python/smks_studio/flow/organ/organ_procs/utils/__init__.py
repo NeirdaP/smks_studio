@@ -95,14 +95,15 @@ def ensure_dir_exists(path, add_to_reversion, messager):
     
     messager('Creating Directory %r' % (path,))
     os.makedirs(path)
-    
+
+
 def ensure_file_exists(path, add_to_reversion, messager):
     messager('Ensure File Exists: %r' % (path,))
     if os.path.exists(path):
         messager('File already exists: %r' % (path,))
         if add_to_reversion:
             ensure_reversionned(path, messager)
-        return
+        return False
     
     dirname = os.path.dirname(path)
     if not os.path.exists(dirname):
@@ -115,6 +116,33 @@ def ensure_file_exists(path, add_to_reversion, messager):
     
     if add_to_reversion:
         ensure_reversionned(path, messager)
+    return True
+
+
+def ensure_file_content(path, content, add_to_reversion, force=False):
+    if not os.path.exists(path):
+        dirname = os.path.dirname(path)
+        if not os.path.exists(dirname):
+            os.makedirs(dirname)
+
+    write = False
+    if force:
+        write = True
+    else:
+        try:
+            with open(path) as fh:
+                if not fh.readline():
+                    raise Exception("Empty File")
+        except Exception:
+            write = True
+
+    if write:
+        with open(path, 'w') as fh:
+            fh.write(content)
+
+    if add_to_reversion:
+        ensure_reversionned(path, lambda message: '')
+
     
 def can_write(path, create_parent, messager):
     '''
@@ -145,7 +173,8 @@ def save_to_file(path, lines, messager):
     
     with open(path, 'w') as fh:
         fh.write('\n'.join(lines))
-        
+
+
 def publish_file(path, message, also_validate, messager):
     '''
     Returns error_message, succeeded
@@ -166,6 +195,7 @@ def publish_file(path, message, also_validate, messager):
             return None, True
     msg, ok = rvs.publish(message)
     return msg, ok
+
 
 def copy_file_and_publish(src, dst, publish_message, also_validate, messager):
     '''Returns True if the file was copied and published successfully.'''
@@ -217,6 +247,8 @@ def ensure_folder_version_exists(path, version, messager):
     (NB: the version will be validated if you use "VALIDATE" in the publish message)
 
     '''
+    import time
+
     # the folder must exists before ensuring rvs:
     if not os.path.exists(path):
         messager('Creating Folder: %s' % (path,))
@@ -247,14 +279,18 @@ def ensure_folder_version_exists(path, version, messager):
     print("# To acknowledge...")
     print("# This new version !")
     print("# ...")
-    import time
-    time.sleep(3)
+    time.sleep(2)
     print("# Should be Ok by now (finger crossed!)")
 
     err_msg, ok = client.publish(rev_message)
     if not ok:
         raise Exception(err_msg)
-    
+    print("#" )
+    print("# Re-Waiting...")
+    print("# For the server..." )
+    print("#" )
+    time.sleep(2)
+
     return get_at_version(path, version, messager)
 
 def get_version_message(path, version, messager):
@@ -291,4 +327,10 @@ def set_version_on_version(path, to_set, on_version, messager):
     if not ok:
         raise Exception(err_msg)
     return rvs.get_version_revision_path(to_set)
-    
+
+def exec_hook(script_path):
+    _globals = globals().copy()
+    _globals.update({"__file__": script_path})
+    _globals.update({"__path__": dir(script_path)})
+
+    execfile(script_path, locals(), _globals)

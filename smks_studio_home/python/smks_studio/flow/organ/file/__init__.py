@@ -1,0 +1,221 @@
+REPLACE_IF_EXISTS = 1
+UPDATE_IF_EXISTS = 2
+RENAME_IF_EXISTS = 3
+SKIP_IF_EXISTS = 4
+
+SEQ_MATCHER = None
+
+
+def file_creation_date(path):
+    """
+    http://stackoverflow.com/a/39501288/1709587
+    """
+
+    import os
+    import platform
+
+    if not os.path.exists(path):
+        return 0
+    if platform.system() == 'Windows':
+        return os.path.getctime(path)
+    else:
+        stat = os.stat(path)
+        try:
+            return stat.st_birthtime  # Unix
+        except AttributeError:
+            return stat.st_ctime
+
+
+def file_modification_date(path):
+    """
+    http://stackoverflow.com/a/39501288/1709587
+    """
+
+    import os
+    import platform
+
+    if not os.path.exists(path):
+        return 0
+    if platform.system() == 'Windows':
+        return os.path.getmtime(path)
+    else:
+        stat = os.stat(path)
+        return stat.st_mtime
+
+
+def copy_file(source, destination_folder, destination_name='', if_exists_behavior=REPLACE_IF_EXISTS, logger=lambda message: None):
+    import shutil
+    import os
+
+    if not destination_name:
+        destination_name = os.path.basename(source)
+    destination = os.path.join(destination_folder, destination_name)
+    do_it = False
+    if os.path.exists(destination):
+        if if_exists_behavior == REPLACE_IF_EXISTS:
+            do_it = True
+        elif if_exists_behavior == UPDATE_IF_EXISTS:
+            if file_modification_date(source) > file_modification_date(destination):
+                do_it = True
+        elif if_exists_behavior == RENAME_IF_EXISTS:
+            destination_name = "%d_" + destination_name
+            i = 2
+            while os.path.exists(os.path.join(destination_folder, destination_name % i)):
+                i = i + 1
+            do_it = True
+    else:
+        do_it = True
+
+    if do_it:
+        logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        shutil.copyfile(source, destination)
+    else:
+        logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+    return destination
+
+
+def copy_folder(source, destination_folder, destination_name='', if_exists_behavior=REPLACE_IF_EXISTS, logger=lambda message: None):
+    import os
+
+    if not destination_name:
+        destination_name = os.path.basename(source)
+    destination_folder = os.path.join(destination_folder, destination_name)
+    for root, dirs, files in os.walk(source):
+        new_root = os.path.join(destination_folder, os.path.relpath(root, source))
+        logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
+        logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), os.path.relpath(root, source)))
+        do_it = False
+        if os.path.exists(new_root):
+            if if_exists_behavior == REPLACE_IF_EXISTS or if_exists_behavior == UPDATE_IF_EXISTS:
+                do_it = True
+            elif if_exists_behavior == RENAME_IF_EXISTS:
+                new_root_name = os.path.relpath(root, source) + "_%d"
+                i = 2
+                while os.path.exists(os.path.join(destination_folder, new_root_name % i)):
+                    i = i + 1
+                do_it = True
+        else:
+            os.makedirs(new_root)
+            do_it = True
+        if do_it:
+            for file in files:
+                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, logger)
+    return destination_folder
+
+
+def targeted_search_n_replace(path, replacements, content_buffer):
+    import re
+    replacements_regex = dict()
+    for position, replacements_set in replacements.items():
+        replacements_regex[position] = [(re.compile(r'(?<!\w)' + paths[0] + r'(?!\w)'), paths[1]) for paths in replacements_set]
+    replacements = sorted(replacements_regex.items(), key=lambda item: item[0])
+    replace_iterator = iter(zip(replacements, replacements[1:] + [None]))
+    current_replacement, next_replacement = replace_iterator.next()
+
+    current_content = []
+    process = False
+
+    with open(path, "rb") as fp:
+        while 1:
+            data = fp.read(1)
+            if not data:
+                break
+            try:
+                data.encode('ascii')  # from binary to text
+                if ord(data) < 30 or ord(data) > 170:
+                    raise UnicodeError(data)
+            except UnicodeError:
+                current_text = ''.join(current_content)
+                current_content = []
+                process = True
+            else:
+                if '\n' in data:
+                    lines = data.split('\n', 1)
+                    current_content.append(lines[0] + '\n')
+                    current_text = ''.join(current_content)
+                    current_content = [lines[1]]
+                    process = True
+                else:
+                    current_content.append(data)
+                data = ''
+            if process:
+                for pattern, new_path in current_replacement[1]:
+                    try:
+                        current_text = pattern.sub(new_path, current_text)
+                    except Exception:
+                        raise
+                while next_replacement and fp.tell() >= next_replacement[0]:
+                    try:
+                        current_replacement, next_replacement = replace_iterator.next()
+                    except StopIteration:
+                        break
+                    yield fp.tell(), current_replacement
+                    for pattern, new_path in current_replacement[1]:
+                        current_text = current_text.replace(pattern, new_path)
+                content_buffer.append(current_text)
+                process = False
+            if data:
+                content_buffer.append(data)
+
+        if current_content:
+            current_text = ''.join(current_content).strip()
+            for pattern, new_path in current_replacement[1]:
+                current_text = current_text.replace(pattern, new_path)
+            for current_replacement, next_replacement in replace_iterator:
+                for pattern, new_path in current_replacement[1]:
+                    current_text = current_text.replace(pattern, new_path)
+            content_buffer.append(current_text)
+
+
+def find_frame_range(path):
+
+    import os
+    import re
+
+    matcher = seq_matcher()
+
+    first, last = -1, -1
+    base = os.path.basename(path)
+    if not path.endswith('mov') and not path.endswith('avi'):
+        directory = os.path.dirname(path)
+        match = matcher.search(path)
+        if match:
+            pattern = matcher.sub(r'.(\d+).', base)
+            base = base.split(match.group(), 1)[0]
+            frame_finder = re.compile(pattern)
+
+            for file in os.listdir(directory):
+                match = frame_finder.match(file)
+                if match:
+                    frame = int(match.group(1))
+                    if frame > last or last < 0:
+                        last = frame
+                    if frame < first or first < 0:
+                        first = frame
+    return base, path, first, last
+
+
+def seq_matcher():
+    import re
+
+    global SEQ_MATCHER
+    if not SEQ_MATCHER:
+        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%\dd|\d+)\.')
+    return SEQ_MATCHER
+
+
+def get_app_data_folder(subfolder=''):
+    import platform
+    import os
+
+    system = platform.system().lower()
+    if 'win' in system:
+        folders = [os.environ['APPDATA'], os.environ['PROGRAMDATA'], os.environ['LOCALAPPDATA']]
+    else:
+        folders = ['/usr/share', os.path.expanduser('~/.config'),
+                   os.path.expanduser('~'), os.path.expanduser('~/.local/share')]
+    for f in folders:
+        folder = os.path.join(f, subfolder)
+        if os.path.exists(folder):
+            return folder
+    return None

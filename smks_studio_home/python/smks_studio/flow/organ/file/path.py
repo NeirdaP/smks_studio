@@ -2,6 +2,7 @@
 import os
 import logging
 
+
 class PathMixin(object):
     '''
     This mix-in class provides to Object subclasses the interface of a file-system path.
@@ -99,12 +100,54 @@ class PathMixin(object):
 
         return self.filename_is_older_than_filename(my_path, other_path)
 
+    @classmethod
+    def file_creation_date(cls, path):
+        from . import file_creation_date
+        return file_creation_date(path)
+
+    @classmethod
+    def file_modification_date(cls, path):
+        from . import file_modification_date
+        return file_modification_date(path)
+
+    def creation_date(self):
+        return self.file_creation_date(self.path())
+
+    def modification_date(self):
+        return self.file_modification_date(self.path())
+
+    def object_from_path(self, path):
+        from kabaret import flow
+
+        if os.path.realpath(self.path()) == path:
+            return self
+        else:
+            root = self.root()
+            session = root.session()
+            oid = self.oid()
+            relations, mapped_names = session.cmds.Flow.ls(oid)
+            relations = [relation[0] for relation in relations if relation[1] == flow.Child.relation_type_name()]
+            for relation_name in (relations+ mapped_names):
+                child_oid = '/'.join((oid, relation_name))
+                child = root.get_object(child_oid)
+                result = None
+                try:
+                    if os.path.realpath(child.path()) in path:
+                        result = child.object_from_path(path)
+                except (AttributeError, TypeError):
+                    pass
+                else:
+                    if result:
+                        return result
+        return None
+
 
 class FileMixin(PathMixin):
 
     def _path_create_leaf(self, path):
         with open(path, 'w') as fh:
             fh.write('#\n# init file for %s\n#\n' % (self.oid(),))
+
 
 class FolderMixin(PathMixin):
     

@@ -14,8 +14,8 @@ class Session(object):
     def __init__(self, app):
         self._app = app
         self._file_protocols = [file_protocol.FileProtocol]
-        
-        self.clear()
+        self._stages = []
+        self._stage = None
 
     def plugins(self):
         return self._app.plugins()
@@ -48,26 +48,20 @@ class Session(object):
             try:
                 return new_value_type()
             except:
-                raise ValueError('Could not convert %r to a %r'%(value, new_value_type))
-            
+                raise ValueError('Could not convert %r to a %r' % (value, new_value_type))
+
     def interpret_value(self, value):
         namespace = self.plugins().get_value_type_namespace()
                         
         if isinstance(value, basestring):
             if value.lstrip().startswith('='):
                 return values.Expression.from_string(value)
-#            elif value.lstrip().startswith('@'):
-#                return values.Ref.from_string(value)
             
             try:
                 o = eval(value, namespace.as_context())
             except:
-                #print '   could not convert basestring to object'
-                #import traceback
-                #traceback.print_exc()
                 return value
             else:
-                #print '    found %r'%(o,) 
                 return o
         
         if namespace.has_object(value.__class__):
@@ -164,7 +158,7 @@ class Session(object):
         self._stage = _stage.Stage(self, filename)
     
     def include(self, filename):
-        #filename = _stage.Stage.cleanup_filename(filename)
+        # filename = _stage.Stage.cleanup_filename(filename)
         protocol_file = self.get_read_protocol(filename)
         filename = protocol_file.cleaned_up_url()
         for stage in self._stages:
@@ -177,4 +171,3 @@ class Session(object):
     
     def save(self, forced=False):
         self.stage().save(allow_overwrite=forced)
-    

@@ -5,7 +5,8 @@
 '''
 from types import NoneType
 
-from ..qt import QtCore, QtGui
+from ..qt import QtCore, QtWidgets, QtGui
+
 
 class Item(object):
     _DEFAULT_CHILDREN_TYPE = None
@@ -31,6 +32,8 @@ class Item(object):
             self._load()
             
         value = self._data.get(self._column_labels[column], None)
+        if isinstance(value, (bool, basestring, int, float)):
+            return value
         if hasattr(value, 'to_string'):
             return value.to_string()
         if not isinstance(value, (basestring, NoneType)):
@@ -53,11 +56,14 @@ class Item(object):
     def value(self, column):
         if self._data is None:
             self._load()
-
         value = self._data.get(self._column_labels[column], None)
+        if self.check_state(column) is not None:
+            value = bool(value)
         return value
         
     def set_value(self, column, value):
+        if self.check_state(column) is not None:
+            value = bool(value)
         self._set_value(value)
     
     def color(self, column):
@@ -164,7 +170,6 @@ class Item(object):
         if changed:
             index = self.parent() and self._model.createIndex(self.row(), 1, self) or QtCore.QModelIndex()
             self._model.dataChanged.emit(index, index)
-
         self.drop_children()
         
     def _load(self):        
@@ -190,7 +195,6 @@ class Item(object):
             try:
                 column = self._column_labels.index(col_name)
             except IndexError:
-                print('WARNING: column_features for unknown column:', col_name, features, self.item_id)
                 continue
 
             try:
@@ -320,10 +324,8 @@ class Item(object):
         ]
         
     def find_or_add_item(self, item_id):
-        #print '>-----+++++>', self.item_id, item_id
         if item_id == self.item_id:
-            #print '     +++++> FOUND'
-            return self, self.parent() and self._model.createIndex(self.row(), 0, self) or QtCore.QModelIndex()
+            return self, (self.parent() and self._model.createIndex(self.row(), 0, self)) or QtCore.QModelIndex()
         
         if self.item_id:
             if isinstance(item_id, basestring) and not (
@@ -335,41 +337,37 @@ class Item(object):
             elif isinstance(item_id, tuple):
                 for me, him in zip(self.item_id, item_id):
                     if me != him:
-                        #print '     +++++> NOT UNDER ME'
                         return None, None
         
         self.load_children()
         
         for c in self._children:
-            #print '     +++++> Test Child', c.item_id
             item, index = c.find_or_add_item(item_id)
             if item:
-                #print '     +++++> FOUND IN CHILD'
                 return item, index
         
-        #print '     +++++> NOT FOUND BUT UNDER ME: creating it', self.item_id, item_id
         if isinstance(item_id, basestring):
             if '/' in item_id:
                 if item_id[len(self.item_id)] == '.':
                     next_id = item_id
                 else:
-                    next_id = (self.item_id or '')+'/'+item_id[len(self.item_id or ''):].lstrip('/').split('/',1)[0]
+                    next_id = ''
+                    if self.item_id:
+                        next_id = self.item_id + '/'
+                    next_id = next_id + item_id[len(self.item_id):].lstrip('/').split('/', 1)[0]
             else:
                 next_id = item_id
         else:
-            if self.item_id is not None and len(item_id) > len(self.item_id):
+            if self.item_id and len(item_id) > len(self.item_id):
                 next_id = item_id[:len(self.item_id)+1]
             else:
                 # NOT UNDER ME?!?
                 return None, None
-                next_id = item_id[:]
-            #print '     +++++> CHILD TO CREATE', next_id
-        
+
         c = self._create_new_child(next_id)
         return c.find_or_add_item(item_id)
 
     def _create_new_child(self, item_id):
-        #print '+++', item_id
         my_index = self.parent() and self._model.createIndex(self.row(), 0, self) or QtCore.QModelIndex()
         
         child = (self._DEFAULT_CHILDREN_TYPE or self.__class__)(self._model, item_id, self)
@@ -392,7 +390,6 @@ class Item(object):
     
     def receive_event(self, event):
         if event.data_id == self.item_id:
-            print('#-- RESET TREE ITEM', self.item_id)
             self.reset()
             return False # stop propagating event
 
@@ -400,7 +397,8 @@ class Item(object):
             if not c.receive_event(event):
                 return False # stop propagating event
         return True # keep propagating event
-    
+
+
 class TreeModel(QtCore.QAbstractItemModel):
     _ICON_CACHE = {} # pix cache (shared with all subclasses instances!)
     
@@ -429,21 +427,46 @@ class TreeModel(QtCore.QAbstractItemModel):
         return self._root
     
     def clear(self):
-        self._root = self._root_item_type(self, None, None)
-        self._column_labels = []
-        self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
-        super(TreeModel, self).reset()
-        
-    def reset(self):
-        if self._root is None:
+        try:
+            # Valid in Qt4
+            QtWidgets.QHeader.setResizeMode # <- to test qt4 and raise early
             self._root = self._root_item_type(self, None, None)
-        else:
-            self._root.reset()
-            self._root._load() # needed to have the column labels
-            
-        self._column_labels = self._root._column_labels
-        self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
-        super(TreeModel, self).reset()
+            self._column_labels = []
+            self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+            super(TreeModel, self).reset()
+        except:
+            # Needed in Qt5
+            self.beginResetModel()
+            self._root = self._root_item_type(self, None, None)
+            self._column_labels = []
+            self.endResetModel()
+            #self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+
+    def reset(self):
+        try:
+            # Valid in Qt4
+            QtWidgets.QHeader.setResizeMode # <- to test qt4 and raise early
+            if self._root is None:
+                self._root = self._root_item_type(self, None, None)
+            else:
+                self._root.reset()
+                self._root._load() # needed to have the column labels
+                
+            self._column_labels = self._root._column_labels
+            self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+            super(TreeModel, self).reset()
+        except:
+            self.beginResetModel()
+            if self._root is None:
+                self._root = self._root_item_type(self, None, None)
+            else:
+                self._root.reset()
+                self._root._load() # needed to have the column labels
+                
+            self._column_labels = self._root._column_labels
+            #self.headerDataChanged.emit(QtCore.Qt.Horizontal, 0, len(self._root._column_labels))
+            #super(TreeModel, self).reset()
+            self.endResetModel()
 
     def mimeTypes(self):
         return ['slop/item_ids']
@@ -467,7 +490,7 @@ class TreeModel(QtCore.QAbstractItemModel):
     def data(self, index, role):
         if not index.isValid():
             return None
-    
+
         if role == QtCore.Qt.EditRole:
             return index.internalPointer().value(index.column())
         elif role == QtCore.Qt.DisplayRole:
@@ -560,9 +583,6 @@ class TreeModel(QtCore.QAbstractItemModel):
         return None
     
     def index(self, row, column, parent):
-        #if not self.hasIndex(row, column, parent):
-        #    return QtCore.QModelIndex()
-        
         if not parent.isValid():
             parentItem = self._root
         else:
@@ -580,8 +600,8 @@ class TreeModel(QtCore.QAbstractItemModel):
         
         child_item = index.internalPointer()
         parent_item = child_item.parent()
-        
-        if parent_item == self._root or parent_item is None:
+
+        if parent_item is None:
             return QtCore.QModelIndex()
 
         return self.createIndex(parent_item.row(), 0, parent_item)
@@ -618,5 +638,3 @@ class TreeModel(QtCore.QAbstractItemModel):
         if self._root is None:
             return
         self._root.receive_event(event)
-        
-    

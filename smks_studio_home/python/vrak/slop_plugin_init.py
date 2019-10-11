@@ -40,13 +40,15 @@ if plugins.has_gui():
     plugins.resources().add_folder('VRay', vrak.gui.icons.vray.__file__)
     import vrak.gui.icons.gui
     plugins.resources().add_folder('vrak.gui', vrak.gui.icons.gui.__file__)
-
+    import vrak.gui.icons.vsl
+    plugins.resources().add_folder('VSL', vrak.gui.icons.vsl.__file__)
     # Add the Vrak ToolBar plugin
     plugins.add_gui_plugin(vrak.gui.VRAKGuiPlugin())
     
     # Add Vrak value editors
-    import vrak.gui.value_editors.color_pickers
+    from vrak.gui.value_editors import color_pickers, file
     plugins.register_value_editors({
-        'VRAK_Color_picker':vrak.gui.value_editors.color_pickers.ColorPicker,
-        'VRAK_AColor_picker':vrak.gui.value_editors.color_pickers.AColorPicker,
+        'VRAK_Color_picker': vrak.gui.value_editors.color_pickers.ColorPicker,
+        'VRAK_AColor_picker': vrak.gui.value_editors.color_pickers.AColorPicker,
+        'VRAK_FileDialog': vrak.gui.value_editors.file.FileDialog
     })

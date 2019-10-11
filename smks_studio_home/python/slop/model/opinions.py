@@ -1,10 +1,6 @@
-'''
-
-
-
-'''
 import fnmatch
 #import weakref
+
 
 class Opinion(object):
     
@@ -22,15 +18,17 @@ class Opinion(object):
         if prim:
             prim._hold_opinion(self)
 
-        self._affected_items = set() #weakref.WeakSet() not supported under maya2012
+        self._affected_items = set()  # weakref.WeakSet() not supported under maya2012
 
         self._path = self.cleanup_path(path)
         self._data = data
     
-    def copy(self, new_path):
-        #FIXME: this may not work for subclasses that override the __init__ signature
+    def copy(self, new_path, owner=None):
+        # FIXME: this may not work for subclasses that override the __init__ signature
         # -> be sure to override the copy method in this case...
-        return self.__class__(self._owner, new_path, **self._data)
+        if not owner:
+            owner = self.owner()
+        return self.__class__(owner, new_path, **self._data)
     
     def uid(self):
         if self._owner:
@@ -45,7 +43,7 @@ class Opinion(object):
         if self._owner:
             self._owner._drop_opinion(self)
         self._owner = None
-        
+
     def change_owner(self, new_owner, at_index=None):
         if new_owner == self.owner():
             index = self.owner()._opinion_index(self)
@@ -154,15 +152,25 @@ class Opinion(object):
     
     def get_affected_items(self):
         return list(self._affected_items)
-    
+
+    def __repr__(self):
+        lines = ['%s=%r'%(k,v) for k, v in self._data.items()]
+        one_line_params = ', '.join(lines)
+        return "%s(%s, %s)" % (self.__class__.__name__, self.path(), one_line_params)
+
+
 class _MetaDataOpinion(Opinion):
     
     def is_metadata(self):
         return True
-    
+
+    def can_merge(self, stage, path):
+        return self.path() == path and self.stage() == stage
+
     def to_script(self, i=0, one_liner=False, deep=True):
         # Must be overridden by each subclass:
         raise NotImplementedError
+
 
 class SetActive(_MetaDataOpinion):
     
@@ -233,8 +241,8 @@ class Prim(Opinion):
         return index
 
     def _drop_opinion(self, opinion):
-        self.touch()
         self._opinions.remove(opinion)
+        self.touch()
     
     def _opinion_index(self, opinion):
         return self._opinions.index(opinion)
@@ -276,16 +284,8 @@ class Prim(Opinion):
         return False
     
     def set(self, path='', **data):
-        try:
-            last = self._opinions[-1]
-        except IndexError:
-            opinion = Set(self, path, **data)
-            return opinion
-        if last.can_merge(self.stage(), path):
-            return last.set(**data)
-        else:
-            opinion = Set(self, path, **data)
-            return opinion
+        opinion = Set(self, path, **data)
+        return opinion
     
     def add_group(self, path=''):
         return Group(self, path)
@@ -344,14 +344,14 @@ class Prim(Opinion):
         for opinion in self._opinions:
             opinion.clear_affected_items()
 
+
 class Set(Opinion):
     def __init__(self, prim, path='', **data):
         super(Set, self).__init__(prim, path, **data)
         
     def can_merge(self, stage, path):
-        # user dont like auto-merge, so:
-        #return self.path() == path and self.stage() == stage
-        return False
+        return self.path() == path and self.stage() == stage
+
 
 class Group(Prim):
 
@@ -414,7 +414,8 @@ class Ref(Prim):
             ref = ref_stage.filename()
             cmd = 'include' 
         return ['%s(%r, under=%r)'%(cmd, ref, self.path())]
-    
+
+
 class Variant(Group):
 
     def __init__(self, variant_set, name):
@@ -469,7 +470,8 @@ class Variant(Group):
                 ret.extend(opinion.to_script(i+1, one_liner, deep))
         
         return ret 
-        
+
+
 class VariantSet(Prim):
     
     def __init__(self, owner, path, name):

@@ -122,7 +122,7 @@ class ItemOpinionView(_tree_view.TreeView):
         return self.tree.model().shows_branch()
     
     def _update_menus(self):
-        self.set_view_title('Item Opinions')
+        self.set_view_title('[Item Opinions]')
         self.view_menu.clear()
 
         action = self.view_menu.addAction('One Line Details')
@@ -188,7 +188,7 @@ class ItemOpinionView(_tree_view.TreeView):
             current_item_id, selected_item_ids
         )
         
-        menu = self._build_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
+        menu = self._create_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
         if menu is not None:
             self._show_contextual_menu(menu, point)
 
@@ -208,7 +208,8 @@ class ItemOpinionView(_tree_view.TreeView):
             return
         
         if event.event_type == 'UPDATE':
-            if event.data_id == 'item.current':
+
+            if event.data_id in ('item.current', 'stage', 'Scene'):
                 self.update_all()
                 return
                         
@@ -221,4 +222,5 @@ class ItemOpinionView(_tree_view.TreeView):
         
     def update_all(self):
         self.tree.model().reset()
-        self.tree.expandAll()
+        if self.app.cmds.item.current.get(): # don't show all if root -> request of Max
+            self.tree.expandAll()

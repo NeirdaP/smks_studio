@@ -18,7 +18,6 @@ class Cmd(object):
         self._result = None
         
     def get_inputs(self, inputs):
-        #print "GET INPUTS", inputs
         if not self.app.has_gui():
             raise RuntimeError('No GUI for input')
         return self.app.plugins().get_gui().get_inputs(inputs)
@@ -28,22 +27,21 @@ class Cmd(object):
             self.run(*self._args, **self._kwargs)
         except Exception as err:
             import traceback
-            print('--------------------->> CMD ERROR TRACE >>')
-            traceback.print_exc()
-            print('---------------------<< CMD ERROR TRACE <<')
             args = [ repr(i) for i in self._args ]
             args += [ '%s=%r'%(k,v) for k, v in self._kwargs.items() ]
             args = ', '.join(args)
+            trace = traceback.format_exc()
             raise Exception(
-                "Error in %s.%s.run(%s): %s"%(
+                "Error in %s.%s.run(%s): %s\n%s" % (
                     self.__class__.__module__, 
                     self.__class__.__name__, 
                     args,
-                    err
+                    err,
+                    trace
                 )
             )
         
-    def run(self): 
+    def run(self, *args):
         '''
         Subclasses must override this method and sign it as required.
         '''

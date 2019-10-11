@@ -4,9 +4,10 @@
 
 '''
 
-from ..qt import QtCore, QtGui, _deal_with_pyqt_variant
+from ..qt import QtCore, QtWidgets, QtGui, _deal_with_pyqt_variant
 
-class ItemDelegate(QtGui.QStyledItemDelegate):
+
+class ItemDelegate(QtWidgets.QStyledItemDelegate):
     
     def __init__(self, app, parent):
         super(ItemDelegate, self).__init__(parent)
@@ -17,6 +18,38 @@ class ItemDelegate(QtGui.QStyledItemDelegate):
     def sizeHint(self, option, index):
         size = super(ItemDelegate, self).sizeHint(option, index)
         return size + self._extra_margin
+
+    def paint(self, painter, item_option, index):
+        tree_widget = self.parent()
+        item_option = QtWidgets.QStyleOptionViewItem(item_option)
+        widget = None
+
+        try:
+            widget = item_option.widget
+        except AttributeError:
+            pass
+        self.initStyleOption(item_option, index)
+        widget = widget or tree_widget
+        style = widget.style() if widget else QtWidgets.QApplication.style()
+
+        check_state = index.internalPointer().check_state(index.column())
+        focus_option = QtWidgets.QStyleOptionFocusRect()
+        if bool(item_option.state & QtWidgets.QStyle.State_HasFocus):
+            focus_option.rect = item_option.rect
+            focus_option.state = item_option.state | QtWidgets.QStyle.State_KeyboardFocusChange
+
+        if check_state is not None:
+            option = QtWidgets.QStyleOptionButton()
+
+            option.state = item_option.state | (style.State_On if check_state else style.State_Off)
+            option.rect = style.subElementRect(QtWidgets.QStyle.SE_CheckBoxIndicator, item_option, widget)
+            option.palette = item_option.palette
+
+            style.drawPrimitive(QtWidgets.QStyle.PE_PanelItemViewItem, item_option, painter, tree_widget)
+            style.drawPrimitive(QtWidgets.QStyle.PE_IndicatorCheckBox, option, painter, widget)
+            style.drawPrimitive(QtWidgets.QStyle.PE_FrameFocusRect, focus_option, painter, tree_widget)
+            return
+        super(ItemDelegate, self).paint(painter, item_option, index)
     
     def createEditor(self, parent, option, index):
         item = index.internalPointer()
@@ -53,4 +86,4 @@ class ItemDelegate(QtGui.QStyledItemDelegate):
             value = _deal_with_pyqt_variant(value)
             model.setData(index, value, QtCore.Qt.EditRole)
         return 
-        
+

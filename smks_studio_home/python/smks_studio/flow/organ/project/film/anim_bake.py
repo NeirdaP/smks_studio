@@ -7,7 +7,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from ...file.alembic import AlembicArchive
 from ...utils.python import get_call_script
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
 
 
@@ -52,9 +52,14 @@ def bake_anim(
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_alembic_cache()
 
+
 class BakeJob(MayaLocalJob):
-    
+
+    _anim_bake = flow.Parent(3)
     _bake_group = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        return "Maya", self._anim_bake.scene.get_environment_namespace()
     
     def get_log_filename(self):
         alembic_path = self.get_alembic_path()
@@ -67,9 +72,8 @@ class BakeJob(MayaLocalJob):
         alembic_write_path = self.get_alembic_write_path()
         
         attr_sets_to_bake, attr_values_to_store, attr_bake_name = self.get_cfx_sets_to_bake_to_shape()
-        
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -118,6 +122,9 @@ class BakeJob(MayaLocalJob):
         import time
         time.sleep(2)
         return archive.get_direct_write_path()
+
+    def get_maya_settings(self):
+        return self._bake_group.bake_task.get_settings().get_maya_settings_dict()
     
     def on_validated_alembic_cache(self):
         # When a file is published/validated outside the flow, the on_validate is not
@@ -151,7 +158,7 @@ class BakeGroup(flow.Object):
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeAction)
-    jobs = flow.Child(BakeJobs)
+    jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc")
 
 class OnValidateArchiveParams(flow.Object):
 
@@ -196,9 +203,8 @@ class CookJob(MayaLocalJob):
         cooked_scene = self.get_cooked_scene()
         namespace_to_alembic_override_cache = self.get_namespace_to_alembic_override_cache()
         namespace_to_alembic_static_cache = self.get_namespace_to_alembic_static_cache()
-        
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -236,6 +242,9 @@ class CookJob(MayaLocalJob):
     
     def get_cooked_scene(self):
         return self._cook_group.bake_task.scene.filename.get()
+
+    def get_maya_settings(self):
+        return self._cook_group.bake_task.get_settings().get_maya_settings_dict()
         
     def on_validated_cooked(self):
         # When a file is published/validated outside the flow, the on_validate is not
@@ -269,7 +278,7 @@ class CookGroup(flow.Object):
     bake_task = flow.Parent()
     
     submit = flow.Child(SubmitCookAction)
-    jobs = flow.Child(CookJobs)
+    jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc")
     
 class OnValidateCookParams(flow.Object):
 
@@ -277,9 +286,44 @@ class OnValidateCookParams(flow.Object):
 
     ensure_lighting_exists = flow.Param(True).ui(editor='bool')
 
+class OpenSceneAction(flow.Action):
+
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _anim_bake_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return self._anim_bake_parent.scene.maya_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._anim_bake_parent.scene.maya_edit.get_buttons()
+        self.message.set(self._anim_bake_parent.scene.maya_edit.message.get())
+        return buttons
+
+    def run(self, button):
+        return self._anim_bake_parent.scene.maya_edit.run(button)
+
+
+class OpenCacheAction(flow.Action):
+
+    ICON = "alembic"
+    SHOW_IN_PARENT_INLINE = True
+
+    _anim_bake_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._anim_bake_parent.archive.alembitch.run(button)
+
+
 class AnimBake(ShotTask):
 
-    
+    open_archive = flow.Child(OpenCacheAction)
+    open_bake = flow.Child(OpenSceneAction).ui(default=True)
+
     archive = flow.Child(AnimCacheArchive)
     update_archive = flow.Child(BakeGroup)
     on_validate_archive_options = flow.Child(OnValidateArchiveParams)
@@ -306,3 +350,5 @@ class AnimBake(ShotTask):
     def get_maya_context(self):
         return self
         
+    def summary(self):
+        return self.scene.summary()

@@ -2,7 +2,10 @@
 
 import os
 
-import nuke
+try:
+    import nuke
+except ImportError:
+    pass # not executed in nuke
 
 
 class Error(Exception):
@@ -91,6 +94,9 @@ def _render_file_exists(f):
     return True
 
 def _check_frames(path, start, end, log):
+    start = int(start)
+    end = int(end)
+
     log.vars.start = start
     log.vars.end = end
 

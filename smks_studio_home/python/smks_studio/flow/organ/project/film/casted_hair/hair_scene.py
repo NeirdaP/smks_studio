@@ -9,7 +9,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from ....utils.python import get_call_script
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....action.maya_client_actions import SupaSaveClientAction
 
 from ..casted_task import CastedTaskMayaScene
@@ -30,11 +30,16 @@ def init_hair_scene(worker, log_filename, maya_settings, hair_scene, anim_scene,
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_hair_scene()
 
+
 class InitHairSceneJob(MayaLocalJob):
-    
+
+    _hair = flow.Parent(3)
     _jobs = flow.Parent()
     
     version = flow.Param().ui(editable=False)
+
+    def get_environment_namespace(self):
+        return "Maya", self._hair.scene.get_environment_namespace()
 
     def get_hair_scene_filename(self):
         scene = self._jobs.hair_task.scene
@@ -83,8 +88,7 @@ class InitHairSceneJob(MayaLocalJob):
         asset_hair_scene = self.get_asset_hair_scene(assert_exists=True)
         scalp_set_name = self.get_scalp_set_name()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         playback_range = self.get_playback_range()
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -101,7 +105,10 @@ class InitHairSceneJob(MayaLocalJob):
             playback_range=playback_range,
         )
         return def_script+'\n'+call_script
-        
+
+    def get_maya_settings(self):
+        return self._jobs.hair_task.get_settings().get_maya_settings_dict()
+
     def on_validated_hair_scene(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
@@ -154,12 +161,13 @@ class InitHairSceneGroup(flow.Object):
     hair_task = flow.Parent()
 
     submit = flow.Child(SubmitInitHairSceneAction)
-    jobs = flow.Child(InitHairSceneJobs)
-    
+    jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc")
+
+
 class HairScene(CastedTaskMayaScene):
     pass
+
 
 class HairSceneTools(flow.Object):
     
     supa_save = flow.Child(SupaSaveClientAction)
-    

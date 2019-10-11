@@ -12,7 +12,7 @@ def get_doc_string():
 
 class CFXDoc(flow.Object):
 
-    ICON = 'bookmark_add'
+    #ICON = 'bookmark_add'
 
     for_cfx_label = flow.Param(None).ui(label='').ui(editor='label',
         text=get_doc_string()

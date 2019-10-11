@@ -1,0 +1,19 @@
+QToolBar::handle
+{
+	border-top: 1px solid palette(dark);
+	border-left: 1px solid palette(dark);
+}
+QToolBar::handle:vertical
+{
+	height: 1px;
+	width: 1px;
+}
+QToolBar::handle:horizontal
+{
+	height: 1px;
+	width: 1px;
+}
+QToolBar QAbstractButton
+{
+    margin: 2px;
+}

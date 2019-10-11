@@ -4,7 +4,6 @@ from ..factory import VRAKYetiFactory
 
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 
-from slop.app.input import Input
 
 @VRAKYetiFactory.register
 class YetiFurCache(Geom):
@@ -15,9 +14,7 @@ class YetiFurCache(Geom):
     length = Param(1)
     width = Param(1)
     viewport_density = Param(.1)
-    #verbosity = Param(1)
-    #threads = Param(0)
-    #imageSearchPath = Param('')
+
     
     user_attribute = Param('')
     
@@ -41,10 +38,6 @@ class YetiFurCache(Geom):
         yeti.set('density', self.density)
         yeti.set('length', self.length)
         yeti.set('width', self.width)
-        #yeti.set('sampleGenerator=ListFloat();)
-        #yeti.set('verbosity', self.verbosity)
-        #yeti.set('threads', self.threads)
-        #yeti.set('imageSearchPath', self.imageSearchPath)
         return yeti
 
     def _create_node(self, yeti, exec_context):

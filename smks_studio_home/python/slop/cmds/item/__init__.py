@@ -1,6 +1,6 @@
 
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 
 from slop.edk.cmd import Cmd
@@ -104,34 +104,30 @@ class Rename(_ItemCmd):
         self._notify_update(item_id)
         self.app.cmds.item.current.set(new_item_id)
 
+
 class Duplicate(_ItemCmd):
     '''
     Create a new item with the same kind and properties as the given source item.
     '''
     
-    def run(self, item_id, new_item_id, stages_allowed_to_modify=None):
+    def run(self, item_id, new_item_id, destination_stage):
         item = self._get_item(item_id)
 
         opinions = item.get_opinions(branch=True)
         old_len = len(item_id)
         for opinion in opinions:
-            if stages_allowed_to_modify is not None and opinion.stage() not in stages_allowed_to_modify:
-                # This stage is not in the list of stage we are allowed to modify
-                continue
             if opinion.is_smart():
                 # Skip smart opinions
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print('WARNING: an opinion does not have a path starting with the renamed item path.' )
                 continue
             end = path[old_len:]
-            print('duplicate', path)
-            print('  to', new_item_id+end)
-            opinion.copy(new_item_id+end)
+            opinion.copy(new_item_id+end, owner=destination_stage)
 
         self._notify_update(new_item_id)
         self.app.cmds.item.current.set(new_item_id)
+
 
 class Delete(_ItemCmd):
     '''
@@ -139,11 +135,9 @@ class Delete(_ItemCmd):
     '''
     
     def run(self, item_id, stages_allowed_to_modify=None):
-        if not '/' in item_id:
-            raise Exception('Cannot delete root item :/')
         
         item = self._get_item(item_id)
-        parent_id = item_id.rsplit('/',1)[0]
+        parent_id = item_id.rsplit('/', 1)[0]
         
         opinions = item.get_opinions(branch=True)
         for opinion in opinions:
@@ -155,22 +149,21 @@ class Delete(_ItemCmd):
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print('WARNING: an opinion does not have a path starting with the deleted item path.' )
                 continue
-            print('delete opinion', path)
             opinion.drop()
 
         item.scene().refresh()
         self._notify_update(parent_id)
         self.app.cmds.item.current.set(parent_id)
 
+
 class AddNote(_ItemCmd):
     
     def run(self, item_id, selected_item_ids):
         item = self._get_item(item_id)
         
-        inputs = Input('Add Note')
-        inputs.add_field('Note', 'multiline', '')
+        inputs = FormInput('Add Note')
+        inputs.add_field('Note', 'multiline', value='')
         inputs.add_button('Add Note', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -193,12 +186,12 @@ class GetReport(_ItemCmd):
             report = entity.get_report(self.app)
             
         # Build and Show a dialog with the report in an html entry:
-        inputs = Input('Entity Report')
+        inputs = FormInput('Entity Report')
         if report is None:
             inputs.add_text('No report here.')
             inputs.add_button('Close', 0)
         else:
-            inputs.add_field('_report', 'html', report)
+            inputs.add_field('_report', 'html', value=report)
             inputs.add_button('Close', 0)
         self.get_inputs(inputs)
 
@@ -217,12 +210,30 @@ class GetExecutableIds(_ItemCmd):
                 self._result.append(item_id)
 
         print('Executable Entities queried in %s seconds'%(time.time()-start_t,))
+
+
+class GetItemIds(_ItemCmd):
+
+    def run(self, type, only_active=True):
+        import time
+        start_t = time.time()
+
+        print('Querying Entities with type %r' % (self,))
+        scene = self.app.session().stage().scene(refreshed=True)
+
+        self._result = []
+        for item_id, item in scene.iteritems():
+            if item.is_active() and item.kind() and (not only_active or item.is_branch_active()) and type in item.kind():
+                self._result.append(item_id)
+
+        print('Executable Entities queried in %s seconds' % (time.time() - start_t,))
+
         
 class Execute(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, exec_name=None):
         print('Executing Entity', item_id, exec_label, exec_name)
-        
+
         item = self._get_item(item_id)
         entity = item.entity()
         
@@ -235,6 +246,22 @@ class Execute(_ItemCmd):
         #    raise ValueError('Entity at %r is not executable!')
         self._result = entity.execute(self.app, exec_name)
 
+
+class Call(_ItemCmd):
+
+    def run(self, item_id, selected_item_ids, func_name, *args, **kwargs):
+        print('Calling Entity', item_id, func_name, args, kwargs)
+        selected_item_ids = selected_item_ids or []
+        selected_item_ids.append(item_id)
+
+        self._result = []
+        for id in set(selected_item_ids):
+            item = self._get_item(id)
+            entity = item.entity()
+            self._result.append(getattr(entity, func_name)(*args, **kwargs))
+        self._result = self._result[0] if len(self._result) == 1 else self._result
+
+
 class ApplyPreset(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, preset_name=None):
@@ -246,6 +273,7 @@ class ApplyPreset(_ItemCmd):
         
         # use a cmd to apply preset do that ui updates correctly:
         self.app.cmds.item.set_properties(item_id, [], **properties)
+
 
 class ItemCmds(CmdCollection):
     set_properties = SetProperties
@@ -260,10 +288,11 @@ class ItemCmds(CmdCollection):
     add_note = AddNote
     get_report = GetReport
     get_executable_ids = GetExecutableIds
+    get_item_ids = GetItemIds
     apply_preset = ApplyPreset
     execute = Execute
-    
+    call = Call
+
     def __init__(self, app):
         super(ItemCmds, self).__init__(app)
         self.add_cmds('current', current.CurrentPathCmds)
-        

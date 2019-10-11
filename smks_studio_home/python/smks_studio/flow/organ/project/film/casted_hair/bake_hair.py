@@ -5,7 +5,7 @@ import os
 
 import kabaret.flow as flow
 from ..casted_task import CastedTaskFolder
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....utils.python import get_call_script
 
 
@@ -81,8 +81,7 @@ class BakeHairJob(MayaLocalJob):
         
         export_path = self.get_export_path()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         self._prepare_versions_stuff()
  
@@ -100,6 +99,9 @@ class BakeHairJob(MayaLocalJob):
             vrak_basename=vrak_basename,
         )
         return def_script+'\n'+call_script
+
+    def get_maya_settings(self):
+        return self._jobs.hair_task.get_settings().get_maya_settings_dict()
         
     def do_validated_hair_cache(self):
         # if everything when Ok, we validate the exported version.
@@ -191,7 +193,7 @@ class BakeHairGroup(flow.Object):
     hair_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeHairAction)
-    jobs = flow.Child(BakeHairJobs)
+    jobs = flow.Child(BakeHairJobs).ui(sort_by="Date", sort_order="desc")
 
 class HairCacheFolder(CastedTaskFolder):
     

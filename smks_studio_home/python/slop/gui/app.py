@@ -1,13 +1,5 @@
-'''
-
-
-'''
-
-from .models import tree
-
-from ..gui.qt import QtCore, QtGui
-
 from ..app.abstract_app import AbstractApp
+
 
 class App(AbstractApp):
     

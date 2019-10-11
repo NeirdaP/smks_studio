@@ -278,6 +278,7 @@ class BRDFGlass(_VrayPluginWrapper):
     }
 
 class TexBlend(_VrayPluginWrapper): pass
+class VolumeScatterFog(_VrayPluginWrapper): pass
 class VolumeFog(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
@@ -369,6 +370,7 @@ class RenderChannelZDepth(_VrayPluginWrapper): pass
 class MayaMtlMatte(_VrayPluginWrapper): pass
 class RenderChannelExtraTex(_VrayPluginWrapper): pass
 class TexDirt(_VrayPluginWrapper): pass
+class TexMarble(_VrayPluginWrapper): pass
 class RenderChannelRenderID(_VrayPluginWrapper): pass
 class RenderChannelColor(_VrayPluginWrapper): pass
 class RenderChannelCoverage(_VrayPluginWrapper): pass
@@ -497,6 +499,18 @@ class MayaProjectionTex(_VrayPluginWrapper): pass
 class TexRaySwitch(_VrayPluginWrapper): pass
 class TexChecker(_VrayPluginWrapper): pass
 class TexSurfaceLuminance(_VrayPluginWrapper): pass
+class TexRock(_VrayPluginWrapper): pass
+class TexEdges(_VrayPluginWrapper): pass
+class TexGranite(_VrayPluginWrapper): pass
+class TexLeather(_VrayPluginWrapper): pass
+class VRayStochasticFlakesMtl(_VrayPluginWrapper): pass
+class BRDFStochasticFlakes(_VrayPluginWrapper): pass
+class TexUVWGenToTexture(_VrayPluginWrapper): pass
+
+
+class StickerFace_CubeTexture(_VrayPluginWrapper): pass
+class StickerFace_SphereTexture(_VrayPluginWrapper): pass
+class StickerFace_PlaneTexture(_VrayPluginWrapper): pass
 
 
 def _create_plugin_class(plugin_class_name):
@@ -507,6 +521,7 @@ def _create_plugin_class(plugin_class_name):
     import sys
     setattr(sys.modules[__name__], plugin_class_name, plugin_class)
     return plugin_class
+
 
 def get_class_from_vray_plugin_type_name(plugin_type_name, allow_auto_create=True):
     try:

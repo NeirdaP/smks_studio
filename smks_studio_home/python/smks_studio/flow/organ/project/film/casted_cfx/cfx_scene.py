@@ -6,11 +6,12 @@ import kabaret.flow as flow
 from ..blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
 from ....action.edit_action import ExploreEditAction
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
 from ....file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ....utils.python import get_call_script
 
+from smks_studio.flow.organ.project.film import anim
 
 # kabaret.flow.objects imports
 # smks_studio.flow.organ imports
@@ -18,7 +19,7 @@ from ....utils.python import get_call_script
 
 def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene, first, last):
 
-    from ....organ_procs import assets as assets_module
+    from smks_studio.flow.organ.organ_procs import assets as assets_module
 
     nb_steps = 3
     
@@ -30,11 +31,15 @@ def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene
 
     # This must be called to trigger next jobs in the pipeline:
     worker.set_progress(2, nb_steps, 'Triggering Validation Pipeline.')
+    worker.action.on_validated_cfx_scene()
 
 
 class InitCFXSceneJob(MayaLocalJob):
-    
     _group = flow.Parent(2)
+    _task = flow.Parent(3)
+
+    def get_environment_namespace(self):
+        return "Maya", self._task.cfx.get_environment_namespace()
     
     def get_log_filename(self):
         cfx_scene_path = self.get_cfx_scene()
@@ -47,8 +52,7 @@ class InitCFXSceneJob(MayaLocalJob):
         cfx_scene = self.get_cfx_scene()
         first, last = self.get_montage_range()
 
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -84,10 +88,15 @@ class InitCFXSceneJob(MayaLocalJob):
         
         return first, last
 
+    def get_maya_settings(self):
+        return self._group.cfx_task.get_settings().get_maya_settings_dict()
+
     def on_validated_cfx_scene(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._group.cfx_task.cfx.trigger_on_validate()
+        self._group.cfx_task.cfx.touch()
+        self._group.cfx_task.touch()
 
 
 class SubmitInitCFXSceneAction(RunJobAction):
@@ -129,7 +138,7 @@ class InitCFXSCeneGroup(flow.Object):
     cfx_task = flow.Parent()
     
     submit = flow.Child(SubmitInitCFXSceneAction)
-    jobs = flow.Child(InitCFXSceneJobs)
+    jobs = flow.Child(InitCFXSceneJobs).ui(sort_by="Date", sort_order="desc")
 
 
 class CFXScene(CastedTaskMayaScene):
@@ -159,12 +168,12 @@ class CFXSceneSupaSaveClientAction(SupaSaveClientAction):
 
 
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action, play_bab_action,
-                           explore_action, publish_blast_action, local_path, scene_path):
+                           explore_action, publish_blast_action, default_camera, local_path, scene_path):
     from ....organ_procs.maya import playblast_gui as maya_playblast_gui
 
     maya_playblast_gui.show_panel(montage_range_value, play_seq_action, play_movie_action,
                                   play_bab_action, explore_action, publish_blast_action,
-                                  local_path, scene_path)
+                                  default_camera, local_path, scene_path)
 
     
 class PlayBlastPlaySeqAction(PDPlayer):
@@ -227,55 +236,22 @@ class PlayBlastExploreAction(ExploreEditAction):
         path = button.replace('/', '\\')
         print('Exploring path', path)
         return path
-        
-class ShowPlayBlastManager(MayaToolActionScript):
-    
-    _cfx_task = flow.Parent(2)
-    
-    montage_range = flow.Computed([-1, -1])
-    
-    _play_blast_sequence = flow.Child(PlayBlastPlaySeqAction)
-    _play_blast_movie = flow.Child(PlayBlastPlayMovAction)
-    _play_bab = flow.Child(PlayBABAction)
-    _explore_blast = flow.Child(PlayBlastExploreAction)
-    
-    def compute_child_value(self, child_value):
-        if child_value == self.montage_range:
-            montage = self._cfx_task.shot.montage   
-            first = montage.first.get()
-            last = montage.last.get()
-            self.montage_range.set([first, last])
-        else:
-            super(ShowPlayBlastManager, self).compute_child_value(child_value)
-    
-    def get_publish_blast_action(self):
-        return self._cfx_task.blast._publish_blast
-    
-    def needs_dialog(self):
-        return True
-    
-    def run(self, button):
-        scene_path = self._cfx_task.cfx.filename.get()
-        dir, base = os.path.split(scene_path)
-        local_path = 'E:\\LOCAL_STORE_P'+os.path.splitdrive(dir)[-1]+'\\'+base.split('.',1)[0]+'_blasts'
-        
-        montage_range_value = self.montage_range
-        play_seq_action = self._play_blast_sequence
-        play_movie_action = self._play_blast_movie
-        play_bab_action = self._play_bab
-        explore_action = self._explore_blast
-        publish_blast_action = self.get_publish_blast_action
-         
-        show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
-                               play_bab_action, explore_action, publish_blast_action,
-                               local_path, scene_path)
-        return self.get_result(close=True)
+
+
+class ShowPlayBlastManager(anim.ShowPlayBlastManager):
+
+    _task = flow.Parent(2)
+
+    def get_scene(self):
+        return self._task.cfx
+
 
 class CFXSceneTools(flow.Object):
     
     supa_save = flow.Child(CFXSceneSupaSaveClientAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
+
 
 class CFXPlayBlastGroup(PlayBlastGroup):
     

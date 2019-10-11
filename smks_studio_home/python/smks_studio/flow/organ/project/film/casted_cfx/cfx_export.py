@@ -6,7 +6,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from ....action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....utils.python import get_call_script
 
 from ..casted_task import CastedTaskAlembicArchive
@@ -110,7 +110,7 @@ class ExportCFXGroup(flow.Object):
     cfx_task = flow.Parent()
     
     submit = flow.Child(SubmitExportCFXAction)
-    jobs = flow.Child(ExportCFXJobs)
+    jobs = flow.Child(ExportCFXJobs).ui(sort_by="Date", sort_order="desc")
         
 class CFXExportCache(CastedTaskAlembicArchive):
     pass

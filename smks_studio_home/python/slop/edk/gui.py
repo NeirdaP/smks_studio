@@ -4,7 +4,7 @@
 
 '''
 
-from ..gui.qt import QtCore, QtGui
+from ..gui.qt import QtCore, QtWidgets
 from ..gui.widgets.value_editor import ValueEditor
 
 
@@ -36,8 +36,8 @@ class WizardPlugin(object):
         self.app = None
 
     def create_inputs(self, title):
-        from slop.app.input import Input
-        return Input(title)
+        from slop.app.input import FormInput
+        return FormInput(title)
     
     def get_inputs(self, inputs):
         #print "WIZARD GETS INPUTS", inputs

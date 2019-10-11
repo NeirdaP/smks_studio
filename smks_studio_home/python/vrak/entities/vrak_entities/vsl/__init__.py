@@ -1,25 +1,33 @@
 
 import fnmatch, os
 
-from ..._base_entities import Settings, Shader, Render, Util, Param, ChoiceParam
+from ..._base_entities import Settings, Shader, Render, Util, Param, EntityWithTargets
 from ..factory import VSLFactory
 
-#from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ... import value_types
 
-from ....pyvrscene.scene import SceneCollection#, VRSceneObject, VRSceneObjectOutput
+from ....pyvrscene.scene import SceneCollection
 from ....pyvrscene import values
 from ....pyvrscene.vray_loader import load_plugin
 
-from slop.app.input import Input
-from vrak.pyvrscene.values import PluginRef
+from slop.app.input import FormInput
+from smks_studio.vrak.entities.asset_selector import Selector_V2
+
 
 @VSLFactory.register
-class VSL_Export(Render):
+class VSL_Export(Render, EntityWithTargets):
     
     vsl_path = Param()
     material_shape_pattern = Param('*')
     settings_pattern = Param('')
+
+    @Render.exec_name
+    def create_material_selector(self, exec_context):
+        super(VSL_Export, self).create_selector(exec_context)
+
+    @classmethod
+    def _get_targets_property_name(cls):
+        return 'material_shape_pattern'
     
     @Render.exec_name
     def reset_node_editor_tools(self, exec_context):
@@ -62,12 +70,11 @@ class VSL_Export(Render):
         return report
     
     def _confirm(self, exec_context, message):
-        inputs = Input('Export to VSL')
+        inputs = FormInput('Export to VSL')
         inputs.add_text(message)
         inputs.add_button('Yes', 1)
         inputs.add_button('No', 0)
         inputs = exec_context.get_inputs(inputs)
-        print('---->', inputs.result)
         return inputs.result == 1
 
     def _kill_render(self, exec_context):
@@ -96,45 +103,29 @@ class VSL_Export(Render):
                     os.makedirs(os.path.dirname(vsl_path))
                     
         scenes = SceneCollection()
-        self._collect_materials(exec_context, scenes, str(self.material_shape_pattern))
-        self._collect_settings(exec_context, scenes, str(self.settings_pattern))
+        self.material_shape_pattern = self.material_shape_pattern.strip()
+        self.settings_pattern = self.settings_pattern.strip()
+        if self.material_shape_pattern:
+            self._collect_materials(exec_context, scenes)
+        if self.settings_pattern:
+            self._collect_settings(exec_context, scenes, str(self.settings_pattern))
         self._save_vsl(exec_context, scenes, vsl_path)
         self._kill_render(exec_context)
     
-    def _get_material_export_nodes(self, exec_context, node_name_pattern):
-        if not node_name_pattern:
-            exec_context.log('No material_shape_pattern set. Material export skipped...')
-            return []
-        
-        with exec_context.log_section('Finding node for material export.'):
-            nodes = None # cache of node plugins
-            plugins = []
-            patterns = self._get_patterns(node_name_pattern)
-            for pattern in patterns:
-                matching_nodes = []
-                with exec_context.log_section('Target: %r', pattern):
-                    if pattern.startswith('@'):
-                        # The target is a selector
-                        selector = self.get_entity_from_path(exec_context.app, pattern[1:])
-                        matching_nodes = selector.get_selected_nodes(exec_context)
-                        exec_context.log('%i nodes found'%(len(matching_nodes),))
-                    else:
-                        if nodes is None:
-                            nodes = exec_context.get_vray().utils.findByType('Node')
-                        matching_nodes = [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
-                        exec_context.log('%i nodes found'%(len(matching_nodes),))
-                    if exec_context.verbose():
-                        for node in matching_nodes:
-                            exec_context.debug_log(node.name())
-                plugins.extend(matching_nodes)
-            return plugins 
-        
-    def _collect_materials(self, exec_context, scenes, node_name_pattern):
+    def _get_material_export_nodes(self, exec_context):
+        targets = self.material_shape_pattern
+        if not targets:
+            exec_context.log('No shape set. Aborting...')
+            return
+        plugins = self.get_nodes_from_pattern(exec_context, targets)
+        return plugins
+
+    def _collect_materials(self, exec_context, scenes):
         with exec_context.log_section('Exporting Material to VSL'):
             
             vray = exec_context.get_vray()
             
-            nodes = self._get_material_export_nodes(exec_context, node_name_pattern)
+            nodes = self._get_material_export_nodes(exec_context)
             for node in nodes:                
                 material = node.get('material')
                 if material is None:
@@ -167,6 +158,8 @@ class VSL_Export(Render):
                             'use_bounds',
                             'preserve_map_borders',
                             'classic_catmark',
+                            'min_bound',
+                            'max_bound',
                         )
                         params = {}
                         for param_name in param_names:
@@ -213,15 +206,14 @@ class VSL_Export(Render):
                         exported_pattern=name_pattern,
                         scene_type='settings',
                     )
-                    exec_context.log('Converting Setting from node %s'%(node.name(),))
                     load_plugin(vray, scene, node)
 
     def _save_vsl(self, exec_context, scenes, vsl_path):
-        #print scenes.to_script()
+        # print scenes.to_script()
         
-        inputs = Input('Export to VSL')
-        inputs.add_field('Materials', 'select_one', scenes.scene_names(scene_type='materials'))
-        inputs.add_field('Settings', 'select_one', scenes.scene_names(scene_type='settings'))
+        inputs = FormInput('Export to VSL')
+        inputs.add_field('Materials', 'select_one', value=scenes.scene_names(scene_type='materials'))
+        inputs.add_field('Settings', 'select_one', value=scenes.scene_names(scene_type='settings'))
         inputs.add_text('VSL path: %s'%(vsl_path,))
         inputs.add_button('Save VSL file', 1)
         inputs.add_button('Cancel', 0)
@@ -247,15 +239,15 @@ class VSL_Load(Util):
         
     def _get_scenes(self, exec_context):
         vsl_path = str(self.vsl_path or '')
-        with exec_context.log_section('Loading VSL File %r'%(vsl_path,)):
+        with exec_context.log_section('Loading VSL File %r' % (vsl_path,)):
             if not os.path.exists(vsl_path):
                 exec_context.log('VSL file not found :/ Failing.')
-                raise Exception('VSL file not found: %r'%(vsl_path,))
+                raise Exception('VSL file not found: %r' % (vsl_path,))
             try:
                 with open(vsl_path, 'r') as fh:
                     script = fh.read()
             except Exception as err:
-                raise Exception('Could not read vsl file: %s'%(err,))
+                raise Exception('Could not read vsl file: %s' % (err,))
             
             vray = exec_context.get_vray()
             scenes = SceneCollection.from_script(
@@ -264,6 +256,7 @@ class VSL_Load(Util):
 #            for name in scenes.scene_names():
 #                exec_context.log('Loaded scene %r'%(name,))
             return scenes
+
     
     def pre_cook(self, cook_context):
         self._scenes_cache = None
@@ -279,9 +272,9 @@ class VSL_Load(Util):
     @Util.exec_name
     def load_setting(self, exec_context):
         scenes = self._get_scenes(exec_context)
-        inputs = Input('Load Setting')
-        inputs.add_field('Settings', 'select_list', scenes.scene_names(scene_type='settings'))
-        inputs.add_field('Expose All Params', 'bool', False)
+        inputs = FormInput('Load Setting')
+        inputs.add_field('Settings', 'select_list', value=scenes.scene_names(scene_type='settings'))
+        inputs.add_field('Expose All Params', 'bool', value=False)
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
@@ -292,6 +285,8 @@ class VSL_Load(Util):
         settings_scene_names = inputs.get_value('Settings')
         for scene_name in settings_scene_names:
             self.add_setting(exec_context, scenes, scene_name, expose_all_params)
+        exec_context.app.cmds.ctrl.scenes.refresh(None, [])
+        exec_context.app.cmds.ctrl.opinions.refresh(None, [])
 
     def add_setting(self, exec_context, scenes, scene_name, expose_all_params):
         with exec_context.log_section('Loading Setting %r'%(scene_name,)):
@@ -307,8 +302,8 @@ class VSL_Load(Util):
     @Util.exec_name
     def load_material(self, exec_context):
         scenes = self._get_scenes(exec_context)
-        inputs = Input('Load Material')
-        inputs.add_field('Materials', 'select_list', scenes.scene_names(scene_type='materials'))
+        inputs = FormInput('Load Material')
+        inputs.add_field('Materials', 'select_list', value=scenes.scene_names(scene_type='materials'))
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
@@ -316,8 +311,13 @@ class VSL_Load(Util):
             return
         
         material_scene_names = inputs.get_value('Materials')
+        material_eid = ''
         for scene_name in material_scene_names:
-            self.add_material(exec_context, scenes, scene_name)
+            material_eid = self.add_material(exec_context, scenes, scene_name)
+        if material_eid:
+            exec_context.app.cmds.item.current.set(material_eid)
+        exec_context.app.cmds.ctrl.scenes.refresh(None, [])
+        exec_context.app.cmds.ctrl.opinions.refresh(None, [])
     
     def add_material(self, exec_context, scenes, scene_name):
         with exec_context.log_section('Loading Material %r'%(scene_name,)):
@@ -326,6 +326,107 @@ class VSL_Load(Util):
             app = exec_context.app
             app.cmds.item.change_kind(eid, [], None, 'VSL_Material')
             app.cmds.item.set_properties(eid, [], __vsl_scene=scene_name)
+        return eid
+
+    @staticmethod
+    def get_assignations_from_vsl_entity(exec_context, vsl_id, entity_name, modifier=None):
+        from vrak.pyvrscene.scene import SceneCollection
+
+        vsl_load_item = exec_context.app.session().stage().scene().get(vsl_id)
+        vsl_load = vsl_load_item.entity()
+
+        vsl_path = str(vsl_load.vsl_path or '')
+
+        with open(vsl_path, 'r') as fh:
+            script = fh.read()
+
+        scenes = SceneCollection.from_script(
+            script, None,
+        )
+        scene_names = dict([(name.split('@', 1)[0], name) for name in scenes.scene_names()])
+
+        if entity_name not in scene_names:
+            raise RuntimeError("Cannot find scene entity with name %r." % entity_name)
+
+        patterns = []
+
+        for node in scenes.scene_infos(scene_names[entity_name]).get('assigned_nodes'):
+            pattern = '*' + node.split('@', 1)[0].rsplit('__', 1)[-1] + '*'
+            patterns.append(pattern)
+
+        pattern = ' or '.join(patterns)
+        if modifier:
+            pattern = modifier(pattern)
+        return pattern
+
+    def add_user_attributes_in_pattern(self, pattern):
+        try:
+            import maya
+            import maya.cmds
+        except ImportError:
+            print "WARNING: using add_user_attributes_in_pattern while maya.cmds is not available"
+            return
+        Selector_V2.select_from_pattern(pattern)
+        objects = maya.cmds.ls(selection=True)
+        if objects:
+            return Selector_V2.get_pattern_from_selection(True)
+        return pattern
+
+    @Util.exec_name
+    def init_all_vsl_shading(self, exec_context):
+        app = exec_context.app
+
+        asker = FormInput('Initialize all VSL shading')
+        asker.add_text('Enter the group path where the ShaderAssigns will be stored')
+        try:
+            import maya.cmds
+        except ImportError:
+            asker.add_text('Catch User Attributes: (Not Available Without Maya)')
+        else:
+            asker.add_field('Catch User Attributes:', 'bool', value=True)
+        asker.add_field('Path', 'string', value=app.cmds.item.current.get())
+        asker.add_button('Create All', 1)
+        asker.add_button('Cancel', 0)
+
+        inputs = exec_context.get_inputs(asker)
+        if inputs.result != 1:
+            return
+
+        path = inputs.get_value('Path').split('.', 1)[0].strip()
+        catch_user_attributes = inputs.get_value('Catch User Attributes:')
+
+        scene = app.session().stage().scene(refreshed=True)
+
+        to_update = []
+        self_item = scene.get(self.eid)
+        for item_id in self_item.children_paths():
+            item = scene.get(item_id)
+            if item.kind() == 'VSL_Material':
+                to_update.append((item_id, item))
+
+        error_messages = []
+        for _, item in to_update:
+
+            material_name = item.path().rsplit('/', 1)[-1]
+            try:
+                modifier = None
+                if catch_user_attributes:
+                    modifier = self.add_user_attributes_in_pattern
+                pattern = self.get_assignations_from_vsl_entity(exec_context, self.eid, material_name, modifier)
+            except RuntimeError as e:
+                error_messages.append(e.message)
+                item.entity()._create_selector(app, path, 'VSL')
+            else:
+                item.entity()._create_selector(app, path, pattern)
+
+        if error_messages:
+            FormInput.message_box(app, "Error occurred", "Automatic pattern didn't run correctly:" +
+                              '<br/>\n - '.join([''] + error_messages))
+
+        to_update = [item_id for item_id, _ in to_update]
+        app.cmds.ctrl.opinions.refresh('', to_update)
+        app.cmds.ctrl.scenes.refresh('', to_update)
+
 
 class VSL_Plugin_MIXIN(object):
 
@@ -398,12 +499,12 @@ class VSL_Plugin_MIXIN(object):
             raise RuntimeError('No GUI for VSL_Material.show_scene')
         
         # PyQt4/PySide mess up here: gui = exec_context.app.plugins().get_gui()
-        from ....vrsceneview.gui.widgets.graph_view.graph_view import GraphView, QtGui, QtCore
+        from ....vrsceneview.gui.widgets.graph_view.graph_view import GraphView, QtWidgets
         from ....vrsceneview.gui.models.graph_vrscene import GraphVRScene
         scene = GraphVRScene(self._get_scene_object(exec_context).scene())
         
-        dialog = QtGui.QDialog(None)
-        dialog.setLayout(QtGui.QVBoxLayout())
+        dialog = QtWidgets.QDialog(None)
+        dialog.setLayout(QtWidgets.QVBoxLayout())
         graph_view = GraphView(dialog)
         dialog.layout().addWidget(graph_view)
         graph_view.setScene(scene)
@@ -449,11 +550,10 @@ class VSL_PluginParam(Util):
                 if n.startswith('__'):
                     continue
                 try:
-                    plugin.set(n, v)
+                    self.set_vray_param(exec_context, plugin, n, v)
                 except Exception as err:
                     exec_context.log('Error setting param %s=%r (%s)'%(n, v, err))
-                else:
-                    exec_context.log('%s=%r'%(n, v))
+
 
 @VSLFactory.register
 class VSL_Material(Shader, VSL_Plugin_MIXIN):
@@ -462,10 +562,21 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         super(VSL_Material, self).__init__(*args, **kwargs)
         self._material = None
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def show_scene(self, exec_context):
         self._show_scene(exec_context)
-        
+
+    @Util.maya_exec_name
+    def select_material_in_maya(self, exec_context):
+        import maya.cmds
+
+        parent_path, material_name = self.eid.rsplit('/', 1)
+        if not maya.cmds.objExists(material_name):
+            FormInput.message_box(exec_context.app, 'Create Shading From Hypershade',
+                              'Cannot find any material with name %r' % material_name)
+            return
+        maya.cmds.select(material_name)
+
     def _follow_exposed_param(self, plugin, param, value):
         try:
             connected_plugin = value.to_plugin()
@@ -515,7 +626,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 params[expo_name] = (plugin, exposed_param_name, value)
         return params
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def expose_param(self, exec_context):
         self.do_expose_param(exec_context)
     
@@ -523,15 +634,14 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         so = self._get_scene_object(exec_context)
         params = self._get_exposable_params(so)
         display = sorted(params.keys()) 
-        inputs = Input('Expose Material Param')
-        inputs.add_text('%i param(s) found. Select the ones to expose:'%(len(params),))
-        inputs.add_field('Params', 'select_list', display)
+        inputs = FormInput('Expose Material Param')
+        inputs.add_text('%i param(s) found. Select the ones to expose:' % (len(params),))
+        inputs.add_field('Params', 'select_list', value=display)
         inputs.add_button('Expose', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
         if not inputs.result:
             return
-        
         param_names = inputs.get_value('Params')
         if not param_names:
             return
@@ -543,7 +653,7 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             value = self._pyvrscene_value_to_vrak_value(value)
             app.cmds.item.set_properties(self.eid, [], **{param_name:value})
 
-    @Util.exec_name
+    @Util.maya_exec_name
     def expose_extra_param(self, exec_context):
         self.do_expose_extra_param(exec_context)
     
@@ -552,9 +662,9 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         scene = so.scene()
         plugins = dict([ (p.plugin_name(), p) for p in scene.iter_plugins() ])
         display = [ '%s (%s)'%(n, plugins[n].vray_plugin_type()) for n in sorted(plugins) ]
-        inputs = Input('Expose Extra Param')
+        inputs = FormInput('Expose Extra Param')
         inputs.add_text('Select a Plugin to expose:')
-        inputs.add_field('Plugin', 'select_one', display)
+        inputs.add_field('Plugin', 'select_one', value=display)
         inputs.add_button('Continue', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
@@ -568,9 +678,9 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         plugin = plugins[plugin_name]
         params = dict(plugin.params())
         display = [ '%s (%r)'%(n, params[n]) for n in sorted(params) ]
-        inputs = Input('Expose Extra Param')
+        inputs = FormInput('Expose Extra Param')
         inputs.add_text('Select a Parameters to expose:')
-        inputs.add_field('Parameters', 'select_list', display)
+        inputs.add_field('Parameters', 'select_list', value=display)
         inputs.add_button('Expose', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
@@ -609,31 +719,30 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         for name, value in self.get_user_params().iteritems():
             if name == '__vsl_scene':
                 continue
+
+            if isinstance(value, basestring) and value.startswith('@'):
+                exec_context.debug_log('path evaluation')
+                entity_path, param_name = os.path.splitext(value[1:])
+
+                if not param_name:
+                    param_name = name
+                else:
+                    param_name = param_name[1:]
+
+                item = self.get_entity_from_path(exec_context.app, entity_path)
+                item_params = item.get_params()
+                item_params.update(item.get_user_params())
+
+                value = item_params[param_name]
+                exec_context.debug_log('%s.%s evaluation success', entity_path, param_name)
             
-            exec_context.log('%s: %r'%(name, value))
+            exec_context.debug_log('%s: %r'%(name, value))
             try:
                 plugin, exposed_param_name, orig_value = params[name]
             except KeyError:
-                exec_context.log('Skipped un-recognized param %r'%(name,))
+                exec_context.debug_log('Skipped un-recognized param %r'%(name,))
                 continue
-            try:
-                float(value)
-            except:
-                exec_context.log('Not a float (%r), trying to_vray() conversion'%(value,))
-                try:
-                    value = value.to_vray()
-                except Exception as err:
-                    exec_context.log('error converting to_vray() (%s), using straight value.'%(err,))
-                    if 0:
-                        import traceback
-                        traceback.print_exc()
-                else:
-                    exec_context.log('value converted to_vray(): %r'%(value,))
-            else:
-                exec_context.log('float(able) value found %r: converting to color(v,0,0)'%(value,))
-                value = exec_context.get_vray().utils.Color(value, 0, 0)
-
-            plugin.set(exposed_param_name, value)
+            self.set_vray_param(exec_context, plugin, exposed_param_name, value)
         
         plugin_params = self._get_plugin_param_entities(exec_context)
         scene = scene_object.scene()
@@ -666,7 +775,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             infos = scenes.scene_infos(vsl_scene_name)
             displacement_name = infos.get('displacement_name', None)
             if displacement_name is None:
-                exec_context.log('No associated displacement scene...')
                 return
             try:
                 displacement_scene = scenes.get_scene(displacement_name)
@@ -676,7 +784,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
             
             displacement_info = scenes.scene_infos(displacement_name)
             smoothed_mesh_params = displacement_info.get('smoothed_mesh_params', {})
-            exec_context.log('Found SmoothedMesh params: %r'%(smoothed_mesh_params))
             displacement_so = displacement_scene[displacement_name] # dont ask...
             
             self.create_and_assign_displacement(exec_context, node_plugin, displacement_so, smoothed_mesh_params)
@@ -686,7 +793,6 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         print('--------!!!', displacement_so._created_plugins)
         print('--------!!!')
         prefix = self._get_plugin_prefix()
-        exec_context.log('Creating Displacement Network (%s)'%(prefix,))
         vray = exec_context.get_vray()
         displacement_plugin = displacement_so.create(prefix, vray)
         
@@ -707,11 +813,11 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                 smoothed_mesh = geom
             
             with exec_context.log_section('Configuring SmoothedMesh'):
-                for name, value in smoothed_mesh_params.items():
-                    exec_context.log('%s = %r' % (name, value))
+                for name, _value in smoothed_mesh_params.items():
+                    try:
+                        value = _value.to_vray('', vray)
+                    except Exception:
+                        value = _value
                     smoothed_mesh.set(name, value)
 
-            exec_context.log('Using VSL Displacement Texture: %r' % (displacement_plugin,))
             smoothed_mesh.set('displacement_tex_float', displacement_plugin)
-        
-        

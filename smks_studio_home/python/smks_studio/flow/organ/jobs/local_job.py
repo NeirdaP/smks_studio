@@ -1,0 +1,500 @@
+'''
+
+    This is used to run scripts in a (spawned) Kabaret client until we have a working job dispatcher
+
+####################
+# synopsis
+####################
+
+from smks_sudio.flow.organ.utils.python import get_call_script
+
+def a_function_doing_it(worker, log_filename, param1, param2):
+    worker.set_log_filename(log_filename)
+    worker.set_progress(1, 3, 'Phase 01')
+    worker.set_progress(2, 3, 'Phase 02')
+    worker.action.do_something_on_the_job_object(param1=param1)
+    worker.set_progress(3, 3, 'Phase 03')
+
+class MyJob(LocalJob):
+    'This is the Job. it will open a worker client and run its script'
+    
+    param1 = flow.Param('Default Value')
+    param2 = flow.Param(True)
+    
+    def get_log_filename(self):
+        # do what you want to get it from the flow or elsewhere
+        # make it unic for the job
+        return '/tmp/log.tmp'
+
+    def _build_script(self):
+        # do what you want to get the value of parameters:
+        param1 = 'param1'
+        param2 = False
+        
+        # turn the function to execute to python code
+        def_script, call_script = get_call_script(
+            a_function_doing_it, 
+            litteral_args='worker',
+            log_filename=self.get_log_filename(),
+            param1=param1,
+            param2=param2,
+        )
+        return def_script+'\n'+call_script
+
+    def do_something_on_the_job_object(self, param1):
+        # do what you want in the flow. like trigger more jobs or store results...
+        pass
+        
+class RunMyJobAction(RunJobAction):
+    
+    param1 = flow.Param('Some Value')
+    param2 = flow.Param(False)
+    
+    def __init__(self, *args, **kwargs):
+        super(RunMyJobAction, self).__init__(*args, **kwargs)
+        return ['Confirm']
+
+    def _configure_job(self, job, button):
+        # copy action params to the job so that it can use them:
+        job.param1.set(self.param1.get())
+        job.param2.set(self.param2.get())
+        # you can also decide the configuration from the button the user clicked.
+        
+class MyJobs(Jobs):
+    
+    @classmethod
+    def mapped_type(cls):
+        return MyJob
+
+class MyGroup(flow.Object):
+
+    my_parent = flow.Parent()
+
+    run = flow.Child(RunMyJobAction)
+    jobs = flow.Child(MyJobs).ui(sort_by="Date", sort_order="desc")
+
+'''
+
+# lib imports
+
+import logging
+import subprocess
+
+import kabaret.flow as flow
+
+# kabaret.flow.objects imports
+from smks_studio.flow.organ.action.edit_action import TextEditorsAction
+
+
+class LocalJobLogEditAction(TextEditorsAction):
+
+    _job = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._job.log_filename.get()
+        if path is None:
+            return
+        return path.replace('/', '\\')
+
+class ReRunJobAction(flow.Action):
+
+    _job = flow.Parent()
+
+    def __init__(self, *args, **kwargs):
+        super(ReRunJobAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return ['Confirm']
+
+    def run(self, button):
+        if button != 'Confirm':
+            return
+        self._job.submit()
+
+
+class LocalJob(flow.Action):
+    '''
+
+    Subclass this and implement the get_log_filename() and _build_script() methods.
+    (and _get_worker_client_executable too)
+        
+    '''
+    ICON = 'job'
+
+    WAIT_STATUS, ERROR_STATUS, WIP_STATUS, DONE_STATUS, CANCELLED_STATUS = "WAIT", "ERROR", "WIP", "DONE", "CANCELLED"
+
+    timestamp = flow.Param(0).ui(editor='datetime').ui(editable=False)
+    user = flow.Param().ui(editable=False)
+    status = flow.Param(WAIT_STATUS).ui(editable=False)
+    progress = flow.Param(0).ui(editor='percent').ui(editable=False)
+    message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
+
+    log_filename = flow.Computed()
+
+    open_log = flow.Child(LocalJobLogEditAction)
+
+    re_run = flow.Child(ReRunJobAction).ui(hidden=True)
+
+    show_console = flow.Param(True).ui(editor='bool')
+
+    _should_stop = flow.Param(False).ui(editor='bool')
+
+    def compute_child_value(self, child_value):
+        if child_value == self.log_filename:
+            self.log_filename.set(self.get_log_filename())
+
+    def get_log_filename(self):
+        raise NotImplementedError(self.__class__.__name__)
+
+    def get_script(self):
+        try:
+            return self._build_script()
+        except Exception as err:
+            self.message.set('Error building script:\n%s' % (err,))
+            raise
+
+    def should_stop(self):
+        return self._should_stop.get()
+
+    def is_running(self):
+        return self.status.get() == self.WIP_STATUS
+
+    def _build_script(self):
+        raise NotImplementedError('YOU MUST IMPLEMENT THE _build_script() METHOD!!!')
+
+    def start(self):
+        '''
+        This will be called by the worker before excecuting the job script.
+        '''
+        self.status.set(self.WIP_STATUS)
+        self.message.set('')
+        self.progress.set(0)
+
+    def show_message(self, message):
+        '''
+        This will be called by the worker to show a message here
+        '''
+        self.message.set(message)
+        
+    def set_progress(self, step, nb_step, message):
+        '''
+        This will be called by the worker to show the progression.
+        '''
+        self.status.set(self.WIP_STATUS)
+        self.message.set('%s/%s %s' % (step, nb_step, message))
+        self.progress.set((step*100.0)/nb_step)
+
+    def on_error(self, message):
+        '''
+        This will be called by the worker if an exception is raised by the job script.
+        '''
+        self.status.set(self.ERROR_STATUS)
+        self.message.set('Error: %s' % (message,))
+
+    def finish(self):
+        '''
+        This will be called by the worker if the job script ran w/o error.
+        '''
+        self.status.set(self.DONE_STATUS)
+        self.progress.set(100)
+        self.message.set('Job Finished without error.')
+
+    def cancel(self):
+        '''
+        This will be called by the worker if the job has been cancelled
+        '''
+        self.status.set(self.CANCELLED_STATUS)
+        self.message.set('Job has been cancelled.')
+
+    def final(self):
+        '''
+        This will be called at the very end whatever the job state (normal end, error, cancel, ...)
+        '''
+
+        import getpass
+        import json
+
+        self.root().session().publish(message=json.dumps(dict(
+            user=getpass.getuser(),
+            content="The job %s:%s ended with status %s" % (self.__class__.__name__, self.name(), self.status.get())
+        )))
+
+    def stop(self):
+        self._should_stop.set(True)
+
+    def submit(self):
+        '''
+        Must be implemented to execute the job in another process.
+        '''
+        raise NotImplementedError()
+        # example:
+#        cmd = ('start', 'cmd', '/C', executable, self.oid()) # use /K instead of /C to keep shell open
+#        env = os.environ.copy()
+#        subprocess.Popen(cmd, shell=True, env=env)
+
+
+class OrganLocalJob(LocalJob):
+
+    def submit(self):
+        import os
+        import sys
+        import smks_studio
+        import smks_studio.flow.organ.jobs.worker.organ_worker as organ_worker
+
+        command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
+        env_dict = os.environ.copy()
+        env_dict['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
+
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
+                                                            subprocess.list2cmdline(command_args))
+        env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
+
+        subprocess.Popen(command_args, shell=shell, env=env_dict)
+
+
+class MayaLocalJob(LocalJob):
+
+    def get_environment_namespace(self):
+        return "Maya"
+
+    def get_environment(self):
+        namespace = self.get_environment_namespace()
+        return self.root().project().get_environment(namespace)
+
+    def subprocess_env_dict(self, base):
+        return base
+
+    def submit(self):
+        import os
+        import smks_studio.flow.organ.jobs.worker.maya_worker as maya_worker
+
+        env = self.get_environment()
+
+        command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
+        env_dict = env.get_env(self, base_environment=os.environ.copy())
+
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
+                                                            subprocess.list2cmdline(command_args))
+        subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
+
+
+class NukeLocalJob(LocalJob):
+
+    def submit(self):
+        import os
+        import smks_studio.flow.organ.jobs.worker.nuke_worker as worker
+
+        env = self.root().project().get_environment("Nuke")
+
+        command_args = [env.get_editor(), '--safe', '-t',
+                        os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
+        env_dict = env.get_env(self, base_environment=os.environ.copy())
+
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.nuke').debug('### NukeLocalJob Command Line ###\n' +
+                                                            subprocess.list2cmdline(command_args))
+        subprocess.Popen(command_args, shell=shell, env=env_dict)
+
+
+class ClearJobsAction(flow.Action):
+
+    _CONFIRM_MSG = 'Confirm? (NO UNDO!)'
+
+    _jobs = flow.Parent()
+
+    def __init__(self, *args, **kwargs):
+        super(ClearJobsAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return [self._CONFIRM_MSG]
+
+    def run(self, button):
+        if button != self._CONFIRM_MSG:
+            return
+        self.message.set('Clearing job history...')
+        self._jobs.clear()
+        self.message.set('Job history cleared.')
+
+
+class UpdateStatsAction(flow.Action):
+
+    _jobs = flow.Parent()
+
+    def __init__(self, *args, **kwargs):
+        super(UpdateStatsAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return ['Confirm']
+    
+    def run(self, button):
+        if button == 'Confirm':
+            self._jobs._update_stats(self.message)
+
+
+class Jobs(flow.Map):
+    
+    ICON = 'job'
+    
+    _task_job = flow.Parent()
+
+    clear_history = flow.Child(ClearJobsAction)
+    update_stats = flow.Child(UpdateStatsAction)
+
+    @classmethod
+    def mapped_type(cls):
+        '''
+        Must be implemented by subclasses to return the job type (a
+        subclass of smks_studio.flow.neopipe.LocalJob)
+        '''
+        raise NotImplementedError()
+
+    def create_job(self):
+        import time, datetime
+        import getpass
+        timestamp = time.time()
+        time_str = datetime.datetime.now().strftime('%Y_%m_%d_%Hh%M_%S_%f')
+        user = getpass.getuser()
+        job_name = '%s_%s_%s' % (self._task_job.name(), time_str, user)
+
+        job = self.add(job_name)
+        job.user.set(user)
+        job.timestamp.set(timestamp)
+        #job.build_script()
+        return job
+
+    def columns(self):
+        return ['Date', 'User', 'Status', 'Progress', 'Message']
+    
+    def rows(self):
+        rows = []
+        for name in reversed(self.mapped_names()):
+            job = self.get_mapped(name)
+            row_id = job.oid()
+            infos, user = job.name().rsplit('_',1)
+            name, y, m, d, hm, s, ms = infos.rsplit('_', 6) # we need to cut from the end!
+            date = '%s-%s-%s %s.%s' % (y, m, d, hm, s)
+            row_data = dict(
+                Date=date,
+                User=user,
+                Status=job.status.get(),
+                Progress='%i%%' % (job.progress.get(),),
+                Message=job.message.get().replace('\n', ' | ')
+            )
+            rows.append((row_id, row_data))
+        return rows
+    
+    def row_icons(self):
+        return [ i for i in reversed(super(Jobs, self).row_icons()) ]
+    
+    def _update_stats(self, message):
+        message.set('No Statistic for this job collection :/')
+
+
+class RunJobAction(flow.Action):
+
+    ICON = 'action'
+
+    _parent = flow.Parent()
+
+    show_console = flow.Param(True).ui(editor='bool')
+
+    def _configure_job(self, job, button):
+        '''
+        Must be implemented by subclasses to set the values of
+        the job parameters before its script is built
+        '''
+        raise NotImplementedError()
+
+        # example:
+        job.bake.set(self.bake.get())
+        job.cook.set(self.cook.get())
+        job.export_cam.set(self.export_cam.get())
+
+    def _get_jobs(self, button):
+        return self._parent.jobs
+
+    def get_buttons(self):
+        self.message.set('<check if published, warn accordingly...>')
+        return super(RunJobAction, self).get_buttons()
+
+    def needs_dialog(self):
+        return True
+        
+    def run(self, button):
+        job = self._get_jobs(button).create_job()
+        job.show_console.set(self.show_console.get() and True or False)
+        self._configure_job(job, button)
+        job.submit()
+        self._get_jobs(button).touch()
+
+
+class StopCurrentJobAction(flow.Action):
+
+    _jobs = flow.Parent()
+
+    CANCEL, OK = 'Cancel', 'Stop It Now !'
+
+    def allow_context(self, context):
+        return self._jobs.locked()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You are about to ask the current job to stop<br/>\nWould you continue ?")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._jobs.unlock()
+
+
+class SingleRunningJobs(Jobs):
+    """
+    Jobs which forbids many jobs to run at the same time
+    """
+
+    running_job = flow.relations.Connection(LocalJob).ui(editable=False)
+    stop_current_job = flow.Child(StopCurrentJobAction)
+
+    def create_job(self):
+        if self.running_job.get() and not self.running_job.get().is_running():
+            raise RuntimeError("Cannot run a new Job when another is currently running")
+        job = super(SingleRunningJobs, self).create_job()
+        return job
+
+    def unlock(self):
+        import time
+        current_job = self.running_job.get()
+        if current_job:
+            i, end = 0, 10
+            while current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
+                                                   OrganLocalJob.CANCELLED_STATUS):
+                current_job.stop()
+                time.sleep(1)
+                i = i + 1
+                if i > end:
+                    break
+            self.running_job.set(None)
+
+    def lock(self, job):
+        self.unlock()
+        self.running_job.set(job)
+
+    def locked(self):
+        return self.running_job.get() is not None

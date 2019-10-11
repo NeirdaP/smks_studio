@@ -18,11 +18,14 @@ def saveScriptWithTruncate(filename=None):
         pass
     return nuke._original_scriptSave(filename)
 
+
 def generic_init():
-    '''
-    Perform the generic init job.
-    '''
-    print("\n-= O r g a n - N u k e =-\n")
+    from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
+
+    print "-" * 6 + " SMKS INITIALISATION " + "-" * 6
+
+    install_maya_python_environment()
+
     
     print('Adding gizmos path')
     nuke.pluginAddPath(os.path.normpath(__file__+'/../../../gizmos'))

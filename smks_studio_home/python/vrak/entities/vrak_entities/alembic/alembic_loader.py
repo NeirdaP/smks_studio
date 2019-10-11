@@ -6,7 +6,7 @@ from ...value_types import AColor, Color, Transform, Matrix, Vector
 
 from . import tools
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 
 '''
 
@@ -175,7 +175,6 @@ class AlembicLoader(Geom):
         try:
             mesh = self._make_mesh(cook_context)
             node = self._make_node(mesh, cook_context)
-            cook_context.log('Created Alembic Proxy: %r'%(node.name(),))
         except:
             import traceback
             traceback.print_exc()
@@ -199,8 +198,8 @@ class AlembicLoader(Geom):
     def select_shapes(self, exec_context):
         shape_names = self._get_shape_names(exec_context)
 
-        inputs = Input('Select Shapes from Alembic')
-        inputs.add_field('Shapes', 'select_list', shape_names)
+        inputs = FormInput('Select Shapes from Alembic')
+        inputs.add_field('Shapes', 'select_list', value=shape_names)
         inputs.add_button('Get All', 1)
         inputs.add_button('Get Selected Only', 2)
         inputs.add_button('Cancel', 0)
@@ -212,7 +211,7 @@ class AlembicLoader(Geom):
             # get only selected shapes
             shape_names = inputs.get_value('Shapes')
             if not shape_names:
-                inputs = Input('Select Shapes from Alembic')
+                inputs = FormInput('Select Shapes from Alembic')
                 inputs.add_text('No shapes were selected in the list :/')
                 inputs.add_button('Duh!', 0)
                 exec_context.get_inputs(inputs)

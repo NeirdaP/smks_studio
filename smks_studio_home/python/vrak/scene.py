@@ -280,9 +280,9 @@ class Scene(object):
             # Configure Gizmo with current parameters
             params = self._entities[ent_type][name].get_params()
             color = params['color']
-            maya.cmds.setAttr(name+".colorR", color[0])
-            maya.cmds.setAttr(name+".colorG", color[1])
-            maya.cmds.setAttr(name+".colorB", color[2])
+            maya.cmds.setAttr(name+".colorR", color.get(0))
+            maya.cmds.setAttr(name+".colorG", color.get(1))
+            maya.cmds.setAttr(name+".colorB", color.get(2))
             maya.cmds.setAttr(name+'.intensity', params.get('intensity', 1.0))
             t = params['transform']
             m = vr_tr_to_m4(t)
@@ -382,149 +382,9 @@ class Scene(object):
 
     def cook(self, render_eid=None):
         render = self.get_entity(render_eid)
-#        exec_context = render._create_execution_context(self._app)
-#        render.cook(exec_context)
         render.execute(self._app, 'cook')
-        return
-    
-        self.sync()
-        print('Cooking VRAK Scene.')
-        
-        import maya.cmds    #@UnresolvedImport @UnusedImport
-        import vray   #@UnresolvedImport
-        import vray.utils   #@UnresolvedImport  @UnusedImport
-        import vray.transform   #@UnresolvedImport  @UnusedImport
-        
-        cook_context = CookContext(self, vray, maya.cmds)
-        cook_context.log('Initializing Cook')
-        
-        if render_eid:
-            render = self.get_entity(render_eid)
-            render.cook(cook_context)
-        else:
-            with cook_context.log_section('[Cook: Apply Settings]'):
-                for eid, entity in self._entities[_base_entities.Settings].iteritems():
-                    cook_context.log('Cooking %r', eid)
-                    entity.cook(cook_context)
-            
-            with cook_context.log_section('[Cook: Apply Gizmos]'):
-                for eid, entity in self._entities[_base_entities.Gizmo].iteritems():
-                    cook_context.log('Cooking %r', eid)
-                    entity.cook(cook_context)
-            
-            with cook_context.log_section('[Cook: Apply Geom]'):
-                for eid, entity in self._entities[_base_entities.Geom].iteritems():
-                    cook_context.log('Cooking %r', eid)
-                    entity.cook(cook_context)
-            
-            with cook_context.log_section('[Cook: Apply Shaders]'):
-                for eid, entity in self._entities[_base_entities.Shader].iteritems():
-                    cook_context.log('Cooking %r', eid)
-                    entity.cook(cook_context)
-        
-        return 
-    
-    
-    
-        from vray.utils import create, findByType, delete, Color
-        from vray.transform import Vector, Transform, Matrix
 
-        import maya.cmds
-        
-        print('Applying gizmos.')
-        for name in tuple(self.gizmos): # we might alter the set so we copy it
-            print('  Apply gizmo', name)
-            self.apply_gizmo_from_vray(name)
 
-        print('Cleaning Up maya junk.')
-        to_keep = [
-            'renderView',
-            'aaFilter',
-            #'Setting*'
-        ]
-        for plugin in findByType('*'):
-            if plugin.name() not in to_keep:
-                0 and delete(plugin)
-
-        print('Building entities.')
-        for name, params in self._entities['directionalLight'].iteritems():
-            directional_light = create('MayaLightDirect', name)
-            for k, v in params.items():
-                directional_light.set(k, v)
-
-        for name, params in self._entities['cube'].iteritems():
-            geo = create('GeomStaticMesh', name+'@mesh1')
-            w = params.get('width', .5)
-            transform = params.get('transform')
-            self._set_params(
-                geo,
-                dynamic_geometry=0,
-                edge_visibility=[869219571, 51],
-                environment_geometry=None,
-                faceNormals=[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23],
-                face_mtlIDs=None,
-                faces=[0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 7, 4, 7, 6, 6, 7, 1, 6, 1, 0, 1, 7, 5, 1, 5, 3, 6, 0, 2, 6, 2, 4],
-                map_channels=[[0, [Vector(0.375000, 0.000000, 0.000000), Vector(0.625000, 0.000000, 0.000000), Vector(0.375000, 0.250000, 0.000000), Vector(0.625000, 0.250000, 0.000000), Vector(0.375000, 0.500000, 0.000000), Vector(0.625000, 0.500000, 0.000000), Vector(0.375000, 0.750000, 0.000000), Vector(0.625000, 0.750000, 0.000000), Vector(0.375000, 1.000000, 0.000000), Vector(0.625000, 1.000000, 0.000000), Vector(0.875000, 0.000000, 0.000000), Vector(0.875000, 0.250000, 0.000000), Vector(0.125000, 0.000000, 0.000000), Vector(0.125000, 0.250000, 0.000000), Vector(0.375000, 0.000000, 0.000000)], [0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 7, 4, 7, 6, 6, 7, 9, 6, 9, 8, 1, 10, 11, 1, 11, 3, 12, 0, 2, 12, 2, 13]]],
-                #map_channels_names=['map1'],
-                normals=[Vector(0.000000, 0.000000, 1.000000), Vector(0.000000, 0.000000, 1.000000), Vector(0.000000, 0.000000, 1.000000), Vector(0.000000, 0.000000, 1.000000), Vector(0.000000, 1.000000, 0.000000), Vector(0.000000, 1.000000, 0.000000), Vector(0.000000, 1.000000, 0.000000), Vector(0.000000, 1.000000, 0.000000), Vector(0.000000, 0.000000, -1.000000), Vector(0.000000, 0.000000, -1.000000), Vector(0.000000, 0.000000, -1.000000), Vector(0.000000, 0.000000, -1.000000), Vector(0.000000, -1.000000, 0.000000), Vector(0.000000, -1.000000, 0.000000), Vector(0.000000, -1.000000, 0.000000), Vector(0.000000, -1.000000, 0.000000), Vector(1.000000, 0.000000, 0.000000), Vector(1.000000, 0.000000, 0.000000), Vector(1.000000, 0.000000, 0.000000), Vector(1.000000, 0.000000, 0.000000), Vector(-1.000000, 0.000000, 0.000000), Vector(-1.000000, 0.000000, 0.000000), Vector(-1.000000, 0.000000, 0.000000), Vector(-1.000000, 0.000000, 0.000000)],
-                primary_visibility=1,
-                reference_mesh=None,
-                reference_transform=Transform(
-                    Matrix(
-                        Vector(1.000000, 0.000000, 0.000000), 
-                        Vector(0.000000, 1.000000, 0.000000), 
-                        Vector(0.000000, 0.000000, 1.000000)
-                    ), 
-                    Vector(0.000000, 0.000000, 0.000000)
-                ),
-                smooth_derivs=None,
-                smooth_uv=None,
-                smooth_uv_borders=None,
-                #velocities=Vector(0.000000, 0.000000, 0.000000),
-                vertices=[
-                    Vector(-w, -w, w),
-                    Vector(w, -w, w), 
-                    Vector(-w, w, w), 
-                    Vector(w, w, w), 
-                    Vector(-w, w, -w), 
-                    Vector(w, w, -w), 
-                    Vector(-w, -w, -w), 
-                    Vector(w, -w, -w)
-                ],
-                weld_threshold=-1.0,
-            )
-
-            tex = create('TexAColorOp', name+'_lambert1@diffuse_brdf_color_tex@tex_with_amount')
-            tex.set('color_a' , Color(0.000000, 0.500000, 0.500000))
-
-            brdf = create('BRDFDiffuse', name+'_lambert1@diffuse_brdf')
-            brdf.set('color_tex', tex)
-
-            mtl = create('MtlSingleBRDF', name+'_lambert1@material')
-            mtl.set('brdf', brdf)
-
-            node = create('Node', name+'_pCubeShape1@node')
-            node.set('geometry', geo)
-            node.set('material', mtl)
-            node.set('transform', transform)
-            if 0:
-                _apply_params(
-                    node,
-                    geometry=geo,
-                    lights=None,
-                    material=mtl,
-                    nsamples=1,
-                    objectID=0,
-                    primary_visibility=None,
-                    transform=Transform(Matrix(Vector(1.000000, 0.000000, 0.000000), Vector(0.000000, 1.000000, 0.000000), Vector(0.000000, 0.000000, 1.000000)), Vector(0.000000, 0.000000, 0.000000)),
-                    #transform=Transform(Matrix(Vector(0.971979, 0.001338, -0.235062), Vector(-0.079993, 0.942186, -0.325404), Vector(0.221037, 0.335089, 0.915892)), Vector(0.000000, 0.000000, 0.000000)),
-                    user_attributes='',
-                    visible=True,
-                    volume=None,
-                )
-
-        print('Scene cooked to VRay in %.2f seconds.'%(time.time()-start_t))
-        
 def print_m4(m4):
     m4 = [ ('%7.4f'%i) for i in m4]
     print(m4[:4])

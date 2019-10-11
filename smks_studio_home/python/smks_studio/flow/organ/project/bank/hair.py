@@ -81,12 +81,14 @@ class InitializeHairAction(flow.Action):
 
         scene = self._hair.scene
         if not scene.exists.get() or 'Reset Scene' in button:
+            import smks_studio.flow.organ.organ_procs.utils as utils
+
             self._hair.log.add_entry('Initialize', 'Hair Scene Initialization.')
-            assets_module.init_maya_scene(
-                scene.filename.get(),
-                publish_message='Hair Scene Initialization.',
-                messager=self.message.set
-            )
+            env = self.root().project().get_environment("Maya")
+            filename = scene.filename.get()
+            file_content = env.empty_file_content(filename)
+            utils.ensure_file_content(filename, file_content, add_to_reversion=True,
+                                      force=button and 'Reset' in button)
             scene.touch()
 
         return self.get_result(goto=self._hair.oid())
@@ -109,7 +111,28 @@ class OnValidateParams(flow.Object):
 
     do_nothing = flow.Param(True).ui(editor='bool')
 
+
+class OpenSceneAction(flow.Action):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _hair_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return self._hair_parent.scene.maya_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._hair_parent.scene.maya_edit.get_buttons()
+        self.message.set(self._hair_parent.scene.maya_edit.message.get())
+        return buttons
+
+    def run(self, button):
+        return self._hair_parent.scene.maya_edit.run(button)
+
+
 class Hair(AssetTask):
+
+    open_hair = flow.Child(OpenSceneAction).ui(default=True)
 
     scene = flow.Child(MayaTaskScene)
 
@@ -134,3 +157,6 @@ class Hair(AssetTask):
         if not do_nothing:
             self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
             return
+
+    def summary(self):
+        return self.scene.summary()

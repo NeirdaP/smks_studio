@@ -1,5 +1,6 @@
-
-
+"""
+This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
+"""
 import os
 import datetime
 
@@ -9,30 +10,38 @@ from .. import utils
 def print_message(text):
     print(__name__+': '+text)
 
+
+def ensure_file_exists(filename, force, default_file_content=None, messager=None):
+    messager = messager or print_message
+
+    if utils.ensure_file_exists(filename, add_to_reversion=True, messager=messager) or force:
+        if default_file_content:
+            with open(filename, 'w') as fh:
+                fh.write(default_file_content)
+
+
 def init_file(filename, publish_message, file_content=None, messager=None):
     messager = messager or print_message
-    
-    utils.ensure_file_exists(filename, add_to_reversion=True, messager=messager)
-    
-    if file_content:
-        with open(filename, 'w') as fh:
-            fh.write(file_content)
-    
-    utils.publish_file(filename, publish_message, True, messager)
-    
-def init_maya_scene(scene_filename, publish_message, messager=None):
-    file_content = '''//Maya ASCII 2015 scene
-//Name: %s
-//Last modified: %s
-//Codeset: 1252
-requires maya "2015";
-''' % (
-    scene_filename,
-    datetime.datetime.now().isoformat().replace('T', ' ')
-    )
 
-    return init_file(scene_filename, publish_message, file_content, messager)
-    
+    ensure_file_exists(filename, True,  file_content, messager)
+    utils.publish_file(filename, publish_message, True, messager)
+
+
+def default_maya_content(scene_filename):
+    file_content = \
+        "//Maya ASCII 2015 scene" \
+        "//Name: %s" \
+        "//Last modified: %s" \
+        "//Codeset: 1252" \
+        "requires maya \"2015\";"
+    return file_content % (scene_filename, datetime.datetime.now().isoformat().replace('T', ' '))
+
+
+def init_maya_scene(scene_filename, publish_message, messager=None):
+    default_content = default_maya_content(scene_filename)
+    return init_file(scene_filename, publish_message, default_content, messager)
+
+
 def update_facial(mod_filename, facial_filename, publish_message, messager=None):
     messager = messager or print_message
     
@@ -40,6 +49,7 @@ def update_facial(mod_filename, facial_filename, publish_message, messager=None)
     ok = utils.copy_file_and_publish(mod_filename, facial_filename, publish_message, also_validate=True, messager=messager)
     if ok:
         messager('Facial Scene Updated.')
+
 
 def update_setup(mod_filename, setup_filename, publish_message, messager=None):
     messager = messager or print_message
@@ -49,6 +59,38 @@ def update_setup(mod_filename, setup_filename, publish_message, messager=None):
     if ok:
         messager('Setup Scene Updated.')
 
+
+def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    if not maya.is_mayapy(messager):
+        raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
+
+    if not os.path.exists(setup_scene):
+        init_maya_scene(setup_scene, 'Creation while importing Mod', messager)
+
+    maya.open_new_scene(setup_scene, maya_settings, messager)
+
+    maya.ensure_reference(mod_scene, 'mod', messager)
+    maya.save_scene(messager)
+
+
+def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    if not maya.is_mayapy(messager):
+        raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
+
+    if not os.path.exists(setup_filename):
+        init_maya_scene(setup_filename, 'Creation while importing Body Template', messager)
+
+    maya.open_new_scene(setup_filename, maya_settings, messager)
+    maya.import_file(body_template, '', messager, preserve_references=True)
+    maya.save_scene(messager)
+
+
 def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, messager=None):
     messager = messager or print_message
     
@@ -57,9 +99,9 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
     # init a reversionned file if it does not exists yet:
-    utils.ensure_file_exists(shad_anim_scene, add_to_reversion=True, messager=messager)
+    ensure_file_exists(shad_anim_scene, True, default_maya_content(shad_anim_scene), messager)
 
-    maya.open_new_scene(shad_anim_scene, maya_settings, messager)
+    maya.open_scene(shad_anim_scene, maya_settings, messager)
     # test workaround for "cannot change file type" fucking message:
     maya.save_scene(messager)
     
@@ -80,8 +122,10 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
     from . import maya
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_shad_render' % (__name__,))
+
+    ensure_file_exists(shad_render_scene, True, default_maya_content(shad_render_scene), messager)
         
-    maya.open_new_scene(shad_render_scene, maya_settings, messager)
+    maya.open_scene(shad_render_scene, maya_settings, messager)
     maya.add_reference(setup_scene, 'Setup', messager)
     
     maya.save_scene(messager)
@@ -154,7 +198,7 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
     
 def update_for_anim(maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene,
-                    bksn_static_set_name, static_cache, static_cache_write_path, messager):
+                    bksn_static_set_name, static_cache, static_cache_write_path, before_reap_script, messager):
     messager = messager or print_message
     
     from . import maya
@@ -162,17 +206,23 @@ def update_for_anim(maya_settings, setup_scene,
         raise Exception('You must be in maya to execute %s.update_for_anim' % (__name__,))
 
     # init a reversionned file if it does not exists yet:
-    utils.ensure_file_exists(for_anim_scene, add_to_reversion=True, messager=messager)
+    ensure_file_exists(for_anim_scene, True, default_maya_content(for_anim_scene), messager)
 
     maya.open_scene(setup_scene, maya_settings, messager)
+    maya.rename_current_scene(for_anim_scene, messager)
+    if before_reap_script:
+        utils.exec_hook(before_reap_script)
     maya.reap_for_anim(bksn_set_name, messager)
     maya.save_scene_as(for_anim_scene, messager)
+    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
+    if bksn_static_set_name is not None:
+        utils.publish_file(static_cache, '(Re)Baked', True, messager)
+
+    return got_some_static_stuff
+
     got_some_static_stuff = False
     if bksn_static_set_name is not None:
         got_some_static_stuff = maya.bake_static_cache(bksn_static_set_name, static_cache_write_path, messager)
-
-    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
-    if bksn_static_set_name is not None:
         utils.publish_file(static_cache, '(Re)Baked', True, messager)
 
     return got_some_static_stuff
@@ -322,15 +372,21 @@ def cook_hair_scene(maya_settings, hair_scene, anim_scene, asset_hair_scene, sca
 
     anim_ns = 'AnimBake'
     asset_hair_ns = 'Hair'
-    
-    maya.open_new_scene(hair_scene, maya_settings, messager)
+
+    ensure_file_exists(hair_scene, True, default_maya_content(hair_scene), messager)
+
+    maya.open_scene(hair_scene, maya_settings, messager)
     first, last = playback_range
     maya.set_range(first, last, messager)
     maya.add_reference(anim_scene, anim_ns, messager)
     maya.add_reference(asset_hair_scene, asset_hair_ns, messager)
-    
-    maya.cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, messager)
-    
+
+    try:
+        maya.cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, messager)
+    except RuntimeError:
+        maya.save_scene(messager)
+        raise
+
     maya.save_scene(messager)
     utils.publish_file(hair_scene, message='Initialized.', also_validate=True, messager=messager)
 
@@ -368,12 +424,15 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     from . import maya
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_lightin_scene()' % (__name__,))
-        
-    maya.open_new_scene(lighting_scene, maya_settings, messager)
+
+    ensure_file_exists(lighting_scene, True, default_maya_content(lighting_scene), messager)
+
+    maya.open_scene(lighting_scene, maya_settings, messager)
     maya.add_reference(cooked_path, cooked_namespace, messager)
     maya.activate_vray(messager)
     maya.create_global_render_layer('VRAK', messager)
     maya.apply_maya_settings(maya_settings, messager)
+    maya.apply_vray_settings(maya_settings, messager)
     maya.set_range(first, last, messager)
     maya.save_scene(messager)
 
@@ -440,11 +499,10 @@ def init_cfx_scene(maya_settings, for_cfx_scene, cfx_scene, first, last, message
     
     if not os.path.exists(for_cfx_scene):
         raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
-    
-    if not os.path.exists(cfx_scene):
-        utils.ensure_file_exists(cfx_scene, add_to_reversion=True, messager=messager)
+
+    ensure_file_exists(cfx_scene, True, default_maya_content(cfx_scene), messager)
         
-    maya.open_new_scene(cfx_scene, maya_settings, messager)
+    maya.open_scene(cfx_scene, maya_settings, messager)
     maya.add_reference(for_cfx_scene, 'For_Cfx', messager)
     maya.set_range(first, last, messager)
     maya.save_scene(messager)

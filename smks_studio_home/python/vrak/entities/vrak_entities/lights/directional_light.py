@@ -8,10 +8,10 @@ from ..._base_entities import Light, Param
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ..factory import VRAKLightsFactory
 
-from ..gizmo import TransformGizmo
+from ..gizmo import LightGizmo
 
 
-class DirectionalLightGizmo(TransformGizmo):
+class DirectionalLightGizmo(LightGizmo):
 
     def _create_maya_gizmo(self, exec_context, gizmo_name):
         maya = exec_context.get_maya()
@@ -22,6 +22,7 @@ class DirectionalLightGizmo(TransformGizmo):
             # this would not set the requested name if not free, and would not complain :'(
             # but we are sure the gizmo does not exists so... fuck maya!
             maya.cmds.rename(name, gizmo_name)
+
 
 @VRAKLightsFactory.register
 class DirectionalLight(Light):
@@ -62,24 +63,12 @@ class DirectionalLight(Light):
     def Apply_Gizmo(self, exec_context):
         self._gizmo.apply_from_maya(exec_context)
 
-    def pre_cook(self, cook_context):
+    def apply_gizmo_before_render(self, cook_context):
         self._gizmo.pre_cook(cook_context)
         
     def cook(self, cook_context):
+        super(DirectionalLight, self).cook(cook_context)
         vray = cook_context.get_vray()
         name = 'VRAK_MayaLightDirect_'+self.eid.replace('/', '_')
         light_plugin = vray.utils.create('MayaLightDirect', name)
-        for name, value in self.iter_params():
-            try:
-                value = value.to_vray()
-            except AttributeError:
-                pass
-            cook_context.debug_log('setting %s: %r', name, value) 
-            light_plugin.set(name, value)
-        
-        # We must delete the default lighting since we added one light:
-        defaultLighting_list = vray.utils.findByName('defaultLighting')
-        if defaultLighting_list:
-            for plugin in defaultLighting_list:
-                vray.utils.delete(plugin)
-                
+        self.configure_plugin(cook_context, light_plugin)

@@ -5,7 +5,7 @@
 '''
 
 from . import _tree_view 
-from ..models.tree import TreeModel, Item, QtCore, QtGui
+from ..models.tree import TreeModel, Item, QtWidgets, QtGui
 
 from ..resources.icons import opinions # install opinion icons
 
@@ -93,7 +93,7 @@ class OpinionModel(TreeModel):
         self._h3_color = h3
         
     def update_highlights(self, item_id=None):
-        if item_id is None:
+        if not item_id:
             highlighted_1_item_ids = []
             highlighted_2_item_ids = []
         else:
@@ -115,7 +115,7 @@ class OpinionView(_tree_view.TreeView):
         super(OpinionView, self).__init__(app, parent)
         
     def _update_menus(self):
-        self.set_view_title('Opinions')
+        self.set_view_title('[Opinions]')
         self.view_menu.clear()
         
         action = self.view_menu.addAction('One Line Details')
@@ -132,7 +132,7 @@ class OpinionView(_tree_view.TreeView):
         action.toggled.connect(self._on_toggle_show_expanded)
         
         label_and_cmds = self.app.cmds.ctrl.opinions.get_actions(None, [])
-        menu = self._build_menu(label_and_cmds, None, [])
+        menu = self._create_menu(label_and_cmds, None, [])
         a = self.view_menu.addMenu(menu)
         a.setText('Actions')
         
@@ -188,7 +188,7 @@ class OpinionView(_tree_view.TreeView):
 
         label_and_cmds = self.app.cmds.ctrl.opinions.get_actions(current_item_id, selected_item_ids)
         
-        menu = self._build_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
+        menu = self._create_menu(label_and_cmds, current_item_id, selected_item_ids, current_index)
         if menu is not None:
             self._show_contextual_menu(menu, point)
 

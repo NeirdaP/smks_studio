@@ -10,6 +10,7 @@ from ...file.maya import MayaScene
 from ...file.reversion_file import ReversionFolder
 from ...task import Task
 
+
 class CastedTask(Task):
     
     _casting_item = flow.Parent()
@@ -31,6 +32,25 @@ class CastedTask(Task):
 
     def on_validate(self, rvs_file):
         raise Exception('on_validate not implemented for CastedTask %r' % (self,))
+
+    def get_settings(self):
+        return self.shot.get_settings()
+
+    def get_casting(self):
+        return self.shot.casting
+
+    def get_montage(self):
+        return self.shot.montage
+
+    def get_maya_settings(self):
+        return self.get_settings().maya
+
+    def get_image_settings(self):
+        return self.get_settings().image
+
+    def env_namespace(self):
+        return self.name().title()
+
 
 def get_casted_path_basename(Object):
     ext = Object.path_extension()
@@ -62,13 +82,18 @@ class CastedTaskAlembicArchive(AlembicArchive):
     
     def path_basename(self):
         return get_casted_path_basename(self)
-    
+
+
 class CastedTaskMayaScene(MayaScene):
 
     _casted_asset_task = flow.Parent()
 
     def path_basename(self):
         return get_casted_path_basename(self)
+
+    def get_environment_namespace(self):
+        return self._casted_asset_task.env_namespace()
+
 
 class CastedTaskFolder(ReversionFolder):
     

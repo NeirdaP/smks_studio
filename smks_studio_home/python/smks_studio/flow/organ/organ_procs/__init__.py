@@ -1,6 +1,4 @@
-'''
-
-    smks_studio.organ - Sumpamonks Studio's Pipe
-
-'''
+"""
+This package contains scripts which are specific to editors API such as Maya or Nuke
+"""
 

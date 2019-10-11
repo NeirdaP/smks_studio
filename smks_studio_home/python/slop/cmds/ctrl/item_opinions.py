@@ -3,7 +3,7 @@
 
 '''
 
-from slop.app.input import Input
+from slop.app.input import FormInput
 from slop.app.event import Event
 from slop.model.opinions import Group
 from slop.model.stage import Stage
@@ -35,7 +35,7 @@ class GetColumnLabels(_ItemOpinionsCmd):
     
     def run(self):
         item_id, _property_name = self._get_current_item_id_and_property_name()
-        if item_id is None:
+        if not item_id:
             name = 'No Current Item'
         else:
             name = item_id.rsplit('/',1)[-1]
@@ -53,7 +53,7 @@ class GetOpinionsData(_ItemOpinionsCmd):
     def run(self, branch):
         item_id, property_name = self._get_current_item_id_and_property_name()
         #TODO: filter on the current property??? 
-        if item_id is None:
+        if not item_id:
             self._result = []
             return
 
@@ -85,7 +85,7 @@ class GetOpinionData(_ItemOpinionsCmd):
     
     def run(self, opinion_id, one_liner):
         item_id, _property_name = self._get_current_item_id_and_property_name()
-        if item_id is None:
+        if not item_id:
             root_name = 'No Current Item'
         else:
             root_name = item_id.rsplit('/',1)[-1]
@@ -103,14 +103,6 @@ class GetOpinionData(_ItemOpinionsCmd):
             traceback.print_exc()
         
         full_details = '\n'.join(opinion.to_script(0, one_liner=False, deep=True))
-            
-        if 0:
-            variants = []
-            variant_infos = item.get_opinion_variant_infos(opinion)
-            if variant_infos is not None:
-                for (item_path, variant_set_name), variant_name in variant_infos:
-                    variants.append('%s: %s=%s'%(item_path or '<Root>', variant_set_name, variant_name))
-                variants.sort()
         
         droppable = isinstance(opinion, Group)
         
@@ -198,12 +190,14 @@ class GetOpinionActions(_ItemOpinionsCmd):
             result = []
             opinion = self._get_opinion(opinion_id)
             if isinstance(opinion, Stage):
-                label = 'Save As'
+                save_label = 'Save As'
                 if opinion.need_save():
-                    label = 'Save Changes'
-                result.append(
-                    (label, self.app.cmds.ctrl.item_opinions.save_stages)
-                )
+                    save_label = 'Save Changes'
+                result.extend([
+                    ("Clean", self.app.cmds.ctrl.item_opinions.clean_opinions),
+                    (None, None),
+                    (save_label, self.app.cmds.ctrl.item_opinions.save_stages)
+                ])
             else:
                 result.append(
                     ('Move Opinion', self.app.cmds.ctrl.item_opinions.move_opinions),
@@ -226,16 +220,54 @@ class Refresh(Cmd):
         self.app.dispatch_event(
             Event(self, Event.TYPES.UPDATE, 'item.current', path=self.app.cmds.item.current.get())
         )
-#        self.app.dispatch_event(
-#            Event(self, Event.TYPES.RESET, 'Scene')
-#        )
-##        self.app.dispatch_event(
-##            Event(self, Event.TYPES.RESET, 'Opinions')
-##        )
-#        self.app.dispatch_event(
-#            Event(self, Event.TYPES.UPDATE, 'Scene')
-#        )
-        
+
+
+class CleanOpinions(_ItemOpinionsCmd):
+
+    def run(self, opinion_id, opinion_ids):
+        stages = []
+        if opinion_ids:
+            ids = set(opinion_ids + [opinion_id])  # is that usefull? o_O
+            opinions = [self._get_opinion(opinion_id) for opinion_id in ids]
+            stages = set([opinion.stage() for opinion in opinions])
+        elif opinion_id:
+            #
+            #    One stage to save
+            #
+            stages = [self._get_opinion(opinion_id)]
+        to_drop = []
+        for stage in stages:
+            scene = stage.scene(True)
+            reduced = dict()
+            for path, item in scene.iteritems():
+                opinions = item.get_opinions(used_only=False)
+                for opinion in opinions:
+                    path = opinion.path()
+                    if path in reduced:
+                        if reduced[path].can_merge(stage, path):
+                            to_drop.append(reduced[path])
+                    reduced[path] = opinion
+
+        if to_drop:
+            inputs = FormInput('Delete Item')
+
+            inputs.add_field('message', 'multiline', value="You are about to remove <br/>\n - %s" % '<br/>\n - '.join([repr(o) for o in to_drop]),
+                             read_only=True, html=True)
+            inputs.add_field('Confirm delete ?', 'bool', value=False)
+            inputs.add_button('Yes', 1)
+            inputs.add_button('Nope', 0)
+            inputs = self.get_inputs(inputs)
+
+            if not inputs.result:
+                return
+
+            for opinion in to_drop:
+                opinion.drop()
+
+            self.app.cmds.ctrl.scenes.refresh(None, [])
+            self.app.cmds.ctrl.opinions.refresh(None, [])
+
+
 class DeleteOpinions(_ItemOpinionsCmd):
     
     def run(self, opinion_id, opinion_ids):
@@ -244,7 +276,7 @@ class DeleteOpinions(_ItemOpinionsCmd):
                 return
             opinion_ids = [opinion_id]
             
-        inputs = Input('Delete Opinions')
+        inputs = FormInput('Delete Opinions')
         inputs.add_text('Are you sure you want to delete %s opinion(s)?'%(len(opinion_ids),))
         inputs.add_button('Yes', 1)
         inputs.add_button('No, Cancel, Stahp!', 0)
@@ -261,6 +293,7 @@ class DeleteOpinions(_ItemOpinionsCmd):
         self.app.cmds.ctrl.scenes.refresh(None, [])
         self.app.cmds.ctrl.opinions.refresh(None, [])
 
+
 class MoveOpinions(_ItemOpinionsCmd):
     
     def run(self, opinion_id, opinion_ids):
@@ -276,13 +309,13 @@ class MoveOpinions(_ItemOpinionsCmd):
                 if owner is None:
                     owner = opinion.owner()
                 else:
-                    inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+                    inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
                     inputs.add_text('Not all opinions have the same owner.\nCannot move this selection.')
                     inputs.add_button('Ok, I\'ll try again when I\'m sober.', 0)
                     self.get_inputs(inputs)
                     return
             if isinstance(opinion, Stage):
-                inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+                inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
                 inputs.add_text('Some Stage are selected, you cannot move stages.')
                 inputs.add_button('Sorry, I\'ve been taking too much meth.', 0)
                 self.get_inputs(inputs)
@@ -293,9 +326,9 @@ class MoveOpinions(_ItemOpinionsCmd):
         for stage in [main_stage]+main_stage.get_included_stages(deep=True):
             if stage != owner.stage():
                 display_and_stage.append((stage.filename(), stage))
-        inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+        inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
         inputs.add_text('Select the new opinion owner')
-        inputs.add_field('Stages', 'select_one', [ i[0] for i in display_and_stage ])
+        inputs.add_field('Stages', 'select_one', value=[ i[0] for i in display_and_stage ])
         inputs.add_button('Move Opinions', 1)
         inputs.add_button('Cancel', 0)
         inputs = self.get_inputs(inputs)
@@ -304,7 +337,7 @@ class MoveOpinions(_ItemOpinionsCmd):
         
         owner_key = inputs.get_value('Stages')
         if not owner_key:
-            inputs = Input('Move %s opinion(s)'%(len(opinion_ids),))
+            inputs = FormInput('Move %s opinion(s)' % (len(opinion_ids),))
             inputs.add_text('Nothing selected, move aborted.')
             inputs.add_button('Yup, I suck at selecting stuff...', 0)
             self.get_inputs(inputs)
@@ -330,7 +363,7 @@ class SaveStages(_ItemOpinionsCmd):
             stages = set([ opinion.stage() for opinion in opinions ])
             stages = [ stage for stage in stages if stage.need_save() ]
             if not stages:
-                inputs = Input('Save Stages')
+                inputs = FormInput('Save Stages')
                 inputs.add_text('None of those stages need to be saved.\nPlease save them individually if you want to force or save as.')
                 inputs.add_button('Mkayyyy....', 0)
                 self.get_inputs(inputs)
@@ -338,15 +371,15 @@ class SaveStages(_ItemOpinionsCmd):
             
             for stage in stages:
                 if not stage.filename():
-                    inputs = Input('Save Stages')
+                    inputs = FormInput('Save Stages')
                     inputs.add_text('Cannot save several Stages at once if one of them does not have a filename.')
                     inputs.add_button('Okayyyyyy...', 0)
                     self.get_inputs(inputs)
                     return
-            inputs = Input('Save Stages')
+            inputs = FormInput('Save Stages')
             inputs.add_text('Confirm save')
-            inputs.add_field('File Names', 'select_list', [ stage.filename() for stage in stages ])
-            inputs.add_field('Allow File Overwrite', 'bool', False)
+            inputs.add_field('File Names', 'select_list', value=[ stage.filename() for stage in stages ])
+            inputs.add_field('Allow File Overwrite', 'bool', value=True)
             inputs.add_button('Save All', 1)
             inputs.add_button('Save Selected Only', 2)
             inputs.add_button('Cancel', 0)
@@ -366,9 +399,9 @@ class SaveStages(_ItemOpinionsCmd):
             #    One stage to save
             #
             stage = self._get_opinion(opinion_id)
-            inputs = Input('Save Stage')
+            inputs = FormInput('Save Stage')
             inputs.add_text('Confirm save')
-            inputs.add_field('File Name', 'browse_save', stage.filename())
+            inputs.add_field('File Name', 'browse_save', value=stage.filename())
             inputs.add_button('Save', 1)
             inputs.add_button('Cancel', 0)
             inputs = self.get_inputs(inputs)
@@ -398,5 +431,7 @@ class ItemOpinionsCmds(CmdCollection):
     
     move_opinions = MoveOpinions
     delete_opinions = DeleteOpinions
+
+    clean_opinions = CleanOpinions
     
     save_stages = SaveStages

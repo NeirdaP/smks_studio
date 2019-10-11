@@ -3,7 +3,7 @@ from __future__ import absolute_import
 # lib imports
 
 import os
-import time 
+import time
 import getpass
 import logging
 
@@ -12,15 +12,16 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
 from ..utils.html import HtmlInfoLine
+from ..organ_procs import utils as reversion_utils
 
-from ..file.file import File, Folder
+from ..file.file import File, Folder, PushJobs, PushJob, PushAction
 from ..file.browsing.browser import Browser
 
 # smks_studio imports
 import reversion3.client
 
-class ToggleHistoryShowRevisionsAction(flow.Action):
 
+class ToggleHistoryShowRevisionsAction(flow.Action):
     _history = flow.Parent()
 
     def needs_dialog(self):
@@ -32,15 +33,14 @@ class ToggleHistoryShowRevisionsAction(flow.Action):
 
 
 class _AbstractPublishAction(flow.Action):
-
     ICON = 'rvs_publish'
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
 
-#    _entry = flow.Parent()
-#    _file = flow.Parent(3)
-    
+    #    _entry = flow.Parent()
+    #    _file = flow.Parent(3)
+
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
 
@@ -74,89 +74,90 @@ class _AbstractPublishAction(flow.Action):
 
         self.message.set('Publishing')
         file_object = self._file_object()
+        result = self.get_result(close=True)
         try:
-            file_object.do_publish(publish_message, also_validate)
+            result = file_object.do_publish(publish_message, also_validate)
         except Exception as err:
-            self.message.set('ERROR: '+str(err))
+            self.message.set('ERROR: ' + str(err))
         else:
             self.message.set('Publish done, refreshing history...')
-            # file.history.refresh_history.run(None)
-            # file_object.history.touch()
             self.message.set('Done.')
-        
-        if also_validate:
-            file_object.trigger_on_validate()
-            
-            
-class PublishEntryAction(_AbstractPublishAction):
 
-    _file = flow.Parent(3)
-    
+        file_object.locked_by.touch()
+        file_object.touch()
+        return result
+
+
+class PublishEntryAction(_AbstractPublishAction):
+    _file = flow.Parent(4)
+
     def _file_object(self):
         return self._file
 
+
 class ValidateAction(flow.Action):
-    
     ICON = 'rvs_valid'
-    
+
     _entry = flow.Parent()
-    _file = flow.Parent(3)
-    
+    _history = flow.Parent(2)
+
     _CONFIRM_BUTTON = 'Validate this revision'
     _REVALIDATE_BUTTON = 'Re-Validate to trigger pipeline.'
     _NOTHING_BUTTON = 'Ok :/'
-    
+
     def get_buttons(self):
-        if not self._file.is_revision_public(self._entry._revision.get()):
+        if not self._history._file.is_revision_public(self._entry._revision.get()):
             self.message.set('You can\'t validate private revision.')
             return [self._NOTHING_BUTTON]
-            
+
         elif reversion3.client.Client.VALID in self._entry.versions.get():
             self.message.set('This revision is already validated.')
             return [self._REVALIDATE_BUTTON]
-            
+
         else:
             self.message.set('This will make this revision used by all dependencies.')
             return [self._CONFIRM_BUTTON]
 
     def needs_dialog(self):
         return True
-    
+
     def run(self, button):
         if button not in (self._CONFIRM_BUTTON, self._REVALIDATE_BUTTON):
             return
-        
-        revision_name = self._entry._revision.get()
-        try:
-            self._file.do_validate(revision_name)
-        except Exception as err:
-            self.message.set('ERROR: '+str(err))
-            raise # <- I lost so many time because that was missing :/ Please don't silent exceptions!!!! :'/
-        else:
-            self.message.set('Revision Validated.')
-        
-class AddVersionAction(flow.Action):
 
+        revision_name = self._entry._revision.get()
+        rvs = self._history._file.get_client()
+        msg, ok = rvs.set_version('VALID', revision_name)
+        if not ok:
+            self.message.set('ERROR: ' + str(msg))
+            raise RuntimeError("Cannot Re-Validate:" + msg)
+        else:
+            self._history._file.touch()  # update parent summary
+            return self._history._file.trigger_on_validate()
+
+
+class AddVersionAction(flow.Action):
     ICON = 'add'
 
     _entry = flow.Parent()
-    _file = flow.Parent(3)
-    
+    _history = flow.Parent(2)
+
     new_versions = flow.Param('')
 
     _USE_FIELD_BUTTON = 'Use "New Versions" field'
     _NOTHING_BUTTON = 'Ok :/'
-    
+
     def _get_addable_user_versions(self):
         versions = self._entry.versions.get()
-        return [ v for v in self._file.get_user_version_names() if v not in versions ]
-        
+        return [v for v in self._history._file.get_user_version_names() if v not in versions]
+
     def get_buttons(self):
-        if not self._file.is_revision_public(self._entry._revision.get()):
+        if not self._history._file.is_revision_public(self._entry._revision.get()):
             self.message.set('You can\'t add a version to a private revision.')
             return [self._NOTHING_BUTTON]
         else:
-            self.message.set('Enter the names of the versions to add here (separated with space) or click a version name to add it.')
+            self.message.set(
+                'Enter the names of the versions to add here (separated with space) or click a version name to add it.')
             return [self._USE_FIELD_BUTTON] + self._get_addable_user_versions()
 
     def needs_dialog(self):
@@ -165,38 +166,37 @@ class AddVersionAction(flow.Action):
     def run(self, button):
         if button == self._NOTHING_BUTTON:
             return
-        
+
         if button == self._USE_FIELD_BUTTON:
-            versions = [ v.strip() for v in self.new_versions.get().split() ]
+            versions = [v.strip() for v in self.new_versions.get().split()]
         else:
             versions = [button]
-        
+
         self.message.set('Adding %i version(s).' % (len(versions),))
         revision_name = self._entry._revision.get()
-        rvs = self._file.get_client()
+        rvs = self._history._file.get_client()
         errors = []
         for v in versions:
             msg, ok = rvs.set_version(v, revision_name)
             if not ok:
                 errors.append(msg)
-                self.message.set('ERROR: '+'\n'.join(errors))
+                self.message.set('ERROR: ' + '\n'.join(errors))
         if not errors:
             self.message.set('Versions %r added.' % (versions,))
 
-        self._file.history.touch()
+        self._history._file.history.touch()
 
 
 class RemoveVersionAction(flow.Action):
-
     ICON = 'delete'
 
     _entry = flow.Parent()
-    _file = flow.Parent(3)
-    
+    _history = flow.Parent(2)
+
     _NOTHING_BUTTON = 'Ok :/'
-    
+
     def get_buttons(self):
-        versions = self._file.filter_user_version_names(self._entry.versions.get())
+        versions = self._history._file.filter_user_version_names(self._entry.versions.get())
         if versions:
             self.message.set('Click the Version to remove')
             return versions
@@ -206,84 +206,83 @@ class RemoveVersionAction(flow.Action):
 
     def needs_dialog(self):
         return True
-            
+
     def run(self, button):
         if button == self._NOTHING_BUTTON:
             return
 
         version = button
-        rvs = self._file.get_client()
+        rvs = self._history._file.get_client()
         msg, ok = rvs.remove_version(version)
         if not ok:
-            self.message.set('Error: '+msg)
+            self.message.set('Error: ' + msg)
         else:
             self.message.set('Version %r removed.' % (version,))
 
-        self._file.history.touch()
-        
-class TextEditEntryAction(TextEditorsAction):
+        self._history._file.history.touch()
 
+
+class TextEditEntryAction(TextEditorsAction):
     _entry = flow.Parent()
-    
+
     def _get_edited_path(self, button):
         path = self._entry.get_filename()
         return path.replace('/', '\\')
-    
-class EditEntryAction(ExtensionBasedEditAction):
 
+
+class EditEntryAction(ExtensionBasedEditAction):
     ICON = 'rvs_rev'
-    
+
     EDITOR_NAME = 'Revision Editor'
 
     _entry = flow.Parent()
-    
+
     def _get_edited_path(self, button):
         path = self._entry.get_filename()
         return path.replace('/', '\\')
 
+
 class EntryBrowser(Browser):
-    
     entry = flow.Parent()
-    
+
     def get_root_path(self):
         return self.entry.get_dirname(force_revision=True)
 
     def _filter_entry(self, entry):
         basename = entry.basename
         return (
-            not basename.startswith('.')
-            and
-            entry.extension != 'rvs'
-            and
-            '==' not in basename
+                not basename.startswith('.')
+                and
+                entry.extension != 'rvs'
+                and
+                '==' not in basename
         )
 
+
 class ReVersionHistoryEntry(flow.Object):
-
-
-    #TODO: use a memory value store here !
+    # TODO: use a memory value store here !
 
     _history = flow.Parent()
-    
-    _revision = flow.Param('').ui(editable=False)
-    owner = flow.Param('Unknown').ui(editable=False)
-    time = flow.Param(0).ui(editable=False)
-    rev_type = flow.Param('').ui(editable=False)
-    versions = flow.Param(list).ui(editable=False)
-    message = flow.Param('').ui(editable=False)
-    file_exists = flow.Param(True).ui(editable=False).ui(editor='bool')
-    infos = flow.Param(dict()).ui(editable=False)
-    
+
+    _revision = flow.SessionParam('').ui(editable=False)
+    owner = flow.SessionParam('Unknown').ui(editable=False)
+    time = flow.SessionParam(0).ui(editable=False)
+    rev_type = flow.SessionParam('').ui(editable=False)
+    versions = flow.SessionParam(list).ui(editable=False)
+    message = flow.SessionParam('').ui(editable=False)
+    file_exists = flow.SessionParam(True).ui(editable=False).ui(editor='bool')
+    infos = flow.SessionParam(dict()).ui(editable=False)
+
     validate = flow.Child(ValidateAction).ui(group='rvs_top_action')
-    
+
     add_version = flow.Child(AddVersionAction).ui(group='rvs_action')
     remove_version = flow.Child(RemoveVersionAction).ui(group='rvs_action')
-    
+
     open = flow.Child(EditEntryAction)
     text_edit = flow.Child(TextEditEntryAction)
-    
+
     content = flow.Child(EntryBrowser)
-    
+
     def get_filename(self):
         versions = self.versions.get()
         if versions:
@@ -303,31 +302,31 @@ class ReVersionHistoryEntry(flow.Object):
             version = None
             revision = self._revision.get()
         return self._history._file.get_version_folder(version, revision)
-    
-class ReVersionHistoryEntry_VALID(ReVersionHistoryEntry):
 
+
+class ReVersionHistoryEntry_VALID(ReVersionHistoryEntry):
     ICON = 'rvs_valid'
 
-class ReVersionHistoryEntry_WORK(ReVersionHistoryEntry):
 
+class ReVersionHistoryEntry_WORK(ReVersionHistoryEntry):
     ICON = 'rvs_work'
 
-class ReVersionHistoryEntry_MYWORK(ReVersionHistoryEntry):
 
+class ReVersionHistoryEntry_MYWORK(ReVersionHistoryEntry):
     ICON = 'rvs_my_work'
 
     publish = flow.Child(PublishEntryAction)
 
-class ReVersionHistoryEntry_VER(ReVersionHistoryEntry):
 
+class ReVersionHistoryEntry_VER(ReVersionHistoryEntry):
     ICON = 'rvs_ver'
 
+
 class ReVersionHistoryEntry_UNNAMEDVER(ReVersionHistoryEntry):
-
     ICON = 'rvs_unnamed_ver'
-    
-class ReVersionHistoryEntry_REV(ReVersionHistoryEntry):
 
+
+class ReVersionHistoryEntry_REV(ReVersionHistoryEntry):
     ICON = 'rvs_rev'
 
 
@@ -335,11 +334,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     _file = flow.Parent()
 
-#   _items = flow.Computed(dict)
-
     _show_revisions = flow.Param(False).ui(editor='bool')
-
-#   refresh_history = flow.Child(RefreshHistoryAction)
     toggle_revisions = flow.Child(ToggleHistoryShowRevisionsAction)
 
     @classmethod
@@ -348,7 +343,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
     def __init__(self, parent, name):
         super(ReversionFileHistory, self).__init__(parent, name)
-        self._entries_cache = {}
+        self._entries_cache = None
 
     def _configure_child(self, child):
         entry = self._entries_cache[child.name()][0]
@@ -364,23 +359,25 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Exists', 'Message', 'Infos']
 
-    def clear(self):
+    def clear_cache(self):
         '''
         Remove all Objects from the Map.
         '''
-        item_names = self._entries_cache.keys()
-        self._entries_cache.clear()
+        if self._entries_cache:
+            item_names = self._entries_cache.keys()
+            self._entries_cache = None
 
-        for name in item_names:
-            try:
-                self._mng.children[name]
-            except KeyError:
-                pass
-            else:
-                del self._mng.children[name]
+            for name in item_names:
+                try:
+                    self._mng.children[name]
+                except KeyError:
+                    pass
+                else:
+                    del self._mng.children[name]
 
-    def mapped_names(self, page_num=0, page_size=None):
-        self.clear()
+    def refresh_cache(self):
+        self.clear_cache()
+        self._entries_cache = {}
         show_revisions = self._show_revisions.get() and True or False
         rvs = self._file.get_client()
         if not rvs.is_reversioned:
@@ -411,10 +408,21 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
             entry_name = 'Entry_%04d' % (index,)
             self._entries_cache[entry_name] = (row, T)
 
+    def ensure_cache_is_updated(self):
+        if self._entries_cache is None:
+            self.refresh_cache()
+
+    def has_mapped_name(self, name):
+        self.ensure_cache_is_updated()
+        return name in self._entries_cache.keys()
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self.refresh_cache()
         return sorted(self._entries_cache.keys())
 
     def _get_mapped_item_type(self, mapped_name):
         try:
+            self.ensure_cache_is_updated()
             return self._entries_cache[mapped_name][1]
         except KeyError:
             pass
@@ -442,8 +450,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
         )
 
 
-
-#class PublishAction(flow.Action):
+# class PublishAction(flow.Action):
 #
 #    ICON = 'rvs_publish'
 #
@@ -490,20 +497,93 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 #        else:
 #            self.message.set('ERROR: '+message)
 
-class PublishSceneAction(_AbstractPublishAction):
 
+class PublishSceneAction(_AbstractPublishAction):
     _file = flow.Parent()
-    
+
     def _file_object(self):
         return self._file
 
-class AddToReVersionAction(flow.Action):
+    def get_buttons(self):
+        if self._file.local_mode.get():
+            return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]
+        return super(PublishSceneAction, self).get_buttons()
 
+    def run(self, button):
+        if button == self._CANCEL_BUTTON:
+            return
+        if self._file.local_mode.get():
+            self._file._push_and_publish.publish_message.set(self.publish_message.get())
+            self._file._push_and_publish.validate.set(self.validate.get())
+            return self.get_result(next_action=self._file._push_and_publish.oid())
+        return super(PublishSceneAction, self).run(button)
+
+
+class PublishFolderAction(_AbstractPublishAction):
+    _folder = flow.Parent()
+
+    def _file_object(self):
+        return self._folder
+
+
+class PublishScenesAction(flow.Action):
+    publish_message = flow.Param('__ Publish All __')
+
+    CANCEL, OK = "Cancel", "Publish"
+
+    ICON = "rvs_publish"
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def scenes(self):
+        raise NotImplementedError()
+
+    def scenes_to_validate(self):
+        scenes = self.scenes()
+        return [
+            scene
+            for scene in scenes
+            if scene.exists.get() and (not scene.is_reversioned.get() or scene.locked_by.get())
+        ]
+
+    def get_buttons(self):
+        self.message.set("Publish:" + '\n- '.join([''] + [
+            "%s: %s" % (scene._mng.parent.name(), scene.name())
+            for scene in self.scenes_to_validate()
+        ]))
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        error = False
+        message = ''
+
+        def print_message(message):
+            print message
+
+        for scene in self.scenes_to_validate():
+            # prevent pipeline trigger
+            msg, ok = reversion_utils.publish_file(scene.path(), self.publish_message.get(), True, print_message)
+            if not ok:
+                error = True
+                message = message + '\n' + msg
+            scene.touch()
+            scene._mng.parent.touch()
+        if error:
+            self.message.set("Something went wrong:" + message)
+            return self.get_result(close=False)
+        return self.get_result()
+
+
+class AddToReVersionAction(flow.Action):
     SHOW_IN_PARENT_INLINE = False
-    
+
     DOIT_BUTTON = 'Add to reversion'
     CANCEL_BUTTON = 'Cancel'
-    
+
     _file = flow.Parent()
 
     def get_buttons(self):
@@ -516,35 +596,47 @@ class AddToReVersionAction(flow.Action):
 
     def needs_dialog(self):
         return True
-            
+
     def run(self, button):
         if button == self.CANCEL_BUTTON:
             return
         self._file.do_add_to_reversion()
         self._file.touch()
-        
+
+
 class StealWorkAction(flow.Action):
-    
     SHOW_IN_PARENT_INLINE = False
-    
+
     _file = flow.Parent()
-    
+
     _NOTHING_BUTTON = 'Ok :/'
-    
+
+    def allow_context(self, context):
+        if not self._file.is_reversioned.get():
+            return False
+
+        locker, has_lock = self._file.get_lock_infos()
+        if has_lock:
+            return False
+
+        if locker is None:
+            return False
+        return True
+
     def get_buttons(self):
         if not self._file.is_reversioned.get():
             self.message.set('Cannot steal: file is not reversioned!')
             return [self._NOTHING_BUTTON]
-        
+
         locker, has_lock = self._file.get_lock_infos()
         if has_lock:
             self.message.set('You already have the Lock!')
             return [self._NOTHING_BUTTON]
-        
+
         if locker is None:
             self.message.set('Nobody has the Lock, can\'t steal it!')
             return [self._NOTHING_BUTTON]
-        
+
         self.message.set('%r has the lock.' % (locker,))
         return ['Let it be mine!!!']
 
@@ -554,29 +646,41 @@ class StealWorkAction(flow.Action):
     def run(self, button):
         if button == self._NOTHING_BUTTON:
             return
-        
+
         rvs = self._file.get_client()
         msg, ok = rvs.steal()
-        
+
         if not ok:
-            self.message.set('ERROR: '+msg)
+            self.message.set('ERROR: ' + msg)
         else:
             self.message.set('The file is now yours!')
-        
+
         self._file.history.touch()
+        self._file.touch()
 
 
 class TrashWorkAction(flow.Action):
-    
     ICON = 'delete'
-    
+
     SHOW_IN_PARENT_INLINE = False
-    
+
     _file = flow.Parent()
-    
+
     _DO_IT_BUTTON = 'Yes, I am!'
     _NOTHING_BUTTON = 'Ok :/'
-    
+
+    def allow_context(self, context):
+        if not self._file.is_reversioned.get():
+            return False
+
+        locker, has_lock = self._file.get_lock_infos()
+        if has_lock:
+            return True
+
+        if locker is None:
+            return False
+        return False
+
     def get_buttons(self):
         if not self._file.is_reversioned.get():
             self.message.set('Cannot trash: file is not revresioned.')
@@ -593,34 +697,37 @@ class TrashWorkAction(flow.Action):
 
         self.message.set('Are you sure you want to trash the WORK revision?\n!!! NO UNDO !!!.')
         return [self._DO_IT_BUTTON, 'Nope... Let me think about it just a little more please...']
-        
+
     def needs_dialog(self):
         return True
 
     def run(self, button):
         if button != self._DO_IT_BUTTON:
             return
-        
+
         rvs = self._file.get_client()
         msg, ok = rvs.trash()
-        
+
         if not ok:
-            self.message.set('ERROR: '+msg)
+            self.message.set('ERROR: ' + msg)
         else:
             self.message.set('The revision has been trashed!')
-        
+        if self._file.local_mode.get():
+            self._file.local_mode.set(False)
         self._file.history.touch()
-        
+        return self.get_result(goto=self._file.oid())
+
+
 class _Reversion_MIXIN(object):
     '''
     This mixin must be inherited along with an Object with the interface:
-        _parent -> Parent 
+        _parent -> Parent
         is_reversioned -> Dirty
         add_to_reversion -> Child Action
         locked_by -> Dirty
         steal_work -> Child Action
         history -> Child(ReversionFileHistory)
-    
+
     NB: When using this mixin class, be sure to have it first in the inherited classe list!
     '''
 
@@ -629,18 +736,18 @@ class _Reversion_MIXIN(object):
         self._rvs_client = reversion3.client.Client(user=getpass.getuser())
 
     def get_client(self):
-        filename = self.path() # note how we dont use a child value here...
+        filename = self.path()  # note how we dont use a child value here...
         self._rvs_client.set_path(filename)
         return self._rvs_client
 
     def child_touched(self, child):
         if child is self.history:
             self.touch()
-            
+
     def compute_child_value(self, child_value):
         if child_value == self.is_reversioned:
             self._compute_is_reversioned()
-        
+
         elif child_value == self.locked_by:
             self._compute_locked_by()
 
@@ -657,7 +764,7 @@ class _Reversion_MIXIN(object):
             self.locked_by.set(None)
         else:
             self.locked_by.set(rvs.get_locker(force_read=True))
-        
+
     def do_add_to_reversion(self):
         self.path_ensure_exists()
         rvs = self.get_client()
@@ -665,18 +772,22 @@ class _Reversion_MIXIN(object):
             return
         rvs.add_to_reversion()
         self.history.touch()
-            
+        self.is_reversioned.touch()
+        self.exists.touch()
+        self.touch()
+        self._mng.parent.touch()
+
     def get_valid_filename(self):
         d, b = os.path.split(self.filename.get())
-        return os.path.join(d, 'VALID='+b)
-    
+        return os.path.join(d, 'VALID=' + b)
+
     def get_lock_infos(self):
         '''
         Returns the login of the locker or None, and True if the current user has the lock.
         '''
         rvs = self.get_client()
         return rvs.get_locker(), rvs.has_lock()
-    
+
     def can_publish(self):
         rvs = self.get_client()
         if not rvs.has_lock():
@@ -689,36 +800,26 @@ class _Reversion_MIXIN(object):
 
         rvs = self.get_client()
         if not rvs.is_reversioned:
-            #TODO: all files in the pipe should be versioned by default...
-            if 0:
-                filename = self.filename.get()
-                logging.getLogger('kabaret.smks_studio.file').debug('Activating Reversion on ' + filename)
-                self.path_ensure_exists()
-                # we create an working version to activate reversion:
-                with open(filename, 'w') as fh:
-                    fh.write('\nEnabling Reversion...\n\n')
-                # update the rvs client:
-                rvs = self.get_client()
-                if not rvs.is_reversioned:
-                    raise Exception('Could not activate ReVersion on path %r' % (filename,))
-            else:
-                self.do_add_to_reversion()
-                if also_validate:
-                    self.do_validate_version('HEAD')
+            self.do_add_to_reversion()
         else:
-            #FIXME: this is not kool since the publish message is lost if the file was not already reversionned...
-            # (but most of time the pipe creates the first revision so who cares ?..)
             msg, ok = rvs.publish(message)
             if not ok:
                 raise Exception(msg)
+        self.history.touch()
+        self.touch()
+        self._mng.parent.touch()
+
+        if also_validate:
+            return self.do_validate_version('HEAD')
+        return None
 
     def do_validate_version(self, version):
         rvs = self.get_client()
         revision_name = rvs.get_version_revision(version)
         if revision_name is None:
             raise Exception('Could not validate version %r (version not found).' % (version,))
-        self.do_validate(revision_name)
-    
+        return self.do_validate(revision_name)
+
     def do_add_version_to_version(self, new_version, target_version):
         rvs = self.get_client()
         revision_name = rvs.get_version_revision(target_version)
@@ -727,38 +828,61 @@ class _Reversion_MIXIN(object):
             raise Exception(msg)
         self.history.touch()
         if new_version == 'VALID':
-            self.trigger_on_validate()
-            
+            return self.trigger_on_validate()
+        return None
+
     def do_validate(self, revision_name):
         rvs = self.get_client()
         msg, ok = rvs.set_version('VALID', revision_name)
         if not ok:
             raise Exception(msg)
         self.history.touch()
-        self.trigger_on_validate()
-    
+        return self.trigger_on_validate()
+
     def trigger_on_validate(self):
+        refs = self._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        for oid in refs:
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    session.cmds.Flow.set_value(parent_oid + '/dirty', True)
+                except (AttributeError, TypeError):
+                    pass
+        for oid in to_remove:
+            class FakeObject:
+                @staticmethod
+                def oid():
+                    return oid
+
+            self._mng.remove_ref(FakeObject)
         try:
-            self._parent.on_validate(self)
+            self._mng.parent.on_validate
         except AttributeError:
-            pass
-        
+            return None
+        else:
+            return self._mng.parent.on_validate(self)
+
     def do_trash(self, force_user=False):
         '''
         If force_user is not True, only the locking user can trash.
-        ''' 
+        '''
         rvs = self.get_client()
         return rvs.trash(force_user)
 
-#    def print_mro(self):
-#        print(self.__class__.__mro__)
-        
+    #    def print_mro(self):
+    #        print(self.__class__.__mro__)
+
     def summary(self):
         summary = super(_Reversion_MIXIN, self).summary()
 
         ret = HtmlInfoLine()
         ret.merge_html_table(summary)
-        
+
         locked_by = self.locked_by.get()
         if locked_by:
             col = ret.add('Locked by %s' % (locked_by,)).orange().bold()
@@ -772,10 +896,10 @@ class _Reversion_MIXIN(object):
                 ret.add('Validation Needed!').orange().bold()
 
         return ret.to_html()
-    
+
     def is_revision_public(self, revision_name):
         return reversion3.client.Client.is_revision_public(revision_name)
-    
+
     def get_user_version_names(self):
         '''
         Returns a list of all version names set by the user.
@@ -791,32 +915,32 @@ class _Reversion_MIXIN(object):
         for e in entries:
             versions.extend(static_versions(e.vers))
         return versions
-    
+
     def filter_user_version_names(self, version_names):
         '''
         Returns the list of version name in version_names that are set by the user.
         '''
-        return [ v for v in version_names if not reversion3.client.Client.is_dynamic_versions(v) ]
-    
+        return [v for v in version_names if not reversion3.client.Client.is_dynamic_versions(v)]
+
     def get_valid_versions(self, incremental_versions_only=True):
         rvs = self.get_client()
-        
+
         try:
             entries = rvs.get_entries(public_only=True, progress=None)
         except reversion3.client.UnreversionedError:
             return []
-        
+
         versions = []
         for e in entries:
             if 'VALID' in e.vers:
                 versions = list(e.vers)
                 break
-        logging.getLogger('kabaret.smks_studio.file').info('--->' + str(versions))
-        
+        logging.getLogger('kabaret.smks_studio.file').debug('--->' + str(versions))
+
         if incremental_versions_only:
             incr_vers = self.get_incremental_versions()
-            versions = [ v for v in versions if v in incr_vers ]
-        
+            versions = [v for v in versions if v in incr_vers]
+
         return versions
 
     def get_incremental_versions(self):
@@ -829,7 +953,7 @@ class _Reversion_MIXIN(object):
             entries = rvs.get_entries(public_only=True, progress=None)
         except reversion3.client.UnreversionedError:
             return []
-        
+
         versions = []
 
         def static_versions(_versions):
@@ -847,15 +971,19 @@ class _Reversion_MIXIN(object):
         sortable = [(v_to_int(v), v) for v in versions]
         sortable.sort(reverse=True)
         return [v for i, v in sortable if i is not None]
-        
+
+    def get_last_version(self):
+        rvs = self.get_client()
+        return rvs.get_last_version()
+
     @classmethod
     def get_next_version(cls, incremetal_versions, default_prefix='V', forced_prefix=None):
         '''
         Returns the next version following the given ones.
         (incremetal_versions must be ordered like the return value of get_incremental_versions())
-        ''' 
+        '''
         if not incremetal_versions:
-            return default_prefix+'1'
+            return default_prefix + '1'
         prefix = forced_prefix or incremetal_versions[0][0]
         last = 0
         for v in incremetal_versions:
@@ -865,12 +993,12 @@ class _Reversion_MIXIN(object):
                 pass
             else:
                 break
-        return '%s%s' % (prefix, last+1)
+        return '%s%s' % (prefix, last + 1)
 
     def _get_at(self, version, revision):
         if version is not None and revision is not None:
             raise ValueError('Cannot get at version and at revision at the same time.')
-        
+
         path = self.path()
         dir, name = os.path.split(path)
         if version is not None:
@@ -899,15 +1027,15 @@ class _Reversion_MIXIN(object):
         If published and version is not None, the published revision will have this version flaged.
         '''
         self.do_add_to_reversion()
-        
+
         rvs = self.get_client()
         err_msg, ok = rvs.grab_empty()
         if not ok:
             raise Exception('Error while Grabbing Empty %r:\n%s' % (
                 self.oid(), err_msg
-                )
             )
-        logging.getLogger('kabaret.smks_studio.file').info('\n'.join((
+                            )
+        logging.getLogger('kabaret.smks_studio.file').debug('\n'.join((
             "#",
             "# Waiting...",
             "# For the server...",
@@ -915,25 +1043,25 @@ class _Reversion_MIXIN(object):
             "# This new version !",
             "# ..."
         )))
-        time.sleep(2)
-        logging.getLogger('kabaret.smks_studio.file').info("# Should be Ok by now (finger crossed!)")
-        
+        time.sleep(1)
+        logging.getLogger('kabaret.smks_studio.file').debug("# Should be Ok by now (finger crossed!)")
+
         if not publish_msg:
             return
-        
+
         if also_validate and 'VALIDATE' not in publish_msg:
             publish_msg += '\nVALIDATE'
-        
+
         if version is not None:
-            if 'version:'+version not in publish_msg:
-                publish_msg += '\nversion:'+version
-                
+            if 'version:' + version not in publish_msg:
+                publish_msg += '\nversion:' + version
+
         err_msg, ok = rvs.publish(publish_msg)
         if not ok:
             raise Exception(
                 'Error publishing %r with error message:\n%s' % (self.oid(), err_msg,)
             )
-        
+
     def get_version_folder(self, version, revision=None, in_repo=False):
         return os.path.dirname(self.get_version_path(version, revision, in_repo))
 
@@ -949,47 +1077,252 @@ class _Reversion_MIXIN(object):
         if v_rev != h_rev:
             return False
         return True
-    
+
+    def get_last_reversion(self):
+        '''
+        Returns last revision
+        '''
+        rvs = self.get_client()
+        rev = rvs.get_version_revision('WORK')
+        if not rev:
+            rev = rvs.get_version_revision('HEAD')
+        return rvs._get_revision_entry(rev)
+
+    def get_direct_read_path(self):
+        # Return the VALID version in repository:
+        return self.get_version_path(version='VALID', in_repo=True)
+
+    def get_direct_write_path(self):
+        # ensure exists and is reversionned:
+        self.do_add_to_reversion()
+        import time
+        time.sleep(1)
+
+        # Truncate the file to create a WORK revision (this also assert we have or can obtain the rvs lock)
+        with open(self.path(), 'w'):
+            pass
+
+        # Return the WORK version in repository:
+        write_path = self.get_version_path(version='WORK', in_repo=True)
+        return write_path
+
+    def get_future_direct_write_path(self):
+        '''same as get_direct_write_path() but does not prepare the path to be writable.'''
+        return self.get_version_path(version='WORK', in_repo=True)
+
+
+class PushAndPublishJob(PushJob):
+    publish = flow.Param(False).ui(editor='bool')
+    stash = flow.Param(False).ui(editor='bool')
+    publish_message = flow.Param("")
+    also_validate = flow.Param(False).ui(editor='bool')
+
+    def run_job(self, worker):
+        import tempfile
+        import shutil
+
+        worker.set_log_filename(self.get_log_filename())
+        nb_step = 4
+        step = 0
+
+        stash_file = ''
+        if self.stash.get():
+            stash_file = tempfile.mktemp()
+            worker.set_progress(step, nb_step, "Stash Push.")
+            shutil.copyfile(self._file.working_path(), stash_file)
+
+        step = step + 1
+        worker.set_progress(step, nb_step, 'Pushing')
+        self._file.push_to_remote(self.remove_local.get())
+
+        step = step + 1
+        worker.set_progress(step, nb_step, "Publish.")
+        result = None
+        if self.publish.get():
+            result = self._file.do_publish(self.publish_message.get(), self.also_validate.get())
+
+        step = step + 1
+        if self.stash.get():
+            worker.set_progress(step, nb_step, "Stash Pop.")
+            shutil.copyfile(stash_file, self._file.working_path())
+
+        worker.set_progress(nb_step, nb_step, "Done.")
+        return result
+
+
+class PushAndPublishJobs(PushJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return PushAndPublishJob
+
+
+class PushAndPublishAction(PushAction):
+    remove_local = flow.Param(PushAction.remove_local.get_default_value,
+                              PushAction.remove_local.related_type).ui(editor='bool', hidden=True)
+    publish_message = flow.Param("").ui()
+    validate = flow.Param(False).ui(editor='bool')
+    stash = flow.Param(False).ui(editor='bool', label="Keep Local Mode")
+
+    def _configure_job(self, job, button):
+        job.publish.set(True)
+        job.publish_message.set(self.publish_message.get())
+        job.also_validate.set(self.validate.get())
+        job.stash.set(self.stash.get())
+        job.remove_local.set(not self.stash.get())
+
+
+class PushAndAskPublishAction(PushAction):
+    publish = flow.SessionParam(True).ui(editor='bool')
+
+    def _configure_job(self, job, button):
+        job.publish.set(False)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if self.publish.get():
+            self._file._push_and_publish.remove_local.set(self.remove_local.get())
+            return self.get_result(next_action=self._file._push_and_publish.oid())
+        return super(PushAndAskPublishAction, self).run(button)
+
+
+class OpenHistoryAction(flow.Action):
+    ICON = 'time'
+
+    _file = flow.Parent()
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self._file.history.oid(), goto_target='_NEW_')
+
+
+class HistoryGroupVersions(ReversionFileHistory):
+    ICON = 'rvs_rev'
+
+    _file = flow.Parent(2)
+
+
+class HistoryGroup(flow.Object):
+    _file = flow.Parent()
+
+    versions = flow.Child(HistoryGroupVersions)
+
+    def columns(self):
+        return self.versions.columns()
+
+    def clear_cache(self):
+        self.versions.clear_cache()
+
+    def has_mapped_name(self, name):
+        return self.versions.has_mapped_name(name)
+
+    def mapped_names(self, page_num=0, page_size=None):
+        return self.versions.mapped_names(page_num, page_size)
+
+    def get_mapped(self, name):
+        return self.versions.get_mapped(name)
+
+    def mapped_items(self):
+        return self.versions.mapped_items()
+
+
 class ReversionFile(_Reversion_MIXIN, File):
-    
     _parent = flow.Parent()
-    
-    is_reversioned = flow.Computed(cached=False).ui(editor='bool')
-    add_to_reversion = flow.Child(AddToReVersionAction)
-    
-    locked_by = flow.Computed(cached=False)
+
+    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
+    exists = flow.Computed().ui(hidden=True)
+    local_mode = flow.Param(File.local_mode.get_default_value(), File.local_mode.related_type) \
+        .ui(editable=False, editor="bool", hidden=True)
+
+    explore = File.explore
+    pull_action = File.pull_action
+
+    push_action = flow.Child(PushAndAskPublishAction).ui(hidden=True)
+    _push_and_publish = flow.Child(PushAndPublishAction)
+
+    is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
+    add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
+
+    locked_by = flow.Computed(cached=False).ui(hidden=True)
     steal_work = flow.Child(StealWorkAction)
-    trash_work = flow.Child(TrashWorkAction)
-    history = flow.Child(ReversionFileHistory)
+    trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
+    history = flow.Child(HistoryGroup).ui(hidden=True)
+    open_history = flow.Child(OpenHistoryAction)
+    dependencies = flow.Child(File.dependencies.related_type)
 
     publish = flow.Child(PublishSceneAction)
 
-    
+    push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
+
+    def object_from_path(self, path):
+        basename = os.path.basename(path)
+        basename = basename.split('=')[-1]
+        if basename == self.path_basename():
+            return self
+        return None
+
+    def compute_child_value(self, child_value):
+        if child_value is self.sum_up:
+            sum_up = ""
+            if not self.exists.get():
+                sum_up = "<font color='#C42'>File not initialized.</font>"
+            elif not self.is_reversioned.get():
+                sum_up = "<font color='#C42'>File not reversionned.</font>"
+            else:
+                locker, is_you = self.get_lock_infos()
+                if locker:
+                    sum_up = "<font color='%s'>%s lock this file.</font>" % (
+                        ("#9CA", "You") if is_you else ("#F85", locker)
+                    )
+                else:
+                    sum_up = "<font color='#9CA'>Ready for edit.</font>"
+                    if not self.is_validated():
+                        sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
+            if self.local_mode.get():
+                sum_up += "<br/>\n<font color='#AB5'>Local Mode Activated (Dependencies in local disk)</font>"
+            self.sum_up.set("<h4>%s</h4>" % sum_up)
+        else:
+            return super(ReversionFile, self).compute_child_value(child_value)
+
+
 class ReversionFolder(_Reversion_MIXIN, Folder):
-    
     ICON = 'folder'
 
     _parent = flow.Parent()
-    
+
     is_reversioned = flow.Computed(cached=False).ui(editor='bool')
     add_to_reversion = flow.Child(AddToReVersionAction)
-    
+
     locked_by = flow.Computed(cached=False)
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction)
-    history = flow.Child(ReversionFileHistory)
+    history = flow.Child(HistoryGroup).ui(hidden=True)
+    open_history = flow.Child(OpenHistoryAction)
 
-    publish = flow.Child(PublishSceneAction)
+    publish = flow.Child(PublishFolderAction)
 
     def get_version_folder(self, version, revision=None, in_repo=False):
         '''
         Overridden to use same path as get_version_path()
         '''
         return self.get_version_path(version, revision, in_repo)
-    
+
     def get_valid_dirname(self):
         return self.get_valid_filename()
-    
+
     def get_valid_filename(self):
         d, b = os.path.split(self.dirname.get())
-        return os.path.join(d, 'VALID='+b)
+        return os.path.join(d, 'VALID=' + b)
+
+    def object_from_path(self, path):
+        path = path.split('=')[-1]
+        if self.path_basename() in path:
+            return self
+        return None
+

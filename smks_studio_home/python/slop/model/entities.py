@@ -1,10 +1,6 @@
-'''
-
-
-
-'''
 import re
 import contextlib
+
 
 class Param(object):
     
@@ -21,7 +17,8 @@ class Param(object):
 
     def validate_value(self, value):
         return value
-    
+
+
 class ChoiceParam(Param):
     
     def __init__(self, choices, default=None, enabled=True):
@@ -37,22 +34,19 @@ class ChoiceParam(Param):
         # try to find the first that match:
         if isinstance(value, basestring):
             for c in self.choices:
-                try:
-                    if c.lower().startswith(value.lower()):
-                        return c
-                except:
-                    break
+                if c.lower().startswith(value.lower()):
+                    return c
                 
         # try to find by index:
         else:
             try:
                 index = int(value)
-            except:
+            except ValueError:
                 pass
             else:
                 try:
                     return self.choices[index]
-                except:
+                except IndexError:
                     pass
         return self.default
         
@@ -61,7 +55,8 @@ class BoolParam(Param):
 
     def validate_value(self, value):
         return value and True or False
-    
+
+
 class EntityType(type):
     
     def __new__(cls, class_name, bases, class_dict):
@@ -140,14 +135,15 @@ class ParamDescriptor(object):
                 return
             
         entity._param_values[self.name] = entity._PARAMS[self.name].validate_value(value)
-        
+
+
 class Entity(object):
     
     __metaclass__ = EntityType
 
     class ExecContext(object):
         def __init__(self, app):
-            self._verbose = False
+            self.debug_log = self.quiet_debug_log
             self._log_indent_str = '    '
             self._log_indent_len = 0
             self.app = app
@@ -161,10 +157,13 @@ class Entity(object):
             return self._user_data.get(name, default)
         
         def verbose(self):
-            return self._verbose
+            return self.debug_log is self.verbose_debug_log
         
-        def set_verbose(self, b):
-            self._verbose = b
+        def set_verbose(self, verbose):
+            if verbose:
+                self.debug_log = self.verbose_debug_log
+            else:
+                self.debug_log = self.quiet_debug_log
             
         @contextlib.contextmanager
         def log_section(self, section_title, *format):
@@ -178,16 +177,17 @@ class Entity(object):
         def log(self, text, *format):
             print((self._log_indent_len*self._log_indent_str)+(text%format))
         
-        def debug_log(self, text, *format):
-            if not self.verbose():
-                return
+        def verbose_debug_log(self, text, *format):
             self.log(text, *format)
+
+        def quiet_debug_log(self, text, *format):
+            pass
             
         def get_inputs(self, inputs):
             '''
             Use the app gui to present a dialog to the user
             with the given input requests.
-            The inputs parameter must be a slop.app.input.Input instance.
+            The inputs parameter must be a slop.app.input.FormInput instance.
             '''
             if not self.app.has_gui():
                 raise RuntimeError('No GUI for input')
@@ -478,5 +478,4 @@ class EntityFactories(EntityFactory):
                 return f.create(kind, eid, properties)
             except EntityFactory.UnknownKindError:
                 continue
-        return None
-    
+        raise RuntimeError("Cannot Find the entity type %r for %r" % (kind, eid))

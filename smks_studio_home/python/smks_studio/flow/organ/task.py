@@ -55,10 +55,32 @@ class TaskStatus(Status):
     def inc_retake_count(self):
         self.retake_count.incr()
 
+
+class InitMayaSettings(flow.Action):
+    _maya_edit = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from .organ_procs.assets.maya import apply_maya_settings
+
+        def messager(message):
+            print message
+
+        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+
+
+class EmptyMayaContext(flow.Object):
+    init_settings = flow.Child(InitMayaSettings)
+
+
 class Task(flow.Object, FolderMixin):
     ICON = 'task'
 
     status = flow.Param(None, TaskStatus)
+    environment_namespace = flow.Computed()
+    maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
 
     def on_validate(self, rvs_file):
         '''
@@ -67,5 +89,17 @@ class Task(flow.Object, FolderMixin):
         '''
         pass
 
+    def compute_child_value(self, child_value):
+        if child_value is self.environment_namespace:
+            child_value.set(self.env_namespace())
+        else:
+            super(Task, self).compute_child_value(child_value)
+
+    def env_namespace(self):
+        return 'Default'
+
     def summary(self):
         return self.status.get()
+
+    def get_maya_context(self):
+        return self.maya_context

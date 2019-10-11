@@ -2,15 +2,22 @@
 import os
 
 import kabaret.flow as flow
+
+from reversion3.client import LockError
+
 import smks_studio.flow.organ.organ_procs.assets as assets_module
+
 from .asset_task import AssetTask
 from ...event_log import EventLog
+from ...file.reversion_file import PublishSceneAction
 from ...file.browsing.browser import Browser
 from ...file.vrak import VrakStage, VSLFile
 from ...objectslib import cases
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
+
+    ICON = 'maya_shad'
 
     CASE_CATEGORY = 'SHD'
 
@@ -21,6 +28,11 @@ class GotoWorkCaseAction(cases.GotoWorkCaseAction):
 
     def _get_log(self):
         return self._shading.log
+
+    def run(self, button):
+        self._shading.maps.ensure_folder_exists()
+        return super(GotoWorkCaseAction, self).run(button)
+
 
 class GotoUseCaseAction(cases.GotoUseCaseAction):
     
@@ -33,6 +45,11 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
 
     def _get_log(self):
         return self._shading.log
+
+    def run(self, button):
+        self._shading.maps.ensure_folder_exists()
+        return super(GotoUseCaseAction, self).run(button)
+
 
 class InitializeShadRenderAction(flow.Action):
 
@@ -133,7 +150,45 @@ class InitializeShadRenderAction(flow.Action):
 
     def do_init_from_setup(self):
         self.run(self.INIT_EMTPY_TXT)
-        
+
+
+class PublishSurfacing(PublishSceneAction):
+
+    _shader_render = flow.Parent()
+
+    def _file_object(self):
+        return self._shader_render.stage
+
+    def run(self, button):
+        if button != self._PUBLISH_BUTTON:
+            return super(PublishSurfacing, self).run(button)
+
+        publish_message = self.publish_message.get()
+        if not publish_message:
+            self.message.set('Please Enter a Publish Message!')
+            return self.get_result(close=False)
+
+        also_validate = self.validate.get()
+        file_objects = self._shader_render.vsl, self._shader_render.stage
+        error = []
+        for file_object in file_objects:
+            try:
+                file_object.do_publish(publish_message, also_validate)
+            except LockError:
+                pass
+            except Exception as err:
+                error.append('ERROR: ' + str(err))
+            else:
+
+                if also_validate:
+                    file_object.trigger_on_validate()
+                file_object.locked_by.touch()
+                file_object.touch()
+        if error:
+            self.message.set('\n'.join(error))
+            return self.get_result(close=False)
+
+
 class ShadMapsFolder(Browser):
     
     _task = flow.Parent()
@@ -159,53 +214,20 @@ class VrakTaskStage(VrakStage):
         task_name = self._asset_task.name()
         asset_name = self._asset_task.asset.name()
         return asset_name+'_'+task_name+ext 
-    
-#    def init_default_content(self):
-#        self.do_add_to_reversion()
-#        filename = self.filename.get()
-#        
-#        asset = self._asset_task.asset
-#        oid = asset.oid()
-#
-#        asset_type = asset.asset_type_name() 
-#        asset_name = asset.name()
-#        eid = 'ASSETS/%s/SHADING/%s' % (asset_type, asset_name)
-#        
-#        content = []
-#        content += ['#']
-#        content += ['# Default Vrak From Shad Render']
-#        content += ['#']
-#        content += ['set(%r, kabaret_oid=%r)' % (eid, oid)]
-#        content += ['']
-#        
-#        with open(filename, 'w') as fh:
-#            fh.write('\n'.join(content))
-#        
-#        self.do_publish('Initialized to default', also_validate=True)
-#        self.history.touch()
-#        self.trigger_on_validate()
+
 
 class ShadRender(AssetTask):
 
+    ICON = 'shad'
+
     stage = flow.Child(VrakTaskStage)
     vsl = flow.Child(VSLFile)
+    publish_surfacing = flow.Child(PublishSurfacing).ui(label="Publish Stage+VSL")
     
     maps = flow.Child(ShadMapsFolder)
     initialize = flow.Child(InitializeShadRenderAction)
-    #on_validate_options = flow.Child(OnValidateParams)
 
     goto_work_case = flow.Child(GotoWorkCaseAction)
     goto_use_case = flow.Child(GotoUseCaseAction)
     
     log = flow.Child(EventLog).ui(hidden=True)
-    
-    def on_validate(self, rvs_file):
-        if rvs_file not in (self.stage, self.vsl):
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-
-        msg = []
-        if not self.maps.exists():
-            self.maps.ensure_folder_exists()
-            msg += ['Created Maps folder']
-        
-        self.log.add_entry('Validate', ', '.join(msg))

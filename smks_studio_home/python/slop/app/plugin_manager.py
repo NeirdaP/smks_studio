@@ -11,6 +11,15 @@ import traceback
 from ..model import entities
 from ..model import values
 
+
+class Datetime(datetime.datetime):
+
+    def __new__(cls, *args, **kwargs):
+        if not args and not kwargs:
+            return datetime.datetime.now()
+        else:
+            return super(cls).__new__(*args, **kwargs)
+
 class PluginManager(object):
             
     def __init__(self, app):
@@ -26,11 +35,10 @@ class PluginManager(object):
         self._value_types_namespaces._set('boolean', bool)
         self._value_types_namespaces._set('integer', int)
         self._value_types_namespaces._set('string', str)
-        self._value_types_namespaces._set('datetime', datetime.datetime)
+        self._value_types_namespaces._set('datetime', Datetime)
         
         values.Expression.set_eval_context_getter(self._value_types_namespaces.as_context)
-        #values.Ref.set_scene_getter(self._get_scene)
-        
+
         self._default_value_editor_name = None
         self._value_editors = {}
         
@@ -202,5 +210,3 @@ class PluginManager(object):
             if not installed:
                 self._gui_plugins[gui_plugin] = True
                 gui_plugin.install(self._app, self._gui_main_window)
-                
-                

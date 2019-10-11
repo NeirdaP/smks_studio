@@ -21,7 +21,7 @@ from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAc
 from .asset_task import AssetTask, MayaTaskScene
 from ...file.alembic import AlembicArchive
 from ...event_log import EventLog
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
 import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
@@ -42,13 +42,15 @@ def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_na
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_shad_anim()
 
+
 class InitShadAnimJob(MayaLocalJob):
-    
-#    param1 = flow.Param('Default Value')
-#    param2 = flow.Param(True)
-    
+
+    _shad_anim = flow.Parent(3)
     _task_group = flow.Parent(2)
-    
+
+    def get_environment_namespace(self):
+        return "Maya", self._shad_anim.scene.get_environment_namespace()
+
     def get_log_filename(self):
         shad_anim_path = self.get_shad_anim_scene()
         log_path = os.path.normpath(shad_anim_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
@@ -60,8 +62,7 @@ class InitShadAnimJob(MayaLocalJob):
         shad_anim_scene = self.get_shad_anim_scene()
         bksn_set_name = self.get_bksn_set_name()
 
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -83,11 +84,15 @@ class InitShadAnimJob(MayaLocalJob):
 
     def get_shad_anim_scene(self):
         return self._task_group.shad_anim.scene.filename.get()
-    
+
+    def get_maya_settings(self):
+        return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
+
     def on_validated_shad_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._task_group.shad_anim.scene.trigger_on_validate()
+
         
 class SubmitInitializeAction(RunJobAction):
     
@@ -120,26 +125,29 @@ class InitializeGroup(flow.Object):
     shad_anim = flow.Parent()
     
     submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs)
+    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 
  
 def update_for_anim(worker, log_filename, maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene,
-                    bksn_static_set_name,  static_cache, static_cache_write_path):
+                    bksn_static_set_name,  static_cache, static_cache_write_path,
+                    after_reap_script):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
     NB_STEPS = 3
     
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
-    assets_module.update_for_anim(
+    got_some_static_stuff = assets_module.update_for_anim(
         maya_settings, setup_scene, bksn_set_name, for_anim_scene,
-        bksn_static_set_name, static_cache, static_cache_write_path, worker.message
+        bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
+        worker.message
     )
     
     # This must be called to trigger next jobs in the pipeline:
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+    worker.action.set_use_static_cache(got_some_static_stuff)
     worker.action.on_validated_for_anim()
 
 
@@ -158,9 +166,10 @@ class UpdateForAnimJob(MayaLocalJob):
         bksn_set_name = self.get_bksn_set_name()
         static_cache, static_cache_write_path = self.get_static_cache_paths()
         bksn_static_set_name = self.get_bksn_static_set_name()
+        after_reap_script = self.get_after_reap_script()
 
         project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -174,6 +183,7 @@ class UpdateForAnimJob(MayaLocalJob):
             bksn_static_set_name=bksn_static_set_name,
             static_cache = static_cache,
             static_cache_write_path = static_cache_write_path,
+            after_reap_script = after_reap_script
         )
         return def_script+'\n'+call_script
     
@@ -187,7 +197,7 @@ class UpdateForAnimJob(MayaLocalJob):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
 
     def get_setup_scene(self):
-        return self._task_group.shad_anim.asset.setup.scene.filename.get()
+        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename().replace('\\', '/')
 
     def get_static_cache_paths(self):
         return (
@@ -202,13 +212,29 @@ class UpdateForAnimJob(MayaLocalJob):
         try:
             return self._task_group.shad_anim.asset.asset_config.bksn_static_set_name.get()
         except RuntimeError:
-            logging.getLogger('kabaret.smks_studio.organ').info('No BKSN Static set in %r' % self.oid())
+            logging.getLogger('kabaret.smks_studio.organ').warn('No BKSN Static set in %r' % self.oid())
             return None
+
+    def get_after_reap_script(self):
+        script = self._task_group.shad_anim.asset.bank.for_anim_script.get()
+        if script:
+            try:
+                with open(script):
+                    return script
+            except RuntimeError as e:
+                logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (e.message, script))
+        return None
     
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._task_group.shad_anim.for_anim_scene.trigger_on_validate()
+
+    def set_use_static_cache(self, b):
+        self._task_group.shad_anim.use_static_cache.set(bool(b))
+
+    def get_maya_settings(self):
+        return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
 
 
 class SubmitUpdateForAnimAction(RunJobAction):
@@ -227,7 +253,8 @@ class SubmitUpdateForAnimAction(RunJobAction):
 
     def submit_from_setup(self):
         self.run('any button')
-        
+
+
 class UpdateForAnimJobs(Jobs):
 
     @classmethod
@@ -244,7 +271,7 @@ class UpdateForAnimGroup(flow.Object):
     shad_anim = flow.Parent()
 
     submit = flow.Child(SubmitUpdateForAnimAction)
-    jobs = flow.Child(UpdateForAnimJobs)
+    jobs = flow.Child(UpdateForAnimJobs).ui(sort_by="Date", sort_order="desc")
 
 
 class OnValidateParams(flow.Object):
@@ -339,8 +366,48 @@ class ActorStaticCache(AlembicArchive):
 
     def path_basename(self):
         return self._actor_parent.asset.name() + '-Static_Cache.abc'
-    
+
+
+class OpenSceneAction(flow.Action):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _shad_anim_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return self._shad_anim_parent.for_anim_scene.maya_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._shad_anim_parent.for_anim_scene.maya_edit.get_buttons()
+        self.message.set(self._shad_anim_parent.for_anim_scene.maya_edit.message.get())
+        return buttons
+
+    def run(self, button):
+        return self._shad_anim_parent.for_anim_scene.maya_edit.run(button)
+
+
+class OpenArchiveAction(flow.Action):
+    ICON = "alembic"
+    SHOW_IN_PARENT_INLINE = True
+
+    _shad_anim_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return self._shad_anim_parent.static_cache.alembitch.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._shad_anim_parent.static_cache.alembitch.get_buttons()
+        self.message.set(self._shad_anim_parent.static_cache.alembitch.message.get())
+        return buttons
+
+    def run(self, button):
+        return self._shad_anim_parent.static_cache.alembitch.run(button)
+
+
 class ShadAnim(AssetTask):
+
+    open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
+    open_cache = flow.Child(OpenArchiveAction)
 
     scene = flow.Child(MayaTaskScene).ui(hidden=True)
 
@@ -351,6 +418,7 @@ class ShadAnim(AssetTask):
     
     for_anim_scene = flow.Child(ForAnimScene)
     static_cache = flow.Child(ActorStaticCache)
+    use_static_cache = flow.Param(False).ui(editable=False, editor='bool')
     update_for_anim = flow.Child(UpdateForAnimGroup)
     
     log = flow.Child(EventLog).ui(hidden=True)
@@ -369,6 +437,5 @@ class ShadAnim(AssetTask):
         elif rvs_file == self.for_anim_scene:
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
 
-        else:
-            self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+    def summary(self):
+        return self.for_anim_scene.summary()

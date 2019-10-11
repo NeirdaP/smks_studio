@@ -83,9 +83,6 @@ class EnvironmentVolume(Environment):
     def create_env_volume(self, exec_context, env_plugin):
         vray = exec_context.get_vray()
         name = 'VRAK_Fog_'+self.eid.replace('/', '_')
-        
-        exec_context.log('Creating Env Volume: %r'%(name))
-
         volume_plugin = vray.utils.create('EnvironmentFog', name)
         
         return volume_plugin
@@ -133,7 +130,6 @@ class EnvironmentVolume(Environment):
         volume_plugin = env_plugin.get('environment_volume')
         if self.ENABLED:
             if volume_plugin is not None:
-                exec_context.log('Env Volume exists: %r'%(volume_plugin.name()))
                 self.configure_volume(exec_context, volume_plugin)
                 
             else:
@@ -143,14 +139,7 @@ class EnvironmentVolume(Environment):
 
         else:
             if volume_plugin is not None:
-                exec_context.log('Env Volume exists, disabling it.')
-                #volume_plugin.set('density', 0)
-                #volume_plugin.set('max_steps', 0)
                 env_plugin.set('environment_volume', [])
             
             else:
                 exec_context.log('No Env Volume exists. Nothing to do.')
-            
-            
-            
-            

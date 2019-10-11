@@ -6,7 +6,7 @@
 
 raise Exception('OBSOLET PACKAGE')
 
-#from ..qt import QtCore, QtGui
+#from ..qt import QtCore, QtWidgets
 #
 #from ...app.view import ViewMixin
 #

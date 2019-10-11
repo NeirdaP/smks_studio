@@ -3,5 +3,4 @@
 
 '''
 
-
-from qtpy import QtGui, QtCore
+from qtpy import QtWidgets, QtGui, QtCore

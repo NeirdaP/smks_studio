@@ -18,7 +18,8 @@ class OnValidateCfxSceneParams(flow.Object):
     ICON = 'rvs_valid'
 
     export_cfx = flow.Param(True).ui(editor='bool')
-    
+
+
 class CastedAssetCFXTask(CastedTask):
 
     doc = flow.Child(CFXDoc).ui(label='Need Help? click here...')

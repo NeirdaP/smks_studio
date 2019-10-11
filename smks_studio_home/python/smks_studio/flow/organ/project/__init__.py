@@ -1,3 +1,6 @@
+"""
+OrganProject
+"""
 # lib imports
 import os
 
@@ -11,41 +14,82 @@ from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
 from ..file.path import FolderMixin
+from ..file.browsing.browser import Browser
 from ..muster import Muster
-
+from .environment_manager import EnvironmentManager
 
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
 
+
+class SetPathAction(flow.Action):
+
+    _parent = flow.Parent()
+    path = flow.SessionParam('').ui(editor='path')
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        self._parent.path.set(self.path.get())
+        self._parent.touch()
+
+
+class CustomBrowser(Browser):
+
+    path = flow.Param('')
+    set_path = flow.Child(SetPathAction)
+
+    def get_root_path(self):
+        return self.path.get()
+
+
 class OrganProject(flow.Object, FolderMixin):
+    """
+    This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
+    """
 
     open = flow.Child(Launchers)
 
     vraks = flow.Child(ProjVraks)
 
-    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False).ui(sort_by="name")
+    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
 
-    films = flow.Child(Films).ui(sort_by='name')
+    films = flow.Child(Films).ui(sort_by="Name")
 
-    edith = flow.Child(Edith).ui(sort_by="name")
+    edith = flow.Child(Edith)
 
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
+    local_store = flow.SessionParam(None).ui(hidden=True)
+
     muster = flow.Child(Muster)
 
-    settings = flow.Child(Settings)
     admin = flow.Child(Admin)
-    
+    environments = flow.Child(EnvironmentManager)
+    custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
+
     def __init__(self, *args, **kwargs):
         super(OrganProject, self).__init__(*args, **kwargs)
         # self.admin.project_monkey_patch.apply()
-        
+
         # For project access restriction, we use the filesystem permissions:
         # If the user can't read the project folder, we raise an exception...
         if os.path.isdir(self.path_dirname()):
             try:
                 os.listdir(self.path_dirname())
             except:
-                raise RuntimeError('Access not allowed to project %r'%self.name())
+                raise RuntimeError('Access not allowed to project %r' % self.name())
+        if not self.local_store.get():
+            self.local_store.set(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
+        if not self.local_store.get():
+            self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
+
+
+    def get_launcher_oid(self):
+        return self.open.oid()
 
     def path_dirname(self):
         return os.path.join(self.store.get(), self.name())
@@ -58,6 +102,17 @@ class OrganProject(flow.Object, FolderMixin):
     
     def get_work_path(self):
         return self.path()
+
+    def local_path(self):
+        return self.local_store.get()
+
+    def local_trash_path(self):
+        trash_path = os.path.join(self.local_path(), '.trash')
+        try:
+            os.makedirs(trash_path)
+        except OSError:
+            pass
+        return trash_path
     
     def get_system_path(self):
         return os.path.join(self.path_dirname(), 'SYSTEM')
@@ -76,6 +131,24 @@ class OrganProject(flow.Object, FolderMixin):
     
     def get_prod_path(self):
         return os.path.join(self.path_dirname(), 'PROD')
+
+    def get_maya_project_path(self):
+        return os.path.join(self.get_away_path(), 'MayaProjects')
+
+    def get_user_away_path(self):
+        return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
+
+    def get_default_settings(self):
+        return self.banks.create_bank
+
+    def get_default_maya_settings_dict(self):
+        settings = self.get_default_settings()
+        settings_dict = settings.image.as_dict()
+        settings_dict.update(settings.maya.as_dict())
+        return settings_dict
+
+    def get_environment(self, env_name):
+        return self.environments.get_environment(env_name)
     
     def get_repo_path(self, abs_work_path):
         '''
@@ -88,3 +161,8 @@ class OrganProject(flow.Object, FolderMixin):
         in_repo_path = abs_work_path[len(work_path):]
         repo_root_path = self.admin.reversion.get_repo_path(linux=False)
         return repo_root_path, in_repo_path
+
+    def object_from_path(self, path):
+        repo_path = os.path.realpath(self.admin.reversion.get_repo_path(linux=False))
+        path = path.replace(repo_path, self.path())
+        return super(OrganProject, self).object_from_path(path)

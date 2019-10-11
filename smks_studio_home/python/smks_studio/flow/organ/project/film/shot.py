@@ -3,9 +3,13 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
+from ...file.reversion_file import PublishScenesAction
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
 from ...action.edit_action import ExploreEditAction
+
+from ..cloning import CloneAction
+
 from .casting import Casting
 from .anim import Anim
 from .anim_bake import AnimBake
@@ -16,6 +20,7 @@ from .polish import Polish
 
 from .shot_summaries import Summaries
 
+from ...utils.flow_utils import SyncWithDiskAction
 
 class Montage(flow.Object):
 
@@ -65,7 +70,10 @@ class RemoveThisShotAction(flow.Action):
     _shots = flow.Parent(2)
     
     confirm = flow.Param('')
-    
+
+    def allow_context(self, context):
+        return True
+
     def get_buttons(self):
         self.confirm.set('')
         self.message.set('NO UNDO!, please confirm by entering "CONFIRM" in the confirm field.')
@@ -92,7 +100,69 @@ class GenericShot(flow.Object, FolderMixin):
     # status = flow.Child(Status)
     explore = flow.Child(ExploreShotAction)
 
-class Shot(GenericShot):#, NamedConfigProvider):
+
+class PublishAllAction(PublishScenesAction):
+
+    _shot = flow.Parent()
+
+    def scenes(self):
+        shot = self._shot
+        return [
+            shot.anim.scene,
+            shot.bake.archive,
+            shot.bake.scene,
+            shot.lighting.scene,
+            shot.comp.script,
+            shot.polish.script,
+        ]
+
+
+class GrabAction(CloneAction):
+
+    _shot = flow.Parent()
+    from_shot = flow.Connection()
+
+    def files(self, shot):
+        sources = [
+            shot.anim.scene,
+            shot.bake.archive,
+            shot.bake.scene,
+            shot.lighting.scene,
+            shot.comp.script,
+            shot.polish.script,
+        ]
+        return sources
+
+    def sources(self):
+        return self.files(self.from_shot.get())
+
+    def destinations(self):
+        return self.files(self._shot)
+
+    def replacements(self):
+        """
+        :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
+        """
+        # \\\\\\\\ = \\\\ as regex string then = \\ when interpreted in regex
+        replacements =  [(self.from_shot.get().path_dirname().replace('\\','(\\\\\\\\|/)'),
+                          self._shot.path_dirname().replace('\\', '/')),
+                         ("(?<![a-zA-Z])" + self.from_shot.get().name() + "(?![a-zA-Z])", self._shot.name()),]
+
+
+        if self.from_shot.get().root().project() != self._shot.root().project():
+            replacements.append(("(?<![a-zA-Z])"+self.from_shot.get().root().project().name()+"(?![a-zA-Z])",
+                                 self._shot.root().project().name()))
+        return replacements
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.from_shot.get():
+                self.status.set("Status:\n" + "<font color='orange'>Please set a shot from which we should grab</font>")
+                return self.get_result(close=False)
+        return super(GrabAction, self).run(button)
+
+
+class Shot(GenericShot):
         
     sequence = flow.Parent(2)
 
@@ -108,16 +178,75 @@ class Shot(GenericShot):#, NamedConfigProvider):
     casting = flow.Child(Casting).ui(sort_by="name")
     
     src = flow.Child(ShotSources).ui(label='Sources Images')
-    
+
+    grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
+    publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
-    
+
+    def get_settings(self):
+        return self.sequence.film.settings
+
+    def _sync_with_disk(self, logger, recursive=False):
+        self.casting._sync_with_disk(logger, self.anim.scene.path())
+        self.lighting._sync_with_disk(logger, recursive)
+        self.comp._sync_with_disk(logger, recursive)
+        self._sync_montage_from_anim(logger)
+        self._sync_film_settings(logger)
+
+    def _sync_montage_from_anim(self, logger):
+        import re
+        montage_pattern = re.compile("playbackOptions -min (\d+) -max (\d+)")
+        if self.anim.scene.exists.get():
+            with open(self.anim.scene.path()) as fd:
+                content = fd.read()
+                match = montage_pattern.search(content)
+                if not match:
+                    logger("Cannot find montage info in maya for %r" % self.name())
+                    return
+                self.montage.first.set(int(match.group(1)))
+                self.montage.last.set(int(match.group(2)))
+        logger(" Sync Montage of", self.oid(), "done")
+
+    def _sync_film_settings(self, logger):
+        import re
+        from smks_studio.flow.organ.organ_procs.assets.maya import get_maya_frame_rate
+
+        resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
+        frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
+
+        if self.anim.scene.exists.get():
+            with open(self.anim.scene.path()) as fd:
+                content = fd.read()
+                match = resolution_pattern.search(content)
+                if not match:
+                    logger("Cannot find resolution info in maya for %r" % self.name())
+                    return
+                self.sequence.film.settings.image.width.set(int(match.group(1)))
+                self.sequence.film.settings.image.height.set(int(match.group(2)))
+                match = frame_rate_pattern.search(content)
+                if not match:
+                    logger("Cannot find frame_rate info in maya for %r" % self.name())
+                    return
+                self.sequence.film.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
+        logger(" Sync Settings of", self.oid(), "done")
+
+    def object_from_path(self, path):
+        result = self.lighting.object_from_path(path)
+        if result:
+            return result
+        return super(Shot, self).object_from_path(path)
+
+
 class CreateShotAction(flow.Action):
 
     ICON = 'add'
 
     _shots = flow.Parent()
 
-    shot_name = flow.Param()
+    shot_name = flow.Param('P001')
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
         self.message.set('Enter Shot name and click "Create".')
@@ -130,26 +259,39 @@ class CreateShotAction(flow.Action):
             return self.get_result(close=False)
         
         new_shot = self._shots.add(shot_name)
-        self.message.set('Shot %r created.' % (shot_name,))
-        return self.get_result(goto=new_shot.oid())
-    
+        project = self.root().project()
+        try:
+            cam = project.banks.get_default_cam()
+        except RuntimeError as e:
+            self.message.set("Shot %r created.\n"
+                             "<font color='orange'>WARNING: %s</font>" % (shot_name, e.message))
+            cam = None
+        else:
+            new_shot.casting.add_asset(cam)
+            self.message.set('Shot %r created.' % (shot_name,))
+        return self.get_result(goto=new_shot.oid(), close=cam is not None)
+
+
 class CreateManyShots(flow.Action):
     
     ICON = 'add'
     
     _shots = flow.Parent()
 
-    first = flow.Param(1)
-    last = flow.Param(1)
-    step = flow.Param(1)
-    prefix = flow.Param('P')
-    padding = flow.Param(3)
+    first = flow.Param(1).watched()
+    last = flow.Param(1).watched()
+    step = flow.Param(1).watched()
+    prefix = flow.Param('P').watched()
+    padding = flow.Param(3).watched()
     
-    shot_names = flow.Computed([])
-    
+    shot_names = flow.Computed()
+
+    def allow_context(self, context):
+        return True
+
     def child_value_changed(self, child_value):
         if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
-            self.update_shot_names()
+            self.shot_names.touch()
             
     def _compute_shot_names(self):
         try:
@@ -165,6 +307,12 @@ class CreateManyShots(flow.Action):
             for i in range(first, last+1, step)
         ]
     
+    def compute_child_value(self, child_value):
+        if child_value is self.shot_names:
+            self.update_shot_names()
+        else:
+            super(CreateManyShots, self).compute_child_value(child_value)
+    
     def update_shot_names(self):
         MAX_LEN = 100
         names = ', '.join(self._compute_shot_names())
@@ -175,7 +323,7 @@ class CreateManyShots(flow.Action):
         else:
             names = names[:MAX_LEN]+'...'
         self.shot_names.set(names)
-        
+
     def get_buttons(self):
         self.message.set('BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!!')
         self.update_shot_names()
@@ -183,27 +331,92 @@ class CreateManyShots(flow.Action):
     
     def run(self, button):
         existing = set(self._shots.mapped_names())
+        project = self.root().project()
+        try:
+            cam = project.banks.get_default_cam()
+        except RuntimeError as e:
+            self.message.set("<font color='orange'>WARNING: %s</font>" % e.message)
+            cam = None
         for name in self._compute_shot_names():
             if name in existing:
                 self.message.set('Skipping existing shot %r' % (name,))
                 continue
             try:
-                self._shots.add(name)
+                new_shot = self._shots.add(name)
             except Exception as err:
                 self.message.set('Error creating shot %r: %s' % (name, err))
                 raise
             else:
+                if cam:
+                    new_shot.casting.add_asset(cam)
                 self.message.set('Shot %r created.' % (name,))
-                
+
         self._shots.touch()
-        
+        return self.get_result(close=cam is not None)
+
+
+class _CrossProjectShotRef_(Shot.ref_type()):
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(_CrossProjectShotRef_, self).set(new_source_object)
+
+    def get(self):
+        # print('GET SOURCE FOR', self.oid())
+        # print('   >', self.get_source_oid())
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
+
+GrabAction.from_shot.related_type = _CrossProjectShotRef_
+
+
+class EditImageSettings(flow.Action):
+
+    _shots = flow.Parent()
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from kawa.gui import KawaWindow
+        window = KawaWindow(self.root().session(), parent=self.root().session().main_window_manager.main_window)
+        window.show()
+        window.set_oids(self._shots.sequence.film.settings.image.oid() + ' ' +
+                        '/'.join((self._shots.oid(), '*', 'lighting/render/submit/image_settings')))
+        window.disable_search_bar(True)
+
+
 class Shots(flow.Map, FolderMixin):
 
     sequence = flow.Parent()
 
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
-    
+    edit_image_settings = flow.Child(EditImageSettings)
+
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
     @classmethod
     def mapped_type(cls):
         return Shot
@@ -215,3 +428,31 @@ class Shots(flow.Map, FolderMixin):
 
     def path_basename(self):
         return ''
+
+    def _sync_with_disk(self, logger, recursive=False):
+        import os
+
+        path = self.path()
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                name
+                and '-' not in name
+                and '.' not in name
+                and name not in ('layout', )
+                and os.path.isdir(path + '/' + name)
+            )
+        ]
+        for name in sorted(folders):
+            if name not in self.mapped_names():
+                logger('Adding Shot', self.oid(), name)
+                self.create_shot.shot_name.set(name)
+                self.create_shot.run(None)
+            else:
+                logger(' skipping creation of', self.oid(), name, '(already exists)')
+            if recursive:
+                shot = self.get_mapped(name)
+                shot._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid(), '(recursive=%r)' % (recursive,))

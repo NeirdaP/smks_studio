@@ -166,12 +166,15 @@ class _VrayPluginWrapper(object):
         
         plugin = None
         plugin_type = self.vray_plugin_type()
+        plugin_name = prefix+'_'+self.plugin_name()
         if plugin_type in self._SINGLETON_TYPES:
             plugins = vray.utils.findByType(plugin_type)
-            if plugins:
-                plugin = plugins[0]
-
-        if plugin is None:
+        else:
+            plugins = vray.utils.findByName(plugin_name)
+        
+        if plugins:
+            plugin = plugins[0]
+        else:
             #print 'CREATING VRAY PLUGIN', self.plugin_type, self.plugin_name
             plugin = vray.utils.create(plugin_type, prefix+'_'+self.plugin_name())
 

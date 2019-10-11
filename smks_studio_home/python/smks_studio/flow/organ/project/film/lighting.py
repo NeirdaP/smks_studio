@@ -9,12 +9,12 @@ import kabaret.flow as flow
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...file.vrak import VrakStage
 from ...event_log import EventLog
-from ...action.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction, ExportVRayAttributesToAsset
 
-from .render import RenderLayers, LightingMusterSubmit
+from .render import RenderLayer, RenderLayers, LightingMusterSubmit
 
 
 def messager(message):
@@ -118,13 +118,17 @@ class InitMode(flow.values.ChoiceValue):
         if v == self.FORCE_INIT:
             return True, True
         return True, False
-     
+
+
 class InitLightingJob(MayaLocalJob):
     
     _lighting = flow.Parent(3)
     
     init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
     init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
+
+    def get_environment_namespace(self):
+        return "Maya", self._lighting.scene.get_environment_namespace()
     
     def get_log_filename(self):
         scene_path = self.get_lighting_scene()
@@ -142,8 +146,7 @@ class InitLightingJob(MayaLocalJob):
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
         
-        project = self.root().project()
-        maya_settings = project.settings.maya.get_maya_settings()
+        maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -186,27 +189,9 @@ class InitLightingJob(MayaLocalJob):
     
     def get_vrak_stage(self):
         return self._lighting.stage.filename.get()
-    
-#    def get_vrak_stages_to_include(self):
-#        '''
-#        Returns a list of "pipe" stages and a list of "asset" stages
-#        needed by this lighting.
-#        '''
-#        pipe_stages = []
-#        
-#        film = self._lighting.shot.sequence.film
-#        proj_vraks = film.project.vraks
-#        pipe_stages += proj_vraks.get_all_stage_paths()
-#        
-#        shared_vrak = film.shared_vrak
-#        pipe_stages += shared_vrak.get_all_stage_paths()
-#        
-#        asset_stages = []
-#        
-#        casting = self._lighting.shot.casting
-#        asset_stages += casting.get_casted_vrak_stages()
-#        
-#        return pipe_stages, asset_stages
+
+    def get_maya_settings(self):
+        return self._lighting.get_settings().get_maya_settings_dict()
     
     def do_casting_stage_init(self):
         self._lighting.casting_stage.do_initialize(self.message.set)
@@ -215,15 +200,15 @@ class InitLightingJob(MayaLocalJob):
         self._lighting.stage.do_initialize(self.message.set)
         
     def reset_render_settings(self):
-        # Might be called by the client to force reset of render submit settings
-        if 0:
-            # we are not using smedge anymore, this calls the poll manager and hangs !
-            self._lighting.shot.render.smedge.submit.settings.reset_all.run_from_pipe()
+        pass
         
     def on_validated_lighting(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
+        self._lighting.scene.touch()
+        self._lighting.stage.touch()
         self._lighting.stage.trigger_on_validate()
+
 
 class SubmitInitializeAction(RunJobAction):
 
@@ -267,18 +252,26 @@ class InitializeGroup(flow.Object):
     anim = flow.Parent()
     
     submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs)
+    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 class OnValidateParams(flow.Object):
 
     ICON = 'rvs_valid'
 
-    submit_render = flow.Param(True).ui(editor='bool')
+    submit_render = flow.Param(False).ui(editor='bool')
 
 
 def do_show_vrak(proj_name, project_python_path, stage_path):
     from smks_studio.flow.organ.organ_procs.maya import vrak_embedded as maya_vrak_embedded
     maya_vrak_embedded.show(proj_name, project_python_path, stage_path)
+
+
+def get_current_vrak_app():
+    import slop.gui.embedded
+
+    if slop.gui.embedded.MAIN_WIN:
+        return slop.gui.embedded.MAIN_WIN.app
+    return None
 
 
 class OpenVrak(MayaToolActionScript):
@@ -323,14 +316,105 @@ class MayaContextVrakTools(flow.Object):
     reboot_vrak = flow.Child(RebootVrak)
 
 
-class NotImplementedAction(flow.Action):
-    
+class SendVrakToBank(flow.Action):
+
+    _shot = flow.Parent(3)
+    _lighting = flow.Parent(2)
+
+    publish_message = flow.Param("")
+    validate = flow.Param(True).ui(editor='bool')
+
+    CANCEL, OK = 'Cancel', 'Send Changes and Publish!'
+
+    def get_asset(self):
+        shot = self._shot
+        casting = shot.casting
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
+            if asset.name() == shot.name():
+                return asset
+        raise Exception('Could not find asset of Work Case :/')
+
+    def needs_dialog(self):
+        return True
+
     def get_buttons(self):
-        self.message.set('Sorry, not implemented yet...')
-        return ['Don\'t worry, I\'ll do it myself...']
-        
+        if not get_current_vrak_app():
+            self.message.set("Cannot find any Vrak instance bro !")
+            return [self.CANCEL]
+
+        try:
+            asset = self.get_asset()
+        except Exception as e:
+            self.message.set(e.message)
+            return [self.CANCEL]
+
+        lighting_stage_path = self._lighting.stage.filename.get()
+        asset_stage_path = asset.shad_render.stage.filename.get()
+
+        self.message.set("You are about to send %r opinions into %r" % (lighting_stage_path, asset_stage_path))
+        return [self.CANCEL, self.OK]
+
+    def publish(self):
+        asset = self.get_asset()
+
+        asset.shad_render.stage.publish.publish_message.set(self.publish_message.get())
+        asset.shad_render.vsl.publish.publish_message.set(self.publish_message.get())
+        asset.shad_render.stage.publish.validate.set(self.validate.get())
+        asset.shad_render.vsl.publish.validate.set(self.validate.get())
+
+        asset.shad_render.stage.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+        asset.shad_render.vsl.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+
     def run(self, button):
-        return
+        if button == self.CANCEL:
+            return
+
+        app = get_current_vrak_app()
+        asset = self.get_asset()
+        affected_item = app.session().stage().get_affected_items()
+
+        if not affected_item:
+            self.message.set("No changes found...")
+            return self.get_result(close=False)
+
+        opinions = affected_item[0].get_opinions(True)
+        root_opinions = affected_item[0].get_opinions(False)
+        lighting_stage_path = self._lighting.stage.filename.get().replace('\\','/')
+        asset_stage_path = asset.shad_render.stage.filename.get().replace('\\','/')
+
+        lighting_stage = app.session().stage()
+        asset_stage = None
+        all_stages = app.session().stage().get_included_stages(True)
+
+        for stage in all_stages:
+            stage_filename = stage.filename().replace('\\','/')
+            if stage_filename == asset_stage_path:
+                asset_stage = stage
+                break
+
+        if not asset_stage:
+            self.message.set("Cannot find asset vrak stage %r :o !" % asset_stage_path)
+            return self.get_result(close=False)
+
+        if not lighting_stage:
+            self.message.set("Cannot find lighting vrak stage %r :o !" % lighting_stage_path)
+            return self.get_result(close=False)
+
+        asset_path = 'ASSETS/%s/%s' % (asset.asset_type_name(), asset.name())
+        for opinion in opinions:
+            if opinion.owner() == lighting_stage and opinion not in root_opinions\
+                    and opinion.path().startswith(asset_path):
+                opinion.change_owner(asset_stage)
+
+        lighting_stage.save(True)
+        asset_stage.save(True)
+        self.publish()
+
+        app.cmds.ctrl.item_opinions.refresh(None, [])
+
+        return self.get_result(close=True)
 
 
 class HairToolAction(MayaToolActionScript):
@@ -435,7 +519,8 @@ class ExportHairToAssetAction(HairToolAction):
         asset = self.get_asset()
         asset_hair_scene = asset.hair.scene.filename.get()
         hair_set_name, _scalp_set_name = self._get_hair_set_names()
-        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene, self._tools._lighting.oid())
+        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
+                                                     self._tools._lighting.oid())
         asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
 
@@ -448,7 +533,9 @@ class MayaContextTools(flow.Object):
     ICON = 'maya_tools'
 
     supa_save = flow.Child(SupaSaveClientAction)
-    
+    # export_to_asset_mod = flow.Child(ExportToAssetMod)
+    export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
+
     vrak_tools = flow.Child(MayaContextVrakTools)
 
 
@@ -457,11 +544,12 @@ class MayaWorkCaseContextTools(MayaContextTools):
     _lighting = flow.Parent()
     
     shading_sep = flow.Param(None).ui(editor='label', text='<h2>Shading WCase Tools</h2>').ui(label='')
-    send_vrak_to_bank = flow.Child(NotImplementedAction)
+    send_vrak_to_bank = flow.Child(SendVrakToBank)
     
     hair_sep = flow.Param(None).ui(editor='label', text='<h2>Hair WCase Tools</h2>').ui(label='')
     create_hair_sets = flow.Child(CreateHairSetsAction)
     export_to_asset = flow.Child(ExportHairToAssetAction)
+
 
 class InitCastingVrakStageAction(flow.Action):
     
@@ -480,7 +568,8 @@ class InitCastingVrakStageAction(flow.Action):
         
     def run(self, button):
         self._casting_stage.do_initialize(messager=self.message.set)
-        
+
+
 class CastingVrakStage(VrakStage):
     
     _lighting = flow.Parent()
@@ -547,10 +636,12 @@ class InitVrakStageAction(flow.Action):
     def run(self, button):
         self._stage.do_initialize(messager=self.message.set)
 
+
 class LightingVrakStage(VrakStage):
     
     _lighting = flow.Parent()
-    
+    _shot = flow.Parent(2)
+
     initialize = flow.Child(InitVrakStageAction)
     
     def path(self): 
@@ -580,33 +671,203 @@ class LightingVrakStage(VrakStage):
     def add_wcase_vrak_content(self, content):
         if not self._lighting.is_workcase():
             return
-        asset = self._lighting.get_case_asset()
-        if asset is None:
-            # not a case ?!?
-            return
+        try:
+            asset = self._lighting.get_case_asset()
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            asset = None
+
+        if asset:
+            vsl_path = asset.shad_render.vsl.filename.get()
+            asset_type = asset.asset_type_name()
+            asset_name = asset.name()
+        else:
+            vsl_path = ''
+            asset_type = 'MISC'
+            asset_name = self._shot.name()
 
         content += ['''
 set_kind(%(vsl_export_eid)r, 'VSL_Export')
 set('WCase/VSL_Export', material_shape_pattern='@./sel', settings_pattern='_NONE_', vsl_path=%(vsl_path)r)
 
 set_kind(' %(vsl_export_eid)s/sel', 'Selector_V2')
-set(' %(vsl_export_eid)s/sel', patterns='$%(asset_name)s')
+set(' %(vsl_export_eid)s/sel', patterns='$%(asset_name)s*')
 
 set_kind(' %(vsl_load_eid)s', 'VSL_Load')
 set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)
-        ''' % dict(
-            vsl_path=asset.shad_render.vsl.filename.get(),
-            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset.asset_type_name(), asset.name()),
+''' % dict(
+            vsl_path=vsl_path,
+            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset_type, asset_name),
             vsl_export_eid='WCase/VSL_Export',
-            asset_name=asset.name(),
+            asset_name=asset_name,
         )]
-    
+
+
+class EXRFolderChoice(flow.values.ChoiceValue):
+    render_layer_folder = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(EXRFolderChoice, self).__init__(parent, name)
+        self.folders = []
+
+    def choices(self):
+        if not self.folders:
+            folder_path = self.render_layer_folder.get_valid_dirname()
+            self.folders = self.find_exr_folders(folder_path)
+        return self.folders
+
+    def refresh(self):
+        self.folders = []
+
+    @classmethod
+    def find_exr_folders(cls, path):
+        import os
+        import fnmatch
+
+        result = set()
+        for file in os.listdir(path):
+            if fnmatch.fnmatch(file, '*.exr'):
+                result.add('.')
+            else:
+                subfolder = os.path.join(path, file)
+                if os.path.isdir(subfolder):
+                    for subfile in os.listdir(os.path.join(path, file)):
+                        if fnmatch.fnmatch(subfile, '*.exr'):
+                            result.add(file)
+                            break
+        return list(result)
+
+
+class ExportCameraData(flow.Action):
+    render_layer_folder = flow.Parent()
+    exr_folder = flow.Param('', EXRFolderChoice)
+
+    CANCEL, OK, AUTO = 'Cancel', 'Generate', '__AUTO__'
+
+    def needs_dialog(self):
+        self.exr_folder.refresh()
+        if self.exr_folder.choices():
+            self.exr_folder.set(self.exr_folder.choices()[0])
+            return len(self.exr_folder.choices()) > 1
+        return True
+
+    def get_buttons(self):
+        choices = self.exr_folder.choices()
+        if choices:
+            default = ('rgb', 'rgba')
+            self.exr_folder.set(choices[0])
+            for default_choice in default:
+                if default_choice in choices:
+                    self.exr_folder.set(default_choice)
+                    break
+            self.message.set('Select the folder from which you to create camera')
+            return [self.CANCEL, self.OK]
+        self.message.set('Cannot find EXR in the valid version')
+        return [self.CANCEL]
+
+    @classmethod
+    def remove_file(cls, file, parent_path=None):
+        if not parent_path:
+            parent_path = os.path.dirname(file)
+        folder_path = os.path.dirname(parent_path)
+        filename = os.path.splitext(os.path.basename(file))
+        trash_folder = os.path.join(folder_path, '.trash')
+
+        if os.path.exists(file):
+            if not os.path.exists(trash_folder):
+                os.makedirs(trash_folder)
+            i = 0
+            trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            while os.path.isfile(trash_file):
+                i = i + 1
+                trash_file = os.path.join(trash_folder, '%s%d%s' % (filename[0], i, filename[1]))
+            os.rename(file, trash_file)
+
+    def run(self, button):
+        import subprocess
+        import sys
+        import os
+
+        choices = self.exr_folder.choices()
+        if button == self.CANCEL or not choices:
+            return
+
+        render_layer_folder = self.render_layer_folder
+        folder_path = render_layer_folder.get_valid_dirname()
+        input_folder = os.path.join(folder_path, self.exr_folder.get())
+
+        if (not self.exr_folder.get() or not os.path.isdir(input_folder)) and button == self.AUTO:
+            default = ('rgb', 'rgba')
+            self.exr_folder.set(choices[0])
+            for default_choice in default:
+                if default_choice in choices:
+                    self.exr_folder.set(default_choice)
+                    break
+            input_folder = os.path.join(folder_path, self.exr_folder.get())
+
+        environ = os.environ.copy()
+        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
+
+        maya_output = os.path.join(folder_path, '%s_Camera.ma' % render_layer_folder.path_basename())
+        if os.path.exists(maya_output):
+            self.remove_file(maya_output, os.path.dirname(folder_path))
+
+        alembic_output = os.path.join(folder_path, '%s_Camera.abc' % render_layer_folder.path_basename())
+        if os.path.exists(alembic_output):
+            self.remove_file(alembic_output, os.path.dirname(folder_path))
+
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
+                          maya_output, '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
+                          alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+
+
+class OnValidateOptions(flow.Object):
+    export_camera_data = flow.Param(True).ui(editor='bool')
+
+
+class LightingRenderLayer(RenderLayer):
+
+    on_validate_options = flow.Child(OnValidateOptions)
+    export_camera_action = flow.Child(ExportCameraData).ui(label='Generate Camera From EXR')
+
+    @classmethod
+    def get_layer_folder_prefix_for_shot(cls, shot):
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-lighting-'
+
+    def get_extension(self):
+        return self.render.render.submit.sequence_settings.extension.resolved()
+
+
 class RenderGroupRenderLayers(RenderLayers):
     
     lighting = flow.Parent()
     
     def path_dirname(self):
         return os.path.join(self.lighting.path_dirname(), 'render')
+
+    def mapped_type(cls):
+        return LightingRenderLayer
+
+    def on_validate(self, render_layer_folder):
+        import threading
+        import time
+
+        self.render.log.add_entry('Validated Layer', render_layer_folder.name())
+        if render_layer_folder.on_validate_options.export_camera_data.get():
+            render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
+            time.sleep(1)
+        threading.Thread(target=render_layer_folder.update_products_list).start()
+        time.sleep(2)
+
 
 class InitializeFromAnimAction(flow.Action):
     
@@ -640,10 +901,180 @@ class InitializeFromAnimAction(flow.Action):
         except OSError:
             import traceback
             self.message.set(traceback.format_exc())
-        
+
+
+class RenderChoices(flow.values.ChoiceValue):
+
+    _lighting = flow.Parent(2)
+
+    def __init__(self, name, parent):
+        super(RenderChoices, self).__init__(name, parent)
+        self.folders = {}
+
+    def choices(self):
+        if not self.folders:
+            self.folders.clear()
+            renders = self._lighting.layers.mapped_names()
+            if renders:
+                for render_name in renders:
+                    render = self._lighting.layers.get_mapped(render_name)
+                    history = render.history.mapped_names()
+                    if history:
+                        entry = render.history.get_mapped(history[0])
+                        content = entry.content.mapped_names()
+                        if content:
+                            self.folders[render_name] = entry.content.get_mapped(content[0])
+        return self.folders.keys()
+
+    def get_folder_to_open(self):
+        try:
+            return self.folders[self.get()]
+        except KeyError:
+            return None
+
+class OpenRender(flow.Action):
+
+    _lighting = flow.Parent()
+    folder = flow.Param("", RenderChoices)
+
+    CANCEL_BTN = 'Cancel'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        content = self.folder.choices()
+        if content:
+            self.message.set("Choose a folder:")
+            return [self.CANCEL_BTN, 'PDPlayer']
+        self.message.set("No folder to open :(...")
+        return [self.CANCEL_BTN]
+
+    def run(self, button):
+        if button == self.CANCEL_BTN:
+            return self.get_result()
+        folder_to_open = self.folder.get_folder_to_open()
+        if folder_to_open:
+            return folder_to_open.pd_player.run("")
+        else:
+            self.message.set("Please choose a folder")
+            return self.get_result(close=False)
+
+
+class OpenSceneAction(flow.Action):
+
+    ICON = "maya_lighting"
+    SHOW_IN_PARENT_INLINE = True
+
+    _lighting_parent = flow.Parent()
+
+    def needs_dialog(self):
+        return self._lighting_parent.scene.maya_edit.needs_dialog()
+
+    def get_buttons(self):
+        buttons = self._lighting_parent.scene.maya_edit.get_buttons()
+        self.message.set(self._lighting_parent.scene.maya_edit.message.get())
+        return buttons
+
+    def run(self, button):
+        return self._lighting_parent.scene.maya_edit.run(button)
+
+
+class ExportVrayAttributesJob(MayaLocalJob):
+    _scene = flow.Parent(2)
+    _lighting = flow.Parent(3)
+    _shot = flow.Parent(4)
+
+    message = flow.Param('').ui(editor='textarea', editable=False, html=True)
+    to_mod = flow.Param(True).ui(editor="bool", editable=False)
+    to_setup = flow.Param(True).ui(editor="bool", editable=False)
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool")
+
+    def get_log_filename(self):
+        log_path = os.path.normpath(
+            self._scene.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+
+        worker.set_log_filename(self.get_log_filename())
+
+        nb_step = 3
+        step = 0
+
+        worker.message('Export VRay Attributes ')
+        worker.set_progress(step, nb_step, 'Initialise Job.')
+        step = step + 1
+        self._lighting.tools.export_vray_attributes.to_mod.set(self.to_mod.get())
+        self._lighting.tools.export_vray_attributes.to_setup.set(self.to_setup.get())
+        self._lighting.tools.export_vray_attributes.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
+        self._lighting.tools.export_vray_attributes.open_scene_after_export.set(False)
+
+        worker.set_progress(step, nb_step, 'Opening %s' % self._scene.path())
+        step = step + 1
+        maya_module.open_scene(self._scene.path(), None, worker.message)
+
+        worker.set_progress(step, nb_step, 'Export...')
+        step = step + 1
+        self._lighting.tools.export_vray_attributes.run('')
+
+        worker.set_progress(step, nb_step, 'Done !\n')
+
+    def finish(self):
+        self.status.set('DONE')
+        self.progress.set(100)
+        self.message.set(self._lighting.tools.export_vray_attributes.message.get())
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+    def get_project_tools_path(self):
+        project = self.root().project()
+        return project.get_tools_path()
+
+    def get_maya_settings(self):
+        return self._shot.get_settings().get_maya_settings_dict()
+
+
+class ExportVrayAttributesJobs(Jobs):
+
+    def mapped_type(cls):
+        return ExportVrayAttributesJob
+
+
+class ExportVrayAttributesAction(RunJobAction):
+
+    _lighting_scene = flow.Parent()
+
+    to_mod = flow.Param(True).ui(editor="bool")
+    to_setup = flow.Param(True).ui(editor="bool")
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
+
+    def _get_jobs(self, button):
+        return self._lighting_scene.export_vray_attributes_jobs
+
+    def _configure_job(self, job, button):
+        job.to_mod.set(self.to_mod.get())
+        job.to_setup.set(self.to_setup.get())
+        job.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
+
+
+class LightingMayaShotTaskScene(MayaShotTaskScene):
+
+    ICON = 'maya_lighting'
+
+    export_vray_attributes = flow.Child(ExportVrayAttributesAction)
+    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs)
+
+
 class Lighting(ShotTask):
 
-    scene = flow.Child(MayaShotTaskScene)
+    ICON = 'lighting'
+
+    open_lighting = flow.Child(OpenSceneAction).ui(default=True)
+
+    scene = flow.Child(LightingMayaShotTaskScene)
     casting_stage = flow.Child(CastingVrakStage)
     stage = flow.Child(LightingVrakStage)
     
@@ -651,33 +1082,16 @@ class Lighting(ShotTask):
     work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
 
     initialize = flow.Child(InitializeGroup)
-    initialize_from_anim = flow.Child(InitializeFromAnimAction)
+    initialize_from_anim = flow.Child(InitializeFromAnimAction).ui(hidden=True)
     
     on_validate_options = flow.Child(OnValidateParams)
 
+    open_render = flow.Child(OpenRender)
     layers = flow.Child(RenderGroupRenderLayers).ui(hidden=False)
+
     render = flow.Child(LightingMusterSubmit).ui(hidden=False)
 
     log = flow.Child(EventLog).ui(hidden=True)
-
-    def is_workcase(self):
-        return (
-            self.shot.sequence.name() == 'SHD' or 
-            self.shot.sequence.film.name() == 'WCases'
-        )
-    
-    def get_case_asset(self):
-        if not self.is_workcase():
-            return None
-        
-        shot = self.shot
-        casting = shot.casting
-        for name in casting.mapped_names():
-            casted_item = casting.get_mapped(name)
-            asset = casted_item.asset.get()
-            if asset.name() == shot.name():
-                return asset
-        raise Exception('Could not find asset of Work Case :/')
 
     def get_maya_context(self):
         if self.is_workcase():
@@ -685,19 +1099,20 @@ class Lighting(ShotTask):
         else:
             return self.tools
 
+    def summary(self):
+        return self.scene.summary()
+    
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
             if self.stage.can_publish():
                 self.log.add_entry('Validate Scene', 'Auto Publish+Validate Stage')
-                #NB: this do_publish does not triggers on_validate() for the stage (and this one is used intentionally) 
                 self.stage.do_publish('Auto publish after scene validation', also_validate=True)
             else:
                 self.log.add_entry('Validate Scene', 'Cannot publish (no work or locked)')
                 
             if self.on_validate_options.submit_render.get():
                 self.log.add_entry('Validate Scene', 'Submitting Render on new version')
-                #self.shot.render.smedge.submit.submit_from_lighting_validate()
-                self.render.do_submit()
+                return flow.Action.get_result(next_action=self.render.submit.oid())
                 
         elif rvs_file == self.casting_stage:
             self.log.add_entry('Validate Casting Vrak Stage', 'Nothing to do...')
@@ -708,3 +1123,15 @@ class Lighting(ShotTask):
         else:
             self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
+
+        if self.is_workcase():
+            try:
+                asset = self.get_case_asset()
+            except Exception:
+                pass
+            else:
+                asset.shad_render.stage.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+                asset.shad_render.vsl.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+
+    def _sync_with_disk(self, logger, recursive=False):
+        self.render._sync_from_last_job(logger)
