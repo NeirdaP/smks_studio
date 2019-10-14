@@ -48,6 +48,3 @@ class AssetTask(Task):
     def get_library(self):
         return self.asset.get_library()
 
-    def env_namespace(self):
-        return self.name().title()
-
