@@ -1,3 +1,4 @@
+import os
 from collections import OrderedDict
 
 from qtpy import QtWidgets, QtCore, QtGui
@@ -6,6 +7,30 @@ from kabaret.flow_button_pages.button_home import ButtonHomePage, IconChoice, Co
 from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageWidget, QtWidgets, QtCore, QtGui
 from kabaret.app.ui.gui.widgets.flow_layout import FlowLayout
 from kabaret.app import resources
+
+
+class Cache(object):
+
+    SETTINGS_KEY = "Home/cache"
+    PATH = None
+
+    @classmethod
+    def get(cls, filename):
+        if not cls.PATH:
+            cls.init()
+        return os.path.join(cls.PATH, filename)
+
+    @classmethod
+    def init(cls):
+        import tempfile
+
+        settings = QtCore.QSettings()
+
+        cls.PATH = settings.value(cls.SETTINGS_KEY)
+        if not cls.PATH or not os.path.isdir(cls.PATH):
+            cls.PATH = tempfile.mkdtemp(suffix="SMKS_HOME_CACHE")
+            settings.setValue(cls.SETTINGS_KEY, cls.PATH)
+
 
 class StatusLabel(QtWidgets.QLabel):
 
@@ -70,8 +95,15 @@ class ProjectButton(QtWidgets.QPushButton):
         if not thumbnail:
             self.thumbnail = self.get_missing_pixmap()
         else:
-            self.thumbnail = QtGui.QPixmap(thumbnail)
-        self.scaled_thumbnail = self.thumbnail.scaled(100, 100, mode=QtCore.Qt.SmoothTransformation)
+            cached = Cache.get(os.path.basename(thumbnail))
+            if os.path.isfile(cached):
+                self.thumbnail = QtGui.QPixmap(cached)
+            else:
+                self.thumbnail = QtGui.QPixmap(thumbnail)
+                self.thumbnail.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding,
+                                      mode=QtCore.Qt.SmoothTransformation).save(cached)
+        self.scaled_thumbnail = self.thumbnail.scaled(100, 100, QtCore.Qt.KeepAspectRatioByExpanding,
+                                                      mode=QtCore.Qt.SmoothTransformation)
 
         self.thumbnail_lbl = QtWidgets.QLabel(self)
         self.separator = QtWidgets.QFrame(self)
