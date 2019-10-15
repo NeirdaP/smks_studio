@@ -561,7 +561,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        env = script_object.nuke_edit.get_environment_dict('', for_rendering=True)
+        env = script_object.nuke_edit.get_environment()
 
         job_ids = muster.submit_nuke_job(
             dept, project_tools_path,
