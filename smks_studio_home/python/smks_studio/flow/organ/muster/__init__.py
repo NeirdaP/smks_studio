@@ -307,7 +307,7 @@ class Muster(flow.Object):
         except (OSError, IOError, RuntimeError) as e:
             errors.append(repr(e))
         if errors and process.returncode != 0:
-            raise RuntimeError("Error when executing Muster:\n%s\n\n%s" % ('\n'.join(out), '\n'.join(errors)))
+            raise RuntimeError("Error when executing Muster:\n%s\n\n%s\n" % ('\n'.join(out), '\n'.join(errors)))
         return '\n'.join(out)
 
     def run_mpython(self, script_path, *args, **kwargs):
@@ -338,7 +338,10 @@ class Muster(flow.Object):
             '%s' % script_path,
         ]
         process = subprocess.Popen(args, env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        out = self.watch_process(process)
+        try:
+            out = self.watch_process(process)
+        except RuntimeError as e:
+            raise RuntimeError(str(e) + "\nARGS:\n%r" % args)
         try:
             return json.loads(out.split('\n')[-1])
         except:
