@@ -266,6 +266,10 @@ class Muster(flow.Object):
         for i in range(1, end):
             time.sleep(sleep_time)
             process_time = process_time + sleep_time
+            return_code = process.poll()
+            if return_code is not None:
+                logging.getLogger('kabaret.smks_studio.muster').debug("Process terminate with code %r" % return_code)
+                return
             logging.getLogger('kabaret.smks_studio.muster').debug("Process is running since %ds" % process_time)
 
         if process and process.poll() is None:
