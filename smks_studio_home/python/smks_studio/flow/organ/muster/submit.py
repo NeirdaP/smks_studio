@@ -244,6 +244,10 @@ class SubmitVersion(flow.values.ChoiceValue):
     DEFAULT = '<New Version>'
 
     _parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitVersion, self).__init__(parent, name)
+        self._versions = []
     
     def reset(self):
         self.set(self.DEFAULT)
@@ -257,33 +261,40 @@ class SubmitVersion(flow.values.ChoiceValue):
             return ['V0']
         versions = scene.get_incremental_versions()
         next = scene.get_next_version(versions)+' (Will be created)'
-        return [next]+versions
+        self._versions = [next]+versions
+        return self._versions
+
+    def _get_versions(self):
+        if not self._versions:
+            return self.choices()
+        return self._versions
 
     def set_new_version(self):
-        self.set(self.choices()[0])
+        self.set(self._get_versions()[0])
 
     def get(self):
         v = super(SubmitVersion, self).get()
-        choices = self.choices()
+        choices = self._get_versions()
         if v not in choices:
             v = choices[0]
         return v
-    
+
     def set(self, value):
-        choices = self.choices()
+        choices = self._get_versions()
         if value not in choices:
             value = choices[0]
         super(SubmitVersion, self).set(value)
-        
+
     def resolved(self):
         value = self.get()
         if value == self.DEFAULT:
-            value = self.choices()[0]
+            value = self._get_versions()[0]
 
         if '(' in value:
-            return value.split('(',1)[0].strip()
+            return value.split('(', 1)[0].strip()
 
         return value
+
 
 class SaveDefaultChoicesAction(flow.Action):
     
