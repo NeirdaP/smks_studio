@@ -194,6 +194,10 @@ class SmksButtonHomePage(ButtonHomePage):
         self.highlithed_font = QtGui.QFont(self.normal_font)
         self.highlithed_font.setBold(True)
 
+    def _get_project_infos(self):
+        flow_actor = self.session.get_actor('Flow')
+        return flow_actor.get_user_projects()
+
     def _build_all(self):
         import functools
         main_layout = self.layout()
@@ -237,13 +241,12 @@ class SmksButtonHomePage(ButtonHomePage):
             area.setWidget(self.projects_list)
 
             home_settings = self.get_home().home_settings
-            button_height = home_settings.button_height.get()
             default_thumbnail = home_settings.default_thumbnail.get()
             self.project_buttons['WIP'] = []
             self.project_buttons['All'] = []
             for name, info in projects_infos:
                 status = info['status']
-                b = SmksProjectButton(self, name, info, button_height, default_thumbnail)
+                b = SmksProjectButton(self, name, info, 200, default_thumbnail)
                 b.setFixedWidth(200)
                 b.setVisible(False)
                 if status not in self.project_buttons:

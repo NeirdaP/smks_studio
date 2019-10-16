@@ -73,6 +73,38 @@ class SmksFlowCmds(FlowCmds):
 
 
 @SmksFlowCmds.cmd
+class Get_Projects(Cmd):
+    '''
+    Returns the oid of the object pointed by 'path'.
+    Path may contain . and .., have several consecutive / etc...
+    If a coresponding oid of an existing object is not found, None
+    is returned
+    '''
+
+    def _decode(self, *args, **kwargs):
+        pass
+
+    def _execute(self):
+        return self.actor().get_projects_info()
+
+
+@SmksFlowCmds.cmd
+class Get_User_Projects(Cmd):
+    '''
+    Returns the oid of the object pointed by 'path'.
+    Path may contain . and .., have several consecutive / etc...
+    If a coresponding oid of an existing object is not found, None
+    is returned
+    '''
+
+    def _decode(self, *args, **kwargs):
+        pass
+
+    def _execute(self):
+        return self.actor().get_user_projects()
+
+
+@SmksFlowCmds.cmd
 class Get_Users(Cmd):
     '''
     Returns the oid of the object pointed by 'path'.
@@ -90,18 +122,16 @@ class Get_Users(Cmd):
 
 @SmksFlowCmds.cmd
 class Current_User(Cmd):
-    '''
-    Returns the oid of the object pointed by 'path'.
-    Path may contain . and .., have several consecutive / etc...
-    If a coresponding oid of an existing object is not found, None
-    is returned
-    '''
 
     def _decode(self, *args, **kwargs):
         pass
 
     def _execute(self):
-        return self.actor().current_user()
+        user = self.actor().current_user()
+        return {
+            'name': user.name(),
+            'is_admin': user.is_admin()
+        }
 
 
 @SmksFlowCmds.cmd
@@ -141,7 +171,8 @@ class UserType(flow.values.ChoiceValue):
         return cls.CHOICES[0]
 
     def _fill_ui(self, ui):
-        ui['editable'] = not self._user.is_admin()
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['editable'] = current_user['is_admin'] or not self._user.is_admin()
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -230,7 +261,40 @@ class AddProjectsProject(flow.Action):
         return self.get_result()
 
 
+class RemoveRefAction(flow.Action):
+
+    _ref = flow.Parent()
+    _map = flow.Parent(2)
+
+    def allow_context(self, context):
+        return isinstance(self._map, flow.Map)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        _map = self._map
+        _map.remove_ref(self._ref.get())
+        _map.touch()
+
+
+class GoToAction(flow.Action):
+    _ref = flow.Parent()
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self._ref.get().oid())
+
+
 class CrossProjectRef(flow.values.Ref):
+
+    remove = flow.Child(RemoveRefAction)
+    go_to = flow.Child(GoToAction)
 
     def _assert_source_compatible(self, object):
         pass
@@ -251,6 +315,13 @@ class CrossProjectRef(flow.values.Ref):
         super(flow.values.Ref, self).set(None)
         super(CrossProjectRef, self).set(new_source_object)
 
+    def set_oid(self, oid):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(flow.values.Ref, self).set(oid)
+
     def get(self):
         if self.source_object is None:
             source_oid = self.get_source_oid()
@@ -264,8 +335,19 @@ class WorkingProjects(flow.Map):
     _parent = flow.Parent()
     assign_project = flow.Child(AddProjectsProject)
 
+    PERMANENT_PROJECTS = ['SupaLab', 'SupaPractice']
+
     _add_project = flow.Child(AddProjectConnectAction)
     _remove_project = flow.Child(RemoveProjectConnectAction)
+
+    def __init__(self, parent, name):
+        super(WorkingProjects, self).__init__(parent, name)
+        flow = self.root().session().get_actor('Flow')
+        projects_info = dict(flow.get_projects_info())
+        for project_name in self.PERMANENT_PROJECTS:
+            if project_name in projects_info and not self.has_mapped_name(project_name):
+                project_ref = self.add(project_name)
+                project_ref.set(flow.get_object('/'+project_name))
 
     @classmethod
     def mapped_type(cls):
@@ -281,9 +363,16 @@ class WorkingProjects(flow.Map):
         m.update(flow_object.oid().replace('/', ''))
         return 'K' + m.hexdigest()[:16]
 
-    def row(self, item):
-        _oid, row = super(WorkingProjects, self).row(item)
-        return item.get().oid(), row
+    # def row(self, item):
+    #     _oid, row = super(WorkingProjects, self).row(item)
+    #     return item.get().oid(), row
+
+    def add(self, name, type=None):
+        if not type:
+            type = self.mapped_type()
+        ref = super(WorkingProjects, self).add(name, type)
+        ref.set_oid(None)
+        return ref
 
     def add_ref(self, flow_object):
         if not isinstance(flow_object, self.ref_target_type()):
@@ -293,8 +382,7 @@ class WorkingProjects(flow.Map):
         ref.set(flow_object)
 
     def remove_ref(self, flow_object):
-        entry_name = self.key_from_object(flow_object)
-        self.remove(entry_name)
+        self.remove(flow_object.name())
 
     def add_project(self, project):
         if isinstance(project, flow.Object.ref_type()):
@@ -411,7 +499,7 @@ class SmksFlow(Flow):
             ))
         return ret
 
-    def get_projects_info(self):
+    def get_user_projects(self):
         user = self.users_root.current_user()
         projects_info = super(SmksFlow, self).get_projects_info()
         if user.is_admin():
@@ -594,7 +682,10 @@ class MessageBoxLogger(logging.Handler):
             try:
                 msg = record.message % record.args
             except:
-                msg = record.message
+                try:
+                    msg = record.message
+                except:
+                    msg = self.format(record)
             message_box = self.message_box()
             message_box.setText(msg)
             message_box.setIcon(self.level_to_icon[record.levelno])
