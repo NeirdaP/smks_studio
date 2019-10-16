@@ -398,12 +398,12 @@ class WorkingProjects(flow.Map):
 
     def remove_project(self, project):
         if isinstance(project, flow.Object.ref_type()):
-            project = project.get()
+            project = project.get().name()
         elif isinstance(project, flow.Object):
-            project = project
-        project_ref = self.get_mapped(project.name())
-        project_ref.project.set(None)
-        self.remove(project.name())
+            project = project.name()
+        project_ref = self.get_mapped(project)
+        project_ref.set(None)
+        self.remove(project)
 
     def has_project(self, project):
         if isinstance(project, flow.Object.ref_type()):
@@ -521,6 +521,26 @@ class SmksFlow(Flow):
                 raise
         return super(SmksFlow, self).get_object(oid)
 
+    def set_project_status(self, project_name, status):
+        result = super(SmksFlow, self).set_project_status(project_name, status)
+        if status .lower() not in ("done", "archived"):
+            return result
+        project = self.get_project_root(project_name).project()
+        users = []
+        for reference in project._mng.refs():
+            try:
+                source_object = self.get_object(reference)
+            except (flow.MappedNameError, flow.MissingChildError):
+                pass
+            else:
+                user = source_object._mng.parent._mng.parent
+                if isinstance(user, User):
+                    users.append(user)
+        for user in users:
+            user.working_projects.remove_project(project_name)
+        return result
+
+
 
 class ChooseImageAction(flow.Action):
 
@@ -546,15 +566,34 @@ class ThumbnailValue(button_home.ThumbnailValue):
     choose_image = flow.Child(ChooseImageAction).ui(label="Choose File...")
 
 
+class SessionProjectStatusChoiceValue(ProjectStatusChoiceValue):
+
+    def __init__(self, parent, name):
+        super(SessionProjectStatusChoiceValue, self).__init__(parent, name)
+        self._value = None
+
+    def set_default_value(self, value):
+        super(SessionProjectStatusChoiceValue, self).set_default_value(value)
+        self._value = value
+
+    def set(self, value):
+        self._value = value
+        self._mng._on_value_changed()
+        self.notify()
+
+    def get(self):
+        return self._value
+
+
 class ProjectSettings(button_home.ProjectSettings):
     thumbnail = flow.Param('', ThumbnailValue).watched()
-    status = flow.Param('WIP', ProjectStatusChoiceValue).watched()
+    status = flow.Param('WIP', SessionProjectStatusChoiceValue).watched()
 
     def __init__(self, parent, name):
         super(ProjectSettings, self).__init__(parent, name)
         actor = self.root().flow_actor
         project_name = self.name()
-        self.status.set(actor.get_project_status(project_name))
+        self.status.set_default_value(actor.get_project_status(project_name))
 
     def child_value_changed(self, child_value):
         if child_value is self.status:
