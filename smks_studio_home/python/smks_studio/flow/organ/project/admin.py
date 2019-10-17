@@ -5,6 +5,7 @@ import getpass
 # kabaret.flow imports
 
 import kabaret.flow as flow
+from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
 # smks_studio.flow.organ imports
 from ..action.edit_action import TextEditorsAction
@@ -383,10 +384,80 @@ screen -S %(name)s -X stuff "source %(project_mount_script)s `echo -ne '\\015'`"
         self.message.set('Script saved:\n%s' % (script_path,))
 
 
+class ChooseImageAction(flow.Action):
+
+    _value = flow.Parent()
+    _project = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from qtpy import QtWidgets
+        picture = self._value.get()
+        filename = QtWidgets.QFileDialog.getOpenFileName(None, "Open Image", picture,
+                                                         "Image Files (*.png *.jpg *.bmp)")
+        if filename[0]:
+            self._value.set(filename[0])
+
+
+class ThumbnailValue(flow.values.StringValue, flow.values.SessionValue):
+    '''
+    A Value with a preset action that generate a thumbnail resource
+    identifier from a bunch of choices.
+    '''
+    choose_image = flow.Child(ChooseImageAction).ui(label="Choose File...")
+
+
+class SessionProjectStatusChoiceValue(ProjectStatusChoiceValue):
+
+    def __init__(self, parent, name):
+        super(SessionProjectStatusChoiceValue, self).__init__(parent, name)
+        self._value = None
+
+    def set_default_value(self, value):
+        super(SessionProjectStatusChoiceValue, self).set_default_value(value)
+        self._value = value
+
+    def set(self, value):
+        self._value = value
+        self._mng._on_value_changed()
+        self.notify()
+
+    def get(self):
+        return self._value
+
+
+class HomeSettings(flow.Object):
+    color = flow.SessionParam('').watched()
+    thumbnail = flow.Param('', ThumbnailValue).watched()
+    status = flow.Param('WIP', SessionProjectStatusChoiceValue).watched()
+
+    def __init__(self, parent, name):
+        super(HomeSettings, self).__init__(parent, name)
+        flow_cmds = self.root().session().cmds.Flow
+        project_name = self.root().project().name()
+        project = flow_cmds.get_project(project_name)
+        self.status.set_default_value(project['status'])
+        self.thumbnail.set_default_value(project['settings'].get('thumbnail', ''))
+        self.color.set_default_value(project['settings'].get('color', ''))
+
+    def child_value_changed(self, child_value):
+        flow_cmds = self.root().session().cmds.Flow
+        project_name = self.root().project().name()
+        if child_value is self.status:
+            flow_cmds.update_project_info(project_name, dict(status=self.status.get()))
+        elif child_value is self.thumbnail:
+            flow_cmds.update_project_info(project_name, dict(settings=dict(thumbnail=self.thumbnail.get())))
+        elif child_value is self.color:
+            flow_cmds.update_project_info(project_name, dict(settings=dict(color=self.color.get())))
+
+
 class Admin(flow.Object):
     
     project = flow.Parent()
-    
+
+    home_settings = flow.Child(HomeSettings)
     initialize_project = flow.Child(InitializeProject)
     reversion = flow.Child(ReversionAdmin)
     organ = flow.Child(OrganActions)

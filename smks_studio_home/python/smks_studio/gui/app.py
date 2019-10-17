@@ -73,13 +73,40 @@ class SmksFlowCmds(FlowCmds):
 
 
 @SmksFlowCmds.cmd
+class Get_Project(Cmd):
+
+    def __init__(self, cmds):
+        super(Get_Project, self).__init__(cmds)
+        self._project_name = None
+
+    def _decode(self, *args, **kwargs):
+        self._project_name = args[0] if len(args) else kwargs['project_name']
+
+    def _execute(self):
+        return self.actor().get_project_info(self._project_name)
+
+
+@SmksFlowCmds.cmd
+class Update_Project_Info(Cmd):
+
+    def __init__(self, cmds):
+        super(Update_Project_Info, self).__init__(cmds)
+        self._project_name = None
+        self.info = None
+
+    def _decode(self, *args, **kwargs):
+        self._project_name = args[0] if len(args) else kwargs['project_name']
+        self.info = args[1] if len(args) > 1 else kwargs['info']
+
+    def _execute(self):
+        if 'status' in self.info:
+            self.actor().set_project_status(self._project_name, self.info['status'])
+        if 'settings' in self.info:
+            self.actor().update_project_settings(self._project_name, self.info['settings'])
+
+
+@SmksFlowCmds.cmd
 class Get_Projects(Cmd):
-    '''
-    Returns the oid of the object pointed by 'path'.
-    Path may contain . and .., have several consecutive / etc...
-    If a coresponding oid of an existing object is not found, None
-    is returned
-    '''
 
     def _decode(self, *args, **kwargs):
         pass
@@ -486,6 +513,73 @@ class SmksFlow(Flow):
         self.users_root.set_session(self.session())
         self.users_root.add_object_touched_handler(self._on_object_touched)
 
+    def get_project_info(self, project_name):
+        project_type = self._project_list_value_store.hash_get_key(
+            'ProjectsType', project_name
+        )
+        project_status = self._project_list_value_store.hash_get_key(
+            'ProjectsStatus', project_name
+        )
+        project_settings = dict()
+        if self._project_list_value_store.hash_has_key('ProjectSettings', project_name):
+            project_settings = self._project_list_value_store.hash_get_key(
+                'ProjectSettings', project_name
+            )
+        ret = dict(
+            type=project_type,
+            status=project_status,
+            settings=project_settings
+        )
+        return ret
+
+    def get_projects_info(self):
+        ret = super(SmksFlow, self).get_projects_info()
+        project_settings = self._project_list_value_store.get_hash_as_dict(
+            'ProjectsSettings'
+        )
+        new_ret = []
+        for project_name, info in ret:
+            info['settings'] = project_settings.get(project_name, dict())
+            new_ret.append((
+                project_name,
+                info
+            ))
+        return new_ret
+
+    def get_project_settings(self, project_name):
+        if self._project_list_value_store.hash_has_key('ProjectSettings', project_name):
+            return self._project_list_value_store.hash_get_key(
+                'ProjectSettings', project_name
+            )
+        return dict()
+
+    def set_project_setting(self, project_name, setting_key, setting_value):
+        settings = dict()
+        if self._project_list_value_store.hash_has_key('ProjectSettings', project_name):
+            settings = self._project_list_value_store.hash_get_key(
+                'ProjectSettings', project_name
+            )
+        settings[setting_key] = setting_value
+        return self._project_list_value_store.set_hash_key(
+            'ProjectSettings', project_name, settings
+        )
+
+    def set_project_settings(self, project_name, settings):
+        self._project_list_value_store.set_hash_key(
+            'ProjectSettings', project_name, settings
+        )
+
+    def update_project_settings(self, project_name, settings):
+        current_settings = dict()
+        if self._project_list_value_store.hash_has_key('ProjectSettings', project_name):
+            current_settings = self._project_list_value_store.hash_get_key(
+                'ProjectSettings', project_name
+            )
+        current_settings.update(settings)
+        return self._project_list_value_store.set_hash_key(
+            'ProjectSettings', project_name, current_settings
+        )
+
     def get_users_info(self):
         users = self.users_root.users.mapped_items()
         ret = []
@@ -541,7 +635,6 @@ class SmksFlow(Flow):
         return result
 
 
-
 class ChooseImageAction(flow.Action):
 
     _value = flow.Parent()
@@ -558,7 +651,7 @@ class ChooseImageAction(flow.Action):
             self._value.set(filename[0])
 
 
-class ThumbnailValue(button_home.ThumbnailValue):
+class ThumbnailValue(button_home.ThumbnailValue, flow.values.SessionValue):
     '''
     A Value with a preset action that generate a thumbnail resource
     identifier from a bunch of choices.
@@ -585,7 +678,8 @@ class SessionProjectStatusChoiceValue(ProjectStatusChoiceValue):
         return self._value
 
 
-class ProjectSettings(button_home.ProjectSettings):
+class ProjectSettings(flow.Object):
+    color = flow.SessionParam('').watched()
     thumbnail = flow.Param('', ThumbnailValue).watched()
     status = flow.Param('WIP', SessionProjectStatusChoiceValue).watched()
 
@@ -593,13 +687,29 @@ class ProjectSettings(button_home.ProjectSettings):
         super(ProjectSettings, self).__init__(parent, name)
         actor = self.root().flow_actor
         project_name = self.name()
-        self.status.set_default_value(actor.get_project_status(project_name))
+        project = actor.get_project_info(project_name)
+        self.status.set_default_value(project['status'])
+        self.thumbnail.set_default_value(project['settings'].get('thumbnail', ''))
+        self.color.set_default_value(project['settings'].get('color', ''))
 
     def child_value_changed(self, child_value):
+        actor = self.root().flow_actor
+        project_name = self.name()
         if child_value is self.status:
-            actor = self.root().flow_actor
-            project_name = self.name()
             actor.set_project_status(project_name, self.status.get())
+        elif child_value is self.thumbnail:
+            actor.set_project_setting(project_name, 'thumbnail', self.thumbnail.get())
+        elif child_value is self.color:
+            actor.set_project_setting(project_name, 'color', self.color.get())
+
+    def as_dict(self):
+        actor = self.root().flow_actor
+        project_name = self.name()
+        project = actor.get_project_info(project_name)
+        return dict(
+            thumbnail=project['settings'].get('thumbnail', ''),
+            color=project['settings'].get('color', '')
+        )
 
 
 class ProjectsSettings(button_home.ProjectsSettings):
@@ -672,7 +782,7 @@ class UsersMap(flow.Map):
 class SmksHome(button_home.ButtonHome):
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap)
-    projects_settings = flow.Child(ProjectsSettings)
+    projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap)
 
     def _fill_ui(self, ui):
