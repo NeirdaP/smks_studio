@@ -92,7 +92,7 @@ class ProjectButton(QtWidgets.QPushButton):
             except (TypeError, resources.NotFoundError, resources.ResourcesError):
                 pass
 
-        if not thumbnail:
+        if not thumbnail or not os.path.isfile(thumbnail):
             self.thumbnail = self.get_missing_pixmap()
         else:
             cached = Cache.get(os.path.basename(thumbnail))
