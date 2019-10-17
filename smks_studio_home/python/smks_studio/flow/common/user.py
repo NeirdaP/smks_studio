@@ -1,0 +1,307 @@
+from kabaret import flow
+
+
+
+
+class AddProjectConnectAction(flow.ConnectAction):
+    _projects = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (flow.Object.ref_type(), flow.Object)) and not o.oid().startswith(self._projects.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._projects._parent.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            project = None
+            if not o.oid().startswith(self._projects.oid()):
+                if isinstance(o, flow.Object.ref_type()) or isinstance(o, flow.Object):
+                    project = o
+                if project:
+                    self._projects.add_project(project)
+        self._projects.touch()
+
+
+class RemoveProjectConnectAction(flow.ConnectAction):
+    _projects = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        removable_objects = [o for o in objects if isinstance(o, flow.Object) and self._projects.has_project(o)]
+        if not removable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in removable_objects]
+        return 'Remove %s from %s' % (', '.join(labels), self._projects._parent.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if isinstance(o, flow.Object) and self._projects.has_project(o):
+                self._projects.remove_project(o)
+        self._projects.touch()
+
+
+class ProjectChoices(flow.values.MultiChoiceValue):
+
+    _parent_task = flow.Parent(5)
+
+    def __init__(self, name, parent):
+        super(ProjectChoices, self).__init__(name, parent)
+        self.projects = []
+
+    def choices(self):
+        if not self.projects:
+            self.projects = self._parent_task.available_project_names()
+        return self.projects
+
+    def get_projects(self):
+        return [self._parent_task.get_project(project_name) for project_name in self.get()]
+
+
+class AddProjectsProject(flow.Action):
+
+    _projects = flow.Parent()
+
+    CANCEL, OK = "Cancel", "Add"
+
+    new_projects = flow.Param([], ProjectChoices)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self.new_projects.choices():
+            self.message.set("Add a project:")
+            return [self.CANCEL, self.OK]
+        else:
+            self.message.set("There is no project to add")
+            return [self.CANCEL]
+
+    def run(self, button):
+        if button == self.OK:
+            if self.new_projects.get():
+                self._projects.add_projects(self.new_projects.get_projects())
+                self._projects.touch()
+            else:
+                self.message.set("<font color='red'>Please choose a project</font>")
+                self.get_result(close=False)
+        return self.get_result()
+
+
+class RemoveRefAction(flow.Action):
+
+    _ref = flow.Parent()
+    _map = flow.Parent(2)
+
+    def allow_context(self, context):
+        return isinstance(self._map, flow.Map)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        _map = self._map
+        _map.remove_ref(self._ref.get())
+        _map.touch()
+
+
+class GoToAction(flow.Action):
+    _ref = flow.Parent()
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self._ref.get().oid())
+
+
+class CrossProjectRef(flow.values.Ref):
+
+    remove = flow.Child(RemoveRefAction)
+    go_to = flow.Child(GoToAction)
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if not self.SOURCE_TYPE:
+            return source_object
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(CrossProjectRef, self).set(new_source_object)
+
+    def set_oid(self, oid):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(flow.values.Ref, self).set(oid)
+
+    def get(self):
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
+
+class WorkingProjects(flow.Map):
+    _parent = flow.Parent()
+    assign_project = flow.Child(AddProjectsProject)
+
+    PERMANENT_PROJECTS = ['SupaLab', 'SupaPractice']
+
+    _add_project = flow.Child(AddProjectConnectAction)
+    _remove_project = flow.Child(RemoveProjectConnectAction)
+
+    def __init__(self, parent, name):
+        super(WorkingProjects, self).__init__(parent, name)
+        flow = self.root().session().get_actor('Flow')
+        projects_info = dict(flow.get_projects_info())
+        for project_name in self.PERMANENT_PROJECTS:
+            if project_name in projects_info and not self.has_mapped_name(project_name):
+                project_ref = self.add(project_name)
+                project_ref.set(flow.get_object('/'+project_name))
+
+    @classmethod
+    def mapped_type(cls):
+        return CrossProjectRef
+
+    @classmethod
+    def ref_target_type(cls):
+        return flow.Object
+
+    def key_from_object(self, flow_object):
+        import hashlib
+        m = hashlib.sha1()
+        m.update(flow_object.oid().replace('/', ''))
+        return 'K' + m.hexdigest()[:16]
+
+    # def row(self, item):
+    #     _oid, row = super(WorkingProjects, self).row(item)
+    #     return item.get().oid(), row
+
+    def add(self, name, type=None):
+        if not type:
+            type = self.mapped_type()
+        ref = super(WorkingProjects, self).add(name, type)
+        ref.set_oid(None)
+        return ref
+
+    def add_ref(self, flow_object):
+        if not isinstance(flow_object, self.ref_target_type()):
+            raise RuntimeError("Cannot add %s to %s. Type does not correspond" % (flow_object.name(), self.name()))
+        entry_name = self.key_from_object(flow_object)
+        ref = self.add(entry_name, flow.values.Ref)
+        ref.set(flow_object)
+
+    def remove_ref(self, flow_object):
+        self.remove(flow_object.name())
+
+    def add_project(self, project):
+        if isinstance(project, flow.Object.ref_type()):
+            project = project.get()
+        elif isinstance(project, flow.Object):
+            project = project
+        project_ref = self.add(project.name())
+        project_ref.set(project)
+
+    def add_projects(self, projects):
+        for project in projects:
+            self.add_project(project)
+
+    def remove_project(self, project):
+        if isinstance(project, flow.Object.ref_type()):
+            project = project.get().name()
+        elif isinstance(project, flow.Object):
+            project = project.name()
+        project_ref = self.get_mapped(project)
+        project_ref.set(None)
+        self.remove(project)
+
+    def has_project(self, project):
+        if isinstance(project, flow.Object.ref_type()):
+            project = project.get().name()
+        elif isinstance(project, flow.Object):
+            project = project.name()
+        for ref in self.mapped_items():
+            if ref.get().name() == project:
+                return True
+        return False
+
+
+class UserType(flow.values.ChoiceValue):
+    _user = flow.Parent()
+
+    ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Prod', 'Tech', 'Sup', 'Other'
+    CHOICES = {
+        OTHER: 0,
+        ARTIST: 1,
+        PROD: 2,
+        SUP: 3,
+        TECH: 4
+    }
+
+    @classmethod
+    def get_level_of(cls, user_type):
+        return cls.CHOICES.get(user_type, 0)
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES.keys()[0]
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def _fill_ui(self, ui):
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['editable'] = current_user['is_admin'] or not self._user.is_admin()
+
+    def get_level(self):
+        return self.CHOICES.get(self.get(), 0)
+
+
+class User(flow.Object):
+
+    type = flow.Param(UserType.default(), UserType)
+    working_projects = flow.Child(WorkingProjects)
+
+    def projects_list(self):
+        return [project.get().name() for project in self.working_projects.mapped_items()]
+
+    def is_manager(self):
+        return self.is_admin() or self.type.get() == UserType.PROD
+
+    def is_admin(self):
+        return self.type.get() in (UserType.TECH, UserType.SUP)
+
+
+class Users(flow.Map):
+
+    def __init__(self, parent, name):
+        import getpass
+
+        super(Users, self).__init__(parent, name)
+        self.current_user = getpass.getuser()
+        if not self.has_mapped_name(self.current_user):
+            self.current_user = self.add(self.current_user)
+        else:
+            self.current_user = self.get_mapped(self.current_user)
+
+    @classmethod
+    def mapped_type(cls):
+        return User

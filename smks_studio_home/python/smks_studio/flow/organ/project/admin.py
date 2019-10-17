@@ -466,3 +466,8 @@ class Admin(flow.Object):
     # We start kabaret2.0 without MonkeyPatch support
     # We'll re-activate them or get ride of them for good after a testing period...
     project_monkey_patch = flow.Child(ProjectMonkeyPatch).ui(hidden=True)
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
