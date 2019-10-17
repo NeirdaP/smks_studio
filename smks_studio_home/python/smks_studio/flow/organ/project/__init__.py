@@ -71,19 +71,19 @@ class Team(flow.DynamicMap):
 
     def mapped_names(self, page_num=0, page_size=None):
         ref_of = self.ref_of()
-        if not self.references:
-            oids = ref_of._mng.refs()
-            error = False
-            for oid in list(oids):
-                try:
-                    source_object = self.root().session().get_actor('Flow').get_object(oid)
-                except (flow.MappedNameError, flow.MissingChildError):
-                    oids.remove(oid)
-                    error = True
-                else:
-                    self.references[oid] = source_object._mng.parent._mng.parent
-            if error:
-                ref_of._mng.value_store.set(ref_of.oid() + '.refs', oids)
+        oids = ref_of._mng.refs()
+        error = False
+        self.references = dict()
+        for oid in list(oids):
+            try:
+                source_object = self.root().session().get_actor('Flow').get_object(oid)
+            except (flow.MappedNameError, flow.MissingChildError):
+                oids.remove(oid)
+                error = True
+            else:
+                self.references[oid] = source_object._mng.parent._mng.parent
+        if error:
+            ref_of._mng.value_store.set(ref_of.oid() + '.refs', oids)
         return self.references.keys()
 
     def get_mapped(self, name):
@@ -135,6 +135,13 @@ class OrganProject(flow.Object, FolderMixin):
             self.local_store.set(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
         if not self.local_store.get():
             self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
+
+    def compute_child_value(self, child_value):
+        if child_value is self.thumbnail:
+            project = self.root().session().cmds.Flow.get_project(self.name())
+            self.thumbnail.set(project['settings'].get('thumbnail'))
+        else:
+            super(OrganProject, self).compute_child_value(child_value)
 
     def get_library(self):
         return self.library.get_library()
