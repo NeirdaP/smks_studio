@@ -337,15 +337,15 @@ class Muster(flow.Object):
             '--port', str(session_param['port']),
             '-u', session_param['username'],
             '--password', session_param['password'],
-            '--args', '"%s"' % json.dumps(args).replace('"', muster_worker.double_quote_token),
-            '--kwargs', '"%s"' % json.dumps(kwargs).replace('"', muster_worker.double_quote_token),
+            '--args', '%s' % json.dumps(args).replace('"', muster_worker.double_quote_token),
+            '--kwargs', '%s' % json.dumps(kwargs).replace('"', muster_worker.double_quote_token),
             '%s' % script_path,
         ]
         process = subprocess.Popen(args, env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             out = self.watch_process(process)
-        except RuntimeError as e:
-            raise RuntimeError(str(e) + "\nARGS:\n%r" % args)
+        except RuntimeError:
+            raise
         try:
             return json.loads(out.split('\n')[-1])
         except:
