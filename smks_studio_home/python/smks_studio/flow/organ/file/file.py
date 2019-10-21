@@ -638,6 +638,11 @@ class Dependencies(flow.Object):
     package_dependencies = flow.Child(PackageAction)
     package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
+
     def get_dependencies_positions(self):
         result = dict()
         for item in self.list.mapped_items():
@@ -994,16 +999,13 @@ class File(flow.Object, FileMixin):
     local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
 
     explore = flow.Child(ExploreEditAction)
-    dependencies = flow.Child(Dependencies)
-
-    pull_action = flow.Child(PullAction).ui(label="Pull to Local")
-    update_local_dependencies_action = flow.Child(UpdateLocalDependencies).ui(hidden=True, label="Update Local Dependencies")
-    trash_local_file = flow.Child(TrashLocalAction)
-    push_action = flow.Child(PushAction).ui(label="Push to Server")
 
     pull_jobs = flow.Child(PullJobs).ui(hidden=True)
     update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
     push_jobs = flow.Child(PushJobs).ui(hidden=True)
+
+    with flow.group('utils'):
+        dependencies = flow.Child(Dependencies)
 
     def __init__(self, parent, name):
         super(File, self).__init__(parent, name)
