@@ -518,6 +518,60 @@ class PDPlayer(EditAction):
         return command
 
 
+class BABPDPlayer(PDPlayer):
+
+    def _get_edited_paths(self, button):
+        return [self._get_edited_path(button)]
+
+    def _get_command_args(self, button):
+
+        import json
+
+        files = self._get_edited_paths(button)
+        executable = self._get_executable(button)
+        command = [executable]
+
+        sounds = set()
+        begin = 0
+        fps = self._get_fps()
+        for filename in files:
+            if os.path.isdir(filename):
+                directory = filename
+                meta_files = glob.glob1(directory, "*.meta")
+                meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+            else:
+                directory, basename = os.path.split(filename)
+                meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
+            data = {}
+            if os.path.exists(meta_file):
+                with open(meta_file) as fp:
+                    data = json.load(fp)
+                sound = data.get("sound")
+                if sound and sound not in sounds:
+                    sound_path = os.path.join(directory, sound["filename"])
+                    command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
+                                "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
+                    sounds.add(sound)
+            command.append(filename)
+
+            if data:
+                wa_end = begin + int(data.get('frame_count'))
+                fps = data.get('frame_rate', fps)
+            else:
+                shot = self._get_shot()
+                if not shot:
+                    continue
+                fps = shot.get_settings().image.frame_rate.get()
+                wa_end = begin + int(shot.montage.nb_frames.get())
+
+            command += ["--begin=%d" % begin]
+            if self.occ_multiply.get():
+                command.append('--blend=multiply')
+            begin = wa_end + 1
+        command += ["--timeline=%d" % wa_end, "--fps=%s" % fps, "--wa_begin=0", "--wa_end=%d" % wa_end]
+        return command
+
+
 class PDPlayerVersions(PDPlayer):
     '''
     NB: This will only work with png images :/

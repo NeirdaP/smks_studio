@@ -11,9 +11,8 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobActi
 from ...utils.python import get_call_script
 
 from ...action.edit_action import ExploreEditAction
-from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
-from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, ExportToAssetMod,\
-    MayaToolActionScript, SupaSaveClientAction
+from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
+from ...action.maya_client_actions import MayaContext, MayaToolActionScript
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -625,14 +624,11 @@ class BaseMayaContextTools(MayaContext):
     edit_casting = flow.Child(EditCastingAction)
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
-    supa_save = flow.Child(SupaSaveClientAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
     export_to_asset_mod = flow.Child(ExportToAssetMod)
 
 
 class CFXContextTools(MayaContext):
     create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaContextTools(BaseMayaContextTools):
@@ -675,6 +671,25 @@ class AnimMayaShotTaskScene(MayaShotTaskScene):
     ICON = 'maya_anim'
 
 
+class ShotBABPDPlayer(BABPDPlayer):
+
+    _anim = flow.Parent()
+
+    def _get_edited_paths(self, button):
+        current_shot = self._anim.shot
+        shots = current_shot.sequence.shots
+        shots = shots.mapped_items()
+        previous, next = [], []
+        for shot in shots:
+            if shot.montage.index.get() == current_shot.montage.index.get() - 1:
+                previous.append(shot.anim.blast.folder.get_valid_dirname())
+            elif shot.montage.index.get() == current_shot.montage.index.get() + 1:
+                next.append(shot.anim.blast.folder.get_valid_dirname())
+            if previous and next:
+                break
+        return previous + [self._anim.blast.folder.get_valid_dirname()] + next
+
+
 class Anim(ShotTask):
     ICON = 'anim'
 
@@ -683,7 +698,9 @@ class Anim(ShotTask):
 
     scene = flow.Child(AnimMayaShotTaskScene)
     submit_blast = flow.Child(BlastSubmitJobs)
+
     blast = flow.Child(PlayBlastGroup)
+    bab = flow.Child(ShotBABPDPlayer)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
