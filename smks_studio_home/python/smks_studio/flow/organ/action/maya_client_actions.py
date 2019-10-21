@@ -792,6 +792,36 @@ class OpenLibraryBrowserAction(flow.Action):
                                goto_target=self.target_id)
 
 
+class SupaSaveClientAction(flow.Action):
+
+    _scene_parent = flow.Parent(2)
+
+    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
+    validate = flow.Param(True).ui(editor='bool')
+
+    def allow_context(self, context):
+        try:
+            self._get_publish_action()
+        except:
+            return False
+        return True
+
+    def get_buttons(self):
+        self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
+        return ['Run', 'Close']
+
+    def _get_publish_action(self):
+        return self._scene_parent.scene.publish
+
+    def run(self, button):
+        if button == 'Close':
+            return self.get_result(close=True)
+
+        if button == 'Run':
+            publish_action = self._get_publish_action()
+            return supa_save(publish_action, self.publish_message.get(), self.validate.get())
+
+
 class MayaContext(flow.Object):
 
     ICON = 'maya_tools'
@@ -800,6 +830,7 @@ class MayaContext(flow.Object):
     init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
+    supa_save = flow.Child(SupaSaveClientAction)
 
     def get_main_window(self):
         try:
@@ -811,29 +842,6 @@ class MayaContext(flow.Object):
 
     def get_library(self):
         return self.library
-
-
-class SupaSaveClientAction(flow.Action):
-
-    _scene_parent = flow.Parent(2)
-
-    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(True).ui(editor='bool')
-
-    def get_buttons(self):
-        self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
-        return ['Run', 'Close']
-
-    def _get_publish_action(self ,):
-        return self._scene_parent.scene.publish
-
-    def run(self, button):
-        if button == 'Close':
-            return self.get_result(close=True)
-
-        if button == 'Run':
-            publish_action = self._get_publish_action()
-            return supa_save(publish_action, self.publish_message.get(), self.validate.get())
 
 
 class AddToBKSNAction(flow.Action):

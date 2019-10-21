@@ -281,7 +281,6 @@ class InitializeTemplateAction(InitializeSetupAction):
 class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    supa_save = flow.Child(SupaSaveClientAction)
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
