@@ -534,6 +534,7 @@ class BABPDPlayer(PDPlayer):
         sounds = set()
         begin = 0
         fps = self._get_fps()
+        wa_end = 0
         for filename in files:
             if os.path.isdir(filename):
                 directory = filename
