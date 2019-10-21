@@ -11,13 +11,12 @@ from qtpy import QtWidgets, QtCore
 from kabaret import flow
 from kabaret.flow.object import Root
 
-from kabaret.app.actors.flow.generic_home_flow import Home, AbstractHomeRoot, \
+from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot, \
     ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd, Actor
-from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, DockWidget
+from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
-from kabaret.app import resources
 
 from kabaret.flow_button_pages import button_home
 
@@ -27,9 +26,12 @@ from .toolbar import SmksSessionToolBar
 
 from smks_studio.flow.common.user import Users, User
 
-from smks_studio.resources import gui as _  # register our icons.gui resourses
-from smks_studio.resources import flow as _  # register our icons.flow resourses
-from smks_studio.resources import font as _  # register our icons.flow resourses
+
+from smks_studio.resources import font as _  # Import resources, Do not remove
+from smks_studio.resources import gui as _
+from smks_studio.resources import flow as _
+from smks_studio.resources import status as _
+
 
 try:
     from kabaret.script_view import ScriptView
@@ -349,6 +351,22 @@ class SmksFlow(Flow):
         for user in users:
             user.working_projects.remove_project(project_name)
         return result
+
+    def reload_project(self, project_name):
+        from importlib import import_module
+        from smks_studio.utils import rreload
+        from smks_studio import flow
+
+        self.flush_projects()
+        rreload(flow)
+        for module_name in os.listdir(os.path.dirname(flow.__file__)):
+            try:
+                module = import_module(flow.__name__ + "." + module_name)
+            except ImportError:
+                pass
+            else:
+                rreload(module)
+        self.get_project_root(project_name, reload_first=False)
 
 
 class ChooseImageAction(flow.Action):
