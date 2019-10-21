@@ -674,20 +674,30 @@ class AnimMayaShotTaskScene(MayaShotTaskScene):
 class ShotBABPDPlayer(BABPDPlayer):
 
     _anim = flow.Parent()
+    nb_shots = flow.SessionParam(3).ui(label="Shots count in BAB")
+
+    OK = 'Run PDPlayer'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.OK]
 
     def _get_edited_paths(self, button):
         current_shot = self._anim.shot
+        current_index = current_shot.montage.index.get()
         shots = current_shot.sequence.shots
         shots = shots.mapped_items()
-        previous, next = [], []
+        bab_shots = list()
+        range = int((self.nb_shots.get()-1) / 2)
         for shot in shots:
-            if shot.montage.index.get() == current_shot.montage.index.get() - 1:
-                previous.append(shot.anim.blast.folder.get_valid_dirname())
-            elif shot.montage.index.get() == current_shot.montage.index.get() + 1:
-                next.append(shot.anim.blast.folder.get_valid_dirname())
-            if previous and next:
-                break
-        return previous + [self._anim.blast.folder.get_valid_dirname()] + next
+            shot_index = shot.montage.index.get()
+            if shot_index >= current_index - range:
+                bab_shots.append((shot_index, shot.anim.blast.folder.get_valid_dirname()))
+            elif shot_index <= current_index + range:
+                bab_shots.append((shot_index, shot.anim.blast.folder.get_valid_dirname()))
+        return [x[1] for x in sorted(bab_shots, key=lambda x: x[0])]
 
 
 class Anim(ShotTask):
