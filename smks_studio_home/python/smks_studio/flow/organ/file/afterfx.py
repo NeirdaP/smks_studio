@@ -4,6 +4,7 @@ import os
 
 import kabaret.flow as flow
 
+from .file import PushAction, PullAction, TrashLocalAction
 
 from .reversion_file import ReversionFile
 from ..action.afterfx import AfterFXEdit
@@ -42,6 +43,9 @@ class AfterFXScript(ReversionFile):
     task = flow.Parent()
     edit = flow.Child(AfterFXEdit)
     initialize = flow.Child(InitializeScriptAction)
+    pull_action = flow.Child(PullAction).ui(label="Pull to Local")
+    trash_local_file = flow.Child(TrashLocalAction)
+    push_action = flow.Child(PushAction).ui(label="Push to Server", hidden=True)
 
     SEQ_MATCHER = None
 

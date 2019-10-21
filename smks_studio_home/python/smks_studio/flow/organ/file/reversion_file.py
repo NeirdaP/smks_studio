@@ -49,6 +49,9 @@ class _AbstractPublishAction(flow.Action):
     def _file_object(self):
         raise NotImplementedError
 
+    def allow_context(self, context):
+        return self._file_object().is_reversioned.get() and self._file_object().can_publish()
+
     def get_buttons(self):
         if not self._file_object().is_reversioned.get():
             self.message.set('The file is not Reversioned, cannot publish it.')
@@ -136,6 +139,30 @@ class ValidateAction(flow.Action):
         else:
             self._history._file.touch()  # update parent summary
             return self._history._file.trigger_on_validate()
+
+
+class ValidateLastVersion(flow.Action):
+
+    _reversionned_object = flow.Parent()
+
+    ICON = 'rvs_valid'
+
+    def allow_context(self, context):
+        return not self._reversionned_object.locked_by.get()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        revision_name = self._reversionned_object.get_last_version().name
+        try:
+            self._reversionned_object.do_validate(revision_name)
+        except Exception as err:
+            self.message.set('ERROR: '+str(err))
+            raise
+        else:
+            self.message.set('Revision Validated.')
+            self._reversionned_object.touch()
 
 
 class AddVersionAction(flow.Action):
@@ -606,6 +633,7 @@ class AddToReVersionAction(flow.Action):
 
 
 class StealWorkAction(flow.Action):
+    ICON = 'steal'
     SHOW_IN_PARENT_INLINE = False
 
     _file = flow.Parent()
@@ -1242,9 +1270,7 @@ class ReversionFile(_Reversion_MIXIN, File):
         .ui(editable=False, editor="bool", hidden=True)
 
     explore = File.explore
-    pull_action = File.pull_action
 
-    push_action = flow.Child(PushAndAskPublishAction).ui(hidden=True)
     _push_and_publish = flow.Child(PushAndPublishAction)
 
     is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
@@ -1255,11 +1281,14 @@ class ReversionFile(_Reversion_MIXIN, File):
     trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
     history = flow.Child(HistoryGroup).ui(hidden=True)
     open_history = flow.Child(OpenHistoryAction)
-    dependencies = flow.Child(File.dependencies.related_type)
 
     publish = flow.Child(PublishSceneAction)
+    validate_last_version = flow.Child(ValidateLastVersion)
 
     push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
+
+    with flow.group('utils'):
+        dependencies = flow.Child(File.dependencies.related_type)
 
     def object_from_path(self, path):
         basename = os.path.basename(path)
@@ -1309,6 +1338,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
     open_history = flow.Child(OpenHistoryAction)
 
     publish = flow.Child(PublishFolderAction)
+    validate_last_version = flow.Child(ValidateLastVersion)
 
     def get_version_folder(self, version, revision=None, in_repo=False):
         '''

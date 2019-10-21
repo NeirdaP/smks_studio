@@ -14,32 +14,12 @@ from ...action.edit_action import ExploreEditAction
 from ...muster import submit as muster_submit
 
 
-class ValidateLastVersion(flow.Action):
-
-    _reversionned_object = flow.Parent()
-
-    ICON = 'rvs_valid'
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        revision_name = self._reversionned_object.get_last_version().name
-        try:
-            self._reversionned_object.do_validate(revision_name)
-        except Exception as err:
-            self.message.set('ERROR: '+str(err))
-            raise
-        else:
-            self.message.set('Revision Validated.')
-            self._reversionned_object.touch()
 
 
 class RenderLayer(ReviewableFolder):
 
     render = flow.Parent(2)
     open = flow.Child(PDPlayer)
-    validate_last_version = flow.Child(ValidateLastVersion)
     _products_info = flow.Param({})
 
     DEFAULT_PASS = ('rgb', 'rgba')
