@@ -529,12 +529,8 @@ class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
-    supa_save = flow.Child(SupaSaveClientAction)
-    # export_to_asset_mod = flow.Child(ExportToAssetMod)
     export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
-
     vrak_tools = flow.Child(MayaContextVrakTools)
-    open_library = flow.Child(OpenLibraryBrowserAction)
 
 
 class MayaWorkCaseContextTools(MayaContextTools):
@@ -1064,7 +1060,7 @@ class LightingMayaShotTaskScene(MayaShotTaskScene):
     ICON = 'maya_lighting'
 
     export_vray_attributes = flow.Child(ExportVrayAttributesAction)
-    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs)
+    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs).ui(hidden=True)
 
 
 class Lighting(ShotTask):
@@ -1086,7 +1082,7 @@ class Lighting(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     open_render = flow.Child(OpenRender)
-    layers = flow.Child(RenderGroupRenderLayers).ui(hidden=False)
+    layers = flow.Child(RenderGroupRenderLayers)
 
     render = flow.Child(LightingMusterSubmit).ui(hidden=False)
 

@@ -83,11 +83,19 @@ class ParentLoggedFuncAction(flow.Action):
         self._log_fh.write(message)
 
 
-
 class SyncWithDiskAction(ParentLoggedFuncAction):
 
     ICON = ('icons.gui', 'user-admin')
 
     FUNC_NAME = '_sync_with_disk'
+
+
+class OnValidateOptions(flow.Object):
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
+
 
 

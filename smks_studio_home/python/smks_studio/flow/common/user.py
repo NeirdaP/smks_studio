@@ -247,13 +247,14 @@ class WorkingProjects(flow.Map):
 class UserType(flow.values.ChoiceValue):
     _user = flow.Parent()
 
-    ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Prod', 'Tech', 'Sup', 'Other'
+    ARTIST, LEAD_ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Lead Artist', 'Prod', 'Tech', 'Sup', 'Other'
     CHOICES = {
         OTHER: 0,
         ARTIST: 1,
-        PROD: 2,
-        SUP: 3,
-        TECH: 4
+        LEAD_ARTIST: 2,
+        PROD: 3,
+        SUP: 4,
+        TECH: 5
     }
 
     @classmethod
