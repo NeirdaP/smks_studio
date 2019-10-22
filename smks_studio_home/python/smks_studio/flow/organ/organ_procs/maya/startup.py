@@ -10,8 +10,8 @@ _MWW = None
 _SESSION = None
 
 
-def exec_instruction(instruction_string):
-    exec(instruction_string, globals(), {})
+def exec_instruction(instruction_string, locals):
+    exec(instruction_string, globals(), locals)
 
 
 def install_kabaret_client():
@@ -81,7 +81,7 @@ def install_kabaret_client():
             settings = QtCore.QSettings()
             showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
             if showRepr and 'left' not in showRepr:
-                exec_instruction('self.' + showRepr)
+                exec_instruction('self.' + showRepr, {'self': self})
             return self
 
         def moveEvent(self, event):

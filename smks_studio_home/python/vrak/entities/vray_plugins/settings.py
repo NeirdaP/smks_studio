@@ -5,6 +5,8 @@ from .factory import VrayPluginFactory
 
 from ..value_types import AColor, Color, Matrix, Vector
 
+from six import iteritems
+
 
 class _VraySettingEntity(Settings):
 
@@ -630,7 +632,7 @@ class EnsureRenderElements(_VraySettingEntity):
             return self.params[name]
         
         def __iter__(self):
-            return self.params.items()
+            return iteritems(self.params)
                 
     _CHANNEL_PRESETS = {
         'specular': Preset(
