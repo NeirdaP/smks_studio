@@ -426,8 +426,8 @@ class MusterTemplate(flow.values.ChoiceValue):
 
     CHOICES = {
         'Maya Mental Ray': 1,
-        'Maya VRay': 37,
-        'Maya 2018 VRay': 2018,
+        'Maya VRay': 2048,
+        'Maya 2018 VRay': 2048,
         'Nuke': 40,
         'Bash': 42
     }
