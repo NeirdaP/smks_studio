@@ -19,19 +19,20 @@ import logging
 try:
     logging.debug("Initialize Organ Embedded")
     try:
-        smks_studio_home = os.environ['SMKS_STUDIO_HOME']
-    except KeyError:
-        raise Exception('Could not find SMKS_STUDIO_HOME environment variable.')
-    else:
-        if not os.path.exists(smks_studio_home):
-            raise Exception(
-                'Invalid SMKS_STUDIO_HOME environment variable value,'
-                ' path %r does not exists.' % (smks_studio_home,)
-            )
-        if smks_studio_home not in sys.path:
+        import smks_studio
+    except ImportError:
+        try:
+            smks_studio_home = os.environ['SMKS_STUDIO_HOME']
+        except KeyError:
+            raise Exception('Could not find SMKS_STUDIO_HOME environment variable.')
+        else:
+            if not os.path.exists(smks_studio_home):
+                raise Exception(
+                    'Invalid SMKS_STUDIO_HOME environment variable value,'
+                    ' path %r does not exists.' % (smks_studio_home,)
+                )
             sys.path.append(smks_studio_home)
-            import smks_studio
-            
+
     import smks_studio.flow.organ.organ_procs.maya.startup
     smks_studio.flow.organ.organ_procs.maya.startup.generic_init()
 
