@@ -261,6 +261,27 @@ class PluginEnvironments(flow.Map):
         return PluginEnvironment
 
 
+class MusterTemplate(flow.values.ChoiceValue):
+
+    CHOICES = {
+        'Maya Mental Ray': 1,
+        'Maya VRay': 2048,
+        'Maya 2018 VRay': 2048,
+        'Nuke': 4096,
+        'Bash': 42
+    }
+
+    @classmethod
+    def default(cls):
+        return next(iter(cls.CHOICES.keys()))
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_template_id(self):
+        return self.CHOICES.get(self.get())
+
+
 class Environment(flow.Object):
 
     version = flow.Param("")

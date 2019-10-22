@@ -3,7 +3,7 @@ import logging
 
 from kabaret import flow
 
-from . import EditorEnvironments, Environment
+from . import EditorEnvironments, Environment, MusterTemplate
 
 
 class AddNukeEnvironment(flow.Action):
@@ -55,6 +55,7 @@ class NukeEnvironments(EditorEnvironments):
 class NukeEnvironment(Environment):
 
     version = flow.Param("10.5v5", value_type=Environment.version.related_type).watched()
+    muster_template = flow.Param("Nuke", MusterTemplate)
     script_root_path = flow.Param("")
     additionnal_python_path = flow.Param([])
     project_tools_path = flow.Computed()

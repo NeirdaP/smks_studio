@@ -521,7 +521,7 @@ class Muster(flow.Object):
         return jobs_id
 
     def submit_nuke_job(
-            self,
+            self, template_id,
             dept, project_tools_path,
             script_object, output_path, version,
             render_node_names,
@@ -591,7 +591,7 @@ class Muster(flow.Object):
 
         jobs_id = self.run_mpython(
             submit_job.__file__.replace('.pyc', '.py'),
-            template_id=40, project_name=project_name,
+            template_id=template_id, project_name=project_name,
             env=job_env, jobs=jobs,
             job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
             priority=priority, packet_size=packet_size, pools=pools,

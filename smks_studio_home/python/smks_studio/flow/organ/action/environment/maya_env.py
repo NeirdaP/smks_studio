@@ -3,7 +3,7 @@ import logging
 
 from kabaret import flow
 
-from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments
+from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments, MusterTemplate
 
 
 class AddMayaEnvironment(flow.Action):
@@ -420,28 +420,6 @@ class MayaPlugins(PluginEnvironments):
             style['Status_background-color'] = (80, 130, 75)
             style['Status_foreground-color'] = (200, 210, 208)
             style['icon'] = ('icons.status', 'DONE')
-
-
-class MusterTemplate(flow.values.ChoiceValue):
-
-    CHOICES = {
-        'Maya Mental Ray': 1,
-        'Maya VRay': 2048,
-        'Maya 2018 VRay': 2048,
-        'Nuke': 40,
-        'Bash': 42
-    }
-
-    @classmethod
-    def default(cls):
-        return next(iter(cls.CHOICES.keys()))
-
-    def choices(self):
-        return self.CHOICES.keys()
-
-    def get_template_id(self):
-        return self.CHOICES.get(self.get())
-
 
 class MayaEnvironment(Environment):
     version = flow.Param("2015", value_type=Environment.version.related_type).watched()

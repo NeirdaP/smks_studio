@@ -562,9 +562,10 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         paused = settings_dict['job.paused']
 
         env = script_object.nuke_edit.get_environment()
+        template_id = int(env.muster_template.get_template_id())
 
         job_ids = muster.submit_nuke_job(
-            dept, project_tools_path,
+            template_id, dept, project_tools_path,
             script_object, output_path, version,
             render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
