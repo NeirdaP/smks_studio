@@ -392,8 +392,6 @@ class Environment(flow.Object):
         raise RuntimeError("Cannot find executable")
 
     def get_env(self, context, for_rendering=False, base_environment=None):
-        from smks_studio.flow.organ.utils.python.install_env import SMKS_PYTHON_PATH
-
         if base_environment:
             self._env = base_environment
         else:
@@ -408,7 +406,8 @@ class Environment(flow.Object):
                     new_env[key] = ';'.join(path for path in value.split(';') if 'D:' not in path and 'C:' not in path)
                 elif 'D:' in value or 'C:' in value:
                     del new_env[key]
-            self.add_environment_path(new_env, 'PYTHONPATH', SMKS_PYTHON_PATH)
+            if 'PYTHONPATH' in new_env:
+                del new_env['PYTHONPATH']
         self._env = new_env
         return self._env
 
