@@ -289,7 +289,7 @@ class Environment(flow.Object):
 
     @staticmethod
     def add_environment_path(environ, key, value):
-        if environ.get(key):
+        if key in environ:
             environ[key] = ';'.join((os.environ[key], value))
         else:
             environ[key] = value
