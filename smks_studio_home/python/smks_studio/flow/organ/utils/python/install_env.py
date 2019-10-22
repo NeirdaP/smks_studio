@@ -28,7 +28,7 @@ def install_maya_python_environment():
     import sys
 
     system_python_dir = os.getenv("PYTHONDIR")
-    if '3' in os.path.basename(system_python_dir):
+    if not system_python_dir or '3' in os.path.basename(system_python_dir):
         system_python_dir = os.getenv("PYTHON2DIR", DEFAULT_PYTHON_DIR)
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
