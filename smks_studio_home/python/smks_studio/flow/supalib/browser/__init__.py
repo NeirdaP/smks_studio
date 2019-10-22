@@ -1,6 +1,7 @@
 import os
 import shutil
 import hashlib
+from six import string_types as basestring
 from datetime import date
 from collections import OrderedDict
 

@@ -6,8 +6,8 @@ import kabaret.flow as flow
 
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
-from browser import Libraries
-from browser.completion_editor import CompletionEditor
+from .browser import Libraries
+from .browser.completion_editor import CompletionEditor
 
 
 class ChangeLibraryPath(flow.Action):
