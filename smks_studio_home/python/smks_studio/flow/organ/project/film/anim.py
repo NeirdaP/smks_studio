@@ -566,8 +566,6 @@ class ExportToAssetMod(flow.Action):
         for object in bksn_content:
             if cmds.ls(object):
                 to_select.append(object)
-            else:
-                print "WARNING: Cannot find %r !" % object
         cmds.select(to_select)
         add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
 
@@ -601,7 +599,6 @@ class ExportToAssetMod(flow.Action):
                 parents = parents + cmds.listRelatives(parents[-1], parent=True, fullPath=True)
             for parent in parents:
                 try:
-                    print "Deleting", parent
                     cmds.delete(parent)
                 except (ValueError, RuntimeError):
                     pass

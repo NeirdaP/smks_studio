@@ -243,7 +243,6 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         selected = cmds.ls(selected, geometry=True)
         if not selected:
             return False, 'Please select something'
-        print selected
         return True, ''
 
     def configure_dialog(self, dialog):
@@ -569,14 +568,12 @@ class RenderThumbnailAction(ThumbnailAction):
                 created_objects += maya_utils.create_template_camera(created_objects)
                 cmds.undoInfo(closeChunk=True)
             except RuntimeError as e:
-                print e
                 cmds.undoInfo(closeChunk=True)
                 cmds.undo()
             else:
                 maya_utils.render_vray(os.path.join(tmp_folder, 'thumbnail'), 512, 512)
                 cmds.undo()
                 rendered = os.listdir(tmp_folder)
-                print rendered
                 if rendered:
                     self._file.set_thumbnail(os.path.join(tmp_folder, rendered[0]))
                     break
@@ -765,7 +762,7 @@ class InitMayaSettings(flow.Action):
         from ..organ_procs.assets.maya import apply_maya_settings
 
         def messager(message):
-            print message
+            print(message)
 
         apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
 

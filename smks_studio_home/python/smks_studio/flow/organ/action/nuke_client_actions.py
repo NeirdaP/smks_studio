@@ -13,7 +13,6 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
         nuke = importlib.import_module("nuke")
     except ImportError:
         import traceback
-        print 'Please run this in Nuke/nError:/n'
         traceback.print_exc()
         return
 
@@ -170,7 +169,6 @@ class NukeFile(LibraryFile):
         path = self.path.get()
         imported = []
 
-        print self._files
         if isinstance(self._files, ImagesList):
             image = path.split('.')
             if len(image) < 3:

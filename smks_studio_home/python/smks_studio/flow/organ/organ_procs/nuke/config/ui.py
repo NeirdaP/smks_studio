@@ -125,12 +125,10 @@ class NukeWindowManager(MainWindowManager):
                 super(WrapperWidget, self).__init__(parent)
                 layout = QtWidgets.QVBoxLayout(self)
                 self.setLayout(layout)
-                print self.VIEW
 
             def showEvent(self, event):
                 super(WrapperWidget, self).showEvent(event)
                 self.layout().addWidget(self.VIEW)
-                print self.VIEW
 
         setattr(self.__class__, view.view_type_name(), WrapperWidget)
         widget = module_import() + "NukeWindowManager." + view.view_type_name()
@@ -151,11 +149,9 @@ class NukeWindowManager(MainWindowManager):
                 return
 
         def addPanel():
-            print widget
             return Panel(widget, name, id).addToPane()
 
         nukescripts.panels.registerPanel(id, addPanel)
-        print widget
         return Panel(widget, name, id).addToPane(property_pane)
 
 
