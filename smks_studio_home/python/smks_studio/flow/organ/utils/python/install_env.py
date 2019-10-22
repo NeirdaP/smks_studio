@@ -1,7 +1,7 @@
 from __future__ import print_function
 
 
-SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio"
+SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonKBR"
 
 
