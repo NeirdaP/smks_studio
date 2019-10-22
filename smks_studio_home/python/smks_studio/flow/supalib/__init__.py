@@ -7,7 +7,6 @@ import kabaret.flow as flow
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
 from .browser import Libraries
-from .browser.completion_editor import CompletionEditor
 
 
 class ChangeLibraryPath(flow.Action):
@@ -45,6 +44,7 @@ class SupalibProject(flow.Object):
 
     def __init__(self, *args, **kwargs):
         from kabaret.app.ui.gui.widgets.editors import editor_factory
+        from .browser.completion_editor import CompletionEditor
 
         super(SupalibProject, self).__init__(*args, **kwargs)
         editor_factory().register_editor_type(CompletionEditor)
