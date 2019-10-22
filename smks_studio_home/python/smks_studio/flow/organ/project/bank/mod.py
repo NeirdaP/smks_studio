@@ -80,6 +80,9 @@ class OpenSceneAction(flow.Action):
         return buttons
 
     def run(self, button):
+        if not self._mod_parent.scene.exists.get():
+            self._mod_parent.scene.initialize.run('')
+            self._mod_parent.touch()
         return self._mod_parent.scene.maya_edit.run(button)
 
 
