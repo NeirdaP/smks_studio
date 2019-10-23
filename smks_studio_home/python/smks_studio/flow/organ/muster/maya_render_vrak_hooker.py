@@ -36,10 +36,10 @@ def get_muster_pre_render_cmd(stage_path, render_eid, project_name, project_pyth
     PROJECT_PYTHON_PATH = project_python_path
 
     pre_render_cmd = (
-        '"python \"'
+        '"python \\"'
         'import %s as hooker; '
         'hooker.vrak_pre_render_cmd(\\\'%s\\\', \\\'%s\\\', \\\'%s\\\', \\\'%s\\\'); '
-        '\""' % (
+        '\\""' % (
             hooker_name, clean_path(stage_path), render_eid,
             PROJECT_NAME, clean_path(PROJECT_PYTHON_PATH)
         )
