@@ -250,8 +250,5 @@ def submit_job(session, template_id, project_name, env, parent_id,
             MClientAPI.Disconnect(session)
             MClientAPI.ShutdownLibrary()
         raise
-    if session:
-        MClientAPI.Disconnect(session)
-        MClientAPI.ShutdownLibrary()
     return newJob.getJobId()
 

@@ -106,3 +106,5 @@ if __name__ == '__main__':
                    json.loads(values.kwargs.replace(double_quote_token, '"'))
     load_source_as_module(values.script, os.path.splitext(os.path.basename(values.script))[0], False)\
         .main(session, MClientAPI, MTemplateAPI, *args, **kwargs)
+    MClientAPI.Disconnect(session)
+    MClientAPI.ShutdownLibrary()
