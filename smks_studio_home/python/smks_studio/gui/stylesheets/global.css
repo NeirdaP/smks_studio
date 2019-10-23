@@ -7,7 +7,7 @@ QAbstractButton {
     border: none;
 }
 
-QLineEdit, QAbstractViewItem, QAbstractScrollArea
+QLineEdit, QAbstractViewItem, QAbstractScrollArea, QComboBox
 {
     background-color: palette(base);
     color: palette(text);
@@ -180,10 +180,4 @@ QMainWindow::separator {
 
 QMainWindow::separator:hover {
     background: palette(dark);
-}
-
-/** Input **/
-QComboBox {
-    background: palette(button);
-    color: palette(button-text);
 }
