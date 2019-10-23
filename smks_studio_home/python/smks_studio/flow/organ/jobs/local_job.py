@@ -254,7 +254,7 @@ class OrganLocalJob(LocalJob):
                                                             subprocess.list2cmdline(command_args))
         env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
 
-        subprocess.Popen(command_args, shell=shell, env=env_dict)
+        return subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
 class MayaLocalJob(LocalJob):
@@ -286,7 +286,7 @@ class MayaLocalJob(LocalJob):
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
 
-        subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
+        return subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
 
 
 class NukeLocalJob(LocalJob):
@@ -308,7 +308,7 @@ class NukeLocalJob(LocalJob):
 
         logging.getLogger('kabaret.smks_studio.nuke').debug('### NukeLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
-        subprocess.Popen(command_args, shell=shell, env=env_dict)
+        return subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
 class ClearJobsAction(flow.Action):

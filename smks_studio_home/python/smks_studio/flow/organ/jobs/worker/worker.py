@@ -123,6 +123,7 @@ class WorkerSession(KabaretSession):
         handler.setLevel(logging.INFO)
         self.logger.addHandler(handler)
         sys.stdout.write("Start LOGGING\n")
+        self.message("Start LOGGING %r\n" % self._log_filename)
 
     def close_log(self):
         import sys
