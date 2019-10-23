@@ -8,6 +8,7 @@ import kabaret.flow as flow
 from .bank import Banks
 from .edith import Edith
 from .film import Films
+from .film.batch import BatchesMap
 from .settings import Settings
 from .admin import Admin
 from .proj_vraks import ProjVraks
@@ -106,6 +107,7 @@ class OrganProject(flow.Object, FolderMixin):
     films = flow.Child(Films).ui(sort_by="Name")
 
     edith = flow.Child(Edith)
+    batches_map = flow.Child(BatchesMap)
 
     open_library = flow.Child(OpenLibraryBrowserAction)
     library = flow.Child(LibraryView).ui(hidden=True)

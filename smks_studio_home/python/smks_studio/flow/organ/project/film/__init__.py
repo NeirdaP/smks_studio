@@ -13,7 +13,7 @@ from ..bank import FilmBank
 from ...file.path import FolderMixin
 from .shared_vrak import SharedVraks
 from .sequence import Sequences
-from .batch import Batches
+from .batch import Deliveries
 
 from ...utils.flow_utils import SyncWithDiskAction
 
@@ -50,7 +50,7 @@ class Film(flow.Object, FolderMixin):
     sequences = flow.Child(Sequences)
     create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
     settings = flow.Child(Settings)
-    batches = flow.Child(Batches)
+    batches = flow.Child(Deliveries)
 
     def get_settings(self):
         return self.settings

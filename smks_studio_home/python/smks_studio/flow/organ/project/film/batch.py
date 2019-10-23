@@ -312,7 +312,7 @@ class AddNewBatchAction(flow.Action):
             return self.get_result()
 
 
-class BatchesMap(flow.Map):
+class Batches(flow.Map):
 
     add_new_batch = flow.Child(AddNewBatchAction)
 
@@ -327,7 +327,7 @@ class BatchesMap(flow.Map):
         row['Destination Name'] = item.destination_name.get()
 
     def add(self, name, object_type=None):
-        batch = super(BatchesMap, self).add(name, object_type)
+        batch = super(Batches, self).add(name, object_type)
         batch.creation_date.set(time.time())
         return batch
 
@@ -341,16 +341,62 @@ class DropFile(flow.ConnectAction):
         pass
 
 
-class Batches(flow.Object, FolderMixin):
+class Deliveries(flow.Object, FolderMixin):
 
     _drop_file_action = flow.Child(DropFile)
 
     destination_folder = flow.Param('')
     batch_script = flow.Param('').ui(editor='textarea')
-    batches = flow.Child(BatchesMap)
+    batches = flow.Child(Batches)
+
+    def __init__(self, parent, name):
+        super(Deliveries, self).__init__(parent, name)
+        if not self.destination_folder.get():
+            self.destination_folder.set_default_value(os.path.join(self.root().project().get_work_path(), "EXPORT"))
 
     def accept_object(self, o):
         return isinstance(o, flow.Object)
 
     def script(self):
         return self.batch_script.get()
+
+
+class AddNewBatchesAction(flow.Action):
+
+    _batches = flow.Parent()
+
+    batches_name = flow.Param('Delivery')
+
+    CANCEL, OK = "Cancel", "Add"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Add new Batches:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.OK:
+            if not self.batches_name.get():
+                self.message.set("<font color='orange'>Please set a name :/</font>")
+                return self.get_result(close=False)
+            batch_name = 'Batches_%s' % self.batches_name.get().replace('/','_').replace(' ', '__')
+            if self._batches.has_mapped_name(batch_name):
+                self.message.set("<font color='orange'>The batch %r already exists/</font>" % batch_name)
+                return self.get_result(close=False)
+            self._batches.add(batch_name)
+            self._batches.touch()
+            return self.get_result()
+
+
+class BatchesMap(flow.Map):
+
+    add_new_batches = flow.Child(AddNewBatchesAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return Deliveries
+
+    def add(self, name, object_type=None):
+        return super(BatchesMap, self).add(name, object_type)
