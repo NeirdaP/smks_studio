@@ -10,6 +10,10 @@ from ..qt import QtCore, QtWidgets, QtGui
 from ...app.view import ViewMixin
 
 
+def exec_instructions(instructions_string, locals):
+    exec(instructions_string, globals(), locals)
+
+
 class ConsoleView(QtWidgets.QPlainTextEdit, ViewMixin):
     """
     Simple PyQt-based Python interpreter widget with predefined alembic contexts. 
@@ -164,7 +168,7 @@ You can use 'app' to access the application, and 'stage' to access the current l
                         self.appendPlainText(repr(result))
                         self.namespace['_'] = result
                 except SyntaxError:
-                    exec(command, self.namespace)
+                    exec_instructions(command, self.namespace)
             except SystemExit:
                 self.close()
             except:
