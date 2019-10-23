@@ -1,36 +1,32 @@
 
-def rreload(module, level=-1, loaded=None):
+def rreload(module, loaded=None):
     import sys
+    from importlib import import_module
     from types import ModuleType
     from six.moves import reload_module
-    import os
-    import socket
-    python_dir = os.path.dirname(os.path.dirname(socket.__file__))
-
-    if level == 0:
-        return
 
     if loaded is None:
         loaded = set()
 
-    """Recursively reload modules."""
-    for attribute_name in dir(module):
-        attribute = getattr(module, attribute_name)
-
-        try:
-            if attribute.__name__ in loaded:
-                continue
-        except AttributeError:
+    if type(module) is not ModuleType:
+        if module in sys.modules:
+            module = sys.modules[module]
+        else:
             return
 
-        if type(attribute) is ModuleType:
-            if hasattr(attribute, '__file__'):
-                attr_file = attribute.__file__
-                if attr_file.startswith(python_dir):
-                    continue
-            if attribute.__name__ in sys.modules:
-                del sys.modules[attribute.__name__]
-        loaded.add(attribute.__name__)
+    to_reload = dict()
+    """Recursively reload modules."""
+    parent_module = module.__name__ + '.'
+    for k, sub_module in sys.modules.items():
+        if sub_module and sub_module.__name__ not in loaded and k.startswith(parent_module):
+            to_reload[sub_module.__name__] = dir(sub_module)
+            loaded.add(sub_module.__name__)
 
-    if module.__name__ in sys.modules:
-        del sys.modules[module.__name__]
+    for sub_module in to_reload:
+        del sys.modules[sub_module]
+    for sub_module, attributes in to_reload.items():
+        import_module(sub_module)
+
+    module_name = module.__name__
+    del sys.modules[module_name]
+    import_module(module_name)

@@ -353,19 +353,15 @@ class SmksFlow(Flow):
         return result
 
     def reload_project(self, project_name):
-        from importlib import import_module
+        from six.moves import reload_module
+
         from smks_studio.utils import rreload
         from smks_studio import flow
 
-        self.flush_projects()
-        rreload(flow)
-        for module_name in os.listdir(os.path.dirname(flow.__file__)):
-            try:
-                module = import_module(flow.__name__ + "." + module_name)
-            except ImportError:
-                pass
-            else:
-                rreload(module)
+        if project_name in self.project_roots:
+            project_module = self.project_roots[project_name].project().__module__
+            self.flush_projects()
+            rreload(project_module)
         self.get_project_root(project_name, reload_first=False)
 
 
