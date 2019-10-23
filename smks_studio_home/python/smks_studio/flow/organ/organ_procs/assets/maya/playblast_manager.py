@@ -316,11 +316,11 @@ class BlastInfos(object):
         logging.getLogger('kabaret.organ.playblast').debug('Creating Blast Infos: %s', blast_path)
         os.makedirs(blast_path)
         blast = cls()
-        blast.path = blast_path
+        blast.path = os.path.abspath(blast_path)
         blast.exists = True
         
         blast.user = os.environ['USERNAME']
-        blast.scene_path = scene_path
+        blast.scene_path = os.path.abspath(scene_path)
         blast.published_version = None
         blast.camera = camera
         blast.sound = sound
@@ -502,7 +502,7 @@ class PlayBlastManager(object):
 
         self.default_camera = default_camera
         self.local_path = local_path
-        self.scene_path = scene_path
+        self.scene_path = os.path.abspath(scene_path)
     
     def _get_maya(self):
         try:
