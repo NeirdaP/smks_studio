@@ -346,7 +346,9 @@ class Deliveries(flow.Object, FolderMixin):
     _drop_file_action = flow.Child(DropFile)
 
     destination_folder = flow.Param('')
-    batch_script = flow.Param('').ui(editor='textarea')
+    batch_script = flow.Param('# out = list of files to package\n'
+                              '# flow_object = kabaret object to process\n'
+                              '# item = Batch item with status info').ui(editor='textarea')
     batches = flow.Child(Batches)
 
     def __init__(self, parent, name):
