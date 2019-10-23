@@ -75,6 +75,11 @@ class ReversionAdmin(flow.Object):
     
     mount_command = flow.Computed().ui(editor='textarea', wrap=False)
     create_mount_script = flow.Child(CreateMountScriptAction)
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
     
     def child_value_changed(self, child_value):
         if child_value == self.no_threads:
@@ -242,6 +247,11 @@ class OrganActions(flow.Object):
     
     reload = flow.Child(ReloadOrganAction)
 
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
+
 
 class ProjectMonkeyPatch(File):
     
@@ -310,7 +320,9 @@ class InitializeProject(flow.Action):
         return True
 
     def allow_context(self, context):
-        return getpass.getuser() in self.AUTORIZED_USERS
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
 
     def get_buttons(self):
         self.message.set("You are about to initialize the project in the server. Are you sure to do that ?")
@@ -463,11 +475,7 @@ class Admin(flow.Object):
     organ = flow.Child(OrganActions)
     conversion_presets = flow.Child(ConversionPresets)
 
-    # We start kabaret2.0 without MonkeyPatch support
-    # We'll re-activate them or get ride of them for good after a testing period...
-    project_monkey_patch = flow.Child(ProjectMonkeyPatch).ui(hidden=True)
-
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
-        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
