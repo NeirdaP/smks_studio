@@ -95,7 +95,7 @@ class CreateMultiAction(_CreateAssetAction):
 
     def run(self, button):
         if button == 'Create':
-            for name in self.asset_name.get().split(' '):
+            for name in self.asset_name.get().replace('\n', ' ').split(' '):
                 asset_name = str(name.strip())  # be sure to avoid unicodes!!
                 if not asset_name:
                     continue
