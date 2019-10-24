@@ -705,10 +705,6 @@ class PublishBlastAction(flow.Action):
             if sound_file:
                 log.info('Copying %s -> %s' % (sound_file, dst))
                 shutil.copy(sound_file, dst)
-        # trigger validation pipeline if needed:
-        if validate:
-            anim_scene.trigger_on_validate()
-            blast_folder.trigger_on_validate()
 
         return {
             'version': next_version,
