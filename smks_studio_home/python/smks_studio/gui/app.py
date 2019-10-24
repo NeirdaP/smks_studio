@@ -27,8 +27,7 @@ from .toolbar import SmksSessionToolBar
 from smks_studio.flow.common.user import Users, User
 
 
-from smks_studio.resources import font as _  # Import resources, Do not remove
-from smks_studio.resources import gui as _
+from smks_studio.resources import gui as _ # Import resources, Do not remove
 from smks_studio.resources import flow as _
 from smks_studio.resources import status as _
 

@@ -6,6 +6,9 @@ from kabaret.app.ui.gui.styles import Style
 from kabaret.app import resources
 
 
+from smks_studio.resources import font as _
+
+
 class SmksStyle(Style):
     '''
     This is to show how to add a style to the app, and make it the default one.
