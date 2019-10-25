@@ -548,11 +548,11 @@ class BABPDPlayer(PDPlayer):
                 with open(meta_file) as fp:
                     data = json.load(fp)
                 sound = data.get("sound")
-                if sound and sound not in sounds:
+                if sound and sound["filename"] not in sounds:
                     sound_path = os.path.join(directory, sound["filename"])
                     command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
                                 "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
-                    sounds.add(sound)
+                    sounds.add(sound["filename"])
             command.append(filename)
 
             if data:
