@@ -3,7 +3,6 @@ def rreload(module, loaded=None):
     import sys
     from importlib import import_module
     from types import ModuleType
-    from six.moves import reload_module
 
     if loaded is None:
         loaded = set()

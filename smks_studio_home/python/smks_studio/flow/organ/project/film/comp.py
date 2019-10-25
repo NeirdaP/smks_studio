@@ -95,10 +95,9 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
     worker.action.handle_job_ended()
 
 
+
+
 class RenderChoices(flow.values.ChoiceValue):
-    """
-    This ChoiceValue get all render folders available for the Compo which use it (Parent(2))
-    """
 
     _comp = flow.Parent(2)
 
@@ -109,13 +108,16 @@ class RenderChoices(flow.values.ChoiceValue):
     def choices(self):
         if not self.folders:
             self.folders.clear()
-            renders = self._comp.render.history.mapped_names()
+            renders = self._comp.layers.mapped_names()
             if renders:
-                first_render = self._comp.render.history.get_mapped(renders[0])
-                content = first_render.content.mapped_names()
-                for entry in content:
-                    self.folders[first_render.content.get_mapped(entry).basename.get()] \
-                        = first_render.content.get_mapped(entry)
+                for render_name in renders:
+                    render = self._comp.layers.get_mapped(render_name)
+                    history = render.history.mapped_names()
+                    if history:
+                        entry = render.history.get_mapped(history[0])
+                        content = entry.content.mapped_names()
+                        if content:
+                            self.folders[render_name] = entry.content.get_mapped(content[0])
         return self.folders.keys()
 
     def get_folder_to_open(self):
@@ -125,13 +127,36 @@ class RenderChoices(flow.values.ChoiceValue):
             return None
 
 
+class LayerChoice(flow.values.ChoiceValue):
+    _comp = flow.Parent(2)
+    _open_render = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(LayerChoice, self).__init__(parent, name)
+        self._folders_cache = []
+
+    def choices(self):
+        if not self._folders_cache:
+            layer_name = self._open_render.folder.get()
+            if not self._comp.layers.has_mapped_name(layer_name):
+                return []
+            layer = self._comp.layers.get_mapped(layer_name)
+            self._folders_cache = sorted(
+                layer.find_sequence_folders(layer.path(), layer.get_extension()))
+            if not self.get():
+                self.set_default_value(self._folders_cache[0])
+                for pass_folder in RenderLayer.DEFAULT_PASS:
+                    if pass_folder in self._folders_cache:
+                        self.set_default_value(pass_folder)
+                        break
+        return self._folders_cache
+
+
 class OpenRender(flow.Action):
-    """
-    Open the selected render folder with PDPlayer
-    """
 
     _comp = flow.Parent()
-    folder = flow.Param("", RenderChoices)
+    folder = flow.Param("", RenderChoices).watched(True)
+    layer = flow.Param("", LayerChoice)
 
     CANCEL_BTN = 'Cancel'
 
@@ -155,6 +180,12 @@ class OpenRender(flow.Action):
         else:
             self.message.set("Please choose a folder")
             return self.get_result(close=False)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.folder:
+            self.layer.touch()
+        else:
+            super(OpenRender, self).child_value_changed(child_value)
 
 
 class OnValidateParams(flow.Object):

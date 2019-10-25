@@ -926,10 +926,37 @@ class RenderChoices(flow.values.ChoiceValue):
         except KeyError:
             return None
 
+
+class LayerChoice(flow.values.ChoiceValue):
+    _lighting = flow.Parent(2)
+    _open_render = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(LayerChoice, self).__init__(parent, name)
+        self._folders_cache = []
+
+    def choices(self):
+        if not self._folders_cache:
+            layer_name = self._open_render.folder.get()
+            if not self._lighting.layers.has_mapped_name(layer_name):
+                return []
+            layer = self._lighting.layers.get_mapped(layer_name)
+            self._folders_cache = sorted(
+                layer.find_sequence_folders(layer.path(), layer.get_extension()))
+            if not self.get():
+                self.set_default_value(self._folders_cache[0])
+                for pass_folder in RenderLayer.DEFAULT_PASS:
+                    if pass_folder in self._folders_cache:
+                        self.set_default_value(pass_folder)
+                        break
+        return self._folders_cache
+
+
 class OpenRender(flow.Action):
 
     _lighting = flow.Parent()
-    folder = flow.Param("", RenderChoices)
+    folder = flow.Param("", RenderChoices).watched(True)
+    layer = flow.Param("", LayerChoice)
 
     CANCEL_BTN = 'Cancel'
 
@@ -953,6 +980,12 @@ class OpenRender(flow.Action):
         else:
             self.message.set("Please choose a folder")
             return self.get_result(close=False)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.folder:
+            self.layer.touch()
+        else:
+            super(OpenRender, self).child_value_changed(child_value)
 
 
 class OpenSceneAction(flow.Action):
