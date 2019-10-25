@@ -25,6 +25,12 @@ class FolderChoice(flow.values.ChoiceValue):
     def choices(self):
         if not self._folders_cache:
             self._folders_cache = self._layer.find_sequence_folders(self._layer.path(), self._layer.get_extension())
+            if not self.get():
+                self.set_default(self._folders_cache[0])
+                for pass_folder in RenderLayer.DEFAULT_PASS:
+                    if pass_folder in self._folders_cache:
+                        self.set_default(pass_folder)
+                        break
         return self._folders_cache
 
 
