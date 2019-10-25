@@ -138,6 +138,7 @@ class ValidateAction(flow.Action):
             raise RuntimeError("Cannot Re-Validate:" + msg)
         else:
             self._history._file.touch()  # update parent summary
+            self._history.touch()
             return self._history._file.trigger_on_validate()
 
 
@@ -163,6 +164,7 @@ class ValidateLastVersion(flow.Action):
         else:
             self.message.set('Revision Validated.')
             self._reversionned_object.touch()
+            self._reversionned_object.open_history.history.touch()
 
 
 class AddVersionAction(flow.Action):
@@ -1216,21 +1218,6 @@ class PushAndAskPublishAction(PushAction):
         return super(PushAndAskPublishAction, self).run(button)
 
 
-class OpenHistoryAction(flow.Action):
-    ICON = 'time'
-
-    _file = flow.Parent()
-
-    def allow_context(self, context):
-        return True
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        return self.get_result(goto=self._file.history.oid(), goto_target='_NEW_')
-
-
 class HistoryGroupVersions(ReversionFileHistory):
     ICON = 'rvs_rev'
 
@@ -1259,6 +1246,45 @@ class HistoryGroup(flow.Object):
 
     def mapped_items(self):
         return self.versions.mapped_items()
+
+
+class OpenHistoryAction(flow.Action):
+    ICON = 'time'
+
+    _file = flow.Parent()
+    history = flow.Child(HistoryGroupVersions)
+
+    OK = 'Close'
+
+    def columns(self):
+        return self.versions.columns()
+
+    def clear_cache(self):
+        self.versions.clear_cache()
+
+    def has_mapped_name(self, name):
+        return self.versions.has_mapped_name(name)
+
+    def mapped_names(self, page_num=0, page_size=None):
+        return self.versions.mapped_names(page_num, page_size)
+
+    def get_mapped(self, name):
+        return self.versions.get_mapped(name)
+
+    def mapped_items(self):
+        return self.versions.mapped_items()
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.OK]
+
+    def run(self, button):
+        return self.get_result()
 
 
 class ReversionFile(_Reversion_MIXIN, File):
