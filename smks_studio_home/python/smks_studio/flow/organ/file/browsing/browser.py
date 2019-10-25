@@ -573,6 +573,38 @@ class BABPDPlayer(PDPlayer):
         return command
 
 
+class VersionChoice(flow.values.ChoiceValue):
+    DEFAULT = '<New Version>'
+
+    _player_action = flow.Parent()
+
+    def choices(self):
+        versions = self._player_action._get_versioned_folder().get_incremental_versions()
+        return versions
+
+    def set_new_version(self):
+        self.set(self.choices()[0])
+
+    def get(self):
+        v = super(VersionChoice, self).get()
+        choices = self.choices()
+        if v not in choices:
+            v = choices[0]
+        return v
+
+    def set(self, value):
+        choices = self.choices()
+        if value not in choices:
+            value = choices[0]
+        super(VersionChoice, self).set(value)
+
+    def resolve_version(self):
+        value = self.get()
+        if value == self.DEFAULT:
+            value = self.choices()[0]
+        return value
+
+
 class PDPlayerVersions(PDPlayer):
     '''
     NB: This will only work with png images :/
@@ -580,33 +612,22 @@ class PDPlayerVersions(PDPlayer):
 
     EDITOR_NAME = 'PDPlayer Versions'
 
+    version = flow.Param('', VersionChoice)
+
+    CANCEL, OK = 'Cancel', 'Play'
+
     def needs_dialog(self):
         return True
 
     def _get_versioned_folder(self):
         raise NotImplementedError()
-    
-    def get_buttons(self):
-        folder = self._get_versioned_folder()
-        if not folder.is_reversioned.get():
-            return ['Folder not reversioned :/']
 
-        versions = folder.get_user_version_names()
-        if os.path.exists(folder.get_valid_filename()):
-            versions = ['VALID']+versions
-        if not versions:
-            versions = ['No Version Found :/'] 
-        return versions
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
 
     def _get_edited_path(self, button):
-        version = button
-        if ':/' in version:
-            return super(PDPlayerVersions, self)._get_edited_path(button)
-
         folder = self._get_versioned_folder()
-        return folder.get_version_folder(version, in_repo=True)
-
-
+        return folder.get_version_folder(self.version.get(), in_repo=True)
 
         
 class Hannah(EditAction):
