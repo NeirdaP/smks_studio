@@ -616,6 +616,9 @@ class AddToReVersionAction(flow.Action):
 
     _file = flow.Parent()
 
+    def allow_context(self, context):
+        return not self._file.is_reversioned.get()
+
     def get_buttons(self):
         if self._file.is_reversioned.get():
             self.message.set('The file is already under ReVersion.')
@@ -1354,10 +1357,12 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
 
     _parent = flow.Parent()
 
-    is_reversioned = flow.Computed(cached=False).ui(editor='bool')
+    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
+    exists = flow.Computed().ui(hidden=True)
+    is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
     add_to_reversion = flow.Child(AddToReVersionAction)
 
-    locked_by = flow.Computed(cached=False)
+    locked_by = flow.Computed(cached=False).ui(hidden=True)
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction)
     history = flow.Child(HistoryGroup).ui(hidden=True)
@@ -1385,3 +1390,25 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
             return self
         return None
 
+    def compute_child_value(self, child_value):
+        if child_value is self.sum_up:
+            sum_up = ""
+            if not self.exists.get():
+                sum_up = "<font color='#C42'>File not initialized.</font>"
+            elif not self.is_reversioned.get():
+                sum_up = "<font color='#C42'>File not reversionned.</font>"
+            else:
+                locker, is_you = self.get_lock_infos()
+                if locker:
+                    if is_you:
+                        owner = ("#9CA", "You")
+                    else:
+                        owner = ("#F85", locker)
+                    sum_up = "<font color='%s'>%s lock this file.</font>" % owner
+                else:
+                    sum_up = "<font color='#9CA'>Ready for edit.</font>"
+                    if not self.is_validated():
+                        sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
+            self.sum_up.set("<h4>%s</h4>" % sum_up)
+        else:
+            return super(ReversionFolder, self).compute_child_value(child_value)

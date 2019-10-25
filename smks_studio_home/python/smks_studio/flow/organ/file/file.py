@@ -1322,6 +1322,9 @@ class CreateFolderAction(flow.Action):
 
     _CREATE_BUTTON = 'Create Folder'
     _folder = flow.Parent()
+
+    def allow_context(self, context):
+        return not self._folder.exists.get()
     
     def get_buttons(self):
         if self._folder.exists.get():

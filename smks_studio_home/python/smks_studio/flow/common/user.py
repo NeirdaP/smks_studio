@@ -1,6 +1,6 @@
+import collections
+
 from kabaret import flow
-
-
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -248,14 +248,14 @@ class UserType(flow.values.ChoiceValue):
     _user = flow.Parent()
 
     ARTIST, LEAD_ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Lead Artist', 'Prod', 'Tech', 'Sup', 'Other'
-    CHOICES = {
-        OTHER: 0,
-        ARTIST: 1,
-        LEAD_ARTIST: 2,
-        PROD: 3,
-        SUP: 4,
-        TECH: 5
-    }
+    CHOICES = collections.OrderedDict([
+        (OTHER, 0),
+        (ARTIST, 1),
+        (LEAD_ARTIST, 2),
+        (PROD, 3),
+        (SUP, 4),
+        (TECH, 5)
+    ])
 
     @classmethod
     def get_level_of(cls, user_type):
@@ -263,7 +263,7 @@ class UserType(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return cls.CHOICES.keys()[0]
+        return cls.ARTIST
 
     def choices(self):
         return self.CHOICES.keys()

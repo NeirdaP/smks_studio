@@ -746,7 +746,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
 
-            formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(traceback)s')
+            formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
             handler = logging.StreamHandler(sys.stderr)
             handler.setLevel(logging.WARN)
             handler.setFormatter(formatter)
