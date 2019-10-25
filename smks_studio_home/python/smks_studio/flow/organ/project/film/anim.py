@@ -652,7 +652,7 @@ class OpenSceneAction(flow.Action):
 
 
 class OpenBlastAction(flow.Action):
-    ICON = "mrviewer"
+    ICON = "pdplayer"
     SHOW_IN_PARENT_INLINE = True
 
     _anim_parent = flow.Parent()
@@ -661,7 +661,7 @@ class OpenBlastAction(flow.Action):
         return False
 
     def run(self, button):
-        self._anim_parent.blast.bab.run(button)
+        self._anim_parent.blast.play.run(button)
 
 
 class AnimMayaShotTaskScene(MayaShotTaskScene):
@@ -690,9 +690,7 @@ class ShotBABPDPlayer(BABPDPlayer):
         range = int((self.nb_shots.get()-1) / 2)
         for shot in shots:
             shot_index = shot.montage.index.get()
-            if shot_index >= current_index - range:
-                bab_shots.append((shot_index, shot.anim.blast.folder.get_valid_dirname()))
-            elif shot_index <= current_index + range:
+            if shot_index >= current_index - range and shot_index <= current_index + range:
                 bab_shots.append((shot_index, shot.anim.blast.folder.get_valid_dirname()))
         return [x[1] for x in sorted(bab_shots, key=lambda x: x[0])]
 
@@ -701,7 +699,7 @@ class Anim(ShotTask):
     ICON = 'anim'
 
     open_anim = flow.Child(OpenSceneAction)
-    open_blast = flow.Child(OpenBlastAction)
+    open_blast = flow.Child(OpenBlastAction).ui(hidden=True)
 
     scene = flow.Child(AnimMayaShotTaskScene)
     submit_blast = flow.Child(BlastSubmitJobs)

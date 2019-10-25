@@ -222,6 +222,7 @@ class InitializeSetupAction(RunJobAction):
             self.do_init_from_mod(button == self.OK_FORCE)
         else:
             super(InitializeSetupAction, self).run(button)
+        self._setup.touch()
 
     def do_empty(self, force=False):
         if not force:

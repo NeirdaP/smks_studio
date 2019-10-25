@@ -264,6 +264,26 @@ class ItemsToBatch(flow.Map):
         style['icon'] = item.get_icon_ref()
 
 
+class RemoveBatchAction(flow.Action):
+
+    _batch = flow.Parent()
+    _map = flow.Parent(2)
+
+
+    CANCEL, OK = 'Cancel', 'Remove !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        batches = self._map
+        batches.remove(self._batch.name())
+        batches.touch()
+
+
 class Batch(flow.Object):
 
     _batches = flow.Parent(2)
@@ -273,6 +293,7 @@ class Batch(flow.Object):
     items = flow.Child(ItemsToBatch)
     execute = flow.Child(SubmitBatchJob)
     jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc")
+    remove = flow.Child(RemoveBatchAction)
 
     def get_folder(self):
         return os.path.join(self._batches.destination_folder.get(), self.destination_name.get())
@@ -346,7 +367,7 @@ class Deliveries(flow.Object, FolderMixin):
     _drop_file_action = flow.Child(DropFile)
 
     destination_folder = flow.Param('')
-    batch_script = flow.Param('# out = list of files to package\n'
+    batch_script = flow.Param('# output = list of files to package\n'
                               '# flow_object = kabaret object to process\n'
                               '# item = Batch item with status info').ui(editor='textarea')
     batches = flow.Child(Batches)

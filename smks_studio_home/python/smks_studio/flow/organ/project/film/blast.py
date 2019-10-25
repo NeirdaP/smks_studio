@@ -9,7 +9,7 @@ import kabaret.flow as flow
 
 from ...file.path import FolderMixin
 from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
+from ...file.browsing.browser import FolderBrowser, BABPDPlayer, MrViewerBABs, PDPlayerVersions
 from ...muster import submit as muster_submit
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
@@ -747,6 +747,7 @@ class ShotBABAction(MrViewerBABs):
             os.makedirs(reels)
         return reels
 
+
 class BlastPlayAction(PDPlayerVersions):
     
     _blast_group = flow.Parent()
@@ -760,11 +761,10 @@ class BlastPlayAction(PDPlayerVersions):
     def _get_versioned_folder(self):
         return self._blast_group.folder
 
+
 class PlayBlastGroup(flow.Object, FolderMixin):
     
     _task = flow.Parent()
-    
-    bab = flow.Child(ShotBABAction).ui(label='BAB')
 
     folder = flow.Child(BlastFolder)
     images = flow.Child(BlastImages)
