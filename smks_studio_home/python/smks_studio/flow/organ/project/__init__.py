@@ -93,12 +93,20 @@ class Team(flow.DynamicMap):
         return self.references[name]
 
 
+class Supalib(flow.Object):
+    open_library = flow.Child(OpenLibraryBrowserAction)
+    library = flow.Child(LibraryView).ui(hidden=True)
+
+    def get_library(self):
+        return self.library.get_library()
+
+
 class OrganProject(flow.Object, FolderMixin):
     """
     This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
     """
 
-    open = flow.Child(Launchers)
+    open = flow.Child(Launchers).ui(hidden=True)
 
     vraks = flow.Child(ProjVraks)
 
@@ -108,10 +116,6 @@ class OrganProject(flow.Object, FolderMixin):
 
     edith = flow.Child(Edith)
     batches_map = flow.Child(BatchesMap)
-
-    open_library = flow.Child(OpenLibraryBrowserAction)
-    library = flow.Child(LibraryView).ui(hidden=True)
-
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
     local_store = flow.SessionParam(None).ui(hidden=True)
 
@@ -120,6 +124,8 @@ class OrganProject(flow.Object, FolderMixin):
     admin = flow.Child(Admin)
     environments = flow.Child(EnvironmentManager)
     team = flow.Child(Team)
+
+    supalib = flow.Child(Supalib)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     def __init__(self, *args, **kwargs):
@@ -146,7 +152,7 @@ class OrganProject(flow.Object, FolderMixin):
             super(OrganProject, self).compute_child_value(child_value)
 
     def get_library(self):
-        return self.library.get_library()
+        return self.supalib.library.get_library()
 
     def get_launcher_oid(self):
         return self.open.oid()

@@ -529,7 +529,7 @@ class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
-    export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
+    _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
     vrak_tools = flow.Child(MayaContextVrakTools)
 
 
@@ -1000,10 +1000,10 @@ class ExportVrayAttributesJob(MayaLocalJob):
         worker.message('Export VRay Attributes ')
         worker.set_progress(step, nb_step, 'Initialise Job.')
         step = step + 1
-        self._lighting.tools.export_vray_attributes.to_mod.set(self.to_mod.get())
-        self._lighting.tools.export_vray_attributes.to_setup.set(self.to_setup.get())
-        self._lighting.tools.export_vray_attributes.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
-        self._lighting.tools.export_vray_attributes.open_scene_after_export.set(False)
+        self._lighting.tools._export_vray_attributes.to_mod.set(self.to_mod.get())
+        self._lighting.tools._export_vray_attributes.to_setup.set(self.to_setup.get())
+        self._lighting.tools._export_vray_attributes.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
+        self._lighting.tools._export_vray_attributes.open_scene_after_export.set(False)
 
         worker.set_progress(step, nb_step, 'Opening %s' % self._scene.path())
         step = step + 1
@@ -1011,14 +1011,14 @@ class ExportVrayAttributesJob(MayaLocalJob):
 
         worker.set_progress(step, nb_step, 'Export...')
         step = step + 1
-        self._lighting.tools.export_vray_attributes.run('')
+        self._lighting.tools._export_vray_attributes.run('')
 
         worker.set_progress(step, nb_step, 'Done !\n')
 
     def finish(self):
         self.status.set('DONE')
         self.progress.set(100)
-        self.message.set(self._lighting.tools.export_vray_attributes.message.get())
+        self.message.set(self._lighting.tools._export_vray_attributes.message.get())
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
@@ -1059,7 +1059,7 @@ class LightingMayaShotTaskScene(MayaShotTaskScene):
 
     ICON = 'maya_lighting'
 
-    export_vray_attributes = flow.Child(ExportVrayAttributesAction)
+    _export_vray_attributes = flow.Child(ExportVrayAttributesAction)
     export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs).ui(hidden=True)
 
 

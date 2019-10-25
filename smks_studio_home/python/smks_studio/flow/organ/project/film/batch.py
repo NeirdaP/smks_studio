@@ -423,3 +423,8 @@ class BatchesMap(flow.Map):
 
     def add(self, name, object_type=None):
         return super(BatchesMap, self).add(name, object_type)
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
