@@ -43,7 +43,7 @@ class RenderLayerPlayer(PDPlayer):
     
     def _get_edited_path(self, button):
         if len(self.layer.choices()) > 1 and self.layer.get():
-            path = os.path.join(self._item.path(), self.folder.get())
+            path = os.path.join(self._item.path(), self.layer.get())
             path = path.replace('/', '\\')
             return path
         return super(RenderLayerPlayer, self)._get_edited_path(button)
