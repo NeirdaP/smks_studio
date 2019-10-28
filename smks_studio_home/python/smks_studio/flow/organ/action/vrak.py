@@ -103,6 +103,7 @@ class VrakEdit(EditAction):
 class VrakEditor(AbstractEditor):
     
     LABEL = 'Vrak'
+    EDITOR_NAME = 'Vrak'
 
     @classmethod
     def accepts_extension(cls, extension):
