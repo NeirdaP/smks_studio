@@ -27,6 +27,7 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
     import nuke  # @UnresolvedImport
 
     from smks_studio.flow.organ.utils import color
+    from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
 
     NB_STEPS = 2
 
@@ -80,6 +81,7 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
             y = backdrop.ypos() + backdrop['bdheight'].getValue() + margin_y
 
         w = nuke.nodes.Write(name="Out")
+        configure_write_node(w)
         v = nuke.nodes.Viewer(name="Viewer")
         v.setInput(0, w)
         w.setInput(0, list(nodes.values())[-1][-1])
