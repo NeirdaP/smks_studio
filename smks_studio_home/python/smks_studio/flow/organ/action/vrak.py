@@ -32,7 +32,7 @@ class VrakEnv(object):
         self._env['SMKS_STUDIO_HOME'] = os.path.normpath(
             os.path.join(smks_studio.__file__, '..', '..')
         )
-        smks_python_home = os.path.dirname(smks_studio.__file__)
+        smks_python_home = self._env['SMKS_STUDIO_HOME']
         python_path = self._env.get('PYTHONPATH', '').split(';')
         if smks_python_home not in python_path:
             python_path.append(smks_python_home)
