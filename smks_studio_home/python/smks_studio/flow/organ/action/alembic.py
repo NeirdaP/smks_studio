@@ -33,13 +33,12 @@ class AlembitchEnv(object):
 
         self.setup_smks_studio_home()
         
-        if 1:
-            logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK ENV')
-            for k, v in sorted(self._env.items()):
-                logging.getLogger('kabaret.smks_studio.organ').debug('%30s %r' % (k, v))
-            logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK PYTHONPATH')
-            for p in self._env['PYTHONPATH'].split(';'):
-                logging.getLogger('kabaret.smks_studio.organ').debug('\t' + p)
+        logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK ENV')
+        for k, v in sorted(self._env.items()):
+            logging.getLogger('kabaret.smks_studio.organ').debug('%30s %r' % (k, v))
+        logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK PYTHONPATH')
+        for p in self._env.get('PYTHONPATH', '').split(';'):
+            logging.getLogger('kabaret.smks_studio.organ').debug('\t' + p)
 
 
 class AlembitchEdit(EditAction):
