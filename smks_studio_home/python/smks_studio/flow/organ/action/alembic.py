@@ -15,7 +15,6 @@ class AlembitchEnv(object):
         self._env = env
         self._set_up = False
 
-
     def get_env(self):
         if not self._set_up:
             self.setup()
@@ -56,7 +55,6 @@ class AlembitchEdit(EditAction):
     def _get_edited_object(self):
         return self._alembic_archive
 
-    
     
 @ExtensionBasedEditAction.add_editor
 class AlembitchEditor(AbstractEditor):

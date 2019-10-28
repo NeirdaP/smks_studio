@@ -269,7 +269,7 @@ class EditEntryAction(ExtensionBasedEditAction):
     _entry = flow.Parent()
 
     def _get_edited_path(self, button):
-        path = self._entry.get_filename()
+        path = self._entry.get_filename(force_revision=True)
         return path.replace('/', '\\')
 
 
@@ -314,9 +314,9 @@ class ReVersionHistoryEntry(flow.Object):
 
     content = flow.Child(EntryBrowser)
 
-    def get_filename(self):
+    def get_filename(self, force_revision=False):
         versions = self.versions.get()
-        if versions:
+        if versions and not force_revision:
             version = versions[0]
             revision = None
         else:
@@ -1048,6 +1048,18 @@ class _Reversion_MIXIN(object):
         If in_repo is True, the path will be the repo path (not managed by rvs, but faster)
         '''
         path = self._get_at(version, revision)
+        if in_repo:
+            repo_root, repo_path = self.root().project().get_repo_path(path)
+            return '%s/%s' % (repo_root, repo_path)
+        return path
+
+    def get_revision_path(self, revision, in_repo=False):
+        '''
+        Returns the versioned file or folder at the given version or revision.
+        It is an error to specify both version and revision.
+        If in_repo is True, the path will be the repo path (not managed by rvs, but faster)
+        '''
+        path = self._get_at(None, revision)
         if in_repo:
             repo_root, repo_path = self.root().project().get_repo_path(path)
             return '%s/%s' % (repo_root, repo_path)
