@@ -70,6 +70,17 @@ class VrakEnvironment(Environment):
     def install(self):
         logging.getLogger('kabaret.organ.vrak').debug("Nothing to install")
 
+    def setup_smks_studio_home(self):
+        import smks_studio
+        self._env['SMKS_STUDIO_HOME'] = os.path.normpath(
+            os.path.join(smks_studio.__file__, '..', '..')
+        )
+        smks_python_home = self._env['SMKS_STUDIO_HOME']
+        python_path = self._env.get('PYTHONPATH', '').split(';')
+        if smks_python_home not in python_path:
+            python_path.append(smks_python_home)
+            self._env['PYTHONPATH'] = ';'.join(python_path)
+
     def setup_editor_variable(self, for_rendering):
         super(VrakEnvironment, self).setup_editor_variable(for_rendering)
 
@@ -97,5 +108,6 @@ class VrakEnvironment(Environment):
         return file_content
 
     def setup(self, context, for_rendering):
+        self.setup_smks_studio_home()
         self.setup_python_path()
         super(VrakEnvironment, self).setup(context, for_rendering)
