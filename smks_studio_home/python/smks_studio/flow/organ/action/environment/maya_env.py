@@ -476,6 +476,9 @@ class MayaEnvironment(Environment):
     def get_maya_batch(self):
         return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'mayabatch.exe'))
 
+    def get_maya_render(self):
+        return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'render.exe'))
+
     def get_mayapy(self):
         return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'mayapy.exe'))
 
@@ -594,14 +597,20 @@ class MayaEnvironment(Environment):
     def empty_file_content(self, filename):
         import datetime
         file_content = \
-            "//Maya ASCII %s scene\n" \
-            "//Name: %s\n" \
-            "//Last modified: %s\n" \
+            "//Maya ASCII %(version)s scene\n" \
+            "//Name: %(name)s\n" \
+            "//Last modified: %(date)s\n" \
             "//Codeset: 1252\n" \
-            "requires maya \"%s\";\n"
-        file_content = file_content % (self.get_value(self.version), filename,
-                                       datetime.datetime.now().isoformat().replace('T', ' '),
-                                       self.get_value(self.version))
+            "requires maya \"%(version)s\";\n" \
+            "currentUnit -l centimeter -a degree -t pal;\n"\
+            "fileInfo \"application\" \"maya\";\n"\
+            "fileInfo \"product\" \"Maya %(version)s\";\n"\
+            "fileInfo \"version\" \"%(version)s\";\n"
+        file_content = file_content % dict(
+            version=self.get_value(self.version),
+            name=filename,
+            date=datetime.datetime.now().isoformat().replace('T', ' '),
+        )
         return file_content
 
     def add_plugin(self, name, type):
