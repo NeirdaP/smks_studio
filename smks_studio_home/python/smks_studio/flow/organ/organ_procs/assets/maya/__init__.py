@@ -192,7 +192,8 @@ def assert_selection_set_exists(selection_set_name, messager):
     import maya.cmds #@UnresolvedImport
 
     try:
-        selection = maya.cmds.select(selection_set_name, clear=True)
+        maya.cmds.select(selection_set_name)
+        selection = maya.cmds.sets(selection_set_name, q=True)
         if not selection:
             raise Exception('There is no element in %r' % selection_set_name)
     except ValueError:
