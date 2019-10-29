@@ -501,7 +501,7 @@ class PDPlayer(EditAction):
             sound = data.get("sound")
             if sound:
                 sound_path = os.path.join(directory, sound["filename"])
-                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
+                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 3),
                             "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if data:
@@ -550,7 +550,7 @@ class BABPDPlayer(PDPlayer):
                 sound = data.get("sound")
                 if sound and sound["filename"] not in sounds:
                     sound_path = os.path.join(directory, sound["filename"])
-                    command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
+                    command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 3),
                                 "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
                     sounds.add(sound["filename"])
             command.append(filename)
