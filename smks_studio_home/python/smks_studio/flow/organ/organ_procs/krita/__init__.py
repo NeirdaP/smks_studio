@@ -32,6 +32,14 @@ def configure_krita_startup(startup_script_file, args, output_path=''):
             fp.write('\n'.join([
                 'import sys',
                 'from . import startup',
+                'print("STARTUP", %r)' % startup_script_file,
                 'startup.execute(%r, %r, %r)' % (startup_script_file, args, output_path)
             ]))
+
+        # Ugly, should not use qtpy in non-gui code but is the best way to format settings
+        from qtpy.QtCore import QSettings, QStandardPaths
+        configPath = os.path.dirname(os.path.dirname(QStandardPaths.writableLocation(QStandardPaths.DataLocation)))
+        kritarc = QSettings(os.path.join(configPath, 'kritarc'), QSettings.IniFormat)
+        kritarc.setValue('python/enable_smks_krita', True)
+
         Timer(50.0, lambda: os.remove(descriptor_file)).start()
