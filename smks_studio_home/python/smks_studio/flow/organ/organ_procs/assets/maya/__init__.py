@@ -185,13 +185,16 @@ def save_scene(messager):
     
     maya.cmds.file(save=True, force=True, type="mayaAscii")
 
+
 def assert_selection_set_exists(selection_set_name, messager):
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     import maya.cmds #@UnresolvedImport
 
     try:
-        maya.cmds.select(selection_set_name, clear=True)
+        selection = maya.cmds.select(selection_set_name, clear=True)
+        if not selection:
+            raise Exception('There is no element in %r' % selection_set_name)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -211,7 +214,7 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
     for selection_set_pattern in selection_set_patterns:
         messager(' pattern %r' % (selection_set_pattern,))
         for selection_set_name in maya.cmds.ls(selection_set_pattern, sets=True):
-            objects = maya.cmds.sets(selection_set_name, q=True)
+            objects = maya.cmds.sets(selection_set_name, q=True) or []
             to_export = maya.cmds.listRelatives(objects, allDescendents=True, path=True) or []
             to_export = maya.cmds.ls(objects + to_export, shapes=True, transforms=True) or []
             to_export = allowed(to_export)
@@ -410,8 +413,7 @@ def bake_static_cache(bksn_static_set_name, static_cache, messager):
     if shapes:
         messager('Using %i shapes' % len(shapes))
     else:
-        messager('No shape candidat for static bake. Cancel...')
-        return False
+        raise RuntimeError('No shape candidat for static bake. Cancel...')
 
     jobArgs = [
         '-file %s' % alembic_path,

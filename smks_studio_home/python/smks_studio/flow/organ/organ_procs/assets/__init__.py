@@ -218,15 +218,28 @@ def update_for_anim(maya_settings, setup_scene,
     maya.rename_current_scene(for_anim_scene, messager)
     if before_reap_script:
         utils.exec_hook(before_reap_script)
-    maya.reap_for_anim(bksn_set_name, messager)
-    maya.save_scene_as(for_anim_scene, messager)
-    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
+    reap_error = None
+    try:
+        maya.reap_for_anim(bksn_set_name, messager)
+    except Exception as e:
+        reap_error = e
+        messager(str(e))
+    else:
+        maya.save_scene_as(for_anim_scene, messager)
+        utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
 
     got_some_static_stuff = False
+    bake_error = None
     if bksn_static_set_name is not None:
-        got_some_static_stuff = maya.bake_static_cache(bksn_static_set_name, static_cache_write_path, messager)
-        utils.publish_file(static_cache, '(Re)Baked', True, messager)
-
+        try:
+            got_some_static_stuff = maya.bake_static_cache(bksn_static_set_name, static_cache_write_path, messager)
+        except Exception as e:
+            bake_error = e
+            messager(str(e))
+        else:
+            utils.publish_file(static_cache, '(Re)Baked', True, messager)
+    if reap_error and bake_error:
+        raise Exception("Errors:\n%s\n\n%s" % (str(reap_error), str(bake_error)))
     return got_some_static_stuff
 
 
