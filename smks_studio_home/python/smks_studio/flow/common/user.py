@@ -269,7 +269,10 @@ class UserType(flow.values.ChoiceValue):
         return self.CHOICES.keys()
 
     def _fill_ui(self, ui):
-        current_user = self.root().session().cmds.Flow.current_user()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
         ui['editable'] = current_user['is_admin'] or not self._user.is_admin()
 
     def get_level(self):

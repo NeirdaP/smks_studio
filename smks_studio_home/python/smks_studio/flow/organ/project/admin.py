@@ -78,7 +78,10 @@ class ReversionAdmin(flow.Object):
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
-        current_user = self.root().session().cmds.Flow.current_user()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
     
     def child_value_changed(self, child_value):
@@ -249,7 +252,10 @@ class OrganActions(flow.Object):
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
-        current_user = self.root().session().cmds.Flow.current_user()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
 
 
@@ -321,7 +327,10 @@ class InitializeProject(flow.Action):
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
-        current_user = self.root().session().cmds.Flow.current_user()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
         return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
 
     def get_buttons(self):
@@ -477,5 +486,8 @@ class Admin(flow.Object):
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
-        current_user = self.root().session().cmds.Flow.current_user()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
