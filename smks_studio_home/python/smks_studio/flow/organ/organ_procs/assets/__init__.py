@@ -224,9 +224,6 @@ def update_for_anim(maya_settings, setup_scene,
     except Exception as e:
         reap_error = e
         messager(str(e))
-    else:
-        maya.save_scene_as(for_anim_scene, messager)
-        utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
 
     got_some_static_stuff = False
     bake_error = None
@@ -236,10 +233,13 @@ def update_for_anim(maya_settings, setup_scene,
         except Exception as e:
             bake_error = e
             messager(str(e))
-        else:
-            utils.publish_file(static_cache, '(Re)Baked', True, messager)
     if reap_error and bake_error:
         raise Exception("Errors:\n%s\n\n%s" % (str(reap_error), str(bake_error)))
+
+    maya.save_scene_as(for_anim_scene, messager)
+    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
+    utils.publish_file(static_cache, '(Re)Baked', True, messager)
+
     return got_some_static_stuff
 
 
