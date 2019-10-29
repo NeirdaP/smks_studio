@@ -439,8 +439,9 @@ class RunJobAction(flow.Action):
         job = self._get_jobs(button).create_job()
         job.show_console.set(self.show_console.get() and True or False)
         self._configure_job(job, button)
-        job.submit()
+        result = job.submit()
         self._get_jobs(button).touch()
+        return result
 
 
 class StopCurrentJobAction(flow.Action):

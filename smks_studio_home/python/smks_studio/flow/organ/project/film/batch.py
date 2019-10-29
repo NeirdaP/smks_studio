@@ -75,6 +75,7 @@ class BatchJob(OrganLocalJob):
     def run_job(self, worker):
         import shutil
 
+
         items = self.get_batch_items()
 
         NB_STEPS = len(items)
