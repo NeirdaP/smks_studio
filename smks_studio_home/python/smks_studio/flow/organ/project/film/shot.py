@@ -22,6 +22,7 @@ from .shot_summaries import Summaries
 
 from ...utils.flow_utils import SyncWithDiskAction
 
+
 class Montage(flow.Object):
 
     index = flow.Param(0)

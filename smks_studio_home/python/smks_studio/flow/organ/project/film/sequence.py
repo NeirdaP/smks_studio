@@ -1,3 +1,5 @@
+import os
+
 # lib import
 
 import kabaret.flow as flow
@@ -91,23 +93,80 @@ class SetRangeFromSheetAction(flow.Action):
                 return self.get_result(close=False)
 
 
+class ExportCastingInfoAction(flow.Action):
+    _sequence = flow.Parent()
+
+    export_path = flow.Param('')
+    CANCEL, OK = 'Cancel', 'Export'
+
+    def __init__(self, parent, name):
+        super(ExportCastingInfoAction, self).__init__(parent, name)
+        if not self.export_path.get():
+            self.export_path.set(os.path.join(self._sequence.path(), 'casting.csv'))
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Export a sheet listing castings for each shot")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        path = self.export_path.get()
+        if os.path.isdir(path):
+            path = os.path.join(path, 'casting.csv')
+        elif not path.endswith('.csv'):
+            path = path + '.csv'
+        self._sequence.export_castings_to_csv(path)
+
+
 class Sequence(flow.Object, FolderMixin):
 
     ICON = 'sequence'
 
-    film = flow.Parent(2)
+    film = flow.Parent(2).ui(hidden=True)
 
     layout = flow.Child(Layout)
+    override_stage = flow.Child(SeqVrakStage)
     set_range = flow.Child(SetRangeFromSheetAction)
     shots = flow.Child(Shots)
+    export_casting_info = flow.Child(ExportCastingInfoAction)
 
-    index = flow.Param(0)
-    override_stage = flow.Child(SeqVrakStage)
+    index = flow.Param(0).ui(hidden=True)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
     def _sync_with_disk(self, logger, recursive=False):
         self.layout._sync_with_disk(logger, recursive)
         self.shots._sync_with_disk(logger, recursive)
+
+    def export_castings_to_csv(self, path):
+        import logging
+        import csv
+
+        base, ext = os.path.splitext(path)
+        path = base + '_casting_by_shots' + ext
+        with open(path, 'wb') as csvfile:
+            csv_writer = csv.writer(csvfile, delimiter=';',
+                                    quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            all_stars = set(item.asset.get().name() for item in self.layout.casting.mapped_items())
+            csv_writer.writerow(['Shots/Casting'] + list(all_stars))
+            for shot in self.shots.mapped_items():
+                shot_casting = set(item.asset.get().name() for item in shot.casting.mapped_items())
+                csv_writer.writerow([shot.name()] +
+                                    ['x' if star in shot_casting else '' for star in all_stars])
+        logging.getLogger('kabaret.smks_studio.sequence').info("CSV exported at %r" % path)
+
+        path = base + '_shots_casting' + ext
+        with open(path, 'wb') as csvfile:
+            csv_writer = csv.writer(csvfile, delimiter=';',
+                                    quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer.writerow(['Shots', 'Casting'])
+            for shot in self.shots.mapped_items():
+                csv_writer.writerow([shot.name()] + shot.casting.mapped_names())
+        logging.getLogger('kabaret.smks_studio.sequence').info("CSV exported at %r" % path)
+
 
 
 class CreateSequenceAction(flow.Action):
