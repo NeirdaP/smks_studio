@@ -52,16 +52,16 @@ def main(smks_krita, args):
 
     class InitDocument(krita.Extension):
 
-        def __init__(self, parent):
+        def __init__(self, parent, args):
             krita.Extension.__init__(self, parent)
-            pass
+            self._args = args
 
         def setup(self):
             pass
 
         def createActions(self, window):
             app = Krita.instance()
-            document_path = args[0]
+            document_path = self._args[0]
             change_workspace('anim')
             if os.path.isfile(document_path) and is_krita_doc(document_path):
                 try:
@@ -81,8 +81,8 @@ def main(smks_krita, args):
             if not document_path.endswith('.kra'):
                 document_path = document_path + '.kra'
 
-            inputs = args[1]
-            settings = args[2]
+            inputs = self._args[1]
+            settings = self._args[2]
             rez = QSize(settings.get('width', 256), settings.get('height', 256))
             animations = []
             image_inputs = []
@@ -121,4 +121,5 @@ def main(smks_krita, args):
             app.setBatchmode(False)
             window.addView(document)
 
-    Krita.instance().addExtension(InitDocument(Krita.instance()))
+    init_document_plug = InitDocument(Krita.instance(), args)
+    Krita.instance().addExtension(init_document_plug)
