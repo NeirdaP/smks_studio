@@ -493,10 +493,9 @@ class CreateBankAction(flow.Action):
         
         bank = self._banks.add(bank_name)
         bank.settings.set_settings(self)
-        bank.assets.create_cam.asset_name.set("Camera")
-        bank.assets.create_cam.run(bank.assets.create_cam.OK)
-
-        camera = bank.assets.get_mapped("Camera")
+        if self.create_camera.get():
+            bank.assets.create_cam.asset_name.set("Camera")
+            bank.assets.create_cam.run(bank.assets.create_cam.OK)
 
         self.message.set('Bank %r Created.' % (bank_name,))
         self._banks.touch()
