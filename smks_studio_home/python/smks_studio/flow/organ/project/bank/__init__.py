@@ -121,14 +121,16 @@ class CreateCamAction(_CreateAssetAction):
         if not env:
             raise RuntimeError("Maya environment is not set correctly ! Please refer to your lead.")
         time.sleep(2)  # delay for server acknowledgement
+        camera_name = "render_%s" % asset_name.lower()
         with open(for_anim_scene.filename.get(), 'w') as fp:
             fp.write(
                 env.empty_file_content(for_anim_scene.filename.get())
             )
             fp.write(
-                DEFAULT_CAM_CONTENT % dict(name=asset_name)
+                DEFAULT_CAM_CONTENT % dict(name=camera_name)
             )
         for_anim_scene.do_publish("Auto Cam Creation", True)
+        asset.asset_config.render_cam_name.set("AnimBake:%s" % camera_name)
         return result
 
 
@@ -472,6 +474,7 @@ class CreateBankAction(flow.Action):
     
     _banks = flow.Parent()
     bank_name = flow.Param('Bank')
+    create_camera = flow.Param(False).ui(editor='bool')
     image = flow.Child(ImageSettings).ui(label="Image Settings")
     lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
     compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
@@ -492,6 +495,8 @@ class CreateBankAction(flow.Action):
         bank.settings.set_settings(self)
         bank.assets.create_cam.asset_name.set("Camera")
         bank.assets.create_cam.run(bank.assets.create_cam.OK)
+
+        camera = bank.assets.get_mapped("Camera")
 
         self.message.set('Bank %r Created.' % (bank_name,))
         self._banks.touch()
