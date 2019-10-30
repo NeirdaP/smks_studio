@@ -12,6 +12,35 @@ from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, Comp
 from ...utils.flow_utils import SyncWithDiskAction
 
 
+DEFAULT_CAM_CONTENT = "createNode transform -n \"CAMERA_ROOT\";\n" \
+    "createNode transform -n \"%(name)s\" -p \"CAMERA_ROOT\";\n" \
+        "addAttr -ci true -sn \"CAM_INFO\" -ln \"CAM_INFO\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
+        "addAttr -ci true -sn \"NEAR_FAR\" -ln \"NEAR_FAR\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
+        "addAttr -ci true -sn \"FOCUS\" -ln \"FOCUS\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
+        "setAttr \".t\" -type \"double3\" -40.5077 19.7361 14.7436 ;\n" \
+        "setAttr \".r\" -type \"double3\" -24.6 -70 0.0 ;\n" \
+        "setAttr -cb on \".CAM_INFO\" 1;\n" \
+        "setAttr -cb on \".NEAR_FAR\";\n" \
+        "setAttr -cb on \".FOCUS\";\n" \
+        "setAttr -cb on \".FrameDisplay\" 2;\n" \
+    "createNode camera -n \"%(name)sShapef\" -p \"%(name)s\";\n" \
+        "setAttr -k off \".v\";\n" \
+        "setAttr \".rnd\" no;\n" \
+        "setAttr \".cap\" -type \"double2\" 1.6797 0.945 ;\n" \
+        "setAttr \".ff\" 0;\n" \
+        "setAttr \".ovr\" 1.3;\n" \
+        "setAttr \".fl\" 50.0;\n" \
+        "setAttr \".ncp\" 0.001;\n" \
+        "setAttr \".fcp\" 100000;\n" \
+        "setAttr \".fd\" 30.2354;\n" \
+        "setAttr \".coi\" 47.41062;\n" \
+        "setAttr \".ow\" 30;\n" \
+        "setAttr \".imn\" -type \"string" "%(name)s1\";\n" \
+        "setAttr \".den\" -type \"string" "%(name)s1_depth\";\n" \
+        "setAttr \".man\" -type \"string" "%(name)s1_mask\";\n" \
+        "setAttr \".dr\" yes;\n"
+
+
 class _CreateAssetAction(flow.Action):
 
     _assets = flow.Parent()
@@ -19,8 +48,15 @@ class _CreateAssetAction(flow.Action):
 
     ASSET_TYPE = None # must be set in subclasses
 
+    CANCEL, OK, OK_GOTO = 'Cancel', 'Create', 'Create and Open'
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+
     def get_buttons(self):
-        return ['Create', 'Create and Open']
+        return [self.CANCEL, self.OK, self.OK_GOTO]
 
     def needs_dialog(self):
         return True
@@ -29,6 +65,7 @@ class _CreateAssetAction(flow.Action):
         asset_name = str(self.asset_name.get().strip()) # be sure to avoid unicodes!!
         if not asset_name:
             self.message.set('Please enter an Asset Name')
+            return self.get_result(close=False)
 
         asset_names = self._assets.mapped_names()
         if asset_name in asset_names:
@@ -41,10 +78,10 @@ class _CreateAssetAction(flow.Action):
         self.message.set('Asset %r Created.' % (asset_name,))
         self.asset_name.set('')
 
-        if button == 'Create':
-            return self.get_result(close=False)
-        else:
+        if button == self.OK_GOTO:
             return self.get_result(goto=asset.oid())
+        else:
+            return self.get_result(close=False)
 
 
 class CreateCharAction(_CreateAssetAction):
@@ -63,9 +100,39 @@ class CreateLightsetAction(_CreateAssetAction):
 
     ASSET_TYPE = LightSet
 
+
 class CreateCamAction(_CreateAssetAction):
 
     ASSET_TYPE = Cam
+
+    def run(self, button):
+        import time
+        if button == self.CANCEL:
+            return
+        asset_name = self.asset_name.get()
+        result = super(CreateCamAction, self).run(button)
+        if not self._assets.has_mapped_name(asset_name):
+            return result
+        asset = self._assets.get_mapped(asset_name)
+        asset.usable.set(True)
+        for_anim_scene = asset.shad_anim.for_anim_scene
+        for_anim_scene.do_add_to_reversion()
+        env = for_anim_scene.maya_edit.get_environment()
+        if not env:
+            raise RuntimeError("Maya environment is not set correctly ! Please refer to your lead.")
+        time.sleep(2)  # delay for server acknowledgement
+        camera_name = "render_%s" % asset_name.lower()
+        with open(for_anim_scene.filename.get(), 'w') as fp:
+            fp.write(
+                env.empty_file_content(for_anim_scene.filename.get())
+            )
+            fp.write(
+                DEFAULT_CAM_CONTENT % dict(name=camera_name)
+            )
+        for_anim_scene.do_publish("Auto Cam Creation", True)
+        asset.asset_config.render_cam_name.set("AnimBake:%s" % camera_name)
+        return result
+
 
 
 class AssetTypeChoice(flow.values.ChoiceValue):
@@ -83,6 +150,38 @@ class AssetTypeChoice(flow.values.ChoiceValue):
 
     def get_asset_type(self):
         return self.CHOICES[self.get()]
+
+
+class CreateOneAssetAction(_CreateAssetAction):
+
+    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
+
+    def get_buttons(self):
+        self.message.set("Enter the new asset name:")
+        return super(CreateOneAssetAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        asset_name = str(self.asset_name.get())  # be sure to avoid unicodes!!
+        if not asset_name:
+            self.message.set("<font color='red'>Please enter the new asset name:</font>")
+            return self.get_result(close=False)
+
+        asset_names = self._assets.mapped_names()
+        if asset_name in asset_names:
+            self.message.set("<font color='red'>The Asset %r already exists in %s.</font>"
+                             % (asset_name, self._assets.name()))
+            return self.get_result(close=False)
+
+        new_asset = self._assets.add(asset_name, self.type.get_asset_type())
+        self._assets.touch()
+
+        self.message.set('Asset %r Created.' % (asset_name,))
+        self.asset_name.set('')
+        if button == self.OK_GOTO:
+            return self.get_result(goto=new_asset.oid())
+        return self.get_result()
 
 
 class CreateMultiAction(_CreateAssetAction):
@@ -207,6 +306,7 @@ class AssetsChoices(flow.DynamicMap):
             item.is_selected.set(item.name() in asset_names)
         return selected
 
+
 class RemoveAssetsAction(flow.Action):
 
     _assets = flow.Parent()
@@ -217,6 +317,11 @@ class RemoveAssetsAction(flow.Action):
     MESSAGE = "<font color='orange'>WARNING: this action is not undoable</font>\n<br>" \
               "Select the assets you want to remove (right-click > Select):"
     CANCEL, OK = 'Cancel', 'Go for it man !'
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
 
     def needs_dialog(self):
         return True
@@ -241,14 +346,12 @@ class Assets(flow.Map, FolderMixin):
     
     bank = flow.Parent()
     
-    create_char = flow.Child(CreateCharAction)
-    create_prop = flow.Child(CreatePropAction)
-    create_set = flow.Child(CreateSetAction)
-    create_lightset = flow.Child(CreateLightsetAction)
+    create_asset = flow.Child(CreateOneAssetAction)
     create_cam = flow.Child(CreateCamAction)
     create_multi = flow.Child(CreateMultiAction)
     create_from = flow.Child(CreateFromAction)
-    remove_assets = flow.Child(RemoveAssetsAction)
+
+    remove_assets = flow.Child(RemoveAssetsAction).ui(group='Admin')
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
@@ -371,6 +474,7 @@ class CreateBankAction(flow.Action):
     
     _banks = flow.Parent()
     bank_name = flow.Param('Bank')
+    create_camera = flow.Param(False).ui(editor='bool')
     image = flow.Child(ImageSettings).ui(label="Image Settings")
     lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
     compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
@@ -389,6 +493,9 @@ class CreateBankAction(flow.Action):
         
         bank = self._banks.add(bank_name)
         bank.settings.set_settings(self)
+        if self.create_camera.get():
+            bank.assets.create_cam.asset_name.set("Camera")
+            bank.assets.create_cam.run(bank.assets.create_cam.OK)
 
         self.message.set('Bank %r Created.' % (bank_name,))
         self._banks.touch()

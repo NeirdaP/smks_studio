@@ -22,6 +22,8 @@ from .shad_render import ShadRender
 
 class RemoveAssetAction(flow.Action):
 
+    ICON = 'delete'
+
     SHOW_IN_PARENT_INLINE = False # to avoid it on the "Go back to Asset" buttons...
     
     _asset = flow.Parent()
