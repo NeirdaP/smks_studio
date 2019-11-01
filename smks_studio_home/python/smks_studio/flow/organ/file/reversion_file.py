@@ -10,6 +10,7 @@ import logging
 from collections import OrderedDict
 
 import kabaret.flow as flow
+from kabaret.app import resources
 
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
@@ -64,6 +65,8 @@ class _AbstractPublishAction(flow.Action):
             return [self._PUBLISH_BUTTON]
 
     def run(self, button):
+        import string
+
         if button == self._CANCEL_BUTTON:
             return self.get_result()
         if button != self._PUBLISH_BUTTON:
@@ -71,6 +74,13 @@ class _AbstractPublishAction(flow.Action):
             return self.get_result(close=False)
 
         publish_message = self.publish_message.get()
+        printable = set(string.printable)
+        for x in publish_message:
+            if x not in printable:
+                self.message.set("<font color='red'>You cannot use %r in your message !</font>" % x)
+                self.publish_message.set('')
+                return self.get_result(close=False)
+
         if not publish_message:
             self.message.set('Please Enter a Publish Message!')
             return self.get_result(close=False)
@@ -912,24 +922,37 @@ class _Reversion_MIXIN(object):
     #        print(self.__class__.__mro__)
 
     def summary(self):
-        summary = super(_Reversion_MIXIN, self).summary()
-
-        ret = HtmlInfoLine()
-        ret.merge_html_table(summary)
-
-        locked_by = self.locked_by.get()
-        if locked_by:
-            col = ret.add('Locked by %s' % (locked_by,)).orange().bold()
-            if locked_by == getpass.getuser():
-                col.green()
+        sum_up = ""
+        HtmlInfoLine
+        if not os.path.exists(self.filename.get()):
+            sum_up = '<table><tr>' \
+                     '<td><img src="%s" height=24/></td>' % resources.get('icons.flow', 'dead_file')
+            sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
+                      "</tr></table>"
         elif not self.is_reversioned.get():
-            ret.add('Not Reversionned').red().bold()
+            sum_up = '<table><tr>' \
+                     '<td><img src="%s" height=24/></td>' % resources.get('icons.flow', 'dead_file')
+            sum_up += "<td valign=\"middle\"><font color='#C42'> Not reversionned</font></td>" \
+                      "</tr></table>"
         else:
-            ret.add('Ready for edit.').italic()
-            if not self.is_validated():
-                ret.add('Validation Needed!').orange().bold()
-
-        return ret.to_html()
+            locker, is_you = self.get_lock_infos()
+            if locker:
+                if is_you:
+                    owner = ("edit", "#9CA", "You are working on")
+                else:
+                    owner = ("lock", "#F85", locker)
+                sum_up = '<table><tr>' \
+                         '<td><img src="%s" height=24/></td>' % resources.get('icons.flow', owner[0])
+                sum_up += "<td valign=\"middle\"><font color='%s'> %s</font></td>" \
+                          "</tr></table>" % (owner[1], owner[2])
+            else:
+                sum_up = '<table><tr>' \
+                         '<td valign=\"middle\"><img src="%s" height=24/></td>' % resources.get('icons.flow', 'unlock')
+                sum_up += "<td valign=\"middle\"><font color='#9BA'> Ready</font>"
+                if not self.is_validated():
+                    sum_up += "<br/>\n<font color='#F85'> Last version not validated.</font>"
+                sum_up += "</td></tr></table>"
+        return sum_up
 
     def is_revision_public(self, revision_name):
         return reversion3.client.Client.is_revision_public(revision_name)
@@ -1089,7 +1112,7 @@ class _Reversion_MIXIN(object):
             "# This new version !",
             "# ..."
         )))
-        time.sleep(1)
+        time.sleep(2)
         logging.getLogger('kabaret.smks_studio.file').debug("# Should be Ok by now (finger crossed!)")
 
         if not publish_msg:
@@ -1310,7 +1333,7 @@ class ReversionFile(_Reversion_MIXIN, File):
     local_mode = flow.Param(File.local_mode.get_default_value(), File.local_mode.related_type) \
         .ui(editable=False, editor="bool", hidden=True)
 
-    explore = File.explore
+    explore = File.explore.ui(hidden=True)
 
     _push_and_publish = flow.Child(PushAndPublishAction)
 
@@ -1321,10 +1344,10 @@ class ReversionFile(_Reversion_MIXIN, File):
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
     history = flow.Child(HistoryGroup).ui(hidden=True)
-    open_history = flow.Child(OpenHistoryAction)
+    open_history = flow.Child(OpenHistoryAction).ui(hidden=True)
 
     publish = flow.Child(PublishSceneAction)
-    validate_last_version = flow.Child(ValidateLastVersion)
+    validate_last_version = flow.Child(ValidateLastVersion).ui(hidden=True)
 
     push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
 
