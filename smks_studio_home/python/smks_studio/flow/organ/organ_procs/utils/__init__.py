@@ -248,6 +248,7 @@ def ensure_folder_version_exists(path, version, messager):
 
     '''
     import time
+    import datetime
 
     # the folder must exists before ensuring rvs:
     if not os.path.exists(path):
@@ -256,9 +257,15 @@ def ensure_folder_version_exists(path, version, messager):
     ensure_reversionned(path, messager)
 
     messager("Waiting for server acknowledgement")
-    time.sleep(0.5)
-    while not os.path.isdir(path):
-        time.sleep(0.5)
+    time.sleep(1.5)
+    while True:
+        try:
+            with open(os.path.join(path, '.' + os.path.basename(path)), 'w') as fp:
+                fp.write(datetime.datetime.now().isoformat().replace('T', ' '))
+        except (OSError, IOError):
+            time.sleep(0.5)
+        else:
+            break
     
     if 'version:' in version:
         rev_message = version
