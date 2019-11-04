@@ -258,12 +258,15 @@ def ensure_folder_version_exists(path, version, messager):
 
     messager("Waiting for server acknowledgement")
     time.sleep(1.5)
-    while True:
+    sleep_time = 0
+    max_time = 5
+    while sleep_time < max_time:
         try:
             with open(os.path.join(path, '.' + os.path.basename(path)), 'w') as fp:
                 fp.write(datetime.datetime.now().isoformat().replace('T', ' '))
         except (OSError, IOError):
             time.sleep(0.5)
+            sleep_time = sleep_time + 0.5
         else:
             break
     
