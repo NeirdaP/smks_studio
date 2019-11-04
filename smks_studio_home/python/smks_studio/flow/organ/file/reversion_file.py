@@ -923,8 +923,7 @@ class _Reversion_MIXIN(object):
 
     def summary(self):
         sum_up = ""
-        HtmlInfoLine
-        if not os.path.exists(self.filename.get()):
+        if not os.path.exists(self.path()):
             sum_up = '<table><tr>' \
                      '<td><img src="%s" height=24/></td>' % resources.get('icons.flow', 'dead_file')
             sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
