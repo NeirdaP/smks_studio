@@ -160,6 +160,7 @@ class Browser(flow.DynamicMap):
     def __init__(self, parent, name):
         super(Browser, self).__init__(parent, name)
         self._entry_cache = {}
+        self._current_element_count = 0
 
     def __len__(self):
         """
@@ -183,6 +184,7 @@ class Browser(flow.DynamicMap):
     def refresh_cache(self):
         self.clear()
         path = self.path.get()
+        self._current_element_count = len(os.listdir(path))
         entry = Entry.from_path(path, path, '')
         content = entry.content(show_sequences=self._show_sequences.get())
 
@@ -194,7 +196,7 @@ class Browser(flow.DynamicMap):
     def ensure_cache_is_updated(self):
         if not os.path.exists(self.path.get()):
             return
-        if len(self._entry_cache) != len(os.listdir(self.path.get())):
+        if self._current_element_count != len(os.listdir(self.path.get())):
             self.refresh_cache()
 
     def has_mapped_name(self, name):
