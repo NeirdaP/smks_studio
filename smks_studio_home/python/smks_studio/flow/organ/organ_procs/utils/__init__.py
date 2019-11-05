@@ -257,7 +257,7 @@ def ensure_folder_version_exists(path, version, messager):
     ensure_reversionned(path, messager)
 
     messager("Waiting for server acknowledgement")
-    time.sleep(1.5)
+    time.sleep(1)
     sleep_time = 0
     max_time = 5
     while sleep_time < max_time:
@@ -292,7 +292,8 @@ def ensure_folder_version_exists(path, version, messager):
     err_msg, ok = client.publish(rev_message)
     if not ok:
         raise Exception(err_msg)
-
+    messager("Publishing...")
+    time.sleep(1.5)
     return get_at_version(path, version, messager)
 
 
