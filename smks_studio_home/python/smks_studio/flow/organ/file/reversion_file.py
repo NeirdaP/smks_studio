@@ -627,6 +627,13 @@ class AddToReVersionAction(flow.Action):
     _file = flow.Parent()
 
     def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.TECH):
+            return False
         return not self._file.is_reversioned.get()
 
     def get_buttons(self):
@@ -839,6 +846,7 @@ class _Reversion_MIXIN(object):
         return True
 
     def do_publish(self, message, also_validate):
+        import time
         if also_validate:
             message += '\nversion=VALIDATE'
 
@@ -852,7 +860,7 @@ class _Reversion_MIXIN(object):
         self.history.touch()
         self.touch()
         self._mng.parent.touch()
-
+        time.sleep(1.5)
         if also_validate:
             return self.do_validate_version('HEAD')
         return None
@@ -925,28 +933,28 @@ class _Reversion_MIXIN(object):
         sum_up = ""
         if not os.path.exists(self.path()):
             sum_up = '<table><tr>' \
-                     '<td><img src="%s" height=24/></td>' % resources.get('icons.flow', 'dead_file')
+                     '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', 'dead_file')
             sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
                       "</tr></table>"
         elif not self.is_reversioned.get():
             sum_up = '<table><tr>' \
-                     '<td><img src="%s" height=24/></td>' % resources.get('icons.flow', 'dead_file')
+                     '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', 'dead_file')
             sum_up += "<td valign=\"middle\"><font color='#C42'> Not reversionned</font></td>" \
                       "</tr></table>"
         else:
             locker, is_you = self.get_lock_infos()
             if locker:
                 if is_you:
-                    owner = ("edit", "#9CA", "You are working on")
+                    owner = ("edit", "#AFC", "<b>You are working on</b>")
                 else:
-                    owner = ("lock", "#F85", locker)
+                    owner = ("lock", "#F85", lockSer)
                 sum_up = '<table><tr>' \
-                         '<td><img src="%s" height=24/></td>' % resources.get('icons.flow', owner[0])
+                         '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', owner[0])
                 sum_up += "<td valign=\"middle\"><font color='%s'> %s</font></td>" \
                           "</tr></table>" % (owner[1], owner[2])
             else:
                 sum_up = '<table><tr>' \
-                         '<td valign=\"middle\"><img src="%s" height=24/></td>' % resources.get('icons.flow', 'unlock')
+                         '<td valign=\"middle\"><img src="%s" height=20/></td>' % resources.get('icons.flow', 'unlock')
                 sum_up += "<td valign=\"middle\"><font color='#9BA'> Ready</font>"
                 if not self.is_validated():
                     sum_up += "<br/>\n<font color='#F85'> Last version not validated.</font>"
