@@ -16,6 +16,7 @@ from ...event_log import EventLog
 from ...file.browsing.browser import Browser
 from ...file.nuke import NukeScript
 from ...muster import submit as muster_submit
+from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, Jobs, RunJobAction
@@ -473,6 +474,30 @@ class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
     frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
 
 
+class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue):
+    
+    def choices(self):
+        return [''] + super(CompExtensionSettingsValue, self).choices()
+
+
+class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
+
+    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+
+    set_default = flow.Child(muster_submit.SetDefaultValueAction)
+
+    def get_default_value(self):
+        return self.get_muster_group().get_default_extension()
+
+    def parameters(self):
+        return dict([
+            (self.first.name(), self.first),
+            (self.last.name(), self.last),
+            (self.step.name(), self.step),
+            (self.extension.name(), self.extension),
+        ])
+
+
 class CompSubmitAction(muster_submit.SubmitAction):
     """
     This action send a Muster Job configured for running a Nuke Rendering
@@ -486,7 +511,7 @@ class CompSubmitAction(muster_submit.SubmitAction):
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
 
-    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+    sequence_settings = flow.Child(CompSequenceSettings)
     image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
@@ -771,7 +796,7 @@ class InitializeJobs(Jobs):
 
 
 class InitializeCompAction(RunJobAction):
-    SHOW_IN_PARENT_INLINE = False
+    ICON = 'init-file'
     CANCEL, FORCE = 'Sorry Dee...', 'Override !'
 
     _comp = flow.Parent()
@@ -841,7 +866,6 @@ class Comp(ShotTask):
 
     open_render = flow.Child(OpenRender)
     layers = flow.Child(CompRenderLayers)
-    images = flow.Child(CompRenderedSequences)
     muster_render_jobs = flow.Child(CompMusterSubmit)
 
     tools = flow.Child(CompContextTools).ui(hidden=True)

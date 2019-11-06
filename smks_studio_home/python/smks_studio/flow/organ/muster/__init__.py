@@ -534,6 +534,8 @@ class Muster(flow.Object):
         from .worker import submit_job
 
         from smks_studio.flow.organ.organ_procs import utils
+        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+
         messager = lambda x: sys.stderr.write('%s\n' % (x,))
 
         # Muster API in no unicode compatible :/
@@ -571,9 +573,9 @@ class Muster(flow.Object):
             output_folder = os.path.join(output_path, img_basename)
             output_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
             destination_folder = utils.get_in_repo(output_folder, messager)
-            image_name = os.path.join(destination_folder, img_basename) + '.%04d.' + image_extension
+            image_name = os.path.join(destination_folder, img_basename) + '.%04d.'
+            image_name += out_config.get_config_extension(image_extension)
 
-            destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
             job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
             job['job_file'] = script_path
             job['job_output_folder'] = os.path.dirname(image_name)

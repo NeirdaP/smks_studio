@@ -87,13 +87,15 @@ class SettingValue(flow.values.Value):
         if v == self.get_unset_value():
             return self.get_default_value()
         return v
-    
+
+
 class ExtensionValue(SettingValue):
 
     set_default = flow.Child(SetDefaultValueAction)
 
     def get_default_value(self):
         return self.get_muster_group().get_default_extension()
+
 
 class CamNamesValue(SettingValue):
     
