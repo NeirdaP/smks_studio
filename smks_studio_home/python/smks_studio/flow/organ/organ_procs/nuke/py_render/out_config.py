@@ -39,8 +39,8 @@ OutConfig.register(None, 'png')
 # Register PNG configs:
 OutConfig.register('PNG 8bits', 'png', datatype='8 bit')
 OutConfig.register('PNG 16bits', 'png', datatype='16 bit')
-OutConfig.register('EXR 16bits', 'exr', datatype='16 bit')
-OutConfig.register('EXR 8bits', 'exr', datatype='8 bit')
+OutConfig.register('EXR 16bits', 'exr', datatype='16 bit half')
+OutConfig.register('EXR 32bits', 'exr', datatype='32 bit float')
 
 # Register TIFF configs:
 OutConfig.register(
