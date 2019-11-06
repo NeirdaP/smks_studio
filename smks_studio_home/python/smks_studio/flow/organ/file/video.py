@@ -228,10 +228,15 @@ class ConvertVideo(object):
 
     @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
+        pattern = ''
+        start = 0
+        start_number, end_number = -1, -1
         for file in os.listdir(source_path):
             for img_ext in cls.IMG_EXT:
                 if file.lower().endswith(img_ext):
-                    start_number, end_number = -1, -1
+                    if pattern:
+                        start = min(start, int(file[start_number + 1:end_number + 1]))
+                        continue
                     for i in range(len(file)-1, 0, -1):
                         if file[i].isdigit():
                             end_number = start_number = i
@@ -239,8 +244,9 @@ class ConvertVideo(object):
                                 start_number = start_number - 1
                             break
                     if start_number > 0:
-                        return file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
-
+                        pattern = file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
+                        start = int(file[start_number+1:end_number+1])
+        return start, pattern
 
     @classmethod
     def find_audio_file(cls, source_path):
@@ -278,7 +284,7 @@ class ConvertVideo(object):
         import re
 
         result = {}
-        pattern = cls.get_pattern_from_sequence_directory(source_path)
+        start_frame, pattern = cls.get_pattern_from_sequence_directory(source_path)
         if pattern:
             source_path = os.path.join(source_path, pattern)
         process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
@@ -307,12 +313,13 @@ class ConvertVideo(object):
         args = [cls.executable(), '-hide_banner']
         if os.path.isdir(source_path):
             args += ['-f', 'image2', '-r', str(frame_rate)]
-            pattern = cls.get_pattern_from_sequence_directory(source_path)
+            start_frame, pattern = cls.get_pattern_from_sequence_directory(source_path)
             if not pattern:
                 raise RuntimeError("Cannot find images in %r" % source_path)
             if not sound_file:
                 sound_file = cls.find_audio_file(source_path)
             source_path = os.path.join(source_path, pattern)
+            args += ['-start_number', str(start_frame)]
 
         args += ['-i', source_path]
         if input_decode_mode:
