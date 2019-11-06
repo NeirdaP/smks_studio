@@ -1,9 +1,9 @@
 import os
+import logging
 
 from kabaret import flow
 
 from ..action.edit_action import EditAction
-
 
 
 class MediaPlayerClassic(EditAction):
@@ -51,7 +51,7 @@ class QuickTime(EditAction):
     _item = flow.Parent()
 
     def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
+        path = self._item.full_pathVRAY_FOR_MAYA.get().replace('/', '\\')
         return path
 
     def _get_executable(self, button):
@@ -216,11 +216,8 @@ class ConversionParameters(flow.Object):
             audio_bits_rate=self.audio_bits_rate.get(),
         )
 
-class ConvertVideo(EditAction):
 
-    EDITOR_NAME = 'FFmpeg'
-
-    _item = flow.Parent()
+class ConvertVideo(object):
 
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
@@ -287,15 +284,15 @@ class ConvertVideo(EditAction):
         process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
-        match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        match = re.search(b"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
             result["hours"] = match.group(1)
             result["minutes"] = match.group(2)
             result["seconds"] = match.group(3)
             result["mseconds"] = match.group(4)
-        match = re.search("Video:(.| )+\n", output[1])
+        match = re.search(b"Video:(.| )+\n", output[1])
         if match:
-            match = re.search("(\d+)x(\d+),", match.group())
+            match = re.search(b"(\d+)x(\d+),", match.group())
             if match:
                 result["width"] = match.group(1)
                 result["height"] = match.group(2)
@@ -375,9 +372,9 @@ class ConvertVideo(EditAction):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-formats']
         out = subprocess.check_output(args)
-        formats = [format for format in out.replace('\r', '').split('\n') if ' DE ' in format or ' E ' in format]
+        formats = [format for format in str(out).replace('\r', '').split('\n') if ' DE ' in format or ' E ' in format]
         formats = [format.replace(' DE ', ' E ').replace(' E ', '').strip() for format in formats]
-        result = []
+        result = ['']
         for format in formats:
             format = format.lower()
             if 'video' in format or 'mpeg' in format or 'mov' in format:
@@ -394,9 +391,9 @@ class ConvertVideo(EditAction):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-pix_fmts']
         out = subprocess.check_output(args)
-        formats = [format for format in out.replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
+        formats = [format for format in str(out).replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
         formats = [format.strip().split(' ', 1)[1] for format in formats]
-        result = []
+        result = ['']
         for format in formats:
             format = format.lower()
             if 'rgb' in format or 'yuv' in format:
@@ -413,9 +410,9 @@ class ConvertVideo(EditAction):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-codecs']
         out = subprocess.check_output(args)
-        codecs = [codec for codec in out.replace('\r', '').split('\n') if 'DEV' in codec]
+        codecs = [codec for codec in str(out).replace('\r', '').split('\n') if 'DEV' in codec]
         codecs = [codec.strip().split(' ', 1)[1] for codec in codecs]
-        result = []
+        result = ['']
         for codec in codecs:
             codec = codec.lower()
             if 'video' in codec or 'h26' in codec or 'apple' in codec:
@@ -434,7 +431,7 @@ class ConvertVideo(EditAction):
                 '-f', 'mp4', '-']
         process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out, _ = process.communicate()
-        modes = [mode for mode in out.replace('\r', '').split('\n') if 'tunes:' in mode]
+        modes = [mode for mode in str(out).replace('\r', '').split('\n') if 'tunes:' in mode]
         modes = [mode.rsplit(':', 1)[-1] for mode in modes]
         result = ['']
         for mode in modes:
@@ -452,7 +449,7 @@ class ConvertVideo(EditAction):
                 '-f', 'mp4', '-']
         process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out, _ = process.communicate()
-        modes = [mode for mode in out.replace('\r', '').split('\n') if 'presets:' in mode]
+        modes = [mode for mode in str(out).replace('\r', '').split('\n') if 'presets:' in mode]
         modes = [mode.rsplit(':', 1)[-1] for mode in modes]
         result = ['']
         for mode in modes:
@@ -468,7 +465,7 @@ class ConvertVideo(EditAction):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-codecs']
         out = subprocess.check_output(args)
-        codecs = [codec for codec in out.replace('\r', '').split('\n') if 'DEA' in codec]
+        codecs = [codec for codec in str(out).replace('\r', '').split('\n') if 'DEA' in codec]
         codecs = [codec.strip().split(' ', 1)[1] for codec in codecs]
         result = ['']
         for codec in codecs:
@@ -479,18 +476,140 @@ class ConvertVideo(EditAction):
                 result.append(codec[0].upper() + ':\t' + ' '.join(codec[1:]))
         return result
 
+
+class ConversionPreset(flow.values.ChoiceValue):
+
+    def choices(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.mapped_names()
+
+    def get_preset(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.get_mapped(self.get())
+
+    def default(self):
+        return self.choices()[0]
+
+
+class ConvertVideoAction(EditAction):
+
+    EDITOR_NAME = 'FFmpeg'
+
+    conversion_preset = flow.Param("", ConversionPreset).watched()
+    export_path = flow.Param("")
+    export_name = flow.Param("")
+
+    FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
+
     def needs_dialog(self):
         return True
 
-    def get_buttons(self):
-        return ['Not Yet Available']
+    def source_path(self):
+        raise NotImplementedError()
 
-    def run(self, button):
-        pass
+    def get_buttons(self):
+        import os
+
+        if not self.conversion_preset.choices():
+            self.message.set("<font color='red'>There is no preset</font>")
+            return [self.FAIL]
+
+        if not self.conversion_preset.get():
+            self.conversion_preset.set(self.conversion_preset.default())
+
+        preset = self.conversion_preset.get_preset()
+
+        path = self.source_path()
+        mins, seconds = "<minutes>", "<seconds>"
+        width, height = preset.frame_width.get(), preset.frame_height.get()
+        if self.export_name.get():
+            basename = self.export_name.get().split('[')[0]
+        else:
+            basename = os.path.basename(path)
+        if os.path.isdir(path):
+            frame_rate = preset.frame_rate.get()
+            info = ConvertVideo.get_sequence_info(path, frame_rate)
+            if info:
+                mins, seconds = info['minutes'], info['seconds']
+                if not width:
+                    width = info.get("width", width)
+                    height = info.get("height", height)
+            else:
+                try:
+                    seconds = len([filename for filename in os.listdir(path)
+                                   if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+                except OSError:
+                    seconds = 0
+                mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+        else:
+            info = ConvertVideo.get_video_info(path)
+            if info:
+                mins, seconds = info['minutes'], info['seconds']
+                if not width:
+                    width = info.get("width", width)
+                    height = info.get("height", height)
+        preset = self.conversion_preset.get_preset()
+        self.export_name.set("%s[%sx%s_%smin%s].%s" % (
+                                 basename, width, height,
+                                 mins, seconds, preset.output_video_format.get_format().lower()
+                             ))
+        self.export_path.set(os.path.dirname(path))
+        self.message.set("Convert %r to:" % path)
+        return [self.CANCEL, self.OK]
+
+    def child_value_changed(self, child_value):
+        if child_value is self.conversion_preset:
+            import re
+            preset = self.conversion_preset.get_preset()
+            export_name = self.export_name.get()
+            match = re.search("\d+x\d+", export_name)
+            if match:
+                export_name = export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
+                self.export_name.set(export_name)
+            return
+        return super(ConvertVideoAction, self).child_value_changed(child_value)
+
+    def allow_context(self, context):
+        import os
+        path = self.source_path()
+        return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
 
     def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
+        path = self.source_path()
         return path
 
+    @classmethod
+    def get_default_executable(cls, button):
+        return ConvertVideo.executable()
+
     def _get_executable(self, button):
-        return self.executable()
+        return self.get_default_executable(button)
+
+    def _get_command_args(self, button):
+        from datetime import datetime
+
+        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
+                                   self.export_name.get())
+        preset = self.conversion_preset.get_preset()
+
+        args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
+        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        return args
+
+    def run(self, button):
+        import subprocess
+
+        if button in [self.CANCEL, self.FAIL]:
+            return
+
+        if '<' in self.export_name.get() or '>' in self.export_name.get():
+            self.message.set("<font color='red'>Please set a valid filename !</font>")
+            return self.get_result(close=False)
+
+        self.message.set('Running the %s.' % (self.EDITOR_NAME,))
+
+        command_args = self._get_command_args(button)
+        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
+        if self.TRACK_PROCESS:
+            self.popen = popen

@@ -112,7 +112,7 @@ class OrganProject(flow.Object, FolderMixin):
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
 
-    films = flow.Child(Films).ui(sort_by="Name")
+    films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
 
     edith = flow.Child(Edith)
     batches_map = flow.Child(BatchesMap)
