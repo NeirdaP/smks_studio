@@ -947,7 +947,7 @@ class _Reversion_MIXIN(object):
                 if is_you:
                     owner = ("edit", "#AFC", "<b>You are working on</b>")
                 else:
-                    owner = ("lock", "#F85", lockSer)
+                    owner = ("lock", "#F85", locker)
                 sum_up = '<table><tr>' \
                          '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', owner[0])
                 sum_up += "<td valign=\"middle\"><font color='%s'> %s</font></td>" \

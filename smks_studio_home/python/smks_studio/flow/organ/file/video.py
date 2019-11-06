@@ -51,7 +51,7 @@ class QuickTime(EditAction):
     _item = flow.Parent()
 
     def _get_edited_path(self, button):
-        path = self._item.full_pathVRAY_FOR_MAYA.get().replace('/', '\\')
+        path = self._item.full_path.get().replace('/', '\\')
         return path
 
     def _get_executable(self, button):
