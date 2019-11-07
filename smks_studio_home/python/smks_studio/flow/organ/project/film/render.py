@@ -24,14 +24,19 @@ class FolderChoice(flow.values.ChoiceValue):
     
     def choices(self):
         if not self._folders_cache:
-            self._folders_cache = sorted(self._layer.find_sequence_folders(self._layer.path(), self._layer.get_extension()))
+            self._folders_cache = self._layer.products()
+            if not self._folders_cache:
+                raise RuntimeError("No available sequence")
             if not self.get():
-                self.set_default(self._folders_cache[0])
+                self.set_default_value(next(iter(self._folders_cache.keys())))
                 for pass_folder in RenderLayer.DEFAULT_PASS:
                     if pass_folder in self._folders_cache:
-                        self.set_default(pass_folder)
+                        self.set_default_value(pass_folder)
                         break
-        return self._folders_cache
+        return self._folders_cache.keys()
+
+    def get_folder_path(self):
+        return self._folders_cache[self.get()][1]
 
 
 class RenderLayerPlayer(PDPlayer):
@@ -49,7 +54,7 @@ class RenderLayerPlayer(PDPlayer):
     
     def _get_edited_path(self, button):
         if len(self.layer.choices()) > 1 and self.layer.get():
-            path = os.path.join(self._item.path(), self.layer.get())
+            path = self.layer.get_folder_path()
             path = path.replace('/', '\\')
             return path
         return super(RenderLayerPlayer, self)._get_edited_path(button)
