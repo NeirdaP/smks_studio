@@ -234,6 +234,28 @@ def get_user_versions(path, messager):
     return versions
 
 
+def ensure_folder_usable(path):
+    import time
+    import datetime
+
+    sleep_time = 0
+    max_time = 5
+    error = None
+    check_file = os.path.join(path, '.' + os.path.basename(path))
+    while sleep_time < max_time:
+        try:
+            with open(check_file, 'w') as fp:
+                fp.write(datetime.datetime.now().isoformat().replace('T', ' '))
+        except (OSError, IOError) as e:
+            time.sleep(0.5)
+            sleep_time = sleep_time + 0.5
+            error = e
+        else:
+            break
+    if not os.path.isfile(check_file):
+        raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
+
+
 def ensure_folder_version_exists(path, version, messager):
     '''
     Ensures path is under reversion and has a version 'version'
@@ -248,7 +270,6 @@ def ensure_folder_version_exists(path, version, messager):
 
     '''
     import time
-    import datetime
 
     # the folder must exists before ensuring rvs:
     if not os.path.exists(path):
@@ -258,43 +279,42 @@ def ensure_folder_version_exists(path, version, messager):
 
     messager("Waiting for server acknowledgement")
     time.sleep(1)
-    sleep_time = 0
-    max_time = 5
-    while sleep_time < max_time:
-        try:
-            with open(os.path.join(path, '.' + os.path.basename(path)), 'w') as fp:
-                fp.write(datetime.datetime.now().isoformat().replace('T', ' '))
-        except (OSError, IOError):
-            time.sleep(0.5)
-            sleep_time = sleep_time + 0.5
-        else:
-            break
-    
+
+    versions = []
     if 'version:' in version:
         rev_message = version
-        version = version.split('version:', 1)[-1]
-        version = version.split(' ', 1)[0]
+        for version in version.split('version:')[1:]:
+            versions.append(version.strip().replace(' ', '_'))
     else:
         rev_message = 'Organ created version:%s' % (version,)
-        
-    existing_versions = get_user_versions(path, messager)
-    if version in existing_versions:
-        return get_at_version(path, version, messager)
-    
-    client = get_rvs(path, messager)
-    err_msg, ok = client.grab_empty()     
-    if not ok:
-        raise Exception('Error while Grabbing revision %r (empty=%r) of %r:\n%s' % (
-            None, True, path, err_msg
-            )
-        )
+        versions.append(version)
 
-    err_msg, ok = client.publish(rev_message)
-    if not ok:
-        raise Exception(err_msg)
-    messager("Publishing...")
-    time.sleep(1.5)
-    return get_at_version(path, version, messager)
+    version_paths = []
+    for version in versions:
+        version_path = get_at_version(path, version, messager)
+        version_paths.append(version_path)
+
+        existing_versions = get_user_versions(path, messager)
+        if version in existing_versions:
+            continue
+
+        client = get_rvs(path, messager)
+        err_msg, ok = client.grab_empty()
+        if not ok:
+            raise Exception('Error while Grabbing revision %r (empty=%r) of %r:\n%s' % (
+                None, True, path, err_msg
+                )
+            )
+
+        err_msg, ok = client.publish(rev_message)
+        if not ok:
+            raise Exception(err_msg)
+
+    time.sleep(1)
+    for version_path in version_paths:
+        ensure_folder_usable(version_path)
+
+    return version_paths[0]
 
 
 def get_version_message(path, version, messager):
@@ -314,6 +334,7 @@ def get_version_message(path, version, messager):
     messager('=> Message for version %r is: %s' % (version, message))
     return message
 
+
 def set_version_on_version(path, to_set, on_version, messager):
     rvs = get_rvs(path, messager)
     if not rvs.is_reversioned:
@@ -331,6 +352,7 @@ def set_version_on_version(path, to_set, on_version, messager):
     if not ok:
         raise Exception(err_msg)
     return rvs.get_version_revision_path(to_set)
+
 
 def exec_hook(script_path):
     _globals = globals().copy()
