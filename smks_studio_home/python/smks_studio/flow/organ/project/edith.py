@@ -175,8 +175,56 @@ class ExportDeliveryAction(flow.Action):
         self._edit.export_folder.touch()
 
 
+class CutChoice(flow.values.ChoiceValue):
+    _edit = flow.Parent(2)
+
+    def choices(self):
+        return self._edit.cuts.mapped_names()
+
+    def get_cut(self):
+        return self._edit.cuts.get_mapped(self.get())
+
+
+class OpenLastRender(flow.Action):
+
+    ICON = 'shot'
+
+    cut = flow.Param('Delivery', CutChoice)
+
+    CANCEL, OK = 'Cancel', 'Open'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Choose the cut whose you want to open last render")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        from smks_studio.flow.organ.file import file_modification_date
+        last_date = 0
+        last = ''
+        for root, folder, files in os.walk(self.cut.get_cut().render.path.get()):
+            for file in files:
+                base, ext = os.path.splitext(file)
+                if ext not in ('.mp4', '.mov', '.avi', '.png', '.raw'):
+                    continue
+                file_path = os.path.join(root, file)
+                modification_date = file_modification_date(file_path)
+                if modification_date > last_date:
+                    last = file_path
+                    last_date = modification_date
+        if last:
+            os.startfile(last)
+        else:
+            raise RuntimeError("Cannot find any render to open :/")
+
+
 class Edit(flow.Object, FolderMixin):
-    
+
+    ICON = 'supa_prod'
+
+    open_last = flow.Child(OpenLastRender)
     edith = flow.Parent(2)
     cuts = flow.Child(Cuts)
     settings = flow.Child(Settings)
@@ -209,6 +257,8 @@ class CreateEditAction(flow.Action):
         return self.get_result()
 
 class Edith(flow.Map, FolderMixin):
+
+    ICON = 'supa_prod'
     
     project = flow.Parent()
 
