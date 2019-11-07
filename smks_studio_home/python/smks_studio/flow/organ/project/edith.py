@@ -202,6 +202,10 @@ class OpenLastRender(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.organ.file import file_modification_date
+
+        if button == self.CANCEL:
+            return
+
         last_date = 0
         last = ''
         for root, folder, files in os.walk(self.cut.get_cut().render.path.get()):

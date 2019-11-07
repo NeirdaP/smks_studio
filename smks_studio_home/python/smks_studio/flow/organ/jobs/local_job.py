@@ -79,6 +79,7 @@ class MyGroup(flow.Object):
 
 import logging
 import subprocess
+import os
 
 import kabaret.flow as flow
 
@@ -258,6 +259,24 @@ class OrganLocalJob(LocalJob):
 
 
 class MayaLocalJob(LocalJob):
+
+    _parent = flow.Parent(2)
+
+    log_filename = flow.Param('').ui(editable=False)
+
+    open_log = flow.Child(LocalJobLogEditAction)
+
+    def get_log_filename(self):
+        anim_path = self._parent.path()
+        log_path = os.path.normpath(
+            anim_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        i = 0
+        while os.path.isfile(log_path):
+            log_path = os.path.normpath(
+                anim_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
+            i = i + 1
+        self.log_filename.set(log_path)
+        return log_path
 
     def get_environment_namespace(self):
         return "Maya"

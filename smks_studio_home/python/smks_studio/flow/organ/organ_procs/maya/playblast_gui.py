@@ -576,7 +576,6 @@ class PlayBlastParams(CtrlWidget):
         try:
             s, e = self.playblast_panel.manager.get_playback_range()
         except playblast_manager.PlayblastError:
-            traceback.print_exc()
             return False
         self.set_range(s, e)
         return True
