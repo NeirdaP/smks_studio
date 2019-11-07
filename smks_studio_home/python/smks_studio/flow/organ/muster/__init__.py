@@ -180,6 +180,8 @@ class OpenMusterConsoleAction(flow.Action):
 
 
 class Muster(flow.Object):
+
+    ICON = 'muster'
     # From the doc https://www.vvertex.com/wiki/doku.php?id=muster:8.0:classes_reference
     MERR_STATUS_DISCONNECTED = 0
     MERR_STATUS_UNAUTHENTICATED = 1
@@ -191,6 +193,8 @@ class Muster(flow.Object):
     MERR_ERR_INSUFFICIENT_USER_RIGHTS = 1
     MERR_ERR_FAILED = 2
     MERR_ERR_AUTHENTICATION_FAILED = 3
+
+    MAX_JOBS = 4
 
     open_console = flow.Child(OpenMusterConsoleAction)
     config = flow.Child(MusterConfig)
@@ -425,17 +429,21 @@ class Muster(flow.Object):
                 ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
             'ENV_OID': ('string', environment.oid()),
         }
+        jobs_id = []
+        i = 0
 
-        jobs_id = self.run_mpython(
-            submit_job.__file__.replace('.pyc', '.py'),
-            template_id=template_id, project_name=project_name,
-            env=environment.get_env(None, for_rendering=True), jobs=jobs,
-            job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
-            priority=priority, packet_size=packet_size, pools=pools,
-            dept=dept, paused=paused,
-            specific_params=specific_params,
-            notes=notes
-        )
+        while jobs[i:i+self.MAX_JOBS]:
+            jobs_id = jobs_id + self.run_mpython(
+                submit_job.__file__.replace('.pyc', '.py'),
+                template_id=template_id, project_name=project_name,
+                env=environment.get_env(None, for_rendering=True), jobs=jobs[i:i+self.MAX_JOBS],
+                job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
+                priority=priority, packet_size=packet_size, pools=pools,
+                dept=dept, paused=paused,
+                specific_params=specific_params,
+                notes=notes
+            )
+            i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
         return jobs_id
 
@@ -507,16 +515,21 @@ class Muster(flow.Object):
             'ENV_OID': ('string', environment.oid()),
         }
 
-        jobs_id = self.run_mpython(
-            submit_job.__file__.replace('.pyc', '.py'),
-            template_id=template_id, project_name=project_name,
-            env=environment.get_env(None, for_rendering=True), jobs=jobs,
-            job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
-            priority=priority, packet_size=packet_size, pools=pools,
-            dept=dept, paused=paused,
-            specific_params=specific_params,
-            notes=notes
-        )
+        jobs_id = []
+        i = 0
+
+        while jobs[i:i+self.MAX_JOBS]:
+            jobs_id = jobs_id + self.run_mpython(
+                submit_job.__file__.replace('.pyc', '.py'),
+                template_id=template_id, project_name=project_name,
+                env=environment.get_env(None, for_rendering=True), jobs=jobs,
+                job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
+                priority=priority, packet_size=packet_size, pools=pools,
+                dept=dept, paused=paused,
+                specific_params=specific_params,
+                notes=notes
+            )
+            i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
         return jobs_id
 
@@ -591,16 +604,21 @@ class Muster(flow.Object):
             'ENV_OID': ('string', environment.oid()),
         }
 
-        jobs_id = self.run_mpython(
-            submit_job.__file__.replace('.pyc', '.py'),
-            template_id=template_id, project_name=project_name,
-            env=job_env, jobs=jobs,
-            job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
-            priority=priority, packet_size=packet_size, pools=pools,
-            dept=dept, paused=paused,
-            specific_params=specific_params,
-            notes=notes
-        )
+        jobs_id = []
+        i = 0
+
+        while jobs[i:i+self.MAX_JOBS]:
+            jobs_id = jobs_id + self.run_mpython(
+                submit_job.__file__.replace('.pyc', '.py'),
+                template_id=template_id, project_name=project_name,
+                env=job_env, jobs=jobs,
+                job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
+                priority=priority, packet_size=packet_size, pools=pools,
+                dept=dept, paused=paused,
+                specific_params=specific_params,
+                notes=notes
+            )
+            i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), script_oid))
         return jobs_id
 
