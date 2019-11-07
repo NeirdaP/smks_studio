@@ -89,14 +89,6 @@ class SettingValue(flow.values.Value):
         return v
 
 
-class ExtensionValue(SettingValue):
-
-    set_default = flow.Child(SetDefaultValueAction)
-
-    def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
-
-
 class CamNamesValue(SettingValue):
     
     from_casting = flow.Child(SetDefaultValueAction)
@@ -536,8 +528,20 @@ class ImageSettingsGroup(SettingsGroup):
             pixel_aspect_ratio=self.pixel_aspect_ratio.resolved(),
             frame_rate=self.frame_rate.resolved()
         ))
-        
-            
+
+
+class ExtensionValue(SettingValue, flow.values.ChoiceValue):
+
+    set_default = flow.Child(SetDefaultValueAction)
+
+    def choices(self):
+        from smks_studio.flow.organ.project.settings import LightingExtensionValue
+        return [''] + LightingExtensionValue.CHOICES
+
+    def get_default_value(self):
+        return self.get_muster_group().get_default_extension()
+
+
 class SequenceSettingsGroup(SettingsGroup):
 
     first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
@@ -662,9 +666,29 @@ class MusterSubmitSettings(flow.Object):
 #
 
 
+
+class OpenMuster(flow.Action):
+
+    CANCEL, OK = 'Close', 'Open Muster'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        project = self.root().project()
+        muster = project.muster
+        return muster.open_console.run('')
+
+
 class SubmitAction(flow.Action):
 
     _muster_group = flow.Parent()
+    _open_muster = flow.Child(OpenMuster)
 
     reset_all_settings = flow.Child(ResetAllSettingsAction)
 
@@ -704,39 +728,13 @@ class SubmitAction(flow.Action):
 
         if button == self.DRAFT:
             with self.configure_draft():
-                self._muster_group.do_submit()
+                job_ids = self._muster_group.do_submit()
         else:
-            self._muster_group.do_submit()
+            job_ids = self._muster_group.do_submit()
         self._muster_group.jobs.touch()
-
-
-class SubmitMusterAction(flow.Action):
-    
-    ICON = 'muster8'
-
-    _muster_group = flow.Parent()
-    
-    def get_buttons(self):
-        
-        settings = self._muster_group.get_settings()
-        settings_dict = settings.as_dict()
-        setting_summary = self._muster_group.get_settings_summary(settings_dict) or '' 
-        summary = html_table(sorted(settings_dict.items()), titled_keys=False)
-        self.message.set(setting_summary+'\n'+summary)
-        return ['Goto Settings', 'Submit']
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        if button == 'Goto Settings':
-            return self.get_result(goto=self._muster_group.settings.oid())
-        
-        if button != 'Submit':
-            return
-        self._muster_group.do_submit()
-        self._muster_group.jobs.touch()
-
+        if job_ids:
+            self._open_muster.message.set("Your job has been submitted. Would you open Muster Console ?")
+        return self.get_result(next_action=self._open_muster.oid())
 
 #
 #
@@ -814,7 +812,6 @@ class MusterSubmitGroup(flow.Object):
     
     ICON = 'muster8'
     
-    submit = flow.Child(SubmitMusterAction)
     jobs = flow.Child(MusterJobs)
 
     def get_project_name(self):
@@ -920,6 +917,7 @@ class MusterSubmitGroup(flow.Object):
             job.timestamp.set(time.time())
             job.user.set(getpass.getuser())
             job.settings.set(settings)
+        return job_ids
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,

@@ -122,6 +122,7 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
 class BlastRenderJob(MayaLocalJob):
 
+    _parent = flow.Parent(3)
     _anim_group = flow.Parent(3)
     _shot = flow.Parent(4)
 
@@ -140,17 +141,6 @@ class BlastRenderJob(MayaLocalJob):
     publish_message = flow.Param('').ui(editable=False)
     validate = flow.Param(False).ui(editor='bool', editable=False)
     version = flow.Param(NEW_VERSION).ui(editable=False)
-
-    def get_log_filename(self):
-        anim_path = self._anim_group.path()
-        log_path = os.path.normpath(
-            anim_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        i = 0
-        while os.path.isfile(log_path):
-            log_path = os.path.normpath(
-                anim_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
-            i = i + 1
-        return log_path
 
     def get_shot(self):
         return self._shot
@@ -241,28 +231,6 @@ class BlastRenderJobs(Jobs):
     @classmethod
     def mapped_type(cls):
         return BlastRenderJob
-
-
-class SubmitAction(flow.Action):
-
-    _muster_group = flow.Parent()
-
-    # reset_all_settings = flow.Child(muster_submit.ResetAllSettingsAction)
-
-    def get_muster_group(self):
-        return self._muster_group
-
-    def reset(self):
-        '''
-        Must be implemented to make all setting value use the default.
-        '''
-        raise NotImplementedError()
-
-    def as_dict(self):
-        '''
-        Must be implemented to return a dict with all settings.
-        '''
-        raise NotImplementedError()
 
 
 class CamNamesValue(muster_submit.CamNamesValue):
@@ -417,7 +385,7 @@ class BlastParams(flow.Object):
         )
 
 
-class SubmitMusterAction(SubmitAction):
+class SubmitMusterAction(muster_submit.SubmitAction):
 
     _blast_submit_group = flow.Parent()
     _anim = flow.Parent(2)
@@ -432,21 +400,19 @@ class SubmitMusterAction(SubmitAction):
     ICON = 'muster8'
     CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 
-    def needs_dialog(self):
-        return True
-
     def get_buttons(self):
         self.message.set('Submit playblast to Muster:')
         return [self.CANCEL, self.OK, self.WITH_LAST_PARAM]
 
     def run(self, button):
-        if button != self.CANCEL:
-            if button != self.WITH_LAST_PARAM:
-                if not self.blast_settings.playblast_dialog():
-                    return
-            self._muster_group.do_submit()
-            self._muster_group.jobs.touch()
-            self._blast_submit_group.maya_jobs.touch()
+        if button == self.CANCEL:
+            return
+        if button != self.WITH_LAST_PARAM:
+            if not self.blast_settings.playblast_dialog():
+                return
+        result = super(SubmitMusterAction, self).run(button)
+        self._blast_submit_group.maya_jobs.touch()
+        return result
 
     def get_shot(self):
         return self._anim.shot
@@ -474,6 +440,7 @@ class SubmitBlastAction(RunJobAction):
     version = flow.Param(BlastRenderJob.NEW_VERSION).ui(placeholder='(New version is created by default)')  # muster_submit.SubmitVersion too long to load
     publish_message = flow.SessionParam('')
     validate = flow.SessionParam(False).ui(editor='bool')
+    show_console = flow.SessionParam(True).ui(editor='bool')
 
     CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 
@@ -493,6 +460,7 @@ class SubmitBlastAction(RunJobAction):
     def _configure_job(self, job, button):
         job.publish_message.set("<MAYAPY> " + self.publish_message.get())
         job.validate.set(self.validate.get())
+        job.show_console.set(self.show_console.get())
         job.set_settings(self.as_dict())
 
     def run(self, button):
@@ -500,7 +468,7 @@ class SubmitBlastAction(RunJobAction):
             if button != self.WITH_LAST_PARAM:
                 if not self.blast_settings.playblast_dialog():
                     return
-            super(SubmitBlastAction, self).run(button)
+            return super(SubmitBlastAction, self).run(button)
 
     def get_shot(self):
         return self._anim.shot
@@ -522,6 +490,14 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     jobs = flow.Child(muster_submit.MusterJobs).ui(hidden=True)
     local_submit = flow.Child(SubmitBlastAction).ui(label="Local Submit")
     maya_jobs = flow.Child(BlastRenderJobs)
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
 
     def get_settings(self):
         return self.submit
@@ -767,7 +743,6 @@ class PlayBlastGroup(flow.Object, FolderMixin):
     _task = flow.Parent()
 
     folder = flow.Child(BlastFolder)
-    images = flow.Child(BlastImages)
     play = flow.Child(BlastPlayAction)
     
     _publish_blast = flow.Child(PublishBlastAction)

@@ -625,25 +625,21 @@ class Muster(flow.Object):
     def submit_script_job(self, edited_object, cmd, flags, dept, parent,
                           env=None, pools='SUPA_ALL',
                           priority=1, packet_size=1, paused=True):
+        import json
         from . import maya_render_vrak_hooker
         from .worker import submit_job
+
+        self._log('Creating', 'Script Job')
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
         pools = str(pools)
-        job_ids = []
         project_name = str(self.root().project().name())
-
-        self._log('Creating', 'Script Job')
-
+        job_folder_path = self.job_folder_path(dept, edited_object)
         job_name = '%s %s' % (
             project_name,
             ' '.join(parent.oid().split('/')[3:-1])
         )
-        job_folder_path = self.job_folder_path(dept, edited_object)
-
-        specific_params = {'SCRIPTFLAGS': ('string', str(flags))}
-
         env_dict = env
         if 'COMPUTERNAME' in env_dict:
             del env_dict['COMPUTERNAME']
@@ -651,11 +647,20 @@ class Muster(flow.Object):
         job = dict()
         job['job_name'] = job_name
         job['job_file'] = str(cmd.replace('/', '\\'))
+        job['job_project'] = str(cmd.replace('/', '\\'))
         job['job_output_folder'] = ''
+
+        specific_params = {
+            'MAYADIGITS': ('int', 1),
+            'SCRIPTFLAGS': ('string', str(flags)),
+            'KABARET_CONTEXT_OID': ('string', str(self.root().project().oid())),
+            'KABARET_CLUSTER_ARGS':
+                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+        }
 
         jobs_id = self.run_mpython(
             submit_job.__file__.replace('.pyc', '.py'),
-            template_id=42, project_name=project_name,
+            template_id=4097, project_name=project_name,
             env=env_dict, jobs=[job],
             job_folder_path=job_folder_path, project_path='',
             frames=(0, 1, 1), priority=priority,
@@ -664,6 +669,5 @@ class Muster(flow.Object):
             specific_params=specific_params,
             notes=''
         )
-
-        self._log('Submited', '%i Vray Job(s) for %s' % (len(job_ids), str(cmd.replace('/', '\\'))))
+        self._log('Submited', '%i Vray Job(s) for %r' % (len(jobs_id), edited_object))
         return jobs_id
