@@ -5,7 +5,7 @@ import kabaret.flow as flow
 
 
 class ImageSettings(flow.Object):
-
+    ICON = 'settings'
     frame_rate = flow.Param(25)
     width = flow.Param(1920)
     height = flow.Param(1080)
@@ -37,9 +37,27 @@ class ImageSettings(flow.Object):
         self.pixel_aspect_ratio.set(image_settings.pixel_aspect_ratio.get())
 
 
-class LightingRenderSettings(flow.Object):
+class LightingExtensionValue(flow.values.ChoiceValue):
 
-    extension = flow.Param('exr')
+    CHOICES = [
+        'png',
+        'jpg',
+        'vrimg',
+        'hdr',
+        'exr',
+        'exr (multichannel)',
+        'exr (deep)',
+        'tga',
+        'bmp',
+        'sgi',
+        'tif',
+    ]
+
+
+class LightingRenderSettings(flow.Object):
+    ICON = 'settings'
+
+    extension = flow.Param('exr', LightingExtensionValue)
 
     def reset(self):
         self.extension.set('exr')
@@ -68,6 +86,8 @@ class CompExtensionValue(flow.values.ChoiceValue):
 
 
 class CompoRenderSettings(flow.Object):
+    ICON = 'settings'
+
     extension = flow.Param('png', CompExtensionValue)
 
     def reset(self):
@@ -84,7 +104,7 @@ class CompoRenderSettings(flow.Object):
 
 
 class MayaSettings(flow.Object):
-
+    ICON = 'settings'
     _settings = flow.Parent()
 
     project_path = flow.Computed()
@@ -113,7 +133,7 @@ class MayaSettings(flow.Object):
 
 
 class Settings(flow.Object):
-
+    ICON = 'settings'
     image = flow.Child(ImageSettings)
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
