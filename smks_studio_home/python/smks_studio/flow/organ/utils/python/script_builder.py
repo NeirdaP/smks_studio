@@ -1,11 +1,7 @@
-'''
-
-    Utility to programmatically build pyhon script 
-
-
-'''
+from __future__ import print_function
 import os
 import inspect 
+
 
 class Block(object):
     
@@ -29,7 +25,8 @@ class FromImport(Block):
         header.append(
             'from %s import %s' % (self.from_name, self.name)
         )
-        
+
+
 class Import(Block):
     
     def __init__(self, parent, name, as_name=None):
@@ -47,6 +44,7 @@ class Import(Block):
                 'import %s' % self.name
             )
 
+
 class DocString(Block):
     
     def __init__(self, parent, docstring, in_header=False):
@@ -62,7 +60,8 @@ class DocString(Block):
         l.append(
             "'''\n"+self._docstring+"\n'''\n"
         )
-        
+
+
 class FunctionRef(object):
     
     def __init__(self, function_block):
@@ -73,6 +72,7 @@ class FunctionRef(object):
         fn = self._function_block.get_function_name()
         call = self._function_block._parent.add_call(fn, *args, **kwargs)
         return call
+
 
 class Function(Block):
 
@@ -106,7 +106,8 @@ class Function(Block):
             code_lines.pop(0)
 
         body.append('\n'+'\n'.join(code_lines))
-    
+
+
 class Call(Block):
     
     def __init__(self, parent, function_name, args, kwargs):
@@ -205,7 +206,8 @@ class AllStaticmethods(type):
             body.append('\n    __metaclass__ = AllStaticmethods')
             for line in content:
                 body.append('    '+line.rstrip())
-                
+
+
 class Comment(Block):
     
     def __init__(self, parent, text):
@@ -214,7 +216,8 @@ class Comment(Block):
     
     def to_script(self, header, body, footer):
         body.append('#'+self.text.replace('\n', '\n#'))
-        
+
+
 class Builder(object):
     
     def __init__(self, docstring=None):
@@ -319,6 +322,7 @@ def test():
     doit('job').only_if(test)(0)
 
     print(builder.to_script())
+
 
 if __name__ == '__main__':
     test()

@@ -79,7 +79,7 @@ class ShaderAssign(GeomWithTargets):
 
         try:
             shader = self.get_entity_from_path(cook_context.app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -87,7 +87,7 @@ class ShaderAssign(GeomWithTargets):
             # when only check it has the callable we would use
             try:
                 ok = callable(shader.get_material_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_material_plugin() method (%s).'%(shader, err))
             else:
                 if not ok:
@@ -103,10 +103,9 @@ class ShaderAssign(GeomWithTargets):
         
         try:
             material = shader.get_material_plugin(cook_context)
-        except AttributeError, err:
+        except AttributeError as err:
             import traceback
             traceback.print_exc()
-            print ('There was an error in the get_material_plugin() method or %r (%s).' % (shader, err))
             return shader, None
         return shader, material
 
@@ -292,7 +291,7 @@ class SmoothedMesh(GeomWithTargets):
             node.set('geometry', ssm)
 
 
-        for param_name, value in self.get_params().iteritems():
+        for param_name, value in self.get_params().items():
             if param_name in ('targets', 'smooth_uv'):
                 continue
             try:
@@ -344,7 +343,6 @@ class ObjectProperties(GeomWithTargets):
     def _insert_mtl_wrapper(self, vray, node):
         material = node.get('material')
         if material is None:
-            print("WARNING: inserting MtlWrapper: No Material on %s %s"%(node.type(), node.name()))
             mtl_wrapper = vray.utils.create('MtlWrapper', 'NO_MATERIAL_for_'+node.name()+'@mtlwrapper_by_VRAK')
             node.set('material', mtl_wrapper)
         elif material.type() == 'MtlWrapper':
@@ -372,7 +370,7 @@ class ObjectProperties(GeomWithTargets):
 #        mtl_wrapper.set('gi_surface_id', self.gi_surface_id)
 #        mtl_wrapper.set('gi_quality_multiplier', self.gi_quality_multiplier)
 #        mtl_wrapper.set('generate_render_elements', self.generate_render_elements)
-        for param_name, value in self.get_params().iteritems():
+        for param_name, value in self.get_params().items():
             if param_name == 'targets':
                 continue
             try:
@@ -453,7 +451,6 @@ class RenderStats(GeomWithTargets):
         vray = cook_context.get_vray()
         material = node.get('material')
         if material is None:
-            print("WARNING: inserting RenderStats: No Material on %s %s"%(node.type(), node.name()))
             render_stats = vray.utils.create('MtlRenderStats', 'NO_MATERIAL_for_'+node.name()+'@renderStats_by_VRAK')
             node.set('material', render_stats)
         elif material.type() == 'MtlRenderStats':
@@ -483,10 +480,10 @@ class MayaShapesOverride(Geom):
 
     def get_report(self, app):
         
-        ret = [super(MayaShapesOverride, self).get_report(app)]
-        ret.append(
+        ret = [
+            super(MayaShapesOverride, self).get_report(app),
             '<p>This Entity can override the behavior of a Shape found in the maya scene.<p><br>'
-        )
+        ]
         
         patterns = self._get_patterns(self.patterns)
         enabled_status = self.enabled and 'True: The shape may appear' or 'False: The shape will be skipped'
@@ -543,14 +540,12 @@ class MayaShapesOverride(Geom):
             return None
 
         path = str(ref)
-        if cook_context is not None:
+        if cook_context:
             cook_context.log('Looking for Shader Entity %r', path)
-        else:
-            print('#-------- Looking for Shader Entity %r'%(path,))
             
         try:
             shader = self.get_entity_from_path(cook_context and cook_context.app or app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -558,7 +553,7 @@ class MayaShapesOverride(Geom):
             # when only check it has the callable we would use
             try:
                 ok = callable(shader.get_material_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_material_plugin() method (%s).'%(shader, err))
             else:
                 if not ok:
@@ -567,7 +562,7 @@ class MayaShapesOverride(Geom):
         
         try:
             material = shader.get_material_plugin(cook_context)
-        except AttributeError, err:
+        except AttributeError as err:
             raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
         
         return material
@@ -613,17 +608,15 @@ class ParamOverride(Util):
         if not self.param_value:
             cook_context.debug_log('Warning: ParamOverride', self.eid, 'has no param_value.')
             return
+
+        value = self.param_value
         try:
             value = self.param_value.to_vray()
-        except:
-            if 0:
-                cook_context.debug_log('Warning: ParamOverride %s could not get vray value from %r.'%(self.eid, self.param_value,))
-                return
-            # let's consider the value valid anyway... (might be an int)
-            
-        #old? verbose = self.verbose and True or False
-        if cook_context.verbose():
-            cook_context.debug_log('[ParamOverride] %s %s=%r', self.eid, self.param_name, repr(value))
+        except AttributeError:
+            cook_context.debug_log('Warning: ParamOverride %s could not get vray value from %r.'%(self.eid, self.param_value,))
+            pass
+
+        cook_context.debug_log('[ParamOverride] %s %s=%r', self.eid, self.param_name, value)
         
         param_name = self.param_name
         value = self.param_value
@@ -649,7 +642,10 @@ class SetObjectID(UtilWithTargets):
     targets = Param()
     auto_increment = BoolParam(False)
     set_material_id = Param(False)
-    
+
+    def __init__(self,  eid, **param_values):
+        super(SetObjectID, self).__init__(eid, **param_values)
+
     def get_report(self, app):
         report = super(SetObjectID, self).get_report(app)
         report += '<br>'.join((
@@ -751,7 +747,7 @@ class SetObjectID(UtilWithTargets):
         plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
-            self._material_id_plugin_affected = set()
+            _material_id_plugin_affected = set()
             param_name = 'objectID'
             if self.set_material_id:
                 param_name = 'material_id_number'
@@ -763,10 +759,10 @@ class SetObjectID(UtilWithTargets):
                             # happens when there is no material connected to the node, or we already set an id for
                             # the connected material
                             continue
-                        if node_plugin.name() in self._material_id_plugin_affected:
+                        if node_plugin.name() in _material_id_plugin_affected:
                             # material already visited (assigned to a node we already checked)
                             continue
-                        self._material_id_plugin_affected.add(node_plugin.name())
+                        _material_id_plugin_affected.add(node_plugin.name())
                     if auto_id:
                         object_id = self._make_object_id(node_plugin.name())
                         cook_context.debug_log('Auto Object ID: %r -> %r'%(node_plugin.name(), object_id))
@@ -880,7 +876,7 @@ class ExtraTex(Util):
         path = str(ref)
         try:
             texture = self.get_entity_from_path(cook_context.app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -888,7 +884,7 @@ class ExtraTex(Util):
             # when only check it has the callable we would use
             try:
                 ok = callable(texture.get_texture_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_texture_plugin() method (%s).'%(texture, err))
             else:
                 if not ok:

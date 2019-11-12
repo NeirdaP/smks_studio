@@ -3,18 +3,22 @@ from __future__ import print_function
 
 if __name__ == '__main__':
     import sys
+    import logging
+    import traceback
+
+    logger = logging.getLogger('kabaret.worker.maya')
     try:
         import maya.standalone; maya.standalone.initialize()  # NB: this must be done before anything else:
     except:
-        print('--------- ERROR Initializing MAYA ---------')
-        import traceback
-        traceback.print_exc()
-        print('-------------------------------------------')
+        error_msg = ['--------- ERROR Initializing MAYA ---------',
+                     traceback.format_exc(),
+                     '-------------------------------------------']
+        logger.error('\n'.join(error_msg))
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
     from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
 
-    print("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
+    logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_maya_python_environment()
 
     from worker import execute_job

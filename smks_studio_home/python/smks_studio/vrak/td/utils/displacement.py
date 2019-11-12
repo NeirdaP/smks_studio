@@ -39,7 +39,7 @@ class DisplacementMesh(GeomWithTargets):
 
         try:
             tex_file = str(self.dipslacement_tex.get())
-        except Exception, err:
+        except Exception as err:
             raise Exception('Invalid Value for parameter "intensity" of %r (%s)' % (self.eid, err))
         else:
             disp_plugin_name = prefix + 'disp_bitmapBuffer'
@@ -82,7 +82,7 @@ class DisplacementMesh(GeomWithTargets):
 
         ssm.set('displacement_tex_float', disptex)
 
-        for param_name, value in self.get_params().iteritems():
+        for param_name, value in self.get_params().items():
             if param_name in ('targets', 'smooth_uv', 'dipslacement_tex', 'displacement_tex_float'):
                 continue
             try:
@@ -108,8 +108,8 @@ class DisplacementMesh(GeomWithTargets):
             try:
                 if self.dipslacement_tex is not None:
                     disptex = self.create_map(cook_context.get_vray())
-            except Exception, e:
-                print e
+            except Exception as e:
+                cook_context.log(str(e))
 
             with cook_context.log_section('Setting SmoothedMesh on %d nodes.', len(plugins)):
                 for plugin in plugins:
@@ -118,6 +118,3 @@ class DisplacementMesh(GeomWithTargets):
                     )
         else:
             cook_context.log('No target node found to set render stats.')
-
-
-

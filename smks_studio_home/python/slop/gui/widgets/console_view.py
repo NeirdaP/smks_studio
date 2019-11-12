@@ -1,19 +1,18 @@
 '''
-
     Taken from alembic.google.com
-
 '''
-
-
-
-import os
-import re
 import sys
 import traceback
+from six import text_type as unicode
 
 from ..qt import QtCore, QtWidgets, QtGui
 
 from ...app.view import ViewMixin
+
+
+def exec_instructions(instructions_string, locals):
+    exec(instructions_string, globals(), locals)
+
 
 class ConsoleView(QtWidgets.QPlainTextEdit, ViewMixin):
     """
@@ -165,16 +164,16 @@ You can use 'app' to access the application, and 'stage' to access the current l
             try:
                 try:
                     result = eval(command, self.namespace, self.namespace)
-                    if result != None:
+                    if result is not None:
                         self.appendPlainText(repr(result))
                         self.namespace['_'] = result
                 except SyntaxError:
-                    exec command in self.namespace
+                    exec_instructions(command, self.namespace)
             except SystemExit:
                 self.close()
             except:
                 traceback_lines = traceback.format_exc().split('\n')
-                for i in (3,2,1,-1):
+                for i in (3, 2, 1, -1):
                     traceback_lines.pop(i)
                 self.appendPlainText('\n'.join(traceback_lines))
             sys.stdout = tmp_stdout

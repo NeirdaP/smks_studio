@@ -56,7 +56,7 @@ class MipMapper(Util):
             dir, base = os.path.split(map_path)
             try:
                 drive, subpath = dir.split('/PROJECTS/')
-            except ValueError, err:
+            except ValueError as err:
                 self.warn('get_mipmap_path error: %s', err)
                 return None
             mipmap_path = '%s/%s/%s/%s%s' % (self.MIPMAP_STORE, drive.strip(':'), subpath, base, self.MIPMAP_SUFFIX)

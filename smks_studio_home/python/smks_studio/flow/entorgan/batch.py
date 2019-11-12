@@ -1,23 +1,45 @@
 import time
 import os
-import subprocess
 
 from kabaret import flow
 
 from smks_studio.flow.organ.file.file import FolderMixin
-from smks_studio.flow.organ.action.local_job import MayaLocalJob, RunJobAction, Jobs
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, RunJobAction, Jobs
 from smks_studio.flow.organ.utils.python import get_call_script
 
 from .script_file import PythonScript
 
 
+def load_source_as_module(source, module_name, import_it=True):
+    import sys
+    try:
+        import importlib as imp
+        py_3 = True
+    except ImportError:
+        import imp
+        py_3 = False
+    if py_3:
+        spec = imp.util.spec_from_file_location(module_name, source)
+        module = imp.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    else:
+        module = imp.load_source(module_name, source)
+    if import_it:
+        path = os.path.dirname(source)
+        if path not in sys.path:
+            sys.path.append(path)
+        sys.modules[module_name] = module
+    return module
+
+
 def batch_items(worker, log_filename, maya_settings, script, destination_folder):
     import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
-    import imp
-    import sys, os
+    import logging
+    import os
 
+    logger = logging.getLogger("kabaret.entorgan")
     def print_message(message):
-        print(message)
+        logger.debug(message)
 
     items = worker.job.get_batch_items()
 
@@ -25,18 +47,15 @@ def batch_items(worker, log_filename, maya_settings, script, destination_folder)
 
     worker.set_log_filename(log_filename)
 
-    module = os.path.dirname(script), os.path.basename(script).replace('.py', '')
-    print("Import script: %r" % script)
-
-    sys.path.append(module[0])
-    module = imp.load_source(module[1].replace("=",'_').replace('.','_'), script)
+    module = os.path.basename(script).replace('.py', '')
+    print_message("Import script: %r" % script)
+    module = load_source_as_module(module.replace("=", '_').replace('.', '_'), script, True)
     maya_module.apply_maya_settings(maya_settings, print_message)
 
     for i, item in enumerate(items, start=1):
         worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.item.get().name())
         module.run(worker, item, destination_folder)
         item.touch()
-
 
 
 class SubmitBatchJob(RunJobAction):
@@ -67,6 +86,7 @@ class SubmitBatchJob(RunJobAction):
     def _configure_job(self, job, button):
         job.script.set(self._batches.script_file())
         job.destination.set(self._batches.destination_folder.get())
+
 
 class BatchJob(MayaLocalJob):
 
@@ -332,11 +352,10 @@ class BatchesMap(flow.Map):
 class DropFile(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
-        print urls
         return ["Vas y gro"]
 
     def run(self, objects, urls):
-        print urls
+        pass
 
 
 class Batches(flow.Object, FolderMixin):

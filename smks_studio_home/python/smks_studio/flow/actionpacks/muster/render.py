@@ -5,7 +5,7 @@ import kabaret.flow as flow
 
 from smks_studio.flow.organ.muster import maya_render_vrak_hooker
 from smks_studio.flow.organ.muster.submit import JobSettingsGroup
-from smks_studio.flow.organ.action.maya import MayaEnv2015
+# from smks_studio.flow.organ.action.maya import MayaEnv2015  # Obsolete
 from smks_studio.flow.organ.file.browsing.browser import PDPlayer
 from smks_studio.flow.organ.file.file import ExploreEditAction
 
@@ -236,7 +236,6 @@ class OpenRenderedOCCAction(PDPlayer):
 
     def _get_edited_path(self, button):
         blasts, rgbs, occs = self.render_group.get_layers_frames(override_length=1)
-        print occs
         return occs[0]
 
 class ExploreRenderedAction(ExploreEditAction):

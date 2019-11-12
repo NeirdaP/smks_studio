@@ -60,7 +60,7 @@ class Group(VRAKEntity):
             return []
         typed_ent_lists = self._scene.get_typed_entities(entities, self.etype_filters)
         ret = []
-        for etype, path_to_ent in typed_ent_lists.iteritems():
+        for etype, path_to_ent in typed_ent_lists.items():
             for ent in path_to_ent.values():
                 # Avoid duplicated, but keep order:
                 if ent not in ret:
@@ -74,7 +74,7 @@ class Group(VRAKEntity):
         entities = self._get_entities()
 
         typed_ent_lists = self._scene.get_typed_entities(self.eid, [self.etype.__name__])
-        for etype, path_to_ent in typed_ent_lists.iteritems():
+        for etype, path_to_ent in typed_ent_lists.items():
             for group in path_to_ent.values():
                 group.compose_to(entities)
         return entities

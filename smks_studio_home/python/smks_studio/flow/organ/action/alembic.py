@@ -15,7 +15,6 @@ class AlembitchEnv(object):
         self._env = env
         self._set_up = False
 
-
     def get_env(self):
         if not self._set_up:
             self.setup()
@@ -33,13 +32,12 @@ class AlembitchEnv(object):
 
         self.setup_smks_studio_home()
         
-        if 1:
-            logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK ENV')
-            for k, v in sorted(self._env.items()):
-                logging.getLogger('kabaret.smks_studio.organ').debug('%30s %r' % (k, v))
-            logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK PYTHONPATH')
-            for p in self._env['PYTHONPATH'].split(';'):
-                logging.getLogger('kabaret.smks_studio.organ').debug('\t' + p)
+        logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK ENV')
+        for k, v in sorted(self._env.items()):
+            logging.getLogger('kabaret.smks_studio.organ').debug('%30s %r' % (k, v))
+        logging.getLogger('kabaret.smks_studio.organ').debug('---------- VRAK PYTHONPATH')
+        for p in self._env.get('PYTHONPATH', '').split(';'):
+            logging.getLogger('kabaret.smks_studio.organ').debug('\t' + p)
 
 
 class AlembitchEdit(EditAction):
@@ -57,7 +55,6 @@ class AlembitchEdit(EditAction):
     def _get_edited_object(self):
         return self._alembic_archive
 
-    
     
 @ExtensionBasedEditAction.add_editor
 class AlembitchEditor(AbstractEditor):

@@ -37,12 +37,9 @@ class TD_LightIgnore(UtilWithTargets):
 
         with cook_context.log_section('Setting Light Ignore on %d light / %d nodes.', len(lights), len(nodes)):
             light_linkers = cook_context.get_vray().utils.findByType('SettingsLightLinker')
-            print light_linkers
             if light_linkers:
-                print 'here'
                 light_linker = light_linkers[0]
             else:
-                print 'there'
                 light_linker = self._create_light_linker(cook_context)
 
             ignored_lights = light_linker.get('ignored_lights') or []

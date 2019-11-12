@@ -1,38 +1,10 @@
-
 import time
 import traceback
 import threading
+import logging
 
 from kabaret import flow
 
-
-# def send_mail(subject, to_list, body):
-#     print '---> sending mail to', to_list
-#
-#     import smtplib
-#     from email import MIMEMultipart, MIMEText
-#
-#     fromaddr = "noreplysmksdev@gmail.com"
-#     msg = MIMEMultipart()
-#     msg['From'] = fromaddr
-#     msg['To'] = to_list
-#     msg['Subject'] = subject
-#
-#     msg.attach(MIMEText(body, 'plain'))
-#
-#     server = smtplib.SMTP('smtp.gmail.com', 587)
-#     server.starttls()
-#     server.login(fromaddr, "supamonk09,")
-#     text = msg.as_string()
-#     server.sendmail(fromaddr, to_list, text)
-#     server.quit()
-#     print '---> mail send to', to_list
-#
-# def background_send_mail(subject, to_list, body):
-#     th = threading.Thread(
-#         target=send_mail, args=(subject, to_list, body),
-#     )
-#     th.start()
 
 class BGSendMail(threading.Thread):
 
@@ -46,8 +18,8 @@ class BGSendMail(threading.Thread):
         subject = self.subject
         to_list = self.to_list
         body = self.body
-
-        print '---> sending mail to', to_list
+        logger = logging.getLogger("kabaret.supagile")
+        logger.debug('---> sending mail to', to_list)
 
         import smtplib
         from email.mime.text import MIMEText
@@ -67,7 +39,7 @@ class BGSendMail(threading.Thread):
         text = msg.as_string()
         server.sendmail(fromaddr, to_list, text)
         server.quit()
-        print '---> mail send to', to_list
+        logger.debug('---> mail send to', to_list)
 
 
 class Event(flow.Object):

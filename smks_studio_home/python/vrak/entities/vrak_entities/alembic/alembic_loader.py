@@ -1,8 +1,9 @@
+from six import string_types as basestring
 
 from ..._base_entities import Geom, Param, ChoiceParam
 from ..factory import VRAKAlembicFactory
 
-from ...value_types import AColor, Color, Transform, Matrix, Vector
+from ...value_types import Transform, Matrix, Vector
 
 from . import tools
 

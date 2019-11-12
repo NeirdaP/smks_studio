@@ -24,7 +24,7 @@ class MyStyle(Style):
         settings = QtCore.QSettings()
 
         if settings.value('style', ''):
-            QtWidgets.QApplication.setStyle(QtWidgets.QStyleFactory.create(settings.value('style')))
+            QtWidgets.QApplication.setStyle(QtWidgets.QStyleFactory.create(str(settings.value('style'))))
 
         settings.beginGroup('colors')
 
@@ -162,7 +162,7 @@ class VRAKGuiPlugin(_GuiPlugin):
         result = []
         scene = self.app.session().stage().scene(refreshed=True)
 
-        for item_id, item in scene.iteritems():
+        for item_id, item in scene.items():
             try:
                 if item.kind():
                     try:
@@ -179,7 +179,7 @@ class VRAKGuiPlugin(_GuiPlugin):
                 if 'shapes' in item.properties():
                     result.append("Warning: Item <b>%s</b> has the property \"shapes\", should be targets" % (item.path()))
             except Exception as e:
-                result.append("Item <b>%s</b> is not valid:\n%s" % (item.path(), e.message))
+                result.append("Item <b>%s</b> is not valid:\n%s" % (item.path(), str(e)))
         if not result:
             result = ['No error found']
         messageBox = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "Check Vrak",

@@ -3,7 +3,7 @@ import logging
 
 from kabaret import flow
 
-from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments
+from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments, MusterTemplate
 
 
 class AddMayaEnvironment(flow.Action):
@@ -75,7 +75,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -97,7 +97,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -129,7 +129,7 @@ class VrayEnvironment(PluginEnvironment):
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -188,7 +188,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -209,7 +209,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -271,7 +271,7 @@ class GolaemEnvironment(PluginEnvironment):
         def get_golaem_path(vray_filename):
             path = os.path.join(golaem_dir, vray_filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -308,7 +308,7 @@ class YetiEnvironment(PluginEnvironment):
         def get_yeti_path(filename):
             path = os.path.join(root, filename)
             if not os.path.exists(path):
-                print("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -362,7 +362,7 @@ class PluginChoices(flow.values.ChoiceValue):
 
     @classmethod
     def get_default(cls):
-        return cls.CHOICES.keys()[0]
+        return next(iter(cls.CHOICES.keys()))
 
     def choices(self):
         return self.CHOICES.keys()
@@ -421,28 +421,6 @@ class MayaPlugins(PluginEnvironments):
             style['Status_foreground-color'] = (200, 210, 208)
             style['icon'] = ('icons.status', 'DONE')
 
-
-class MusterTemplate(flow.values.ChoiceValue):
-
-    CHOICES = {
-        'Maya Mental Ray': 1,
-        'Maya VRay': 37,
-        'Maya 2018 VRay': 2018,
-        'Nuke': 40,
-        'Bash': 42
-    }
-
-    @classmethod
-    def default(cls):
-        return cls.CHOICES.keys()[0]
-
-    def choices(self):
-        return self.CHOICES.keys()
-
-    def get_template_id(self):
-        return self.CHOICES.get(self.get())
-
-
 class MayaEnvironment(Environment):
     version = flow.Param("2015", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param(r"P:\DEV\dev\maya_tools")
@@ -497,6 +475,9 @@ class MayaEnvironment(Environment):
 
     def get_maya_batch(self):
         return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'mayabatch.exe'))
+
+    def get_maya_render(self):
+        return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'render.exe'))
 
     def get_mayapy(self):
         return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'mayapy.exe'))
@@ -562,8 +543,11 @@ class MayaEnvironment(Environment):
         self.log_env()
         super(MayaEnvironment, self).setup(context, for_rendering)
 
-    def install_supa_tools(self, tools=[]):
+    def install_supa_tools(self, tools=None):
         import sys
+
+        if tools is None:
+            tools = []
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
 
@@ -577,7 +561,9 @@ class MayaEnvironment(Environment):
         logger.info('%r successfully installed' % tools_root)
 
     def install(self):
-        import maya  # @UnresolvedImport
+        import maya.cmds  # @UnresolvedImport
+        import maya.mel  # @UnresolvedImport
+        import maya.utils  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
         try:
@@ -611,14 +597,20 @@ class MayaEnvironment(Environment):
     def empty_file_content(self, filename):
         import datetime
         file_content = \
-            "//Maya ASCII %s scene\n" \
-            "//Name: %s\n" \
-            "//Last modified: %s\n" \
+            "//Maya ASCII %(version)s scene\n" \
+            "//Name: %(name)s\n" \
+            "//Last modified: %(date)s\n" \
             "//Codeset: 1252\n" \
-            "requires maya \"%s\";\n"
-        file_content = file_content % (self.get_value(self.version), filename,
-                                       datetime.datetime.now().isoformat().replace('T', ' '),
-                                       self.get_value(self.version))
+            "requires maya \"%(version)s\";\n" \
+            "currentUnit -l centimeter -a degree -t pal;\n"\
+            "fileInfo \"application\" \"maya\";\n"\
+            "fileInfo \"product\" \"Maya %(version)s\";\n"\
+            "fileInfo \"version\" \"%(version)s\";\n"
+        file_content = file_content % dict(
+            version=self.get_value(self.version),
+            name=filename,
+            date=datetime.datetime.now().isoformat().replace('T', ' '),
+        )
         return file_content
 
     def add_plugin(self, name, type):

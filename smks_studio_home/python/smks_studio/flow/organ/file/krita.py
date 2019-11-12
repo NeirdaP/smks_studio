@@ -42,5 +42,4 @@ class KritaDocument(ReversionFile):
                 return parent.get_image_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().admin.default_settings.image

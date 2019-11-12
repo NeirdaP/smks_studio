@@ -12,9 +12,10 @@ from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.file.browsing.browser import PDPlayer
 from smks_studio.flow.organ.action.vrak import VrakEdit
 from smks_studio.flow.organ.action.maya import MayaEdit
+# from smks_studio.flow.organ.action.maya import MayaEnv2015  # Obsolete
 from smks_studio.flow.organ.action.edit_action import ExploreEditAction
 
-from smks_studio.flow.organ.action.local_job import MayaLocalJob, MayaEnv2015, logging, subprocess, ReRunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, logging, subprocess, ReRunJobAction
 from smks_studio.flow.organ.utils.python import get_call_script
 
 from smks_studio.flow.organ.project.film.lighting import MayaContextTools
@@ -36,7 +37,7 @@ class MayaPyJob(MayaLocalJob):
         env = MayaEnv2015(os.environ.copy())
 
         # mayapy.exe -m smks_studio.mayapy_client <JOB_OID>
-        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.worker', self.oid()]
+        command_args = [env.get_mayapy(), '-m', 'smks_studio.flow.organ.maya_worker', self.oid()]
         env_dict = env.get_env()
         env_dict['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'
 
@@ -248,10 +249,6 @@ class RenderScene(UnversionnedMayaScene):
 
         if new_scene:
             maya.cmds.file(new=True, force=True)
-
-        print "###########"
-        print "########### HARD-CODED SETTINGS"
-        print "###########"
         project = self.root().project()
         def messager(*args):
             print(' '.join([str(i) for i in args ]))
@@ -269,9 +266,6 @@ class RenderScene(UnversionnedMayaScene):
         )
 
         if casting:
-            print "###########"
-            print "########### CASTING STUFFS"
-            print "###########"
             asset = self.render_group.asset_action_framing.asset_actions.asset
             casting_infos = asset.anim.get_casting_asset_infos(with_lightset=with_lightset)
 
@@ -289,10 +283,6 @@ class RenderScene(UnversionnedMayaScene):
                 except Exception as err:
                     import traceback
                     traceback.print_exc()
-                    print '!!!'
-                    print '!!! Error Building RenderScene', self.oid()
-                    print '!!! could not cast asset: %r'%(casting_info,)
-                    print '!!!'
                     raise
 
         if poses:
@@ -306,9 +296,6 @@ class RenderScene(UnversionnedMayaScene):
             maya.cmds.file(save=True, force=True, type="mayaAscii")
 
     def maya_load_poses_and_anim(self, with_lightset):
-        print "###########"
-        print "########### LOADING POSES/ANIM"
-        print "###########"
         import maya.cmds
 
 
@@ -357,28 +344,17 @@ class RenderScene(UnversionnedMayaScene):
 
         if not movie_path:
             movie_path = self.render_group.blast.get_blast_path()
-        print '--> BLASTING TO', movie_path
 
-        #start = 1
-        #end = maya.cmds.playbackOptions(q=True, aet=True)
         start = self.render_group.first.get()
         end = self.render_group.last.get()
 
-
-        if 0:
-            blast_format = 'qt'
-            compression = 'H.264'
-            path = movie_path.split('.', 1)[0]  # maya will add the extension
-            if not os.path.exists(os.path.dirname(path)):
-                os.makedirs(os.path.dirname(path))
-        else:
-            # Movie path like /path/to/my/sequence_name
-            blast_format = 'image'
-            compression = 'jpg'
-            dir = os.path.dirname(movie_path)
-            if not os.path.exists(dir):
-                os.makedirs(dir)
-            path = movie_path
+        # Movie path like /path/to/my/sequence_name
+        blast_format = 'image'
+        compression = 'jpg'
+        dir = os.path.dirname(movie_path)
+        if not os.path.exists(dir):
+            os.makedirs(dir)
+        path = movie_path
 
         for _camera in maya.cmds.ls(cameras=True):
             maya.cmds.setAttr(_camera + '.rnd', 0)
@@ -570,7 +546,6 @@ class BlastFolder(File):
             pools='SUPAFARM',
             paused=True,
         )
-        print 'Muster Job Created:', job_id
 #
 # ------------------------------------------------------ RENDER FOLDER
 #

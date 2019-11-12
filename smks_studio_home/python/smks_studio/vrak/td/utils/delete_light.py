@@ -16,11 +16,11 @@ class Delete_Light(GeomWithTargets):
                     try:
                         geom = node_plugin.get('geometry')
                         cook_context.get_vray().utils.delete(geom.name())
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.log('Warning: could not delete %r: %s', node_plugin.name(), err)
                     try:
                         cook_context.get_vray().utils.delete(node_plugin.name())
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.log('Warning: could not delete %r: %s', node_plugin.name(), err)
         else:
             cook_context.log('No target node found to delete.')

@@ -42,7 +42,7 @@ class ObjectSelect(UtilWithTargets):
                     try:
                         ids.append(node_plugin.get(param_name))
 
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.log('Warning: could not set object id on %r: %s', node_plugin.name(), err)
                 cook_context.log('Activating object select for ids %r'%ids)
             obj_sel_current = cook_context.get_vray().utils.findByType('RenderChannelObjectSelect')

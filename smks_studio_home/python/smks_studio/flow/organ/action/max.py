@@ -51,7 +51,7 @@ class MaxEditor(AbstractEditor):
         return extension in ('max',)
 
     def get_executable(self):
-        return MaxEdit.get_default_executable()
+        return MaxEdit.get_default_executable('')
     
     def get_environment_dict(self, for_rendering=False):
         env = MaxEnv(os.environ.copy())

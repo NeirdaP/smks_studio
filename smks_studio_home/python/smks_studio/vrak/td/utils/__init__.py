@@ -1,32 +1,31 @@
-import partitions
-import export_uvs
-import exporter
-import add_vrscene
-import add_settings
-import customAO
-import displacement
-import ignore_partitions
-import maketx
-import object_select
-import proxy_shader_assign
-import set_matId
-import light_linker
-import assign_from_vrscene
-import proxy_to_local
-import assign_VRS_Partitions
-import gpucache_to_vrmesh
-import multi_shader_assign
-import bitmap_stock
-import volume_fog
-import nodal_displacement
-import add_TD_settings
-import delete_vrscene
-import delete_alllights
-import grabber
-import delete_geo
-import localize
-import delete_toon
-import toon_outline
-import switch_gpucache
-import delete_light
-
+from . import partitions
+from . import export_uvs
+from . import exporter
+from . import add_vrscene
+from . import add_settings
+from . import customAO
+from . import displacement
+from . import ignore_partitions
+from . import maketx
+from . import object_select
+from . import proxy_shader_assign
+from . import set_matId
+from . import light_linker
+from . import assign_from_vrscene
+from . import proxy_to_local
+from . import assign_VRS_Partitions
+from . import gpucache_to_vrmesh
+from . import multi_shader_assign
+from . import bitmap_stock
+from . import volume_fog
+from . import nodal_displacement
+from . import add_TD_settings
+from . import delete_vrscene
+from . import delete_alllights
+from . import grabber
+from . import delete_geo
+from . import localize
+from . import delete_toon
+from . import toon_outline
+from . import switch_gpucache
+from . import delete_light

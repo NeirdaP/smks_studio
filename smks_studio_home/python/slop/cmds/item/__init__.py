@@ -1,4 +1,4 @@
-
+import logging
 
 from slop.app.input import FormInput
 from slop.app.event import Event
@@ -94,11 +94,9 @@ class Rename(_ItemCmd):
                 continue
             path = opinion.path()
             if not path.startswith(item_id):
-                print('WARNING: an opinion does not have a path starting with the renamed item path.' )
+                logging.getLogger("slop").warning('An opinion does not have a path starting with the renamed item path.')
                 continue
             end = path[old_len:]
-            print('move', path)
-            print('  to', new_item_id+end)
             opinion.set_path(new_item_id+end)
 
         self._notify_update(item_id)
@@ -198,59 +196,39 @@ class GetReport(_ItemCmd):
 class GetExecutableIds(_ItemCmd):
     
     def run(self, exec_name):
-        import time
-        start_t = time.time()
-
-        print('Querying Entities for %r execution'%(exec_name,))
         scene = self.app.session().stage().scene(refreshed=True)
         
         self._result = []
-        for item_id, item in scene.iteritems():
+        for item_id, item in scene.items():
             if item.can_exec(exec_name):
                 self._result.append(item_id)
-
-        print('Executable Entities queried in %s seconds'%(time.time()-start_t,))
 
 
 class GetItemIds(_ItemCmd):
 
     def run(self, type, only_active=True):
-        import time
-        start_t = time.time()
-
-        print('Querying Entities with type %r' % (self,))
         scene = self.app.session().stage().scene(refreshed=True)
 
         self._result = []
-        for item_id, item in scene.iteritems():
+        for item_id, item in scene.items():
             if item.is_active() and item.kind() and (not only_active or item.is_branch_active()) and type in item.kind():
                 self._result.append(item_id)
-
-        print('Executable Entities queried in %s seconds' % (time.time() - start_t,))
 
         
 class Execute(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, exec_name=None):
-        print('Executing Entity', item_id, exec_label, exec_name)
-
         item = self._get_item(item_id)
         entity = item.entity()
         
         if exec_name is None:
-            # This can be used on entities with only one exec_name
-            # Use the first name available:
             exec_name = entity.exec_names()[0]
-            
-        #if not entity.executable():
-        #    raise ValueError('Entity at %r is not executable!')
         self._result = entity.execute(self.app, exec_name)
 
 
 class Call(_ItemCmd):
 
     def run(self, item_id, selected_item_ids, func_name, *args, **kwargs):
-        print('Calling Entity', item_id, func_name, args, kwargs)
         selected_item_ids = selected_item_ids or []
         selected_item_ids.append(item_id)
 
@@ -265,8 +243,6 @@ class Call(_ItemCmd):
 class ApplyPreset(_ItemCmd):
     
     def run(self, item_id, selected_item_ids, exec_label=None, preset_name=None):
-        print('Applying Preset on Entity', item_id, preset_name)
-        
         item = self._get_item(item_id)
         entity = item.entity()
         properties = entity.get_preset(self.app, preset_name)

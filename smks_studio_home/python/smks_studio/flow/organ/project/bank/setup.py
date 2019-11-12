@@ -9,6 +9,7 @@ import kabaret.flow as flow
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...action.maya_client_actions import (
+    MayaContext, OpenLibraryBrowserAction,
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction
 )
@@ -157,12 +158,14 @@ class InitWithBodyTemplateJob(MayaLocalJob):
 
 class InitSetupWithModJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return InitSetupWithModJob
 
 
 class InitWithBodyTemplateJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return InitWithBodyTemplateJob
 
@@ -219,6 +222,7 @@ class InitializeSetupAction(RunJobAction):
             self.do_init_from_mod(button == self.OK_FORCE)
         else:
             super(InitializeSetupAction, self).run(button)
+        self._setup.touch()
 
     def do_empty(self, force=False):
         if not force:
@@ -247,12 +251,9 @@ class InitializeSetupAction(RunJobAction):
         try:
             assets_module.update_setup(mod_filename, setup_filename, publish_message, messager)
         except Exception as error:
-            print('#################################### setup.initalize.do_init_from_mod() error')
             import traceback
             trace = traceback.format_exc()
-            print(trace)
             msg = ('ERROR %s:\n' % (error,)) + trace
-            print('####################################')
         self._setup.log.add_entry('Initialize', msg)
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
@@ -278,15 +279,14 @@ class InitializeTemplateAction(InitializeSetupAction):
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
 
 
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    supa_save = flow.Child(SupaSaveClientAction)
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-
+    open_library = flow.Child(OpenLibraryBrowserAction)
 
 class OnValidateParams(flow.Object):
     ICON = 'rvs_valid'

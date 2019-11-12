@@ -1,6 +1,6 @@
 import sys
 
-from smks_studio.gui import SmksGuiSession, run_session
+from .app import SmksGuiSession, run_session
 
 if __name__ == '__main__':
     argv = sys.argv[1:]  # get ride of first args wich is script filename

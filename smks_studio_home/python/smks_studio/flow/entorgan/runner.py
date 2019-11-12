@@ -1,6 +1,7 @@
 import time
 import sys
 import traceback
+import logging
 
 try:
     import maya.cmds
@@ -8,17 +9,18 @@ except ImportError:
     traceback.print_exc()
     exit(1)
 
-print "Execution of %r at time: %r\n\n" % (sys.argv, time.ctime(time.time()))
-print "=" * 15
+logger = logging.getLogger('kabaret.entorgan')
+logging.debug("Execution of %r at time: %r\n\n" % (sys.argv, time.ctime(time.time())))
+logging.debug("=" * 15)
 try:
     sys.argv = sys.argv[1:]
-    execfile(sys.argv[0])
+    exec(open(sys.argv[0]).read())
 except Exception:
-    print "=" * 4 + " Error " + "=" * 4
+    logging.debug("=" * 4 + " Error " + "=" * 4)
     traceback.print_exc()
-    print "=" * 15 + '\n'
+    logging.debug("=" * 15 + '\n')
     exit(1)
 else:
-    print "Done without error at time: %r" % time.ctime(time.time())
-    print "=" * 15 + '\n'
+    logging.debug("Done without error at time: %r" % time.ctime(time.time()))
+    logging.debug("=" * 15 + '\n')
     exit(0)

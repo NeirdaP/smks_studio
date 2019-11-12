@@ -27,7 +27,6 @@ class VRNode(GraphNode):
         for pat, color in cls.TYPE_TO_COLOR:
             if fnmatch.fnmatch(node_type, pat):
                 return color
-        print('NO COLOR FOR NODE TYPE', node_type)
         return '#888888'
     
     def set_pyvrscene(self, pyvrscene):
@@ -70,11 +69,14 @@ class VRRoot(RootNode):
         item.set_pyvrscene(self._pyvrscene)
         return item
     
-    def _query_plugins(self, connected_to_list=[], inputs=True, outputs=True, max_depth=3):
+    def _query_plugins(self, connected_to_list=None, inputs=True, outputs=True, max_depth=3):
+        if connected_to_list is None:
+            plugins = set()
+        else:
+            plugins = set(connected_to_list)
         if not max_depth:
             return set()
         
-        plugins = set(connected_to_list)
         for connected_to in connected_to_list:
             if inputs:
                 for plugin in connected_to.input_plugins():
