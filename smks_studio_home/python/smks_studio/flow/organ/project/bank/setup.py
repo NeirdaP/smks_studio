@@ -18,6 +18,7 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobActi
 from ...objectslib import cases
 
 from ...utils.python import get_call_script
+from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
 # smks_studio.organ imports
 
@@ -181,17 +182,18 @@ class SetupSourceChoice(flow.values.ChoiceValue):
 
 
 class InitializeSetupAction(RunJobAction):
-    SHOW_IN_PARENT_INLINE = False
+    ICON = 'init-file'
 
-    _setup = flow.Parent()
-    _asset = flow.Parent(2)
+    _scene = flow.Parent()
+    _setup = flow.Parent(2)
+    _asset = flow.Parent(3)
 
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
 
     CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
 
     def get_buttons(self):
-        if self._setup.scene.exists.get():
+        if self._scene.exists.get():
             self.message.set('Setup scene exists.\nConfirm initialization ?')
             return [self.CANCEL, self.OK_FORCE]
         self.message.set('Initialize Setup From')
@@ -213,7 +215,7 @@ class InitializeSetupAction(RunJobAction):
         if button == self.CANCEL:
             return
 
-        if self._setup.scene.exists.get() and button != self.OK_FORCE:
+        if self._scene.exists.get() and button != self.OK_FORCE:
             return
 
         if self.source.get() == SetupSourceChoice.EMPTY:
@@ -225,12 +227,12 @@ class InitializeSetupAction(RunJobAction):
         self._setup.touch()
 
     def do_empty(self, force=False):
-        if not force:
-            if self._setup.scene.exists.get():
-                self._setup.log.add_entry('Initialize', 'Init Aborted: scene exists!')
         import smks_studio.flow.organ.organ_procs.utils as utils
 
-        scene = self._setup.scene
+        if not force and self._scene.exists.get():
+            return
+
+        scene = self._scene
         env = self.root().project().get_environment("Maya")
         filename = scene.filename.get()
         file_content = env.empty_file_content(filename)
@@ -238,12 +240,11 @@ class InitializeSetupAction(RunJobAction):
         scene.touch()
 
     def do_init_from_mod(self, force=False):
-        if not force:
-            if self._setup.scene.exists.get():
-                self._setup.log.add_entry('Initialize', 'Init Aborted: scene exists!')
-                return
+        if not force and self._scene.exists.get():
+            return
+
         mod_filename = self._asset.mod.scene.filename.get()
-        setup_filename = self._setup.scene.filename.get()
+        setup_filename = self._scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
         publish_message = msg
         import sys
@@ -257,7 +258,7 @@ class InitializeSetupAction(RunJobAction):
         self._setup.log.add_entry('Initialize', msg)
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
-        self._setup.scene.trigger_on_validate()
+        self._scene.trigger_on_validate()
 
 
 class TemplateSourceChoice(flow.values.ChoiceValue):
@@ -271,10 +272,7 @@ class TemplateSourceChoice(flow.values.ChoiceValue):
 
 
 class InitializeTemplateAction(InitializeSetupAction):
-    SHOW_IN_PARENT_INLINE = False
-
-    _setup = flow.Parent()
-    _asset = flow.Parent(3)
+    ICON = 'init-file'
 
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
 
@@ -288,7 +286,8 @@ class MayaContextTools(MayaContext):
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
 
-class OnValidateParams(flow.Object):
+
+class OnSetupValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
     # update_shad_anim = flow.Param(True).ui(editor='bool')
@@ -297,25 +296,19 @@ class OnValidateParams(flow.Object):
     init_hair = flow.Param(True).ui(editor='bool')
 
 
-class OpenSceneAction(flow.Action):
+class OpenSceneAction(ActionMirror):
     ICON = "maya_setup"
     SHOW_IN_PARENT_INLINE = True
 
     _setup_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._setup_parent.scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._setup_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._setup_parent.scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        return self._setup_parent.scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._setup_parent.scene.maya_edit
 
 
-class OnBodyTemplateValidateParams(flow.Object):
+
+class OnBodyTemplateValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
     update_setup = flow.Param(True).ui(editor='bool')
@@ -341,7 +334,7 @@ class ExportIntoSetupAction(RunJobAction):
 
         destination = self._setup.scene
         if destination.exists.get():
-            if destination.is_reversioned.get():
+            if destination.is_reversionned.get():
                 locker, has_lock = self._setup.scene.get_lock_infos()
                 if locker:
                     if not has_lock:
@@ -375,18 +368,23 @@ class BodyTemplateContextTools(MayaContextTools):
     export_into_setup = flow.Child(ExportIntoSetupAction)
 
 
-class BodyTemplate(AssetTask):
+class BodyTemplateTaskScene(MayaTaskScene):
+
+    ICON = 'maya_setup'
+    initialize = flow.Child(InitializeTemplateAction)
+
+
+class BodyTemplateTask(AssetTask):
 
     ICON = 'body_template'
 
     asset = flow.Parent(2)
     _setup = flow.Parent()
 
-    open_body_template = flow.Child(OpenSceneAction).ui(default=True)
+    open_body_template = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
     tools = flow.Child(BodyTemplateContextTools).ui(hidden=True)
-    initialize = flow.Child(InitializeTemplateAction)
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
-    scene = flow.Child(MayaTaskScene)
+    scene = flow.Child(BodyTemplateTaskScene)
     on_validate_options = flow.Child(OnBodyTemplateValidateParams)
 
     log = flow.Child(EventLog).ui(hidden=True)
@@ -406,23 +404,23 @@ class BodyTemplate(AssetTask):
 class SetupMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_setup'
+    initialize = flow.Child(InitializeSetupAction)
 
 
 class Setup(AssetTask):
 
     ICON = 'setup'
 
-    open_setup = flow.Child(OpenSceneAction).ui(default=True)
+    open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
-    body_template = flow.Child(BodyTemplate)
+    body_template = flow.Child(BodyTemplateTask)
     scene = flow.Child(SetupMayaTaskScene)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    initialize = flow.Child(InitializeSetupAction)
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
     init_with_body_template_jobs = flow.Child(InitWithBodyTemplateJobs).ui(hidden=True)
-    on_validate_options = flow.Child(OnValidateParams)
+    on_validate_options = flow.Child(OnSetupValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)
 
@@ -453,7 +451,7 @@ class Setup(AssetTask):
         if self.on_validate_options.init_hair.get():
             hair_task = self.asset.hair
             self.log.add_entry('Validate', 'Submitting Hair Scene and Stage creation.')
-            hair_task.initialize.submit_from_setup_validation()
+            hair_task.scene.initialize.submit_from_setup_validation()
 
     def summary(self):
         return self.scene.summary()

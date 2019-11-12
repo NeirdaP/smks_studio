@@ -13,6 +13,7 @@ from ...file.reversion_file import PublishSceneAction
 from ...file.browsing.browser import Browser
 from ...file.vrak import VrakStage, VSLFile
 from ...objectslib import cases
+from ...utils.flow_utils import ActionMirror
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
@@ -52,9 +53,7 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
 
 
 class InitializeShadRenderAction(flow.Action):
-
-    SHOW_IN_PARENT_INLINE = False
-
+    ICON = 'init-file'
     _shad_render = flow.Parent()
 
     INIT_EMTPY_TXT = 'Initialize empty Stage'
@@ -220,12 +219,12 @@ class ShadRender(AssetTask):
 
     ICON = 'shad'
 
+    initialize = flow.Child(InitializeShadRenderAction)
     stage = flow.Child(VrakTaskStage)
     vsl = flow.Child(VSLFile)
     publish_surfacing = flow.Child(PublishSurfacing).ui(label="Publish Stage+VSL")
     
     maps = flow.Child(ShadMapsFolder)
-    initialize = flow.Child(InitializeShadRenderAction)
 
     goto_work_case = flow.Child(GotoWorkCaseAction)
     goto_use_case = flow.Child(GotoUseCaseAction)
