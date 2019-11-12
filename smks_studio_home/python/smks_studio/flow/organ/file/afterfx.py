@@ -11,6 +11,7 @@ from ..action.afterfx import AfterFXEdit
 
 
 class InitializeScriptAction(flow.Action):
+    ICON = 'init-file'
     _file = flow.Parent()
     _task = flow.Parent(2)
 
@@ -41,11 +42,14 @@ class AfterFXScript(ReversionFile):
     ICON = 'afterfx'
 
     task = flow.Parent()
-    edit = flow.Child(AfterFXEdit)
-    initialize = flow.Child(InitializeScriptAction)
-    pull_action = flow.Child(PullAction).ui(label="Pull to Local")
-    trash_local_file = flow.Child(TrashLocalAction)
-    push_action = flow.Child(PushAction).ui(label="Push to Server", hidden=True)
+
+    with flow.group('Local Mode'):
+        pull_action = flow.Child(PullAction).ui(label="Pull to Local")
+        trash_local_file = flow.Child(TrashLocalAction).ui(hidden=True)
+        push_action = flow.Child(PushAction).ui(label="Push to Server", hidden=True)
+
+    initialize = flow.Child(InitializeScriptAction).ui(hidden=True)
+    edit = flow.Child(AfterFXEdit).ui(hidden=True)
 
     SEQ_MATCHER = None
 
