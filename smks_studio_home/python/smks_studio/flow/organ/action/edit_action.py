@@ -19,6 +19,14 @@ class EditAction(flow.Action):
         self._ask_wait = False
 
     def allow_context(self, context):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        filename = self._get_edited_path('')
+        if not filename:
+            return True
+        if not os.path.exists(filename):
+            return False
         return True
 
     @classmethod
@@ -91,7 +99,9 @@ class EditAction(flow.Action):
         filename = os.path.normpath(filename)
 #        if len(filename) > 256 and not filename.startswith('\\\\?\\'):
 #            filename = '\\\\?\\' + filename
-
+        if not os.path.exists(filename):
+            raise RuntimeError("The file/folder %r does not exists ! Please initialize it first."
+                               % filename)
         return [executable, filename]
 
     def is_running(self):
@@ -139,7 +149,7 @@ class EditAction(flow.Action):
         try:
             self._get_edited_object().update_local_dependencies()
         except (AttributeError, NotImplementedError) as e:
-            logging.getLogger('kabaret.organ').warning(str(e))
+            logging.getLogger('kabaret.organ').debug(str(e))
 
         command_args = self._get_command_args(button)
         if command_args is None:
@@ -366,7 +376,7 @@ class SublimeTextEditor(AbstractEditor):
 
 
 class ExploreEditAction(EditAction):
-    ICON = 'explorer'
+    ICON = 'open_folder'
 
     TRACK_PROCESS = False
     EDITOR_NAME = 'Explorer'

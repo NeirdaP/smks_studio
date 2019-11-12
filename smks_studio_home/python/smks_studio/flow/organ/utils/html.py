@@ -123,18 +123,16 @@ class HtmlInfoLine(object):
         if not self._cols:
             return ''
         ret = ['<table cellspacing=%s border=10"><tr>' % (spacing,)]
-        ret += ['<td>|</td>']
         for col in self._cols:
             if col._text:
                 ret += [col.to_td()]
-                ret += ['<td>|</td>']
         ret += ['</tr></table>']
         return '\n'.join(ret)
     
     def to_string(self):
         if not self._cols:
             return '' 
-        ret = ' | '.join([ col._text for col in self._cols if col._text ])
+        ret = ' '.join([col._text for col in self._cols if col._text])
         return ret
     
 def html_table(dict_or_items, titled_keys=True):

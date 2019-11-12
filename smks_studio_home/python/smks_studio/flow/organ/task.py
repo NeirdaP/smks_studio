@@ -75,7 +75,6 @@ class EmptyMayaContext(flow.Object):
 
 
 class Task(flow.Object, FolderMixin):
-    ICON = 'task'
 
     status = flow.Param(None, TaskStatus).ui(hidden=True)
     environment_namespace = flow.Computed().ui(hidden=True)

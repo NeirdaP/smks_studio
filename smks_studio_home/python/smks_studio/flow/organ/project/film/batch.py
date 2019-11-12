@@ -231,6 +231,7 @@ class BatchItem(flow.Object):
             return None
         return ('icons.status', icon)
 
+
 class ItemsToBatch(flow.Map):
 
     _batch = flow.Parent()
@@ -287,6 +288,8 @@ class RemoveBatchAction(flow.Action):
 
 class Batch(flow.Object):
 
+    ICON = 'job'
+
     _batches = flow.Parent(2)
 
     destination_name=flow.Param('')
@@ -335,6 +338,7 @@ class AddNewBatchAction(flow.Action):
 
 
 class Batches(flow.Map):
+    ICON = 'job'
 
     add_new_batch = flow.Child(AddNewBatchAction)
 
@@ -415,6 +419,8 @@ class AddNewBatchesAction(flow.Action):
 
 
 class BatchesMap(flow.Map):
+
+    ICON = 'job'
 
     add_new_batches = flow.Child(AddNewBatchesAction)
 

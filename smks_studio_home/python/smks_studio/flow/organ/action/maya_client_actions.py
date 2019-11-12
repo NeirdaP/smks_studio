@@ -816,7 +816,8 @@ class SupaSaveClientAction(flow.Action):
 
         if button == 'Run':
             publish_action = self._get_publish_action()
-            return supa_save(publish_action, self.publish_message.get(), self.validate.get())
+            user_message = self.publish_message.get()
+            return supa_save(publish_action, user_message, self.validate.get())
 
 
 class MayaContext(flow.Object):

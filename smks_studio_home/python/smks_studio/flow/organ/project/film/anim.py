@@ -9,6 +9,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
+from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
@@ -47,7 +48,7 @@ def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asse
             worker.message('Error adding %s %r: %s' % (asset_type, asset_name, err))
 
     step += 1
-    worker.set_progress(step, nb_steps, 'Saving Anim Scene')
+    worker.set_progress(step, nb_steps, 'Saving Scene')
     maya_assets_module.save_scene(worker.message)
 
     utils.publish_file(anim_scene, 'Initialized.', also_validate, worker.message)
@@ -60,7 +61,7 @@ def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asse
 
 
 class InitAnimJob(MayaLocalJob):
-    _anim = flow.Parent(3)
+    _anim = flow.Parent(2)
     validate = flow.Param(False).ui(editor="bool", editable=False)
 
     def get_environment_namespace(self):
@@ -122,33 +123,36 @@ class SubmitInitializeAction(RunJobAction):
     validate_after_init = flow.Param(False).ui(editor='bool')
 
     INIT_FROM_LAYOUT = 'Init From Layout (Split this shot)'
-    INIT_NO_ANIM = 'Init without Animation'
+    INIT_NO_ANIM = 'Init Empty'
 
-    _group = flow.Parent()
+    _anim = flow.Parent()
+
+    def _get_jobs(self, button):
+        return self._anim.init_jobs
 
     def get_buttons(self):
-        scene = self._group.anim.scene
-        if scene.is_reversioned.get():
+        scene = self._anim.scene
+        if scene.is_reversionned.get():
             locker, has_lock = scene.get_lock_infos()
             if locker is not None:
                 if not has_lock:
-                    self.message.set('You cannot initialize the Anim scene, %s has the lock.' % (locker,))
+                    self.message.set('You cannot initialize the scene, %s has the lock.' % (locker,))
                     return ['Cancel']
 
         if not scene.exists.get():
-            self.message.set('This will create the Anim scene.')
+            self.message.set('This will create the scene.')
         else:
-            self.message.set('This will reset the Anim scene and validate it if requested')
+            self.message.set('This will reset the scene and validate it if requested')
 
-        film, seq, shot, dept = self._group.anim.get_film_seq_shot_dept()
+        film, seq, shot, dept = self._anim.get_film_seq_shot_dept()
         if shot is not None:
             return [self.INIT_FROM_LAYOUT, self.INIT_NO_ANIM]
         else:
-            return ['Init Scene']
+            return [self.INIT_NO_ANIM]
 
     def run(self, button):
         if button == self.INIT_FROM_LAYOUT:
-            shot = self._group.anim.shot
+            shot = self._anim.shot
             shot.sequence.layout.split.submit.run(shot.name())
             return
         return super(SubmitInitializeAction, self).run(button)
@@ -176,16 +180,7 @@ class InitializeJobs(Jobs):
         message.set('No Statistic for Anim init :/')
 
 
-class InitializeGroup(flow.Object):
-    ICON = 'job'
-
-    anim = flow.Parent()
-
-    submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
-
-
-class OnValidateParams(flow.Object):
+class OnValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
     do_bake = flow.Param(True).ui(editor='bool')
@@ -632,23 +627,16 @@ class MayaContextTools(BaseMayaContextTools):
     cfx = flow.Child(CFXContextTools)
 
 
-class OpenSceneAction(flow.Action):
+class OpenSceneAction(ActionMirror):
     ICON = 'maya_anim'
 
     SHOW_IN_PARENT_INLINE = True
 
     _anim_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._anim_parent.scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._anim_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._anim_parent.scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        return self._anim_parent.scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._anim_parent.scene.maya_edit
 
 
 class OpenBlastAction(flow.Action):
@@ -664,8 +652,25 @@ class OpenBlastAction(flow.Action):
         self._anim_parent.blast.play.run(button)
 
 
+class InitializeAnimAction(ActionMirror):
+
+    ICON = 'init-file'
+
+    _scene = flow.Parent()
+    _anim = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(InitializeAnimAction, self).__init__(parent, name)
+        self._mirrored = self._anim.initialize
+
+    def run(self, button):
+        super(InitializeAnimAction, self).run(button)
+
+
 class AnimMayaShotTaskScene(MayaShotTaskScene):
     ICON = 'maya_anim'
+
+    initialize = flow.Child(InitializeAnimAction)
 
 
 class ShotBABPDPlayer(BABPDPlayer):
@@ -680,6 +685,10 @@ class ShotBABPDPlayer(BABPDPlayer):
 
     def get_buttons(self):
         return [self.OK]
+
+    def _get_edited_path(self, button):
+        current_shot = self._anim.shot
+        return current_shot.anim.blast.folder.get_valid_dirname()
 
     def _get_edited_paths(self, button):
         current_shot = self._anim.shot
@@ -698,20 +707,21 @@ class ShotBABPDPlayer(BABPDPlayer):
 class Anim(ShotTask):
     ICON = 'anim'
 
-    open_anim = flow.Child(OpenSceneAction)
+    initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)
+    init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
+
+    open_anim = flow.Child(OpenSceneAction).ui(hidden=True)
     open_blast = flow.Child(OpenBlastAction).ui(hidden=True)
 
     scene = flow.Child(AnimMayaShotTaskScene)
     submit_blast = flow.Child(BlastSubmitJobs)
 
     blast = flow.Child(PlayBlastGroup)
-    bab = flow.Child(ShotBABPDPlayer)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    initialize = flow.Child(InitializeGroup)
-
     on_validate_options = flow.Child(OnValidateParams)
+    bab = flow.Child(ShotBABPDPlayer)
 
     log = flow.Child(EventLog).ui(hidden=True)
 
