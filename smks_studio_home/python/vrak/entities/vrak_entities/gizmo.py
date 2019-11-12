@@ -176,7 +176,7 @@ class TransformGizmo(MayaGizmo):
         if gizmo_plugin is None:
             return
         to_update = {}
-        for name, value in gizmo_plugin.params(getValues=True, onlyExisting=True).iteritems():
+        for name, value in gizmo_plugin.params(getValues=True, onlyExisting=True).items():
             try:
                 getattr(self.entity, name)
             except AttributeError:

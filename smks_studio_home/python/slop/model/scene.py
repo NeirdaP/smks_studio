@@ -3,6 +3,9 @@ import fnmatch
 
 from . import visitors
 
+from six import string_types as basestring
+
+
 class Item(object):
 
     def __init__(self, scene, path):
@@ -100,7 +103,7 @@ class Item(object):
             self._metadata = {}
             to_apply = []
             #variants = self.get_selected_variant_path()
-            for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.iteritems():
+            for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.items():
                 skiped = False
                 if variant_infos:
                     for (path, set_name), name in variant_infos:
@@ -133,7 +136,7 @@ class Item(object):
             self._properties = {}
             to_apply = []
             #variants = self.get_selected_variant_path()
-            for variant_infos, strengthened_opinions in self._variant_to_property_opinions.iteritems():
+            for variant_infos, strengthened_opinions in self._variant_to_property_opinions.items():
                 skiped = False
                 if variant_infos:
                     for (path, set_name), name in variant_infos:
@@ -173,10 +176,10 @@ class Item(object):
         return opinion in self._used_opinions
     
     def get_opinion_variant_infos(self, opinion):
-        for variant_infos, strengthened_opinions in self._variant_to_property_opinions.iteritems():
+        for variant_infos, strengthened_opinions in self._variant_to_property_opinions.items():
             if opinion in [ o for s, o in strengthened_opinions]:
                 return variant_infos
-        for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.iteritems():
+        for variant_infos, strengthened_opinions in self._variant_to_metadata_opinions.items():
             if opinion in [ o for s, o in strengthened_opinions]:
                 return variant_infos
     
@@ -228,7 +231,7 @@ class Item(object):
             choices = opinion.get_variant_set_choices()
             if not choices:
                 continue
-            variant_set_name = choices.keys()[0]
+            variant_set_name = next(iter(choices.keys()))
             if metadata is None:
                 metadata = self.metadata()
             selected = metadata.get('variant:'+variant_set_name)
@@ -324,9 +327,6 @@ class Scene(object):
         self._items[path] = item
         
     def refresh(self):
-        import time
-        t = time.time()
-        
         self.forget_all_entities()
         self._items = {}
         self._root = None
@@ -334,7 +334,6 @@ class Scene(object):
         
         v = visitors.GetPathsOpinions(self)
         v.run()                
-        print('Scene refresh time:', time.time()-t)
 
     def create_entity_for(self, item):
         # We finally not apply this filter
@@ -348,15 +347,9 @@ class Scene(object):
             item.kind(), item.path(), item.properties()
         )
         return ret
-    
-    def pprint(self):
-        print("Scene Content:")
-        for path in sorted(self._items.keys()):
-            item = self._items[path]
-            print(path, item.properties(), item.metadata())
 
     def forget_all_entities(self):
-        for item in self._items.itervalues():
+        for item in self._items.values():
             item.forget_entity()
     
     def get_entities(self, filters):
@@ -367,27 +360,27 @@ class Scene(object):
         A filter string may be a path: it allows the entity with this path and 
         every entity under it, or a pattern that must match the item_id.
         '''
-        if not filters:
-            filters = None
-            match= lambda(path): True
-        else:
+        import functools
+
+        match = lambda path: True
+        if filters:
             if isinstance(filters, basestring):
                 filters = [filters]
             patterns = []
-            if filters:
-                for filter in filters:
-                    if not '*' in filter and not '?' in filter:
-                        patterns.append(filter.strip().rstrip('/')+'/*')
-                    patterns.append(filter)
-                
-                def match(path, patterns=patterns):
-                    for pat in patterns:
-                        if fnmatch.fnmatch(path, pat):
-                            return True
-                    return False
+            for filter in filters:
+                if not '*' in filter and not '?' in filter:
+                    patterns.append(filter.strip().rstrip('/')+'/*')
+                patterns.append(filter)
+
+            def _match(path, patterns):
+                for pat in patterns:
+                    if fnmatch.fnmatch(path, pat):
+                        return True
+                return False
+            match = functools.partial(_match, patterns=patterns)
 
         ret = []
-        for path, item in self._items.iteritems():
+        for path, item in self._items.items():
             if not match(path):
                 continue
             if not item.is_branch_active():
@@ -398,13 +391,12 @@ class Scene(object):
         return ret    
             
     def build_all_entities(self):
-        for item in self._items.itervalues():
+        for item in self._items.values():
             if not item.is_branch_active():
                 item.forget_entity()
             else:
                 # requesting will create it if needed:
                 item.entity()
     
-    def iteritems(self):
-        return self._items.iteritems()
-    
+    def items(self):
+        return self._items.items()

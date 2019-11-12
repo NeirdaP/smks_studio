@@ -5,7 +5,7 @@ import kabaret.flow as flow
 
 
 class ImageSettings(flow.Object):
-
+    ICON = 'settings'
     frame_rate = flow.Param(25)
     width = flow.Param(1920)
     height = flow.Param(1080)
@@ -37,9 +37,27 @@ class ImageSettings(flow.Object):
         self.pixel_aspect_ratio.set(image_settings.pixel_aspect_ratio.get())
 
 
-class LightingRenderSettings(flow.Object):
+class LightingExtensionValue(flow.values.ChoiceValue):
 
-    extension = flow.Param('exr')
+    CHOICES = [
+        'png',
+        'jpg',
+        'vrimg',
+        'hdr',
+        'exr',
+        'exr (multichannel)',
+        'exr (deep)',
+        'tga',
+        'bmp',
+        'sgi',
+        'tif',
+    ]
+
+
+class LightingRenderSettings(flow.Object):
+    ICON = 'settings'
+
+    extension = flow.Param('exr', LightingExtensionValue)
 
     def reset(self):
         self.extension.set('exr')
@@ -54,8 +72,23 @@ class LightingRenderSettings(flow.Object):
         self.extension.set(lighting_render_settings.extension.get())
 
 
+class CompExtensionValue(flow.values.ChoiceValue):
+
+    STRICT_CHOICES = False
+
+    def choices(self):
+        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        return out_config.get_config_names()
+
+    def get_extension(self):
+        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        return out_config.get_config_extension(self.get())
+
+
 class CompoRenderSettings(flow.Object):
-    extension = flow.Param('png')
+    ICON = 'settings'
+
+    extension = flow.Param('png', CompExtensionValue)
 
     def reset(self):
         self.extension.set('png')
@@ -71,7 +104,7 @@ class CompoRenderSettings(flow.Object):
 
 
 class MayaSettings(flow.Object):
-
+    ICON = 'settings'
     _settings = flow.Parent()
 
     project_path = flow.Computed()
@@ -100,7 +133,7 @@ class MayaSettings(flow.Object):
 
 
 class Settings(flow.Object):
-
+    ICON = 'settings'
     image = flow.Child(ImageSettings)
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)

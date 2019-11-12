@@ -1,3 +1,5 @@
+import logging
+
 class Input(object):
 
     class Type:
@@ -43,7 +45,7 @@ class FormInput(Input):
             inputs.add_text(message)
         inputs.add_button('Ok', 0)
         if not app.has_gui():
-            print "%s: %s" % (title, message)
+            logging.getLogger('slop').info("%s: %s" % (title, message))
         app.plugins().get_gui().get_inputs(inputs)
 
     def add_text(self, text):
@@ -64,16 +66,6 @@ class FormInput(Input):
     
     def get_value(self, field_name):
         return self.values.get(field_name)
-
-    def pprint(self):
-        print('---------')
-        print(self.title)
-        for n, t, args in self.entries:
-            print('  %s: %r (%s)' % (n, self.values.get(n), t))
-        print('|'.join(['%s:%r' % b for b in self.buttons]))
-        print('Result:', self.result)
-        print('---------')
-
 
 class FileInput(Input):
 

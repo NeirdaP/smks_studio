@@ -1,7 +1,4 @@
-'''
-
-
-'''
+import logging
 
 from slop.app.input import FormInput
 from slop.app.event import Event
@@ -152,7 +149,7 @@ class SelectOpinionItem(_OpinionCmd):
                 # If only one property is affected by this opinion,
                 # the property is selected:
                 if len(opinion._data) == 1:
-                    path += '.'+opinion._data.keys()[0]
+                    path += '.' + next(iter(opinion._data.keys()))
         else:
             path = None
         
@@ -225,7 +222,7 @@ class DropOnOpinion(_OpinionCmd):
         for dropped_opinion_id in dropped_opinion_ids:
             dropped_opinion = self._get_opinion(dropped_opinion_id)
             if dropped_opinion is None:
-                print('WARNING: Unknown opinion id dropped: %r'%(dropped_opinion_id,))
+                logging.warning('Unknown opinion id dropped: %r' % dropped_opinion_id)
                 continue
             dropped_opinions.append(dropped_opinion)
         
@@ -234,15 +231,6 @@ class DropOnOpinion(_OpinionCmd):
                 opinion_index = new_owner._opinion_index(dropped_opinion)
                 if opinion_index < at_index:
                     at_index -= 1
-            
-            if 0:
-                # OBSOLET STUFF:
-                if dropped_opinion.path() == new_owner.path():
-                    dropped_opinion.set_path('')
-                elif dropped_opinion.path().startswith(new_owner.path()+'/'):
-                    dropped_opinion.set_path(
-                        dropped_opinion.path()[len(new_owner.path()+'/'):]
-                    )
 
             dropped_opinion.change_owner(new_owner, at_index)
                 

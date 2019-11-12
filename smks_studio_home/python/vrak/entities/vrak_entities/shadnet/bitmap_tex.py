@@ -27,7 +27,6 @@ class SN_BitmapTex(SN_BaseEntity):
 
     @classmethod
     def create_plugin(cls, scene, namespace, filename, repeat_uv, gamma_value, color_offset_plugin=None):
-        import vray
         gamma = gamma_value
 
         bitmap_plugin = VRSceneObject(scene, 'BitmapBuffer', 'bitmapBuffer_'+namespace)

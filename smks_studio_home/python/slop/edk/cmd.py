@@ -41,11 +41,11 @@ class Cmd(object):
                 )
             )
         
-    def run(self, *args):
+    def run(self, *args, **kwargs):
         '''
         Subclasses must override this method and sign it as required.
         '''
-        print('Calling Abstract Cmd %r in app %r'%(self, self.app))
+        raise NotImplementedError('Calling Abstract Cmd %r in app %r' % (self, self.app))
     
     def result(self):
         return self._result
@@ -54,4 +54,3 @@ class Cmd(object):
         args = [ repr(i) for i in self._args ]
         args.extend([ '%s=%r'%(k,v) for k, v in self._kwargs.items() ])
         return '%s.%s(%s)'%(__name__, self.__class__.__name__, ', '.join(args))
-    

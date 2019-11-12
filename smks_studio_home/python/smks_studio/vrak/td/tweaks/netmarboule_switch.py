@@ -64,7 +64,6 @@ Based on two anchors including name "color_anchor" and "alpha_anchor"
                     if 'netmarboule' in anchor_input.name():
                         for netmarboule_maya in netmarboule_tex_maya:
                             if netmarboule_maya.name().split('_')[1] in anchor_input.name():
-                                print netmarboule_maya.name().split('_')[1]
                                 cook_context.log('Setting color %s in %s' % (netmarboule_maya.name(), anchor_input.name()))
                                 anchor.set('input', netmarboule_maya)
 

@@ -8,6 +8,7 @@ import contextlib
 import getpass
 import glob
 import os
+import logging
 import time
 
 
@@ -77,7 +78,6 @@ class _DisplayOption(object):
 
     def _on_control_change(self):
         self.active = self.w.isChecked()
-        print(self.name(), self.active)
 
     def set_active(self, b):
         """
@@ -101,7 +101,6 @@ class _DisplayOption(object):
             import maya
             import maya.cmds
         except ImportError:
-            print('WARNING: DisplayOption %r could no find maya.cmds, aborting.' % (self.name(),))
             return None
         return maya
     
@@ -124,7 +123,6 @@ class _DisplayOption(object):
         return camera
 
     def apply(self):
-        print('----apply', self.name(), self.active)
         self._to_restore = None
 
         maya = self._get_maya()
@@ -289,7 +287,6 @@ class BlastInfos(object):
     def get_history(cls, blast_path):
         
         if not os.path.exists(blast_path):
-            print "BLAST PATH DOES NOT EXISTS", blast_path
             os.makedirs(blast_path)
         
         blasts = []
@@ -316,14 +313,14 @@ class BlastInfos(object):
             i += 1
             blast_path = path+'/'+('%s_%s' % (blast_dir,i))
             
-        print('Creating Blast Infos:', blast_path)
+        logging.getLogger('kabaret.organ.playblast').debug('Creating Blast Infos: %s', blast_path)
         os.makedirs(blast_path)
         blast = cls()
-        blast.path = blast_path
+        blast.path = os.path.abspath(blast_path)
         blast.exists = True
         
         blast.user = os.environ['USERNAME']
-        blast.scene_path = scene_path
+        blast.scene_path = os.path.abspath(scene_path)
         blast.published_version = None
         blast.camera = camera
         blast.sound = sound
@@ -419,9 +416,7 @@ class BlastInfos(object):
         info_path = path+'/'+self.info_name()
 
         if os.path.exists(info_path):
-            execfile(info_path, {}, {'blast': self})
-        else:
-            print('Could not find info file %r' % info_path)
+            exec(open(info_path).read(), {}, {'blast': self})
         
         self.check_results()
 
@@ -507,12 +502,12 @@ class PlayBlastManager(object):
 
         self.default_camera = default_camera
         self.local_path = local_path
-        self.scene_path = scene_path
+        self.scene_path = os.path.abspath(scene_path)
     
     def _get_maya(self):
         try:
             import maya.cmds  # @UnusedImport
-            import maya.mel   # @UnusedImport
+            import maya
         except ImportError:
             raise PlayblastError("You cannot blast outside of Maya.")
         return maya
@@ -536,9 +531,8 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         maya_scene = maya.cmds.file(query=True, sceneName=True)
         if not maya_scene.replace('\\', '/') == self.scene_path.replace('\\', '/'):
-            print('CURRENT MAYA SCENE:', maya_scene)
-            print('MANAGER SCENE     :', self.scene_path)
-            raise Exception('The current scene is not:\n  %s\nPlease close and reopen the PlayBlast Manager.' % (self.scene_path,))
+            raise Exception('The current scene is not:\n  %s\nPlease close and reopen the PlayBlast Manager.' %
+                            (self.scene_path,))
         return maya_scene
 
     def get_selected_frame_range(self):
@@ -611,7 +605,7 @@ class PlayBlastManager(object):
         scene_name = self._assert_current_scene()
         blast = BlastInfos.create(self.local_path, scene_name, camera, sound, start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types, display_options, hud_options)
-        print('Blast Created:', blast.path)
+        logging.getLogger('kabaret.organ.playblast').debug('Blast Created: %s', blast.path)
         self._do_blast(type, blast)
         return blast
 
@@ -636,8 +630,8 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         
         if camera:
-            maya_cameras = maya.cmds.ls(camera + '*', type='camera') \
-                           + maya.cmds.listRelatives(camera, children=True, type='camera')
+            maya_cameras = (maya.cmds.ls(camera + '*', type='camera') or []) \
+                           + (maya.cmds.listRelatives(camera, children=True, type='camera') or [])
             if maya_cameras:
                 camera = maya_cameras[0]
             else:
@@ -665,18 +659,15 @@ class PlayBlastManager(object):
     def _apply_playblast_display(self, display_types):
         maya = self._get_maya()
 
-        print('APPLYING PLAYBLAST DISPLAY>>>')
         try:
-            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.iteritems():
-                print '>', type, menu_name, type in display_types
+            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
                 maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
 
             if not maya.cmds.about(batch=True):
-                for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.iteritems():
+                for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
                     maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
-        except RuntimeError, err:
-            print ("RuntimeError cannot update display: %r" % err)
-        print('<<<')
+        except RuntimeError as err:
+            logging.getLogger('kabaret.organ.playblast').warning("RuntimeError cannot update display: %r" % err)
 
     def _apply_cam_overrides(self, supa_distord_compatible):
         maya = self._get_maya()
@@ -731,7 +722,6 @@ class PlayBlastManager(object):
                 )
                 changed_flags = []
                 for flag, value in display_flags:
-                    print '>', flag, value
                     current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag: True})
                     if current_value != value:
                         changed_flags.append((flag, current_value))
@@ -741,7 +731,6 @@ class PlayBlastManager(object):
         return restore_data
 
     def _apply_playblast_display_options(self, display_options):
-        print('----->>>>>>>>>>>>>', display_options)
         display_options_instances = []
         for display_option_type_name, active in display_options:
             display_option = eval(display_option_type_name + '()')
@@ -752,6 +741,8 @@ class PlayBlastManager(object):
         return display_options_instances
     
     def _apply_background_overrides(self, bg_color):
+        if not bg_color:
+            return {}
         maya = self._get_maya()
         
         background_params = ['background', 'backgroundTop', 'backgroundBottom']
@@ -774,7 +765,6 @@ class PlayBlastManager(object):
                 maya.cmds.headsUpDisplay(removePosition=[section, block])
                 
     def _add_playblast_hud(self, camera, start, end, hud_options):
-        print('>>>> Setting Up Blast HUD')
         maya = self._get_maya()
         self._clear_hud()
 
@@ -889,7 +879,7 @@ class PlayBlastManager(object):
 
         if maya.cmds.about(batch=True):
             cams_state = restore_data.get('cams_state', {})
-            for _camera, value in cams_state.iteritems():
+            for _camera, value in cams_state.items():
                 maya.cmds.setAttr(_camera + '.rnd', value)
         else:
             model_panel = self._get_visible_model_panel()
@@ -941,7 +931,7 @@ class PlayBlastManager(object):
 
         displayRGBColor = restore_data.get('displayRGBColor')
         if displayRGBColor:
-            for param, value in displayRGBColor.iteritems():
+            for param, value in displayRGBColor.items():
                 maya.cmds.displayRGBColor(param, *value)
 
     def _restore_hud_overrides(self, restore_data):
@@ -966,7 +956,8 @@ class PlayBlastManager(object):
                 pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
 
     @contextlib.contextmanager
-    def _blast_context(self, cam, start, end, display_types, bg_color, supa_distord_compatible, display_options, hud_options):
+    def _blast_context(self, cam, start, end, display_types,
+                       bg_color, supa_distord_compatible, display_options, hud_options):
         maya = self._get_maya()
         is_gui = not maya.cmds.about(batch=True)
         cam = cam or self.default_camera
@@ -978,7 +969,7 @@ class PlayBlastManager(object):
         restore_data.update(self._apply_cam_overrides(supa_distord_compatible))
         restore_data.update(self._apply_display_overrides())
 
-        if is_gui:
+        if is_gui and hud_options is not None:
             restore_data.update(self._add_playblast_hud(cam, start, end, hud_options))
             maya.mel.eval('updatePlayblastMenus("playblastOverrideViewport","overrideViewportItemPB");')
 
@@ -1140,11 +1131,9 @@ class PlayBlastManager(object):
         raise PlayblastError('This function is not yet implemented')
     
     def view_blast_seq(self, blast):
-        print('VIEW BLAST SEQ')
         self.play_seq_action.run(button=blast.seq_path())
         
     def view_blast_movie(self, blast):
-        print('VIEW BLAST MOVIE')
         self.play_movie_action.run(button=blast.movie_path())
     
     def view_bab(self, blast):
@@ -1152,11 +1141,9 @@ class PlayBlastManager(object):
             path = blast.seq_path()
         else:
             path = blast.movie_path()
-        print('VIEW BAB:', path)
         self.play_bab_action.run(button=path)
 
     def explore_blast(self, blast):
-        print('EXPLORE BLAST')
         self.explore_action.run(button=blast.path)
 
     def check_blast(self, blast):

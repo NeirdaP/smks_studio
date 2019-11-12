@@ -71,7 +71,7 @@ class EnvironmentsMap(flow.DynamicMap):
             pass
 
     def mapped_names(self, page_num=0, page_size=None):
-        return self._custom_names.get() + self.PREDEFINED.keys()
+        return self._custom_names.get() + list(self.PREDEFINED.keys())
 
     def _get_mapped_item_type(self, mapped_name):
         env = self.PREDEFINED.get(mapped_name)

@@ -40,6 +40,7 @@ class AssignVRSMaterial(GeomWithTargets):
 
         filename = self.filename.get().replace('\\', '/')
         filename = filename.replace('/WORK/', '/System/RVS/Repo/')
+        prefix = 'import_'+self.eid+'__'
 
         dirname, basename = os.path.split(filename)
 
@@ -49,26 +50,21 @@ class AssignVRSMaterial(GeomWithTargets):
             cook_context.log('No file found to export material')
             return
 
-        split_scene = False
         if os.path.exists(filename.replace('.vrscene', '_nodes.vrscene')):
-            split_scene = True
             nodes_to_import = filename.replace('.vrscene', '_nodes.vrscene')
             geometry_to_import = filename.replace('.vrscene', '_geometry.vrscene')
             materials_to_import = filename.replace('.vrscene', '_materials.vrscene')
             textures_to_import = filename.replace('.vrscene', '_textures.vrscene')
             bitmaps_to_import = filename.replace('.vrscene', '_bitmaps.vrscene')
-
-        prefix = 'import_'+self.eid+'__'
-
-        nodes = self.get_nodes(cook_context)
-        if not split_scene:
-            vray.utils.appendSceneContent( filename, prefix )
-        else:
             vray.utils.appendSceneContent( nodes_to_import, prefix )
             vray.utils.appendSceneContent(geometry_to_import, prefix)
             vray.utils.appendSceneContent( materials_to_import, prefix )
             vray.utils.appendSceneContent( textures_to_import, prefix )
             vray.utils.appendSceneContent( bitmaps_to_import, prefix )
+        else:
+            vray.utils.appendSceneContent( filename, prefix )
+
+        nodes = self.get_nodes(cook_context)
 
         imported_nodes = [x if prefix in x.name() else None for x in vray.utils.findByType('Node')]
         imported_nodes = filter(lambda a: a is not None, imported_nodes)
@@ -84,38 +80,33 @@ class AssignVRSMaterial(GeomWithTargets):
                     imported_node_name = self.clean_node_name(imported_node.name(), prefix)
                     if node_name in imported_node_name:
                         cook_context.log('\t\tExporting material %s/%s %s -- %s'%(i, nb, node.name(), imported_node.name()))
-                        try:
-                            material = node.get('material')
-                            imported_material = imported_node.get('material')
+                        material = node.get('material')
+                        imported_material = imported_node.get('material')
 
-                            geometry = node.get('geometry')
-                            imported_geometry = imported_node.get('geometry')
+                        geometry = node.get('geometry')
+                        imported_geometry = imported_node.get('geometry')
 
-                            cook_context.log('\t\t\tUsing imported material ::: %s'%imported_material.name())
-                            if imported_material:
-                                if imported_material.type() == 'MtlMulti':
-                                    imported_mtls_list = imported_material.get('mtls_list')
-                                    if material.type() == 'MtlMulti':
-                                        material.set('mtls_list', imported_mtls_list)
-                                    else:
-                                        node.set('material', imported_material)
+                        cook_context.log('\t\t\tUsing imported material ::: %s'%imported_material.name())
+                        if imported_material:
+                            if imported_material.type() == 'MtlMulti':
+                                imported_mtls_list = imported_material.get('mtls_list')
+                                if material.type() == 'MtlMulti':
+                                    material.set('mtls_list', imported_mtls_list)
                                 else:
                                     node.set('material', imported_material)
                             else:
-                                cook_context.log('Warning :::: No material assigned to %s during vrscene export'%node.name())
+                                node.set('material', imported_material)
+                        else:
+                            cook_context.log('Warning :::: No material assigned to %s during vrscene export'%node.name())
 
-                            if imported_geometry.type() == 'GeomStaticSmoothedMesh':
-                                cook_context.log('\t\t\tImporting geometry displacement for %s from %s' % (geometry.name(), imported_geometry.name()))
-                                imported_geometry.set('mesh', geometry)
-                                if geometry.type() == 'GeomStaticSmoothedMesh':
-                                    imported_displacement_dict = vray.utils.getPluginParams(imported_geometry, getValues = True)
-                                    for k, v in imported_displacement_dict.iteritems():
-                                        if not k == 'mesh':
-                                            geometry.set(k, v)
-                                    print vray.utils.getPluginParams(geometry, getValues = True)
-
-                        except Exception, e:
-                            print e
+                        if imported_geometry.type() == 'GeomStaticSmoothedMesh':
+                            cook_context.log('\t\t\tImporting geometry displacement for %s from %s' % (geometry.name(), imported_geometry.name()))
+                            imported_geometry.set('mesh', geometry)
+                            if geometry.type() == 'GeomStaticSmoothedMesh':
+                                imported_displacement_dict = vray.utils.getPluginParams(imported_geometry, getValues = True)
+                                for k, v in imported_displacement_dict.items():
+                                    if not k == 'mesh':
+                                        geometry.set(k, v)
 
         for i in imported_nodes:
             if i is not None:

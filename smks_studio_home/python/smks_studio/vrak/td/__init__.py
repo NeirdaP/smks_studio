@@ -36,6 +36,7 @@ def install_shadnet_factory(factory):
     factory.register(shadnet.nodes.nodal_bitmap.Nodal_Bitmap)
     factory.register(shadnet.nodes.nodal_colorcorrect.Nodal_ColorCorrect)
     factory.register(shadnet.nodes.nodal_triplanar.Nodal_Triplanar)
+    factory.register(shadnet.nodes.nodal_uv.Nodal_Uv)
 
 
 def install_bds_shadnet_factory(factory):

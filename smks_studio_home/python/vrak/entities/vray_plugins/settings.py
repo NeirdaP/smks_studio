@@ -1,7 +1,11 @@
+from six import string_types as basestring
+
 from .._base_entities import Settings, Util, Param, BoolParam
 from .factory import VrayPluginFactory
 
 from ..value_types import AColor, Color, Matrix, Vector
+
+from six import iteritems
 
 
 class _VraySettingEntity(Settings):
@@ -107,7 +111,7 @@ class _VraySettingEntity(Settings):
         plugin_type_name = self.__class__.__name__
         with exec_context.log_section('Apply Settings %r', plugin_type_name):
             plugin = self._get_plugin_of_type(exec_context, plugin_type_name)
-            for k, v in self.get_params().iteritems():
+            for k, v in self.get_params().items():
                 plugin.set(k, v)
         return plugin
 
@@ -628,7 +632,7 @@ class EnsureRenderElements(_VraySettingEntity):
             return self.params[name]
         
         def __iter__(self):
-            return self.params.iteritems()
+            return iteritems(self.params)
                 
     _CHANNEL_PRESETS = {
         'specular': Preset(
@@ -785,7 +789,7 @@ class SettingsEnvironment(_VraySettingEntity):
             uvw_matrix=Matrix(Vector(0.3302792, -0.9438833, 0), Vector(0, 0, 1), Vector(-0.9438833, -0.3302792, 0)),
             mapping_type="spherical",
         )
-        for k, v in plugin_params.iteritems():
+        for k, v in plugin_params.items():
             place_env.set(k, v)
         
         bitmap_buffer = vray.utils.create('BitmapBuffer', 'vrak_ENV_BITMAPBUFF_'+pname)
@@ -802,7 +806,7 @@ class SettingsEnvironment(_VraySettingEntity):
             ifl_playback_rate=1,
             ifl_end_condition=0,
         )
-        for k, v in plugin_params.iteritems():
+        for k, v in plugin_params.items():
             bitmap_buffer.set(k, v)
 
         plugin = vray.utils.create('TexBitmap', 'vrak_ENV_TEXBITMAP_'+pname)
@@ -818,7 +822,7 @@ class SettingsEnvironment(_VraySettingEntity):
             uvwgen=place_env,
             bitmap=bitmap_buffer,
         )
-        for k, v in plugin_params.iteritems():
+        for k, v in plugin_params.items():
             plugin.set(k, v)
 
         self._tex_bitmaps[path] = plugin            

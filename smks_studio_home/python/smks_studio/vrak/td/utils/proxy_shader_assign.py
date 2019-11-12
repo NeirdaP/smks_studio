@@ -87,7 +87,7 @@ class ProxyShaderAssign(GeomWithTargets):
 
         try:
             shader = self.get_entity_from_path(cook_context.app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -95,7 +95,7 @@ class ProxyShaderAssign(GeomWithTargets):
             # when only check it has the callable we would use
             try:
                 ok = callable(shader.get_material_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_material_plugin() method (%s).'%(shader, err))
             else:
                 if not ok:
@@ -111,7 +111,7 @@ class ProxyShaderAssign(GeomWithTargets):
 
         try:
             material = shader.get_material_plugin(cook_context)
-        except AttributeError, err:
+        except AttributeError as err:
             raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
 
         return material

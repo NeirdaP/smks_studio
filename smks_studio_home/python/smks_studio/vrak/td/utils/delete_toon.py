@@ -16,6 +16,7 @@ from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
 from vrak.entities.vrak_entities.factory import VRAKToolsFactory
 from vrak.entities.value_types import AColor, Color, Transform, Matrix, Vector
 
+
 class Delete_Toon(GeomWithTargets):
     targets = Param('')
 
@@ -35,11 +36,10 @@ class Delete_Toon(GeomWithTargets):
                         i = 0
                         for env in environment_volume:
                             if not fnmatch.fnmatch(env.name(), targets):
-                                print 'Keeping %s'%(env.name())
                                 new_env.append(env)
                             i += 1
                         node_plugin.set('environment_volume', new_env)
-                    except Exception, err:
+                    except Exception as err:
                         cook_context.log('Warning: could not delete %r: %s', node_plugin.name(), err)
         else:
             cook_context.log('No target node found to delete.')

@@ -12,13 +12,10 @@ from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
 
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction, ExportVRayAttributesToAsset
+from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset, OpenLibraryBrowserAction, \
+    MayaToolActionScript, SupaSaveClientAction
 
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit
-
-
-def messager(message):
-    print(message)
 
 
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
@@ -347,7 +344,7 @@ class SendVrakToBank(flow.Action):
         try:
             asset = self.get_asset()
         except Exception as e:
-            self.message.set(e.message)
+            self.message.set(str(e))
             return [self.CANCEL]
 
         lighting_stage_path = self._lighting.stage.filename.get()
@@ -451,7 +448,8 @@ class CreateHairSetsAction(HairToolAction):
         except ImportError:
             raise
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        maya_utils._ensure_vray_loaded(messager)
+        from smks_studio.flow.organ.organ_procs.assets import print_message
+        maya_utils._ensure_vray_loaded(print_message)
         scalp_set = scalp_set_name
         if not maya.cmds.objExists(scalp_set):
             maya.cmds.sets(n=scalp_set)
@@ -462,8 +460,7 @@ class CreateHairSetsAction(HairToolAction):
         hair_set = hair_set_name
         if not maya.cmds.objExists(hair_set):
             maya.cmds.sets('HAIR', scalp_set, n=hair_set)
-        print("Done")
-        
+
     def run(self, button):
         hair_set_name, scalp_set_name = self._get_hair_set_names()
         try:
@@ -528,14 +525,11 @@ class ExportHairToAssetAction(HairToolAction):
         return 'Export the Hair to the asset.'
 
         
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
-    supa_save = flow.Child(SupaSaveClientAction)
-    # export_to_asset_mod = flow.Child(ExportToAssetMod)
-    export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
-
+    _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
     vrak_tools = flow.Child(MayaContextVrakTools)
 
 
@@ -932,10 +926,37 @@ class RenderChoices(flow.values.ChoiceValue):
         except KeyError:
             return None
 
+
+class LayerChoice(flow.values.ChoiceValue):
+    _lighting = flow.Parent(2)
+    _open_render = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(LayerChoice, self).__init__(parent, name)
+        self._folders_cache = []
+
+    def choices(self):
+        if not self._folders_cache:
+            layer_name = self._open_render.folder.get()
+            if not self._lighting.layers.has_mapped_name(layer_name):
+                return []
+            layer = self._lighting.layers.get_mapped(layer_name)
+            self._folders_cache = sorted(
+                layer.find_sequence_folders(layer.path(), layer.get_extension()))
+            if not self.get():
+                self.set_default_value(self._folders_cache[0])
+                for pass_folder in RenderLayer.DEFAULT_PASS:
+                    if pass_folder in self._folders_cache:
+                        self.set_default_value(pass_folder)
+                        break
+        return self._folders_cache
+
+
 class OpenRender(flow.Action):
 
     _lighting = flow.Parent()
-    folder = flow.Param("", RenderChoices)
+    folder = flow.Param("", RenderChoices).watched(True)
+    layer = flow.Param("", LayerChoice)
 
     CANCEL_BTN = 'Cancel'
 
@@ -959,6 +980,12 @@ class OpenRender(flow.Action):
         else:
             self.message.set("Please choose a folder")
             return self.get_result(close=False)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.folder:
+            self.layer.touch()
+        else:
+            super(OpenRender, self).child_value_changed(child_value)
 
 
 class OpenSceneAction(flow.Action):
@@ -1006,10 +1033,10 @@ class ExportVrayAttributesJob(MayaLocalJob):
         worker.message('Export VRay Attributes ')
         worker.set_progress(step, nb_step, 'Initialise Job.')
         step = step + 1
-        self._lighting.tools.export_vray_attributes.to_mod.set(self.to_mod.get())
-        self._lighting.tools.export_vray_attributes.to_setup.set(self.to_setup.get())
-        self._lighting.tools.export_vray_attributes.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
-        self._lighting.tools.export_vray_attributes.open_scene_after_export.set(False)
+        self._lighting.tools._export_vray_attributes.to_mod.set(self.to_mod.get())
+        self._lighting.tools._export_vray_attributes.to_setup.set(self.to_setup.get())
+        self._lighting.tools._export_vray_attributes.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
+        self._lighting.tools._export_vray_attributes.open_scene_after_export.set(False)
 
         worker.set_progress(step, nb_step, 'Opening %s' % self._scene.path())
         step = step + 1
@@ -1017,14 +1044,14 @@ class ExportVrayAttributesJob(MayaLocalJob):
 
         worker.set_progress(step, nb_step, 'Export...')
         step = step + 1
-        self._lighting.tools.export_vray_attributes.run('')
+        self._lighting.tools._export_vray_attributes.run('')
 
         worker.set_progress(step, nb_step, 'Done !\n')
 
     def finish(self):
         self.status.set('DONE')
         self.progress.set(100)
-        self.message.set(self._lighting.tools.export_vray_attributes.message.get())
+        self.message.set(self._lighting.tools._export_vray_attributes.message.get())
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
@@ -1039,6 +1066,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
 
 class ExportVrayAttributesJobs(Jobs):
 
+    @classmethod
     def mapped_type(cls):
         return ExportVrayAttributesJob
 
@@ -1064,8 +1092,8 @@ class LightingMayaShotTaskScene(MayaShotTaskScene):
 
     ICON = 'maya_lighting'
 
-    export_vray_attributes = flow.Child(ExportVrayAttributesAction)
-    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs)
+    _export_vray_attributes = flow.Child(ExportVrayAttributesAction)
+    export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs).ui(hidden=True)
 
 
 class Lighting(ShotTask):
@@ -1087,7 +1115,7 @@ class Lighting(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     open_render = flow.Child(OpenRender)
-    layers = flow.Child(RenderGroupRenderLayers).ui(hidden=False)
+    layers = flow.Child(RenderGroupRenderLayers)
 
     render = flow.Child(LightingMusterSubmit).ui(hidden=False)
 

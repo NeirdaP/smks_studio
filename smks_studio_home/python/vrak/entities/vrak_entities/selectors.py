@@ -55,7 +55,7 @@ class Selector(VRAKEntity):
         incl_patterns, excl_patterns = set(self._get_plugin_patterns()), set([])
         #/!\ we use self.eid+'/*' as eid_filters here because we DONT WANT to hit ourself:
         typed_ent_lists = scene.get_typed_entities(self.eid+'/*', [self.etype.__name__])
-        for etype, path_to_ent in typed_ent_lists.iteritems():
+        for etype, path_to_ent in typed_ent_lists.items():
             for selector in path_to_ent.values():
                 selector._compose_plugin_patterns(incl_patterns, excl_patterns)
                 
@@ -349,7 +349,8 @@ class StaticInput(object):
 
         separator = "and"
         if cls.append:
-            separator, ok = QInputDialog.getItem(cls.input_dialog, "Append Pattern", "Separator", ["and", "or", ""])
+            separator, ok = QInputDialog.getItem(cls.input_dialog, "Append Pattern", "Separator", ["and", "or", ""],
+                                                 current=0)
             if not ok:
                 return
         if result != QDialog.Rejected:
@@ -361,7 +362,7 @@ class StaticInput(object):
                 try:
                     targets = cls.input_dialog.process_pattern(material_name)
                 except RuntimeError as e:
-                    FormInput.message_box(app, "Change Selector", e.message)
+                    FormInput.message_box(app, "Change Selector", str(e))
                     return
                 if cls.append:
                     old_pattern = app.cmds.ctrl.scenes.get_data(path + '.patterns', True)['Value']
@@ -434,7 +435,7 @@ class Selector_V2(VRAKEntity):
         
         # /!\ we use self.eid+'/*' as eid_filters here because we DONT WANT to hit ourself:
         typed_ent_lists = cook_context.scene.get_typed_entities(self.eid+'/*', [self.etype.__name__])
-        for etype, path_to_ent in typed_ent_lists.iteritems():
+        for etype, path_to_ent in typed_ent_lists.items():
             for selector in path_to_ent.values():
                 try:
                     pattern = selector._get_pattern(cook_context)
@@ -525,7 +526,6 @@ class Selector_V2(VRAKEntity):
                     continue
                 attributes = []
                 for match in matcher.finditer(usr_attr):
-                    print match.group()
                     if not match.group(2):
                         attributes.append(match.group() + '=sel')
                         list_usr_attr.append(match.group(1))
@@ -543,7 +543,7 @@ class Selector_V2(VRAKEntity):
     def get_vsl_load_items(app):
         vsl_scenes = dict()
         scene = app.session().stage().scene(refreshed=True)
-        for item_id, item in scene.iteritems():
+        for item_id, item in scene.items():
             if item.is_active() and item.is_branch_active() and (item.kind() == 'VSL_Load'):
                 vsl_scenes[item_id] = item
         return vsl_scenes
@@ -573,7 +573,6 @@ class Selector_V2(VRAKEntity):
                             if not usr_attr:
                                 continue
                             for match in matcher.finditer(usr_attr):
-                                print match.group()
                                 value = match.group(2)
                                 if value == "=sel":
                                     self.vray_attributes.add(match.group(1))
@@ -724,11 +723,11 @@ class Selector_V2(VRAKEntity):
             else:
                 root_children.update(child_patterns)
 
-        for pattern, children in children_by_patterns.iteritems():
+        for pattern, children in children_by_patterns.items():
             pattern_list.append('(' + pattern + ' and ' + '(' + ' or '.join(children) + '))')
 
         if root_children:
-            pattern_list.append(' or '.join(child_patterns))
+            pattern_list.append(' or '.join(root_children))
 
         if pattern_list:
             return ' or '.join(set(pattern_list))
@@ -778,7 +777,7 @@ class Selector_V2(VRAKEntity):
             else:
                 root_children.update(child_patterns)
 
-        for pattern, children in children_by_patterns.iteritems():
+        for pattern, children in children_by_patterns.items():
             pattern_list.append('(' + pattern + ' and ' + '(' + ' or '.join(children) + '))')
 
         if root_children:

@@ -7,10 +7,13 @@ processing find and replace.
 """
 
 import os
+import logging
 from collections import OrderedDict
 
+from six import text_type as unicode
 
-from finder import Finder
+
+from .finder import Finder
 
 
 class FileNode(object):
@@ -132,7 +135,7 @@ class FileNode(object):
         file
         """
         if not self.is_root() and len(self.children) == 1:
-            child = self.children.values()[0]
+            child = next(iter(self.children.values()))
             if child.children:
                 self.set_name('/'.join((self.name, child.name)))
                 self.children = child.children
@@ -175,11 +178,11 @@ class FileNode(object):
                     with open(self.path, 'r') as fs:
                         try:
                             self.cache = unicode(fs.read())
-                        except UnicodeError, e:
-                            print "Warning: %s %s" % (e.message, e.reason)
+                        except UnicodeError as e:
+                            logging.getLogger('sfr.io').exception(str(e))
                             self.cache = ''
-                except (IOError, OSError), e:
-                    self.cache = 'Error while reading file:\n%r' % e.message
+                except (IOError, OSError) as e:
+                    self.cache = 'Error while reading file:\n%r' % str(e)
             elif self.is_dir():
                 self.cache = '\n\t- '.join([''] + os.listdir(self.path))
             else:

@@ -98,7 +98,7 @@ class MultiShaderAssign(GeomWithTargets):
 
         try:
             shader = self.get_entity_from_path(cook_context.app, path)
-        except self._scene.UnknownEntity, err:
+        except self._scene.UnknownEntity as err:
             raise Exception('Could not find an entity from path %r. (%s)'%(ref, err))
 
         if cook_context is None:
@@ -106,7 +106,7 @@ class MultiShaderAssign(GeomWithTargets):
             # when only check it has the callable we would use
             try:
                 ok = callable(shader.get_material_plugin)
-            except AttributeError, err:
+            except AttributeError as err:
                 raise Exception('The entity %r does not have a get_material_plugin() method (%s).'%(shader, err))
             else:
                 if not ok:
@@ -122,7 +122,7 @@ class MultiShaderAssign(GeomWithTargets):
 
         try:
             material = shader.get_material_plugin(cook_context)
-        except AttributeError, err:
+        except AttributeError as err:
             raise Exception('There was an error in the get_material_plugin() method or %r (%s).'%(shader, err))
 
         return material
@@ -131,17 +131,13 @@ class MultiShaderAssign(GeomWithTargets):
         return [ node for node in nodes if fnmatch.fnmatch(node.name(), pattern) ]
 
     def _assign_material(self, cook_context, plugin, material, level=(0,)):
-        print 'type =',  plugin.type()
-        print 'Level', level
         if plugin.type() == 'Node':
             level = level + ('Node',)
             connected = plugin.get('material')
             if connected is not None and connected.type() in ('MtlRenderStats', 'MtlWrapper','MtlMulti'):
                 self._assign_material(cook_context, connected, material, level)
             else:
-                print '1'
                 if 'MtlMulti' not in level:
-                    print 'Create multi'
                     level = level + ('MtlMulti',)
                     multi = cook_context.get_vray().utils.create('MtlMulti', self.eid+'_multi')
                     multi.set('mtls_list', [material])

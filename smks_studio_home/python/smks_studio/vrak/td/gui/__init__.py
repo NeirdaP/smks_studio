@@ -1,5 +1,7 @@
 import os
 
+from six import string_types as basestring
+
 from slop.app.input import FormInput
 from slop.edk.gui import GuiPlugin
 

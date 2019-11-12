@@ -10,7 +10,7 @@ from ..action.edit_action import ExploreEditAction
 from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
 from ..utils.html import HtmlInfoLine
 
-from browsing.browser import BrowserItem
+from .browsing.browser import BrowserItem
 
 from smks_kabaret.values import UserValue
 
@@ -638,6 +638,14 @@ class Dependencies(flow.Object):
     package_dependencies = flow.Child(PackageAction)
     package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
+
     def get_dependencies_positions(self):
         result = dict()
         for item in self.list.mapped_items():
@@ -994,16 +1002,13 @@ class File(flow.Object, FileMixin):
     local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
 
     explore = flow.Child(ExploreEditAction)
-    dependencies = flow.Child(Dependencies)
-
-    pull_action = flow.Child(PullAction).ui(label="Pull to Local")
-    update_local_dependencies_action = flow.Child(UpdateLocalDependencies).ui(hidden=True, label="Update Local Dependencies")
-    trash_local_file = flow.Child(TrashLocalAction)
-    push_action = flow.Child(PushAction).ui(label="Push to Server")
 
     pull_jobs = flow.Child(PullJobs).ui(hidden=True)
     update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
     push_jobs = flow.Child(PushJobs).ui(hidden=True)
+
+    with flow.group('utils'):
+        dependencies = flow.Child(Dependencies)
 
     def __init__(self, parent, name):
         super(File, self).__init__(parent, name)
@@ -1090,7 +1095,7 @@ class File(flow.Object, FileMixin):
                         current_text = ''.join(current_content).strip()
                         match = begin_matcher.search(current_text)
                         if match:
-                            start, end = match.regs[0]
+                            start, end = match.start(0), match.end(0)
                             current_content = current_content[start/step:]
                             if start <= step:
                                 current_text = current_text[start:]
@@ -1103,7 +1108,7 @@ class File(flow.Object, FileMixin):
                     end = None
                     limit = len(current_text) - step
                     for match in matcher.finditer(current_text):
-                        start, end = match.regs[0]
+                        start, end = match.start(0), match.end(0)
                         if end < limit:
                             dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
                     if end and end >= limit:
@@ -1122,7 +1127,7 @@ class File(flow.Object, FileMixin):
     def summary(self):
         ret = HtmlInfoLine()
         if not self.exists.get():
-            ret.add('File does not exists').red().bold()
+            ret.add('Not Exist').red().bold()
         return ret.to_html()
 
     def compute_local_path(self):
@@ -1320,6 +1325,9 @@ class CreateFolderAction(flow.Action):
 
     _CREATE_BUTTON = 'Create Folder'
     _folder = flow.Parent()
+
+    def allow_context(self, context):
+        return not self._folder.exists.get()
     
     def get_buttons(self):
         if self._folder.exists.get():
@@ -1376,5 +1384,5 @@ class Folder(flow.Object, FolderMixin):
     def summary(self):
         ret = HtmlInfoLine()
         if not self.exists.get():
-            ret.add('Folder does not exists').red().bold()
+            ret.add('Not exist').red().bold()
         return ret.to_html()

@@ -1,35 +1,37 @@
 # lib imports
 
 import kabaret.flow as flow
-import smks_studio.flow.organ.organ_procs.assets as assets_module
 # smks_studio.flow.organ imports
 from .asset_task import AssetTask, MayaTaskScene
 from ...action.maya_client_actions import (
-    SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction
+    MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
 )
 from ...event_log import EventLog
 
+from ...utils.flow_utils import OnValidateOptions
 
 # smks_studio.organ imports
 
 
 class InitializeModAction(flow.Action):
     
-    SHOW_IN_PARENT_INLINE = False
     CANCEL, OK, RESET = 'Cancel', 'Create', 'Reset'
 
-    _mod = flow.Parent()
+    _mod_scene = flow.Parent()
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
-        if self._mod.scene.exists.get():
+        if self._mod_scene.exists.get():
             self.message.set('Mod Scene exists! Reset?')
             return [self.CANCEL, self.RESET]
         else:
             return [self.OK]
 
     def needs_dialog(self):
-        if self._mod.scene.exists.get():
+        if self._mod_scene.exists.get():
             return True
         else:
             return False
@@ -40,25 +42,22 @@ class InitializeModAction(flow.Action):
         import smks_studio.flow.organ.organ_procs.utils as utils
 
         env = self.root().project().get_environment("Maya")
-        filename = self._mod.scene.filename.get()
+        filename = self._mod_scene.filename.get()
         file_content = env.empty_file_content(filename)
         utils.ensure_file_content(filename, file_content, add_to_reversion=True,
                                   force=button and 'Reset' in button)
-        self._mod.scene.touch()
+        self._mod_scene.touch()
 
 
-class MayaContextTools(flow.Object):
+class MayaContextTools(MayaContext):
 
-    ICON = 'maya_tools'
-
-    supa_save = flow.Child(SupaSaveClientAction)
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
 
 
-class OnValidateParams(flow.Object):
+class OnValidateParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
@@ -81,12 +80,16 @@ class OpenSceneAction(flow.Action):
         return buttons
 
     def run(self, button):
+        if not self._mod_parent.scene.exists.get():
+            self._mod_parent.scene.initialize.run('')
+            self._mod_parent.touch()
         return self._mod_parent.scene.maya_edit.run(button)
 
 
 class ModMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_mod'
+    initialize = flow.Child(InitializeModAction)
 
 
 class Mod(AssetTask):
@@ -99,7 +102,6 @@ class Mod(AssetTask):
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    initialize = flow.Child(InitializeModAction)
     on_validate_options = flow.Child(OnValidateParams)
     
     log = flow.Child(EventLog).ui(hidden=True)

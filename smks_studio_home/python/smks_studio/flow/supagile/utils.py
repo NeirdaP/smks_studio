@@ -53,13 +53,11 @@ class ExportAction(flow.Action):
         else:
             dir = os.path.dirname(filename)
             if not os.path.isdir(dir):
-                print("Creating folder for export: %r" % (dir,))
                 os.makedirs(dir)
 
         with open(filename, 'w') as fh:
             json.dump(data, fh)
 
         msg = "%s export done in: %r" % (export_type, filename)
-        self.message.set(msg)
-        print(msg)
-
+        self.message.set("<font color=green>%s</font>" % msg)
+        return self.get_result(close=False)

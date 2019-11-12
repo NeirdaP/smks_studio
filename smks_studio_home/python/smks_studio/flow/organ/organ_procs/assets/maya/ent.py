@@ -2,6 +2,7 @@
 class Error(Exception):
     pass
 
+
 class Ent(str):
     '''
     Represents a maya dag or attribute path.
@@ -33,17 +34,17 @@ class Ent(str):
     _SEP = '|'
     @classmethod
     def selected(cls, long=True):
-        return [ cls(path) for path in maya.cmds.ls(sl=True, long=True) ]
+        import maya.cmds as cmds
+        return [cls(path) for path in cmds.ls(sl=True, long=True)]
     
     def __new__(cls, name):
         if isinstance(name, cls):
             return name
-        ent = str.__new__(cls, name)
+        ent = str.__new__(cls, name.__str__())
         return ent
 
     def __getattribute__(self, name):
         try:
-        #if name.startswith('_'):
             return super(Ent,self).__getattribute__(name)
         except AttributeError:
             if name.startswith('_'):

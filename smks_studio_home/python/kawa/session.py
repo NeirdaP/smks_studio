@@ -11,7 +11,7 @@ from kabaret.app.session import KabaretSession
 from smks_studio.resources import gui as _ # register our icons.gui resourses
 from smks_studio.resources import flow as _  # register our icons.flow resourses
 
-from gui import KawaWindow
+from .gui import KawaWindow
 
 
 class KawaSession(KabaretSession):

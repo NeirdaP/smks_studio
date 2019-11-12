@@ -1,1 +1,1 @@
-import others  # register abstract editors
+from . import others  # register abstract editors

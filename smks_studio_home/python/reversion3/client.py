@@ -40,7 +40,11 @@ class Entry:
     '''
     An Entry represents a revision or a work of an reversion item.
     '''
-    def __init__(self, timestamp, name, rev_type, owner, msg, vers=[], file_exists=None, infos={}):
+    def __init__(self, timestamp, name, rev_type, owner, msg, vers=None, file_exists=None, infos=None):
+        if vers is None:
+            vers = []
+        if infos is None:
+            infos = {}
         self.name = name
         self.timestamp = timestamp
         self.time = datetime.datetime.fromtimestamp(timestamp)
@@ -113,8 +117,11 @@ class Client(object):
         self.user = user or os.environ['USERNAME']
 
         self.USER_WORK = self.WORK+'_'+user
-
-        self.clear_item()
+        self.dir = None
+        self.base = None
+        self.is_reversioned = False
+        self._locker = None
+        self._setup_item()
     
     @classmethod
     def is_dynamic_versions(cls, version):
@@ -285,7 +292,7 @@ class Client(object):
         if public_only:
             patt = '*_p_*'
         rev_to_entry = {}
-        for rev in sorted(glob.glob1(self.revs_path, patt)):
+        for rev in glob.glob1(self.revs_path, patt):
             entry = self._get_revision_entry(rev)
             entries.append(entry)
             rev_to_entry[rev] = entry
@@ -303,8 +310,7 @@ class Client(object):
                 entries.append(entry)
                 entry.add_version(ver)
                 rev_to_entry[rev] = entry
-                
-        entries.sort(cmp=lambda a, b: cmp(b.timestamp, a.timestamp)) #warning: cmp must be reversed!
+        entries = sorted(entries, key=lambda e: float(e.timestamp))
         return entries
 
     @_needs_reversioned
@@ -314,7 +320,7 @@ class Client(object):
         """
         locker = self.get_locker(force_read=True)
         # get all the versions and associate each one to the revision is points to
-        ver = os.listdir(self.vers_path)[-1]
+        ver = sorted(os.listdir(self.vers_path))[-1]
         rev = self.get_version_revision(ver)
         entry = self._get_revision_entry(rev)
         entry.add_version(ver)
@@ -498,6 +504,7 @@ def cut_path(path):
     '''
     # If path is inside the rvs folder, use it to get dir and base:
     rvs = '/.rvs/'
+    dir = path
     if rvs in path:
         dir, more = path.split(rvs)
         base, more = more.split('/',1)
@@ -508,16 +515,12 @@ def cut_path(path):
     # If path has a version (possibly in the middle of it),
     # we use it to know where the rvs folder should be:
     if '=' in path:
-#        print('cutting with version', path)
         dir_ver, base_sub = path.split('=',1)
-#        print('dir_ver, base_sub', dir_ver, base_sub)
         dir, version = os.path.split(dir_ver)
-#        print('dir, version', dir, version)
         if '/' in base_sub:
             base, subpath = base_sub.split('/', 1)
         else:
             base, subpath = base_sub, None
-#        print('base, subpath', base, subpath)
         if not os.path.isdir('%s/.rvs/%s' % (dir, base)):
             raise PathError('Path has a version but item is not reversioned: %r'%path)
         return dir, base, True

@@ -228,7 +228,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._central_view.add_key_handler(key, callback)
 
     def _app_message(self, msg):
-        print('SLOP Message:', msg)
         self.status_bar.showMessage(msg)
 
     def _app_progress(self, title, step, nb_step):
@@ -306,6 +305,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 filename, ok = QtWidgets.QFileDialog.getOpenFileName(self,
                                                                     filter=input_request.filter,
                                                                     dir=input_request.start_path)
-            if ok:
+            if ok is not False and filename:
                 input_request.set_result(filename)
         return input_request

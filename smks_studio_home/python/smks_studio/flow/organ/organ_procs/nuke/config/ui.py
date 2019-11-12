@@ -16,6 +16,7 @@ import nukescripts.panels  # @UnresolvedImport
 
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowPage
 from kabaret.app.ui.gui.embedded import KabaretSession
+from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
 from kabaret.app.ui.view import ViewMixin
 
 _SESSION = None
@@ -86,6 +87,73 @@ class FlowContextPanel(FlowObjectPanel):
     def __init__(self):
         super(FlowContextPanel, self).__init__(get_context_oid())
 
+    def on_action_result_close(self):
+        pass
+
+
+def module_import():
+    moduleName = __name__
+    if moduleName == '__main__':
+        moduleName = ''
+    else:
+        moduleName = "__import__(\"%s\", globals(), locals(), [\"%s\"])." % (moduleName, moduleName.split('.')[-1])
+    return moduleName
+
+
+class NukeWindowManager(MainWindowManager):
+
+    def __init__(self, session):
+        super(NukeWindowManager, self).__init__(session, self.find_main_window(), True)
+
+    def find_main_window(self):
+        from qtpy import QtWidgets
+        stack = QtWidgets.QApplication.instance().topLevelWidgets()
+        while stack:
+            widget = stack.pop()
+            if widget.windowTitle():
+                return widget
+            stack.extend(c for c in widget.children() if c.isWidgetType())
+        return None
+
+    def create_docked_view_dock(self, view, hidden=False, area=None):
+
+        class WrapperWidget(QtWidgets.QWidget):
+
+            VIEW = view
+
+            def __init__(self, parent=None):
+                super(WrapperWidget, self).__init__(parent)
+                layout = QtWidgets.QVBoxLayout(self)
+                self.setLayout(layout)
+
+            def showEvent(self, event):
+                super(WrapperWidget, self).showEvent(event)
+                self.layout().addWidget(self.VIEW)
+
+        setattr(self.__class__, view.view_type_name(), WrapperWidget)
+        widget = module_import() + "NukeWindowManager." + view.view_type_name()
+        name = view.view_title()
+        id = 'com.supamonks.kabaret.nuke.' + view.__class__.__name__
+
+        property_pane = nuke.getPaneFor('Properties.1')
+
+        class Panel(nukescripts.panels.PythonPanel):
+
+            def __init__(self, widget, name, id):
+                nukescripts.panels.PythonPanel.__init__(self, name, id)
+                self.customKnob = nuke.PyCustom_Knob(name, "",
+                                                     "__import__('nukescripts').panels.WidgetKnob(" + widget + ")")
+                self.addKnob(self.customKnob)
+
+            def setObjectName(self, object_name):
+                return
+
+        def addPanel():
+            return Panel(widget, name, id).addToPane()
+
+        nukescripts.panels.registerPanel(id, addPanel)
+        return Panel(widget, name, id).addToPane(property_pane)
+
 
 class SmksNukeSession(KabaretSession):
 
@@ -96,6 +164,7 @@ class SmksNukeSession(KabaretSession):
         menubar = nuke.menu("Nuke")
         self.k_menu = menubar.addMenu("-[ K ]-")
         self._view_types = [FlowContextPanel]
+        self.main_window_manager = NukeWindowManager(self)
         self._timer = None
 
     def _on_cluster_connected(self):
@@ -126,18 +195,20 @@ class SmksNukeSession(KabaretSession):
         self._timer.timeout.connect(_SESSION.tick)
         self._timer.start(100)
 
+
 def get_session():
     global _SESSION
     if _SESSION is None:
         _init_session()
     return _SESSION
 
+
 def _init_session():
     global _SESSION
     global _TICK_TIMER
 
     _SESSION = SmksNukeSession(session_name="SmksNuke")
-    print('Installing Kabaret Embedded Session')
+    logging.getLogger('kabaret.smks_studio.client').debug('Installing Kabaret Embedded Session')
     _SESSION.cmds.Cluster.connect_from_env()
     logging.getLogger('kabaret.smks_studio.client').debug('Session Start')
 
@@ -145,19 +216,20 @@ def _init_session():
 
     return _SESSION
 
+
 def uninit_session():
     session = get_session()
     session.close()
 
+
 def get_context_oid():
     return _CONTEXT_OID
+
 
 def set_context_oid(oid):
     global _CONTEXT_OID
     _CONTEXT_OID = oid
 
-class NoMainWindow(object):
-    pass
 
 def my_registerWidgetAsPanel(widget, name, id):
     '''
@@ -176,7 +248,7 @@ def my_registerWidgetAsPanel(widget, name, id):
         if get_session():
             return Panel(widget, name, id).addToPane()
         else:
-            logging.getLogger('kabaret.smks_studio.client').debug("Trying to installing panel while session is not yet "
+            logging.getLogger('kabaret.organ.nuke').debug("Trying to installing panel while session is not yet "
                                                                  "initialized")
             return None
 
@@ -198,22 +270,18 @@ def install_kabaret():
         session.start()
     except:
         import traceback
-        print(traceback.format_exc())
-        traceback.print_exc()
+        logging.getLogger('kabaret.organ.nuke').error(traceback.format_exc())
         raise
 
 
 def generic_init():
-    print('Installing Organ Nuke GUI.')
+    logging.getLogger('kabaret.organ.nuke').debug('Installing Organ Nuke GUI.')
 
-    print('Installing Supa Nodes')
     menu = nuke.menu("Nodes")
     smks_nodes_menu = menu.addMenu("S u p a m o n k S")
     smks_nodes_menu.addCommand('Supa Mattes', '__import__("smks_nuke.supa_matte", fromlist=["smks_nuke"]).create_supa_mattes()')
 
-    print('Branding UI Colors')
     nuke.toNode("preferences")['DAGBackColor'].setValue(824123903)
 
-    print('Installing Embedded Kabaret')
     install_kabaret()
 

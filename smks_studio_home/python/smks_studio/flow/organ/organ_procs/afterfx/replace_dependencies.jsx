@@ -41,7 +41,7 @@ for(var i = 1; i <= app.project.numItems; i++)
                     }
                     else
                     {
-                        item.replaceWithSequence(new_file, true);
+                        item.replaceWithSequence(new_file, false);
                     }
                     item.name = current_name;
                     item.mainSource.alphaMode = current_source_data[0];

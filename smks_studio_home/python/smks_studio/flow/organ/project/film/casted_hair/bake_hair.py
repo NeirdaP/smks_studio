@@ -136,25 +136,34 @@ class SubmitVersion(flow.values.ChoiceValue):
 
     _owner = flow.Parent()
 
+    def __init__(self, parent, name):
+        super(SubmitVersion, self).__init__(parent, name)
+        self.versions = []
+
     def choices(self):
-        #print('--------- FETCH VERSION LIST ----------', self.oid())
         scene = self._owner.get_scene()
         versions = scene.get_incremental_versions()
         next = scene.get_next_version(versions) +' (Will be created)'
-        return [next]+versions
+        self.versions = [next]+versions
+        return self.versions
+
+    def _get_versions(self):
+        if not self.versions:
+            return self.choices()
+        return self.versions
 
     def set_new_version(self):
-        self.set(self.choices()[0])
+        self.set(self._get_versions()[0])
 
     def get(self):
         v = super(SubmitVersion, self).get()
-        choices = self.choices()
+        choices = self._get_versions()
         if v not in choices:
             v = choices[0]
         return v
     
     def set(self, value):
-        choices = self.choices()
+        choices = self._get_versions()
         if value not in choices:
             value = choices[0]
         super(SubmitVersion, self).set(value)
@@ -162,7 +171,7 @@ class SubmitVersion(flow.values.ChoiceValue):
     def resolve_version(self):
         value = self.get()
         if value == self.DEFAULT:
-            value = self.choices()[0]
+            value = self._get_versions()[0]
 
         if '(' in value:
             return value.split('(',1)[0].strip()

@@ -1,41 +1,28 @@
 # lib imports
 import os
+import logging
 
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ..action.edit_action import EditAction
+from ..action.edit_action import EditAction, TextEditorsAction, NoContextView
 from ..action.maya import MayaEdit
+from ..action.maya_client_actions import MayaContext
 from ..action.max import MaxEdit
 from ..action.krita import KritaEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
 from ..action.vrak import VrakEdit
 from ..action.nuke import NukeEdit, NukeXEdit
+from ..action.nuke_client_actions import NukeContextTools
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import PDPlayer
 from ..file.browsing.browser import ConvertVideoAction
 
 
-class InitMayaSettings(flow.Action):
-    _maya_edit = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from ..organ_procs.assets.maya import apply_maya_settings
-
-        def messager(message):
-            print message
-
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
-
-
-class EmptyMayaContext(flow.Object):
-    message = flow.Label('<h4><font color="orange">Empty Maya disconnected from any Assets or Shots</font></h4>')
-    init_settings = flow.Child(InitMayaSettings)
+class EmptyMayaContext(MayaContext):
+    pass
 
 
 class OpenEmptyMayaAction(MayaEdit):
@@ -68,7 +55,7 @@ class OpenEmptyMaxAction(MaxEdit):
 #        #env.set_context_oid(context_node.oid())
 #        return env.get_env()
 
-class EmptyNukeContext(flow.Object):
+class EmptyNukeContext(NukeContextTools):
 
     message = flow.Label('<h4><font color="orange">Empty Nuke disconnected from any Assets or Shots</font></h4>')
 
@@ -137,6 +124,9 @@ class TextPadEditor(EditAction):
     @classmethod
     def get_default_executable(cls, button):
         return r"I:\bin\TextPad\TextPad.exe"
+
+    def _get_edited_object(self):
+        return None
 
     def _get_edited_object(self):
         return None
@@ -281,6 +271,12 @@ class OpenMariAction(EditAction):
 
 
 
+    def _get_child_env(self, button):
+        import os
+        env = os.environ.copy()
+        env['foundry_LICENSE'] = '4101@supafarm01'
+        return env
+
 class OpenToonzAction(_NullableNoArgExecution):
     ICON = 'open_toonz'
     EXES = (
@@ -379,24 +375,24 @@ class Launchers(flow.Object):
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
     mari = flow.Child(OpenMariAction).ui(group='3D')
 
-    nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
-    nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
-    natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
-    pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
-    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
-    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
-    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
-
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
 
     sublime = flow.Child(SublimeTextEditor).ui(group='Text')
     text_pad = flow.Child(TextPadEditor).ui(group='Text')
 
-    # smedge = flow.Child(OpenSmedgeAction).ui(group='Others', hidden=True)
+    pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
+    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
+    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
+    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
+
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
     houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
+
+    nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
+    nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
+    natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')

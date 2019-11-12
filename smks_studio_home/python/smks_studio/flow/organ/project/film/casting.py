@@ -52,7 +52,6 @@ class AddMissingAssetToCasting(flow.ConnectAction):
                     asset = o.asset.get()
                 elif isinstance(o, Asset):
                     asset = o
-                print asset.name(), existing_assets
                 if asset and not asset.name() in existing_assets:
                     dropable_objects.append(o)
 
@@ -163,16 +162,6 @@ class RemoveCastingItemAction(flow.Action):
         casting = self._casting_item._casting
         casting.remove(self._casting_item.namespace.get())
         casting.touch()
-        try:
-            self.message.set('Removed from casting.')
-        except:
-            # It can not work since the root of self._casting_item is now itself and does not 
-            # support value update events... :/
-            # I'll deal with this later, if I ever find a good idea about it :p
-            print('+++++ CATCHED ERROR +++++')
-            import traceback
-            traceback.print_exc()
-            print('---> This is while removing a mapped item from one of the mapped item actions...')
 
 
 class NeedsCFXChoices(flow.values.ChoiceValue):
@@ -403,11 +392,9 @@ class InitializeAllHairAction(flow.Action):
             casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
-                print('Problem with asset')
                 continue
             has_hair = asset.asset_config.has_hair.get()
             if has_hair:
-                print('Triggering hair initialization for %s' % (name,))
                 casted_item.hair.initialize_scene.submit.run(None)
 
 class BakeAllHairAction(flow.Action):
@@ -426,11 +413,9 @@ class BakeAllHairAction(flow.Action):
             casted_item = self._casting.get_mapped(name)
             asset = casted_item.asset.get()
             if asset is None :
-                print('Problem with asset')
                 continue
             has_hair = asset.asset_config.has_hair.get()
             if has_hair:
-                print('Triggering hair bake for %s' % (name,))
                 casted_item.hair.bake_hair.submit.run(None)
 
 class InitializeAllForCFXAction(flow.Action):
@@ -456,7 +441,6 @@ class InitializeAllForCFXAction(flow.Action):
                 continue
             has_cfx = asset.asset_config.has_cfx.get()
             if has_cfx:
-                print('Triggering For-CFX initialization for %s' % (name,))
                 casted_item.cfx.init_for_cfx.submit.run_without_confirm()
         
         if err_msgs:
@@ -624,7 +608,6 @@ class Casting(flow.Map):
         next_id = self.get_next_id(asset.name())
         last_id = next_id-1
         namespace = self.make_namespace(asset.name(), last_id)
-        print('-----REMOVE--------------', namespace)
         casting_item = self.get_mapped(namespace)
         casting_item.asset.set(None)
         self.remove(namespace)

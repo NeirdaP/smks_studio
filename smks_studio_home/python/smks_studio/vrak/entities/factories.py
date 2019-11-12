@@ -68,6 +68,7 @@ class ProjectVrakEntityFactory(_BaseFactory):
     _KNOWN_TYPES = [] # mandatory to not share the list with other EntityFactory subclasses!
 
     def __init__(self):
+        import logging
         self.project_name = get_project_name()
         
         module_name = 'project_vrak_entity_factories'
@@ -76,7 +77,7 @@ class ProjectVrakEntityFactory(_BaseFactory):
                 module_name, do_reload=True, raise_on_fail=True
             )
         except ImportError:
-            print('Warning: smks.vrak: could not import %r module' % (module_name,))
+            logging.getLogger('kabaret.organ.vrak').warning('could not import %r module' % (module_name,))
         else:
             # This function should call my register() method with entity classes to support
             project_vrak_entity_factories.load_factories(self)

@@ -115,7 +115,6 @@ class ColorDialog(QtWidgets.QColorDialog):
         dialog.show()
 
     def closeEvent(self, event):
-        print self.result()
         super(ColorDialog, self).closeEvent(event)
 
 

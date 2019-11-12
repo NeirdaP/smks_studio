@@ -1,11 +1,10 @@
-'''
-
-
-
-'''
-import cgi
+import logging
 import re
 import os
+try:
+    from html import escape as html_escape
+except ImportError:
+    from cgi import escape as html_escape
 
 from slop.app.input import FormInput
 from slop.app.event import Event
@@ -182,7 +181,7 @@ class GetData(_SceneCmd):
             for note in notes:
                 source = note.get('short_source', '???')
                 text = note.get('text', '???')
-                notes_text.append('<li><b>%s</b><pre>%s</pre></li>'%(cgi.escape(source), cgi.escape(text)))
+                notes_text.append('<li><b>%s</b><pre>%s</pre></li>' % (html_escape(source), html_escape(text)))
             notes_text.append('</ul>')
             note_indic = '(%s)'%(len(notes)*'+',)
         
@@ -302,7 +301,7 @@ class GetSceneActions(_SceneCmd):
                     try:
                         ent = item.entity()
                     except RuntimeError as e:
-                        print e.message
+                        logging.getLogger("slop").warning(str(e))
                     else:
                         entities.append(ent)
             if entities:
@@ -382,7 +381,7 @@ class GetSceneActions(_SceneCmd):
                 try:
                     ent = item.entity()
                 except RuntimeError as e:
-                    print e.message
+                    logging.getLogger("slop").warning(str(e))
                 else:
                     if ent is not None:
                         preset_names = [ n for n in ent.preset_names() if not n.startswith('_') ]

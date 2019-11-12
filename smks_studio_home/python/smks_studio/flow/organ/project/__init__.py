@@ -8,6 +8,7 @@ import kabaret.flow as flow
 from .bank import Banks
 from .edith import Edith
 from .film import Films
+from .film.batch import BatchesMap
 from .settings import Settings
 from .admin import Admin
 from .proj_vraks import ProjVraks
@@ -17,6 +18,8 @@ from ..file.path import FolderMixin
 from ..file.browsing.browser import Browser
 from ..muster import Muster
 from .environment_manager import EnvironmentManager
+
+from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
 
 # icons
 from smks_studio.resources import status as _, flow as __, gui as ___
@@ -47,21 +50,72 @@ class CustomBrowser(Browser):
         return self.path.get()
 
 
+class User(flow.Object):
+    pass
+
+
+class Team(flow.DynamicMap):
+
+    def __init__(self, parent, name):
+        super(Team, self).__init__(parent, name)
+        self.references = dict()
+
+    @classmethod
+    def mapped_type(cls):
+        return User
+
+    def ref_of(self):
+        return self._mng.parent
+
+    def ref_source(self, ref):
+        return ref._mng.parent
+
+    def mapped_names(self, page_num=0, page_size=None):
+        ref_of = self.ref_of()
+        oids = ref_of._mng.refs()
+        error = False
+        self.references = dict()
+        for oid in list(oids):
+            try:
+                source_object = self.root().session().get_actor('Flow').get_object(oid)
+            except (flow.MappedNameError, flow.MissingChildError):
+                oids.remove(oid)
+                error = True
+            else:
+                self.references[oid] = source_object._mng.parent._mng.parent
+        if error:
+            ref_of._mng.value_store.set(ref_of.oid() + '.refs', oids)
+        return self.references.keys()
+
+    def get_mapped(self, name):
+        if not self.has_mapped_name(name):
+            raise flow.MappedNameError(self.oid(), name)
+        return self.references[name]
+
+
+class Supalib(flow.Object):
+    open_library = flow.Child(OpenLibraryBrowserAction)
+    library = flow.Child(LibraryView).ui(hidden=True)
+
+    def get_library(self):
+        return self.library.get_library()
+
+
 class OrganProject(flow.Object, FolderMixin):
     """
     This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
     """
 
-    open = flow.Child(Launchers)
+    open = flow.Child(Launchers).ui(hidden=True)
 
     vraks = flow.Child(ProjVraks)
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
 
-    films = flow.Child(Films).ui(sort_by="Name")
+    films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
 
     edith = flow.Child(Edith)
-
+    batches_map = flow.Child(BatchesMap)
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
     local_store = flow.SessionParam(None).ui(hidden=True)
 
@@ -69,6 +123,9 @@ class OrganProject(flow.Object, FolderMixin):
 
     admin = flow.Child(Admin)
     environments = flow.Child(EnvironmentManager)
+    team = flow.Child(Team)
+
+    supalib = flow.Child(Supalib)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     def __init__(self, *args, **kwargs):
@@ -87,6 +144,15 @@ class OrganProject(flow.Object, FolderMixin):
         if not self.local_store.get():
             self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
 
+    def compute_child_value(self, child_value):
+        if child_value is self.thumbnail:
+            project = self.root().session().cmds.Flow.get_project(self.name())
+            self.thumbnail.set(project['settings'].get('thumbnail'))
+        else:
+            super(OrganProject, self).compute_child_value(child_value)
+
+    def get_library(self):
+        return self.supalib.library.get_library()
 
     def get_launcher_oid(self):
         return self.open.oid()

@@ -1,20 +1,12 @@
-'''
-
-Grab all files !
-
-'''
-
 import os
-from shutil import copyfile
 import glob
 import hashlib
 import shutil
 
+from six import string_types as basestring
 
-from vrak.entities._base_entities import Geom, Light, Shader, Util
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-
-
+from vrak.entities._base_entities import Util
+from vrak.entities._base_entities import BoolParam
 
 
 class Localize(Util):
@@ -24,17 +16,6 @@ class Localize(Util):
     proxies = BoolParam(True)
     bitmaps = BoolParam(True)
     vrscenes = BoolParam(True)
-
-    def get_report(self, app):
-        report = super(BitmapStock, self).get_report(app)
-        report += '<br>'.join((
-            'Grab all files.',
-            '',
-            'The <b>targets</b> parameter accepts a space separated list of node name patterns and @selector references.',
-            '',
-            '.'
-        ))
-        return report
 
     def localize(self, cook_context, network_value, hashpath=None):
         # Check computer name to define directory
@@ -103,12 +84,13 @@ class Localize(Util):
         vrscenes = self.vrscenes
 
         allowed = {
-            'pgYetiVRay':yetis,
-            'PhxShaderCache':vdbs,
-            'GeomMeshFile':proxies,
-            'BitmapBuffer':bitmaps,
-            'VRayScene':vrscenes
+            'pgYetiVRay': yetis,
+            'PhxShaderCache': vdbs,
+            'GeomMeshFile': proxies,
+            'BitmapBuffer': bitmaps,
+            'VRayScene': vrscenes
         }
+        allowed = set(name for name, value in allowed.items() if value)
 
         dirstock = 'E:/'
         stockdata = []
@@ -124,47 +106,34 @@ class Localize(Util):
 
         plugins = cook_context.get_vray().utils.findByName('*')
         for plug in plugins:
-            for k, v in allowed.iteritems():
-                if v is True and plug.type() in k:
-                    print plug.name(), plug.type()
-                    print k, v
-                    params = cook_context.get_vray().utils.getPluginParams(plug, onlyExisting=True)
-                    for param in params:
-                        if 'img_dir' == param:
-                            continue
-                        if 'user_attributes' == param:
-                            continue
-                        try:
-                            value = plug.get(param)
-                        except:
-                            pass
-                        if 'img_file' == param:
-                            print plug.name()
-                            print plug.get(param)
-                            stockfile = local_dir+plug.get(param).split('/')[-1].split('.')[0]
-                        else:
-                            if isinstance(value, basestring):
-                                try:
-                                    path_check = False
-                                    if value[1] == ':':
-                                        path_check = True
-                                except Exception, e:
-                                    path_check = False
-                                if path_check is True:
-                                    dirname, filename = os.path.split(value)
-                                    dir_exists = os.path.exists(dirname)
-                                    file_exists = os.path.exists(value)
-                                    if os.path.exists(dirname):
-                                        hash_path = hashlib.md5(dirname).hexdigest()
-                                        local_path = self.localize(cook_context, value, hash_path)
-                                        # print '_____'
-                                        # print plug.name()
-                                        # print plug.get(param), local_path
-                                        stockdata.append(plug.get(param)+' '+local_path)
-                                        plug.set(param, local_path)
-        with open(stockfile, 'w')as fh:
-            fh.write('Stock data from %s\n\n'%(stockfile,))
-        with open(stockfile, 'a')as fh:
-            for data in stockdata:
-                fh.write(data+'\n')
+            plug_type = plug.type()
+            if not any(plug_type in allowed_type for allowed_type in allowed):
+                continue
+            params = cook_context.get_vray().utils.getPluginParams(plug, onlyExisting=True)
+            for param in params:
+                if 'img_dir' == param:
+                    continue
+                if 'user_attributes' == param:
+                    continue
+                if 'img_file' == param:
+                    stockfile = dirstock + plug.get(param).split('/')[-1].split('.')[0]
+                else:
+                    try:
+                        value = plug.get(param)
+                    except:
+                        continue
+                    if isinstance(value, basestring):
+                        if not os.path.isabs(value):
+                            dirname, filename = os.path.split(value)
+                            if os.path.exists(dirname):
+                                hash_path = hashlib.md5(dirname).hexdigest()
+                                local_path = self.localize(cook_context, value, hash_path)
+                                stockdata.append(plug.get(param) + ' ' + local_path)
+                                plug.set(param, local_path)
+        if stockfile:
+            with open(stockfile, 'w')as fh:
+                fh.write('Stock data from %s\n\n' % stockfile)
+            with open(stockfile, 'a')as fh:
+                for data in stockdata:
+                    fh.write(data + '\n')
 

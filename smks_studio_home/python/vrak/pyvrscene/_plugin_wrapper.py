@@ -1,7 +1,4 @@
-'''
-
-
-'''
+from six import string_types as basestring
 
 from .values import PluginRef
 
@@ -150,7 +147,7 @@ class _VrayPluginWrapper(object):
         def to_vray(v, prefix, vray):
             try:
                 return v.to_vray(prefix, vray)
-            except AttributeError, err:
+            except AttributeError as err:
                 #print '  !', err
                 if isinstance(v, list):
                     return [ to_vray(i, prefix, vray) for i in v ]

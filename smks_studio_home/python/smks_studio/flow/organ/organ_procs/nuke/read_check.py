@@ -1,5 +1,3 @@
-
-
 import os
 
 try:
@@ -47,8 +45,7 @@ class Log(object):
         if self._progress:
             self._progress.setMessage(title)
             self._progress.setProgress((step*100)/nb_step)
-        print('Progress: %s/%s %s' % (step, nb_step, title))
-        
+
     def Info(self, *args):
         txt = ' '.join([ str(i) for i in args ])
         self._append(txt, status= Log.Status.Info)
@@ -119,7 +116,6 @@ def _check_frames(path, start, end, log):
     for i in range(start, end+1):
         log.set_progress('Checking Frame %i' % (i,), i, nb)
         f = ('%s/%s.'+padder+'.%s')%(dirname, name, i, ext)
-        print(f)
         if not _render_file_exists(f):
             if curr_miss_block is None:
                 curr_miss_block = []
@@ -169,13 +165,11 @@ def check_input(node):
     
     try:
         _check_input(node, log)
-    except Error, err:
+    except Error as err:
         pass
     
     show_log(log)
-#    txt = str(log)
-#    print txt
-#    nuke.message(txt)
+
 
 def check_read(read, do_show_log=True):
     log = Log('Check')
@@ -192,6 +186,7 @@ def check_read(read, do_show_log=True):
         show_log(log)
     return log
 
+
 def check_reads(reads):
     logs = []
     for read in reads:
@@ -199,16 +194,15 @@ def check_reads(reads):
     
     show_logs(logs)
 
+
 def show_log(log):
     show_logs([log])
-    
+
+
 def show_logs(logs):
     dialog = nuke.Panel('Read Check')
     for log in logs:
-        #dialog.addKnob(nuke.Text_Knob('', '', log.title+' [Check status is "'+log.status.__name__+'"]'))
         label = '%s (%s)' % (log.title, log.status.__name__)
         dialog.addMultilineTextInput(label, str(log))
     dialog.addButton('Close')
     dialog.setWidth(800)
-    print('--------->', dialog.show())
-    

@@ -1,1 +1,1 @@
-from project import EntorganProject
+from .project import EntorganProject

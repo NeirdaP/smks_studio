@@ -1,5 +1,5 @@
 from vrak.entities.vrak_entities.shadnet.material import VRSceneObject, SN_Material
-from skin_base import Shader, SN_BaseEntity
+from .skin_base import Shader, SN_BaseEntity
 from vrak.entities.vrak_entities.shadnet.bitmap_tex import SN_BitmapTex, Param
 from vrak.entities.vrak_entities.shadnet.color import SN_Color
 
@@ -188,7 +188,6 @@ class SN_LayerTex(SN_BaseEntity):
     def get_plugin(self, scene, cook_context):
         baselayer_ent = self.get_sub_entity(cook_context, 'baselayer')
         if baselayer_ent is None:
-            print 'here'
             baselayer = SN_Color.create_plugin(scene, cook_context, self.eid+'/Default_baselayer', scene.vray.color.Color(0.0, 1, 0.0))
         else:
             baselayer = baselayer_ent.get_plugin(scene, cook_context)
