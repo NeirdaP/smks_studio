@@ -21,6 +21,7 @@ class InitializeModAction(flow.Action):
     CANCEL, OK, RESET = 'Cancel', 'Create', 'Reset'
 
     _mod_scene = flow.Parent()
+    _mod = flow.Parent(2)
 
     def allow_context(self, context):
         return True
@@ -49,6 +50,8 @@ class InitializeModAction(flow.Action):
         utils.ensure_file_content(filename, file_content, add_to_reversion=True,
                                   force=button and 'Reset' in button)
         self._mod_scene.touch()
+        self._mod.touch()
+        return self.get_result(goto=self._mod.oid())
 
 
 class MayaContextTools(MayaContext):
@@ -84,10 +87,21 @@ class ModMayaTaskScene(MayaTaskScene):
     initialize = flow.Child(InitializeModAction)
 
 
+class InitializeShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _mod = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(InitializeShortcut, self).__init__(parent, name)
+        self._mirrored = self._mod.scene.initialize
+
+
 class Mod(AssetTask):
 
     ICON = 'mod'
 
+    initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     scene = flow.Child(ModMayaTaskScene)

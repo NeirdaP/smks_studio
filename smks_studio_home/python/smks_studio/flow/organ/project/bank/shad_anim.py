@@ -390,10 +390,21 @@ class OpenArchiveAction(ActionMirror):
         return super(OpenArchiveAction, self).allow_context(context) and self._shad_anim_parent.use_static_cache.get()
 
 
+class SubmitShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _task = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitShortcut, self).__init__(parent, name)
+        self._mirrored = self._task.initialize.submit
+
+
 class ShadAnim(AssetTask):
 
     ICON = 'actor'
 
+    build_actor = flow.Child(SubmitShortcut).ui(hidden=True)
     open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
     open_cache = flow.Child(OpenArchiveAction)
 

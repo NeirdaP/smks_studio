@@ -127,10 +127,21 @@ class HairMayaScene(MayaTaskScene):
     initialize = flow.Child(InitializeHairAction)
 
 
+class InitializeShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _mod = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(InitializeShortcut, self).__init__(parent, name)
+        self._mirrored = self._mod.scene.initialize
+
+
 class Hair(AssetTask):
 
     ICON = 'hair'
 
+    initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_hair = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     scene = flow.Child(HairMayaScene)
@@ -138,7 +149,7 @@ class Hair(AssetTask):
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     goto_work_case = flow.Child(GotoWorkCaseAction)
-    goto_use_case = flow.Child(GotoUseCaseAction)
+    goto_use_case = flow.Child(GotoUseCaseAction).ui(hidden=True)
     
     log = flow.Child(EventLog).ui(hidden=True)
 

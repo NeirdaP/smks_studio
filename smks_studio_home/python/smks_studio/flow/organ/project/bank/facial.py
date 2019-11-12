@@ -115,10 +115,21 @@ class MayaFacialScene(MayaTaskScene):
     initialize = flow.Child(InitializeFacialAction)
 
 
+class InitializeShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _task = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(InitializeShortcut, self).__init__(parent, name)
+        self._mirrored = self._task.scene.initialize
+
+
 class Facial(AssetTask):
 
     ICON = 'facial'
 
+    initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_facial = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     scene = flow.Child(MayaFacialScene)

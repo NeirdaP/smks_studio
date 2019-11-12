@@ -1,4 +1,5 @@
 import os
+import logging
 
 # lib imports
 
@@ -201,8 +202,8 @@ class InitializeSetupAction(RunJobAction):
 
     def _get_jobs(self, button):
         if self.source.get() == SetupSourceChoice.MOD_REF:
-            return self._parent.init_with_mod_jobs
-        return self._parent.init_with_body_template_jobs
+            return self._setup.init_with_mod_jobs
+        return self._setup.init_with_body_template_jobs
 
     def needs_dialog(self):
         return True
@@ -225,6 +226,7 @@ class InitializeSetupAction(RunJobAction):
         else:
             super(InitializeSetupAction, self).run(button)
         self._setup.touch()
+        return self.get_result(goto=self._setup.oid())
 
     def do_empty(self, force=False):
         import smks_studio.flow.organ.organ_procs.utils as utils
@@ -247,8 +249,7 @@ class InitializeSetupAction(RunJobAction):
         setup_filename = self._scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
         publish_message = msg
-        import sys
-        messager = lambda txt: (sys.stdout.write('# INIT FROM MOD: %s\n' % (txt,)) or 1) and self.message.set(txt)
+        messager = logging.getLogger('kabaret.smks_studio.setup').debug
         try:
             assets_module.update_setup(mod_filename, setup_filename, publish_message, messager)
         except Exception as error:
@@ -407,10 +408,29 @@ class SetupMayaTaskScene(MayaTaskScene):
     initialize = flow.Child(InitializeSetupAction)
 
 
+class InitializeShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _task = flow.Parent()
+
+    source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice).watched(True)
+
+    def __init__(self, parent, name):
+        super(InitializeShortcut, self).__init__(parent, name)
+        self._mirrored = self._task.scene.initialize
+
+    def child_value_changed(self, child_value):
+        if child_value is self.source:
+            self._mirrored.source.set(self.source.get())
+        else:
+            super(InitializeShortcut, self).child_value_changed(child_value)
+
+
 class Setup(AssetTask):
 
     ICON = 'setup'
 
+    initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     body_template = flow.Child(BodyTemplateTask)

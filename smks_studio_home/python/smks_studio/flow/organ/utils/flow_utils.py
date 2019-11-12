@@ -147,3 +147,9 @@ class ActionMirror(flow.Action):
         result = self._mirrored.run(button)
         self.message.set_default_value(self._mirrored.message.get())
         return result
+
+    def _fill_ui(self, ui):
+        new_ui = self.root().session().cmds.Flow.get_object_ui(self._mirrored.oid())
+        for key, value in new_ui.items():
+            if value is not None and ui[key] is None:
+                ui[key] = value

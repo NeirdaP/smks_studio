@@ -79,19 +79,17 @@ class InitializeShadRenderAction(flow.Action):
             except Exception as err:
                 self.message.set('Error: %s' % (err,))
                 return self.get_result(close=False)
-            else:
-                return self.get_result(close=True)
         elif button == self.INIT_EMTPY_TXT:
             try:
                 self.init_stage(force=False)
             except Exception as err:
                 self.message.set('Error: %s' % (err,))
                 return self.get_result(close=False)
-            else:
-                return self.get_result(close=True)
         else:
             self.message.set('Unknown button')
             return self.get_result(close=False)
+        self._shad_render.touch()
+        return self.get_result(goto=self._shad_render.oid())
     
     def get_default_vrak_content(self):
         asset = self._shad_render.asset
@@ -219,14 +217,13 @@ class ShadRender(AssetTask):
 
     ICON = 'shad'
 
-    initialize = flow.Child(InitializeShadRenderAction)
+    initialize = flow.Child(InitializeShadRenderAction).ui(label="Initialize All").ui(hidden=True)
     stage = flow.Child(VrakTaskStage)
     vsl = flow.Child(VSLFile)
     publish_surfacing = flow.Child(PublishSurfacing).ui(label="Publish Stage+VSL")
     
     maps = flow.Child(ShadMapsFolder)
+    log = flow.Child(EventLog).ui(hidden=True)
 
     goto_work_case = flow.Child(GotoWorkCaseAction)
-    goto_use_case = flow.Child(GotoUseCaseAction)
-    
-    log = flow.Child(EventLog).ui(hidden=True)
+    goto_use_case = flow.Child(GotoUseCaseAction).ui(hidden=True)
