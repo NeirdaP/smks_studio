@@ -176,7 +176,7 @@ class Shot(GenericShot):
     fx = flow.Child(Fxs)
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)
-    casting = flow.Child(Casting)
+    casting = flow.Child(Casting).ui(sort_by="name")
     
     src = flow.Child(ShotSources).ui(label='Sources Images')
 

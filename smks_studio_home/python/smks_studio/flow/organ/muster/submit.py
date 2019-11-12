@@ -415,6 +415,30 @@ class ResetDefaultEidsAction(flow.Action):
         self.eids_value.reset()
 
 
+
+class AddEidsValueAction(flow.Action):
+
+    eids_value = flow.Parent()
+    node_name = flow.SessionParam()
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self.eids_value.add(v)
+                self.eids_value.touch()
+        return self.get_result()
+
+
 class VrakRenderEidsValue(flow.values.MultiChoiceValue):
 
     STRICT_CHOICES = False
