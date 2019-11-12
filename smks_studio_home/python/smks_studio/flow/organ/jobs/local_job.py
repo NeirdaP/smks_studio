@@ -121,6 +121,7 @@ class LocalJob(flow.Action):
         
     '''
     ICON = 'job'
+    _parent = flow.Parent(2)
 
     WAIT_STATUS, ERROR_STATUS, WIP_STATUS, DONE_STATUS, CANCELLED_STATUS = "WAIT", "ERROR", "WIP", "DONE", "CANCELLED"
 
@@ -217,7 +218,8 @@ class LocalJob(flow.Action):
 
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
-            content="The job %s:%s ended with status %s" % (self.__class__.__name__, self.name(), self.status.get())
+            content="The job %s from %s ended with status %s" % (self.name(), self._parent.oid(),
+                                                                 self.status.get())
         )))
 
     def stop(self):

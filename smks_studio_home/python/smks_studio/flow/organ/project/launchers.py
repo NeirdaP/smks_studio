@@ -39,6 +39,9 @@ class OpenEmptyMayaAction(MayaEdit):
     def _get_edited_object(self):
         return None
 
+    def _get_edited_path(self, button):
+        return ''
+
 
 class OpenEmptyMaxAction(MaxEdit):
 
@@ -47,13 +50,9 @@ class OpenEmptyMaxAction(MaxEdit):
         executable = self._get_executable(button)
         return [executable]
 
+    def _get_edited_path(self, button):
+        return ''
 
-#    def _get_environment_dict(self, button):
-#        '''Overridden to not use any context node'''
-#        env = MayaEnv2015(os.environ.copy())
-#        #context_node = self._get_maya_context_node()
-#        #env.set_context_oid(context_node.oid())
-#        return env.get_env()
 
 class EmptyNukeContext(NukeContextTools):
 
@@ -69,6 +68,12 @@ class OpenEmptyNukeAction(NukeEdit):
         executable = self._get_executable(button)
         return [executable]
 
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
+
     def _get_context_node(self, button):
         return self._empty_nuke_context
 
@@ -78,6 +83,9 @@ class OpenEmptyNukeXAction(NukeXEdit):
 
     def _get_edited_object(self):
         return None
+
+    def _get_edited_path(self, button):
+        return ''
 
     def _get_context_node(self, button):
         return self._empty_nuke_context
@@ -90,6 +98,12 @@ class OpenEmptyNatronAction(NatronEdit):
         executable = self._get_executable(button)
         return [executable]
 
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
+
 
 class OpenEmpytPDPlayer(PDPlayer):
 
@@ -101,12 +115,22 @@ class OpenEmpytPDPlayer(PDPlayer):
     def _get_edited_object(self):
         return None
 
+    def _get_edited_path(self, button):
+        return ''
+
+
 class OpenEmptyResolveAction(ResolveEdit):
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
 
 
 class OpenEmptyAEAction(AfterFXEdit):
@@ -115,6 +139,9 @@ class OpenEmptyAEAction(AfterFXEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable, '-m']
+
+    def _get_edited_path(self, button):
+        return ''
 
 
 class TextPadEditor(EditAction):
@@ -128,8 +155,8 @@ class TextPadEditor(EditAction):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_object(self):
-        return None
+    def _get_edited_path(self, button):
+        return ''
 
 
 class SublimeTextEditor(EditAction):
@@ -160,6 +187,9 @@ class _NoArgExecution(EditAction):
     def _get_edited_object(self):
         return None
 
+    def _get_edited_path(self, button):
+        return ''
+
 
 class _NullableNoArgExecution(_NoArgExecution):
     EXES = ()
@@ -174,6 +204,9 @@ class _NullableNoArgExecution(_NoArgExecution):
 
     def _get_edited_object(self):
         return None
+
+    def _get_edited_path(self, button):
+        return ''
 
     def get_environment_dict(self, button, for_rendering=False):
         return dict()
@@ -266,16 +299,18 @@ class OpenMariAction(EditAction):
     def _get_edited_object(self):
         return None
 
+    def _get_edited_path(self, button):
+        return ''
+
     def get_default_executable(cls, button):
         return r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe'
-
-
 
     def _get_child_env(self, button):
         import os
         env = os.environ.copy()
         env['foundry_LICENSE'] = '4101@supafarm01'
         return env
+
 
 class OpenToonzAction(_NullableNoArgExecution):
     ICON = 'open_toonz'
@@ -341,6 +376,12 @@ class OpenEmptyVrakAction(VrakEdit):
             )
         ]
         return [self._get_executable(button)] + args
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
 
 
 class OpenMusterAction(OpenMusterConsoleAction):

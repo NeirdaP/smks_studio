@@ -343,7 +343,9 @@ class RemoveAssetsAction(flow.Action):
 
             
 class Assets(flow.Map, FolderMixin):
-    
+
+    ICON = 'asset'
+
     bank = flow.Parent()
     
     create_asset = flow.Child(CreateOneAssetAction)
@@ -366,6 +368,15 @@ class Assets(flow.Map, FolderMixin):
     def _fill_row_cells(self, row, item):
         row['Name'] = item.name()
         row['Type'] = type(item).__name__.rsplit('.', 1)[-1]
+
+    def _fill_row_style(self, style, item, row):
+        super(Assets, self)._fill_row_style(style, item, row)
+        if type(item) == Char:
+            style['icon'] = 'actor'
+        if type(item) == Prop:
+            style['icon'] = 'prop'
+        if type(item) == Cam:
+            style['icon'] = 'camera'
 
     def path_basename(self):
         return ''
@@ -423,12 +434,15 @@ class BankSourcesFolder(Browser):
 
 
 class Sources(flow.Object, FolderMixin):
+    ICON = 'folder'
     _bank = flow.Parent()
 
     folder = flow.Child(BankSourcesFolder)
 
 
 class Bank(flow.Object, FolderMixin):
+
+    ICON = 'bank'
 
     _banks = flow.Parent()
     

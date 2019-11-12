@@ -25,12 +25,13 @@ from ...utils.flow_utils import SyncWithDiskAction
 
 class Montage(flow.Object):
 
-    index = flow.Param(0)
+    ICON = 'edit'
+
+    index = flow.Param(0).ui(hidden=True)
     first = flow.Param(1)
-    fade_in = flow.Param(0)
+    fade_in = flow.Param(0).ui(hidden=True)
     last = flow.Param(100)
-    fade_out = flow.Param(0)
-    
+    fade_out = flow.Param(0).ui(hidden=True)
     nb_frames = flow.Computed()
     
     def child_value_changed(self, child_value):
@@ -51,6 +52,7 @@ class ExploreShotAction(ExploreEditAction):
     def _get_raw_path(self):
         return self._file.path()
 
+
 class ImageSourceFolder(Browser):
     
     sources = flow.Parent()
@@ -58,10 +60,6 @@ class ImageSourceFolder(Browser):
     def get_root_path(self):
         return self.sources.path()+'/'+self.name()
 
-class ShotSources(flow.Object, FolderMixin):
-
-    painted = flow.Child(ImageSourceFolder)
-    plates = flow.Child(ImageSourceFolder)
 
 class RemoveThisShotAction(flow.Action):
 
@@ -178,7 +176,7 @@ class Shot(GenericShot):
     polish = flow.Child(Polish)
     casting = flow.Child(Casting).ui(sort_by="name")
     
-    src = flow.Child(ShotSources).ui(label='Sources Images')
+    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
 
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
@@ -415,6 +413,8 @@ class EditImageSettings(flow.Action):
 
 
 class Shots(flow.Map, FolderMixin):
+
+    ICON = 'shot'
 
     sequence = flow.Parent()
 

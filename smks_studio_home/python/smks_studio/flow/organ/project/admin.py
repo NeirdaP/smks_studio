@@ -475,7 +475,9 @@ class HomeSettings(flow.Object):
 
 
 class Admin(flow.Object):
-    
+
+    ICON = 'settings'
+
     project = flow.Parent()
 
     home_settings = flow.Child(HomeSettings)

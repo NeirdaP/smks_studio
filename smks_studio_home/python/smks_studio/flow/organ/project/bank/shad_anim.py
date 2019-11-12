@@ -1,10 +1,3 @@
-'''
-
-
-
-'''
-
-
 # lib imports
 
 import os
@@ -24,6 +17,7 @@ from ...file.alembic import AlembicArchive
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
+from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
 import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
 
@@ -275,7 +269,7 @@ class UpdateForAnimGroup(flow.Object):
     jobs = flow.Child(UpdateForAnimJobs).ui(sort_by="Date", sort_order="desc")
 
 
-class OnValidateParams(flow.Object):
+class OnValidateParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
@@ -366,45 +360,51 @@ class ActorStaticCache(AlembicArchive):
     def path_basename(self):
         return self._actor_parent.asset.name() + '-Static_Cache.abc'
 
+    def _fill_ui(self, ui):
+        ui['hidden'] = not self.exists.get() and not self.is_reversionned.get() \
+                       or not self._actor_parent.use_static_cache.get()
 
-class OpenSceneAction(flow.Action):
+
+class OpenSceneAction(ActionMirror):
     ICON = "maya"
     SHOW_IN_PARENT_INLINE = True
 
     _shad_anim_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._shad_anim_parent.for_anim_scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._shad_anim_parent.for_anim_scene.maya_edit.get_buttons()
-        self.message.set(self._shad_anim_parent.for_anim_scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        return self._shad_anim_parent.for_anim_scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._shad_anim_parent.scene.maya_edit
 
 
-class OpenArchiveAction(flow.Action):
+class OpenArchiveAction(ActionMirror):
     ICON = "alembic"
     SHOW_IN_PARENT_INLINE = True
 
     _shad_anim_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._shad_anim_parent.static_cache.alembitch.needs_dialog()
+    def __init__(self, parent, name):
+        super(OpenArchiveAction, self).__init__(parent, name)
+        self._mirrored = self._shad_anim_parent.static_cache.alembitch
 
-    def get_buttons(self):
-        buttons = self._shad_anim_parent.static_cache.alembitch.get_buttons()
-        self.message.set(self._shad_anim_parent.static_cache.alembitch.message.get())
-        return buttons
+    def allow_context(self, context):
+        return super(OpenArchiveAction, self).allow_context(context) and self._shad_anim_parent.use_static_cache.get()
 
-    def run(self, button):
-        return self._shad_anim_parent.static_cache.alembitch.run(button)
+
+class SubmitShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _task = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitShortcut, self).__init__(parent, name)
+        self._mirrored = self._task.initialize.submit
 
 
 class ShadAnim(AssetTask):
 
+    ICON = 'actor'
+
+    build_actor = flow.Child(SubmitShortcut).ui(hidden=True)
     open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
     open_cache = flow.Child(OpenArchiveAction)
 
@@ -417,7 +417,7 @@ class ShadAnim(AssetTask):
     
     for_anim_scene = flow.Child(ForAnimScene)
     static_cache = flow.Child(ActorStaticCache)
-    use_static_cache = flow.Param(False).ui(editable=False, editor='bool')
+    use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
     update_for_anim = flow.Child(UpdateForAnimGroup)
     
     log = flow.Child(EventLog).ui(hidden=True)

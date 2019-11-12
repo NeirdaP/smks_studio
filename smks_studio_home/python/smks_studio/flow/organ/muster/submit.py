@@ -233,6 +233,7 @@ class PoolValue(flow.values.ChoiceValue):
     def resolved(self):
         return self.get()
 
+
 class SubmitVersion(flow.values.ChoiceValue):
 
     DEFAULT = '<New Version>'
@@ -242,20 +243,26 @@ class SubmitVersion(flow.values.ChoiceValue):
     def __init__(self, parent, name):
         super(SubmitVersion, self).__init__(parent, name)
         self._versions = []
+        self._last_update = 0
     
     def reset(self):
-        self.set(self.DEFAULT)
+        self.set_default_value(self.DEFAULT)
     
     def get_muster_group(self):
         return self._parent.get_muster_group()
     
     def choices(self):
+        from smks_studio.flow.organ.file import file_modification_date
         scene = self.get_muster_group().get_render_file_object()
+        file_date = file_modification_date(scene.path())
+        if file_date <= self._last_update:
+            return self._versions
         if not scene.exists.get():
             return ['V0']
         versions = scene.get_incremental_versions()
         next = scene.get_next_version(versions)+' (Will be created)'
         self._versions = [next]+versions
+        self._last_update = file_date
         return self._versions
 
     def _get_versions(self):
@@ -264,7 +271,9 @@ class SubmitVersion(flow.values.ChoiceValue):
         return self._versions
 
     def set_new_version(self):
-        self.set(self._get_versions()[0])
+        if self._get_versions():
+            self.set_default_value(self._get_versions()[0])
+        self.reset()
 
     def get(self):
         v = super(SubmitVersion, self).get()

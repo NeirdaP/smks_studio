@@ -11,7 +11,7 @@ import contextlib
 
 import kabaret.flow as flow
 from .shot_task import ShotTask
-from .render import RenderLayers, RenderLayer
+from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
 from ...event_log import EventLog
 from ...file.browsing.browser import Browser
 from ...file.nuke import NukeScript
@@ -22,6 +22,7 @@ from ..settings import CompExtensionValue
 from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, Jobs, RunJobAction
 from ...action.nuke_client_actions import NukeContextTools, NukeToolActionScript
 from ...utils.python import get_call_script
+from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
 
 def init_comp_script(worker, log_filename, comp_script, read_file_patterns, first, last):
@@ -98,100 +99,7 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
     worker.action.handle_job_ended()
 
 
-
-
-class RenderChoices(flow.values.ChoiceValue):
-
-    _comp = flow.Parent(2)
-
-    def __init__(self, name, parent):
-        super(RenderChoices, self).__init__(name, parent)
-        self.folders = {}
-
-    def choices(self):
-        if not self.folders:
-            self.folders.clear()
-            renders = self._comp.layers.mapped_names()
-            if renders:
-                for render_name in renders:
-                    render = self._comp.layers.get_mapped(render_name)
-                    history = render.history.mapped_names()
-                    if history:
-                        entry = render.history.get_mapped(history[0])
-                        content = entry.content.mapped_names()
-                        if content:
-                            self.folders[render_name] = entry.content.get_mapped(content[0])
-        return self.folders.keys()
-
-    def get_folder_to_open(self):
-        try:
-            return self.folders[self.get()]
-        except KeyError:
-            return None
-
-
-class LayerChoice(flow.values.ChoiceValue):
-    _comp = flow.Parent(2)
-    _open_render = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(LayerChoice, self).__init__(parent, name)
-        self._folders_cache = []
-
-    def choices(self):
-        if not self._folders_cache:
-            layer_name = self._open_render.folder.get()
-            if not self._comp.layers.has_mapped_name(layer_name):
-                return []
-            layer = self._comp.layers.get_mapped(layer_name)
-            self._folders_cache = sorted(
-                layer.find_sequence_folders(layer.path(), layer.get_extension()))
-            if not self.get():
-                self.set_default_value(self._folders_cache[0])
-                for pass_folder in RenderLayer.DEFAULT_PASS:
-                    if pass_folder in self._folders_cache:
-                        self.set_default_value(pass_folder)
-                        break
-        return self._folders_cache
-
-
-class OpenRender(flow.Action):
-
-    _comp = flow.Parent()
-    folder = flow.Param("", RenderChoices).watched(True)
-    layer = flow.Param("", LayerChoice)
-
-    CANCEL_BTN = 'Cancel'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        content = self.folder.choices()
-        if content:
-            self.message.set("Choose a folder:")
-            return [self.CANCEL_BTN, 'PDPlayer']
-        self.message.set("No folder to open :(...")
-        return [self.CANCEL_BTN]
-
-    def run(self, button):
-        if button == self.CANCEL_BTN:
-            return self.get_result()
-        folder_to_open = self.folder.get_folder_to_open()
-        if folder_to_open:
-            return folder_to_open.pd_player.run("")
-        else:
-            self.message.set("Please choose a folder")
-            return self.get_result(close=False)
-
-    def child_value_changed(self, child_value):
-        if child_value is self.folder:
-            self.layer.touch()
-        else:
-            super(OpenRender, self).child_value_changed(child_value)
-
-
-class OnValidateParams(flow.Object):
+class OnValidateParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
@@ -314,9 +222,6 @@ class ImportLastVersion(ImportVersion):
 
 
 class CompRenderLayers(RenderLayers):
-
-    shot = flow.Parent(2)
-    comp = flow.Parent()
 
     # import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
     # import_last_version = flow.Child(ImportLastVersion).ui(label="Import Last Render Version")
@@ -661,8 +566,42 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             logger('Sync', self.oid(), 'Done')
 
 
+class InitializeCompAction(RunJobAction):
+    ICON = 'init-file'
+    CANCEL, FORCE = 'Sorry Dee and Steeve...', 'Override !'
+
+    _comp = flow.Parent(2)
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        if self._comp.script.exists.get():
+            self.message.set('Compo Scene Already exists...<br/>dummy...')
+            return True
+        else:
+            return False
+
+    def _get_jobs(self, button):
+        return self._comp.init_jobs
+
+    def get_buttons(self):
+        return [self.CANCEL, self.FORCE]
+
+    def _configure_job(self, job, button):
+        pass
+
+    def run(self, button):
+        if button == self.FORCE or not self._comp.script.exists.get():
+            self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
+            self._comp.script.add_to_reversion.run("")
+            self._comp.script.touch()
+            super(InitializeCompAction, self).run(button)
+
+
 class NukeShotTaskScript(NukeScript):
 
+    initialize = flow.Child(InitializeCompAction)
     _shot_task = flow.Parent()
 
     def path_basename(self):
@@ -795,36 +734,6 @@ class InitializeJobs(Jobs):
         return InitCompJob
 
 
-class InitializeCompAction(RunJobAction):
-    ICON = 'init-file'
-    CANCEL, FORCE = 'Sorry Dee...', 'Override !'
-
-    _comp = flow.Parent()
-
-    def allow_context(self, context):
-        return True
-
-    def get_buttons(self):
-        return [self.CANCEL, self.FORCE]
-
-    def _configure_job(self, job, button):
-        pass
-
-    def needs_dialog(self):
-        if self._comp.script.exists.get():
-            self.message.set('Compo Scene Already exists...</br>dummy...')
-            return True
-        else:
-            return False
-
-    def run(self, button):
-        if button == self.FORCE or not self._comp.script.exists.get():
-            self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
-            self._comp.script.add_to_reversion.run("")
-            self._comp.script.touch()
-            super(InitializeCompAction, self).run(button)
-
-
 class OpenNukeScriptAction(flow.Action):
 
     ICON = "nuke"
@@ -847,6 +756,41 @@ class OpenNukeScriptAction(flow.Action):
         return self._comp_parent.script.nuke_edit.run(button)
 
 
+class OpenRenderShortcut(ActionMirror):
+
+    ICON = 'pdplayer'
+
+    _comp = flow.Parent()
+
+    folder = flow.Param("", RenderChoice).watched(True)
+    layer = flow.Param("", LayerChoice)
+
+    def __init__(self, parent, name):
+        super(OpenRenderShortcut, self).__init__(parent, name)
+        self._mirrored = self._comp.layers.open_render
+
+    def child_value_changed(self, child_value):
+        if child_value is self.folder:
+            self.layer.refresh()
+            self.layer.touch()
+        else:
+            super(OpenRenderShortcut, self).child_value_changed(child_value)
+
+    def get_layers(self):
+        return self._comp.layers
+
+
+class SubmitMusterShortcut(ActionMirror):
+
+    ICON = 'muster8'
+
+    _comp = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitMusterShortcut, self).__init__(parent, name)
+        self._mirrored = self._comp.muster_render_jobs.submit
+
+
 class Comp(ShotTask):
     """
     The Comp section manage Nuke Script file.
@@ -855,17 +799,18 @@ class Comp(ShotTask):
 
     ICON = 'compo'
 
-    open_comp = flow.Child(OpenNukeScriptAction).ui(default=True)
+    open_comp = flow.Child(OpenNukeScriptAction).ui(default=True, hidden=True)
+    open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
 
     script = flow.Child(NukeShotTaskScript)
-    initialize = flow.Child(InitializeCompAction)
-    jobs = flow.Child(InitializeJobs).ui(hidden=True)
+    init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
     # You can activate the automatic muster submit on validation
     on_validate_options = flow.Child(OnValidateParams)
 
-    open_render = flow.Child(OpenRender)
     layers = flow.Child(CompRenderLayers)
+
+    submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     muster_render_jobs = flow.Child(CompMusterSubmit)
 
     tools = flow.Child(CompContextTools).ui(hidden=True)

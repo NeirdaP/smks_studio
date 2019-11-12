@@ -186,7 +186,7 @@ class Run_Action(Cmd):
             exc_type, exc_value, exc_traceback = sys.exc_info()
             d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
             logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
-                                                           (self.oid, e.__class__.__name__, unicode(e)),
+                                                           (self.oid, e.__class__.__name__, unicode(e.args)),
                                                            extra=d)
 
 

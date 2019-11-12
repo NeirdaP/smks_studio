@@ -66,13 +66,13 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
                 cluster_args = json.loads(cluster_args)
 
                 self.cmds.Cluster.connect(*cluster_args)
+                self.env_oid = ""
+                self.env = None
+
+            def get_executable(self, job):
+                # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
-
-            def get_executable(self):
-                log('######### EXECUTING CLIENT ACTION OBJECT %r' % self.env_oid)
-
-                # execute the script
                 try:
                     return self.env.find_exe()
                 except Exception as err:
@@ -86,9 +86,10 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
                 return None
 
         self.WorkerSession = WorkerSession
+        self.session = None
 
         MTemplateAPI.MTemplate.__init__(self)
-        self.setID(4096)
+        self.setID(4098)
         self.setName("SMKS Nuke")
         self.setIconFilename("nuke.png")
         self.setDescription("Nuke render")
@@ -183,20 +184,18 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         renderCmd += " -x \"" + job.attributeGetString(manager.resolveMappingToJob(self.getID(), "NUKEFILENAME")) + "\""
         return renderCmd
 
-    def onBuildAdditionalParameters(self, attributes):
-        renderCmd = ""
-        if (attributes.isEnabled("CUSTOM_FLAGS")):
-            renderCmd += attributes.getString("CUSTOM_FLAGS")
-        return renderCmd
-
     def onGetApplicationPath(self, job, chunk, clientTemplatePreferences, pathOut):
-        pathOut.setString(clientTemplatePreferences['NUKEAPP'])
-        # install_python_environment()
-        #
-        # session = self.WorkerSession(job)
-        # log(session.get_executable())
-        # pathOut.setString(session.get_executable())
+        if not self.session:
+            self.session = self.WorkerSession(job)
+        pathOut.setString(self.session.get_executable(job))
         return MTemplateAPI.MTemplateError()
+
+    def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
+        if not self.session:
+            self.session = self.WorkerSession(job)
+        pathOut.setString(os.path.dirname(self.session.get_executable(job)))
+        return MTemplateAPI.MTemplateError()
+
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
         pathOut.setString(clientTemplatePreferences['NUKEHOME'])
@@ -299,27 +298,22 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
         return environment
 
-    def onApplicationFinder(self, moduleRegExp, moduleTag):
+    def onApplicationFinder(self,moduleRegExp,moduleTag):
+        ''' Search nuke '''
+        moduleTag.setString("Nuke")
         platform = MClientAPI.GetPlatform()
-        ''' Search maya.exe '''
-        if platform == MClientAPI.kPlatformWindows:
-            moduleRegExp.setString("mayabatch.exe")
-        elif platform == MClientAPI.kPlatformOSX:
-            moduleRegExp.setString("mayabatch")
-        elif platform == MClientAPI.kPlatformLinux:
-            moduleRegExp.setString("maya")
-        moduleTag.setString("Maya")
+        moduleRegExp.setString("Nuke\d+\.\dv\d+.*?")
         return MTemplateAPI.kTemplateScanModule
 
-    def onFindApplication(self, basePath, clientTemplatePreferences):
+    def onFindApplication(self,basePath,clientTemplatePreferences):
         pass
 
-    def onModuleFound(self, moduleExec, modulePath, clientTemplatePreferences):
+    def onModuleFound(self,moduleExec,modulePath,clientTemplatePreferences):
         platform = MClientAPI.GetPlatform()
         basePath = modulePath.getString()
         baseModule = moduleExec.getString()
         clientTemplatePreferences["NUKEHOME"] = basePath
-        clientTemplatePreferences["NUKEAPP"] = os.path.join(basePath, baseModule)
+        clientTemplatePreferences["NUKEAPP"] = os.path.join(basePath ,baseModule)
         return 1
 
 
