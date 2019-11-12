@@ -246,7 +246,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         self._last_update = 0
     
     def reset(self):
-        self.set(self.DEFAULT)
+        self.set_default_value(self.DEFAULT)
     
     def get_muster_group(self):
         return self._parent.get_muster_group()
@@ -271,7 +271,8 @@ class SubmitVersion(flow.values.ChoiceValue):
         return self._versions
 
     def set_new_version(self):
-        self.set_default_value(self._get_versions()[0])
+        if self._get_versions():
+            self.set_default_value(self._get_versions()[0])
         self.reset()
 
     def get(self):

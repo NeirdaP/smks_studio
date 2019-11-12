@@ -271,7 +271,7 @@ class OpenRenderLayer(PDPlayer):
     CANCEL_BTN = 'Cancel'
 
     def allow_context(self, context):
-        return self.folder.choices() and self.layer.choices()
+        return True
 
     def needs_dialog(self):
         return True

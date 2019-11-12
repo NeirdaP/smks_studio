@@ -223,6 +223,8 @@ class OpenAEScriptAction(ActionMirror):
 
 class Polish(ShotTask):
 
+    ICON = "polish"
+
     open_polish = flow.Child(OpenAEScriptAction).ui(default="True", hidden=True)
 
     script = flow.Child(PolishTaskScript)
