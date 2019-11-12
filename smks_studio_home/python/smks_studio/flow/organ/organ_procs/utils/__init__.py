@@ -284,7 +284,7 @@ def ensure_folder_version_exists(path, version, messager):
     if 'version:' in version:
         rev_message = version
         for version in version.split('version:')[1:]:
-            versions.append(version.strip().replace(' ', '_'))
+            versions.append(version.split('\n')[0].strip().replace(' ', '_'))
     else:
         rev_message = 'Organ created version:%s' % (version,)
         versions.append(version)
