@@ -41,7 +41,7 @@ class CreateEditCutAction(flow.Action):
 
 class Film(flow.Object, FolderMixin):
     
-    ICON = 'film'
+    ICON = 'sequence'
 
     project = flow.Parent(2)
     
@@ -102,7 +102,7 @@ class RemoveFilmAction(flow.Action):
 
 class Films(flow.Map, FolderMixin):
 
-    ICON = 'film'
+    ICON = 'sequence'
 
     project = flow.Parent()
 

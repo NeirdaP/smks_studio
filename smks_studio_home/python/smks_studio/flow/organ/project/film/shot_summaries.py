@@ -81,3 +81,11 @@ class Summaries(flow.Object):
             infos.append(name+casting_item.hair.summary())
             
         self.hair_status.set('<br><br>'.join(infos))
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)

@@ -83,7 +83,7 @@ def _needs_reversioned(f):
     '''
     @wraps(f)
     def wrapped(self, *args, **kwargs):
-        if not self.is_reversioned:
+        if not self.is_reversionned:
             raise UnreversionedError(self)
         return f(self, *args, **kwargs)
     wrapped.__doc__ += '''
@@ -119,7 +119,7 @@ class Client(object):
         self.USER_WORK = self.WORK+'_'+user
         self.dir = None
         self.base = None
-        self.is_reversioned = False
+        self.is_reversionned = False
         self._locker = None
         self._setup_item()
     
@@ -139,7 +139,7 @@ class Client(object):
     def clear_item(self):
         self.dir = None
         self.base = None
-        self.is_reversioned = False
+        self.is_reversionned = False
         self._setup_item()
            
     def set_path(self, path):
@@ -155,9 +155,9 @@ class Client(object):
         '''
         self.dir = None 
         self.base = None
-        self.is_reversioned = False
+        self.is_reversionned = False
         
-        self.dir, self.base, self.is_reversioned = cut_path(path)
+        self.dir, self.base, self.is_reversionned = cut_path(path)
         self._setup_item()
         
     def set_item(self, dir, base):
@@ -179,7 +179,7 @@ class Client(object):
         
         self._locker = None
         
-        self.is_reversioned = os.path.exists(self.rvs_base)
+        self.is_reversionned = os.path.exists(self.rvs_base)
         
     def is_valid(self):
         '''
@@ -195,11 +195,11 @@ class Client(object):
         '''
         Setup the client path (which must be a folder) to be  managed
         by reversion.
-        The client is_reversioned attribute must be False before calling 
+        The client is_reversionned attribute must be False before calling
         this.
         '''
         os.makedirs(self.rvs_base)
-        self.is_reversioned = True
+        self.is_reversionned = True
     
     def _get_revision_data(self, revision, data_name):
         data_file = '%s/%s/%s.rvs' % (self.revs_path, revision, data_name)

@@ -17,14 +17,14 @@ class ReversionnedKritaEdit(KritaEdit):
         import threading
         object = self._get_edited_object()
         super(ReversionnedKritaEdit, self).run(button)
-        if not object.is_reversioned.get():
+        if not object.is_reversionned.get():
             threading.Timer(15, object.do_add_to_reversion).start()
 
 
 class KritaDocument(ReversionFile):
     ICON = 'krita'
 
-    open = flow.Child(ReversionnedKritaEdit)
+    open = flow.Child(ReversionnedKritaEdit).ui(hidden=True)
 
     def path_extension(self):
         return 'kra'

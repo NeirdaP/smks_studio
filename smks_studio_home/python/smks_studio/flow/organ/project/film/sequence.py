@@ -168,7 +168,6 @@ class Sequence(flow.Object, FolderMixin):
         logging.getLogger('kabaret.smks_studio.sequence').info("CSV exported at %r" % path)
 
 
-
 class CreateSequenceAction(flow.Action):
 
     ICON = 'add'
@@ -202,6 +201,8 @@ class CreateSequenceAction(flow.Action):
 
 
 class Sequences(flow.Map, FolderMixin):
+
+    ICON = 'sequence'
 
     film = flow.Parent()
 

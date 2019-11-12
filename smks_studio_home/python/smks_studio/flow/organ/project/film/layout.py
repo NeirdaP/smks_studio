@@ -1,12 +1,13 @@
 import logging
 
 import kabaret.flow as flow
-from .anim import BaseMayaContextTools, InitializeGroup
-from .casting import Casting
+
+from smks_studio.flow.organ.jobs.local_job import RunJobAction
+
+from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
+from .shot import Casting, Montage
 from .layout_split import SplitGroup
-from .shot import Montage
 from ...action.maya_client_actions import MayaToolActionScript
-from ...event_log import EventLog
 from .shot_task import ShotTask, MayaShotTaskScene
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
@@ -18,7 +19,7 @@ class OnValidateParams(flow.Object):
     do_split = flow.Param(False).ui(editor='bool')
 
 
-class LayoutScene(MayaShotTaskScene):
+class LayoutScene(AnimMayaShotTaskScene):
     _task = flow.Parent()
     sequence = flow.Parent(2)
 
@@ -84,26 +85,62 @@ class LayoutBlastSubmitJobs(BlastSubmitJobs):
         return self._layout
 
 
-class Layout(ShotTask):
+class SubmitInitializeAction(RunJobAction):
+
+    ICON = 'init-file'
+
+    _layout = flow.Parent()
+
+    validate_after_init = flow.Param(False).ui(editor='bool')
+    CANCEL, OK, FORCE = 'Cancel', 'Initialize', 'Reset !'
+
+    def _get_jobs(self, button):
+        return self._layout.init_jobs
+
+    def get_buttons(self):
+        scene = self._layout.scene
+        if scene.is_reversionned.get():
+            locker, has_lock = scene.get_lock_infos()
+            if locker is not None:
+                if not has_lock:
+                    self.message.set('You cannot initialize the Anim scene, %s has the lock.' % (locker,))
+                    return [self.OK]
+
+        if not scene.exists.get():
+            self.message.set('This will create the Anim scene.')
+        else:
+            self.message.set('<font color="orange">The scene already exists.<font/> This will reset it !')
+            return [self.CANCEL, self.FORCE]
+        return [self.CANCEL, self.OK]
+
+    def _configure_job(self, job, button):
+        job.validate.set(self.validate_after_init.get())
+
+
+class EmptyObject(flow.Object):
+    pass
+
+
+class Layout(Anim):
     sequence = flow.Parent()
+    montage = flow.Child(Montage)
+    initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)
 
     scene = flow.Child(LayoutScene)
-    submit_blast = flow.Child(LayoutBlastSubmitJobs)
-    blast = flow.Child(LayoutPlayBlastGroup)
-
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-    edit_shots = flow.Child(EditShotsStandaloneAction)
 
-    initialize = flow.Child(InitializeGroup)
+    submit_blast = flow.Child(Anim.submit_blast.related_type)
+    blast = flow.Child(Anim.blast.related_type)
+
+    casting = flow.Child(Casting)
 
     on_validate_options = flow.Child(OnValidateParams)
 
-    log = flow.Child(EventLog).ui(hidden=True)
-
-    casting = flow.Child(Casting)
-    montage = flow.Child(Montage)
-
     split = flow.Child(SplitGroup)
+    edit_shots = flow.Child(EditShotsStandaloneAction)
+
+    log = flow.Child(EventLog).ui(hidden=True)
+    bab = flow.Child(EmptyObject).ui(hidden=True)
 
     def get_film_seq_shot_dept(self):
         seq = self.sequence

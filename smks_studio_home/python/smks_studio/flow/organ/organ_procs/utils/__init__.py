@@ -39,7 +39,7 @@ def get_rvs(path, messager):
 def get_locked(path, messager):
     '''Returns (bool:locked, str_or_None:by_login, bool:is_reversionned)'''
     rvs = get_rvs(path, messager)
-    if not rvs.is_reversioned:
+    if not rvs.is_reversionned:
         return False, None, False
 
     locker = rvs.get_locker(force_read=True)
@@ -51,7 +51,7 @@ def ensure_reversionned(path, messager):
     If added to reversion, the HEAD version is also validated.
     '''
     rvs = get_rvs(path, messager)
-    if rvs.is_reversioned:
+    if rvs.is_reversionned:
         return
     messager('Adding path to reversion: %r' % (path,))
     rvs.add_to_reversion()
@@ -185,7 +185,7 @@ def publish_file(path, message, also_validate, messager):
     messager('Publishing File %r' % (path,))
     rvs = get_rvs(path, messager)
     
-    if not rvs.is_reversioned:
+    if not rvs.is_reversionned:
         messager('Cannot publish unreversionned file %r' % (path,))
         try:
             ensure_reversionned(path, messager)
@@ -223,7 +223,7 @@ def get_user_versions(path, messager):
     not be part of the returned list.
     '''
     client = get_rvs(path, messager)
-    if not client.is_reversioned:
+    if not client.is_reversionned:
         return []
     
     entries = client.get_entries(public_only=True, progress=None)
@@ -323,7 +323,7 @@ def get_version_message(path, version, messager):
     If the version cannot be found, an empty string is returned.
     '''
     rvs = get_rvs(path, messager)
-    if not rvs.is_reversioned:
+    if not rvs.is_reversionned:
         return ''
     rev_name = rvs.get_version_revision(version)
     try:
@@ -337,7 +337,7 @@ def get_version_message(path, version, messager):
 
 def set_version_on_version(path, to_set, on_version, messager):
     rvs = get_rvs(path, messager)
-    if not rvs.is_reversioned:
+    if not rvs.is_reversionned:
         msg = 'Error adding version to not reversionned path: %s' % (path,)
         messager(msg)
         raise Exception(msg)
