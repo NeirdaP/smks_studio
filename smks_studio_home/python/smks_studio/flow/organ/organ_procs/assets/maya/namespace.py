@@ -125,10 +125,8 @@ def prune_all():
         all_namespaces = maya.cmds.namespaceInfo(
             recurse=True, listOnlyNamespaces=True, absoluteName=True
         )
-        len_cmp = lambda a,b: cmp(len(a), len(b))
-        all_namespaces.sort(cmp=len_cmp, reverse=True)
         #print all_namespaces
-        for ns in all_namespaces:
+        for ns in sorted(all_namespaces, key=lambda x: len(x), reverse=True):
             if ns in system_ns:
                 continue
             with context(ns):
@@ -136,6 +134,4 @@ def prune_all():
                     #print '########## REMOVE NS', ns
                     # removing the current namespace is allowed, but
                     # the current namespace becomes ':'
-                    print('Removing namespace', ns)
                     maya.cmds.namespace(removeNamespace=ns)
-            

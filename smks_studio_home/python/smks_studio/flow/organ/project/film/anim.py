@@ -11,8 +11,8 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobActi
 from ...utils.python import get_call_script
 
 from ...action.edit_action import ExploreEditAction
-from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
-from ...action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction, ExportToAssetMod
+from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
+from ...action.maya_client_actions import MayaContext, MayaToolActionScript
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -91,6 +91,10 @@ class InitAnimJob(MayaLocalJob):
             also_validate=self.validate.get()
         )
         return def_script + '\n' + call_script
+
+    def final(self):
+        self._anim.scene.touch()
+        self._anim.touch()
 
     def get_anim_scene(self):
         return self._anim.scene.filename.get()
@@ -190,28 +194,34 @@ class OnValidateParams(flow.Object):
 
 def apply_casting(message, status, asset_infos):
     log_lines = []
-    log = lambda txt, l=log_lines: (l.append(txt) or 1) and message.set('\n'.join(l))
-    set_step = lambda txt: (log('### ' + txt) or 1) and status.set('WIP: ' + txt)
-    set_failed = lambda why: (log('#> Oops, Failed:\n' + str(why)) or 1) and status.set('RTK: ' + str(why))
-    set_success = lambda: (log('#> Success!') or 1) and status.set('DONE with success')
 
-    set_step('Importing modules')
+    def log(txt): log_lines.append(txt)
+
+    def step(txt):
+        log('### ' + txt)
+        status.set('WIP: ' + txt)
+
+    def fail(why):
+        log('#> Oops, Failed:\n' + str(why))
+        status.set('RTK: ' + str(why))
+
+    def success():
+        log('#> Success!')
+        status.set('DONE with success')
+
+    step('Importing modules')
     try:
         import maya.cmds  # @UnresolvedImport
-    except:
-        set_failed('Cannot run outside Maya :/')
-        return
+    except ImportError:
+        fail('Cannot run outside Maya :/')
+        raise
 
-    try:
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
-    except:
-        set_failed('Cannot import smks_studio.flow.organ.organ_procs.maya module')
-        return
+    import smks_studio.flow.organ.organ_procs.assets as assets_module
 
     errors = []
 
     for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
-        set_step('Checking %r' % (asset_name,))
+        step('Checking %r' % (asset_name,))
 
         try:
             assets_module.ensure_is_casted(
@@ -223,9 +233,10 @@ def apply_casting(message, status, asset_infos):
             errors.append('Error Checking Asset ref: %s' % (err,))
 
         if errors:
-            set_failed('\n' + '\n'.join(errors))
+            fail('\n' + '\n'.join(errors))
         else:
-            set_success()
+            success()
+    message.set('\n'.join(log_lines))
 
 
 class EditCastingAction(MayaToolActionScript):
@@ -350,7 +361,6 @@ class PlayBlastPlaySeqAction(PDPlayer):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('View sequence path', path)
         return path
 
 
@@ -358,7 +368,6 @@ class PlayBlastPlayMovAction(VLC):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('View movie', path)
         return path
 
 
@@ -405,7 +414,6 @@ class PlayBlastExploreAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         path = button.replace('/', '\\')
-        print('Exploring path', path)
         return path
 
 
@@ -442,7 +450,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
             "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
         scene_path = self.get_scene().path()
         dir, base = os.path.split(scene_path)
-        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + base.split('.', 1)[0] + '_blasts'
+        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
 
         default_camera = ''
         cameras = self._anim.get_casting().get_blast_camera_names()
@@ -485,7 +493,126 @@ class CreateCFXExportSetsAction(MayaToolActionScript):
         return self.get_result(close=True)
 
 
-class BaseMayaContextTools(flow.Object):
+class ExportToAssetMod(flow.Action):
+
+    _anim = flow.Parent(2)
+
+    CANCEL, OK = 'Cancel', 'Export !'
+
+    def allow_context(self, context):
+        try:
+            import maya.cmds
+        except ImportError:
+            return False
+        return self._anim.is_workcase()
+
+    def get_buttons(self):
+        from ...organ_procs import utils
+
+        try:
+            destination = self._anim.get_case_asset()
+        except Exception:
+            destination = None
+        if destination:
+            destination = destination.mod.scene.path()
+            ok, why = utils.can_write(destination, True, lambda x: None)
+            if ok:
+                self.message.set("You are about to export the current scene into %r" % destination)
+                return [self.CANCEL, self.OK]
+            self.message.set('Cannot save %s: %s' % (destination, why))
+        else:
+            self.message.set("Cannot find corresponding asset !")
+        return [self.CANCEL]
+
+    def run(self, button):
+        import tempfile
+        import os
+
+        import maya.cmds as cmds
+        from ...organ_procs.assets.maya import add_selection_to_set
+
+        if button == self.CANCEL:
+            return
+        current_scene = cmds.file(q=True, sn=True)
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
+
+        asset = self._anim.get_case_asset()
+        destination = asset.mod.scene.path()
+
+        cmds.file(rename=tmp_file)
+        cmds.file(save=True)
+
+        parents = []
+        bksn_content = []
+        to_remove = set()
+        for reference in cmds.ls(type='reference'):
+            try:
+                nodes = cmds.referenceQuery(reference, nodes=True)
+            except RuntimeError:
+                continue
+            nodes = cmds.ls(nodes, long=True)
+            sets = cmds.ls(nodes, type='objectSet') or []
+            for object_set in sets:
+                if not cmds.sets(object_set, q=True, renderable=True):
+                    content = cmds.sets(object_set, q=True, nodesOnly=True) or []
+                    bksn_content += cmds.ls(content, visible=True) or []
+            parents.append(nodes[0])
+
+        cmds.select(cmds.ls(visible=True))
+        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True, type='mayaAscii')
+        cmds.file(destination, ignoreVersion=True, open=True, options="v=0;", force=True, type="mayaAscii")
+
+        to_select = []
+        for object in bksn_content:
+            if cmds.ls(object):
+                to_select.append(object)
+        cmds.select(to_select)
+        add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
+
+        exported = []
+        for obj in parents:
+            parent = cmds.listRelatives(obj, parent=True, fullPath=True)
+            if parent:
+                obj = cmds.parent(obj, world=True)
+                exported += obj
+                to_remove.add(parent[0])
+
+        asset_group = cmds.group(n='asset_group')
+        exported = cmds.parent(exported, asset_group)
+
+        for obj in (exported + cmds.listRelatives(exported, allDescendents=True)):
+            try:
+                namespace = cmds.ls(obj, showNamespace=True)[1]
+            except IndexError:
+                continue
+            if namespace:
+                try:
+                    cmds.rename(obj, obj.rsplit(':', 1)[-1])
+                except RuntimeError:  # Read-Only
+                    pass
+
+        for obj in to_remove:
+            if not cmds.ls(obj):
+                continue
+            parents = [obj]
+            while cmds.listRelatives(parents[-1], parent=True):
+                parents = parents + cmds.listRelatives(parents[-1], parent=True, fullPath=True)
+            for parent in parents:
+                try:
+                    cmds.delete(parent)
+                except (ValueError, RuntimeError):
+                    pass
+        cmds.file(save=True)
+        asset.mod.scene.maya_edit.run('')
+
+        cmds.file(tmp_file, open=True, options="v=0;", force=True, type="mayaAscii")
+        cmds.file(rename=current_scene)
+
+        os.remove(tmp_file)
+
+
+
+class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     update_range = flow.Child(UpdateRangeClientAction)
@@ -494,11 +621,10 @@ class BaseMayaContextTools(flow.Object):
     edit_casting = flow.Child(EditCastingAction)
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
-    supa_save = flow.Child(SupaSaveClientAction)
     export_to_asset_mod = flow.Child(ExportToAssetMod)
 
 
-class CFXContextTools(flow.Object):
+class CFXContextTools(MayaContext):
     create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction)
 
 
@@ -526,7 +652,7 @@ class OpenSceneAction(flow.Action):
 
 
 class OpenBlastAction(flow.Action):
-    ICON = "mrviewer"
+    ICON = "pdplayer"
     SHOW_IN_PARENT_INLINE = True
 
     _anim_parent = flow.Parent()
@@ -535,22 +661,51 @@ class OpenBlastAction(flow.Action):
         return False
 
     def run(self, button):
-        self._anim_parent.blast.bab.run(button)
+        self._anim_parent.blast.play.run(button)
 
 
 class AnimMayaShotTaskScene(MayaShotTaskScene):
     ICON = 'maya_anim'
 
 
+class ShotBABPDPlayer(BABPDPlayer):
+
+    _anim = flow.Parent()
+    nb_shots = flow.SessionParam(3).ui(label="Shots count in BAB")
+
+    OK = 'Run PDPlayer'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.OK]
+
+    def _get_edited_paths(self, button):
+        current_shot = self._anim.shot
+        current_index = current_shot.montage.index.get()
+        shots = current_shot.sequence.shots
+        shots = shots.mapped_items()
+        bab_shots = list()
+        range = int((self.nb_shots.get()-1) / 2)
+        for shot in shots:
+            shot_index = shot.montage.index.get()
+            if shot_index >= current_index - range and shot_index <= current_index + range:
+                bab_shots.append((shot_index, shot.anim.blast.folder.get_valid_dirname()))
+        return [x[1] for x in sorted(bab_shots, key=lambda x: x[0])]
+
+
 class Anim(ShotTask):
     ICON = 'anim'
 
     open_anim = flow.Child(OpenSceneAction)
-    open_blast = flow.Child(OpenBlastAction)
+    open_blast = flow.Child(OpenBlastAction).ui(hidden=True)
 
     scene = flow.Child(AnimMayaShotTaskScene)
     submit_blast = flow.Child(BlastSubmitJobs)
+
     blast = flow.Child(PlayBlastGroup)
+    bab = flow.Child(ShotBABPDPlayer)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

@@ -14,32 +14,56 @@ from ...action.edit_action import ExploreEditAction
 from ...muster import submit as muster_submit
 
 
-class ValidateLastVersion(flow.Action):
+class FolderChoice(flow.values.ChoiceValue):
+    
+    _layer = flow.Parent(2)
+    
+    def __init__(self, parent, name):
+        super(FolderChoice, self).__init__(parent, name)
+        self._folders_cache = []
+    
+    def choices(self):
+        if not self._folders_cache:
+            self._folders_cache = self._layer.products()
+            if not self._folders_cache:
+                raise RuntimeError("No available sequence")
+            if not self.get():
+                self.set_default_value(next(iter(self._folders_cache.keys())))
+                for pass_folder in RenderLayer.DEFAULT_PASS:
+                    if pass_folder in self._folders_cache:
+                        self.set_default_value(pass_folder)
+                        break
+        return self._folders_cache.keys()
 
-    _reversionned_object = flow.Parent()
+    def get_folder_path(self):
+        return self._folders_cache[self.get()][1]
 
-    ICON = 'rvs_valid'
 
+class RenderLayerPlayer(PDPlayer):
+    
+    layer = flow.Param('', FolderChoice)
+    
     def needs_dialog(self):
-        return False
+        return len(self.layer.choices()) > 1
 
-    def run(self, button):
-        revision_name = self._reversionned_object.get_last_version().name
-        try:
-            self._reversionned_object.do_validate(revision_name)
-        except Exception as err:
-            self.message.set('ERROR: '+str(err))
-            raise
-        else:
-            self.message.set('Revision Validated.')
-            self._reversionned_object.touch()
-
+    def get_buttons(self):
+        buttons = super(RenderLayerPlayer, self).get_buttons()
+        if buttons:
+            return buttons
+        return [self.CANCEL, self.OK]
+    
+    def _get_edited_path(self, button):
+        if len(self.layer.choices()) > 1 and self.layer.get():
+            path = self.layer.get_folder_path()
+            path = path.replace('/', '\\')
+            return path
+        return super(RenderLayerPlayer, self)._get_edited_path(button)
+    
 
 class RenderLayer(ReviewableFolder):
 
     render = flow.Parent(2)
-    open = flow.Child(PDPlayer)
-    validate_last_version = flow.Child(ValidateLastVersion)
+    open = flow.Child(RenderLayerPlayer)
     _products_info = flow.Param({})
 
     DEFAULT_PASS = ('rgb', 'rgba')

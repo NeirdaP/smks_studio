@@ -28,6 +28,7 @@ class MayaTaskScene(MayaScene):
         return self._asset_task.env_namespace()
 
 
+
 class AssetTask(Task):
     
     asset = flow.Parent()
@@ -43,3 +44,7 @@ class AssetTask(Task):
 
     def env_namespace(self):
         return self.name().title()
+
+    def get_library(self):
+        return self.asset.get_library()
+

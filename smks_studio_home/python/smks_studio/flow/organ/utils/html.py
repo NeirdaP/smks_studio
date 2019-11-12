@@ -1,9 +1,8 @@
-'''
+try:
+    from html import escape as html_escape
+except ImportError:
+    from cgi import escape as html_escape
 
-
-'''
-
-import cgi
 
 class HtmlInfoLine(object):
 
@@ -82,7 +81,7 @@ class HtmlInfoLine(object):
             if self._underlined:
                 b += '<u>'
                 e += '</u>'
-            return b+cgi.escape(self._text)+e
+            return b+html_escape(self._text)+e
 
     def __init__(self):
         super(HtmlInfoLine, self).__init__()

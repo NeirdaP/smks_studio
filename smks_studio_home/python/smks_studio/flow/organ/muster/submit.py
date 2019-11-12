@@ -87,13 +87,7 @@ class SettingValue(flow.values.Value):
         if v == self.get_unset_value():
             return self.get_default_value()
         return v
-    
-class ExtensionValue(SettingValue):
 
-    set_default = flow.Child(SetDefaultValueAction)
-
-    def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
 
 class CamNamesValue(SettingValue):
     
@@ -244,6 +238,10 @@ class SubmitVersion(flow.values.ChoiceValue):
     DEFAULT = '<New Version>'
 
     _parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitVersion, self).__init__(parent, name)
+        self._versions = []
     
     def reset(self):
         self.set(self.DEFAULT)
@@ -257,34 +255,40 @@ class SubmitVersion(flow.values.ChoiceValue):
             return ['V0']
         versions = scene.get_incremental_versions()
         next = scene.get_next_version(versions)+' (Will be created)'
-        return [next]+versions
+        self._versions = [next]+versions
+        return self._versions
+
+    def _get_versions(self):
+        if not self._versions:
+            return self.choices()
+        return self._versions
 
     def set_new_version(self):
-
-        self.set(self.choices()[0])
+        self.set(self._get_versions()[0])
 
     def get(self):
         v = super(SubmitVersion, self).get()
-        choices = self.choices()
+        choices = self._get_versions()
         if v not in choices:
             v = choices[0]
         return v
-    
+
     def set(self, value):
-        choices = self.choices()
+        choices = self._get_versions()
         if value not in choices:
             value = choices[0]
         super(SubmitVersion, self).set(value)
-        
+
     def resolved(self):
         value = self.get()
         if value == self.DEFAULT:
-            value = self.choices()[0]
+            value = self._get_versions()[0]
 
         if '(' in value:
-            return value.split('(',1)[0].strip()
+            return value.split('(', 1)[0].strip()
 
         return value
+
 
 class SaveDefaultChoicesAction(flow.Action):
     
@@ -311,18 +315,22 @@ def get_render_eids_from_vrak(vrak_path, result_flag):
     print Render items id of the vrak stage between result_flag
     :param result_flag:
     """
-    from slop.app.script_app import ScriptApp
+    import sys
     import json
+
+    from slop.app.script_app import ScriptApp
 
     title = 'Get Render Eids'
 
     eids = []
     slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
     scene = slop_app.session().stage().scene(refreshed=True)
-    for item_id, item in scene.iteritems():
+    for item_id, item in scene.items():
         if item.is_active() and item.is_branch_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
             eids.append(item_id)
-    print result_flag, json.dumps(eids), result_flag
+    sys.stdout.write(result_flag)
+    sys.stdout.write(json.dumps(eids))
+    sys.stdout.write(result_flag)
 
 
 class UpdateEidsFromVrakAction(flow.Action):
@@ -456,6 +464,7 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
         except:
             return ['Error in choice list !']
 
+
 class VrakRenderLayerValue(flow.values.Value):
     
     def summary(self):
@@ -543,8 +552,20 @@ class ImageSettingsGroup(SettingsGroup):
             pixel_aspect_ratio=self.pixel_aspect_ratio.resolved(),
             frame_rate=self.frame_rate.resolved()
         ))
-        
-            
+
+
+class ExtensionValue(SettingValue, flow.values.ChoiceValue):
+
+    set_default = flow.Child(SetDefaultValueAction)
+
+    def choices(self):
+        from smks_studio.flow.organ.project.settings import LightingExtensionValue
+        return [''] + LightingExtensionValue.CHOICES
+
+    def get_default_value(self):
+        return self.get_muster_group().get_default_extension()
+
+
 class SequenceSettingsGroup(SettingsGroup):
 
     first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
@@ -669,9 +690,29 @@ class MusterSubmitSettings(flow.Object):
 #
 
 
+
+class OpenMuster(flow.Action):
+
+    CANCEL, OK = 'Close', 'Open Muster'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        project = self.root().project()
+        muster = project.muster
+        return muster.open_console.run('')
+
+
 class SubmitAction(flow.Action):
 
     _muster_group = flow.Parent()
+    _open_muster = flow.Child(OpenMuster)
 
     reset_all_settings = flow.Child(ResetAllSettingsAction)
 
@@ -711,39 +752,13 @@ class SubmitAction(flow.Action):
 
         if button == self.DRAFT:
             with self.configure_draft():
-                self._muster_group.do_submit()
+                job_ids = self._muster_group.do_submit()
         else:
-            self._muster_group.do_submit()
+            job_ids = self._muster_group.do_submit()
         self._muster_group.jobs.touch()
-
-
-class SubmitMusterAction(flow.Action):
-    
-    ICON = 'muster8'
-
-    _muster_group = flow.Parent()
-    
-    def get_buttons(self):
-        
-        settings = self._muster_group.get_settings()
-        settings_dict = settings.as_dict()
-        setting_summary = self._muster_group.get_settings_summary(settings_dict) or '' 
-        summary = html_table(sorted(settings_dict.items()), titled_keys=False)
-        self.message.set(setting_summary+'\n'+summary)
-        return ['Goto Settings', 'Submit']
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        if button == 'Goto Settings':
-            return self.get_result(goto=self._muster_group.settings.oid())
-        
-        if button != 'Submit':
-            return
-        self._muster_group.do_submit()
-        self._muster_group.jobs.touch()
-
+        if job_ids:
+            self._open_muster.message.set("Your job has been submitted. Would you open Muster Console ?")
+        return self.get_result(next_action=self._open_muster.oid())
 
 #
 #
@@ -821,7 +836,6 @@ class MusterSubmitGroup(flow.Object):
     
     ICON = 'muster8'
     
-    submit = flow.Child(SubmitMusterAction)
     jobs = flow.Child(MusterJobs)
 
     def get_project_name(self):
@@ -900,7 +914,6 @@ class MusterSubmitGroup(flow.Object):
                 return parent.get_maya_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().get_default_settings().maya
 
     def do_submit(self):
@@ -928,6 +941,7 @@ class MusterSubmitGroup(flow.Object):
             job.timestamp.set(time.time())
             job.user.set(getpass.getuser())
             job.settings.set(settings)
+        return job_ids
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,

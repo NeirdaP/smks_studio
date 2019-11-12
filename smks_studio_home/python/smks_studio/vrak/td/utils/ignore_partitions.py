@@ -148,10 +148,10 @@ class IgnorePartitions(GeomWithTargets):
 
                 if geom is None:
                     cook_context.log('No geometry found. Skipping...')
-                for original_node_name, params in partitions.iteritems():
+                for original_node_name, params in partitions.items():
                     if original_node_name in node.name():
                         cook_context.log('Matching node %s, in %s'%(original_node_name, node.name()))
-                        for param, param_value in params.iteritems():
+                        for param, param_value in params.items():
                             if param_value is not None:
                                 if param == 'face_mtlIDs':
                                     if self.show_part is False:

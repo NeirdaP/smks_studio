@@ -1,11 +1,8 @@
-import blend_base
-import skin_base
-import hair_base
-import particles_base
-import standard_base
-import layer_tex
-import nodes.nodal_bitmap
-import nodes.nodal_standard
-import nodes.nodal_triplanar
-import nodes.nodal_colorcorrect
-import bds.base
+from . import blend_base
+from . import skin_base
+from . import hair_base
+from . import particles_base
+from . import standard_base
+from . import layer_tex
+from . import nodes
+from . import bds

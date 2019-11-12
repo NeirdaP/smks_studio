@@ -162,7 +162,6 @@ class NodeIdsModel(QtCore.QAbstractItemModel):
 
     def data(self, index, role):
         if not index.isValid():
-            print('!' )
             return None
     
         if role == QtCore.Qt.DisplayRole:

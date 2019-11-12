@@ -19,23 +19,18 @@ import slop.cmds.item
 import slop.cmds.property
 
 
-#--- to de-stress PyDev:
-plugins = plugins #@UndefinedVariable (defined by slop plugin loader)
+plugins = plugins  # @UndefinedVariable (defined by slop plugin loader)
 
 
-#--- Install the entity factory
 plugins.add_entity_factory(entities.DefaultEntityFactory())
 
-#--- Register Value Types
 plugins.register_value_types(values.get_value_types())
 
-#--- Install Commands:
 plugins.get_cmd_collection().add_cmds('ctrl', slop.cmds.ctrl.CtrlCmds)
 plugins.get_cmd_collection().add_cmds('io', slop.cmds.io.IOCmds)
 plugins.get_cmd_collection().add_cmds('item', slop.cmds.item.ItemCmds)
 plugins.get_cmd_collection().add_cmds('property', slop.cmds.property.PropertyCmds)
 
-#--- Install gui plugins
 if plugins.has_gui():
     import slop.gui.widgets.value_editors
     plugins.register_value_editors(
@@ -47,5 +42,3 @@ if plugins.has_gui():
         }
     )
     plugins.set_default_value_editor_name('PythonValue')
-    #plugins.add_gui_plugin(...)
-    

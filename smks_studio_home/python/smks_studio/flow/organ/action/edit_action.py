@@ -121,7 +121,7 @@ class EditAction(flow.Action):
                 self._ask_wait = True
                 return True
         except (AttributeError, NotImplementedError) as e:
-            print e
+            logging.getLogger('kabaret.organ').warning(str(e))
         return False
 
     def run(self, button):
@@ -139,7 +139,7 @@ class EditAction(flow.Action):
         try:
             self._get_edited_object().update_local_dependencies()
         except (AttributeError, NotImplementedError) as e:
-            print e
+            logging.getLogger('kabaret.organ').warning(str(e))
 
         command_args = self._get_command_args(button)
         if command_args is None:

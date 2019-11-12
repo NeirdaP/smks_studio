@@ -39,21 +39,18 @@ class ExportUV(Render, EntityWithTargets):
                 map_channels = geom.get('map_channels')
 
                 map_channels_names = geom.get('map_channels_names')
-                print map_channels_names
 
                 if len(map_channels) != len(map_channels_names):
                     raise ValueError('invalid map channel names')
 
-                for i, channel in enumerate(map_channels):
-                    print ('new channel\n'+map_channels_names[i])
-                    tokens = map_channels_names[i].split('UVChannel_')
+                for j, channel in enumerate(map_channels):
+                    tokens = map_channels_names[j].split('UVChannel_')
                     idx = channel[0] # by default, no redirection
                     try:
                         idx = int(tokens[-1]) # use map channelscoming from 3dsmax to reconnect uv sets
                     except ValueError:
                         pass
 
-                    print('idx = ' + str(idx))
                     my_list = []
                     # print dir(channel[1][0])
                     for vec in channel[1]:

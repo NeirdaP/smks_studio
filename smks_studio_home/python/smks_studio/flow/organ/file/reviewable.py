@@ -4,6 +4,7 @@ from kabaret import flow
 
 from ..file.file import Folder
 from ..file.browsing.browser import PDPlayer
+from .video import ConvertVideoAction
 from .reversion_file import ReversionFolder
 from .krita import KritaDocument
 
@@ -37,7 +38,16 @@ class ReviewsFolder(Folder):
         return folder
 
 
+class ExportSequenceAction(ConvertVideoAction):
+
+    _folder = flow.Parent()
+
+    def source_path(self):
+        return self._folder.path()
+
+
 class ReviewableFolder(ReversionFolder):
 
     review = flow.Child(FolderReview)
     reviews = flow.Child(ReviewsFolder)
+    export = flow.Child(ExportSequenceAction)

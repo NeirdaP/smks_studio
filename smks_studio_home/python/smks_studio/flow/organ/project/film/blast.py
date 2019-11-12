@@ -7,11 +7,9 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from ...action.maya import MayaEnv2015
-
 from ...file.path import FolderMixin
 from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
+from ...file.browsing.browser import FolderBrowser, BABPDPlayer, MrViewerBABs, PDPlayerVersions
 from ...muster import submit as muster_submit
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
@@ -23,7 +21,9 @@ def render_blast(
 ):
     import os
     import tempfile
-    import glob, shutil
+    import glob
+    import shutil
+    import logging
 
     from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
     from smks_studio.flow.organ.organ_procs.assets.maya import playblast_manager
@@ -31,6 +31,7 @@ def render_blast(
     NB_STEPS = 10
 
     worker.set_log_filename(log_filename)
+    logger = logging.getLogger('kabaret.organ.blast')
 
     _tmp_directory = tempfile.mkdtemp(suffix=os.path.basename(anim_scene.split('.')[0]), prefix='blast_')
     blast_path = os.path.join(_tmp_directory, blast_name)
@@ -58,13 +59,13 @@ def render_blast(
     worker.set_progress(7, NB_STEPS, 'Transfer')
     to_copy = glob.glob1(blast_path, file_pattern)
     for name in to_copy:
-        print('Copying %s -> %s' % ('%s/%s' % (blast_path, name), output_folder))
+        logger.info('Copying %s -> %s' % ('%s/%s' % (blast_path, name), output_folder))
         shutil.copyfile('%s/%s' % (blast_path, name), '%s/%s' % (output_folder, name))
     if meta_file:
-        print('Copying %s -> %s' % (blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file))))
+        logger.info('Copying %s -> %s' % (blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file))))
         shutil.copyfile(blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file)))
         if sound_file:
-            print('Copying %s -> %s' % (blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
+            logger.info('Copying %s -> %s' % (blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
             shutil.copyfile(blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file)))
     worker.set_progress(9, NB_STEPS, 'Cleaning')
     shutil.rmtree(_tmp_directory)
@@ -121,6 +122,7 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
 class BlastRenderJob(MayaLocalJob):
 
+    _parent = flow.Parent(3)
     _anim_group = flow.Parent(3)
     _shot = flow.Parent(4)
 
@@ -139,17 +141,6 @@ class BlastRenderJob(MayaLocalJob):
     publish_message = flow.Param('').ui(editable=False)
     validate = flow.Param(False).ui(editor='bool', editable=False)
     version = flow.Param(NEW_VERSION).ui(editable=False)
-
-    def get_log_filename(self):
-        anim_path = self._anim_group.path()
-        log_path = os.path.normpath(
-            anim_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        i = 0
-        while os.path.isfile(log_path):
-            log_path = os.path.normpath(
-                anim_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
-            i = i + 1
-        return log_path
 
     def get_shot(self):
         return self._shot
@@ -240,28 +231,6 @@ class BlastRenderJobs(Jobs):
     @classmethod
     def mapped_type(cls):
         return BlastRenderJob
-
-
-class SubmitAction(flow.Action):
-
-    _muster_group = flow.Parent()
-
-    # reset_all_settings = flow.Child(muster_submit.ResetAllSettingsAction)
-
-    def get_muster_group(self):
-        return self._muster_group
-
-    def reset(self):
-        '''
-        Must be implemented to make all setting value use the default.
-        '''
-        raise NotImplementedError()
-
-    def as_dict(self):
-        '''
-        Must be implemented to return a dict with all settings.
-        '''
-        raise NotImplementedError()
 
 
 class CamNamesValue(muster_submit.CamNamesValue):
@@ -364,7 +333,7 @@ class BlastParams(flow.Object):
         self.params_ui = PlayBlastParams(dialog)
         self.params_ui.start.setText(str(self.first.get_default_value()))
         self.params_ui.end.setText(str(self.last.get_default_value()))
-        self.params_ui.async.setEnabled(False)
+        self.params_ui.asynchronous.setEnabled(False)
         self.buttons = QtWidgets.QDialogButtonBox()
         self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
         self.buttons.accepted.connect(dialog.accept)
@@ -416,7 +385,7 @@ class BlastParams(flow.Object):
         )
 
 
-class SubmitMusterAction(SubmitAction):
+class SubmitMusterAction(muster_submit.SubmitAction):
 
     _blast_submit_group = flow.Parent()
     _anim = flow.Parent(2)
@@ -431,21 +400,19 @@ class SubmitMusterAction(SubmitAction):
     ICON = 'muster8'
     CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 
-    def needs_dialog(self):
-        return True
-
     def get_buttons(self):
         self.message.set('Submit playblast to Muster:')
         return [self.CANCEL, self.OK, self.WITH_LAST_PARAM]
 
     def run(self, button):
-        if button != self.CANCEL:
-            if button != self.WITH_LAST_PARAM:
-                if not self.blast_settings.playblast_dialog():
-                    return
-            self._muster_group.do_submit()
-            self._muster_group.jobs.touch()
-            self._blast_submit_group.maya_jobs.touch()
+        if button == self.CANCEL:
+            return
+        if button != self.WITH_LAST_PARAM:
+            if not self.blast_settings.playblast_dialog():
+                return
+        result = super(SubmitMusterAction, self).run(button)
+        self._blast_submit_group.maya_jobs.touch()
+        return result
 
     def get_shot(self):
         return self._anim.shot
@@ -473,6 +440,7 @@ class SubmitBlastAction(RunJobAction):
     version = flow.Param(BlastRenderJob.NEW_VERSION).ui(placeholder='(New version is created by default)')  # muster_submit.SubmitVersion too long to load
     publish_message = flow.SessionParam('')
     validate = flow.SessionParam(False).ui(editor='bool')
+    show_console = flow.SessionParam(True).ui(editor='bool')
 
     CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 
@@ -492,6 +460,7 @@ class SubmitBlastAction(RunJobAction):
     def _configure_job(self, job, button):
         job.publish_message.set("<MAYAPY> " + self.publish_message.get())
         job.validate.set(self.validate.get())
+        job.show_console.set(self.show_console.get())
         job.set_settings(self.as_dict())
 
     def run(self, button):
@@ -499,7 +468,7 @@ class SubmitBlastAction(RunJobAction):
             if button != self.WITH_LAST_PARAM:
                 if not self.blast_settings.playblast_dialog():
                     return
-            super(SubmitBlastAction, self).run(button)
+            return super(SubmitBlastAction, self).run(button)
 
     def get_shot(self):
         return self._anim.shot
@@ -521,6 +490,14 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     jobs = flow.Child(muster_submit.MusterJobs).ui(hidden=True)
     local_submit = flow.Child(SubmitBlastAction).ui(label="Local Submit")
     maya_jobs = flow.Child(BlastRenderJobs)
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
 
     def get_settings(self):
         return self.submit
@@ -549,16 +526,11 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     def get_default_extension(self):
         return 'png'
 
-    def get_env(self):
-        maya_env = MayaEnv2015(os.environ.copy())
+    def get_environment_namespace(self):
+        return "Maya"
 
-        env = maya_env.get_env()
-        keys_to_remove = []
-        for key, value in env.iteritems():
-            if ('D:' in value or 'C:' in value) and 'MAYA' in key.upper():
-                keys_to_remove.append(key)
-        for key in keys_to_remove:
-            del env[key]
+    def get_env(self):
+        env = self._anim.scene.maya_edit.get_environment_dict('', for_rendering=True)
         env['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'  # force usage of DirectX 11 instead of OpenGL
         return env
 
@@ -587,6 +559,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
         env = self.get_env()
 
         job_ids = muster.submit_script_job(
+            scene_object,
             r"I:/bin/Python273_KBR/python.exe", args, dept, scene_object, env=env, pools=pools,
             priority=priority, packet_size=packet_size, paused=paused
         )
@@ -634,7 +607,7 @@ class PublishBlastAction(flow.Action):
             version: the name of the version added to the new blast (and anim scene)
             published_path: the path of the published folder
         '''
-        log = logging.getLogger('kabaret.smks_studio.blast')
+        log = logging.getLogger('kabaret.organ.blast')
         handler = logging.FileHandler(os.path.join(os.path.dirname(self._blast.get_scene().filename.get()), 'blast_log.txt'))
         stream_formatter = logging.Formatter("%(asctime)s: %(name)s - %(levelname)s: %(message)s",
                                              datefmt='%m/%d/%Y %I:%M:%S %p')
@@ -657,7 +630,7 @@ class PublishBlastAction(flow.Action):
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
-        log_info = ['%r=%r' % (key, value) for key, value in blast_info.iteritems()]
+        log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
         log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
 
         # Publish the scene with the auto versions
@@ -700,18 +673,14 @@ class PublishBlastAction(flow.Action):
         import glob, shutil
         to_copy = glob.glob1(src_path, src_pattern)
         for name in to_copy:
-            print('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
+            log.info('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
             shutil.copy('%s/%s' % (src_path, name), dst)
         if meta_file:
-            print('Copying %s -> %s' % (meta_file, dst))
+            log.info('Copying %s -> %s' % (meta_file, dst))
             shutil.copy(meta_file, dst)
             if sound_file:
-                print('Copying %s -> %s' % (sound_file, dst))
+                log.info('Copying %s -> %s' % (sound_file, dst))
                 shutil.copy(sound_file, dst)
-        # trigger validation pipeline if needed:
-        if validate:
-            anim_scene.trigger_on_validate()
-            blast_folder.trigger_on_validate()
 
         return {
             'version': next_version,
@@ -754,6 +723,7 @@ class ShotBABAction(MrViewerBABs):
             os.makedirs(reels)
         return reels
 
+
 class BlastPlayAction(PDPlayerVersions):
     
     _blast_group = flow.Parent()
@@ -767,14 +737,12 @@ class BlastPlayAction(PDPlayerVersions):
     def _get_versioned_folder(self):
         return self._blast_group.folder
 
+
 class PlayBlastGroup(flow.Object, FolderMixin):
     
     _task = flow.Parent()
-    
-    bab = flow.Child(ShotBABAction).ui(label='BAB')
 
     folder = flow.Child(BlastFolder)
-    images = flow.Child(BlastImages)
     play = flow.Child(BlastPlayAction)
     
     _publish_blast = flow.Child(PublishBlastAction)

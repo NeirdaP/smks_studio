@@ -1,0 +1,351 @@
+import os
+import getpass
+
+try:
+    from importlib import reload
+except ImportError:
+    from imp import reload
+
+from kabaret.app import resources
+from kabaret.app.ui.gui.styles import StylesManager
+from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
+
+from qtpy import QtWidgets, QtGui, QtCore
+
+from .style import SmksStyle, StyleDialog
+
+
+class SmksSessionToolBar(SessionToolBar):
+
+    SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
+    SUPA_DISCORD = "https://discord.gg/armdDJP"
+    SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
+
+    def __init__(self, session, view_id=None, hidden=False, area=None):
+        super(SmksSessionToolBar, self).__init__(session, view_id, hidden, area)
+        self.user = None
+        self.user_pix = None
+
+        self.launcher_dialog = None  # lazy init
+        self.supa_network_btn = QtWidgets.QPushButton(self)
+        self.supa_discord_btn = QtWidgets.QPushButton(self)
+        self.launcher_btn = QtWidgets.QPushButton(self)
+        self.message_btn = QtWidgets.QPushButton(self)
+
+        self.buttons = [self.message_btn, self.launcher_btn, self.supa_network_btn, self.supa_discord_btn]
+
+        self.show_color_dialog_action = QtWidgets.QAction(self)
+        self.change_profile_action = QtWidgets.QAction(self)
+        self.change_style_action = QtWidgets.QAction(self)
+        self.change_css_action = QtWidgets.QAction(self)
+        self.change_font_action = QtWidgets.QAction(self)
+        self.reset_settings_action = QtWidgets.QAction(self)
+        self.save_settings_action = QtWidgets.QAction(self)
+        self.load_settings_action = QtWidgets.QAction(self)
+        self.reset_settings_action = QtWidgets.QAction(self)
+
+        self.menu = QtWidgets.QMenu(self)
+
+        if os.path.isfile(os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND)):
+            SmksSessionToolBar.SUPA_DISCORD_COMMAND = os.path.realpath(SmksSessionToolBar.SUPA_DISCORD_COMMAND) + ' --processStart Discord.exe'
+        else:
+            SmksSessionToolBar.SUPA_DISCORD_COMMAND = ''
+
+        actions = self.actions()
+        self.init_btns()
+
+        self.icon_lbl = QtWidgets.QLabel(self)
+        self.icon_lbl.setProperty("image", True)
+        self.insertWidget(actions[0], self.icon_lbl)
+        self.update_user_picture()
+        label = '<h3>%s</h3>' % getpass.getuser()
+        self.user_label.setText(label)
+        label = '<h5>%s [%s]</h5>' % (
+            self.session.session_name(),
+            self.session.cmds.Cluster.get_cluster_name(),
+        )
+        self.session_id_label.setText(label)
+
+        sep_action = self.insertSeparator(actions[4])
+        self.insertWidget(sep_action, self.launcher_btn)
+        self.insertWidget(sep_action, self.supa_network_btn)
+        self.insertWidget(sep_action, self.supa_discord_btn)
+        self.insertWidget(sep_action, self.message_btn)
+
+        self.setMinimumHeight(50)
+
+    def resizeEvent(self, event):
+        size = event.size().height() * 0.7
+
+        for button in self.buttons:
+            button.setMinimumSize(size, size)
+            button.resize(size, size)
+
+        size = event.size().height() * 0.85
+        self.icon_lbl.setPixmap(
+            self.user_pix.scaled(size*0.75, size*0.75, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation))
+        self.icon_lbl.setMaximumSize(QtCore.QSize(size, size))
+        self.icon_lbl.setStyleSheet("border-radius: %dpx;" % int(size*0.35))
+        super(SmksSessionToolBar, self).resizeEvent(event)
+
+    def init_btns(self):
+        size = self.height()
+
+        icon = resources.get_icon(('icons.gui', 'supa_network'))
+        self.supa_network_btn.setMinimumSize(size, size)
+
+        self.supa_network_btn.resize(size, size)
+        self.supa_network_btn.setIcon(icon)
+        self.supa_network_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
+        self.supa_network_btn.clicked.connect(self.open_supa_network)
+
+        icon = resources.get_icon(('icons.gui', 'discord'))
+        self.supa_discord_btn.setMinimumSize(size, size)
+
+        self.supa_discord_btn.resize(size, size)
+        self.supa_discord_btn.setIcon(icon)
+        self.supa_discord_btn.setIconSize(icon.actualSize(self.supa_discord_btn.size()))
+        self.supa_discord_btn.clicked.connect(self.open_discord)
+
+        icon = resources.get_icon(('icons.gui', 'apps'))
+        self.launcher_btn.setMinimumSize(size, size)
+
+        self.launcher_btn.resize(size, size)
+        self.launcher_btn.setIcon(icon)
+        self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
+        self.launcher_btn.clicked.connect(self.open_launcher)
+
+        if getpass.getuser() in ('firegreen', 'max', 'zwib'):
+            icon = resources.get_icon(('icons.flow', 'note'))
+            self.message_btn.setMinimumSize(size, size)
+
+            self.message_btn.resize(size, size)
+            self.message_btn.setIcon(icon)
+            self.message_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
+            self.message_btn.clicked.connect(self.open_message_dialog)
+        else:
+            self.message_btn.setVisible(False)
+
+        self.show_color_dialog_action.setText("Customize Colors...")
+        self.change_profile_action.setText("Change Picture...")
+        self.change_style_action.setText("Change Style...")
+        self.change_css_action.setText("Change CSS...")
+        self.change_font_action.setText("Change Font...")
+        self.reset_settings_action.setText("Reset Settings")
+        self.save_settings_action.setText("Save Settings...")
+        self.load_settings_action.setText("Load Settings...")
+        self.reset_settings_action.setText("Reset Settings")
+
+        if getpass.getuser() == "firegreen":
+            self.menu.addAction(self.show_color_dialog_action)
+            self.menu.addAction(self.change_profile_action)
+            self.menu.addAction(self.change_style_action)
+            self.menu.addAction(self.change_css_action)
+            self.menu.addAction(self.change_font_action)
+            self.menu.addAction(self.save_settings_action)
+            self.menu.addAction(self.load_settings_action)
+            self.menu.addAction(self.reset_settings_action)
+
+        self.show_color_dialog_action.triggered.connect(self.show_color_dialog)
+        self.change_profile_action.triggered.connect(self.change_profile)
+        self.change_css_action.triggered.connect(self.change_css)
+        self.save_settings_action.triggered.connect(self.save_settings)
+        self.load_settings_action.triggered.connect(self.load_settings)
+        self.reset_settings_action.triggered.connect(self.reset_settings)
+        self.change_font_action.triggered.connect(self.change_font)
+        self.change_style_action.triggered.connect(self.change_style)
+
+    def set_user(self, user):
+        pass
+
+    def update_user_picture(self):
+        settings = QtCore.QSettings()
+        settings.beginGroup('user_image')
+        icon_path = self.user.picture if self.user else None
+        settings.endGroup()
+
+        if icon_path and os.path.exists(icon_path):
+            icon = QtGui.QIcon(icon_path)
+        else:
+            icon = resources.get_icon(('icons.flow', 'default_profile'))
+
+        painter = QtGui.QPainter()
+
+        mask = QtGui.QPixmap(200, 200)
+        mask.fill(QtGui.QColor(255, 255, 255))
+        painter.begin(mask)
+        painter.setBrush(QtGui.QColor(0, 0, 0))
+        painter.drawEllipse(20, 20, 160, 160)
+        painter.end()
+
+        mask = mask.createMaskFromColor(QtGui.QColor(0, 0, 0), QtCore.Qt.MaskOutColor)
+        image = icon.pixmap(225, 225)
+
+        self.user_pix = QtGui.QPixmap(200, 200)
+        self.user_pix.fill(QtGui.QColor(255, 255, 255, 0))
+        painter.begin(self.user_pix)
+        painter.setClipRegion(QtGui.QRegion(mask))
+        painter.drawPixmap(QtCore.QPoint(self.user_pix.width() * 0.5 - image.width() * 0.5,
+                                         self.user_pix.height() * 0.5 - image.height() * 0.5), image)
+        painter.end()
+
+    def flow_view(self):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+        return self.session.find_view(FlowView.view_type_name())
+
+    @classmethod
+    def open_supa_network(cls):
+        import webbrowser
+        webbrowser.open(cls.SUPA_NETWORK)
+
+    @classmethod
+    def open_discord(cls):
+        import os
+        import time
+
+        if cls.SUPA_DISCORD_COMMAND:
+            os.system(cls.SUPA_DISCORD_COMMAND)
+            time.sleep(2)
+        os.startfile(cls.SUPA_DISCORD)
+
+    def open_message_dialog(self):
+        from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit
+        import json
+
+        dialog = QDialog(self.parentWidget())
+        dialog.setWindowTitle('Send a message to Kabaret user(s)')
+        main_layout = QVBoxLayout()
+        form_layout = QFormLayout()
+        form_layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        user_line_edit = QLineEdit(self)
+        user_line_edit.setText('*')
+        message_text = QTextEdit(self)
+        message_text.setText('')
+
+        form_layout.addRow("User(s) to send a message to", user_line_edit)
+        form_layout.addRow("Message", message_text)
+
+        main_layout.addLayout(form_layout)
+        main_layout.addWidget(buttons)
+
+        dialog.setLayout(main_layout)
+
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+
+        if dialog.exec_() == QDialog.Rejected:
+            return
+        self.session.publish(message=json.dumps(dict(
+            user=user_line_edit.text(),
+            content="%s send:\n\n%s" % (getpass.getuser(), message_text.toPlainText())
+        )))
+
+    def open_launcher(self):
+        from qtpy import QtWidgets
+
+        from smks_studio import launcher_dialog
+
+        if self.launcher_dialog:
+            self.launcher_dialog.close()
+
+        try:
+            self.launcher_dialog = launcher_dialog.LauncherDialog(self, self.session)
+            self.launcher_dialog.show()
+        except RuntimeError as e:
+            QtWidgets.QMessageBox.critical(self, "Launcher error", str(e))
+
+    def contextMenuEvent(self, event):
+        self.menu.exec_(self.mapToGlobal(event.pos()))
+        event.accept()
+
+    def handle_color_dialog(self, dialog):
+        style = StylesManager.get().get_style(SmksStyle.STYLE_NAME)
+        style.apply_palette(dialog.palette)
+        style.update()
+        self.update_user_picture()
+
+    def handle_style_dialog(self, dialog):
+        settings = QtCore.QSettings()
+        settings.setValue('style', dialog.choices.currentText())
+        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
+        self.update_user_picture()
+
+    def show_color_dialog(self):
+        # NOTE: Hack because palette_dialog module disapear i don't know why --'
+        import platform
+        from smks_studio.gui import palette_dialog
+        if platform.python_version().startswith('3'):
+            import importlib
+            importlib.reload(palette_dialog)
+        else:
+            reload(palette_dialog)
+        dialog = palette_dialog.PaletteDialog(self.parentWidget())
+        dialog.setPalette(self.palette())
+        dialog.add_apply_callback(lambda: self.handle_color_dialog(dialog))
+        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+            self.handle_color_dialog(dialog)
+
+    def change_style(self):
+        dialog = StyleDialog(self.parentWidget().parentWidget())
+        dialog.add_apply_callback(lambda: self.handle_style_dialog(dialog))
+        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+            self.handle_style_dialog(dialog)
+
+    def change_profile(self):
+        username = self.session.session_uid().split(':')[0]
+        settings = QtCore.QSettings()
+        settings.beginGroup('user_image')
+        picture = settings.value(username, resources.get('icons.flow', 'default_profile2'))
+        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Image", picture,
+                                                         "Image Files (*.png *.jpg *.bmp)")
+        if filename[0]:
+            settings.setValue(username, filename[0])
+        settings.endGroup()
+        self.update_user_picture()
+
+    def change_css(self):
+        from . import stylesheets
+        settings = QtCore.QSettings()
+        css_folder = os.path.dirname(stylesheets.__file__)
+        css_file = settings.value('css_file', os.path.join(css_folder, 'default.css'))
+        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open CSS File",
+                                                         css_file,
+                                                         "CSS Files (*.css)")
+        if filename[0]:
+            settings.setValue('css_file', filename[0])
+        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
+
+    def change_font(self):
+        settings = QtCore.QSettings()
+        font = settings.value('font', QtWidgets.QApplication.font())
+        font, ok = QtWidgets.QFontDialog.getFont(font, self, "Change CSS")
+        if ok:
+            settings.setValue('font', font)
+        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
+
+    def load_settings(self):
+        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Settings File",
+                                                         '',
+                                                         "Settings Files (*.ini)")
+        if filename[0]:
+            settings = QtCore.QSettings(filename[0], QtCore.QSettings.IniFormat)
+            own_settings = QtCore.QSettings()
+            for key in settings.allKeys():
+                own_settings.setValue(key, settings.value(key))
+        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
+
+    def save_settings(self):
+        filename = QtWidgets.QFileDialog.getSaveFileName(self, "Save Settings File",
+                                                         '',
+                                                         "Settings Files (*.ini)")
+        if filename[0]:
+            settings = QtCore.QSettings(filename[0], QtCore.QSettings.IniFormat)
+            own_settings = QtCore.QSettings()
+            for key in own_settings.allKeys():
+                settings.setValue(key, own_settings.value(key))
+
+    def reset_settings(self):
+        settings = QtCore.QSettings()
+        settings.clear()
+        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()

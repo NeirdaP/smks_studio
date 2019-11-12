@@ -16,18 +16,19 @@ from ...event_log import EventLog
 from ...file.browsing.browser import Browser
 from ...file.nuke import NukeScript
 from ...muster import submit as muster_submit
+from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, Jobs, RunJobAction
+from ...action.nuke_client_actions import NukeContextTools, NukeToolActionScript
 from ...utils.python import get_call_script
 
 
 def init_comp_script(worker, log_filename, comp_script, read_file_patterns, first, last):
-    import random
-    import hashlib
     import nuke  # @UnresolvedImport
 
     from smks_studio.flow.organ.utils import color
+    from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
 
     NB_STEPS = 2
 
@@ -81,9 +82,10 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
             y = backdrop.ypos() + backdrop['bdheight'].getValue() + margin_y
 
         w = nuke.nodes.Write(name="Out")
+        configure_write_node(w)
         v = nuke.nodes.Viewer(name="Viewer")
         v.setInput(0, w)
-        w.setInput(0, nodes.values()[-1][-1])
+        w.setInput(0, list(nodes.values())[-1][-1])
         w['ypos'].setValue(y + margin_y * 4)
         v['ypos'].setValue(y + margin_y * 8)
     else:
@@ -96,10 +98,9 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
     worker.action.handle_job_ended()
 
 
+
+
 class RenderChoices(flow.values.ChoiceValue):
-    """
-    This ChoiceValue get all render folders available for the Compo which use it (Parent(2))
-    """
 
     _comp = flow.Parent(2)
 
@@ -110,13 +111,16 @@ class RenderChoices(flow.values.ChoiceValue):
     def choices(self):
         if not self.folders:
             self.folders.clear()
-            renders = self._comp.render.history.mapped_names()
+            renders = self._comp.layers.mapped_names()
             if renders:
-                first_render = self._comp.render.history.get_mapped(renders[0])
-                content = first_render.content.mapped_names()
-                for entry in content:
-                    self.folders[first_render.content.get_mapped(entry).basename.get()] \
-                        = first_render.content.get_mapped(entry)
+                for render_name in renders:
+                    render = self._comp.layers.get_mapped(render_name)
+                    history = render.history.mapped_names()
+                    if history:
+                        entry = render.history.get_mapped(history[0])
+                        content = entry.content.mapped_names()
+                        if content:
+                            self.folders[render_name] = entry.content.get_mapped(content[0])
         return self.folders.keys()
 
     def get_folder_to_open(self):
@@ -126,13 +130,36 @@ class RenderChoices(flow.values.ChoiceValue):
             return None
 
 
+class LayerChoice(flow.values.ChoiceValue):
+    _comp = flow.Parent(2)
+    _open_render = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(LayerChoice, self).__init__(parent, name)
+        self._folders_cache = []
+
+    def choices(self):
+        if not self._folders_cache:
+            layer_name = self._open_render.folder.get()
+            if not self._comp.layers.has_mapped_name(layer_name):
+                return []
+            layer = self._comp.layers.get_mapped(layer_name)
+            self._folders_cache = sorted(
+                layer.find_sequence_folders(layer.path(), layer.get_extension()))
+            if not self.get():
+                self.set_default_value(self._folders_cache[0])
+                for pass_folder in RenderLayer.DEFAULT_PASS:
+                    if pass_folder in self._folders_cache:
+                        self.set_default_value(pass_folder)
+                        break
+        return self._folders_cache
+
+
 class OpenRender(flow.Action):
-    """
-    Open the selected render folder with PDPlayer
-    """
 
     _comp = flow.Parent()
-    folder = flow.Param("", RenderChoices)
+    folder = flow.Param("", RenderChoices).watched(True)
+    layer = flow.Param("", LayerChoice)
 
     CANCEL_BTN = 'Cancel'
 
@@ -156,6 +183,12 @@ class OpenRender(flow.Action):
         else:
             self.message.set("Please choose a folder")
             return self.get_result(close=False)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.folder:
+            self.layer.touch()
+        else:
+            super(OpenRender, self).child_value_changed(child_value)
 
 
 class OnValidateParams(flow.Object):
@@ -441,6 +474,30 @@ class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
     frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
 
 
+class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue):
+    
+    def choices(self):
+        return [''] + super(CompExtensionSettingsValue, self).choices()
+
+
+class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
+
+    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+
+    set_default = flow.Child(muster_submit.SetDefaultValueAction)
+
+    def get_default_value(self):
+        return self.get_muster_group().get_default_extension()
+
+    def parameters(self):
+        return dict([
+            (self.first.name(), self.first),
+            (self.last.name(), self.last),
+            (self.step.name(), self.step),
+            (self.extension.name(), self.extension),
+        ])
+
+
 class CompSubmitAction(muster_submit.SubmitAction):
     """
     This action send a Muster Job configured for running a Nuke Rendering
@@ -454,7 +511,7 @@ class CompSubmitAction(muster_submit.SubmitAction):
     job_settings = flow.Child(NukeJobSettingsGroup)
     render_settings = flow.Child(NukeRenderSettingsGroup)
 
-    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+    sequence_settings = flow.Child(CompSequenceSettings)
     image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
@@ -546,7 +603,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            script_object, vrak_object, output_path, maya_project_path,
+            script_object, vrak_object, output_path, Nuke_project_path,
             settings_dict
         ):
         version = settings_dict['version']
@@ -563,9 +620,10 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         paused = settings_dict['job.paused']
 
         env = script_object.nuke_edit.get_environment()
+        template_id = int(env.muster_template.get_template_id())
 
         job_ids = muster.submit_nuke_job(
-            dept, project_tools_path,
+            template_id, dept, project_tools_path,
             script_object, output_path, version,
             render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
@@ -627,24 +685,6 @@ class NukeShotTaskScript(NukeScript):
         dirname = os.path.dirname(dirname)
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
-
-class NukeToolActionScript(flow.Action):
-
-    _comp = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def get_pyscript(self, func, *args, **kwargs):
-        def_script, call_script = get_call_script(
-            func,
-            [], None, None,
-            *args,
-            **kwargs
-        )
-        return def_script+'/n'+call_script
-
-
 def update_range(first, last):
     try:
         import nuke  # @UnresolvedImport
@@ -682,67 +722,15 @@ class ShowReadManagerAction(NukeToolActionScript):
         logger = logging.getLogger('kabaret.smks_studio.nuke')
         try:
             show_read_manager()
-        except Exception, e:
-            logger.error(e.message)
+        except Exception as e:
+            logger.error(str(e))
         return self.get_result(close=True)
 
 
-def nuke_supa_save(publish_action, publish_message_value, also_validate):
-    try:
-        import nuke  # @UnresolvedImport
-    except ImportError:
-        import traceback
-        print 'Please run this in Nuke/nError:/n'
-        traceback.print_exc()
-        return
-
-    try:
-       nuke.scriptSave()
-    except Exception as err:
-        nuke.critical(
-            'Something went wrong while saving:/n   %s/n/nPublish aborted. ' %err
-        )
-        return
-
-    publish_message = publish_action.publish_message
-    validate = publish_action.validate
-    publish_message.set(publish_message_value)
-    validate.set(also_validate)
-
-    publish_action.run('Publish')
-
-
-class SupaSaveAction(NukeToolActionScript):
-    _comp_parent = flow.Parent(2)
-
-    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(False).ui(editor='bool', editable=True)
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set('Save you work!/nClick "Validate" to trigger pipeline actions.')
-        return ['Run', 'Close']
-
-    def _get_publish_action(self, ):
-        return self._comp_parent.script.publish
-
-    def run(self, button):
-        if button == 'Close':
-            return self.get_result(close=True)
-
-        if button == 'Run':
-            publish_action = self._get_publish_action()
-            nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
-            return self.get_result(close=True)
-
-
-class NukeContextTools(flow.Object):
+class CompContextTools(NukeContextTools):
 
     update_range = flow.Child(UpdateRangeAction)
     read_manager = flow.Child(ShowReadManagerAction)
-    supa_save = flow.Child(SupaSaveAction)
 
 
 class InitCompJob(NukeLocalJob):
@@ -808,7 +796,7 @@ class InitializeJobs(Jobs):
 
 
 class InitializeCompAction(RunJobAction):
-    SHOW_IN_PARENT_INLINE = False
+    ICON = 'init-file'
     CANCEL, FORCE = 'Sorry Dee...', 'Override !'
 
     _comp = flow.Parent()
@@ -878,10 +866,9 @@ class Comp(ShotTask):
 
     open_render = flow.Child(OpenRender)
     layers = flow.Child(CompRenderLayers)
-    images = flow.Child(CompRenderedSequences)
     muster_render_jobs = flow.Child(CompMusterSubmit)
 
-    tools = flow.Child(NukeContextTools).ui(hidden=True)
+    tools = flow.Child(CompContextTools).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
 

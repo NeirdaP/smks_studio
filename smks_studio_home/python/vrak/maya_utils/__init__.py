@@ -2,7 +2,6 @@ import math
 
 from six import string_types as basestring
 
-import maya.cmds as cmds
 from maya.OpenMaya import MTransformationMatrix, MSpace, MVector, MEulerRotation, MScriptUtil
 
 ROTATION_ORDERS = {

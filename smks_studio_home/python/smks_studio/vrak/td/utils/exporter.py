@@ -3,8 +3,10 @@
 Add export option to render entity.
 
 '''
+import logging
 
 from vrak.entities.vrak_entities.render import Render, Param
+
 
 class TD_Render(Render):
 
@@ -25,15 +27,19 @@ class TD_Render(Render):
         vray_root_path = maya.cmds.pluginInfo('vrayformaya.mll', query=True, path=True).split('maya_vray')[0].replace('/','\\')
         try:
             yeti_root_path = maya.cmds.pluginInfo('pgYetiMaya.mll', query=True, path=True).split('plug')[0].replace('/','\\')+'\\bin'
-        except Exception, e:
-            print e
+        except Exception as e:
+            logging.warning(e)
         bat_file_path = file_path.replace('vrscene', 'bat')
 
-        # Get current renderlayer cause vray is a bitch and add render layer name to vrscene file when there is multiple renderlayer
-        if len(maya.cmds.ls(type='renderLayer')) > 1:
+        # Get current render layer cause vray is a bitch and add render layer name to
+        # vrscene file when there is multiple render layer
+        layers = maya.cmds.ls(type='renderLayer')
+        if layers > 1:
             current_renderlayer = maya.cmds.editRenderLayerGlobals(query=True, currentRenderLayer=True)
             if current_renderlayer == 'defaultRenderLayer':
                 current_renderlayer = 'masterLayer'
+        else:
+            current_renderlayer = layers[0]
 
         bat_file_content = r'''
             @echo off
@@ -60,7 +66,7 @@ class TD_Render(Render):
             yeti_root_path,
             yeti_root_path,
             vray_root_path,
-            file_path.replace('/','\\').replace('.vrscene', '_%s.vrscene'%current_renderlayer),
+            file_path.replace('/','\\').replace('.vrscene', '_%s.vrscene' % current_renderlayer),
             file_path.replace('.vrscene', '').replace('/','\\'),
             frame_range[0],
             frame_range[1]
@@ -83,10 +89,8 @@ class TD_Render(Render):
         scenename = maya.cmds.file(q=True, sn=True)
         foldername = scenename.replace('\\', '/').split('/')[-1].split('.')[0]
         folderpath = self.export_path+'/'+foldername.replace('//','/')+'/'
-        print folderpath, os.path.exists(folderpath)
         file_path = self.export_path+'/'+foldername+'/'+foldername+'.vrscene'
         if not os.path.exists(folderpath):
-            print ('Attempting to create dir %s'%folderpath)
             os.makedirs(folderpath)
 
         # Get frame range

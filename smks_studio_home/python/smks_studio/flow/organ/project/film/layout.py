@@ -1,4 +1,4 @@
-# lib imports
+import logging
 
 import kabaret.flow as flow
 from .anim import BaseMayaContextTools, InitializeGroup
@@ -7,13 +7,10 @@ from .layout_split import SplitGroup
 from .shot import Montage
 from ...action.maya_client_actions import MayaToolActionScript
 from ...event_log import EventLog
-from ...task import Task
 from .shot_task import ShotTask, MayaShotTaskScene
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
-
-# smks_studio.flow.neopipe imports
 
 class OnValidateParams(flow.Object):
     ICON = 'rvs_valid'
@@ -47,7 +44,6 @@ def edit_shots(layout, smks_studio_import_path):
     if smks_studio_import_path not in sys.path:
         sys.path.append(smks_studio_import_path)
 
-    print('')
     maya_layout_gui.show_panel(layout)
 
 
@@ -185,15 +181,14 @@ class Layout(ShotTask):
         lo_montage = self.get_montage()
         min = lo_montage.first.get()
         max = lo_montage.last.get()
+        logger = logging.getLogger('kabaret.organ')
+        errors = []
         for info in infos:
             shot_name = info.get('name')
             try:
                 shot = seq.shots.get_mapped(shot_name)
             except flow.MissingChildError:
-                print('WARNING: could not find shot named %r in %r' % (shot_name, seq.shots.oid()))
-                print('Creating shot...')
                 shot = seq.shots.add(shot_name)
-                print('Shot %r created' % (shot.oid()))
             montage = shot.montage
             if 'first' in info:
                 montage.first.set(info['first'])
@@ -212,39 +207,31 @@ class Layout(ShotTask):
             current_casting_namespaces = casting.mapped_names()
             casted_infos = info.get('casting', [])
             for bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene in casted_infos:
-                print('>> SYNC CASTING ADDITIONS', shot_name, namespace)
                 if namespace not in current_casting_namespaces:
-                    print('   ADDING IT !')
                     asset = None
                     try:
                         asset = project.banks.get_mapped(bank_name).assets.get_mapped(asset_name)
                     except:
-                        if bank_name == 'bank':
-                            try:
-                                asset = self.sequence.film.bank.assets.get_mapped(asset_name)
-                            except:
-                                print('  Error Gettting %s asset in film\'s bank%s' % (asset_type, asset_name))
-                                print('  Skipped...')
-                        else:
-                            print('  Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
-                            print('  Skipped...')
-                    if asset is not None:
+                        try:
+                            asset = self.sequence.film.bank.assets.get_mapped(asset_name)
+                        except:
+                            pass
+                    if asset:
                         casting.add_asset(asset, cast_id)
+                    else:
+                        errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
 
             namespaces = [i[4] for i in casted_infos]
-            print('>> SYNC CASTING REMOVATIONS')
-            print('   target', namespaces)
-            print('   current', current_casting_namespaces)
             for ns in current_casting_namespaces:
-                print('>> SYNC CASTING REMOVATIONS', ns)
                 if ns not in namespaces:
-                    print('   REMOVING IT !')
                     casting.remove(ns)
 
             casting.touch()
 
         lo_montage.first.set(min)
         lo_montage.last.set(max)
+        if errors:
+            logger.error("Following errors occurred:\n - " + '\n - '.join(errors))
 
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:

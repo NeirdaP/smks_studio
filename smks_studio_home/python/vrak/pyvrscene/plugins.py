@@ -524,12 +524,13 @@ def _create_plugin_class(plugin_class_name):
 
 
 def get_class_from_vray_plugin_type_name(plugin_type_name, allow_auto_create=True):
+    import logging
     try:
         plugin_class = eval(plugin_type_name)
     except NameError:
         if allow_auto_create:
-            print('! WARNING !', __name__, 'auto-creating PluginWrapper subclass:')
-            print('class ' + plugin_type_name + '(_VrayPluginWrapper): pass')
+            logging.warning("auto-creating PluginWrapper subclass: \n"
+                            "class " + plugin_type_name + "(_VrayPluginWrapper): pass")
             plugin_class = _create_plugin_class(plugin_type_name)
         else:
             raise TypeError('Undefined PluginWrapper class %r (and auto-create disabled).' % (plugin_type_name,))

@@ -6,6 +6,8 @@ import contextlib
 
 from .. import utils
 
+import logging
+
 
 def is_mayapy(messager):
     try:
@@ -24,7 +26,7 @@ _to_unit = {
     30: 'ntsc', 48: 'show', 50: 'palf',
     60: 'ntscf',
 }
-_to_rate = dict([(value, key) for key, value in _to_unit.iteritems()])
+_to_rate = dict([(value, key) for key, value in _to_unit.items()])
 
 
 def get_maya_time_unit(frame_rate):
@@ -54,6 +56,7 @@ FETCHED MAYA SETTINGS
 ---------------------
     '''
     import maya.cmds #@UnresolvedImport outside maya
+    import maya.mel
 
     frame_rate = settings.get('frame_rate') or 25
 
@@ -104,7 +107,6 @@ FETCHED MAYA SETTINGS
 ---------------------
 ---------------------
     '''
-    print('Organ Applying Vray Settings.')
     import maya.cmds  # @UnresolvedImport outside maya
 
     w = settings.get('width', -1)
@@ -183,13 +185,17 @@ def save_scene(messager):
     
     maya.cmds.file(save=True, force=True, type="mayaAscii")
 
+
 def assert_selection_set_exists(selection_set_name, messager):
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     import maya.cmds #@UnresolvedImport
 
     try:
-        maya.cmds.select(selection_set_name, clear=True)
+        maya.cmds.select(selection_set_name)
+        selection = maya.cmds.sets(selection_set_name, q=True)
+        if not selection:
+            raise Exception('There is no element in %r' % selection_set_name)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -209,7 +215,7 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
     for selection_set_pattern in selection_set_patterns:
         messager(' pattern %r' % (selection_set_pattern,))
         for selection_set_name in maya.cmds.ls(selection_set_pattern, sets=True):
-            objects = maya.cmds.sets(selection_set_name, q=True)
+            objects = maya.cmds.sets(selection_set_name, q=True) or []
             to_export = maya.cmds.listRelatives(objects, allDescendents=True, path=True) or []
             to_export = maya.cmds.ls(objects + to_export, shapes=True, transforms=True) or []
             to_export = allowed(to_export)
@@ -288,7 +294,6 @@ def add_selection_to_set(name, messager):
     try:
         selected = maya.cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
-        print name, selected
         maya.cmds.sets(selected, addElement=name)
     except:
         maya.cmds.sets(name=name)
@@ -300,7 +305,6 @@ def remove_selection_from_set(name, messager):
     try:
         selected = maya.cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
-        print name, selected
         maya.cmds.sets(selected, remove=name)
     except:
         maya.cmds.sets(name=name)
@@ -376,7 +380,6 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
 def reap_for_anim(bksn_set_name, messager):
     messager('Reaping scene for Anim')
     
-    import traceback
     import maya.cmds  # @UnresolvedImport
     
     messager('Importing all references.')
@@ -411,8 +414,7 @@ def bake_static_cache(bksn_static_set_name, static_cache, messager):
     if shapes:
         messager('Using %i shapes' % len(shapes))
     else:
-        messager('No shape candidat for static bake. Cancel...')
-        return False
+        raise RuntimeError('No shape candidat for static bake. Cancel...')
 
     jobArgs = [
         '-file %s' % alembic_path,
@@ -604,8 +606,10 @@ def get_bake_range(messager):
     messager('  -> %s to %s by %s (%s frames)' % (start, end, step, nb_frames))
     return start, end, step, nb_frames
 
+
 def bake_progress(start_frame, current_frame, nb_frames):
-    print('Bake progress: %.2f%%' % ( ((current_frame-start_frame)*100)/nb_frames*1.0, ))
+    print('Bake progress: %.2f%%' % (((current_frame-start_frame)*100)/nb_frames*1.0, ))
+
 
 def _ensure_alembic_loaded(messager):
     messager('Ensuring Alembic plugins are loaded.')
@@ -806,7 +810,7 @@ def get_shape_parent(shape):
     return maya.cmds.listRelatives(shape, parent=True, fullPath=True)[0]
 
 def reparent_under_group(parent, group_name, to_move):
-    import maya #@UnresolvedImport
+    import maya.cmds #@UnresolvedImport
     
     group = maya.cmds.group(em=True, n=group_name, p=parent)
     maya.cmds.parent(to_move, group)
@@ -883,6 +887,7 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
     messager('Cooking Hair for %s|%s from scalp set (%s:)%s' % (asset_name, asset_id, asset_hair_ns, scalp_set_name,))
     
     import maya.cmds #@UnresolvedImport
+    import maya.mel
 
     scalps = maya.cmds.sets(asset_hair_ns+':'+scalp_set_name, q=True)
     messager('# --- Blendshaping %i scalp(s) on Anim' % (len(scalps),))
@@ -942,7 +947,8 @@ def bake_hair(export_path, messager):
 
     import os
 
-    import maya.mel #@UnresolvedImport
+    import maya.mel  # @UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
 
     exported = []
     yeti_nodes = maya.cmds.ls(type='pgYetiMaya')
@@ -1040,9 +1046,7 @@ def render_blast(output_path, camera_name, width=1920, height=1080, compression=
     import maya.cmds
 
     if messager is None:
-        def _print(message):
-            print(message)
-        messager = _print
+        messager = logging.getLogger('kabaret.organ.maya').debug
 
     with solo_renderable(camera_name, 'camera'):
         messager('Rendering Playblast...')
@@ -1050,3 +1054,168 @@ def render_blast(output_path, camera_name, width=1920, height=1080, compression=
                            showOrnaments=0, offScreen=True, fo=True, fp=4, percent=100, compression=compression, quality=100,
                            widthHeight=[width, height])
         messager('Rendered!')
+
+
+def get_shaders_from_objects(maya_objects):
+    import maya.cmds as cmds
+
+    shaders = (cmds.ls(maya_objects, materials=True) or [])
+    for shape in maya_objects:
+        shading = cmds.listConnections(shape, type='shadingEngine')
+        if shading:
+            connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
+            if connections:
+                shaders += connections
+    return shaders
+
+
+def dependencies_of(objects):
+    import maya.cmds as cmds
+
+    dependencies = []
+    for obj in objects:
+        stack = [obj]
+        while stack:
+            current = stack.pop(0)
+            connections = cmds.listConnections(current, d=False, s=True)
+            if connections:
+                dependencies += connections
+                stack += connections
+    return dependencies
+
+
+def ls(filter, showNamespace=False, **kwargs):
+    import maya.cmds as cmds
+
+    objects = cmds.ls(filter, showNamespace=showNamespace, **kwargs)
+
+    result = []
+    relativeNamespace = ''
+    if objects:
+        if showNamespace:
+            relativeNamespace = objects[1]
+            for i in range(0, len(objects), 2):
+                result.append(objects[i])
+                if objects[i + 1] in relativeNamespace:
+                    relativeNamespace = objects[i + 1]
+                else:
+                    relativeNamespace = ''
+        else:
+            result = objects
+    if showNamespace:
+        return result, relativeNamespace
+    else:
+        return result
+
+
+def create_template_sky():
+    import maya.cmds as cmds
+
+    dome_light = cmds.shadingNode('VRayLightDomeShape', asLight=True)
+    cmds.setAttr(dome_light + '.invisible', 0)
+    cmds.setAttr(dome_light + '.domeSpherical', 1)
+    cmds.setAttr(dome_light + '.intensityMult', 1.5)
+    cmds.setAttr(dome_light + '.locatorScale', 3)
+    cmds.setAttr(dome_light + ".texResolution", 1024)
+
+    dome_file = cmds.shadingNode('file', name=dome_light + '_file', asTexture=True)
+    dome_texture = cmds.shadingNode('VRayPlaceEnvTex', name='vrayPlaceEnvTex', asUtility=True)
+
+    # connect the selected image to the file node. Set filter type.
+    cmds.setAttr(dome_file + '.fileTextureName',
+                 r"L:\IMAGESBANK\ENV_HDRI\sIBL_collection\Sierra_Madre_B\Sierra_Madre_B_HiRes_TMap.jpg", type='string')
+    cmds.setAttr(dome_file + '.filterType', 0)
+
+    # set environment texture to sphereical
+    cmds.setAttr(dome_texture + '.mappingType', 2)
+
+    # connect VRayPlaceEnvTex node
+    cmds.connectAttr(dome_texture + '.outUV', dome_file + '.uvCoord')
+    cmds.connectAttr(dome_light + '.worldMatrix[0]', dome_texture + '.transform')
+
+    # Turn on rect tex
+    cmds.setAttr(dome_light + '.useDomeTex', 1)
+
+    # Get Light Shape Node
+    shapes = cmds.listRelatives(dome_light, shapes=True)
+
+    # connect file to light
+    cmds.connectAttr(dome_file + '.outColor', shapes[0] + '.domeTex')
+
+    return [dome_light, dome_file, dome_texture]
+
+
+def create_render_template_scene(shader):
+    import maya.cmds as cmds
+
+    sphere = cmds.polySphere(sx=30, sy=30, r=5)[0]
+    cmds.setAttr(sphere+".translateY", 10)
+    sphere_shape = cmds.listRelatives(sphere, shapes=True)[0]
+    shdSG = cmds.sets(name='%sSG' % sphere_shape, empty=True, renderable=True, noSurfaceShader=True)
+    cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % shdSG)
+    cmds.sets(sphere_shape, e=True, forceElement=shdSG)
+
+    plane = cmds.polyPlane(width=60, height=60, sx=15, sy=15)[0]
+    plane_shape = cmds.listRelatives(plane, shapes=True)[0]
+    plane_shd_group = cmds.sets(name='%sSG' % plane_shape, empty=True, renderable=True, noSurfaceShader=True)
+
+    plane_file = cmds.shadingNode('file', name=plane + '_file', asTexture=True)
+    pattern_shader = cmds.createNode('VRayMtl')
+
+    cmds.setAttr(plane_file + '.fileTextureName', r"L:\IMAGESBANK\Mire\hv10_mire.jpg", type='string')
+    cmds.setAttr(plane_file + '.filterType', 0)
+
+    cmds.connectAttr(plane_file + '.outColor', pattern_shader + '.color')
+    cmds.connectAttr('%s.outColor' % pattern_shader, '%s.surfaceShader' % plane_shd_group)
+
+    # cmds.setAttr(pattern_shader + ".illumColor", 0.1, 0.1, 0.1, type="double3")
+
+    cmds.sets(plane_shape, e=True, forceElement=plane_shd_group)
+
+    light = cmds.directionalLight(rotation=(-90, 15, 50), intensity=1.2, decayRate=1)
+
+    sky_lights = create_template_sky()
+    return [sphere, plane, shdSG, plane_shd_group, pattern_shader, light] + sky_lights
+
+
+def render_vray(output, width, height, format='png'):
+    import maya.cmds as cmds
+    vray = cmds.ls('vraySettings')[0]
+    cmds.undoInfo(openChunk=True)
+
+    cmds.setAttr('%s.fileNamePrefix' % vray, output, type="string")
+    cmds.setAttr('%s.imageFormatStr' % vray, format, type="string")
+    name = cmds.createNode('VRaySettingsNode', name='vraySettings')
+    cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
+    cmds.setAttr(name + ".height", width)
+    cmds.setAttr(name + ".width", height)
+    cmds.setAttr(name + ".globopt_geom_displacement", 1)
+    cmds.setAttr(name + ".globopt_render_viewport_subdivision", 1)
+    cmds.setAttr(name + ".ddisplac_maxSubdivs", 64)
+    cmds.undoInfo(closeChunk=True)
+    try:
+        cmds.vrend()
+    except Exception:
+        pass
+    cmds.undo()
+
+
+def create_template_camera(targets):
+    import maya.cmds as cmds
+
+    cameras = cmds.camera()
+    camera = cameras[0]
+    box = cmds.exactWorldBoundingBox(targets)
+    if not box:
+        raise RuntimeError("Cannot find any object in the scene !")
+    cmds.setAttr("%s.translateX" % camera, box[0] * 0.75)
+    cmds.setAttr("%s.translateY" % camera, box[4] * 1.5)
+    cmds.setAttr("%s.translateZ" % camera, box[2] * 0.75)
+    cmds.viewLookAt(camera, pos=((box[0] + box[3]) * 0.5, 1 + (box[1] + box[4]) * 0.5, (box[2] + box[5]) * 0.5))
+    panels = cmds.getPanel(visiblePanels=True)
+    for model_panel in cmds.getPanel(type='modelPanel'):
+        if model_panel in panels:
+            panel = model_panel
+            break
+    cmds.modelPanel(panel, edit=True, camera=camera)
+    return cameras

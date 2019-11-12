@@ -12,16 +12,16 @@ import smks.named
 
 
 def install():
-    print('Installing Setting Module', __name__)
     nuke.addOnScriptLoad(on_script_load)
 
+
 def on_script_load():
-    print("Loading setting for this script.")
     path = nuke.root()['name'].value()
     named = smks.named.Store.from_path(path)
 
     settings = get_settings(named)
     apply_settings(settings)
+
 
 def get_settings(named):
     proj = smks.named.Project.from_env()
@@ -42,20 +42,15 @@ def get_settings(named):
     settings['Nuke_Format_Name'] = format_name
     return settings
 
+
 def apply_settings(settings):
-    print('Applying Settings.')
-    
     frame_rate = settings.get('FrameRate') or 25
-    print('   FrameRate: %r'%frame_rate)
     nuke.root()['fps'].setValue(frame_rate)
     
     w = settings.get('Width', 10)
     h = settings.get('Height', 10)
     par = settings.get('PixelAspectRatio', 1.0)
     fn = settings.get('Nuke_Format_Name', 'SUPA_DEFAULT')
-    print('   Width: %r'%w)
-    print('   Height: %r'%h)
-    print('   PixelAspectRatio: %r'%par)
     if -1 not in (w, h):
         proj_format = None
         for format in nuke.formats():
@@ -72,5 +67,4 @@ def apply_settings(settings):
         
     user_away_path = settings.get('Nuke_User_Away')
     if user_away_path is not None:
-        print('   Ensuring the user away path exists:', user_away_path.path)
         user_away_path.create()

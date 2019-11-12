@@ -21,10 +21,12 @@ class WriteTee(object):
 
 
 if __name__ == '__main__':
-    import sys, os
+    import sys
+    import logging
+
     from smks_studio.flow.organ.utils.python.install_env import install_python_environment
 
-    print("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
+    logging.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_python_environment()
 
     from worker import execute_job
@@ -33,4 +35,3 @@ if __name__ == '__main__':
     client_action_oid = args[0]
     return_code = execute_job(client_action_oid)
     exit(return_code)
-

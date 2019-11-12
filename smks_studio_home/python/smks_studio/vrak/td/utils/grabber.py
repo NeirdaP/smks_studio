@@ -1,36 +1,17 @@
-'''
-
-Grab all files !
-
-'''
-
 import os
-from shutil import copyfile
 import glob
 import hashlib
 import shutil
 import datetime
 
-from vrak.entities._base_entities import Geom, Light, Shader, Util
-from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
+from six import string_types as basestring
 
-
+from vrak.entities._base_entities import Util
 
 
 class Grabber(Util):
     now_time = datetime.datetime.now().time()
     path = str(now_time)
-
-    def get_report(self, app):
-        report = super(BitmapStock, self).get_report(app)
-        report += '<br>'.join((
-            'Grab all files.',
-            '',
-            'The <b>targets</b> parameter accepts a space separated list of node name patterns and @selector references.',
-            '',
-            '.'
-        ))
-        return report
 
     def localize(self, cook_context, network_value, hashpath=None):
 
@@ -89,6 +70,7 @@ class Grabber(Util):
         dirstock = 'E:/'
         stockdata = []
         plugins = cook_context.get_vray().utils.findByName('*')
+        stockfile = ''
         for plug in plugins:
             params = cook_context.get_vray().utils.getPluginParams(plug, onlyExisting=True)
             for param in params:
@@ -96,36 +78,24 @@ class Grabber(Util):
                     continue
                 if 'user_attributes' == param:
                     continue
-                try:
-                    value = plug.get(param)
-                except:
-                    pass
                 if 'img_file' == param:
-                    print plug.name()
-                    print plug.get(param)
                     stockfile = dirstock+plug.get(param).split('/')[-1].split('.')[0]
                 else:
+                    try:
+                        value = plug.get(param)
+                    except:
+                        continue
                     if isinstance(value, basestring):
-                        try:
-                            path_check = False
-                            if value[1] == ':':
-                                path_check = True
-                        except Exception, e:
-                            path_check = False
-                        if path_check is True:
+                        if not os.path.isabs(value):
                             dirname, filename = os.path.split(value)
-                            dir_exists = os.path.exists(dirname)
-                            file_exists = os.path.exists(value)
                             if os.path.exists(dirname):
                                 hash_path = hashlib.md5(dirname).hexdigest()
                                 local_path = self.localize(cook_context, value, hash_path)
-                                # print '_____'
-                                # print plug.name()
-                                # print plug.get(param), local_path
                                 stockdata.append(plug.get(param)+' '+local_path)
                                 plug.set(param, local_path)
-        with open(stockfile, 'w')as fh:
-            fh.write('Stock data from %s\n\n'%(stockfile,))
-        with open(stockfile, 'a')as fh:
-            for data in stockdata:
-                fh.write(data+'\n')
+        if stockfile:
+            with open(stockfile, 'w')as fh:
+                fh.write('Stock data from %s\n\n' % stockfile)
+            with open(stockfile, 'a')as fh:
+                for data in stockdata:
+                    fh.write(data+'\n')

@@ -63,12 +63,11 @@ class InitMayaSettings(flow.Action):
         return False
 
     def run(self, button):
+        import logging
         from .organ_procs.assets.maya import apply_maya_settings
 
-        def messager(message):
-            print message
-
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+        logger = logging.getLogger('kabaret.organ')
+        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), logger.debug)
 
 
 class EmptyMayaContext(flow.Object):
@@ -78,8 +77,8 @@ class EmptyMayaContext(flow.Object):
 class Task(flow.Object, FolderMixin):
     ICON = 'task'
 
-    status = flow.Param(None, TaskStatus)
-    environment_namespace = flow.Computed()
+    status = flow.Param(None, TaskStatus).ui(hidden=True)
+    environment_namespace = flow.Computed().ui(hidden=True)
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
 
     def on_validate(self, rvs_file):

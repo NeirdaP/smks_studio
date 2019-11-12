@@ -1,13 +1,13 @@
-import force_raytrace
-import subdiv_tweak
-import bitmap_tweak
-import curves_tweak
-import directory_tweak
-import lightmesh_tweak
-import light_tweak
-import netmarboule_switch
-import proxy_tweak
-import stickerface
-import masking_tweak
-import plugin_switch
-import plugin_tweak
+from . import force_raytrace
+from . import subdiv_tweak
+from . import bitmap_tweak
+from . import curves_tweak
+from . import directory_tweak
+from . import lightmesh_tweak
+from . import light_tweak
+from . import netmarboule_switch
+from . import proxy_tweak
+from . import stickerface
+from . import masking_tweak
+from . import plugin_switch
+from . import plugin_tweak

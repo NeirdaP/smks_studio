@@ -317,13 +317,14 @@ class ExtendedCreateSelectorDialog(CreateSelectorDialog):
             script, None,
         )
         scene_names = dict([(name.split('@', 1)[0], name) for name in scenes.scene_names()])
+        keys = list(scene_names.keys())
         try:
-            selected_index = scene_names.keys().index(material_name)
+            selected_index = keys.index(material_name)
         except ValueError:
             selected_index = 0
         scene_name, ok = QtWidgets.QInputDialog.getItem(self, 'Pattern from VSL',
                                                     'Select the material from which you want to get the assignations',
-                                                    scene_names.keys(), selected_index, False)
+                                                    keys, selected_index, False)
         if not ok:
             raise RuntimeError("Aborted.")
         scene_name = scene_names[scene_name]

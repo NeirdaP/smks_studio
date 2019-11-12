@@ -63,10 +63,6 @@ class ExportCFXJob(MayaLocalJob):
         # We must ensure it exists and is reversionned first!
         archive = self._group.cfx_task.cfx_export
         archive.do_add_to_reversion()
-        # THE SERVER CAN'T HANDLE TOO QUICK close/open :( so:
-        print('---- PAUSING 2 SECONDS ---- (I know -___-)')
-        import time
-        time.sleep(2)
         return archive.get_direct_write_path()
     
     def get_cfx_set_patterns(self):

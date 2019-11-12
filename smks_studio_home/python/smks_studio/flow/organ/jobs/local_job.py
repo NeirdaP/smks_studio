@@ -79,6 +79,7 @@ class MyGroup(flow.Object):
 
 import logging
 import subprocess
+import os
 
 import kabaret.flow as flow
 
@@ -254,10 +255,28 @@ class OrganLocalJob(LocalJob):
                                                             subprocess.list2cmdline(command_args))
         env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
 
-        subprocess.Popen(command_args, shell=shell, env=env_dict)
+        return subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
 class MayaLocalJob(LocalJob):
+
+    _parent = flow.Parent(2)
+
+    log_filename = flow.Param('').ui(editable=False)
+
+    open_log = flow.Child(LocalJobLogEditAction)
+
+    def get_log_filename(self):
+        anim_path = self._parent.path()
+        log_path = os.path.normpath(
+            anim_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        i = 0
+        while os.path.isfile(log_path):
+            log_path = os.path.normpath(
+                anim_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
+            i = i + 1
+        self.log_filename.set(log_path)
+        return log_path
 
     def get_environment_namespace(self):
         return "Maya"
@@ -285,7 +304,8 @@ class MayaLocalJob(LocalJob):
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
-        subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
+
+        return subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
 
 
 class NukeLocalJob(LocalJob):
@@ -307,7 +327,7 @@ class NukeLocalJob(LocalJob):
 
         logging.getLogger('kabaret.smks_studio.nuke').debug('### NukeLocalJob Command Line ###\n' +
                                                             subprocess.list2cmdline(command_args))
-        subprocess.Popen(command_args, shell=shell, env=env_dict)
+        return subprocess.Popen(command_args, shell=shell, env=env_dict)
 
 
 class ClearJobsAction(flow.Action):

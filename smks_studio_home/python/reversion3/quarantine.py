@@ -3,14 +3,14 @@
     A command line tool to move revisions to a quarantine folder.
 
 '''
-
+from __future__ import print_function
 
 import sys
 import os
 import traceback
 from collections import defaultdict
 import datetime
-import argparse #@UnresolvedImport
+import argparse  # @UnresolvedImport
 
 
 DEFAULT_QUARANTINE_PATH = '../QUARANTINE'
@@ -20,11 +20,13 @@ def warn_err(msg):
     traceback.print_exc()
     print('!!! WARNING !!!!:\n  ', msg)
     
+
 def err_and_exit(err_message):
     print('!!! ERROR !!!:\n   ', err_message)
     print('')
     sys.exit(2)
     
+
 def get_args_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument("repo_path", help='Path of the Reversion Repository to traverse.')
@@ -55,7 +57,7 @@ def ensure_quarantine_path_exits(path):
         return
     
     if os.path.exists(path):
-        err_and_exit('Cannot create Quarantine path:', path)
+        err_and_exit('Cannot create Quarantine path:' + path)
     
     os.makedirs(path)
     
