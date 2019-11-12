@@ -299,6 +299,8 @@ class OpenRenderLayer(PDPlayer):
 
 
 class RenderLayers(flow.DynamicMap, FolderMixin):
+    ICON = 'folder'
+
     render = flow.Parent()
 
     explore = flow.Child(ExploreRenderLayersAction)

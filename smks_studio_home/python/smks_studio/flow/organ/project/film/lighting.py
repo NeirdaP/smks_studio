@@ -1025,6 +1025,8 @@ class LightingMayaShotTaskScene(MayaShotTaskScene):
 
 class OpenRenderShortcut(ActionMirror):
 
+    ICON = 'pdplayer'
+
     _lighting = flow.Parent()
 
     folder = flow.Param("", RenderChoice).watched(True)
@@ -1045,6 +1047,16 @@ class OpenRenderShortcut(ActionMirror):
         return self._lighting.layers
 
 
+class SubmitMusterShortcut(ActionMirror):
+    ICON = 'muster8'
+
+    _lighting = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitMusterShortcut, self).__init__(parent, name)
+        self._mirrored = self._lighting.render.submit
+
+
 class Lighting(ShotTask):
 
     ICON = 'lighting'
@@ -1054,7 +1066,7 @@ class Lighting(ShotTask):
     open_lighting = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     scene = flow.Child(LightingMayaShotTaskScene)
-    casting_stage = flow.Child(CastingVrakStage)
+    casting_stage = flow.Child(CastingVrakStage).ui(hidden=True)
     stage = flow.Child(LightingVrakStage)
     
     tools = flow.Child(MayaContextTools).ui(hidden=True)
@@ -1065,7 +1077,9 @@ class Lighting(ShotTask):
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
     layers = flow.Child(RenderGroupRenderLayers)
 
-    render = flow.Child(LightingMusterSubmit).ui(hidden=False)
+    with flow.group("Muster"):
+        submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
+        render = flow.Child(LightingMusterSubmit)
 
     log = flow.Child(EventLog).ui(hidden=True)
 

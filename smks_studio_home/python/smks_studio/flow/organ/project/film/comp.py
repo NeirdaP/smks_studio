@@ -758,6 +758,8 @@ class OpenNukeScriptAction(flow.Action):
 
 class OpenRenderShortcut(ActionMirror):
 
+    ICON = 'pdplayer'
+
     _comp = flow.Parent()
 
     folder = flow.Param("", RenderChoice).watched(True)
@@ -778,6 +780,17 @@ class OpenRenderShortcut(ActionMirror):
         return self._comp.layers
 
 
+class SubmitMusterShortcut(ActionMirror):
+
+    ICON = 'muster8'
+
+    _comp = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitMusterShortcut, self).__init__(parent, name)
+        self._mirrored = self._comp.muster_render_jobs.submit
+
+
 class Comp(ShotTask):
     """
     The Comp section manage Nuke Script file.
@@ -796,6 +809,8 @@ class Comp(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     layers = flow.Child(CompRenderLayers)
+
+    submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     muster_render_jobs = flow.Child(CompMusterSubmit)
 
     tools = flow.Child(CompContextTools).ui(hidden=True)
