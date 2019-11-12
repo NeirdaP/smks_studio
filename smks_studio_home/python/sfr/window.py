@@ -311,7 +311,7 @@ class Window(QtWidgets.QMainWindow):
         if unresolved:
             button = QtWidgets.QMessageBox.warning(self, "Unresolved",
                                                    "There is unresolved replacements. "
-                                                   "If you save now, <b>all these replacements will be processed</b>.</br>\n"
+                                                   "If you save now, <b>all these replacements will be processed</b>.<br/>\n"
                                                    "Are you sure to clone files now ?",
                                                    QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save)
             if button == QtWidgets.QMessageBox.Cancel:
