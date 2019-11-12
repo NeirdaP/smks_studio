@@ -21,14 +21,14 @@ class FolderChoice(flow.values.ChoiceValue):
     
     def __init__(self, parent, name):
         super(FolderChoice, self).__init__(parent, name)
-        self._folders_cache = []
+        self._folders_cache = dict()
     
     def choices(self):
         if not self._folders_cache:
             self._folders_cache = self._layer.products()
             if not self._folders_cache:
                 logging.getLogger('kabaret.smks_studio').debug("No available sequence")
-                return []
+                return dict()
             if not self.get():
                 self.set_default_value(next(iter(self._folders_cache.keys())))
                 for pass_folder in RenderLayer.DEFAULT_PASS:
@@ -38,6 +38,8 @@ class FolderChoice(flow.values.ChoiceValue):
         return self._folders_cache.keys()
 
     def get_folder_path(self):
+        if not self._folders_cache:
+            raise RuntimeError("Cannot find any folders")
         return self._folders_cache[self.get()][1]
 
 
@@ -232,10 +234,10 @@ class LayerChoice(flow.values.ChoiceValue):
 
     def __init__(self, parent, name):
         super(LayerChoice, self).__init__(parent, name)
-        self._folders_cache = []
+        self._folders_cache = dict()
 
     def refresh(self):
-        self._folders_cache = []
+        self._folders_cache = dict()
         self.choices()
 
     def choices(self):
@@ -243,12 +245,12 @@ class LayerChoice(flow.values.ChoiceValue):
             layer_name = self._open_render.folder.get()
 
             if not self._open_render.get_layers().has_mapped_name(layer_name):
-                return []
+                return dict()
             layer = self._open_render.get_layers().get_mapped(layer_name)
             self._folders_cache = layer.products()
             if not self._folders_cache:
                 logging.getLogger('kabaret.smks_studio').debug("No available sequence")
-                return []
+                return dict()
             if not self.get():
                 self.set_default_value(next(iter(self._folders_cache.keys())))
                 for pass_folder in RenderLayer.DEFAULT_PASS:
@@ -258,6 +260,8 @@ class LayerChoice(flow.values.ChoiceValue):
         return sorted(self._folders_cache.keys())
 
     def get_folder(self):
+        if not self._folders_cache:
+            raise RuntimeError("Cannot find any folders")
         return self._folders_cache[self.get()][1]
 
 
