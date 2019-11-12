@@ -438,3 +438,8 @@ class ShadAnim(AssetTask):
 
     def summary(self):
         return self.for_anim_scene.summary()
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.SETUP]

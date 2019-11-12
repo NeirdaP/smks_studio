@@ -146,3 +146,8 @@ class Facial(AssetTask):
 
     def summary(self):
         return self.scene.summary()
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.MOD, UserDepartments.SETUP]

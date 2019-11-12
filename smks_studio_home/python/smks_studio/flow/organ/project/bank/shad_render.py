@@ -227,3 +227,8 @@ class ShadRender(AssetTask):
 
     goto_work_case = flow.Child(GotoWorkCaseAction)
     goto_use_case = flow.Child(GotoUseCaseAction).ui(hidden=True)
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.SHADING]
