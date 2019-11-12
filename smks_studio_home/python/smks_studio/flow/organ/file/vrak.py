@@ -9,7 +9,7 @@ from ..action.vrak import VrakEdit
 
 class InitializeVrakAction(flow.Action):
 
-    ICON = ('icons.gui', 'plus-sign-in-a-black-circle')
+    ICON = 'init-file'
 
     _vrak = flow.Parent()
 
@@ -38,7 +38,7 @@ class VrakStage(ReversionFile):
     ICON = 'vrak'
 
     initialize = flow.Child(InitializeVrakAction)
-    vrak_edit = flow.Child(VrakEdit).ui(label='Open in VRak')
+    vrak_edit = flow.Child(VrakEdit).ui(label='Open in VRak', hidden=True)
 
     def path_extension(self):
         return 'vrak'

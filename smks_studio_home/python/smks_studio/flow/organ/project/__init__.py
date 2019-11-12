@@ -5,6 +5,7 @@ OrganProject
 import os
 
 import kabaret.flow as flow
+from .preprod import Preprod
 from .bank import Banks
 from .edith import Edith
 from .film import Films
@@ -55,6 +56,8 @@ class User(flow.Object):
 
 
 class Team(flow.DynamicMap):
+
+    ICON = ('icons.gui', 'group-profile-users')
 
     def __init__(self, parent, name):
         super(Team, self).__init__(parent, name)
@@ -109,6 +112,7 @@ class OrganProject(flow.Object, FolderMixin):
     open = flow.Child(Launchers).ui(hidden=True)
 
     vraks = flow.Child(ProjVraks)
+    preprod = flow.Child(Preprod).ui(columns_width=(30,70), auto_fit=False)
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
 
