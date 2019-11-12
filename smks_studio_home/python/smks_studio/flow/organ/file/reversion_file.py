@@ -51,10 +51,10 @@ class _AbstractPublishAction(flow.Action):
         raise NotImplementedError
 
     def allow_context(self, context):
-        return self._file_object().is_reversioned.get() and self._file_object().can_publish()
+        return self._file_object().is_reversionned.get() and self._file_object().can_publish()
 
     def get_buttons(self):
-        if not self._file_object().is_reversioned.get():
+        if not self._file_object().is_reversionned.get():
             self.message.set('The file is not Reversioned, cannot publish it.')
             return [self._CANCEL_BUTTON]
         elif not self._file_object().can_publish():
@@ -159,7 +159,7 @@ class ValidateLastVersion(flow.Action):
     ICON = 'rvs_valid'
 
     def allow_context(self, context):
-        return not self._reversionned_object.locked_by.get()
+        return self._reversionned_object.is_reversionned.get() and not self._reversionned_object.locked_by.get()
 
     def needs_dialog(self):
         return False
@@ -421,7 +421,7 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
         self._entries_cache = OrderedDict()
         show_revisions = self._show_revisions.get() and True or False
         rvs = self._file.get_client()
-        if not rvs.is_reversioned:
+        if not rvs.is_reversionned:
             return {}
 
         rows = self._file.get_client().get_entries(not show_revisions, None)
@@ -588,7 +588,7 @@ class PublishScenesAction(flow.Action):
         return [
             scene
             for scene in scenes
-            if scene.exists.get() and (not scene.is_reversioned.get() or scene.locked_by.get())
+            if scene.exists.get() and (not scene.is_reversionned.get() or scene.locked_by.get())
         ]
 
     def get_buttons(self):
@@ -634,10 +634,10 @@ class AddToReVersionAction(flow.Action):
             return
         if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.TECH):
             return False
-        return not self._file.is_reversioned.get()
+        return not self._file.is_reversionned.get()
 
     def get_buttons(self):
-        if self._file.is_reversioned.get():
+        if self._file.is_reversionned.get():
             self.message.set('The file is already under ReVersion.')
             return [self.CANCEL_BUTTON]
         else:
@@ -663,7 +663,7 @@ class StealWorkAction(flow.Action):
     _NOTHING_BUTTON = 'Ok :/'
 
     def allow_context(self, context):
-        if not self._file.is_reversioned.get():
+        if not self._file.is_reversionned.get():
             return False
 
         locker, has_lock = self._file.get_lock_infos()
@@ -675,7 +675,7 @@ class StealWorkAction(flow.Action):
         return True
 
     def get_buttons(self):
-        if not self._file.is_reversioned.get():
+        if not self._file.is_reversionned.get():
             self.message.set('Cannot steal: file is not reversioned!')
             return [self._NOTHING_BUTTON]
 
@@ -721,7 +721,7 @@ class TrashWorkAction(flow.Action):
     _NOTHING_BUTTON = 'Ok :/'
 
     def allow_context(self, context):
-        if not self._file.is_reversioned.get():
+        if not self._file.is_reversionned.get():
             return False
 
         locker, has_lock = self._file.get_lock_infos()
@@ -733,7 +733,7 @@ class TrashWorkAction(flow.Action):
         return False
 
     def get_buttons(self):
-        if not self._file.is_reversioned.get():
+        if not self._file.is_reversionned.get():
             self.message.set('Cannot trash: file is not revresioned.')
             return [self._NOTHING_BUTTON]
 
@@ -773,7 +773,7 @@ class _Reversion_MIXIN(object):
     '''
     This mixin must be inherited along with an Object with the interface:
         _parent -> Parent
-        is_reversioned -> Dirty
+        is_reversionned -> Dirty
         add_to_reversion -> Child Action
         locked_by -> Dirty
         steal_work -> Child Action
@@ -796,8 +796,8 @@ class _Reversion_MIXIN(object):
             self.touch()
 
     def compute_child_value(self, child_value):
-        if child_value == self.is_reversioned:
-            self._compute_is_reversioned()
+        if child_value == self.is_reversionned:
+            self._compute_is_reversionned()
 
         elif child_value == self.locked_by:
             self._compute_locked_by()
@@ -805,13 +805,13 @@ class _Reversion_MIXIN(object):
         else:
             super(_Reversion_MIXIN, self).compute_child_value(child_value)
 
-    def _compute_is_reversioned(self):
+    def _compute_is_reversionned(self):
         rvs = self.get_client()
-        self.is_reversioned.set(rvs.is_reversioned)
+        self.is_reversionned.set(rvs.is_reversionned)
 
     def _compute_locked_by(self):
         rvs = self.get_client()
-        if not rvs.is_reversioned:
+        if not rvs.is_reversionned:
             self.locked_by.set(None)
         else:
             self.locked_by.set(rvs.get_locker(force_read=True))
@@ -819,11 +819,11 @@ class _Reversion_MIXIN(object):
     def do_add_to_reversion(self):
         self.path_ensure_exists()
         rvs = self.get_client()
-        if rvs.is_reversioned:
+        if rvs.is_reversionned:
             return
         rvs.add_to_reversion()
         self.history.touch()
-        self.is_reversioned.touch()
+        self.is_reversionned.touch()
         self.exists.touch()
         self.touch()
         self._mng.parent.touch()
@@ -851,7 +851,7 @@ class _Reversion_MIXIN(object):
             message += '\nversion=VALIDATE'
 
         rvs = self.get_client()
-        if not rvs.is_reversioned:
+        if not rvs.is_reversionned:
             self.do_add_to_reversion()
         else:
             msg, ok = rvs.publish(message)
@@ -936,7 +936,7 @@ class _Reversion_MIXIN(object):
                      '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', 'dead_file')
             sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
                       "</tr></table>"
-        elif not self.is_reversioned.get():
+        elif not self.is_reversionned.get():
             sum_up = '<table><tr>' \
                      '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', 'dead_file')
             sum_up += "<td valign=\"middle\"><font color='#C42'> Not reversionned</font></td>" \
@@ -945,7 +945,7 @@ class _Reversion_MIXIN(object):
             locker, is_you = self.get_lock_infos()
             if locker:
                 if is_you:
-                    owner = ("edit", "#AFC", "<b>You are working on</b>")
+                    owner = ("edit", "#9FB", "<b>You are working on</b>")
                 else:
                     owner = ("lock", "#F85", locker)
                 sum_up = '<table><tr>' \
@@ -1301,6 +1301,9 @@ class OpenHistoryAction(flow.Action):
 
     OK = 'Close'
 
+    def allow_context(self, context):
+        return self._file.is_reversionned.get()
+
     def columns(self):
         return self.versions.columns()
 
@@ -1318,9 +1321,6 @@ class OpenHistoryAction(flow.Action):
 
     def mapped_items(self):
         return self.versions.mapped_items()
-
-    def allow_context(self, context):
-        return True
 
     def needs_dialog(self):
         return True
@@ -1344,19 +1344,20 @@ class ReversionFile(_Reversion_MIXIN, File):
 
     _push_and_publish = flow.Child(PushAndPublishAction)
 
-    is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
-    add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
+    with flow.group("ReVersion"):
+        is_reversionned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
+        add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
+        locked_by = flow.Computed(cached=False).ui(hidden=True)
+        steal_work = flow.Child(StealWorkAction)
+        trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
+        history = flow.Child(HistoryGroup).ui(hidden=True)
+        open_history = flow.Child(OpenHistoryAction).ui(hidden=True)
 
-    locked_by = flow.Computed(cached=False).ui(hidden=True)
-    steal_work = flow.Child(StealWorkAction)
-    trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
-    history = flow.Child(HistoryGroup).ui(hidden=True)
-    open_history = flow.Child(OpenHistoryAction).ui(hidden=True)
+        publish = flow.Child(PublishSceneAction)
+        validate_last_version = flow.Child(ValidateLastVersion).ui(hidden=True)
 
-    publish = flow.Child(PublishSceneAction)
-    validate_last_version = flow.Child(ValidateLastVersion).ui(hidden=True)
-
-    push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
+    with flow.group("Local Mode"):
+        push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
 
     with flow.group('utils'):
         dependencies = flow.Child(File.dependencies.related_type)
@@ -1373,7 +1374,7 @@ class ReversionFile(_Reversion_MIXIN, File):
             sum_up = ""
             if not self.exists.get():
                 sum_up = "<font color='#C42'>File not initialized.</font>"
-            elif not self.is_reversioned.get():
+            elif not self.is_reversionned.get():
                 sum_up = "<font color='#C42'>File not reversionned.</font>"
             else:
                 locker, is_you = self.get_lock_infos()
@@ -1401,7 +1402,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
 
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
     exists = flow.Computed().ui(hidden=True)
-    is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
+    is_reversionned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
     add_to_reversion = flow.Child(AddToReVersionAction)
 
     locked_by = flow.Computed(cached=False).ui(hidden=True)
@@ -1437,7 +1438,7 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
             sum_up = ""
             if not self.exists.get():
                 sum_up = "<font color='#C42'>File not initialized.</font>"
-            elif not self.is_reversioned.get():
+            elif not self.is_reversionned.get():
                 sum_up = "<font color='#C42'>File not reversionned.</font>"
             else:
                 locker, is_you = self.get_lock_infos()
