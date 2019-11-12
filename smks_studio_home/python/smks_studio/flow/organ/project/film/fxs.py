@@ -415,7 +415,7 @@ class FxScenes(flow.Map, FolderMixin):
     def _get_row_data(self, name, child):
         exists = child.exists.get()
         if exists:
-            is_reversionned = child.is_reversioned.get()
+            is_reversionned = child.is_reversionned.get()
             if is_reversionned:
                 locker, is_me = child.get_lock_infos()
                 if locker:

@@ -165,6 +165,8 @@ class RemoveCustomEnvironment(flow.Action):
 
 class EnvironmentManager(flow.Object):
 
+    ICON = 'settings'
+
     add_custom_environment = flow.Child(AddCustomEnvironment)
     remove_custom_environment = flow.Child(RemoveCustomEnvironment).ui(hidden=True)
     environments = flow.Child(EnvironmentsMap)
