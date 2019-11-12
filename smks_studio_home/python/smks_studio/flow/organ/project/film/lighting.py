@@ -2,20 +2,24 @@
 
 import os
 import shutil
+import logging
 
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...file.vrak import VrakStage
+from ...file.browsing.browser import PDPlayer
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...utils.python import get_call_script
+from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
-from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset, OpenLibraryBrowserAction, \
-    MayaToolActionScript, SupaSaveClientAction
 
-from .render import RenderLayer, RenderLayers, LightingMusterSubmit
+from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset, SupaSaveClientAction, \
+    MayaToolActionScript
+
+from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoice, LayerChoice
 
 
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
@@ -119,7 +123,7 @@ class InitMode(flow.values.ChoiceValue):
 
 class InitLightingJob(MayaLocalJob):
     
-    _lighting = flow.Parent(3)
+    _lighting = flow.Parent(2)
     
     init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
     init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
@@ -209,6 +213,10 @@ class InitLightingJob(MayaLocalJob):
 
 class SubmitInitializeAction(RunJobAction):
 
+    ICON = 'init-file'
+
+    _lighting = flow.Parent()
+
     init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
     init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
 
@@ -217,6 +225,9 @@ class SubmitInitializeAction(RunJobAction):
 
     def get_buttons(self):
         return ['Confirm']
+
+    def _get_jobs(self, button):
+        return self._lighting.init_jobs
 
     def _configure_job(self, job, button):
         job.init_vrak.set(self.init_vrak.get())
@@ -233,6 +244,7 @@ class SubmitInitializeAction(RunJobAction):
         job.init_scene.set(InitMode.INIT_IF_MISSING)
         job.submit()
 
+
 class InitializeJobs(Jobs):
 
     @classmethod
@@ -242,16 +254,8 @@ class InitializeJobs(Jobs):
     def _update_stats(self, message):
         message.set('No Statistic for Lighting init :/')
 
-class InitializeGroup(flow.Object):
 
-    ICON = 'job'
-
-    anim = flow.Parent()
-    
-    submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
-
-class OnValidateParams(flow.Object):
+class OnValidateParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
@@ -842,7 +846,7 @@ class LightingRenderLayer(RenderLayer):
 
 
 class RenderGroupRenderLayers(RenderLayers):
-    
+
     lighting = flow.Parent()
     
     def path_dirname(self):
@@ -864,10 +868,8 @@ class RenderGroupRenderLayers(RenderLayers):
 
 
 class InitializeFromAnimAction(flow.Action):
-    
-    SHOW_IN_PARENT_INLINE = False
-    
-    _lighting = flow.Parent()
+    ICON = 'init-file'
+    _lighting = flow.Parent(2)
     
     def get_buttons(self):
         self.message.set('Will init Lighting Scene by copying Anim scene.')
@@ -895,97 +897,6 @@ class InitializeFromAnimAction(flow.Action):
         except OSError:
             import traceback
             self.message.set(traceback.format_exc())
-
-
-class RenderChoices(flow.values.ChoiceValue):
-
-    _lighting = flow.Parent(2)
-
-    def __init__(self, name, parent):
-        super(RenderChoices, self).__init__(name, parent)
-        self.folders = {}
-
-    def choices(self):
-        if not self.folders:
-            self.folders.clear()
-            renders = self._lighting.layers.mapped_names()
-            if renders:
-                for render_name in renders:
-                    render = self._lighting.layers.get_mapped(render_name)
-                    history = render.history.mapped_names()
-                    if history:
-                        entry = render.history.get_mapped(history[0])
-                        content = entry.content.mapped_names()
-                        if content:
-                            self.folders[render_name] = entry.content.get_mapped(content[0])
-        return self.folders.keys()
-
-    def get_folder_to_open(self):
-        try:
-            return self.folders[self.get()]
-        except KeyError:
-            return None
-
-
-class LayerChoice(flow.values.ChoiceValue):
-    _lighting = flow.Parent(2)
-    _open_render = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(LayerChoice, self).__init__(parent, name)
-        self._folders_cache = []
-
-    def choices(self):
-        if not self._folders_cache:
-            layer_name = self._open_render.folder.get()
-            if not self._lighting.layers.has_mapped_name(layer_name):
-                return []
-            layer = self._lighting.layers.get_mapped(layer_name)
-            self._folders_cache = sorted(
-                layer.find_sequence_folders(layer.path(), layer.get_extension()))
-            if not self.get():
-                self.set_default_value(self._folders_cache[0])
-                for pass_folder in RenderLayer.DEFAULT_PASS:
-                    if pass_folder in self._folders_cache:
-                        self.set_default_value(pass_folder)
-                        break
-        return self._folders_cache
-
-
-class OpenRender(flow.Action):
-
-    _lighting = flow.Parent()
-    folder = flow.Param("", RenderChoices).watched(True)
-    layer = flow.Param("", LayerChoice)
-
-    CANCEL_BTN = 'Cancel'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        content = self.folder.choices()
-        if content:
-            self.message.set("Choose a folder:")
-            return [self.CANCEL_BTN, 'PDPlayer']
-        self.message.set("No folder to open :(...")
-        return [self.CANCEL_BTN]
-
-    def run(self, button):
-        if button == self.CANCEL_BTN:
-            return self.get_result()
-        folder_to_open = self.folder.get_folder_to_open()
-        if folder_to_open:
-            return folder_to_open.pd_player.run("")
-        else:
-            self.message.set("Please choose a folder")
-            return self.get_result(close=False)
-
-    def child_value_changed(self, child_value):
-        if child_value is self.folder:
-            self.layer.touch()
-        else:
-            super(OpenRender, self).child_value_changed(child_value)
 
 
 class OpenSceneAction(flow.Action):
@@ -1088,19 +999,59 @@ class ExportVrayAttributesAction(RunJobAction):
         job.publish_n_validate_after_export.set(self.publish_n_validate_after_export.get())
 
 
+class InitializeLightingScene(ActionMirror):
+
+    ICON = 'init-file'
+
+    init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
+    init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
+
+    _lighting = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(InitializeLightingScene, self).__init__(parent, name)
+        self._mirrored = self._lighting.initialize
+
+
 class LightingMayaShotTaskScene(MayaShotTaskScene):
 
     ICON = 'maya_lighting'
 
+    initialize = flow.Child(InitializeLightingScene)
+    initialize_from_anim = flow.Child(InitializeFromAnimAction).ui(hidden=True)
     _export_vray_attributes = flow.Child(ExportVrayAttributesAction)
     export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs).ui(hidden=True)
+
+
+class OpenRenderShortcut(ActionMirror):
+
+    _lighting = flow.Parent()
+
+    folder = flow.Param("", RenderChoice).watched(True)
+    layer = flow.Param("", LayerChoice)
+
+    def __init__(self, parent, name):
+        super(OpenRenderShortcut, self).__init__(parent, name)
+        self._mirrored = self._lighting.layers.open_render
+
+    def child_value_changed(self, child_value):
+        if child_value is self.folder:
+            self.layer.refresh()
+            self.layer.touch()
+        else:
+            super(OpenRenderShortcut, self).child_value_changed(child_value)
+
+    def get_layers(self):
+        return self._lighting.layers
 
 
 class Lighting(ShotTask):
 
     ICON = 'lighting'
 
-    open_lighting = flow.Child(OpenSceneAction).ui(default=True)
+    initialize = flow.Child(SubmitInitializeAction).ui(hidden=True, label="Initialize All")
+    init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
+    open_lighting = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     scene = flow.Child(LightingMayaShotTaskScene)
     casting_stage = flow.Child(CastingVrakStage)
@@ -1108,13 +1059,10 @@ class Lighting(ShotTask):
     
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
-
-    initialize = flow.Child(InitializeGroup)
-    initialize_from_anim = flow.Child(InitializeFromAnimAction).ui(hidden=True)
     
     on_validate_options = flow.Child(OnValidateParams)
 
-    open_render = flow.Child(OpenRender)
+    open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
     layers = flow.Child(RenderGroupRenderLayers)
 
     render = flow.Child(LightingMusterSubmit).ui(hidden=False)

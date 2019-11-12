@@ -9,16 +9,18 @@ from ...file.browsing.browser import Browser
 from ...file.reviewable import ReviewableFolder
 from ...file.afterfx import AfterFXScript, InitializeScriptAction
 
+from ...utils.flow_utils import ActionMirror, OnValidateOptions
 
 from .shot_task import ShotTask
 from ...event_log import EventLog
 
 
-class OnValidateParams(flow.Object):
+class OnValidateParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
     create_new_render_version = flow.Param(True).ui(editor='bool')
+
 
 class PolishRenderedSequences(Browser):
     
@@ -33,7 +35,7 @@ class ShowPathAction(flow.Action):
     _folder = flow.Parent()
     
     def get_folder_path(self):
-        work_path = self._folder.polish.create_new_render_version.get_output_sequence()
+        work_path = self._folder.polish.script.create_new_render_version.get_output_sequence()
         try:
             os.makedirs(os.path.dirname(work_path))
         except OSError:
@@ -50,10 +52,73 @@ class ShowPathAction(flow.Action):
         pass
 
 
+class RenderVersion(flow.values.ChoiceValue):
+    DEFAULT = '<New Version>'
+
+    _create_action = flow.Parent()
+
+    def choices(self):
+        script = self._create_action._polish.script
+        versions = script.get_incremental_versions()
+        next = script.get_next_version(versions) + ' (Will be created)'
+        return [next] + versions
+
+    def set_new_version(self):
+        self.set(self.choices()[0])
+
+    def get(self):
+        v = super(RenderVersion, self).get()
+        choices = self.choices()
+        if v not in choices:
+            v = choices[0]
+        return v
+
+    def set(self, value):
+        choices = self.choices()
+        if value not in choices:
+            value = choices[0]
+        super(RenderVersion, self).set(value)
+
+    def resolve_version(self):
+        value = self.get()
+        if value == self.DEFAULT:
+            value = self.choices()[0]
+
+        if '(' in value:
+            return value.split('(', 1)[0].strip()
+
+        return value
+
+
+class CreateNewRenderVersionAction(flow.Action):
+
+    _polish = flow.Parent(2)
+
+    version_to_create = flow.Param(RenderVersion.DEFAULT, RenderVersion)
+
+    CANCEL, OK, NEW_VERSION = 'Cancel', 'Ok', '_new_version_'
+
+    def get_script_path_no_version(self):
+        return self._polish.script.filename.get()
+
+    def run(self, button):
+        if button == self.NEW_VERSION:
+            self.version_to_create.set_new_version()
+
+        version = self.version_to_create.resolve_version()
+
+        output_folder = self._polish.create_new_render_folder(version)
+        self._polish.script.create_render(output_folder)
+
+        self._polish.render.touch()
+        self._polish.render.history.touch()
+
+
 class PolishRenderFolder(ReviewableFolder):
     
     polish = flow.Parent()
-    
+    create_new_render_version = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
+
     show_path = flow.Child(ShowPathAction)
     
     def path_dirname(self):
@@ -69,71 +134,6 @@ class PolishRenderFolder(ReviewableFolder):
         film_name = film.name()
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish-Render'
-
-
-class RenderVersion(flow.values.ChoiceValue):
-
-    DEFAULT = '<New Version>'
-
-    _create_action = flow.Parent()
-
-    def choices(self):
-        script = self._create_action._polish.script
-        versions = script.get_incremental_versions()
-        next = script.get_next_version(versions) + ' (Will be created)'
-        return [next]+versions
-
-    def set_new_version(self):
-        self.set(self.choices()[0])
-
-    def get(self):
-        v = super(RenderVersion, self).get()
-        choices = self.choices()
-        if v not in choices:
-            v = choices[0]
-        return v
-    
-    def set(self, value):
-        choices = self.choices()
-        if value not in choices:
-            value = choices[0]
-        super(RenderVersion, self).set(value)
-
-    def resolve_version(self):
-        value = self.get()
-        if value == self.DEFAULT:
-            value = self.choices()[0]
-
-        if '(' in value:
-            return value.split('(',1)[0].strip()
-
-        return value
-
-
-class CreateNewRenderVersionAction(flow.Action):
-    
-    SHOW_IN_PARENT_INLINE = False
-
-    _polish = flow.Parent()
-    
-    version_to_create = flow.Param(RenderVersion.DEFAULT, RenderVersion)
-
-    CANCEL, OK, NEW_VERSION = 'Cancel', 'Ok', '_new_version_'
-    
-    def get_script_path_no_version(self):
-        return self._polish.script.filename.get()
-            
-    def run(self, button):
-        if button == self.NEW_VERSION:
-            self.version_to_create.set_new_version()
-
-        version = self.version_to_create.resolve_version()
-        
-        output_folder = self._polish.create_new_render_folder(version)
-        self._polish.script.create_render(output_folder)
-
-        self._polish.render.touch()
-        self._polish.render.history.touch()
 
 
 class PolishInputChoices(flow.values.MultiChoiceValue):
@@ -185,6 +185,8 @@ class PolishTaskScript(AfterFXScript):
     initialize = flow.Child(InitializePolishAction)
     add_input = flow.Child(AddPolishInputsAction)
 
+
+
     def path_basename(self):
         ext = self.path_extension()
         
@@ -207,35 +209,26 @@ class PolishTaskScript(AfterFXScript):
         return products
 
 
-class OpenAEScriptAction(flow.Action):
+class OpenAEScriptAction(ActionMirror):
 
     ICON = "afterfx"
     SHOW_IN_PARENT_INLINE = True
 
     _polish_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._polish_parent.script.edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._polish_parent.script.edit.get_buttons()
-        self.message.set(self._polish_parent.script.edit.message.get())
-        return buttons
-
-    def run(self, button):
-        return self._polish_parent.script.edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenAEScriptAction, self).__init__(parent, name)
+        self._mirrored = self._polish_parent.script.edit
 
 
 class Polish(ShotTask):
 
-    open_polish = flow.Child(OpenAEScriptAction).ui(default="True")
+    open_polish = flow.Child(OpenAEScriptAction).ui(default="True", hidden=True)
 
     script = flow.Child(PolishTaskScript)
     on_validate_options = flow.Child(OnValidateParams)
 
-    create_new_render_version = flow.Child(CreateNewRenderVersionAction)
     render = flow.Child(PolishRenderFolder).ui(label='Render Folder')
-    images = flow.Child(PolishRenderedSequences)
 
     log = flow.Child(EventLog).ui(hidden=True)
 
