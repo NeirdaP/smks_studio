@@ -98,7 +98,58 @@ class OnValidateOptions(flow.Object):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
+        if not ui.get('hidden'):
+            ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
+
+    def summary(self):
+        result = []
+        oid = self.oid()
+        session = self.root().session()
+        relations, mapped_names = session.cmds.Flow.ls(oid)
+        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+            if relation_type == 'Param':
+                child_oid = '/'.join((oid, relation_name))
+                value = session.cmds.Flow.get_value(child_oid)
+                try:
+                    boolean = bool(value)
+                except (ValueError, TypeError):
+                    continue
+                else:
+                    value = "<font color='#0A0'>ON</font>" if boolean else "<font color='#A00'>OFF</font>"
+                result.append("\t%s:\t%s" % (relation_name.replace('_', ' ').title(), value))
+        return '<ul>%s</ul>' % '\n'.join(['<li>%s</li>' % item for item in result])
 
 
+class ActionMirror(flow.Action):
 
+    def __init__(self, parent, name):
+        super(ActionMirror, self).__init__(parent, name)
+        self._mirrored = None
+
+    def set_mirrored_action(self, action):
+        self._mirrored = action
+
+    def allow_context(self, context):
+        if not self._mirrored:
+            logging.getLogger('kabaret').debug("No mirrored action set !")
+            return False
+        return self._mirrored.allow_context(context)
+
+    def needs_dialog(self):
+        return self._mirrored.needs_dialog()
+
+    def get_buttons(self):
+        result = self._mirrored.get_buttons()
+        self.message.set_default_value(self._mirrored.message.get())
+        return result
+
+    def run(self, button):
+        result = self._mirrored.run(button)
+        self.message.set_default_value(self._mirrored.message.get())
+        return result
+
+    def _fill_ui(self, ui):
+        new_ui = self.root().session().cmds.Flow.get_object_ui(self._mirrored.oid())
+        for key, value in new_ui.items():
+            if value is not None and ui[key] is None:
+                ui[key] = value

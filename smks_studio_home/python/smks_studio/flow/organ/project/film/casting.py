@@ -374,8 +374,9 @@ class ToggleMoreInfosAction(flow.Action):
         self._casting.do_toggle_more_infos()
         self._casting.touch()
 
-class InitializeAllHairAction(flow.Action):
 
+class InitializeAllHairAction(flow.Action):
+    ICON = 'init-file'
     _casting = flow.Parent()
 
     def get_buttons(self):
@@ -419,7 +420,7 @@ class BakeAllHairAction(flow.Action):
                 casted_item.hair.bake_hair.submit.run(None)
 
 class InitializeAllForCFXAction(flow.Action):
-    
+    ICON = 'init-file'
     _casting = flow.Parent()
     
     def get_buttons(self):

@@ -228,7 +228,7 @@ class UnversionnedMayaScene(RenderGroupFile):
 
     ICON = 'maya'
 
-    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
+    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya').ui(hidden=True)
 
     def path_extension(self):
         return 'ma'

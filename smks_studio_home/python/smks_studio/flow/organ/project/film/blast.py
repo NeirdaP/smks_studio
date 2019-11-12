@@ -635,7 +635,7 @@ class PublishBlastAction(flow.Action):
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
-        if not anim_scene.is_reversioned.get() or not anim_scene.can_publish():
+        if not anim_scene.is_reversionned.get() or not anim_scene.can_publish():
             raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
         try:
             anim_scene.do_publish(publish_message_with_version, validate)
@@ -649,7 +649,7 @@ class PublishBlastAction(flow.Action):
             anim_scene.history.touch()
 
         # Create the blast folder revision and copy files to it:
-        if not blast_folder.is_reversioned.get():
+        if not blast_folder.is_reversionned.get():
             blast_folder.do_add_to_reversion()
 
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
