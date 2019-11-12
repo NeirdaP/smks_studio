@@ -33,6 +33,8 @@ class ReviewsFolder(Folder):
         return os.path.dirname(self._folder.path())
 
     def get_first_frame_full_path(self):
+        if not os.path.isdir(self.path()):
+            return ''
         last = sorted(os.listdir(self.path()))[-1]
         folder = os.path.join(self.path(), last)
         return folder

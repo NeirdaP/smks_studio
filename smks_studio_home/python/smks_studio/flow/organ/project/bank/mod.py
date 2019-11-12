@@ -9,16 +9,19 @@ from ...action.maya_client_actions import (
 )
 from ...event_log import EventLog
 
-from ...utils.flow_utils import OnValidateOptions
+from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
 # smks_studio.organ imports
 
 
 class InitializeModAction(flow.Action):
+
+    ICON = 'init-file'
     
     CANCEL, OK, RESET = 'Cancel', 'Create', 'Reset'
 
     _mod_scene = flow.Parent()
+    _mod = flow.Parent(2)
 
     def allow_context(self, context):
         return True
@@ -47,6 +50,8 @@ class InitializeModAction(flow.Action):
         utils.ensure_file_content(filename, file_content, add_to_reversion=True,
                                   force=button and 'Reset' in button)
         self._mod_scene.touch()
+        self._mod.touch()
+        return self.get_result(goto=self._mod.oid())
 
 
 class MayaContextTools(MayaContext):
@@ -64,26 +69,16 @@ class OnValidateParams(OnValidateOptions):
     initialize_missing_setup = flow.Param(True).ui(editor='bool').ui(label='Init Setup if it does not exists')
 
 
-class OpenSceneAction(flow.Action):
+class OpenSceneAction(ActionMirror):
 
     ICON = "maya_mod"
     SHOW_IN_PARENT_INLINE = True
 
     _mod_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._mod_parent.scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._mod_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._mod_parent.scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        if not self._mod_parent.scene.exists.get():
-            self._mod_parent.scene.initialize.run('')
-            self._mod_parent.touch()
-        return self._mod_parent.scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._mod_parent.scene.maya_edit
 
 
 class ModMayaTaskScene(MayaTaskScene):
@@ -92,11 +87,22 @@ class ModMayaTaskScene(MayaTaskScene):
     initialize = flow.Child(InitializeModAction)
 
 
+class InitializeShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _mod = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(InitializeShortcut, self).__init__(parent, name)
+        self._mirrored = self._mod.scene.initialize
+
+
 class Mod(AssetTask):
 
     ICON = 'mod'
 
-    open_mod = flow.Child(OpenSceneAction).ui(default=True)
+    initialize = flow.Child(InitializeShortcut).ui(hidden=True)
+    open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     scene = flow.Child(ModMayaTaskScene)
 

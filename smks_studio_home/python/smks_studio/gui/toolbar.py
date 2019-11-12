@@ -159,9 +159,10 @@ class SmksSessionToolBar(SessionToolBar):
         pass
 
     def update_user_picture(self):
+        username = self.session.session_uid().split(':')[0]
         settings = QtCore.QSettings()
         settings.beginGroup('user_image')
-        icon_path = self.user.picture if self.user else None
+        icon_path = settings.value(username)
         settings.endGroup()
 
         if icon_path and os.path.exists(icon_path):
@@ -322,7 +323,7 @@ class SmksSessionToolBar(SessionToolBar):
         font, ok = QtWidgets.QFontDialog.getFont(font, self, "Change CSS")
         if ok:
             settings.setValue('font', font)
-        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
+            StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
 
     def load_settings(self):
         filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Settings File",

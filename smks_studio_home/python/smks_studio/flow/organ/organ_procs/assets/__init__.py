@@ -121,7 +121,8 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     maya.save_scene(messager)
 
     utils.publish_file(shad_anim_scene, 'Initialized from Setup', True, messager)
-    
+
+
 def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=None):
     messager = messager or print_message
     
@@ -201,7 +202,8 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
 #    maya.save_scene_as(for_anim_scene, messager)
 #    
 #    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
-    
+
+
 def update_for_anim(maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene,
                     bksn_static_set_name, static_cache, static_cache_write_path, before_reap_script, messager):

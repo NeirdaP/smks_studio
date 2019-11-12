@@ -21,10 +21,8 @@ def install_python_environment():
     system_python_dir = os.getenv("PYTHONDIR", DEFAULT_PYTHON_DIR)
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
-        log("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
         return
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    log("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % activate_this + "=" * 20)
     exec(open(activate_this).read(), {'__file__': activate_this})
     sys.path.append(SMKS_PYTHON_PATH)
 
@@ -66,15 +64,17 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                 cluster_args = json.loads(cluster_args)
 
                 self.cmds.Cluster.connect(*cluster_args)
+                self.env_oid = ""
+                self.env = None
+
+            def get_executable(self, job):
+                # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
-
-            def get_executable(self):
-                log('######### EXECUTING CLIENT ACTION OBJECT %r' % self.env_oid)
-
-                # execute the script
                 try:
-                    return self.env.find_exe()
+                    executable = os.path.abspath(os.path.join(self.env.install_path.get(), 'bin', 'render.exe'))
+                    log(executable)
+                    return executable
                 except Exception as err:
                     import traceback
                     import time
@@ -86,7 +86,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                 return None
 
         self.WorkerSession = WorkerSession
-
+        self.session = None
         self.setID(2048)
         self.setName("SMKS Maya")
         self.setIconFilename("maya.png")
@@ -399,11 +399,15 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         return renderCmd
 
     def onGetApplicationPath(self, job, chunk, clientTemplatePreferences, pathOut):
-        pathOut.setString(clientTemplatePreferences['MAYAEXECUTABLE'])
+        if not self.session:
+            self.session = self.WorkerSession(job)
+        pathOut.setString(self.session.get_executable(job))
         return MTemplateAPI.MTemplateError()
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
-        pathOut.setString(clientTemplatePreferences['MAYASTARTINGFOLDER'])
+        if not self.session:
+            self.session = self.WorkerSession(job)
+        pathOut.setString(os.path.dirname(self.session.get_executable(job)))
         return MTemplateAPI.MTemplateError()
 
     def onCheckForSubframeAdvancingString(self, job, chunk, line):
@@ -516,7 +520,6 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
         PYTHONPATH = []
         if existingEnvironment.hasValue('PYTHONPATH'):
-            log(existingEnvironment.getValue('PYTHONPATH'))
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(SMKS_PYTHON_PATH)

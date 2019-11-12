@@ -2,6 +2,7 @@
 
 import os
 import contextlib
+import logging
 
 import kabaret.flow as flow
 
@@ -20,13 +21,14 @@ class FolderChoice(flow.values.ChoiceValue):
     
     def __init__(self, parent, name):
         super(FolderChoice, self).__init__(parent, name)
-        self._folders_cache = []
+        self._folders_cache = dict()
     
     def choices(self):
         if not self._folders_cache:
             self._folders_cache = self._layer.products()
             if not self._folders_cache:
-                raise RuntimeError("No available sequence")
+                logging.getLogger('kabaret.smks_studio').debug("No available sequence")
+                return dict()
             if not self.get():
                 self.set_default_value(next(iter(self._folders_cache.keys())))
                 for pass_folder in RenderLayer.DEFAULT_PASS:
@@ -36,6 +38,8 @@ class FolderChoice(flow.values.ChoiceValue):
         return self._folders_cache.keys()
 
     def get_folder_path(self):
+        if not self._folders_cache:
+            raise RuntimeError("Cannot find any folders")
         return self._folders_cache[self.get()][1]
 
 
@@ -48,6 +52,9 @@ class RenderLayerPlayer(PDPlayer):
 
     def get_buttons(self):
         buttons = super(RenderLayerPlayer, self).get_buttons()
+        if not len(self.layer.choices()):
+            self.message.set("Cannot find any sequence to open :'(")
+            return [self.CANCEL]
         if buttons:
             return buttons
         return [self.CANCEL, self.OK]
@@ -174,6 +181,7 @@ class RenderLayer(ReviewableFolder):
                 result[paths_corresponding[product[0]]] = product[1]
         return result
 
+
 class ExploreRenderLayersAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
@@ -201,10 +209,106 @@ class RefreshRenderLayersAction(flow.Action):
         self.message.set('Reading Folder: %s (%s/%s' % (nb_step, curr_step, msg))
 
 
+class RenderChoice(flow.values.ChoiceValue):
+    _open_render = flow.Parent()
+
+    def __init__(self, name, parent):
+        super(RenderChoice, self).__init__(name, parent)
+        self.layers = []
+
+    def choices(self):
+        if not self.layers:
+            layers = self._open_render.get_layers()
+            renders = layers.mapped_names()
+            if renders:
+                for render_name in renders:
+                    layer = layers.get_mapped(render_name)
+                    products = layer.products()
+                    if products:
+                        self.layers.append(layer.name())
+        return self.layers
+
+
+class LayerChoice(flow.values.ChoiceValue):
+    _open_render = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(LayerChoice, self).__init__(parent, name)
+        self._folders_cache = dict()
+
+    def refresh(self):
+        self._folders_cache = dict()
+        self.choices()
+
+    def choices(self):
+        if not self._folders_cache:
+            layer_name = self._open_render.folder.get()
+
+            if not self._open_render.get_layers().has_mapped_name(layer_name):
+                return dict()
+            layer = self._open_render.get_layers().get_mapped(layer_name)
+            self._folders_cache = layer.products()
+            if not self._folders_cache:
+                logging.getLogger('kabaret.smks_studio').debug("No available sequence")
+                return dict()
+            if not self.get():
+                self.set_default_value(next(iter(self._folders_cache.keys())))
+                for pass_folder in RenderLayer.DEFAULT_PASS:
+                    if pass_folder in self._folders_cache:
+                        self.set_default_value(pass_folder)
+                        break
+        return sorted(self._folders_cache.keys())
+
+    def get_folder(self):
+        if not self._folders_cache:
+            raise RuntimeError("Cannot find any folders")
+        return self._folders_cache[self.get()][1]
+
+
+class OpenRenderLayer(PDPlayer):
+
+    _layers = flow.Parent()
+
+    folder = flow.Param("", RenderChoice).watched(True)
+    layer = flow.Param("", LayerChoice)
+
+    CANCEL_BTN = 'Cancel'
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        content = self.folder.choices()
+        if content:
+            self.message.set("Choose a folder:")
+            return [self.CANCEL_BTN, 'PDPlayer']
+        self.message.set("No folder to open :(...")
+        return [self.CANCEL_BTN]
+
+    def _get_edited_path(self, button):
+        return self.layer.get_folder()
+
+    def get_layers(self):
+        return self._layers
+
+    def child_value_changed(self, child_value):
+        if child_value is self.folder:
+            self.layer.refresh()
+            self.layer.touch()
+        else:
+            super(OpenRenderLayer, self).child_value_changed(child_value)
+
+
 class RenderLayers(flow.DynamicMap, FolderMixin):
+    ICON = 'folder'
+
     render = flow.Parent()
 
     explore = flow.Child(ExploreRenderLayersAction)
+    open_render = flow.Child(OpenRenderLayer).ui(hidden=True)
 
     @classmethod
     def mapped_type(cls):

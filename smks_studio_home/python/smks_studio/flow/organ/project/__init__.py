@@ -5,6 +5,7 @@ OrganProject
 import os
 
 import kabaret.flow as flow
+from .preprod import Preprod
 from .bank import Banks
 from .edith import Edith
 from .film import Films
@@ -56,6 +57,8 @@ class User(flow.Object):
 
 class Team(flow.DynamicMap):
 
+    ICON = ('icons.gui', 'group-profile-users')
+
     def __init__(self, parent, name):
         super(Team, self).__init__(parent, name)
         self.references = dict()
@@ -92,6 +95,14 @@ class Team(flow.DynamicMap):
             raise flow.MappedNameError(self.oid(), name)
         return self.references[name]
 
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
 
 class Supalib(flow.Object):
     open_library = flow.Child(OpenLibraryBrowserAction)
@@ -109,6 +120,7 @@ class OrganProject(flow.Object, FolderMixin):
     open = flow.Child(Launchers).ui(hidden=True)
 
     vraks = flow.Child(ProjVraks)
+    preprod = flow.Child(Preprod).ui(columns_width=(30,70), auto_fit=False)
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
 

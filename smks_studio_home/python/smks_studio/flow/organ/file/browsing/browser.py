@@ -142,6 +142,8 @@ class ImportFileAction(flow.Action):
 
 class Browser(flow.DynamicMap):
 
+    ICON = 'folder'
+
     _show_sequences = flow.Param(True).ui(editor='bool').ui(hidden=True)
     create = flow.Child(InitializeFolderAction)
     create_subfolder = flow.Child(CreateSubfolderAction)
@@ -320,7 +322,7 @@ class PDPlayer(EditAction):
     ICON = 'pdplayer'
 
     EDITOR_NAME = 'PDPlayer'
-    occ_multiply = flow.Param(False).ui(editor='bool')
+    occ_multiply = flow.Param(False).ui(editor='bool', hidden=True)
 
     _item = flow.Parent()
 
@@ -495,6 +497,8 @@ class PDPlayerVersions(PDPlayer):
         return [self.CANCEL, self.OK]
 
     def _get_edited_path(self, button):
+        if not button:
+            return ''
         folder = self._get_versioned_folder()
         return folder.get_version_folder(self.version.get(), in_repo=True)
 
@@ -551,7 +555,10 @@ class MrViewer(EditAction):
 
     def _get_edited_object(self):
         return None
-    
+
+    def _get_edited_path(self, button):
+        return ''
+
     def _get_to_open(self, button):
         return [self._item.get_first_frame_full_path()]
 

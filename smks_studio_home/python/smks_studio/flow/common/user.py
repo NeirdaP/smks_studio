@@ -245,6 +245,8 @@ class WorkingProjects(flow.Map):
 
 
 class UserType(flow.values.ChoiceValue):
+
+    STRICT_CHOICES = False
     _user = flow.Parent()
 
     ARTIST, LEAD_ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Lead Artist', 'Prod', 'Tech', 'Sup', 'Other'
@@ -266,7 +268,13 @@ class UserType(flow.values.ChoiceValue):
         return cls.ARTIST
 
     def choices(self):
-        return self.CHOICES.keys()
+        choices = self.CHOICES.keys()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return choices
+        user_level = self.CHOICES.get(current_user['type'], 0)
+        return [choice for choice in choices if self.CHOICES.get(choice) <= user_level]
 
     def _fill_ui(self, ui):
         try:

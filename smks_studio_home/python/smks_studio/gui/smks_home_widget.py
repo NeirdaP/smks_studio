@@ -82,7 +82,7 @@ class ProjectButton(QtWidgets.QPushButton):
             if status == 'Archived':
                 status = 'OOP'
             self.status_pict = resources.get('icons.status', status)
-            self.status_pict = QtGui.QPixmap(self.status_pict).scaled(16, 16, QtCore.Qt.KeepAspectRatioByExpanding)
+            self.status_pict = QtGui.QPixmap(self.status_pict).scaled(18, 18, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
 
         if not thumbnail:
             thumbnail = default_thumbnail
@@ -129,7 +129,7 @@ class ProjectButton(QtWidgets.QPushButton):
         self.title_lbl.setFont(font)
 
         self.status_lbl.setPixmap(self.status_pict)
-        self.status_lbl.setFixedSize(16, 16)
+        self.status_lbl.setFixedSize(24, 24)
 
         layout.addWidget(self.thumbnail_lbl, 80, alignment=QtCore.Qt.AlignCenter)
         layout.addWidget(self.separator, 5, alignment=QtCore.Qt.AlignCenter)
