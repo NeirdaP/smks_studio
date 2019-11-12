@@ -9,12 +9,14 @@ from ...action.maya_client_actions import (
 )
 from ...event_log import EventLog
 
-from ...utils.flow_utils import OnValidateOptions
+from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
 # smks_studio.organ imports
 
 
 class InitializeModAction(flow.Action):
+
+    ICON = 'init-file'
     
     CANCEL, OK, RESET = 'Cancel', 'Create', 'Reset'
 
@@ -64,26 +66,16 @@ class OnValidateParams(OnValidateOptions):
     initialize_missing_setup = flow.Param(True).ui(editor='bool').ui(label='Init Setup if it does not exists')
 
 
-class OpenSceneAction(flow.Action):
+class OpenSceneAction(ActionMirror):
 
     ICON = "maya_mod"
     SHOW_IN_PARENT_INLINE = True
 
     _mod_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._mod_parent.scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._mod_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._mod_parent.scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        if not self._mod_parent.scene.exists.get():
-            self._mod_parent.scene.initialize.run('')
-            self._mod_parent.touch()
-        return self._mod_parent.scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._mod_parent.scene.maya_edit
 
 
 class ModMayaTaskScene(MayaTaskScene):
@@ -96,7 +88,7 @@ class Mod(AssetTask):
 
     ICON = 'mod'
 
-    open_mod = flow.Child(OpenSceneAction).ui(default=True)
+    open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     scene = flow.Child(ModMayaTaskScene)
 

@@ -294,13 +294,17 @@ GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 class AssetConfig(flow.Object):
 
+    ICON = 'settings'
+
     asset = flow.Parent()
-    
+    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
+
     has_hair = flow.Param(False).ui(editor='bool')
-    hair_set_name = flow.Computed()
-    scalp_set_name = flow.Computed()
     has_cfx = flow.Param(False).ui(editor='bool')
-    
+
+    hair_set_name = flow.Computed().ui(hidden=True)
+    scalp_set_name = flow.Computed().ui(hidden=True)
+
     def compute_child_value(self, child_value):
         if child_value == self.hair_set_name:
             self.hair_set_name.set(
@@ -310,6 +314,13 @@ class AssetConfig(flow.Object):
             self.scalp_set_name.set(
                 '%s_SCALP' % (self.asset.name(),)
             )
+        elif child_value is self.sum_up:
+            self.sum_up.set("<h3>Set names:</h3><ul>"
+                            "<li>Hair:\t<b>%s</b></li>"
+                            "<li>Scalp:\t<b>%s</b></li>"
+                            "<li>BKSN:\t<b>%s</b></li>"
+                            "<li>Static BKSN:\t<b>%s</b></li></ul>" % (self.hair_set_name.get(), self.scalp_set_name.get(),
+                                                         self.get_bksn_set_name(), self.get_static_bksn_set_name()))
         else:
             return super(AssetConfig, self).compute_child_value(child_value)
 
@@ -327,8 +338,8 @@ class AssetConfig(flow.Object):
 
 class BakableAssetConfig(AssetConfig):
 
-    bksn_set_name = flow.Computed().ui(label='BKSN Set Name')
-    bksn_static_set_name = flow.Computed().ui(label='BKSN Static Set Name')
+    bksn_set_name = flow.Computed().ui(label='BKSN Set Name').ui(hidden=True)
+    bksn_static_set_name = flow.Computed().ui(label='BKSN Static Set Name').ui(hidden=True)
 
     def compute_child_value(self, child_value):
         if child_value == self.bksn_set_name:

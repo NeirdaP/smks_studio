@@ -8,6 +8,8 @@ from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
 
+from ...utils.flow_utils import ActionMirror
+
 from ...objectslib import cases
 from .shad_render import VrakTaskStage
 
@@ -39,12 +41,13 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
 
     def _get_log(self):
         return self._hair.log
-            
-class InitializeHairAction(flow.Action):
-    
-    SHOW_IN_PARENT_INLINE = False
 
-    _hair = flow.Parent()
+
+class InitializeHairAction(flow.Action):
+    ICON = 'init-file'
+
+    _scene = flow.Parent()
+    _hair = flow.Parent(2)
     
     def get_buttons(self):
         self.message.set('')
@@ -54,7 +57,7 @@ class InitializeHairAction(flow.Action):
             self.message.set('The asset is not configured to have Hair.\n')
             return ['Goto Asset Config']
 
-        scene = self._hair.scene
+        scene = self._scene
 
         if scene.exists.get():
             self.message.set('Scene already exists...')
@@ -66,7 +69,7 @@ class InitializeHairAction(flow.Action):
         if not config.has_hair.get():
             return True
 
-        scene = self._hair.scene
+        scene = self._scene
 
         if scene.exists.get():
             return True
@@ -79,7 +82,7 @@ class InitializeHairAction(flow.Action):
         if button == 'Cancel':
             return self.get_result()
 
-        scene = self._hair.scene
+        scene = self._scene
         if not scene.exists.get() or 'Reset Scene' in button:
             import smks_studio.flow.organ.organ_procs.utils as utils
 
@@ -99,52 +102,41 @@ class InitializeHairAction(flow.Action):
             return
         self.run('Create Scene and Create Stage')
 
+
 class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
-    supa_save  = flow.Child(SupaSaveClientAction)
+    supa_save = flow.Child(SupaSaveClientAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
 
 
-
-
-class OnValidateParams(flow.Object):
-
-    ICON = 'rvs_valid'
-
-    do_nothing = flow.Param(True).ui(editor='bool')
-
-
-class OpenSceneAction(flow.Action):
+class OpenSceneAction(ActionMirror):
     ICON = "maya"
     SHOW_IN_PARENT_INLINE = True
 
     _hair_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._hair_parent.scene.maya_edit.needs_dialog()
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._hair_parent.scene.maya_edit
 
-    def get_buttons(self):
-        buttons = self._hair_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._hair_parent.scene.maya_edit.message.get())
-        return buttons
 
-    def run(self, button):
-        return self._hair_parent.scene.maya_edit.run(button)
+class HairMayaScene(MayaTaskScene):
+
+    initialize = flow.Child(InitializeHairAction)
 
 
 class Hair(AssetTask):
 
-    open_hair = flow.Child(OpenSceneAction).ui(default=True)
+    ICON = 'hair'
 
-    scene = flow.Child(MayaTaskScene)
+    open_hair = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
+
+    scene = flow.Child(HairMayaScene)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    initialize = flow.Child(InitializeHairAction)
-    on_validate_options = flow.Child(OnValidateParams)
-    
     goto_work_case = flow.Child(GotoWorkCaseAction)
     goto_use_case = flow.Child(GotoUseCaseAction)
     
@@ -154,13 +146,7 @@ class Hair(AssetTask):
         return self.tools
 
     def on_validate(self, rvs_file):
-        if rvs_file is not self.scene:
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-        
-        do_nothing = self.on_validate_options.do_nothing.get()
-        if not do_nothing:
-            self.log.add_entry('Validate', 'Nothing to do. Nothing Done.')
-            return
+        pass
 
     def summary(self):
         return self.scene.summary()
