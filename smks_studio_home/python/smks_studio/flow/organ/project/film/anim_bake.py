@@ -9,6 +9,7 @@ from ...file.alembic import AlembicArchive
 from ...utils.python import get_call_script
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
+from ...utils.flow_utils import ActionMirror, OnValidateOptions
 
 
 class AnimCacheArchive(AlembicArchive):
@@ -162,7 +163,7 @@ class BakeGroup(flow.Object):
     submit = flow.Child(SubmitBakeAction)
     jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc")
 
-class OnValidateArchiveParams(flow.Object):
+class OnValidateArchiveParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
@@ -281,44 +282,38 @@ class CookGroup(flow.Object):
     
     submit = flow.Child(SubmitCookAction)
     jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc")
-    
-class OnValidateCookParams(flow.Object):
+
+
+class OnValidateCookParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
     ensure_lighting_exists = flow.Param(True).ui(editor='bool')
 
-class OpenSceneAction(flow.Action):
+
+class OpenSceneAction(ActionMirror):
 
     ICON = "maya"
     SHOW_IN_PARENT_INLINE = True
 
     _anim_bake_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._anim_bake_parent.scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._anim_bake_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._anim_bake_parent.scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        return self._anim_bake_parent.scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._anim_bake_parent.scene.maya_edit
 
 
-class OpenCacheAction(flow.Action):
+class OpenCacheAction(ActionMirror):
 
     ICON = "alembic"
     SHOW_IN_PARENT_INLINE = True
 
     _anim_bake_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return False
+    def __init__(self, parent, name):
+        super(OpenCacheAction, self).__init__(parent, name)
+        self._mirrored = self._anim_bake_parent.archive.alembitch
 
-    def run(self, button):
-        self._anim_bake_parent.archive.alembitch.run(button)
 
 
 class SubmitBakeActionMirror(RunJobAction):
@@ -340,15 +335,16 @@ class SubmitBakeActionMirror(RunJobAction):
 
 class AnimBake(ShotTask):
 
-    # open_archive = flow.Child(OpenCacheAction)
-    # open_bake = flow.Child(OpenSceneAction).ui(default=True)
+    ICON = 'alembic'
+
+    open_archive = flow.Child(OpenCacheAction).ui(hidden=True)
 
     update_archive_action = flow.Child(SubmitBakeActionMirror).ui(hidden=True, label="Update Bake")
     archive = flow.Child(AnimCacheArchive)
-    update_archive = flow.Child(BakeGroup)
-    on_validate_archive_options = flow.Child(OnValidateArchiveParams)
-    scene = flow.Child(MayaShotTaskScene)
-    update_scene = flow.Child(CookGroup)
+    update_archive = flow.Child(BakeGroup).ui(hidden=True)
+    on_validate_archive_options = flow.Child(OnValidateArchiveParams).ui(hidden=True)
+    scene = flow.Child(MayaShotTaskScene).ui(label='Cook')
+    update_scene = flow.Child(CookGroup).ui(hidden=True)
     on_validate_cook_options = flow.Child(OnValidateCookParams)
     
     log = flow.Child(EventLog).ui(hidden=True)
