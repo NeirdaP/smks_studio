@@ -46,11 +46,6 @@ class InitShadAnimJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._shad_anim.scene.get_environment_namespace()
 
-    def get_log_filename(self):
-        shad_anim_path = self.get_shad_anim_scene()
-        log_path = os.path.normpath(shad_anim_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
-        return log_path
-
     def _build_script(self):
         # do what you want to get the value of parameters:
         setup_scene = self.get_setup_scene()
@@ -149,11 +144,6 @@ def update_for_anim(worker, log_filename, maya_settings, setup_scene,
 class UpdateForAnimJob(MayaLocalJob):
     
     _task_group = flow.Parent(2)
-    
-    def get_log_filename(self):
-        for_anim_path = self.get_for_anim_scene()
-        log_path = os.path.normpath(for_anim_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
-        return log_path
 
     def _build_script(self):
         setup_scene = self.get_setup_scene()

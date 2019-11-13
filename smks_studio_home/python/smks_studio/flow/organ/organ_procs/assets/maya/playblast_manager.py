@@ -579,6 +579,31 @@ class PlayBlastManager(object):
         self._assert_current_scene()
         return BlastInfos.get_history(self.local_path)
 
+    def check_context(self, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
+                        display_types, display_options, hud_options):
+        maya = self._get_maya()
+
+        try:
+            self._assert_current_scene()
+        except Exception as err:
+            return False, str(err)
+
+        overscan = maya.cmds.getAttr(camera + '.overscan')
+        h_offset = maya.cmds.getAttr(camera + '.horizontalFilmOffset')
+        v_offset = maya.cmds.getAttr(camera + '.verticalFilmOffset')
+
+        messages = []
+        if (overscan - 1) > 0.2:
+            messages.append("The camera overscan is set to %r" % overscan)
+        if abs(h_offset) > 0.2:
+            messages.append("The camera h_offset is set to %r" % h_offset)
+        if abs(v_offset) > 0.2:
+            messages.append("The camera v_offset is set to %r" % v_offset)
+        if messages:
+            return False, "<br/>\n".join(messages)
+
+        return True, ""
+
     def blast(self, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
               display_types, display_options, hud_options):
         """
