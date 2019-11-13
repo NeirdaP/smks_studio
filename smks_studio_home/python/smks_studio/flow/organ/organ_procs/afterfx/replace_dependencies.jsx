@@ -45,7 +45,10 @@ for(var i = 1; i <= app.project.numItems; i++)
                     }
                     item.name = current_name;
                     item.mainSource.alphaMode = current_source_data[0];
-                    item.mainSource.fieldSeparationType = current_source_data[1];
+                    if (item.mainSource.isStill)
+                    {
+                        item.mainSource.fieldSeparationType = current_source_data[1];
+                    }
                     item.mainSource.premulColor = current_source_data[2];
                 }
                 break;

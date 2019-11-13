@@ -24,7 +24,8 @@ from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoic
 
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
                   do_scene_init, force_scene_init, cooked_path, cooked_namespace,
-                  vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init):
+                  vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init,
+                  do_casting_init, force_casting_init):
     import os
     from smks_studio.flow.organ.organ_procs import assets as assets_module
     from smks_studio.flow.organ.organ_procs import utils as utils
@@ -72,10 +73,10 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
                 worker.set_progress(step, nb_steps, 'Initializing Render Settings After First Lighting Initialization.')
                 worker.action.reset_render_settings()
 
-    if do_stage_init:
+    if do_casting_init:
         do_it = True
         if os.path.exists(vrak_casting_stage):
-            if not force_stage_init:
+            if not force_casting_init:
                 step += 1
                 worker.set_progress(step, nb_steps, 'VRAK Casting Stage exists, skipping Init.')
                 do_it = False
@@ -84,6 +85,7 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
             worker.set_progress(step, nb_steps, 'Initializing VRAK Casting Stage.')
             worker.action.do_casting_stage_init()
 
+    if do_stage_init:
         do_it = True
         if os.path.exists(vrak_stage):
             if not force_stage_init:
@@ -126,15 +128,11 @@ class InitLightingJob(MayaLocalJob):
     _lighting = flow.Parent(2)
     
     init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
+    init_casting_stage = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
     init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode).ui(editable=False)
 
     def get_environment_namespace(self):
         return "Maya", self._lighting.scene.get_environment_namespace()
-    
-    def get_log_filename(self):
-        scene_path = self.get_lighting_scene()
-        log_path = os.path.normpath(scene_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
-        return log_path
 
     def _build_script(self):
         first, last = self.get_range()
@@ -145,8 +143,9 @@ class InitLightingJob(MayaLocalJob):
         vrak_stage = self.get_vrak_stage()
         
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
+        do_casting_init, force_casting_init = self.init_casting_stage.get_do_and_force()
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
-        
+
         maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
@@ -165,6 +164,8 @@ class InitLightingJob(MayaLocalJob):
             vrak_stage=vrak_stage,
             do_stage_init=do_stage_init,
             force_stage_init=force_stage_init,
+            do_casting_init=do_casting_init,
+            force_casting_init=force_casting_init,
         )
         return def_script+'\n'+call_script
     
@@ -218,6 +219,7 @@ class SubmitInitializeAction(RunJobAction):
     _lighting = flow.Parent()
 
     init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
+    init_casting_stage = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
     init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
 
     def __init__(self, *args, **kwargs):
@@ -231,6 +233,7 @@ class SubmitInitializeAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.init_vrak.set(self.init_vrak.get())
+        job.init_casting_stage.set(self.init_casting_stage.get())
         job.init_scene.set(self.init_scene.get())
 
     def submit_from_bake_scene_validation(self):
@@ -241,6 +244,7 @@ class SubmitInitializeAction(RunJobAction):
         job = self._get_jobs(button).create_job()
         job.show_console.set(self.show_console.get() and True or False)
         job.init_vrak.set(InitMode.INIT_IF_MISSING)
+        job.init_casting_stage.set(InitMode.INIT_IF_MISSING)
         job.init_scene.set(InitMode.INIT_IF_MISSING)
         job.submit()
 
@@ -926,12 +930,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
     message = flow.Param('').ui(editor='textarea', editable=False, html=True)
     to_mod = flow.Param(True).ui(editor="bool", editable=False)
     to_setup = flow.Param(True).ui(editor="bool", editable=False)
-    publish_n_validate_after_export = flow.Param(False).ui(editor="bool")
 
-    def get_log_filename(self):
-        log_path = os.path.normpath(
-            self._scene.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        return log_path
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
