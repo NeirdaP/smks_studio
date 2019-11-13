@@ -48,11 +48,6 @@ class BakeHairJob(MayaLocalJob):
     
     def get_vrak_basename(self):
         return self._jobs.hair_task.hair_cache.get_vrak_basename()
-    
-    def get_log_filename(self):
-        scene_filename = self.get_scene_filename()
-        log_path = os.path.normpath(scene_filename+'/../.log_files/.'+self.name()+'.bat') # use leading '.' to avoid versioning
-        return log_path
 
     def _prepare_versions_stuff(self):
         from smks_studio.flow.organ.organ_procs import utils

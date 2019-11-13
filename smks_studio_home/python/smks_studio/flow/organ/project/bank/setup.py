@@ -88,11 +88,6 @@ class InitSetupWithModJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._setup.scene.get_environment_namespace()
 
-    def get_log_filename(self):
-        scene_path = self.get_setup_scene()
-        log_path = os.path.normpath(scene_path + '/../.log_files/.' + self.name() + '.log')
-        return log_path
-
     def _build_script(self):
         setup_scene = self.get_setup_scene()
         mod_scene = self.get_mod_scene()
@@ -127,11 +122,6 @@ class InitWithBodyTemplateJob(MayaLocalJob):
 
     def get_environment_namespace(self):
         return "Maya", self._setup.scene.get_environment_namespace()
-
-    def get_log_filename(self):
-        scene_path = self.get_setup_scene()
-        log_path = os.path.normpath(scene_path + '/../.log_files/.' + self.name() + '.log')
-        return log_path
 
     def _build_script(self):
         setup_scene = self.get_setup_scene()
