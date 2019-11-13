@@ -70,7 +70,7 @@ class GotoCaseAction(flow.Action):
         if not shot.lighting.scene.exists.get():
             shot.lighting.on_validate_options.submit_render.set(False)
             shot.comp.on_validate_options.submit_render.set(False)
-            shot.anim.initialize.submit.submit_for_workcase()
+            shot.anim.initialize.submit_for_workcase()
 
     def get_existing_case(self):
         asset = self._get_asset()
