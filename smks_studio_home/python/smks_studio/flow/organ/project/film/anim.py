@@ -67,12 +67,6 @@ class InitAnimJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._anim.scene.get_environment_namespace()
 
-    def get_log_filename(self):
-        anim_path = self.get_anim_scene()
-        log_path = os.path.normpath(
-            anim_path + '/../.log_files/.' + self.name() + '.log')  # leading '.' avoid versioning
-        return log_path
-
     def _build_script(self):
         anim_scene = self.get_anim_scene()
         first, last = self.get_anim_first_last()

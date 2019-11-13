@@ -33,11 +33,6 @@ class SplitJob(MayaLocalJob): #TODO: this job does not need maya, but I dont hav
     
     _split_group = flow.Parent(2)
     split_only_shots = flow.Param(None).ui(editable=False)
-    
-    def get_log_filename(self):
-        layout_scene_path = self.get_layout_scene()
-        log_path = os.path.normpath(layout_scene_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
-        return log_path
 
     def _build_script(self):
         layout_scene = self.get_layout_scene()

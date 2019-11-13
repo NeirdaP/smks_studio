@@ -61,11 +61,6 @@ class BakeJob(MayaLocalJob):
 
     def get_environment_namespace(self):
         return "Maya", self._anim_bake.scene.get_environment_namespace()
-    
-    def get_log_filename(self):
-        alembic_path = self.get_alembic_path()
-        log_path = os.path.normpath(alembic_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
-        return log_path
 
     def _build_script(self):
         anim_scene = self.get_anim_scene()
@@ -195,11 +190,6 @@ def cook_archive(
 class CookJob(MayaLocalJob):
     
     _cook_group = flow.Parent(2)
-    
-    def get_log_filename(self):
-        cooked_path = self.get_cooked_scene()
-        log_path = os.path.normpath(cooked_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
-        return log_path
 
     def _build_script(self):
         alembic_read_path = self.get_alembic_read_path()

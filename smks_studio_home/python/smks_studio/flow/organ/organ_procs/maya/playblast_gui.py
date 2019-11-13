@@ -1005,6 +1005,11 @@ class PlayBlastPanel(QtWidgets.QWidget):
             self.history_panel.on_play_movie(blast)
 
     def blast(self, params, asynchronous):
+        ok, message = self.manager.check_context(**params)
+        if not ok:
+            QtWidgets.QMessageBox.warning(
+                self, 'WARNING', message
+            )
         try:
             if asynchronous:
                 self._blast_async(params)
@@ -1014,7 +1019,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
                 blast = self.manager.blast(**params)
         except playblast_manager.PlayblastError as err:
             QtWidgets.QMessageBox.critical(
-                self, 'Error:', str(err)
+                self, 'ERROR', str(err)
             )
             raise
         else:

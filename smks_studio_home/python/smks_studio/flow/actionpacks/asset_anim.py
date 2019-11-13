@@ -46,12 +46,6 @@ class AssetInitAnimJob(InitAnimJob):
     def get_environment_namespace(self):
         return "Maya", self._anim_bake.scene.get_environment_namespace()
 
-    def get_log_filename(self):
-        anim_path = self.get_anim_scene()
-        log_path = os.path.normpath(
-            anim_path + '/../.log_files/.' + self.name() + '.log')  # leading '.' avoid versioning
-        return log_path
-
     def get_anim_first_last(self):
         return 1, 100
 
