@@ -286,7 +286,7 @@ class SubmitVersion(flow.values.ChoiceValue):
 
     def set(self, value):
         choices = self._get_versions()
-        if value not in choices:
+        if choices and value not in choices:
             value = choices[0]
         super(SubmitVersion, self).set(value)
 
