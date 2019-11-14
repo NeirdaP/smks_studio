@@ -491,15 +491,7 @@ class Particles_Base(SN_Material):
         
         return blinn
 
-    def create_brdf(self, scene, cook_context, diff, refl, refr):
-        brdfs = []
-        if refl is not None:
-            brdfs.append(refl)
-        if diff is not None:
-            brdfs.append(diff)
-        if refr is not None:
-            brdfs.append(refr)
-
+    def create_brdf(self, scene, cook_context, brdfs):
         if len(brdfs) == 1:
             return brdfs[0]
 

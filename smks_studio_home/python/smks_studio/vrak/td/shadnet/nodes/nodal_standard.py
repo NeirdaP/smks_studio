@@ -513,15 +513,7 @@ class Nodal_Standard(SN_Material):
 
         return glass
 
-    def create_brdf(self, scene, cook_context, diff, refl, refr):
-        brdfs = []
-        if refl is not None:
-            brdfs.append(refl)
-        if diff is not None:
-            brdfs.append(diff)
-        if refr is not None:
-            brdfs.append(refr)
-
+    def create_brdf(self, scene, cook_context, brdfs):
         if len(brdfs) == 1:
             return brdfs[0]
 
@@ -651,17 +643,24 @@ class Nodal_Standard(SN_Material):
         return self.create_bump_with(scene, normal, bump_map)
 
     def _build_scene(self, scene, cook_context):
+        brdfs = []
 
         diff = self.create_diff(scene, cook_context)
+        if diff:
+            brdfs.append(diff)
         refl = self.create_refl(scene, cook_context)
+        if refl:
+            brdfs.append(refl)
 
         refraction_ent = self.get_sub_entity(cook_context, 'refraction')
         if refraction_ent is None:
             refr = None
         else:
             refr = self.create_refr(scene, cook_context)
+        if refr:
+            brdfs.append(refr)
 
-        brdf = self.create_brdf(scene, cook_context, diff, refl, refr)
+        brdf = self.create_brdf(scene, cook_context, brdfs)
         bump = self.create_bump(scene, cook_context, brdf)
 
         self._material = self.create_mtl(scene, bump)
