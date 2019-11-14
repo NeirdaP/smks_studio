@@ -645,3 +645,15 @@ class Banks(flow.Map, FolderMixin):
                 bank._sync_with_disk(logger, recursive)
 
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserDepartments, UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
+            return
+
+        bank_departments = (UserDepartments.MOD, UserDepartments.SETUP, UserDepartments.SHADING)
+        ui['hidden'] = all(dpt not in current_user['departments'] for dpt in bank_departments)
