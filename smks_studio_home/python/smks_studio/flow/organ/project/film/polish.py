@@ -279,3 +279,8 @@ class Polish(ShotTask):
 
     def summary(self):
         return self.script.summary()
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.FX]

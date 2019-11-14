@@ -137,7 +137,7 @@ class OrganProject(flow.Object, FolderMixin):
     environments = flow.Child(EnvironmentManager)
     team = flow.Child(Team)
 
-    supalib = flow.Child(Supalib)
+    supalib = flow.Child(Supalib).ui(hidden=True)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     def __init__(self, *args, **kwargs):
