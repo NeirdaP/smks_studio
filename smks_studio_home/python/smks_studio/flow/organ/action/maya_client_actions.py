@@ -199,9 +199,10 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         import os
 
         import maya.cmds as cmds
+        from ..organ_procs.assets import maya as maya_utils
 
         maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
-        objects, relativeNamespace = self.ls(maya_objects, shapes=True, geometry=True, transforms=True)
+        objects, relativeNamespace = maya_utils.ls(maya_objects, shapes=True, geometry=True, transforms=True)
         relativeNamespace = ':' + relativeNamespace
 
         if not objects:
