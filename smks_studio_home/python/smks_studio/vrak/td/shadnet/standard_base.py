@@ -72,6 +72,14 @@ class Standard_Base(SN_Material):
         self.create_sub_entity(exec_context, 'refraction_glossiness', 'SN_Color')
 
     @SN_Material.exec_name
+    def create_self_illumination_color(self, exec_context):
+        self.create_sub_entity(exec_context, 'Self_Illumination', 'SN_Color')
+
+    @SN_Material.exec_name
+    def create_self_illumination_texture(self, exec_context):
+        self.create_sub_entity(exec_context, 'Self_Illumination', 'SN_BitmapTex')
+
+    @SN_Material.exec_name
     def create_All(self, exec_context):
         self.create_sub_entity(exec_context, 'Specular_Glossiness', 'SN_Color')
         self.create_sub_entity(exec_context, 'Bump', 'SN_BitmapTex')
@@ -79,6 +87,7 @@ class Standard_Base(SN_Material):
         self.create_sub_entity(exec_context, 'Velvet_Color', 'SN_Color')
         self.create_sub_entity(exec_context, 'Diffuse', 'SN_Color')
         self.create_sub_entity(exec_context, 'Reflection', 'SN_Color')
+        self.create_sub_entity(exec_context, 'Self_Illumination', 'SN_BitmapTex')
 
     def create_diff(self, scene, cook_context):
         diff_ent = self.get_sub_entity(cook_context, 'Diffuse')
@@ -480,6 +489,25 @@ class Standard_Base(SN_Material):
         
         return blinn
 
+    def create_self_illum(self, scene, cook_context):
+        self_illumination_ent = self.get_sub_entity(cook_context, 'Self_Illumination')
+        if self_illumination_ent is None:
+            return None
+        self_illumination = self_illumination_ent.get_plugin(scene, cook_context)
+
+        self_illumination_color = VRSceneObject(scene, 'BRDFLight', self.eid + '_self_illumination_color')
+        self_illumination_color.set(
+            color=self_illumination,
+            colorMultiplier=1,
+            doubleSided=True,
+            emitOnBackSide=True,
+            channels=[],
+            compensateExposure=False,
+            affect_gi=True,
+            transparency=scene.vray.color.Color(1.000000, 1.000000, 1.000000)
+        )
+        return self_illumination_color
+
     def create_refr(self, scene, cook_context):
 
         fog = VRSceneObject(scene, 'VolumeFog', 'VRayMtl1@fog')
@@ -560,21 +588,9 @@ class Standard_Base(SN_Material):
                 glossiness_tex = refraction_glossiness_color['red'],
                 subdivs = 8,
             )
-
-
-
         return glass
 
-
-    def create_brdf(self, scene, cook_context, diff, refl, refr):
-        brdfs = []
-        if refl is not None:
-            brdfs.append(refl)
-        if diff is not None:
-            brdfs.append(diff)
-        if refr is not None:
-            brdfs.append(refr)
-
+    def create_brdf(self, scene, cook_context, brdfs):
         if len(brdfs) == 1:
             return brdfs[0]
 
@@ -700,17 +716,29 @@ class Standard_Base(SN_Material):
         return self.create_bump_with(scene, normal, bump_map)
 
     def _build_scene(self, scene, cook_context):
-        
+        brdfs = []
+
+        self_illum = self.create_self_illum(scene, cook_context)
+        if self_illum:
+            brdfs.append(self_illum)
+
         diff = self.create_diff(scene, cook_context)
+        if diff:
+            brdfs.append(diff)
         refl = self.create_refl(scene, cook_context)
+        if refl:
+            brdfs.append(refl)
 
         refraction_ent = self.get_sub_entity(cook_context, 'refraction')
         if refraction_ent is None:
             refr = None
         else:
             refr = self.create_refr(scene, cook_context)
+        if refr:
+            brdfs.append(refr)
+        cook_context.log(str(brdfs))
 
-        brdf = self.create_brdf(scene, cook_context, diff, refl, refr)
+        brdf = self.create_brdf(scene, cook_context, brdfs)
         bump = self.create_bump(scene, cook_context, brdf)
 
         self.create_mtl(scene, bump)
