@@ -57,6 +57,7 @@ QToolBar QToolButton {
 QDialog, QWidget[dialog='true']
 {
     color: palette(window-text);
+    background: palette(window);
 }
 
 /********** SubWindow **************/
