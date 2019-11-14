@@ -260,7 +260,7 @@ class FileForm(QtWidgets.QWidget):
         if self.user_thumbnail:
             thumbnail = self.user_thumbnail
         return {
-            'filename': self.name_edit.text(),
+            'name': self.name_edit.text(),
             'author': self.author_edit.text(),
             'thumbnail': thumbnail,
             'category': self.category_box.itemData(self.category_box.currentIndex()),
