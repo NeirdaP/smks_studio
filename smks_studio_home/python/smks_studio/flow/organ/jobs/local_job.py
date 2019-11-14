@@ -262,7 +262,7 @@ class OrganLocalJob(LocalJob):
 
 class MayaLocalJob(LocalJob):
 
-    _parent = flow.Parent(2)
+    _parent = flow.Parent(3)
 
     log_filename = flow.Param('').ui(editable=False)
 
