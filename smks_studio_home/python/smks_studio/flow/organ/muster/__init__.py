@@ -368,7 +368,9 @@ class Muster(flow.Object):
         from .worker import submit_job
 
         from smks_studio.flow.organ.organ_procs import utils
-        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+
+        logger = logging.getLogger('kabaret.smks_studio.muster')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -386,6 +388,7 @@ class Muster(flow.Object):
         project_name = str(self.root().project().name())
 
         # Set the version on the files we render:
+        messager("Getting scene version\nprogress:10")
         scene_path = str(scene_object.filename.get())
         scene_path = utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
         notes = utils.get_version_message(scene_path, version='VALID', messager=messager)
@@ -400,8 +403,11 @@ class Muster(flow.Object):
         job_folder_path = self.job_folder_path(dept, scene_object)
 
         jobs = []
+        i = 0
+        max = len(cam_names) * len(render_eids)
         for cam_name in cam_names:
             for render_eid in render_eids:
+                messager("Configure Job for %r %r\nprogress:%r" % (cam_name, render_eid, 20 + i * 50 / max))
                 target = dict()
                 render_name = render_eid.rsplit('/', 1)[-1]
                 img_basename = scene_basename + '-Render_' + render_name
@@ -423,6 +429,7 @@ class Muster(flow.Object):
                     pre_render_cmd,
                 )
                 jobs.append(target)
+                i += 1
         specific_params = {
             'MAYADIGITS': ('int', 1),
             'KABARET_CLUSTER_ARGS':
@@ -433,6 +440,7 @@ class Muster(flow.Object):
         i = 0
 
         while jobs[i:i+self.MAX_JOBS]:
+            messager("Submitting jobs\nprogress:%r" % (70 + i * 30 / len(jobs)))
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
@@ -445,6 +453,7 @@ class Muster(flow.Object):
             )
             i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
+        messager("Submited\nprogress:100")
         return jobs_id
 
     def submit_mental_ray_job(

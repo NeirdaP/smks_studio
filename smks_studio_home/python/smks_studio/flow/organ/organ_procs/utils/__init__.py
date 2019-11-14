@@ -307,12 +307,12 @@ def ensure_folder_version_exists(path, version, messager):
                     None, True, path, err_msg
                 )
             )
-
+        messager("Publishing %r" % version)
         err_msg, ok = client.publish(rev_message)
         if not ok:
             raise Exception(err_msg)
 
-    time.sleep(2)
+    time.sleep(1.5)
     for version_path in version_paths:
         ensure_folder_usable(version_path)
 
