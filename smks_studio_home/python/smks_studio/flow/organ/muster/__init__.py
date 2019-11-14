@@ -467,9 +467,10 @@ class Muster(flow.Object):
         import json
         from . import maya_render_vrak_hooker
         from .worker import submit_job
-
         from smks_studio.flow.organ.organ_procs import utils
-        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+
+        logger = logging.getLogger('kabaret.smks_studio.muster')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -558,7 +559,8 @@ class Muster(flow.Object):
         from smks_studio.flow.organ.organ_procs import utils
         import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
 
-        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+        logger = logging.getLogger('kabaret.smks_studio.muster')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -572,6 +574,7 @@ class Muster(flow.Object):
 
         project_name = str(self.root().project().name())
 
+        messager("Getting scene version\nprogress:10")
         # Set the version on the files we render:
         script_path = str(script_object.filename.get())
         script_path = utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
@@ -588,8 +591,10 @@ class Muster(flow.Object):
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
-
+        i = 0
+        max = len(render_node_names)
         for render_node_name in render_node_names:
+            messager("Configure Job for %r %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
             job = dict()
             img_basename = script_basename + '-Render_' + render_node_name
             output_folder = os.path.join(output_path, img_basename)
