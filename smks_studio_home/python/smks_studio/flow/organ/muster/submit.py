@@ -244,10 +244,12 @@ class SubmitVersion(flow.values.ChoiceValue):
         super(SubmitVersion, self).__init__(parent, name)
         self._versions = []
         self._last_update = 0
-    
+        self.reset()
+
     def reset(self):
         self.set_default_value(self.DEFAULT)
-    
+        self.set(self.DEFAULT)
+
     def get_muster_group(self):
         return self._parent.get_muster_group()
     
@@ -284,7 +286,7 @@ class SubmitVersion(flow.values.ChoiceValue):
 
     def set(self, value):
         choices = self._get_versions()
-        if value not in choices:
+        if choices and value not in choices:
             value = choices[0]
         super(SubmitVersion, self).set(value)
 
