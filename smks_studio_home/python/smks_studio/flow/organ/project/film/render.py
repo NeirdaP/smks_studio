@@ -16,12 +16,16 @@ from ...muster import submit as muster_submit
 
 
 class FolderChoice(flow.values.ChoiceValue):
+
+    STRICT_CHOICES = False
     
     _layer = flow.Parent(2)
     
     def __init__(self, parent, name):
         super(FolderChoice, self).__init__(parent, name)
         self._folders_cache = dict()
+        self.set(None)
+        self.set_default_value(None)
     
     def choices(self):
         if not self._folders_cache:
@@ -44,8 +48,12 @@ class FolderChoice(flow.values.ChoiceValue):
 
 
 class RenderLayerPlayer(PDPlayer):
-    
+
+    _render_layer = flow.Parent()
     layer = flow.Param('', FolderChoice)
+
+    def allow_context(self, context):
+        return self._render_layer.has_products()
     
     def needs_dialog(self):
         return len(self.layer.choices()) > 1
@@ -158,6 +166,12 @@ class RenderLayer(ReviewableFolder):
                 products[basename] = (basename, file, -1, -1, self.oid())
         self._products_info.set(products)
 
+    def has_products(self):
+        root = self.get_direct_read_path()
+        if not os.path.isdir(root):
+            return False
+        return len(os.listdir(root)) > 1
+
     def products(self):
         if not self._products_info.get():
             self.update_products_list()
@@ -212,11 +226,14 @@ class RefreshRenderLayersAction(flow.Action):
 
 
 class RenderChoice(flow.values.ChoiceValue):
+    STRICT_CHOICES = False
     _open_render = flow.Parent()
 
     def __init__(self, name, parent):
         super(RenderChoice, self).__init__(name, parent)
         self.layers = []
+        self.set(None)
+        self.set_default_value(None)
 
     def choices(self):
         if not self.layers:
@@ -232,11 +249,15 @@ class RenderChoice(flow.values.ChoiceValue):
 
 
 class LayerChoice(flow.values.ChoiceValue):
+    STRICT_CHOICES = False
+
     _open_render = flow.Parent()
 
     def __init__(self, parent, name):
         super(LayerChoice, self).__init__(parent, name)
         self._folders_cache = dict()
+        self.set(None)
+        self.set_default_value(None)
 
     def refresh(self):
         self._folders_cache = dict()
