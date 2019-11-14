@@ -208,7 +208,7 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         if not objects:
             raise RuntimeError("Cannot export %r", maya_objects)
 
-        shaders = self.get_shaders_from_objects(maya_objects)
+        shaders = maya_utils.get_shaders_from_objects(maya_objects)
 
         dependencies = self.dependencies_of(shaders)
         to_export = objects + shaders + dependencies
