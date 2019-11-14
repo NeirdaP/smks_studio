@@ -287,9 +287,38 @@ class UserType(flow.values.ChoiceValue):
         return self.CHOICES.get(self.get(), 0)
 
 
+class UserDepartments(flow.values.MultiChoiceValue):
+
+    STRICT_CHOICES = False
+    _user = flow.Parent()
+
+    MOD, SETUP, SHADING, ANIM, LIGHTING, FX = 'Mod', 'Setup', 'Shading/Texturing', \
+                                              'Anim', 'Lighting', 'FX'
+    CHOICES = [
+        MOD,
+        SETUP,
+        SHADING,
+        ANIM,
+        LIGHTING,
+        FX
+    ]
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES
+
+    def _fill_ui(self, ui):
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['editable'] = current_user['is_admin'] or not self._user.is_admin()
+
+
 class User(flow.Object):
 
     type = flow.Param(UserType.default(), UserType)
+    departments = flow.Param(UserDepartments.default(), UserDepartments)
     working_projects = flow.Child(WorkingProjects)
 
     def projects_list(self):

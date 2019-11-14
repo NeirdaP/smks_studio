@@ -93,7 +93,12 @@ class InitAnimJob(MayaLocalJob):
         super(InitAnimJob, self).final()
 
     def get_anim_scene(self):
-        return self._anim.scene.filename.get()
+        scene_path = self._anim.scene.filename.get()
+        try:
+            os.makedirs(os.path.dirname(scene_path))
+        except OSError:
+            pass
+        return scene_path
 
     def get_anim_first_last(self):
         montage = self._anim.get_montage()

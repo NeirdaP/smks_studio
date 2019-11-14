@@ -139,7 +139,7 @@ class ImportSelectionAction(flow.Action):
         dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
         dialog.fill_data()
-        dialog.file_form.category_box.setCurrentText("Shaders")
+        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(), "Shaders")
         dialog.show()
         info = cmds.fileInfo(query=True)
         editor = None
@@ -199,17 +199,19 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         import os
 
         import maya.cmds as cmds
+        from ..organ_procs.assets import maya as maya_utils
 
         maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
-        objects, relativeNamespace = self.ls(maya_objects, shapes=True, geometry=True, transforms=True)
+        objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True,
+                                                   shapes=True, geometry=True, transforms=True)
         relativeNamespace = ':' + relativeNamespace
 
         if not objects:
             raise RuntimeError("Cannot export %r", maya_objects)
 
-        shaders = self.get_shaders_from_objects(maya_objects)
+        shaders = maya_utils.get_shaders_from_objects(maya_objects)
 
-        dependencies = self.dependencies_of(shaders)
+        dependencies = maya_utils.dependencies_of(shaders)
         to_export = objects + shaders + dependencies
 
         files_dependencies = [dependency for dependency in dependencies if 'file' in cmds.nodeType(dependency).lower()]

@@ -289,31 +289,23 @@ def ensure_folder_version_exists(path, version, messager):
         rev_message = 'Organ created version:%s' % (version,)
         versions.append(version)
 
-    version_paths = []
-    existing_versions = get_user_versions(path, messager)
     client = get_rvs(path, messager)
 
+    err_msg, ok = client.grab_empty()
+    if not ok:
+        raise Exception('Error while Grabbing revision %r (empty=%r) of %r:\n%s' %
+                        (
+                            None, True, path, err_msg
+                        )
+                        )
+    time.sleep(1.5)
+    err_msg, ok = client.publish(rev_message)
+    if not ok:
+        raise Exception(err_msg)
+
+    time.sleep(0.5)
     for version in versions:
         version_path = get_at_version(path, version, messager)
-        version_paths.append(version_path)
-
-        if version in existing_versions:
-            continue
-
-        err_msg, ok = client.grab_empty()
-        if not ok:
-            raise Exception('Error while Grabbing revision %r (empty=%r) of %r:\n%s' %
-                (
-                    None, True, path, err_msg
-                )
-            )
-        messager("Publishing %r" % version)
-        err_msg, ok = client.publish(rev_message)
-        if not ok:
-            raise Exception(err_msg)
-
-    time.sleep(1.5)
-    for version_path in version_paths:
         ensure_folder_usable(version_path)
 
     return get_at_version(path, versions[0], messager)

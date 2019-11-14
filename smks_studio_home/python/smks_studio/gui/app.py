@@ -160,7 +160,8 @@ class Current_User(Cmd):
         return {
             'name': user.name(),
             'is_admin': user.is_admin(),
-            'type': user.type.get()
+            'type': user.type.get(),
+            'departments': user.departments.get()
         }
 
 
