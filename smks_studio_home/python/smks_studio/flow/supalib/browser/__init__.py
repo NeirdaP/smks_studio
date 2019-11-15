@@ -650,6 +650,48 @@ class AssetList(flow.DynamicMap):
         return sorted(result, reverse=True, key=lambda x: x[0])
 
 
+class ActorsList(AssetList):
+
+    CATEGORY = 'Ac'
+    ICON = 'actor'
+
+    @classmethod
+    def default_extensions(cls):
+        return ['.ma', '.fbx', '.3ds', '.obj', '.blend']
+
+    @classmethod
+    def default_editors(cls):
+        return ['Maya', 'Blender']
+
+    @classmethod
+    def mapped_type(cls):
+        return LibraryFile
+
+    def _configure_child(self, child):
+        super(ActorsList, self)._configure_child(child)
+
+
+class LightsList(AssetList):
+
+    CATEGORY = 'L'
+    ICON = 'light'
+
+    @classmethod
+    def default_extensions(cls):
+        return ['.ma', '.fbx', '.3ds', '.obj', '.blend']
+
+    @classmethod
+    def default_editors(cls):
+        return ['Maya', 'Blender']
+
+    @classmethod
+    def mapped_type(cls):
+        return LibraryFile
+
+    def _configure_child(self, child):
+        super(LightsList, self)._configure_child(child)
+
+
 class ModelsList(AssetList):
 
     CATEGORY = 'M'
@@ -661,7 +703,7 @@ class ModelsList(AssetList):
 
     @classmethod
     def default_editors(cls):
-        return ['Maya 2015', 'Blender']
+        return ['Maya', 'Blender']
 
     @classmethod
     def mapped_type(cls):
@@ -678,7 +720,7 @@ class ShadersList(AssetList):
 
     @classmethod
     def default_editors(cls):
-        return ['Maya 2015', 'Blender']
+        return ['Maya', 'Blender']
 
     @classmethod
     def default_extensions(cls):
@@ -720,19 +762,24 @@ class Files(flow.Object):
     _next_id = flow.IntParam(1)
 
     models = flow.Child(ModelsList)
+    actors = flow.Child(ActorsList)
+    lights = flow.Child(LightsList)
     shaders = flow.Child(ShadersList)
     images = flow.Child(ImagesList)
     hdri = flow.Child(HDRIList).ui(label='HDRI')
     favorites = flow.Child(AssetList)
 
-    MODEL, IMAGE, SHADER, LIGHTS, HDR, FAVORITE = \
-        ModelsList.CATEGORY, ImagesList.CATEGORY, ShadersList.CATEGORY, 'L', HDRIList.CATEGORY, 'F'
+    MODEL, ACTOR, IMAGE, SHADER, LIGHTS, HDR, FAVORITE = \
+        ModelsList.CATEGORY, ActorsList.CATEGORY, ImagesList.CATEGORY, \
+        ShadersList.CATEGORY, LightsList.CATEGORY, HDRIList.CATEGORY, 'F'
 
     def __init__(self, parent, name):
         super(Files, self).__init__(parent, name)
 
         self.assets = OrderedDict()
         self.assets[self.MODEL] = self.models
+        self.assets[self.ACTOR] = self.actors
+        self.assets[self.LIGHTS] = self.lights
         self.assets[self.IMAGE] = self.images
         self.assets[self.SHADER] = self.shaders
         self.assets[self.HDR] = self.hdri
