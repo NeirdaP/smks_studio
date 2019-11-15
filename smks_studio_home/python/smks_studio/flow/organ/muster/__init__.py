@@ -594,7 +594,7 @@ class Muster(flow.Object):
         i = 0
         max = len(render_node_names)
         for render_node_name in render_node_names:
-            messager("Configure Job for %r %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
+            messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
             job = dict()
             img_basename = script_basename + '-Render_' + render_node_name
             output_folder = os.path.join(output_path, img_basename)
