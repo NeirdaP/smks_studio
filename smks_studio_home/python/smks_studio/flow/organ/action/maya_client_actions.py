@@ -7,7 +7,7 @@ import traceback
 import kabaret.flow as flow
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
-    ShadersList, ImagesList, ImportFileAction, ThumbnailAction
+    ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
 
 
 def _do_add_selection_to_set(name):
@@ -65,13 +65,13 @@ class MayaToolActionScript(flow.Action):
         logging.getLogger('kabaret.smks_studio.maya').debug("WARNING: MayaToolActionScript should not be used anymore")
 
 
-class ImportSelectionAction(flow.Action):
+class ExportSelectionAction(flow.Action):
 
     _library = flow.Parent()
     _context = flow.Parent(2)
 
     def __init__(self, parent, name):
-        super(ImportSelectionAction, self).__init__(parent, name)
+        super(ExportSelectionAction, self).__init__(parent, name)
 
     def category(self):
         raise NotImplementedError()
@@ -113,11 +113,14 @@ class ImportSelectionAction(flow.Action):
         return transfers
 
     @classmethod
-    def validate_import(cls, data):
+    def to_export(cls):
         import maya.cmds as cmds
+        return cmds.ls(selection=True)
 
-        selected = cmds.ls(selection=True)
-        if not selected:
+    @classmethod
+    def validate_import(cls, data):
+        exported = cls.to_export()
+        if not exported:
             return False, 'Please select something'
         return True, ''
 
@@ -157,43 +160,11 @@ class ImportSelectionAction(flow.Action):
         index = dialog.file_form.category_box.findData(self.category())
         dialog.file_form.category_box.setCurrentIndex(index)
 
-    def handle_import(self, dialog):
+    def export_selected(self, destination_file, namespace):
         import maya.cmds as cmds
-        import tempfile
-        import os
-
-        current_selection = cmds.ls(selection=True, l=True)
-
-        data = dialog.get_data()
-        path = data.pop('path')
-        category = data.pop('category')
-        thumbnail = data.pop('thumbnail')
-        data['tags'] += ' ' + self.root().project().name()
-
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
-        category, file = self._library.add_file(tmp_file, category, data)
-        self._library.get_file(category, file).original_path.set(path)
-        os.remove(tmp_file)
-
-        destination_dir, destination_name = os.path.split(file)
-        self.export(destination_dir, destination_name, current_selection)
-        cmds.select(current_selection)
-
-        data['_original_path'] = cmds.file(q=True, sn=True)
-        if thumbnail:
-            self._library.update_file_thumbnail(category, file, thumbnail)
-        self._library.get_library().touch()
-
-    def export(self, destination_folder, destination_name, maya_objects):
-        raise NotImplementedError()
-
-
-class ImportSelectionAsModelAction(ImportSelectionAction):
-
-    ICON = 'import_model_into_lib'
-
-    def category(self):
-        return ModelsList.CATEGORY
+        return cmds.file(destination_file, force=True, exportSelected=True,
+                           relativeNamespace=namespace, shader=True, constraints=False,
+                           constructionHistory=False, type="mayaAscii")
 
     def export(self, destination_folder, destination_name, maya_objects):
         import os
@@ -202,8 +173,7 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         from ..organ_procs.assets import maya as maya_utils
 
         maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
-        objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True,
-                                                   shapes=True, geometry=True, transforms=True)
+        objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True)
         relativeNamespace = ':' + relativeNamespace
 
         if not objects:
@@ -225,35 +195,38 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         destination_file = os.path.join(destination_folder, destination_name)
 
         cmds.select(to_export)
-        result = cmds.file(destination_file, force=True, exportSelected=True,
-                           relativeNamespace=relativeNamespace, shader=True, constraints=False,
-                           constructionHistory=False, type="mayaAscii")
+        result = self.export_selected(destination_file, relativeNamespace)
 
         if files_dependencies:
             cmds.undo()
         return result, to_export
 
-    @classmethod
-    def validate_import(cls, data):
+    def handle_import(self, dialog):
         import maya.cmds as cmds
+        import tempfile
+        import os
 
-        selected = cmds.ls(selection=True)
-        if not selected:
-            return False, 'Please select something'
+        current_selection = self.to_export()
 
-        selected = selected + (cmds.listRelatives(selected, children=True) or [])
-        selected = cmds.ls(selected, geometry=True)
-        if not selected:
-            return False, 'Please select something'
-        return True, ''
+        data = dialog.get_data()
+        path = data.pop('path')
+        category = data.pop('category')
+        thumbnail = data.pop('thumbnail')
+        data['tags'] += ' ' + self.root().project().name()
 
-    def configure_dialog(self, dialog):
-        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
+        category, file = self._library.add_file(tmp_file, category, data)
+        self._library.get_file(category, file).original_path.set(path)
+        os.remove(tmp_file)
 
-        super(ImportSelectionAsModelAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
-        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
+        destination_dir, destination_name = os.path.split(file)
+        self.export(destination_dir, destination_name, current_selection)
+        cmds.select(current_selection)
+
+        data['_original_path'] = cmds.file(q=True, sn=True)
+        if thumbnail:
+            self._library.update_file_thumbnail(category, file, thumbnail)
+        self._library.get_library().touch()
 
     def set_thumbnail_from_playblast(self, dialog):
         import tempfile
@@ -268,85 +241,29 @@ class ImportSelectionAsModelAction(ImportSelectionAction):
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, '',
                                                      tmp_thumb_folder, cmds.file(sn=True, q=True))
 
-        selected = cmds.ls(selection=True)
+        to_export = self.to_export()
         hidden = cmds.ls(visible=True, geometry=True)
         cmds.hide(hidden)
-        cmds.showHidden(selected)
+        cmds.showHidden(to_export)
         blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None, supa_distord_compatible=False,
                               display_types='', display_options=[], hud_options=None)
         cmds.showHidden(hidden)
-        cmds.select(selected)
+        cmds.select(to_export)
         dialog.file_form.set_thumbnail(os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
         cmds.currentTime(frame)
         shutil.rmtree(tmp_thumb_folder)
 
 
-class ImportSelectionAsShaderAction(ImportSelectionAction):
+class ExportSelectionAsModelAction(ExportSelectionAction):
 
-    ICON = 'import_shader_into_lib'
+    ICON = 'import_model_into_lib'
 
-    def category(self):
-        return ShadersList.CATEGORY
-
-    def export(self, destination_folder, destination_name, maya_objects):
-        import os
-
+    @classmethod
+    def to_export(cls):
         import maya.cmds as cmds
-        from ..organ_procs.assets import maya as maya_utils
-
-        maya_objects = maya_objects + (cmds.listRelatives(maya_objects, fullPath=True) or [])
-        objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True,
-                                                   shapes=True, geometry=True, materials=True)
-        relativeNamespace = ':' + relativeNamespace
-
-        if not objects:
-            raise RuntimeError("Cannot export %r", maya_objects)
-
-        shaders = maya_utils.get_shaders_from_objects(maya_objects)
-        if not shaders:
-            raise RuntimeError("Cannot find any shaders !")
-
-        dependencies = maya_utils.dependencies_of(shaders)
-        to_export = shaders + dependencies
-
-        files_dependencies = [dependency for dependency in dependencies if 'file' in cmds.nodeType(dependency).lower()]
-
-        if files_dependencies:
-            dep_folder = os.path.join(destination_folder, destination_name + '.dependencies')
-            self.export_dependencies(dep_folder, files_dependencies)
-
-        if not destination_name.endswith('.ma'):
-            destination_name = destination_name + '.ma'
-        destination_file = os.path.join(destination_folder, destination_name)
-
-        cmds.select(to_export)
-        result = cmds.file(destination_file, force=True, exportSelected=True,
-                           relativeNamespace=relativeNamespace, shader=True, constraints=False,
-                           constructionHistory=False, type="mayaAscii")
-
-        if files_dependencies:
-            cmds.undo()
-        return result, to_export
-
-    def configure_dialog(self, dialog):
-        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
-
-        super(ImportSelectionAsShaderAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
-        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
-
-    def watch_process(self, process):
-        import time
-        import sys
-        while process.poll() is None:
-            line = process.stdout.readline()
-            while line:
-                sys.stdout.write(line)
-                line = process.stdout.readline()
-            time.sleep(0.3)
+        return cmds.ls(selection=True, shapes=True, geometry=True, materials=True, transforms=True)
 
     @classmethod
     def validate_import(cls, data):
@@ -357,10 +274,104 @@ class ImportSelectionAsShaderAction(ImportSelectionAction):
             return False, 'Please select something'
 
         selected = selected + (cmds.listRelatives(selected, children=True) or [])
-        selected = cmds.ls(selected, shapes=True, geometry=True, materials=True)
+        selected = cmds.ls(selected,  shapes=True, geometry=True)
+        if not selected:
+            return False, 'Please select a geom'
+        return True, ''
+
+    def category(self):
+        return ModelsList.CATEGORY
+
+    def configure_dialog(self, dialog):
+        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
+
+        super(ExportSelectionAsModelAction, self).configure_dialog(dialog)
+        thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
+        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
+
+        
+class ExportSelectionAsSceneAction(ExportSelectionAction):
+
+    ICON = 'import_model_into_lib'
+
+    @classmethod
+    def to_export(cls):
+        import maya.cmds as cmds
+        return cmds.ls(selection=True)
+
+    def export_selected(self, destination_file, namespace):
+        import maya.cmds as cmds
+        return cmds.file(destination_file, force=True, exportSelected=True,
+                         relativeNamespace=namespace, shader=True, constraints=True,
+                         constructionHistory=True, type="mayaAscii")
+
+    def category(self):
+        return ActorsList.CATEGORY
+
+    def configure_dialog(self, dialog):
+        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
+
+        super(ExportSelectionAsSceneAction, self).configure_dialog(dialog)
+        thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
+        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
+
+
+class ExportSelectionAsLightAction(ExportSelectionAction):
+
+    ICON = 'import_model_into_lib'
+
+    @classmethod
+    def to_export(cls):
+        import maya.cmds as cmds
+        return cmds.ls(selection=True, lights=True, transforms=True)
+
+    @classmethod
+    def validate_import(cls, data):
+        import maya.cmds as cmds
+
+        selected = cmds.ls(selection=True)
         if not selected:
             return False, 'Please select something'
+
+        selected = selected + (cmds.listRelatives(selected, children=True) or [])
+        selected = cmds.ls(selected, lights=True)
+        if not selected:
+            return False, 'Please select a light'
         return True, ''
+
+    def category(self):
+        return LightsList.CATEGORY
+
+    def configure_dialog(self, dialog):
+        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
+
+        super(ExportSelectionAsLightAction, self).configure_dialog(dialog)
+        thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
+        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
+
+
+class ExportSelectionAsShaderAction(ExportSelectionAction):
+
+    ICON = 'import_shader_into_lib'
+
+    @classmethod
+    def to_export(cls):
+        import maya.cmds as cmds
+        return cmds.ls(selection=True, transforms=True, shapes=True, geometry=True, materials=True)
+
+    def category(self):
+        return ShadersList.CATEGORY
+
+    def configure_dialog(self, dialog):
+        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
+
+        super(ExportSelectionAsShaderAction, self).configure_dialog(dialog)
+        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail', dialog.file_form.thumbnail_label)
+        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
+        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
     def set_thumbnail_from_rendering(self, dialog):
         import maya.cmds as cmds
@@ -640,7 +651,7 @@ class MayaFile(LibraryFile):
 
         path = self.path.get()
         imported = []
-        if isinstance(self._files, (ModelsList, ShadersList)):
+        if isinstance(self._files, (ModelsList, ShadersList, ActorsList, LightsList)):
             imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
                                  mergeNamespacesOnClash=False, namespace=self.namespace.get(), returnNewNodes=True)
             imported_transform = cmds.ls(imported, transforms=True)
@@ -719,8 +730,10 @@ class MayaFile(LibraryFile):
 class MayaLibraryView(LibraryView):
 
     _asset_task = flow.Parent(2)
-    import_selection_geom_into_library = flow.Child(ImportSelectionAsModelAction)
-    import_selection_shader_into_library = flow.Child(ImportSelectionAsShaderAction)
+    export_selection_geoms_into_library = flow.Child(ExportSelectionAsModelAction)
+    export_selection_scene_into_library = flow.Child(ExportSelectionAsSceneAction)
+    export_selection_lights_into_library = flow.Child(ExportSelectionAsLightAction)
+    export_selection_shader_into_library = flow.Child(ExportSelectionAsShaderAction)
     import_file_into_library = flow.Child(ImportFileAction)
     show_all_imported = flow.Child(ShowAllImported)
 
