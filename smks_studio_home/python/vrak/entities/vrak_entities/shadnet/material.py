@@ -138,15 +138,7 @@ class SN_Material(SN_BaseMaterial):
     def create_refr(self, scene, cook_context):
         return None
 
-    def create_brdf(self, scene, cook_context, diff, refl, refr):
-        brdfs = []
-        if refl is not None:
-            brdfs.append(refl)
-        if diff is not None:
-            brdfs.append(diff)
-        if refr is not None:
-            brdfs.append(refr)
-
+    def create_brdf(self, scene, cook_context, brdfs):
         if len(brdfs) == 1:
             return brdfs[0]
 
@@ -178,12 +170,17 @@ class SN_Material(SN_BaseMaterial):
     # -------------------
 
     def _build_scene(self, scene, cook_context):
-        
+        brdfs = []
         diff = self.create_diff(scene, cook_context)
+        if diff:
+            brdfs.append(diff)
         refl = self.create_refl(scene, cook_context)
+        if refl:
+            brdfs.append(refl)
         refr = self.create_refr(scene, cook_context)
-
-        brdf = self.create_brdf(scene, cook_context, diff, refl, refr)
+        if refr:
+            brdfs.append(refr)
+        brdf = self.create_brdf(scene, cook_context, brdfs)
         bump = self.create_bump(scene, cook_context, brdf)
 
         self.create_mtl(scene, bump)

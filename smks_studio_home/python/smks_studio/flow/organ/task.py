@@ -80,6 +80,10 @@ class Task(flow.Object, FolderMixin):
     environment_namespace = flow.Computed().ui(hidden=True)
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
 
+    @classmethod
+    def departments(cls):
+        return [cls.__name__.title()]
+
     def on_validate(self, rvs_file):
         '''
         Will be called by children reversion files when the VALID version changes.
@@ -101,3 +105,13 @@ class Task(flow.Object, FolderMixin):
 
     def get_maya_context(self):
         return self.maya_context
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
+            return
+        ui['hidden'] = all(dpt not in current_user['departments'] for dpt in self.departments())

@@ -160,7 +160,8 @@ class Current_User(Cmd):
         return {
             'name': user.name(),
             'is_admin': user.is_admin(),
-            'type': user.type.get()
+            'type': user.type.get(),
+            'departments': user.departments.get()
         }
 
 
@@ -528,6 +529,8 @@ class MessageBoxLogger(logging.Handler):
 
     def __init__(self, window_parent=None):
         from qtpy import QtWidgets
+        import re
+
         super(MessageBoxLogger, self).__init__()
         self.level_to_icon = {
             logging.NOTSET: QtWidgets.QMessageBox.NoIcon,
@@ -538,17 +541,48 @@ class MessageBoxLogger(logging.Handler):
             logging.CRITICAL: QtWidgets.QMessageBox.Critical,
         }
         self.window_parent = window_parent
-        self.dialog = None
+        self.dialogs = dict()
+        self.progress_dialogs = dict()
+        self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
 
-    def message_box(self):
-        if self.dialog:
-            return self.dialog
+    def make_message_box(self):
+        dialog = QtWidgets.QMessageBox(self.window_parent)
+        dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
+        StylesManager.get().apply_default_style(dialog)
+        return dialog
 
-        from qtpy import QtWidgets
+    def make_progress_dialog(self):
+        progress_dialog = QtWidgets.QProgressDialog(self.window_parent)
+        StylesManager.get().apply_default_style(progress_dialog)
+        return progress_dialog
 
-        self.dialog = QtWidgets.QMessageBox(self.window_parent)
-        self.dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
-        return self.dialog
+    def message_box(self, msg, icon=None, id="0"):
+        match = self.progress_finder.search(msg)
+        if match:
+            if id in self.progress_dialogs:
+                dialog = self.progress_dialogs[id]
+            else:
+                dialog = self.make_progress_dialog()
+                self.progress_dialogs[id] = dialog
+            msg = msg.replace(match.group(), '')
+            dialog.setLabelText(msg)
+            progress = float(match.group(1))
+            dialog.setValue(int(progress))
+            if progress >= 100:
+                dialog.close()
+                return None
+        else:
+            dialog = self.make_message_box()
+            dialog.setText(msg)
+            if icon:
+                dialog.setIcon(icon)
+            if id in self.dialogs:
+                self.dialogs[id].finished.connect(dialog.open)
+            self.dialogs[id] = dialog
+
+        dialog.adjustSize()
+        dialog.show()
+        return dialog
 
     def emit(self, record):
         """
@@ -562,19 +596,20 @@ class MessageBoxLogger(logging.Handler):
                     msg = record.message
                 except:
                     msg = self.format(record)
-            message_box = self.message_box()
-            message_box.setText(msg)
-            message_box.setIcon(self.level_to_icon[record.levelno])
+            message_box = self.message_box(msg, self.level_to_icon[record.levelno],
+                                           id="%s:%r" % (record.funcName, record.thread))
+            if not message_box:
+                return
             if self.window_parent:
-                self.window_parent.setWindowState(
-                    (self.window_parent.windowState() & ~QtCore.Qt.WindowMinimized) | QtCore.Qt.WindowActive)
+                # self.window_parent.setWindowState(
+                #     (self.window_parent.windowState() & ~QtCore.Qt.WindowMinimized) | QtCore.Qt.WindowActive)
                 self.window_parent.raise_()
                 self.window_parent.activateWindow()
-            message_box.exec_()
         except (KeyboardInterrupt, SystemExit):
             raise
         except:
             self.handleError(record)
+            raise
 
 
 class StreamRedirection(object):
