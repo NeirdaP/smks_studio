@@ -236,6 +236,8 @@ class PoolValue(flow.values.ChoiceValue):
 
 class SubmitVersion(flow.values.ChoiceValue):
 
+    STRICT_CHOICES = False
+
     DEFAULT = '<New Version>'
 
     _parent = flow.Parent()
