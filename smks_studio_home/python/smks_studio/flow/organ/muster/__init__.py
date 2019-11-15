@@ -368,7 +368,9 @@ class Muster(flow.Object):
         from .worker import submit_job
 
         from smks_studio.flow.organ.organ_procs import utils
-        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+
+        logger = logging.getLogger('kabaret.smks_studio.muster')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -386,6 +388,7 @@ class Muster(flow.Object):
         project_name = str(self.root().project().name())
 
         # Set the version on the files we render:
+        messager("Getting scene version\nprogress:10")
         scene_path = str(scene_object.filename.get())
         scene_path = utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
         notes = utils.get_version_message(scene_path, version='VALID', messager=messager)
@@ -400,8 +403,11 @@ class Muster(flow.Object):
         job_folder_path = self.job_folder_path(dept, scene_object)
 
         jobs = []
+        i = 0
+        max = len(cam_names) * len(render_eids)
         for cam_name in cam_names:
             for render_eid in render_eids:
+                messager("Configure Job for %r %r\nprogress:%r" % (cam_name, render_eid, 20 + i * 50 / max))
                 target = dict()
                 render_name = render_eid.rsplit('/', 1)[-1]
                 img_basename = scene_basename + '-Render_' + render_name
@@ -423,6 +429,7 @@ class Muster(flow.Object):
                     pre_render_cmd,
                 )
                 jobs.append(target)
+                i += 1
         specific_params = {
             'MAYADIGITS': ('int', 1),
             'KABARET_CLUSTER_ARGS':
@@ -433,6 +440,7 @@ class Muster(flow.Object):
         i = 0
 
         while jobs[i:i+self.MAX_JOBS]:
+            messager("Submitting jobs\nprogress:%r" % (70 + i * 30 / len(jobs)))
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
@@ -445,6 +453,7 @@ class Muster(flow.Object):
             )
             i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
+        messager("Submited\nprogress:100")
         return jobs_id
 
     def submit_mental_ray_job(
@@ -458,9 +467,10 @@ class Muster(flow.Object):
         import json
         from . import maya_render_vrak_hooker
         from .worker import submit_job
-
         from smks_studio.flow.organ.organ_procs import utils
-        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+
+        logger = logging.getLogger('kabaret.smks_studio.muster')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -549,7 +559,8 @@ class Muster(flow.Object):
         from smks_studio.flow.organ.organ_procs import utils
         import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
 
-        messager = lambda x: sys.stderr.write('%s\n' % (x,))
+        logger = logging.getLogger('kabaret.smks_studio.muster')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
@@ -563,6 +574,7 @@ class Muster(flow.Object):
 
         project_name = str(self.root().project().name())
 
+        messager("Getting scene version\nprogress:10")
         # Set the version on the files we render:
         script_path = str(script_object.filename.get())
         script_path = utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
@@ -579,8 +591,10 @@ class Muster(flow.Object):
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
-
+        i = 0
+        max = len(render_node_names)
         for render_node_name in render_node_names:
+            messager("Configure Job for %r %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
             job = dict()
             img_basename = script_basename + '-Render_' + render_node_name
             output_folder = os.path.join(output_path, img_basename)

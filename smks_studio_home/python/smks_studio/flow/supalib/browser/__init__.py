@@ -529,8 +529,9 @@ class AssetList(flow.DynamicMap):
 
     def get_key(self, path):
         key = path[len(self._files_parent.path.get()):]
-        key = 'K' + hashlib.sha1(key.replace('\\', '/').replace('/', '')).hexdigest()
-        return key
+        key = key.replace('\\', '/').replace('/', '')
+        key = str(hashlib.sha224(key).hexdigest())
+        return 'K' + key
 
     def get_file(self, path, file_type=None):
         key = self.get_key(path)
@@ -765,8 +766,9 @@ class Files(flow.Object):
 
         uni_path = path.replace('\\', '/')
         assets_list = self.assets[category]
+        print("Import %r to %r" % (uni_path, self.path.get()))
         if not uni_path.startswith(self.path.get().replace('\\', '/')):
-            uni_path = self.import_file(category, path, data.get('filename'), self.next_id()).replace('\\', '/')
+            uni_path = self.import_file(category, path, data.get('name'), self.next_id()).replace('\\', '/')
         file_document = {
             'filename':  os.path.basename(uni_path),
             'name':  os.path.basename(uni_path).rsplit('_', 1)[0],
@@ -793,6 +795,7 @@ class Files(flow.Object):
         if not os.path.exists(imported_folder):
             os.makedirs(imported_folder)
         new_path = os.path.join(imported_folder, filename)
+        print("Import to %r" % new_path)
         shutil.copyfile(path, new_path)
         return new_path
 
