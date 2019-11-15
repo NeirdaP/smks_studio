@@ -293,7 +293,7 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
         
 class ExportSelectionAsSceneAction(ExportSelectionAction):
 
-    ICON = 'import_model_into_lib'
+    ICON = 'import_actor_into_lib'
 
     @classmethod
     def to_export(cls):
@@ -320,7 +320,7 @@ class ExportSelectionAsSceneAction(ExportSelectionAction):
 
 class ExportSelectionAsLightAction(ExportSelectionAction):
 
-    ICON = 'import_model_into_lib'
+    ICON = 'import_light_into_lib'
 
     @classmethod
     def to_export(cls):
@@ -693,10 +693,8 @@ class MayaFile(LibraryFile):
         import maya.cmds as cmds
 
         path = self.path.get()
-        try:
-            imported = cmds.sets(self.LIBRARY_SET, q=True)
-        except (ValueError, TypeError):
-            return False
+        cmds.select('%s:*' % self.namespace.get())
+        imported = cmds.ls(selection=True)
         if imported:
             attribute = "." + self.PATH_ATTR
             for object in imported:
@@ -711,10 +709,8 @@ class MayaFile(LibraryFile):
         import maya.cmds as cmds
 
         path = self.path.get()
-        try:
-            imported = cmds.sets(self.LIBRARY_SET, q=True)
-        except (ValueError, TypeError):
-            return []
+        cmds.select('%s:*' % self.namespace.get())
+        imported = cmds.ls(selection=True)
         objects = []
         if imported:
             attribute = "." + self.PATH_ATTR
@@ -761,6 +757,9 @@ class MayaLibraryView(LibraryView):
                     self.library.root().add_object_touched_handler(self.watch_library)
                     break
         return self.library
+
+    def get_browser_categories(self):
+        return self.get_library().get_browser_categories()
 
     def watch_library(self, object):
         if self.library.oid() == object.oid():
