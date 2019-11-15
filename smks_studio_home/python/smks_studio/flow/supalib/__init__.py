@@ -33,11 +33,11 @@ class ChangeLibraryPath(flow.Action):
             self.message.set("<font color=orange style='font-weight:bold'>%r is not a valid direcotry !</font>")
             return self.get_result(close=False)
         self._lib.path.set(self.new_path.get())
-
+        self._lib.update_libraries_path()
 
 class SupalibProject(flow.Object):
 
-    path = flow.Param('UNDEFINED').ui(editable=False)
+    path = flow.Param('UNDEFINED').ui(editable=False).ui(watched=True)
     change_library_path = flow.Child(ChangeLibraryPath)
 
     libraries = flow.Child(Libraries)
@@ -48,3 +48,11 @@ class SupalibProject(flow.Object):
 
         super(SupalibProject, self).__init__(*args, **kwargs)
         editor_factory().register_editor_type(CompletionEditor)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.path:
+            self.update_libraries_path()
+
+    def update_libraries_path(self):
+        for library in self.libraries.mapped_items():
+            library.path.set(self.path.get())

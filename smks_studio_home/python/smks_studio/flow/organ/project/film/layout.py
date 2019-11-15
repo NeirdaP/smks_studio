@@ -281,3 +281,8 @@ class Layout(Anim):
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.scene.path())
         logger('Done syncing', self.oid(), '(recursive=%r)' % (recursive,))
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.ANIM]

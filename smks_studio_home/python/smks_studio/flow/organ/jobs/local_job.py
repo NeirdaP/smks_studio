@@ -182,9 +182,17 @@ class LocalJob(flow.Action):
         '''
         This will be called by the worker to show the progression.
         '''
+        import getpass
+        import json
+
         self.status.set(self.WIP_STATUS)
         self.message.set('%s/%s %s' % (step, nb_step, message))
-        self.progress.set((step*100.0)/nb_step)
+        progress = (step*100.0)/nb_step
+        self.progress.set(progress)
+        self.root().session().publish(message=json.dumps(dict(
+            user=getpass.getuser(),
+            content="%s\nprogress:%r" % (message, progress)
+        )))
 
     def on_error(self, message):
         '''
@@ -216,6 +224,10 @@ class LocalJob(flow.Action):
         import getpass
         import json
 
+        self.root().session().publish(message=json.dumps(dict(
+            user=getpass.getuser(),
+            content="progress:100"
+        )))
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             content="The job %s from %s ended with status %s" % (self.name(), self._parent.oid(),

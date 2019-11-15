@@ -830,3 +830,8 @@ class Comp(ShotTask):
 
     def _sync_with_disk(self, logger, recursive=False):
         self.muster_render_jobs._sync_from_last_job(logger)
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.FX]

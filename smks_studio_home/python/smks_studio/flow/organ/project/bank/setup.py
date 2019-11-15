@@ -391,6 +391,11 @@ class BodyTemplateTask(AssetTask):
     def get_maya_context(self):
         return self.tools
 
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.SETUP]
+
 
 class SetupMayaTaskScene(MayaTaskScene):
 
