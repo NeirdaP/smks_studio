@@ -691,36 +691,17 @@ class MayaFile(LibraryFile):
 
     def exists_in_current_scene(self):
         import maya.cmds as cmds
-
-        path = self.path.get()
-        cmds.select('%s:*' % self.namespace.get())
+        namespace = self.namespace.get().split(':')[-1]
+        cmds.select('%s:*' % namespace)
         imported = cmds.ls(selection=True)
-        if imported:
-            attribute = "." + self.PATH_ATTR
-            for object in imported:
-                try:
-                    if cmds.getAttr(object + attribute) == path:
-                        return True
-                except ValueError:
-                    pass
-        return False
+        return len(imported) > 0
 
     def matching_maya_objects(self):
         import maya.cmds as cmds
-
-        path = self.path.get()
-        cmds.select('%s:*' % self.namespace.get())
+        namespace = self.namespace.get().split(':')[-1]
+        cmds.select('%s:*' % namespace)
         imported = cmds.ls(selection=True)
-        objects = []
-        if imported:
-            attribute = "." + self.PATH_ATTR
-            for object in imported:
-                try:
-                    if cmds.getAttr(object + attribute) == path:
-                        objects.append(object)
-                except ValueError:
-                    pass
-        return objects
+        return imported
 
 
 class MayaLibraryView(LibraryView):
