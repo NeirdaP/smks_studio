@@ -291,17 +291,19 @@ def ensure_folder_version_exists(path, version, messager):
 
     client = get_rvs(path, messager)
 
-    err_msg, ok = client.grab_empty()
-    if not ok:
-        raise Exception('Error while Grabbing revision %r (empty=%r) of %r:\n%s' %
-                        (
-                            None, True, path, err_msg
-                        )
-                        )
-    time.sleep(1.5)
-    err_msg, ok = client.publish(rev_message)
-    if not ok:
-        raise Exception(err_msg)
+    existing_versions = get_user_versions(path, messager)
+    if any(version not in existing_versions for version in versions):
+        err_msg, ok = client.grab_empty()
+        if not ok:
+            raise Exception('Error while Grabbing revision %r (empty=%r) of %r:\n%s' %
+                            (
+                                None, True, path, err_msg
+                            )
+                            )
+        time.sleep(1.5)
+        err_msg, ok = client.publish(rev_message)
+        if not ok:
+            raise Exception(err_msg)
 
     time.sleep(0.5)
     for version in versions:
