@@ -352,10 +352,12 @@ class ImportDialog(QtWidgets.QDialog):
             # update_style(self, self.file_edit, self.file_edit.text(), self.validate_file)
 
             thumb = QtGui.QImage(file_path)
+            self.file_form.reset_thumbnail()
             if not thumb.isNull():
-                self.file_form.set_thumbnail(thumb)
-            else:
-                self.file_form.reset_thumbnail()
+                try:
+                    self.file_form.set_thumbnail(thumb)
+                except:
+                    pass
 
     def showEvent(self, event):
         self.fill_data()

@@ -293,7 +293,7 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
         
 class ExportSelectionAsSceneAction(ExportSelectionAction):
 
-    ICON = 'import_model_into_lib'
+    ICON = 'import_actor_into_lib'
 
     @classmethod
     def to_export(cls):
@@ -320,7 +320,7 @@ class ExportSelectionAsSceneAction(ExportSelectionAction):
 
 class ExportSelectionAsLightAction(ExportSelectionAction):
 
-    ICON = 'import_model_into_lib'
+    ICON = 'import_light_into_lib'
 
     @classmethod
     def to_export(cls):
@@ -691,40 +691,17 @@ class MayaFile(LibraryFile):
 
     def exists_in_current_scene(self):
         import maya.cmds as cmds
-
-        path = self.path.get()
-        try:
-            imported = cmds.sets(self.LIBRARY_SET, q=True)
-        except (ValueError, TypeError):
-            return False
-        if imported:
-            attribute = "." + self.PATH_ATTR
-            for object in imported:
-                try:
-                    if cmds.getAttr(object + attribute) == path:
-                        return True
-                except ValueError:
-                    pass
-        return False
+        namespace = self.namespace.get().split(':')[-1]
+        cmds.select('%s:*' % namespace)
+        imported = cmds.ls(selection=True)
+        return len(imported) > 0
 
     def matching_maya_objects(self):
         import maya.cmds as cmds
-
-        path = self.path.get()
-        try:
-            imported = cmds.sets(self.LIBRARY_SET, q=True)
-        except (ValueError, TypeError):
-            return []
-        objects = []
-        if imported:
-            attribute = "." + self.PATH_ATTR
-            for object in imported:
-                try:
-                    if cmds.getAttr(object + attribute) == path:
-                        objects.append(object)
-                except ValueError:
-                    pass
-        return objects
+        namespace = self.namespace.get().split(':')[-1]
+        cmds.select('%s:*' % namespace)
+        imported = cmds.ls(selection=True)
+        return imported
 
 
 class MayaLibraryView(LibraryView):
@@ -761,6 +738,9 @@ class MayaLibraryView(LibraryView):
                     self.library.root().add_object_touched_handler(self.watch_library)
                     break
         return self.library
+
+    def get_browser_categories(self):
+        return self.get_library().get_browser_categories()
 
     def watch_library(self, object):
         if self.library.oid() == object.oid():
