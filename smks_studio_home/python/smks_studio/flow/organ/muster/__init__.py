@@ -634,6 +634,7 @@ class Muster(flow.Object):
             )
             i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), script_oid))
+        messager("%r Jobs Submited\nprogress:100")
         return jobs_id
 
     def submit_script_job(self, edited_object, cmd, flags, dept, parent,
