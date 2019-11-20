@@ -604,6 +604,9 @@ class NukeShotTaskScript(NukeScript):
     initialize = flow.Child(InitializeCompAction)
     _shot_task = flow.Parent()
 
+    def get_on_validate_options(self):
+        return self._shot_task.on_validate_options
+
     def path_basename(self):
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
@@ -767,7 +770,7 @@ class OpenRenderShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenRenderShortcut, self).__init__(parent, name)
-        self._mirrored = self._comp.layers.open_render
+        # self._mirrored = self._comp.layers.open_render
 
     def child_value_changed(self, child_value):
         if child_value is self.folder:
@@ -788,7 +791,7 @@ class SubmitMusterShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitMusterShortcut, self).__init__(parent, name)
-        self._mirrored = self._comp.muster_render_jobs.submit
+        # self._mirrored = self._comp.muster_render_jobs.submit
 
 
 class Comp(ShotTask):

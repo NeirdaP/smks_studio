@@ -153,7 +153,8 @@ class WorkerSession(KabaretSession):
 
     def log_error(self, message, *args, **kwargs):
         self.logger.error('ERROR:', message)
-        self.job.on_error(message)
+        if self.job:
+            self.job.on_error(message)
 
 
 def execute_job(job_oid, name='OrganWorker'):

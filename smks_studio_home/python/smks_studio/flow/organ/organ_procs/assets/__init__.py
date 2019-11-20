@@ -405,7 +405,8 @@ def cook_hair_scene(maya_settings, hair_scene, anim_scene, asset_hair_scene, sca
     utils.publish_file(hair_scene, message='Initialized.', also_validate=True, messager=messager)
 
 
-def bake_hair(asset_type, asset_name, asset_namespace, maya_settings, hair_scene, export_path, vrak_basename, messager):
+def bake_hair(asset_type, asset_name, asset_namespace, maya_settings,
+              hair_scene, export_path, vrak_basename, also_validate, messager):
     messager = messager or print_message
 
     from . import maya
@@ -429,7 +430,7 @@ def bake_hair(asset_type, asset_name, asset_namespace, maya_settings, hair_scene
     with open(vrak_path, 'w') as fh:
         fh.write('\n'.join(vrak_content)+'\n')
     
-    utils.publish_file(export_path, '(Re)Bake Hair', True, messager)
+    utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
     
 
 def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_namespace, first, last, messager):
