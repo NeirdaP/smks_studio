@@ -38,6 +38,9 @@ class MayaShotTaskScene(MayaScene):
         dirname = os.path.dirname(dirname)
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
+    def get_on_validate_options(self):
+        return self._shot_task.on_validate_options
+
 
 class ShotTask(Task):
     

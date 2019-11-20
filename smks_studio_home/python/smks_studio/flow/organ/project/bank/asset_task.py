@@ -27,6 +27,8 @@ class MayaTaskScene(MayaScene):
     def get_environment_namespace(self):
         return self._asset_task.env_namespace()
 
+    def get_on_validate_options(self):
+        return self._asset_task.on_validate_options
 
 
 class AssetTask(Task):
