@@ -12,7 +12,8 @@ from ....utils.python import get_call_script
 # smks_studio.flow.organ imports
 
 
-def bake_hair(worker, log_filename, asset_type, asset_name, asset_namespace, maya_settings, hair_scene, export_path, vrak_basename):
+def bake_hair(worker, log_filename, asset_type, asset_name, asset_namespace, maya_settings,
+              hair_scene, export_path, vrak_basename, also_validate):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
     NB_STEPS = 3
@@ -20,18 +21,22 @@ def bake_hair(worker, log_filename, asset_type, asset_name, asset_namespace, may
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Baking Hair.')
     assets_module.bake_hair(
-        asset_type, asset_name, asset_namespace, maya_settings, hair_scene, export_path, vrak_basename, worker.message
+        asset_type, asset_name, asset_namespace, maya_settings,
+        hair_scene, export_path, vrak_basename,
+        also_validate, worker.message
     )
     
     # This must be called to trigger next jobs in the pipeline:
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.do_validated_hair_cache()
+    if also_validate:
+        worker.action.do_validated_hair_cache()
 
 class BakeHairJob(MayaLocalJob):
     
     _jobs = flow.Parent()
     
     version = flow.Param().ui(editable=False)
+    validate_after_bake = flow.Param().ui(editor='bool', editable=False)
 
     def get_scene_filename(self, assert_exists=False):
         scene = self._jobs.hair_task.scene
@@ -59,6 +64,7 @@ class BakeHairJob(MayaLocalJob):
         # set the requested version on the scene VALID
         scene = self._jobs.hair_task.scene
         scene_path = scene.filename.get()
+
         utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
 
         # create a new empty folder and set the requested version on it:
@@ -75,6 +81,7 @@ class BakeHairJob(MayaLocalJob):
         vrak_basename = self.get_vrak_basename()
         
         export_path = self.get_export_path()
+        also_validate = self.validate_after_bake.get()
         
         maya_settings = self.get_maya_settings()
         
@@ -91,6 +98,7 @@ class BakeHairJob(MayaLocalJob):
             maya_settings=maya_settings,
             hair_scene=hair_scene,
             export_path=export_path,
+            also_validate=also_validate,
             vrak_basename=vrak_basename,
         )
         return def_script+'\n'+call_script
@@ -173,15 +181,18 @@ class SubmitVersion(flow.values.ChoiceValue):
 
         return value
 
+
 class SubmitBakeHairAction(RunJobAction):
     
     version = flow.Param(SubmitVersion.DEFAULT, SubmitVersion)
-    
+    validate_after_bake = flow.Param(True).ui(editor='bool')
+
     def get_scene(self):
         return self._parent.hair_task.scene
     
     def _configure_job(self, job, button):
         job.version.set(self.version.resolve_version())
+        job.validate_after_bake.set(self.validate_after_bake.get())
 
     def _get_jobs(self, button):
         return self._parent.jobs

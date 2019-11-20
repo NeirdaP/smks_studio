@@ -568,6 +568,8 @@ class MessageBoxLogger(logging.Handler):
             dialog.setLabelText(msg)
             progress = float(match.group(1))
             dialog.setValue(int(progress))
+            dialog.update()
+            QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             if progress >= 100:
                 dialog.close()
                 return None

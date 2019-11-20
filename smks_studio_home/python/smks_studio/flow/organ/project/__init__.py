@@ -122,7 +122,7 @@ class OrganProject(flow.Object, FolderMixin):
     vraks = flow.Child(ProjVraks)
     preprod = flow.Child(Preprod).ui(columns_width=(30,70), auto_fit=False)
 
-    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False)
+    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False, expanded=True)
 
     films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
 
@@ -137,7 +137,7 @@ class OrganProject(flow.Object, FolderMixin):
     environments = flow.Child(EnvironmentManager)
     team = flow.Child(Team)
 
-    supalib = flow.Child(Supalib).ui(hidden=True)
+    supalib = flow.Child(Supalib)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     def __init__(self, *args, **kwargs):

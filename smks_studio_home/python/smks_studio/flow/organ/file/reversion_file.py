@@ -13,8 +13,9 @@ import kabaret.flow as flow
 from kabaret.app import resources
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.organ.utils.flow_utils import OnValidateOptions
+
 from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
-from ..utils.html import HtmlInfoLine
 from ..organ_procs import utils as reversion_utils
 
 from ..file.file import File, Folder, PushJobs, PushJob, PushAction
@@ -41,17 +42,29 @@ class _AbstractPublishAction(flow.Action):
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
 
-    #    _entry = flow.Parent()
-    #    _file = flow.Parent(3)
+    _file = flow.Parent()
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
+    on_validate_options = flow.Mirror(OnValidateOptions).ui(expanded=False)
 
     def _file_object(self):
         raise NotImplementedError
 
     def allow_context(self, context):
         return self._file_object().is_reversionned.get() and self._file_object().can_publish()
+    
+    def compute_child_value(self, child_value):
+        if child_value is self.on_validate_options:
+            try:
+                self.on_validate_options.set(self._file.on_validate_options)
+            except AttributeError:
+                try:
+                    self.on_validate_options.set(self._file.get_on_validate_options())
+                except AttributeError:
+                    pass
+        else:
+            super(_AbstractPublishAction, self).compute_child_value(child_value)
 
     def get_buttons(self):
         if not self._file_object().is_reversionned.get():

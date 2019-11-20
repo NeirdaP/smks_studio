@@ -1009,7 +1009,7 @@ class InitializeLightingScene(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitializeLightingScene, self).__init__(parent, name)
-        self._mirrored = self._lighting.initialize
+        # self._mirrored = self._lighting.initialize
 
 
 class LightingMayaShotTaskScene(MayaShotTaskScene):
@@ -1033,7 +1033,7 @@ class OpenRenderShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenRenderShortcut, self).__init__(parent, name)
-        self._mirrored = self._lighting.layers.open_render
+        # self._mirrored = self._lighting.layers.open_render
 
     def child_value_changed(self, child_value):
         if child_value is self.folder:
@@ -1053,7 +1053,7 @@ class SubmitMusterShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitMusterShortcut, self).__init__(parent, name)
-        self._mirrored = self._lighting.render.submit
+        # self._mirrored = self._lighting.render.submit
 
 
 class Lighting(ShotTask):
@@ -1076,9 +1076,10 @@ class Lighting(ShotTask):
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
     layers = flow.Child(RenderGroupRenderLayers)
 
-    with flow.group("Muster"):
-        submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
-        render = flow.Child(LightingMusterSubmit)
+    _sep = flow.Separator()
+
+    submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
+    render = flow.Child(LightingMusterSubmit)
 
     log = flow.Child(EventLog).ui(hidden=True)
 
