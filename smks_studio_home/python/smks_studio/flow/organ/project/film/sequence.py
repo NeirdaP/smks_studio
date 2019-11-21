@@ -12,6 +12,7 @@ from .shot import Shots
 from .layout import Layout
 
 from ...utils.flow_utils import SyncWithDiskAction
+from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
 
 
 class RemoveThisSequenceAction(flow.Action):
@@ -122,6 +123,71 @@ class ExportCastingInfoAction(flow.Action):
         self._sequence.export_castings_to_csv(path)
 
 
+class PackReport(InGridConfig):
+    _SEP = '----------'
+
+    _pack = flow.Parent()
+
+    COLUMNS = ["ANIM", "BAKE", "LIGHTING", "COMP", "POLISH"]
+
+    def __init__(self, *args, **kwargs):
+        super(PackReport, self).__init__(*args, **kwargs)
+        self._row_cache = None
+        self._col_cache = None
+
+    def clear_cache(self):
+        self._row_cache = None
+        self._col_cache = None
+
+    def get_related_config_oids(self):
+        return []  # self.root().project().get_ingrid_config_oids()
+
+    def get_rows(self):
+        if self._row_cache is not None:
+            return self._row_cache
+
+        rows = []
+        for shots in self._pack.shots.mapped_items():
+            shots_name = shots.name()
+            rows.append(
+                dict(
+                    display=shots_name,
+                    oid=shots.oid(),
+                    bg=None,
+                    fg=None,
+                    icon=None
+                )
+            )
+
+        self._row_cache = rows
+        return rows
+
+    def get_columns(self):
+        columns = []
+        for column in self.COLUMNS:
+            columns.append(dict(
+                display=column,
+            ))
+        return columns
+
+    def get_cell(self, row, column):
+        shots = self.get_rows()[row]['display']
+        shots = self._pack.shots.get_mapped(shots)
+        column = self.get_columns()[column]['display']
+
+        bg = None
+        fg = None
+        oid = None
+        display = getattr(shots, column.lower()).summary()
+
+        return dict(
+            display=display,
+            oid=oid,
+            bg=bg,
+            fg=fg,
+        )
+
+
 class Sequence(flow.Object, FolderMixin):
 
     ICON = 'sequence'
@@ -132,10 +198,18 @@ class Sequence(flow.Object, FolderMixin):
     override_stage = flow.Child(SeqVrakStage)
     set_range = flow.Child(SetRangeFromSheetAction)
     shots = flow.Child(Shots)
+
+    pack_report = flow.Child(PackReport).ui(hidden=True)
+    open_report = flow.Child(ShowInGridDialogAction)
     export_casting_info = flow.Child(ExportCastingInfoAction)
 
     index = flow.Param(0).ui(hidden=True)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
+
+    def get_ingrid_config_oids(self):
+        return [
+            self.pack_report.oid()
+        ]
 
     def _sync_with_disk(self, logger, recursive=False):
         self.layout._sync_with_disk(logger, recursive)

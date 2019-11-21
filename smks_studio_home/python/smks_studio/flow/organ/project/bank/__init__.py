@@ -11,6 +11,8 @@ from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, Comp
 
 from ...utils.flow_utils import SyncWithDiskAction
 
+from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+
 
 DEFAULT_CAM_CONTENT = "createNode transform -n \"CAMERA_ROOT\";\n" \
     "createNode transform -n \"%(name)s\" -p \"CAMERA_ROOT\";\n" \
@@ -440,6 +442,71 @@ class Sources(flow.Object, FolderMixin):
     folder = flow.Child(BankSourcesFolder)
 
 
+class PackReport(InGridConfig):
+
+    _SEP = '----------'
+
+    _pack = flow.Parent()
+
+    COLUMNS = ["MOD", "FACIAL", "SETUP", "HAIR", "SHAD_ANIM", "SHAD_RENDER"]
+
+    def __init__(self, *args, **kwargs):
+        super(PackReport, self).__init__(*args, **kwargs)
+        self._row_cache = None
+        self._col_cache = None
+
+    def clear_cache(self):
+        self._row_cache = None
+        self._col_cache = None
+
+    def get_related_config_oids(self):
+        return []  # self.root().project().get_ingrid_config_oids()
+
+    def get_rows(self):
+        if self._row_cache is not None:
+            return self._row_cache
+
+        rows = []
+        for asset in self._pack.assets.mapped_items():
+            asset_name = asset.name()
+            rows.append(
+                dict(
+                    display=asset_name,
+                    oid=asset.oid(),
+                    bg=None,
+                    fg=None,
+                    icon=None
+                )
+            )
+
+        self._row_cache = rows
+        return rows
+
+    def get_columns(self):
+        columns = []
+        for column in self.COLUMNS:
+            columns.append(dict(
+                display=column,
+            ))
+        return columns
+
+    def get_cell(self, row, column):
+        asset = self.get_rows()[row]['display']
+        asset = self._pack.assets.get_mapped(asset)
+        column = self.get_columns()[column]['display']
+
+        bg = None
+        fg = None
+        oid = None
+        display = getattr(asset, column.lower()).summary()
+
+        return dict(
+            display=display,
+            oid=oid,
+            bg=bg,
+            fg=fg,
+        )
+
 class Bank(flow.Object, FolderMixin):
 
     ICON = 'bank'
@@ -448,12 +515,20 @@ class Bank(flow.Object, FolderMixin):
     
     shared_vsl = flow.Child(SharedVSL)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
+    pack_report = flow.Child(PackReport).ui(hidden=True)
+    open_report = flow.Child(ShowInGridDialogAction)
+
     sources = flow.Child(Sources)
     settings = flow.Child(Settings)
     for_anim_script = flow.Param('')
 
     def get_asset_count(self):
         return len(self.assets)
+
+    def get_ingrid_config_oids(self):
+        return [
+            self.pack_report.oid()
+        ]
     
     def is_project_bank(self):
         return True
