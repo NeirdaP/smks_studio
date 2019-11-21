@@ -122,6 +122,7 @@ class LocalJob(flow.Action):
     '''
     ICON = 'job'
     _parent = flow.Parent(2)
+    _jobs = flow.Parent()
 
     WAIT_STATUS, ERROR_STATUS, WIP_STATUS, DONE_STATUS, CANCELLED_STATUS = "WAIT", "ERROR", "WIP", "DONE", "CANCELLED"
 
@@ -171,6 +172,8 @@ class LocalJob(flow.Action):
         self.status.set(self.WIP_STATUS)
         self.message.set('')
         self.progress.set(0)
+        if isinstance(self._jobs, SingleRunningJobs):
+            self._jobs.lock(self)
 
     def show_message(self, message):
         '''
@@ -233,9 +236,19 @@ class LocalJob(flow.Action):
             content="The job %s from %s ended with status %s" % (self.name(), self._parent.oid(),
                                                                  self.status.get())
         )))
+        if isinstance(self._jobs, SingleRunningJobs):
+            self._jobs.unlock()
+        self._parent.touch()
 
     def stop(self):
         self._should_stop.set(True)
+
+    def summary(self):
+        status = self.status.get()
+        if status == self.ERROR_STATUS:
+            status = "<font color='red'>%s</font>" % status
+        return "%s: <b>Progression</b>=%d%% <b>Status</b>=%s" % \
+               (self._jobs.name(), self.progress.get(), status)
 
     def submit(self):
         '''
@@ -445,6 +458,7 @@ class RunJobAction(flow.Action):
     _parent = flow.Parent()
 
     show_console = flow.Param(True).ui(editor='bool')
+    force = flow.Param(False).ui(hidden=True)
 
     def _configure_job(self, job, button):
         '''
@@ -507,7 +521,7 @@ class SingleRunningJobs(Jobs):
     stop_current_job = flow.Child(StopCurrentJobAction)
 
     def create_job(self):
-        if self.running_job.get() and not self.running_job.get().is_running():
+        if self.running_job.get() and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
         job = super(SingleRunningJobs, self).create_job()
         return job
@@ -532,3 +546,12 @@ class SingleRunningJobs(Jobs):
 
     def locked(self):
         return self.running_job.get() is not None
+
+    def summary(self):
+        if self.running_job.get():
+            return self.running_job.get().summary()
+        elif len(self):
+            last = self.mapped_items()[-1]
+            if last.status.get() == LocalJob.ERROR_STATUS:
+                return last.summary()
+        return ''

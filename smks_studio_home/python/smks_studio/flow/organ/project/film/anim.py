@@ -7,7 +7,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
@@ -89,7 +89,6 @@ class InitAnimJob(MayaLocalJob):
 
     def final(self):
         self._anim.scene.touch()
-        self._anim.touch()
         super(InitAnimJob, self).final()
 
     def get_anim_scene(self):
@@ -170,7 +169,7 @@ class SubmitInitializeAction(RunJobAction):
         return result
 
 
-class InitializeJobs(Jobs):
+class InitializeJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -750,4 +749,8 @@ class Anim(ShotTask):
                 self.log.add_entry('Validate Scene', 'Configured to not submit bake...')
 
     def summary(self):
-        return self.scene.summary()
+        summary = self.scene.summary()
+        jobs_summary = self.init_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
