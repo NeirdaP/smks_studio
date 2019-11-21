@@ -136,9 +136,51 @@ class PolishRenderFolder(ReviewableFolder):
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish-Render'
 
 
+class ClearChoices(flow.Action):
+
+    _choices = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._choices.clear()
+
+
+class SelectAllChoices(flow.Action):
+
+    _choices = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._choices.set(self._choices.choices())
+
+
+class FilterChoices(flow.Action):
+    _choices = flow.Parent()
+
+    filter = flow.Param('')
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Filter']
+
+    def run(self, button):
+        self._choices._filter.set(self.filter.get())
+        self._choices.touch()
+
+
 class PolishInputChoices(flow.values.MultiChoiceValue):
 
     _ae_script = flow.Parent(2)
+    clear_selection = flow.Child(ClearChoices)
+    select_all = flow.Child(SelectAllChoices)
+    filter = flow.Child(FilterChoices).ui(label='Filter...')
+    _filter = flow.SessionParam('')
 
     def __init__(self, parent, name):
         super(PolishInputChoices, self).__init__(parent, name)
@@ -151,7 +193,8 @@ class PolishInputChoices(flow.values.MultiChoiceValue):
     def choices(self):
         if not self._choices:
             self._choices.update(self._ae_script.available_inputs())
-        return sorted(self._choices.keys())
+        filter = self._filter.get()
+        return sorted(key for key in self._choices.keys() if filter in key)
 
     def get_inputs(self):
         return [self._choices[key] for key in self.get()]
