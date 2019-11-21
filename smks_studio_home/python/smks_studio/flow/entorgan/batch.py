@@ -61,7 +61,7 @@ def batch_items(worker, log_filename, maya_settings, script, destination_folder)
 class SubmitBatchJob(RunJobAction):
 
     _batches = flow.Parent(3)
-    show_console = RunJobAction.show_console.ui(hidden=True)
+    show_console = flow.Child(RunJobAction.show_console.related_type).ui(hidden=True)
 
     CANCEL, OK = "Cancel", "Run"
 
@@ -93,7 +93,7 @@ class BatchJob(MayaLocalJob):
     batch = flow.Parent(2)
     batches = flow.Parent(5)
 
-    show_console = MayaLocalJob.show_console.ui(hidden=True)
+    show_console = flow.Child(MayaLocalJob.show_console.related_type).ui(hidden=True)
 
     script = flow.Param('').ui(editable=False)
     destination = flow.Param('').ui(editable=False)

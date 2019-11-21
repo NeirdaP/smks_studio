@@ -33,7 +33,7 @@ class SubmitBatchJob(RunJobAction):
 
     _batches = flow.Parent(3)
     _batch = flow.Parent()
-    show_console = RunJobAction.show_console.ui(hidden=True)
+    show_console = flow.Child(RunJobAction.show_console.related_type).ui(hidden=True)
 
     CANCEL, OK = "Cancel", "Run"
 
@@ -61,7 +61,7 @@ class BatchJob(OrganLocalJob):
     batch = flow.Parent(2)
     batches = flow.Parent(5)
 
-    show_console = OrganLocalJob.show_console.ui(hidden=True)
+    show_console = flow.Child(OrganLocalJob.show_console.related_type).ui(hidden=True)
 
     script = flow.Param('').ui(editable=False)
     destination = flow.Param('').ui(editable=False)
