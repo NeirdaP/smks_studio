@@ -606,6 +606,7 @@ class MessageBoxLogger(logging.Handler):
                 # self.window_parent.setWindowState(
                 #     (self.window_parent.windowState() & ~QtCore.Qt.WindowMinimized) | QtCore.Qt.WindowActive)
                 # self.window_parent.raise_()
+                self.window_parent.show()
                 self.window_parent.activateWindow()
         except (KeyboardInterrupt, SystemExit):
             raise
