@@ -2,6 +2,7 @@ import re
 import contextlib
 
 from six import string_types as basestring
+from six import with_metaclass
 
 
 class Param(object):
@@ -139,9 +140,7 @@ class ParamDescriptor(object):
         entity._param_values[self.name] = entity._PARAMS[self.name].validate_value(value)
 
 
-class Entity(object):
-    
-    __metaclass__ = EntityType
+class Entity(with_metaclass(EntityType, object)):
 
     class ExecContext(object):
         def __init__(self, app):
