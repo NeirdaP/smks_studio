@@ -299,6 +299,7 @@ class Muster(flow.Object):
                 time.sleep(1)
                 line = process.stdout.readline()
                 while line:
+                    line = str(line)
                     if 'FATAL' in str(line.upper()):
                         raise RuntimeError(line)
                     sys.stdout.write(line)
@@ -306,6 +307,7 @@ class Muster(flow.Object):
                     line = process.stdout.readline()
                 line = process.stderr.readline()
                 while line:
+                    line = str(line)
                     if 'FATAL' in line.upper():
                         raise RuntimeError(line)
                     errors.append(line)
