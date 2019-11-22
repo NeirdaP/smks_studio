@@ -299,6 +299,7 @@ class Muster(flow.Object):
                 time.sleep(1)
                 line = process.stdout.readline()
                 while line:
+                    line = line.decode("utf-8")
                     if 'FATAL' in str(line.upper()):
                         raise RuntimeError(line)
                     sys.stdout.write(line)
@@ -306,6 +307,7 @@ class Muster(flow.Object):
                     line = process.stdout.readline()
                 line = process.stderr.readline()
                 while line:
+                    line = line.decode("utf-8") 
                     if 'FATAL' in line.upper():
                         raise RuntimeError(line)
                     errors.append(line)
@@ -352,8 +354,9 @@ class Muster(flow.Object):
             raise
         try:
             return json.loads(out.split('\n')[-1])
-        except:
-            pass
+        except ValueError as e:
+            logging.error(str(e))
+        return []
 
     def submit_vray_job(
             self,

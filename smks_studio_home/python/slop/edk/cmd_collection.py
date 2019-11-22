@@ -1,3 +1,5 @@
+import six
+
 from .cmd import Cmd
 
 
@@ -19,7 +21,6 @@ class CmdCaller(object):
         if not isinstance(other, CmdCaller):
             return
         return self._cmd_type is other._cmd_type and self._cmd_collection_type is other._cmd_collection_type
-
     
     def __call__(self, *args, **kwargs):
         cmd = self._cmd_type(*args, **kwargs)
@@ -39,8 +40,6 @@ class CmdCaller(object):
 class CmdCollectionType(type):
 
     def __new__(cls, class_name, bases, class_dict):
-        class_dict['_INSTANCE'] = None # we need one per class
-
         callers = []
         for n, o in class_dict.items():
             try:
@@ -59,29 +58,34 @@ class CmdCollectionType(type):
         return cmd_collection_type
 
 
-class CmdCollection(object):
-    __metaclass__ = CmdCollectionType
-    
-    _INSTANCE = None
+class CmdCollection(six.with_metaclass(CmdCollectionType, object)):
+
+    _INSTANCES = dict()
 
     @classmethod
     def instance(cls):
-        if cls._INSTANCE:
-            return cls._INSTANCE
+        if cls.__name__ in cls._INSTANCES:
+            return cls._INSTANCES[cls.__name__]
         raise RuntimeError('Could not find a %r CmdCollection.' % (cls.__name__,))
+
+    def __new__(cls, app):
+        import logging
+        if cls.__name__ in cls._INSTANCES:
+            instance = cls._INSTANCES[cls.__name__]
+            if instance._app is app:
+                return instance
+            else:
+                logging.getLogger("slop").warning('WARNING: A new instance of CmdCollection (%r) is '
+                                                  'create for a new app, '
+                                                  'the old app cannot be used anymore!!!' %(cls.__name__,))
+        cmds = super(CmdCollection, cls).__new__(cls)
+        cls._INSTANCES[cls.__name__] = cmds
+        return cmds
         
     def __init__(self, app):
-        import logging
-        if self.__class__._INSTANCE and self.__class__._INSTANCE._app is app:
-            raise RuntimeError('Cannot instantiate a CmdCollection (%r) more than once per app.'%(self.__class__.__name__,))
-        else:
-            logging.getLogger("slop").warning('WARNING: A new instance of CmdCollection (%r) is '
-                                              'create for a new app, '
-                                              'the old app cannot be used anymore!!!' %( self.__class__.__name__,) )
         super(CmdCollection, self).__init__()
         self._app = app
-        self.__class__._INSTANCE = self
-        
+
     def add_cmds(self, name, cmd_collection_type):
         try:
             getattr(self, name)

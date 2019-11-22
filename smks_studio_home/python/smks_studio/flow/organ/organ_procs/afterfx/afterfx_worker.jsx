@@ -19,7 +19,7 @@ var progress_dialog = new Window("palette{text:'Kabaret Processing...',bounds:[1
                                          "progress: Progressbar{bounds:[20,10,460,30] , minvalue:0, maxvalue:100}};" );
 function progress(value) {
     progress_dialog.progress.value = value;
-    if (value > 99)
+    if (value > 98)
     {
         progress_dialog.close();
         return;
@@ -94,11 +94,11 @@ if (!app.exitAfterLaunchAndEval)
 }
 args = [args[1]].concat(args.slice(4, args.length))
 $.evalFile(script_file);
-
+progress(100);
+progress_dialog.close();
 stdout.close();
 stderr.close();
 app.endSuppressDialogs(false);
-progress(100);
 if (app.exitAfterLaunchAndEval)
 {
     app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);

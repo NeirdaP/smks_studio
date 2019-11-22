@@ -129,7 +129,7 @@ class OrganProject(flow.Object, FolderMixin):
     edith = flow.Child(Edith)
     batches_map = flow.Child(BatchesMap)
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
-    local_store = flow.SessionParam(None).ui(hidden=True)
+    local_store = flow.Param(None).ui(hidden=True)
 
     muster = flow.Child(Muster)
 
@@ -152,9 +152,9 @@ class OrganProject(flow.Object, FolderMixin):
             except:
                 raise RuntimeError('Access not allowed to project %r' % self.name())
         if not self.local_store.get():
-            self.local_store.set(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
+            self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
         if not self.local_store.get():
-            self.local_store.set(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
+            self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
 
     def compute_child_value(self, child_value):
         if child_value is self.thumbnail:

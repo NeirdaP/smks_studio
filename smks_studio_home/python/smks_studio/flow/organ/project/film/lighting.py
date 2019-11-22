@@ -11,7 +11,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...file.vrak import VrakStage
 from ...file.browsing.browser import PDPlayer
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction, SingleRunningJobs
 from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
@@ -249,7 +249,7 @@ class SubmitInitializeAction(RunJobAction):
         job.submit()
 
 
-class InitializeJobs(Jobs):
+class InitializeJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -1074,7 +1074,7 @@ class Lighting(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
-    layers = flow.Child(RenderGroupRenderLayers)
+    layers = flow.Child(RenderGroupRenderLayers).ui(expanded=False)
 
     _sep = flow.Separator()
 
@@ -1090,7 +1090,11 @@ class Lighting(ShotTask):
             return self.tools
 
     def summary(self):
-        return self.scene.summary()
+        summary = self.scene.summary()
+        jobs_summary = self.init_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
     
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:

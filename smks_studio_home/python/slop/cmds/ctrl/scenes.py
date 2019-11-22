@@ -259,17 +259,17 @@ class GetSceneActions(_SceneCmd):
         except:
             has_selection = False
 
-        ret = []
+        ret = [
+            ('Refresh', self.app.cmds.ctrl.scenes.refresh),
+            (None, None)
+        ]
 
         if not item_id:
-            ret = []
             if item_id is not None:
                 ret.append(('Create Here...', self.app.cmds.ctrl.scenes.create_under))
                 ret.append((None, None))
 
             ret += [
-                ('Refresh', self.app.cmds.ctrl.scenes.refresh),
-                (None, None),
                 ('New', self.app.cmds.ctrl.scenes.ui_new),
                 ('Open', self.app.cmds.ctrl.scenes.ui_open),
                 (None, None),

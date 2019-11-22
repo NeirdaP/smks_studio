@@ -48,7 +48,7 @@ def edit_shots(layout, smks_studio_import_path):
     maya_layout_gui.show_panel(layout)
 
 
-class EditShotsMayaClientAction(MayaToolActionScript):
+class EditShotsMayaClientAction(flow.Action):
     _layout = flow.Parent(2)
 
     def needs_dialog(self):
@@ -281,6 +281,13 @@ class Layout(Anim):
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.scene.path())
         logger('Done syncing', self.oid(), '(recursive=%r)' % (recursive,))
+
+    def summary(self):
+        summary = self.scene.summary()
+        jobs_summary = self.split.jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
 
     @classmethod
     def departments(cls):

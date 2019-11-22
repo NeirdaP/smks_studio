@@ -880,13 +880,11 @@ class PullJob(OrganLocalJob):
 
     def start(self):
         super(PullJob, self).start()
-        self._jobs.lock(self)
 
     def final(self):
         super(PullJob, self).final()
         self._file.filename.touch()
         self._file.touch()
-        self._jobs.unlock()
 
     def watch_progress(self, worker, progression):
         worker.set_progress(progression*100, 100, 'Pulling')
@@ -902,9 +900,10 @@ class PullJob(OrganLocalJob):
             self._file.local_mode.set(True)
         if self.only_dependencies.get():
             self._file.update_local_dependencies(self.force.get())
-            self._file.pull_dependencies(lambda progression: self.watch_progress(worker, progression))
+            self._file.pull_dependencies(lambda progression: self.watch_progress(worker, 0.9*progression))
         else:
-            self._file.pull_to_local(lambda progression: self.watch_progress(worker, progression))
+            self._file.pull_to_local(lambda progression: self.watch_progress(worker, 0.9*progression))
+        worker.set_progress(95, 100, 'Collect Media')
         if self.collected_media_path.get():
             from smks_studio.flow.organ.file import seq_matcher
 
@@ -961,13 +960,11 @@ class PushJob(OrganLocalJob):
 
     def start(self):
         super(PushJob, self).start()
-        self._jobs.lock(self)
 
     def final(self):
         super(PushJob, self).final()
         self._file.filename.touch()
         self._file.touch()
-        self._jobs.unlock()
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())

@@ -14,7 +14,7 @@ from ...action.maya_client_actions import (
     SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction
 )
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from ...objectslib import cases
 
@@ -148,14 +148,14 @@ class InitWithBodyTemplateJob(MayaLocalJob):
         return self._setup.get_settings().get_maya_settings_dict()
 
 
-class InitSetupWithModJobs(Jobs):
+class InitSetupWithModJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
         return InitSetupWithModJob
 
 
-class InitWithBodyTemplateJobs(Jobs):
+class InitWithBodyTemplateJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -396,6 +396,13 @@ class BodyTemplateTask(AssetTask):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.SETUP]
 
+    def summary(self):
+        summary = self.scene.summary()
+        jobs_summary = self.init_with_mod_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
+
 
 class SetupMayaTaskScene(MayaTaskScene):
 
@@ -469,4 +476,11 @@ class Setup(AssetTask):
             hair_task.scene.initialize.submit_from_setup_validation()
 
     def summary(self):
-        return self.scene.summary()
+        summary = self.scene.summary()
+        jobs_summary = self.init_with_body_template_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        jobs_summary = self.init_with_mod_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary

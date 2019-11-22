@@ -42,4 +42,3 @@ class CtrlCmds(_base.CmdCollection):
     
     select_render = SelectRender
     get_last_render_id = GetLastRenderId
-    

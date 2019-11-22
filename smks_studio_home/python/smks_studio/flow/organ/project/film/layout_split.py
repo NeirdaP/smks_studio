@@ -7,7 +7,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from ...utils.python import get_call_script
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 def split_layout(worker, log_filename, layout_scene, layout_casting, shot_infos):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
@@ -129,7 +129,7 @@ class SubmitSplitAction(RunJobAction):
         job.split_only_shots.set(button)
 
 
-class SplitJobs(Jobs):
+class SplitJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
