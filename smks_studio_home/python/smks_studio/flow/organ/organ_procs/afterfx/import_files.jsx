@@ -1,4 +1,11 @@
-﻿var inputs = [];
+﻿function pad(num, size) {
+    var s = String(num);
+    while (s.length < size)
+        s = "0" + s;
+    return s;
+}
+
+var inputs = [];
 try {
     inputs = JSON.parse(args[1].split("\\").join("\\\\"));
 } catch(e) {
@@ -21,7 +28,9 @@ for(var i = 0; i < inputs.length; i++)
             import_options.rangeEnd = end;
         }
         item = project.importFile(import_options);
-        item.name = name;
+        path = String(path);
+        parts = path.split(".")
+        item.name = name + ".[" + pad(start, 4) + "-" + pad(end, 4) + "]." + parts[parts.length-1];
     }
     catch(e) {
         stderr.writeln(e.toString());

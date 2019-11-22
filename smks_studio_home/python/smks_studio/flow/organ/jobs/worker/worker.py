@@ -21,12 +21,9 @@ class WriteTee(object):
         self._prefix = prefix
 
     def write(self, text):
-        import time
         text = text.replace('\n', '\n'+self._prefix)
         self._fh.write(text)
-        self._fh.flush()
         self._orig.write(text)
-        time.sleep(0.01)
 
     def flush(self):
         self._fh.flush()

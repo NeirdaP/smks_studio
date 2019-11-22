@@ -15,7 +15,7 @@ from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction,
 from .asset_task import AssetTask, MayaTaskScene
 from ...file.alembic import AlembicArchive
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
@@ -99,7 +99,7 @@ class SubmitInitializeAction(RunJobAction):
         self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
         self.run('any button')
         
-class InitializeJobs(Jobs):
+class InitializeJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -223,15 +223,18 @@ class UpdateForAnimJob(MayaLocalJob):
 
 
 class SubmitUpdateForAnimAction(RunJobAction):
+
+    _for_anim = flow.Parent(2)
     
     def __init__(self, *args, **kwargs):
         super(SubmitUpdateForAnimAction, self).__init__(*args, **kwargs)
 
-    def get_buttons(self):
-        return ['Confirm']
-
     def _configure_job(self, job, button):
         pass
+
+    def run(self, button):
+        super(SubmitUpdateForAnimAction, self).run(button)
+        self._for_anim.touch()
 
     def submit_from_shad_anim(self):
         self.run('any button')
@@ -240,7 +243,7 @@ class SubmitUpdateForAnimAction(RunJobAction):
         self.run('any button')
 
 
-class UpdateForAnimJobs(Jobs):
+class UpdateForAnimJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -248,7 +251,8 @@ class UpdateForAnimJobs(Jobs):
     
     def _update_stats(self, message):
         message.set('No Statistics for UpdateForAnim :/')
-        
+
+
 class UpdateForAnimGroup(flow.Object):
 
     ICON = 'job'
@@ -427,7 +431,11 @@ class ShadAnim(AssetTask):
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
 
     def summary(self):
-        return self.for_anim_scene.summary()
+        summary = self.for_anim_scene.summary()
+        jobs_summary = self.update_for_anim.jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
 
     @classmethod
     def departments(cls):

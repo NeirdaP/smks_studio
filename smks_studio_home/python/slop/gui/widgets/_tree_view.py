@@ -50,13 +50,14 @@ class DNDTree(QtWidgets.QTreeView):
         return super(DNDTree, self).mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if self.dragEnabled():
-            self.setDragEnabled(False)
-            self.setDragDropMode(self.NoDragDrop)
-        else:
-            index = self.indexAt(event.pos())
-            if index.isValid() and index.internalPointer():
-                self.itemClicked.emit(event, index)
+        if event.button() == QtCore.Qt.LeftButton:
+            if self.dragEnabled():
+                self.setDragEnabled(False)
+                self.setDragDropMode(self.NoDragDrop)
+            else:
+                index = self.indexAt(event.pos())
+                if index.isValid() and index.internalPointer():
+                    self.itemClicked.emit(event, index)
         return super(DNDTree, self).mouseReleaseEvent(event)
 
     def dropEvent(self, event):
@@ -146,6 +147,7 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         self.tree.setItemDelegate(self.delegate)
 
         self.selection_lock = self.EventLock()
+        self.tree.expanded.connect(self.fit_column_size_to_item)
 
     def die(self):
         super(TreeView, self).die()
@@ -191,19 +193,34 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
             self.expand_branch(c_index)
 
     def collapse_branch(self, index):
-        for row in range(len(index.internalPointer()._children)): # be sure to not load children
+        for row in range(len(index.internalPointer()._children)):  # be sure to not load children
             c_index = self.tree.model().index(row, 0, index)
             self.collapse_branch(c_index)
         self.tree.setExpanded(index, False)
 
+    def fit_column_size_to_item(self, index):
+        size = self.tree.sizeHintForIndex(index)
+        rect = self.tree.visualRect(index)
+        rect.setSize(size)
+        right = rect.right()
+        for row in range(self.tree.model().rowCount(index)):
+            c_index = self.tree.model().index(row, 0, index)
+            size = self.tree.sizeHintForIndex(c_index)
+            rect = self.tree.visualRect(c_index)
+            rect.setSize(size)
+            right = max(right, rect.right())
+        if self.tree.columnWidth(0) <= right:
+            self.tree.resizeColumnToContents(0)
+
     def ensure_current_visible(self, also_expand=False):
+        index = self.tree.currentIndex()
         self.tree.scrollTo(
-            self.tree.currentIndex(),
+            index,
             self.tree.EnsureVisible
         )
         if also_expand:
-            self.tree.setExpanded(self.tree.currentIndex(), True)
-        self.tree.resizeColumnToContents(0)
+            self.tree.setExpanded(index, True)
+        self.fit_column_size_to_item(index)
 
     def _ensure_item_current(self, item_id):
         if self.selection_lock.locked():
@@ -217,7 +234,7 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
         else:
             old_current_item_id = ci.internalPointer().item_id
         if old_current_item_id == item_id:
-            return False # We did not change the current item
+            return False  # We did not change the current item
         
         # Requesting the index for the item_id will create the
         # item in the model if it does not exists yet:
@@ -229,8 +246,8 @@ class TreeView(QtWidgets.QWidget, ViewMixin):
                 new_current_index,
                 selection_model.ClearAndSelect | selection_model.Rows
             )
-        self.tree.resizeColumnToContents(0)
-        return True # We updated the current item
+        # self.tree.resizeColumnToContents(0)
+        return True  # We updated the current item
     
     def _on_current_changed(self, current, previous):
         raise NotImplementedError

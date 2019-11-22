@@ -7,7 +7,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from ...file.alembic import AlembicArchive
 from ...utils.python import get_call_script
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from ...utils.flow_utils import ActionMirror, OnValidateOptions
 
@@ -139,7 +139,7 @@ class SubmitBakeAction(RunJobAction):
         self.run('any button')
 
 
-class BakeJobs(Jobs):
+class BakeJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -157,6 +157,7 @@ class BakeGroup(flow.Object):
 
     submit = flow.Child(SubmitBakeAction)
     jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc")
+
 
 class OnValidateArchiveParams(OnValidateOptions):
 
@@ -255,7 +256,7 @@ class SubmitCookAction(RunJobAction):
     def submit_from_archive_validation(self):
         self.run('any button')
 
-class CookJobs(Jobs):
+class CookJobs(SingleRunningJobs):
     
     @classmethod
     def mapped_type(cls):
@@ -357,7 +358,14 @@ class AnimBake(ShotTask):
         return self
         
     def summary(self):
-        return self.scene.summary()
+        summary = self.scene.summary()
+        jobs_summary = self.update_archive.jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        jobs_summary = self.update_scene.jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
 
     @classmethod
     def departments(cls):

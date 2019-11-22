@@ -30,7 +30,9 @@ for(var i = 0; i < inputs.length; i++)
             import_options.rangeEnd = end;
         }
         item = project.importFile(import_options);
-        item.name = name;
+        path = String(path);
+        parts = path.split(".")
+        item.name = name + ".[" + start + "-" + end + "]." + parts[parts.length-1];
     }
     catch(e) {
         stderr.writeln(e.toString());

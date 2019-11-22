@@ -19,7 +19,7 @@ from ...muster import submit as muster_submit
 from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, SingleRunningJobs, RunJobAction
 from ...action.nuke_client_actions import NukeContextTools, NukeToolActionScript
 from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror
@@ -730,7 +730,7 @@ class InitCompJob(NukeLocalJob):
         return result
 
 
-class InitializeJobs(Jobs):
+class InitializeJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -811,7 +811,7 @@ class Comp(ShotTask):
     # You can activate the automatic muster submit on validation
     on_validate_options = flow.Child(OnValidateParams)
 
-    layers = flow.Child(CompRenderLayers)
+    layers = flow.Child(CompRenderLayers).ui(expanded=False)
 
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     muster_render_jobs = flow.Child(CompMusterSubmit)
@@ -829,7 +829,11 @@ class Comp(ShotTask):
             return flow.Action.get_result(next_action=self.muster_render_jobs.submit.oid())
 
     def summary(self):
-        return self.script.summary()
+        summary = self.script.summary()
+        jobs_summary = self.init_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
 
     def _sync_with_disk(self, logger, recursive=False):
         self.muster_render_jobs._sync_from_last_job(logger)
