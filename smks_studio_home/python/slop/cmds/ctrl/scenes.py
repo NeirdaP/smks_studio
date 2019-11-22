@@ -348,7 +348,7 @@ class GetSceneActions(_SceneCmd):
                     try:
                         type_group, type_name = type_name.rsplit('.',1)
                     except ValueError:
-                        type_group = None
+                        type_group = ''
                     try:
                         l = module_name_to_type_name[type_group]
                     except KeyError:
