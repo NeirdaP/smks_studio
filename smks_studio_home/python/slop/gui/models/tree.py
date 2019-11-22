@@ -478,11 +478,11 @@ class TreeModel(QtCore.QAbstractItemModel):
             if not index.isValid():
                 continue
             item_ids.append(index.internalPointer().item_id)
-        mime_data.setData('slop/item_ids', repr(item_ids))
+        mime_data.setData('slop/item_ids', repr(item_ids).encode())
         return mime_data
     
     def dropMimeData(self, mime_data, action, row, col, parent_index):
-        item_ids = eval(str(mime_data.data('slop/item_ids')))
+        item_ids = eval(mime_data.data('slop/item_ids').data())
         item = parent_index.internalPointer() or self.root()
         item.dropped(item_ids, row)
         return False # let the ctrl do the job and trigger updates.
