@@ -811,7 +811,7 @@ class Comp(ShotTask):
     # You can activate the automatic muster submit on validation
     on_validate_options = flow.Child(OnValidateParams)
 
-    layers = flow.Child(CompRenderLayers)
+    layers = flow.Child(CompRenderLayers).ui(expanded=False)
 
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     muster_render_jobs = flow.Child(CompMusterSubmit)

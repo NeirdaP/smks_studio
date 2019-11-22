@@ -1074,7 +1074,7 @@ class Lighting(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
-    layers = flow.Child(RenderGroupRenderLayers)
+    layers = flow.Child(RenderGroupRenderLayers).ui(expanded=False)
 
     _sep = flow.Separator()
 
