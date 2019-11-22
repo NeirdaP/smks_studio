@@ -16,44 +16,48 @@ for(var i = 1; i <= app.project.numItems; i++)
     progression = i * replacements.length;
     if(item instanceof FootageItem && item.file != null) 
     {
-        for (var j = 0; j < replacements.length; j++)
-        {
-            paths = replacements[j];
-            current_name = item.name;
-            current_source_data = [
-                item.mainSource.alphaMode,
-                item.mainSource.fieldSeparationType,
-                item.mainSource.premulColor,
-                item.mainSource.isStill
-            ];
-            current_path = paths[0];
-            new_path = paths[1];
-            start = paths[2];
-            end = paths[3];
-            if (current_name && item.file.fsName.split("\\").join("/") == current_path)
+        try {
+            for (var j = 0; j < replacements.length; j++)
             {
-                new_file = new File(new_path);
-                if (new_file.exists)
+                paths = replacements[j];
+                current_name = item.name;
+                current_source_data = [
+                    item.mainSource.alphaMode,
+                    item.mainSource.fieldSeparationType,
+                    item.mainSource.premulColor,
+                    item.mainSource.isStill
+                ];
+                current_path = paths[0];
+                new_path = paths[1];
+                start = paths[2];
+                end = paths[3];
+                if (current_name && item.file.fsName.split("\\").join("/") == current_path)
                 {
-                    if (end == start || current_source_data[3])
+                    new_file = new File(new_path);
+                    if (new_file.exists)
                     {
-                        item.replace(new_file);
+                        if (end == start || current_source_data[3])
+                        {
+                            item.replace(new_file);
+                        }
+                        else
+                        {
+                            item.replaceWithSequence(new_file, false);
+                        }
+                        item.name = current_name;
+                        item.mainSource.alphaMode = current_source_data[0];
+                        if (item.mainSource.isStill)
+                        {
+                            item.mainSource.fieldSeparationType = current_source_data[1];
+                        }
+                        item.mainSource.premulColor = current_source_data[2];
                     }
-                    else
-                    {
-                        item.replaceWithSequence(new_file, false);
-                    }
-                    item.name = current_name;
-                    item.mainSource.alphaMode = current_source_data[0];
-                    if (item.mainSource.isStill)
-                    {
-                        item.mainSource.fieldSeparationType = current_source_data[1];
-                    }
-                    item.mainSource.premulColor = current_source_data[2];
+                    break;
                 }
-                break;
+                progression = progression + 1;
             }
-            progression = progression + 1;
+        }
+        catch(e) {
         }
     }
     progress(100 * progression/progression_end);
