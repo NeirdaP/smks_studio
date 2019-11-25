@@ -65,13 +65,13 @@ QDialog, QWidget[dialog='true']
 
 QDockWidget > QWidget {
     background: palette(window);
-    margin: 0 10px 10px 10px;
+    margin: 10px 20px 10px 10px;
 }
 
 QDockWidget QMenuBar {
     background-color: palette(window);
     border: none;
-    margin: 0 10px 10px 10px;
+    margin: 10px 30px 10px 10px;
 }
 
 QDockWidget QMenuBar:item {
@@ -103,7 +103,7 @@ QTreeView[form_tree="true"] {
     margin-bottom: 6px;
     border-style: solid;
     border-top-width: 1px;
-    margin: 10px 10px 10px 10px;
+    margin: 10px 30px 10px 10px;
 }
 
 QTreeView[form_tree="true"]::item {
@@ -181,4 +181,27 @@ QMainWindow::separator {
 
 QMainWindow::separator:hover {
     background: palette(dark);
+}
+
+/********* Others *********/
+PopupMenu {
+    border: 1px solid palette(text);
+}
+
+PopupMenu QListWidget {
+    background: palette(window);
+    border: none;
+}
+
+PopupMenu QListWidget::item:hover {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+
+FlowView[current="true"] {
+    border: 1px solid palette(mid);
+}
+
+FlowView[current="false"] {
+    border: none;
 }
