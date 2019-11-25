@@ -173,7 +173,6 @@ def install_kabaret_client():
                 pass
             else:
                 self.register_view_type(BrowserView)
-            print(self._view_types.items())
             self.install_kabaret_menu()
 
         def start(self):

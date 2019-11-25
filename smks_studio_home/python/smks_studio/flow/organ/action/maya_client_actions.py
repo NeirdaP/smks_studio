@@ -1206,7 +1206,6 @@ class UseCurrentSceneAsWorkAction(flow.Action):
 
         import maya.cmds as cmds
         scene = self.get_work_scene()
-        print(scene, scene.path())
         cmds.file(rename=scene.path())
         cmds.file(save=True)
         return self.get_result(goto=scene._mng.parent.get_maya_context().oid())

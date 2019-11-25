@@ -6,6 +6,7 @@ from ..qt import QtCore, QtGui, QtWidgets
 from . import item_delegate    
 from . import input_dialog
 
+
 class TreeViewEventFilter(QtCore.QObject):
     def __init__(self, view):
         super(TreeViewEventFilter, self).__init__(view)
