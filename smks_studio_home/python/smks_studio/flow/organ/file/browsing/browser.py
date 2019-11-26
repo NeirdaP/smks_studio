@@ -90,7 +90,7 @@ class CreateSubfolderAction(flow.Action):
         
         path = self._browser.get_import_path()+'/'+self.folder_name.get()
         if os.path.exists(path):
-            self.message.set('The path\n%s\nalready exists!' % (path,))
+            self.message.set('The path %s already exists!' % (path,))
             return self.get_result(close=False)
         os.makedirs(path) 
         self._browser.touch()
@@ -98,6 +98,10 @@ class CreateSubfolderAction(flow.Action):
 
 class InitializeFolderAction(flow.Action):
     _browser = flow.Parent()
+
+    def allow_context(self, context):
+        destination_folder = self._browser.path.get()
+        return not os.path.isdir(destination_folder)
 
     def needs_dialog(self):
         return False
@@ -111,6 +115,8 @@ class InitializeFolderAction(flow.Action):
 
 
 class ImportFileAction(flow.Action):
+
+    ICON = 'pull'
 
     _dest_directory = flow.Parent()
     last_directory = flow.Param('').ui(hidden=True)

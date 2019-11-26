@@ -380,8 +380,6 @@ class _CrossProjectShotRef_(Shot.ref_type()):
         super(_CrossProjectShotRef_, self).set(new_source_object)
 
     def get(self):
-        # print('GET SOURCE FOR', self.oid())
-        # print('   >', self.get_source_oid())
         if self.source_object is None:
             source_oid = self.get_source_oid()
             if source_oid is None:

@@ -103,7 +103,7 @@ class AfterFXScript(ReversionFile):
         paths = [os.path.abspath(path).replace('\\', '/') for path in paths]
         args = paths + list(args)
         args = ', '.join(["'%s'" % a for a in args])
-        args = [exe_path, '-s', str("var args=[%s]; $.evalFile('%s');" % (args, worker_path.replace('\\', '/')))]
+        args = [exe_path, '-m', '-s', str("var args=[%s]; $.evalFile('%s');" % (args, worker_path.replace('\\', '/')))]
         logging.getLogger('kabaret.smks_studio').debug("Exec %s" % ' '.join(args))
         return_code = subprocess.call(args)
 
