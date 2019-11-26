@@ -3,6 +3,8 @@ import os
 import datetime
 import traceback
 
+from collections import OrderedDict
+
 from ..model import entities
 from ..model import values
 
@@ -38,7 +40,7 @@ class PluginManager(object):
         self._value_editors = {}
         
         self._gui_main_window = None
-        self._gui_plugins = {}
+        self._gui_plugins = OrderedDict()
         
         self._wizard = None
         

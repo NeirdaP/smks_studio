@@ -201,7 +201,7 @@ class SmksButtonHomePage(ButtonHomePage):
     def _build_all(self):
         import functools
         main_layout = self.layout()
-        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setContentsMargins(5, 5, 15, 5)
         main_layout.setSpacing(0)
         vlo = QtWidgets.QVBoxLayout()
 
@@ -209,8 +209,8 @@ class SmksButtonHomePage(ButtonHomePage):
         menu.setObjectName("ProjectMenu")
         menu_layout = QtWidgets.QVBoxLayout()
         menu.setLayout(menu_layout)
-        menu.setMinimumWidth(200)
-        menu.setMaximumWidth(400)
+        menu.setMinimumWidth(150)
+        menu.setMaximumWidth(350)
 
         menu.setStyleSheet("QFrame#ProjectMenu {background: rgb(25,30,30); margin-right:6px; border: 1px solid black; border-left: none;}")
         self.shadow = QtWidgets.QGraphicsDropShadowEffect()
@@ -282,7 +282,7 @@ class SmksButtonHomePage(ButtonHomePage):
             vlo.addWidget(b)
 
         menu_layout.addStretch()
-        main_layout.addWidget(menu, 30)
+        main_layout.addWidget(menu, 25)
         main_layout.addLayout(vlo, 70)
         self.setSizePolicy(QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding))
 

@@ -65,9 +65,13 @@ class MayaEditor(AbstractEditor):
         return extension in ('ma', 'mb')
 
     def _get_context_node(self, edited_object):
-        parent = edited_object._mng.parent
         try:
-            context_node = parent.get_maya_context()
+            return edited_object.get_maya_context()
+        except:
+            pass
+
+        try:
+            context_node = edited_object._mng.parent.get_maya_context()
         except:
             import traceback
 

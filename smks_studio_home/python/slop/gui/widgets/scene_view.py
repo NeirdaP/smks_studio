@@ -1,4 +1,5 @@
 import re
+import functools
 
 from . import _tree_view
 from ..models.tree import TreeModel, Item
@@ -192,6 +193,24 @@ class SceneView(_tree_view.TreeView):
                     continue
                 item = index.internalPointer()
                 self.app.cmds.item.current.set(item.item_id, append=True)
+
+    def copy(self, item_id):
+        QtWidgets.QApplication.clipboard().setText(self.app.cmds.property.get_value(item_id, []))
+
+    def paste(self, item_id):
+        self.app.cmds.property.set_value(item_id, [], QtWidgets.QApplication.clipboard().text())
+
+    def _create_menu(self, label_and_cmds, current_item_id, selected_item_ids, index=None):
+        from .. import resources
+
+        menu = QtWidgets.QMenu(self)
+        if '.' in current_item_id:
+            icon = resources.get_icon(('icons.gui', 'copy'))
+            menu.addAction(icon, "Copy", functools.partial(self.copy, current_item_id))
+            icon = resources.get_icon(('icons.gui', 'paste'))
+            menu.addAction(icon, "Paste", functools.partial(self.paste, current_item_id))
+            menu.addSeparator()
+        return self._build_menu(menu, label_and_cmds, current_item_id, selected_item_ids, index)
 
     def _on_context_menu(self, point):
         current_index, current_item, selected_items = self._get_items(point)

@@ -53,8 +53,28 @@ class ChangeValueType(_PropertyCmd):
         new_type = session.get_value_type(type_name)
         new_value = session.convert_value(value, new_type)
         
-        self.app.cmds.item.set_properties(item.path(), [], **{property_name:new_value})
+        self.app.cmds.item.set_properties(item.path(), [], **{property_name: new_value})
+
+
+class GetValue(_PropertyCmd):
+
+    def run(self, property_id, selected_property_ids):
+        item, property_name = self._get_item_and_property_name(property_id)
+
+        properties = self._get_properties(item)
+        value = properties.get(property_name, None)
+        self._result = repr(value)
+
+
+class SetValue(_PropertyCmd):
+
+    def run(self, property_id, selected_property_ids, value):
+        item, property_name = self._get_item_and_property_name(property_id)
+        value = self.app.session().interpret_value(value)
+        self.app.cmds.item.set_properties(item.path(), [], **{property_name: value})
 
 
 class PropertyCmds(CmdCollection):
     change_value_type = ChangeValueType
+    get_value = GetValue
+    set_value = SetValue

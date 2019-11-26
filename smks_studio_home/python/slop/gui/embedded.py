@@ -7,13 +7,14 @@
 MAIN_WIN = None
 
 # can't relative import here :/
-from slop.gui import app
-from slop.gui.widgets import main_window
-
-from slop.gui import resources
 
 
 def show(title='SLOP', parent=None, argv=None):
+    from slop.gui import app
+    from slop.gui.widgets import main_window
+
+    from slop.gui import resources
+
     global MAIN_WIN
     
     if MAIN_WIN is None:

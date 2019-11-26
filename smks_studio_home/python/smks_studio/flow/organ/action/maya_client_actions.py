@@ -1183,3 +1183,29 @@ class ExportVRayAttributesToAsset(flow.Action):
 
         self.message.set('<br/>\n'.join(message))
         return self.get_result(close=False)
+
+
+class UseCurrentSceneAsWorkAction(flow.Action):
+
+    CANCEL, OK = "No Don't Do That !", "Yes I Want !"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You are about to bring this version as current <b>WORK</b>.<br/>\n"
+                         "Want you continue ?")
+        return self.CANCEL, self.OK
+
+    def get_work_scene(self):
+        raise NotImplementedError()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        import maya.cmds as cmds
+        scene = self.get_work_scene()
+        cmds.file(rename=scene.path())
+        cmds.file(save=True)
+        return self.get_result(goto=scene._mng.parent.get_maya_context().oid())
