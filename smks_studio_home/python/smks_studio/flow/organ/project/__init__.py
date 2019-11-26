@@ -5,7 +5,8 @@ OrganProject
 import os
 
 import kabaret.flow as flow
-from .preprod import Preprod
+from .prod.refs import Refs
+from .prod.prod import Prods
 from .bank import Banks
 from .edith import Edith
 from .film import Films
@@ -120,7 +121,8 @@ class OrganProject(flow.Object, FolderMixin):
     open = flow.Child(Launchers).ui(hidden=True)
 
     vraks = flow.Child(ProjVraks)
-    preprod = flow.Child(Preprod).ui(columns_width=(30,70), auto_fit=False)
+    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False)
+    prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False)
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False, expanded=True)
 
