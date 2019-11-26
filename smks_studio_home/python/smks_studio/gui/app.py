@@ -742,6 +742,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         super(SmksGuiSession, self).__init__(session_name, tick_every_ms, debug)
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
+        self._current_view = None
 
     def start_log(self, debug):
         import logging
@@ -824,6 +825,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         timer.timeout.connect(self.tick)
         timer.start(self.tick_every_ms)
 
+        mw.setFocusPolicy(QtCore.Qt.StrongFocus)
+        QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
+
         while 1:
             try:
                 app.exec_()
@@ -832,6 +836,43 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             else:
                 break
         self.close()
+
+    def watch_focus(self, old, new):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+
+        current_view = None
+        if not new:
+            return
+
+        view_type_name = FlowView.view_type_name()
+        for _, view in self._views.items():
+            if view.view_type_name() != view_type_name:
+                continue
+            if new is view:
+                current_view = view
+                break
+            children = view.findChildren(type(new), new.objectName())
+            if children and new in children:
+                current_view = view
+                break
+
+        if not current_view:
+            return
+        
+        if self._current_view and self._current_view != current_view:
+            self._current_view.setProperty("current", False)
+            self._current_view.style().polish(self._current_view)
+        self._current_view = current_view
+        if self._current_view:
+            self._current_view.setProperty("current", True)
+            self._current_view.style().polish(self._current_view)
+
+    def current_view(self):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+
+        if not self._current_view:
+            return self.find_view(FlowView.view_type_name())
+        return self._current_view
 
     def close(self):
         if not self.debug_mode:

@@ -43,7 +43,12 @@ class FlowLayout(QtWidgets.QLayout):
         self.doLayout(rect, False)
 
     def sizeHint(self):
-        return self.minimumSize()
+        size = QtCore.QSize()
+        for item in self.itemList:
+            size = size.expandedTo(item.minimumSize())
+        size += QtCore.QSize(self.contentsMargins().top(), self.contentsMargins().top())
+        min_height = max(size.height(), self.parentWidget().minimumSize().height())
+        return QtCore.QSize(self.parentWidget().width(), min_height)
 
     def minimumSize(self):
         size = QtCore.QSize()
@@ -113,8 +118,6 @@ class LauncherDialog(QtWidgets.QDialog):
         import six
 
         super(LauncherDialog, self).__init__(parent)
-        self.setObjectName("App Launcher")
-        self.setWindowTitle(self.objectName())
         self.session = session
 
         main_layout = FlowLayout(self)
@@ -131,7 +134,7 @@ class LauncherDialog(QtWidgets.QDialog):
         try:
             launcher_oid = self.session.cmds.Flow.call('/'+root_oid, 'get_launcher_oid', [], {})
         except AttributeError:
-            raise RuntimeError("Cannot fetch tools from %r" % root_oid)
+            launcher_oid = self.session.cmds.Flow.call('/SupaLab', 'get_launcher_oid', [], {})
         if launcher_oid:
             actions = self.session.cmds.Flow.get_object_actions(launcher_oid)
             groups = dict()
@@ -176,11 +179,14 @@ class LauncherDialog(QtWidgets.QDialog):
                 group_box.setMinimumSize(150, 60)
                 group_box.setMaximumSize(max(60 * len(actions), 200), 1000)
         self.resize(350, 150)
+        self.adjustSize()
+        self.setObjectName("App Launcher (%s)" % launcher_oid)
+        self.setWindowTitle(self.objectName())
+
         QtCore.QTimer.singleShot(100, lambda dialog=self:dialog.setFixedSize(dialog.size()))
 
     def flow_view(self):
-        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
-        return self.session.find_view(FlowView.view_type_name())
+        return self.session.current_view()
 
     def run_action(self, oid):
         try:

@@ -8,11 +8,41 @@ import kabaret.flow as flow
 
 from smks_studio.flow.organ.task import Task
 from ...file.maya import MayaScene
+from ...action.maya_client_actions import UseCurrentSceneAsWorkAction
+from ...file.reversion_file import ReVersionHistoryEntry
+
+
+class ShotReVersionHistoryEntry(ReVersionHistoryEntry):
+
+    _file = flow.Parent(3)
+
+    def get_maya_context(self):
+        return self._file.get_maya_context_for_revision()
+
+
+class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
+
+    _scene = flow.Parent(2)
+
+    def get_work_scene(self):
+        return self._scene
+
+
+class MayaContextForRevision(flow.Object):
+
+    use_current_scene_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
 
 
 class MayaShotTaskScene(MayaScene):
     
     _shot_task = flow.Parent()
+    _maya_revision_context = flow.Child(MayaContextForRevision)
+
+    def version_entry_type(self):
+        return ShotReVersionHistoryEntry
+
+    def get_maya_context_for_revision(self):
+        return self._maya_revision_context
 
     def path_basename(self):
         ext = self.path_extension()

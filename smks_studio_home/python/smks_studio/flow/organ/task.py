@@ -9,7 +9,8 @@
 '''
 
 # lib imports
-
+import os
+import shutil
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
@@ -74,11 +75,55 @@ class EmptyMayaContext(flow.Object):
     init_settings = flow.Child(InitMayaSettings)
 
 
+class TrashFolder(flow.Action):
+
+    ICON = ('icons.gui', 'opened_garbage')
+
+    _folder = flow.Parent()
+    confirm = flow.SessionParam(False).ui(editor="bool")
+
+    CANCEL, OK = "No Thanks, I was wrong", "It's time to trash !"
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        if not os.path.isdir(self._folder.path()):
+            return False
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return False
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("This action will trash the folder allowing the creation of a clean Reversionned"
+                         " folder.")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL or not self.confirm.get():
+            return
+        trash_folder = os.path.join(os.path.dirname(self._folder.path()), ".trash")
+        try:
+            os.makedirs(trash_folder)
+        except OSError:
+            pass
+        dst = os.path.join(trash_folder, os.path.basename(self._folder.path()))
+        os.rename(self._folder.path(), dst)
+        shutil.make_archive(dst, 'zip', dst)
+        shutil.rmtree(dst, ignore_errors=True)
+        self._folder.touch()
+
+
 class Task(flow.Object, FolderMixin):
 
     status = flow.Param(None, TaskStatus).ui(hidden=True)
     environment_namespace = flow.Computed().ui(hidden=True)
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
+
+    trash = flow.Child(TrashFolder).ui(hidden=True)
 
     @classmethod
     def departments(cls):

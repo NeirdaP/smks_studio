@@ -10,6 +10,9 @@ def current_window():
 
 
 def reboot():
+    import slop
+    import vrak
+    import smks_studio.vrak
     import slop.gui.embedded
 
     main_window = slop.gui.embedded.MAIN_WIN
@@ -21,15 +24,27 @@ def reboot():
         slop.gui.embedded.MAIN_WIN = None
     
     import sys
-    for k, v in sys.modules.items():
-        if k.startswith('slop'):
-            del sys.modules[k]
-        elif k.startswith('vrak'):
-            del sys.modules[k]
-        elif k.startswith('smks_studio.vrak'):
-            del sys.modules[k]
-        elif k.startswith('project_vrak'):
-            del sys.modules[k]
+    from six.moves import reload_module
+    from importlib import import_module
+
+    module_name = slop.__name__
+    del sys.modules[module_name]
+    import_module(module_name)
+
+    to_reload = dict()
+    loaded = set()
+    for k, sub_module in sys.modules.items():
+        if sub_module and sub_module.__name__ not in loaded and \
+                any(k.startswith(module) for module in [slop.__name__, vrak.__name__, smks_studio.vrak.__name__]):
+            to_reload[sub_module.__name__] = dir(sub_module)
+            loaded.add(sub_module.__name__)
+
+    for sub_module in to_reload:
+        del sys.modules[sub_module]
+    for sub_module, attributes in to_reload.items():
+        if sub_module not in sys.modules.keys():
+            module = import_module(sub_module)
+            reload_module(module)
 
 
 def show(proj_name, project_python_path, stage_path=None):

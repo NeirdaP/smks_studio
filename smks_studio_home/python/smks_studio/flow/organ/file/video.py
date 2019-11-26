@@ -264,6 +264,7 @@ class ConvertVideo(object):
         result = {}
         process = subprocess.Popen([cls.executable(), '-i', source_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
+        output = (output[0].decode('utf-8'), output[1].decode('utf-8'))
         match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
             result["hours"] = match.group(1)
