@@ -48,7 +48,8 @@ class Prods(flow.DynamicMap, FolderMixin):
         path = self.path()
         if not os.path.exists(path):
             os.makedirs(path)
-        return [item for item in os.listdir(path) if not item.startswith('_') and os.path.isdir(os.path.join(path, item))]
+        return sorted(item for item in os.listdir(path) if not item.startswith('_')
+                      and os.path.isdir(os.path.join(path, item)))
 
     def path(self):
         return os.path.normpath(self._parent.path() + '/../PROD')
