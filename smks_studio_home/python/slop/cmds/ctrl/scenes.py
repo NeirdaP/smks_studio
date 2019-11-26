@@ -348,7 +348,7 @@ class GetSceneActions(_SceneCmd):
                     try:
                         type_group, type_name = type_name.rsplit('.',1)
                     except ValueError:
-                        type_group = None
+                        type_group = ''
                     try:
                         l = module_name_to_type_name[type_group]
                     except KeyError:
@@ -671,8 +671,18 @@ class DropOnItem(_SceneCmd):
     
     def run(self, item_id, dropped_item_ids, row):
         self._ref_cache = {}
-        dropped_item_ids = [ os.path.relpath(id, item_id).replace('\\', '/') for id in dropped_item_ids ]
-        value = ' '.join([ self.get_ref_path(i, item_id) for i in dropped_item_ids ])
+        entity_id = item_id.rsplit('.', 1)[0]
+        paths = []
+
+        for path in dropped_item_ids:
+            relpath = os.path.relpath(path, entity_id).replace('\\', '/')
+            if not relpath.startswith('.'):
+                relpath = './' + relpath
+            if len(relpath) < len(path):
+                path = relpath
+            paths.append(path)
+
+        value = ' '.join([ self.get_ref_path(i, entity_id) for i in paths ])
         item_id, property_name = self._get_item_id_and_property_name(item_id)
         self.app.cmds.item.set_properties(item_id, [], **{property_name:value})
     

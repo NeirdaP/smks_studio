@@ -25,8 +25,7 @@ def install_kabaret_client():
 
     from kabaret.app.session import KabaretSession
     from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
-    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
-    from smks_studio.flow.organ.utils.python import get_call_script
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView as _FlowContextView, FlowView
 
     global _SESSION
 
@@ -108,6 +107,12 @@ def install_kabaret_client():
             self.setParent(None)
             self._delete_callback(self, self.view)
 
+    class FlowContextView(_FlowContextView):
+
+        @classmethod
+        def view_type_name(cls):
+            return FlowView.view_type_name()
+
     class SmksMayaSession(KabaretSession):
 
         class MayaWindowManager(MainWindowManager):
@@ -161,13 +166,13 @@ def install_kabaret_client():
 
         def register_view_types(self):
             self.register_view_type(FlowContextView)
+
             try:
                 from browser_view.view import BrowserView
             except ImportError:
                 pass
             else:
                 self.register_view_type(BrowserView)
-
             self.install_kabaret_menu()
 
         def start(self):
@@ -224,7 +229,7 @@ def generic_init():
 
 
 def show_kabaret_context(*args):
-    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 
     global _SESSION
 
@@ -235,7 +240,7 @@ def show_kabaret_context(*args):
     if not session.main_window_manager:
         session.main_window_manager = session.MayaWindowManager(session)
         session.main_window_manager.install()
-    view = session.find_view(FlowContextView.view_type_name(), create=True)
+    view = session.find_view(FlowView.view_type_name(), create=True)
     view.show()
     view.parentWidget().show()
     view.reload_projects()

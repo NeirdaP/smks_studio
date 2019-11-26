@@ -439,26 +439,8 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
 
         rows = self._file.get_client().get_entries(not show_revisions, None)
 
-        my_login = getpass.getuser()
-
         for index, row in enumerate(reversed(rows)):
             T = None  # use default
-            if row.rev_type == 'p':  # public revision
-                if 'VALID' in row.vers:
-                    T = ReVersionHistoryEntry_VALID
-                elif row.vers:
-                    T = ReVersionHistoryEntry_VER
-                else:
-                    T = ReVersionHistoryEntry_UNNAMEDVER
-            else:  # working revision
-                if 'WORK' in row.vers:
-                    if row.owner == my_login:
-                        T = ReVersionHistoryEntry_MYWORK
-                    else:
-                        T = ReVersionHistoryEntry_WORK
-                else:
-                    T = ReVersionHistoryEntry_REV
-
             entry_name = 'Entry_%04d' % (index,)
             self._entries_cache[entry_name] = (row, T)
 
@@ -473,6 +455,11 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
     def mapped_names(self, page_num=0, page_size=None):
         self.refresh_cache()
         return self._entries_cache.keys()
+
+    def get_mapped(self, name):
+        if not self._entries_cache:
+            self.refresh_cache()
+        return super(ReversionFileHistory, self).get_mapped(name)
 
     def _get_mapped_item_type(self, mapped_name):
         try:
@@ -502,6 +489,26 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
                 Infos=infos_text
             )
         )
+
+    def _fill_row_style(self, style, item, row):
+        my_login = getpass.getuser()
+
+        vers = item.versions.get()
+        if item.rev_type.get() == 'p':  # public revision
+            if 'VALID' in vers:
+                style['icon'] = ReVersionHistoryEntry_VALID.ICON
+            elif vers:
+                style['icon'] = ReVersionHistoryEntry_VER.ICON
+            else:
+                style['icon'] = ReVersionHistoryEntry_UNNAMEDVER.ICON
+        else:  # working revision
+            if 'WORK' in item.versions.get():
+                if item.owner.get() == my_login:
+                    style['icon'] = ReVersionHistoryEntry_MYWORK.ICON
+                else:
+                    style['icon'] = ReVersionHistoryEntry_WORK.ICON
+            else:
+                style['icon'] = ReVersionHistoryEntry_REV.ICON
 
 
 # class PublishAction(flow.Action):
@@ -1280,6 +1287,12 @@ class HistoryGroupVersions(ReversionFileHistory):
     ICON = 'rvs_rev'
 
     _file = flow.Parent(2)
+
+    def _get_mapped_item_type(self, mapped_name):
+        try:
+            return self._file.version_entry_type()
+        except AttributeError:
+            return super(HistoryGroupVersions, self)._get_mapped_item_type(mapped_name)
 
 
 class HistoryGroup(flow.Object):
