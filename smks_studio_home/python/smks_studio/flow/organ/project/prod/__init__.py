@@ -2,7 +2,7 @@ import os
 
 from kabaret import flow
 
-from ...file.browsing.browser import Browser, ExploreEditAction
+from ...file.browsing.browser import Browser, ExploreEditAction, BrowserItem
 
 
 class FolderExploreAction(ExploreEditAction):
@@ -33,6 +33,7 @@ class ProdFolder(Browser):
     _parent = flow.Parent()
 
     explore = flow.Child(ProdFolderExploreAction)
+    _show_sequences = flow.Param(False).ui(editor="bool")
 
     def get_root_path(self):
         return os.path.normpath(self._parent.path() + '/' + self.name().upper())
@@ -47,8 +48,70 @@ class WorkFolder(ProdFolder):
 
     def initialize(self):
         super(WorkFolder, self).initialize()
-        os.makedirs(os.path.join(self.path.get(), "SRC"))
-        os.makedirs(os.path.join(self.path.get(), "OUT"))
+
+        path = self.path.get()
+        os.makedirs(os.path.join(path, "SRC"))
+        os.makedirs(os.path.join(path, "REF"))
+        os.makedirs(os.path.join(path, "OUT"))
+
+
+class WorkFolderItem(BrowserItem):
+
+    ICON = 'folder'
+
+    explore = flow.Child(ProdFolderExploreAction)
+
+    def initialize(self):
+        path = self.path.get()
+        os.makedirs(path)
+        os.makedirs(os.path.join(path, "SRC"))
+        os.makedirs(os.path.join(path, "REF"))
+        os.makedirs(os.path.join(path, "OUT"))
+
+
+class CreateWorkFolderAction(flow.Action):
+
+    _folder = flow.Parent()
+
+    folder_name = flow.Param("")
+
+    CANCEL, OK = 'Cancel', 'Create'
+
+    def _fill_ui(self, ui):
+        name = self._folder.name()
+        if name.endswith('s'):
+            name = name[:-1]
+        ui['label'] = "Create %s" % name
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == 'Cancel':
+            return
+
+        path = os.path.join(self._folder.path.get(), self.folder_name.get())
+        if os.path.exists(path):
+            self.message.set("<font color='red'>%r already exists</font>" % path)
+            return self.get_result(close=False)
+        os.makedirs(path)
+        os.makedirs(os.path.join(path, "SRC"))
+        os.makedirs(os.path.join(path, "REF"))
+        os.makedirs(os.path.join(path, "OUT"))
+        self._folder.touch()
+
+
+class WorkFolders(ProdFolder):
+
+    create_subfolder = flow.Child(CreateWorkFolderAction)
+
+    def _get_mapped_item_type(self, mapped_name):
+        if self._entry_cache[mapped_name].is_dir():
+            return WorkFolderItem
+        return super(WorkFolders, self)._get_mapped_item_type(mapped_name)
 
 
 class CreateFoldersAction(flow.Action):

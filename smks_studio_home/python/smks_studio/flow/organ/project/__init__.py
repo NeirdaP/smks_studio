@@ -121,7 +121,7 @@ class OrganProject(flow.Object, FolderMixin):
     open = flow.Child(Launchers).ui(hidden=True)
 
     vraks = flow.Child(ProjVraks)
-    refs = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False)
+    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False)
     prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False)
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False, expanded=True)

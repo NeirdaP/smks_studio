@@ -3,7 +3,7 @@ import os
 from kabaret import flow
 
 from ...file.path import FolderMixin, AddFolderAction
-from . import CreateFoldersAction, FolderExploreAction, ProdFolder, WorkFolder
+from . import CreateFoldersAction, FolderExploreAction, ProdFolder, WorkFolder, WorkFolders
 
 
 class FilmFolder(flow.Object, FolderMixin):
@@ -36,10 +36,10 @@ class Ref(flow.Object, FolderMixin):
     explore = flow.Child(FolderExploreAction).ui(hidden=True)
 
     film = flow.Child(FilmFolder)
-    actors = flow.Child(ProdFolder)
-    decors = flow.Child(ProdFolder)
-    props = flow.Child(ProdFolder)
-    typos = flow.Child(ProdFolder)
+    actors = flow.Child(WorkFolders)
+    decors = flow.Child(WorkFolders)
+    props = flow.Child(WorkFolders)
+    typos = flow.Child(WorkFolders)
 
 
 class Refs(flow.DynamicMap, FolderMixin):

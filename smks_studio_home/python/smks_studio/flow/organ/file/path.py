@@ -171,6 +171,8 @@ class AddFolderAction(flow.Action):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
+        if button == self.CANCEL:
+            return
         new_path = os.path.join(self._parent_folder.path(), self.folder_name.get())
         if os.path.isdir(new_path):
             self.message.set("<font color='red'>The folder %r already exists</font>" % new_path)
