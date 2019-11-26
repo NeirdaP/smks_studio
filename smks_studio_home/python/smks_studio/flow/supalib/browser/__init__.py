@@ -730,7 +730,7 @@ class ShadersList(AssetList):
 class ImagesList(AssetList):
 
     CATEGORY = 'I'
-    ICON = 'image'
+    ICON = 'texture'
 
     @classmethod
     def default_editors(cls):

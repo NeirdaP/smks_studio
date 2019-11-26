@@ -379,6 +379,8 @@ class Assets(flow.Map, FolderMixin):
             style['icon'] = 'prop'
         if type(item) == Cam:
             style['icon'] = 'camera'
+        if type(item) == Set:
+            style['icon'] = 'set'
 
     def path_basename(self):
         return ''
