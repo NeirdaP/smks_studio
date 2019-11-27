@@ -35,7 +35,7 @@ class Prod(flow.Object, FolderMixin):
         if child_value is self.full_path:
             self.full_path.set(self.path())
         else:
-            super(Ref, self).compute_child_value(child_value)
+            super(Prod, self).compute_child_value(child_value)
 
     def path_dirname(self):
         return os.path.dirname(self._path)
