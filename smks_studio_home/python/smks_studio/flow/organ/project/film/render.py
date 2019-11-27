@@ -173,6 +173,9 @@ class RenderLayer(ReviewableFolder):
         return len(os.listdir(root)) > 1
 
     def products(self):
+        """
+        :return: [layer_name, first_frame_path, start, end, oid]
+        """
         if not self._products_info.get():
             self.update_products_list()
         return self._products_info.get()
@@ -415,6 +418,9 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         return None
 
     def products(self):
+        """
+        :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
+        """
         products = dict()
         for layer in self.mapped_items():
             products.update(layer.products())

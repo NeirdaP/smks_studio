@@ -4,6 +4,7 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 # smks_studio.flow.organ imports
 from ...file.browsing.browser import Browser
 from ...file.reviewable import ReviewableFolder
@@ -134,44 +135,6 @@ class PolishRenderFolder(ReviewableFolder):
         film_name = film.name()
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish-Render'
-
-
-class ClearChoices(flow.Action):
-
-    _choices = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        self._choices.clear()
-
-
-class SelectAllChoices(flow.Action):
-
-    _choices = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        self._choices.set(self._choices.choices())
-
-
-class FilterChoices(flow.Action):
-    _choices = flow.Parent()
-
-    filter = flow.Param('')
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return ['Filter']
-
-    def run(self, button):
-        self._choices._filter.set(self.filter.get())
-        self._choices.touch()
 
 
 class PolishInputChoices(flow.values.MultiChoiceValue):

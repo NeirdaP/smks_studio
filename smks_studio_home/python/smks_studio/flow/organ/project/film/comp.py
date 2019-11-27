@@ -10,6 +10,9 @@ import logging
 import contextlib
 
 import kabaret.flow as flow
+
+from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
+
 from .shot_task import ShotTask
 from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
 from ...event_log import EventLog
@@ -25,20 +28,32 @@ from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror
 
 
-def init_comp_script(worker, log_filename, comp_script, read_file_patterns, first, last):
+def init_comp_script(worker, log_filename, comp_script, reset, read_file_patterns, first, last):
     import nuke  # @UnresolvedImport
+    import os
 
     from smks_studio.flow.organ.utils import color
     from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
 
     NB_STEPS = 2
+    default_width = 80  # cannot get real width due to batch mode
+    default_height = 80  # cannot get real height due to batch mode
 
     worker.set_log_filename(log_filename)
     worker.set_progress(0, NB_STEPS, 'Initializing Compo.')
 
-    for node in nuke.allNodes():
-        nuke.delete(node)
+    if reset:
+        nuke.scriptClear()
+    elif os.path.exists(comp_script):
+        nuke.scriptOpen(comp_script.replace('\\', '/'))
+
     nodes = dict()
+    all_nodes = nuke.allNodes("Read")
+
+    origin_x, origin_y = 0, 0
+    if all_nodes:
+        origin_x = min(node['xpos'].getValue() for node in all_nodes) + default_width
+        origin_y = max(node['ypos'].getValue() for node in all_nodes) + default_height * 2
     if read_file_patterns:
         for key, patterns in read_file_patterns.items():
             created_nodes = []
@@ -49,15 +64,14 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
                 r['last'].setValue(int(last))
                 created_nodes.append(r)
             nodes[key] = created_nodes
-        x, y = 0, 0
+        x, y = origin_x, origin_y
         margin_x = 10
         margin_y = 20
-        default_width = 80  # cannot get real width due to batch mode
-        default_height = 80  # cannot get real height due to batch mode
+
         font_size = 32
         for i, item in enumerate(nodes.items()):
             key, nodes_list = item
-            x = 0
+            x = origin_x
             key = key.replace('_', ' ')
             backdrop = nuke.createNode('BackdropNode')
             backdrop['label'].setValue(key)
@@ -82,21 +96,63 @@ def init_comp_script(worker, log_filename, comp_script, read_file_patterns, firs
             backdrop['bdheight'].setValue(height + margin_y * 2 + font_size)
             y = backdrop.ypos() + backdrop['bdheight'].getValue() + margin_y
 
-        w = nuke.nodes.Write(name="Out")
-        configure_write_node(w)
-        v = nuke.nodes.Viewer(name="Viewer")
-        v.setInput(0, w)
-        w.setInput(0, list(nodes.values())[-1][-1])
-        w['ypos'].setValue(y + margin_y * 4)
-        v['ypos'].setValue(y + margin_y * 8)
+        if not nuke.toNode("Out"):
+            w = nuke.nodes.Write(name="Out")
+            configure_write_node(w)
+            v = nuke.nodes.Viewer(name="Viewer")
+            v.setInput(0, w)
+            w.setInput(0, list(nodes.values())[-1][-1])
+            w['ypos'].setValue(y + margin_y * 4)
+            v['ypos'].setValue(y + margin_y * 8)
     else:
         worker.message("No valid layer found")
-        nuke.nodes.Write(name="Out")
-        nuke.nodes.Viewer(name="Viewer")
+        if not nuke.toNode("Out"):
+            nuke.nodes.Write(name="Out")
+            nuke.nodes.Viewer(name="Viewer")
     worker.set_progress(1, NB_STEPS, 'Save Compo %r' % comp_script)
     nuke.scriptSave(comp_script.replace('\\', '/'))
     worker.set_progress(2, NB_STEPS, 'Done.')
     worker.action.handle_job_ended()
+
+
+class CompInputChoices(flow.values.MultiChoiceValue):
+
+    _nuke_script = flow.Parent(2)
+    clear_selection = flow.Child(ClearChoices)
+    select_all = flow.Child(SelectAllChoices)
+    filter = flow.Child(FilterChoices).ui(label='Filter...')
+    _filter = flow.SessionParam('')
+
+    def __init__(self, parent, name):
+        super(CompInputChoices, self).__init__(parent, name)
+        self._choices = {}
+
+    def clear(self):
+        self.set([])
+        self._choices = {}
+
+    def choices(self):
+        if not self._choices:
+            self._choices.update(self._nuke_script.available_inputs())
+        filter = self._filter.get()
+        return sorted(key for key in self._choices.keys() if filter in key)
+
+    def set(self, value):
+        if self.STRICT_CHOICES:
+            if not isinstance(value, list):
+                value = [value]
+            if not self._choices:
+                self._choices.update(self._nuke_script.available_inputs())
+            for v in value:
+                if v not in self._choices:
+                    raise ValueError(
+                        'Invalid value %r. Should be one of %r' % (v, self._choices))
+        super(flow.values.ChoiceValue, self).set(value)
+
+    def get_inputs(self):
+        if not self._choices:
+            self.choices()
+        return [self._choices[key] for key in self.get()]
 
 
 class OnValidateParams(OnValidateOptions):
@@ -570,6 +626,8 @@ class InitializeCompAction(RunJobAction):
     ICON = 'init-file'
     CANCEL, FORCE = 'Sorry Dee and Steeve...', 'Override !'
 
+    inputs = flow.Param([], CompInputChoices)
+
     _comp = flow.Parent(2)
 
     def allow_context(self, context):
@@ -589,7 +647,9 @@ class InitializeCompAction(RunJobAction):
         return [self.CANCEL, self.FORCE]
 
     def _configure_job(self, job, button):
-        pass
+        job.inputs.set(self.inputs.get())
+        job.reset.set(True)
+        self._get_jobs(button)._added_layers.set(self.inputs.get())
 
     def run(self, button):
         if button == self.FORCE or not self._comp.script.exists.get():
@@ -599,10 +659,43 @@ class InitializeCompAction(RunJobAction):
             super(InitializeCompAction, self).run(button)
 
 
+class AddInputChoices(CompInputChoices):
+
+    _run_action = flow.Parent()
+
+    _show_existing = flow.Param(False)
+
+    def choices(self):
+        choices = super(AddInputChoices, self).choices()
+        if not self._show_existing.get():
+            jobs = self._run_action._get_jobs('')
+            for layer in jobs._added_layers.get():
+                if layer in choices:
+                    choices.remove(layer)
+        return choices
+
+
+class AddInputInCompAction(InitializeCompAction):
+    inputs = flow.Param([], AddInputChoices)
+
+    def get_buttons(self):
+        result = super(AddInputInCompAction, self).get_buttons()
+        self.message.set("Add new read nodes:")
+        return result
+
+    def _configure_job(self, job, button):
+        job.inputs.set(self.inputs.get())
+        job.reset.set(False)
+        added_layers = self._get_jobs(button)._added_layers.get()
+        added_layers = added_layers + self.inputs.get()
+        self._get_jobs(button)._added_layers.set(added_layers)
+
+
 class NukeShotTaskScript(NukeScript):
+    _shot_task = flow.Parent()
 
     initialize = flow.Child(InitializeCompAction)
-    _shot_task = flow.Parent()
+    add_input = flow.Child(AddInputInCompAction)
 
     def get_on_validate_options(self):
         return self._shot_task.on_validate_options
@@ -626,6 +719,11 @@ class NukeShotTaskScript(NukeScript):
         dirname = os.path.dirname(self.local_file.get())
         dirname = os.path.dirname(dirname)
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
+
+    def available_inputs(self):
+        shot = self._shot_task.shot
+        return shot.lighting.layers.products()
+
 
 def update_range(first, last):
     try:
@@ -676,6 +774,9 @@ class CompContextTools(NukeContextTools):
 
 
 class InitCompJob(NukeLocalJob):
+    inputs = flow.Param([], CompInputChoices).ui(editable=False)
+    reset = flow.Param(False).ui(editor='bool', editable=False)
+
     _shot = flow.Parent(3)
     _comp = flow.Parent(2)
 
@@ -696,6 +797,7 @@ class InitCompJob(NukeLocalJob):
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             comp_script=comp_script,
+            reset=self.reset.get(),
             read_file_patterns=read_file_patterns,
             first=self._shot.montage.first.get(),
             last=self._shot.montage.last.get(),
@@ -709,32 +811,30 @@ class InitCompJob(NukeLocalJob):
         return self._comp.script.path()
 
     def get_read_file_patterns(self):
-        import fnmatch
         result = dict()
-        for layer in self._shot.lighting.layers.mapped_items():
-            directory = layer.get_valid_dirname()
-            patterns = dict()
-            for root, directory, files in os.walk(directory):
-                for file in files:
-                    if fnmatch.fnmatch(file, "*.png") or fnmatch.fnmatch(file, "*.exr"):
-                        image = os.path.join(root, file)
-                        image = image.split('.')
-                        if len(image) < 3:
-                            continue
-                        base = '.'.join(image[:-2])
-                        if base not in patterns:
-                            pattern = '.'.join([base, '#' * len(image[-2]), image[-1]])
-                            pattern = os.path.join(directory, pattern)
-                            patterns[base] = pattern.replace('\\', '/')
-            result[layer.name()] = patterns.values()
+        for info in self.inputs.get_inputs():
+            frame_path = info[1]
+            image = frame_path.rsplit('.', 3)
+            if len(image) < 3:
+                continue
+            base = '.'.join(image[:-2])
+            pattern = '.'.join([base, '#' * len(image[-2]), image[-1]]).replace('\\', '/')
+            name = info[0].split('.', 1)[0]
+            result[name] = result.get(name, []) + [pattern]
         return result
 
 
 class InitializeJobs(SingleRunningJobs):
 
+    _comp = flow.Parent()
+    _added_layers = flow.Param([])
+
     @classmethod
     def mapped_type(cls):
         return InitCompJob
+
+    def available_inputs(self):
+        return self._comp.script.available_inputs()
 
 
 class OpenNukeScriptAction(flow.Action):
