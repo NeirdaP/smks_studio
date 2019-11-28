@@ -313,7 +313,7 @@ class SmksFlow(Flow):
             ret.append((
                 user.oid(),
                 dict(
-                    name=user.name(),
+                    name=user._complete_name.get(),
                     type=user.type.get(),
                 )
             ))
