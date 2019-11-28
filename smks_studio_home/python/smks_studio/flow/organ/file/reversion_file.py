@@ -953,12 +953,12 @@ class _Reversion_MIXIN(object):
         sum_up = ""
         if not os.path.exists(self.path()):
             sum_up = '<table><tr>' \
-                     '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', 'dead_file')
+                     '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'dead_file')
             sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
                       "</tr></table>"
         elif not self.is_reversionned.get():
             sum_up = '<table><tr>' \
-                     '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', 'dead_file')
+                     '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'dead_file')
             sum_up += "<td valign=\"middle\"><font color='#C42'> Not reversionned</font></td>" \
                       "</tr></table>"
         else:
@@ -969,12 +969,12 @@ class _Reversion_MIXIN(object):
                 else:
                     owner = ("lock", "#F85", locker)
                 sum_up = '<table><tr>' \
-                         '<td><img src="%s" height=20/></td>' % resources.get('icons.flow', owner[0])
+                         '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', owner[0])
                 sum_up += "<td valign=\"middle\"><font color='%s'> %s</font></td>" \
                           "</tr></table>" % (owner[1], owner[2])
             else:
                 sum_up = '<table><tr>' \
-                         '<td valign=\"middle\"><img src="%s" height=20/></td>' % resources.get('icons.flow', 'unlock')
+                         '<td valign=\"middle\"><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'unlock')
                 sum_up += "<td valign=\"middle\"><font color='#9BA'> Ready</font>"
                 if not self.is_validated():
                     sum_up += "<br/>\n<font color='#F85'> Last version not validated.</font>"

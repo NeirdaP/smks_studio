@@ -1,6 +1,8 @@
+import os
 import collections
 
 from kabaret import flow
+
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -44,19 +46,33 @@ class RemoveProjectConnectAction(flow.ConnectAction):
 
 class ProjectChoices(flow.values.MultiChoiceValue):
 
-    _parent_task = flow.Parent(5)
+    _projects = flow.Parent(2)
 
     def __init__(self, name, parent):
         super(ProjectChoices, self).__init__(name, parent)
         self.projects = []
+        self._value = []
+        self.set([])
+
+    def set(self, value):
+        self._value = value
+        self._mng._on_value_changed()
+        self.set_default_value([name for name in self._projects.mapped_names() if name in self.projects])
+        self.notify()
+
+    def get(self):
+        return self._value
 
     def choices(self):
+        root = self.root()
         if not self.projects:
-            self.projects = self._parent_task.available_project_names()
+            self.projects = root.available_project_names()
+            self.set_default_value([name for name in self._projects.mapped_names() if name in self.projects])
         return self.projects
 
     def get_projects(self):
-        return [self._parent_task.get_project(project_name) for project_name in self.get()]
+        root = self.root()
+        return [root.get_project(project_name) for project_name in self.get()]
 
 
 class AddProjectsProject(flow.Action):
@@ -217,8 +233,9 @@ class WorkingProjects(flow.Map):
             project = project.get()
         elif isinstance(project, flow.Object):
             project = project
-        project_ref = self.add(project.name())
-        project_ref.set(project)
+        if not self.has_mapped_name(project.name()):
+            project_ref = self.add(project.name())
+            project_ref.set(project)
 
     def add_projects(self, projects):
         for project in projects:
@@ -315,11 +332,42 @@ class UserDepartments(flow.values.MultiChoiceValue):
         ui['editable'] = current_user['is_admin'] or not self._user.is_admin()
 
 
+class EditUserInfoAction(flow.Action):
+
+    CANCEL, OK = 'Cancel', 'Modify'
+
+    _user = flow.Parent()
+    picture = flow.SessionParam()
+    complete_name = flow.SessionParam()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.picture.set(self._user._profile_picture.get())
+        self.complete_name.set(self._user._complete_name.get())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._user._profile_picture.set(self.picture.get())
+        self._user._complete_name.set(self.complete_name.get())
+
+
 class User(flow.Object):
 
+    _profile_picture = flow.Param("")
+    _complete_name = flow.Param("")
+    edit_info = flow.Child(EditUserInfoAction)
+    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
     type = flow.Param(UserType.default(), UserType)
     departments = flow.Param(UserDepartments.default(), UserDepartments)
     working_projects = flow.Child(WorkingProjects)
+
+    def __init__(self, parent, name):
+        super(User, self).__init__(parent, name)
+        self._complete_name.set_default_value(name)
 
     def projects_list(self):
         return [project.get().name() for project in self.working_projects.mapped_items()]
@@ -329,6 +377,20 @@ class User(flow.Object):
 
     def is_admin(self):
         return self.type.get() in (UserType.TECH, UserType.SUP)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.sum_up:
+            picture = self._profile_picture.get()
+            sum_up = '<table><tr>' \
+                     '<td valign=\"middle\">'
+            if picture and os.path.isfile(picture):
+                sum_up += '<img src="%s" height="80"/></td>' % picture
+            else:
+                sum_up += '<img src="L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_black.png" height="80"/></td>'
+            sum_up += "<td></td><td valign=\"middle\"><h2>%s</h2>" % self._complete_name.get()
+            self.sum_up.set(sum_up)
+        else:
+            super(User, self).compute_child_value(child_value)
 
 
 class Users(flow.Map):

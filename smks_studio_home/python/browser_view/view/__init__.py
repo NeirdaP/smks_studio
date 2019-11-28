@@ -2,6 +2,7 @@ from __future__ import print_function
 
 import os
 
+from six import string_types as basestring
 from qtpy import QtWidgets, QtCore, QtGui
 
 try:

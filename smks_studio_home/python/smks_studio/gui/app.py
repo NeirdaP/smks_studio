@@ -213,6 +213,14 @@ class UsersRoot(Root):
     def session(self):
         return self._session
 
+    def available_project_names(self):
+        flow_actor = self._session.get_actor('Flow')
+        return [name for name, info in flow_actor.get_projects_info()]
+
+    def get_project(self, name):
+        flow_actor = self._session.get_actor('Flow')
+        return flow_actor.get_project_root(name).project()
+
 
 class SmksFlow(Flow):
 
@@ -305,7 +313,7 @@ class SmksFlow(Flow):
             ret.append((
                 user.oid(),
                 dict(
-                    name=user.name(),
+                    name=user._complete_name.get(),
                     type=user.type.get(),
                 )
             ))
@@ -509,9 +517,9 @@ class UsersMap(flow.Map):
 
 class SmksHome(button_home.ButtonHome):
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
-    projects = flow.Child(OrganProjectMap)
+    projects = flow.Child(OrganProjectMap).ui(expanded=True)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
-    users = flow.Child(UsersMap)
+    users = flow.Child(UsersMap).ui(expanded=True)
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -858,7 +866,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if not current_view:
             return
-        
+
         if self._current_view and self._current_view != current_view:
             self._current_view.setProperty("current", False)
             self._current_view.style().polish(self._current_view)

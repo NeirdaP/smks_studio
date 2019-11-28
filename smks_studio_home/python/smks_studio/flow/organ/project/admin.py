@@ -130,6 +130,9 @@ class ReversionAdmin(flow.Object):
     def get_smks_studio_path(self, linux):
         import smks_studio
         path = os.path.abspath(os.path.dirname(os.path.dirname(smks_studio.__file__)))
+        network_path = r"P:\DEV\dev\smks_studio\smks_studio_home"
+        if os.path.exists(network_path):
+            path = network_path
         if linux:
             path = path.replace('\\', '/')
             if path.startswith('X:'):
