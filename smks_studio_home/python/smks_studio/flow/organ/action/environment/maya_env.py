@@ -3,6 +3,8 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.values.user_value import CustomizableParam
+
 from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments, MusterTemplate
 
 
@@ -118,10 +120,20 @@ class CustomPluginEnvironment(PluginEnvironment):
 
 class VrayEnvironment(PluginEnvironment):
     vray_root = flow.Param('I:/bin/_OFFICIALVRAY')
-    vray_version = flow.Param('36005_01')
+    vray_version = CustomizableParam('36005_01')
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
     def install(self, maya_version):
+        import maya.utils
+
+        if self.vray_version.has_been_overridden():
+            logging.getLogger('kabaret.organ.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
+
+            maya.utils.executeDeferred(
+                "import maya.cmds as cmds\n"
+                "cmds.confirmDialog(title='Confirm', icon='warning',"
+                "message='/!\\\\ You overrode Vray Environment/!\\\\')"
+            )
 
         vray_build = self.vray_version.get()
         vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, maya_version))
@@ -173,7 +185,6 @@ class VrayEnvironment(PluginEnvironment):
 
         if not get_vray_path('maya_vray'):
             return False, "Cannot find %r" % get_vray_path('maya_vray')
-
         return True, "Ready (Directory: %s)" % vray_dir
 
 
@@ -420,6 +431,7 @@ class MayaPlugins(PluginEnvironments):
             style['Status_background-color'] = (80, 130, 75)
             style['Status_foreground-color'] = (200, 210, 208)
             style['icon'] = ('icons.status', 'DONE')
+
 
 class MayaEnvironment(Environment):
     version = flow.Param("2015", value_type=Environment.version.related_type).watched()
