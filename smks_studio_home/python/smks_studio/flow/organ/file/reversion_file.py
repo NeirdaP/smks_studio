@@ -464,7 +464,8 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
     def _get_mapped_item_type(self, mapped_name):
         try:
             self.ensure_cache_is_updated()
-            return self._entries_cache[mapped_name][1]
+            if self._entries_cache[mapped_name][1] is not None:
+                return self._entries_cache[mapped_name][1]
         except KeyError:
             pass
         return super(ReversionFileHistory, self)._get_mapped_item_type(mapped_name)
