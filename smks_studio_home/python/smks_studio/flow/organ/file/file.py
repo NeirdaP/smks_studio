@@ -1275,8 +1275,11 @@ class File(flow.Object, FileMixin):
     def update_local_dependencies(self, force=False):
         if not self.local_mode.get():
             return
+        logger = logging.getLogger('kabaret.smks_studio.files')
         for dependency in self.local_pulled_dependencies.mapped_items():
+            logger.debug("Check %s %s" % (dependency.full_path.get(), dependency.dirty.get()))
             if force or dependency.dirty.get():
+                logger.debug("Update %s" % dependency.full_path.get())
                 dependency.update_file()
                 dependency.dirty.set(False)
 

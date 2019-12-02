@@ -927,6 +927,8 @@ class BrowserItem(flow.Object):
         return self._entry
     
     def get_first_frame_full_path(self):
+        if not self._entry:
+            return ''
         return self._entry.get_first_frame().full_path()
     
 class ItemBrowser(Browser):

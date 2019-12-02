@@ -88,8 +88,6 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
     if not destination_name:
         destination_name = os.path.basename(source)
     destination_folder = os.path.join(destination_folder, destination_name)
-    if os.path.exists(destination_folder) and len(os.listdir(destination_folder)):
-        return destination_folder
     for root, dirs, files in os.walk(source):
         new_root = os.path.join(destination_folder, os.path.relpath(root, source))
         logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
