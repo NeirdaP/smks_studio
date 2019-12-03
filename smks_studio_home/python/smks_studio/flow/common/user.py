@@ -190,8 +190,10 @@ class WorkingProjects(flow.Map):
         projects_info = dict(flow.get_projects_info())
         for project_name in self.PERMANENT_PROJECTS:
             if project_name in projects_info and not self.has_mapped_name(project_name):
-                project_ref = self.add(project_name)
-                project_ref.set(flow.get_object('/'+project_name))
+                project = flow.get_object('/'+project_name)
+                if project:
+                    project_ref = self.add(project_name)
+                    project_ref.set(project)
 
     @classmethod
     def mapped_type(cls):
