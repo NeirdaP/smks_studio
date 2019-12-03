@@ -85,6 +85,7 @@ def copy_file(source, destination_folder, destination_name='', if_exists_behavio
 
 
 def copy_folder(source, destination_folder, destination_name='', if_exists_behavior=REPLACE_IF_EXISTS, logger=lambda message: None):
+    import shutil
     import os
 
     if not destination_name:
@@ -96,8 +97,11 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
         logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), os.path.relpath(root, source)))
         do_it = False
         if os.path.exists(new_root):
-            if if_exists_behavior == REPLACE_IF_EXISTS or if_exists_behavior == UPDATE_IF_EXISTS:
+            if if_exists_behavior == REPLACE_IF_EXISTS:
                 do_it = True
+            elif if_exists_behavior == UPDATE_IF_EXISTS:
+                if abs(file_modification_date(source) - file_modification_date(destination_folder)) > 50:
+                    do_it = True
             elif if_exists_behavior == RENAME_IF_EXISTS:
                 new_root_name = os.path.relpath(root, source) + "_%d"
                 i = 2
@@ -110,6 +114,7 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
         if do_it:
             for file in files:
                 copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, logger)
+            shutil.copystat(source, destination_folder)
     return destination_folder
 
 
