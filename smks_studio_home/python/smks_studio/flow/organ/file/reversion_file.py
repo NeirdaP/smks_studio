@@ -1218,32 +1218,30 @@ class PushAndPublishJob(PushJob):
         import tempfile
         import shutil
 
+        nb_step = 100
+
         worker.set_log_filename(self.get_log_filename())
-        nb_step = 4
-        step = 0
 
         stash_file = ''
         if self.stash.get():
             stash_file = tempfile.mktemp()
-            worker.set_progress(step, nb_step, "Stash Push.")
+            worker.set_progress(10, nb_step, "Stash Push.")
             shutil.copyfile(self._file.working_path(), stash_file)
 
-        step = step + 1
-        worker.set_progress(step, nb_step, 'Pushing')
-        self._file.push_to_remote(self.remove_local.get())
+        worker.set_progress(20, nb_step, 'Pushing')
+        self._file.push_to_remote(self.remove_local.get(),
+                                  lambda progress, message: self.watch_progress(worker, 20 + progress * 55, message))
 
-        step = step + 1
-        worker.set_progress(step, nb_step, "Publish.")
+        worker.set_progress(80, nb_step, "Publish.")
         result = None
         if self.publish.get():
             result = self._file.do_publish(self.publish_message.get(), self.also_validate.get())
 
-        step = step + 1
         if self.stash.get():
-            worker.set_progress(step, nb_step, "Stash Pop.")
+            worker.set_progress(90, nb_step, "Stash Pop.")
             shutil.copyfile(stash_file, self._file.working_path())
 
-        worker.set_progress(nb_step, nb_step, "Done.")
+        worker.set_progress(100, nb_step, "Done.")
         return result
 
 
@@ -1420,6 +1418,16 @@ class ReversionFile(_Reversion_MIXIN, File):
             self.sum_up.set("<h4>%s</h4>" % sum_up)
         else:
             return super(ReversionFile, self).compute_child_value(child_value)
+        
+    def summary(self):
+        sum_up = super(ReversionFile, self).summary()
+        jobs_summary = self.pull_jobs.summary()
+        if jobs_summary:
+            sum_up += "<br/>\n\t" + jobs_summary
+        jobs_summary = self.push_jobs.summary()
+        if jobs_summary:
+            sum_up += "<br/>\n\t" + jobs_summary
+        return sum_up
 
 
 class ReversionFolder(_Reversion_MIXIN, Folder):

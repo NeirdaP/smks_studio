@@ -5,6 +5,8 @@ SKIP_IF_EXISTS = 4
 
 SEQ_MATCHER = None
 
+none_progress_visitor = lambda progress, message: None
+
 
 def url_to_path(url):
     try:
@@ -63,7 +65,7 @@ def copy_file(source, destination_folder, destination_name='', if_exists_behavio
         if if_exists_behavior == REPLACE_IF_EXISTS:
             do_it = True
         elif if_exists_behavior == UPDATE_IF_EXISTS:
-            if file_modification_date(source) > file_modification_date(destination):
+            if abs(file_modification_date(source) - file_modification_date(destination)) > 50:
                 do_it = True
         elif if_exists_behavior == RENAME_IF_EXISTS:
             destination_name = "%d_" + destination_name
@@ -76,7 +78,7 @@ def copy_file(source, destination_folder, destination_name='', if_exists_behavio
 
     if do_it:
         logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
-        shutil.copyfile(source, destination)
+        shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
@@ -111,9 +113,23 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
     return destination_folder
 
 
-def targeted_search_n_replace(path, replacements, content_buffer):
+def targeted_search_n_replace(path, replacements, result_buffer, progress_visitor=None):
+    """
+    Create new content by replacing file content according to the given replacements
+    replacements should be a dict indexed with file positions for efficient search (if you don't have this information
+    you can use a dict with only one key (0 for example)
+    :param path: source file
+    :param replacements: dict of (file position, iterable replacements (old, new))
+    :param result_buffer: destination content, iterable list of new content texts (more efficient than a huge string)
+    :param progress_visitor: optional callable visitor which will be called for sending the current state
+    of the progress. Must accept two parameter (progression and message)
+    """
     import re
     import codecs
+
+    if progress_visitor is None:
+        progress_visitor = none_progress_visitor
+
     replacements_regex = dict()
     for position, replacements_set in replacements.items():
         replacements_regex[position] = [(re.compile(r'(?<!\w)' + paths[0] + r'(?!\w)'), paths[1]) for paths in replacements_set]
@@ -121,7 +137,10 @@ def targeted_search_n_replace(path, replacements, content_buffer):
     replace_iterator = iter(zip(replacements, replacements[1:] + [None]))
     current_replacement, next_replacement = next(replace_iterator)
 
-    current_content = []
+    step = 1
+    end = len(replacements)
+
+    current_buffer = []
     process = False
     with codecs.open(path, "rb", "latin-1") as fp:
         while 1:
@@ -133,46 +152,48 @@ def targeted_search_n_replace(path, replacements, content_buffer):
                 if ord(data) < 30 or ord(data) > 170:
                     raise UnicodeError(data)
             except UnicodeError:
-                current_text = ''.join(current_content)
-                current_content = []
+                current_text = ''.join(current_buffer)
+                current_buffer = []
                 process = True
             else:
                 if '\n' in data:
                     lines = data.split('\n', 1)
-                    current_content.append(lines[0] + '\n')
-                    current_text = ''.join(current_content)
-                    current_content = [lines[1]]
+                    current_buffer.append(lines[0] + '\n')
+                    current_text = ''.join(current_buffer)
+                    current_buffer = [lines[1]]
                     process = True
                 else:
-                    current_content.append(data)
+                    current_buffer.append(data)
                 data = ''
             if process:
                 for pattern, new_path in current_replacement[1]:
-                    try:
-                        current_text = pattern.sub(new_path, current_text)
-                    except Exception:
-                        raise
+                    current_text = pattern.sub(new_path, current_text)
+
                 while next_replacement and fp.tell() >= next_replacement[0]:
                     try:
                         current_replacement, next_replacement = next(replace_iterator)
+                        step += 1
                     except StopIteration:
                         break
-                    yield fp.tell(), current_replacement
+
+                    message = '\n'.join('%s -> %s' % replacement for replacement in current_replacement[1])
+                    progress_visitor((step * 100) / end,  "Current replacement:\n%s" % message)
                     for pattern, new_path in current_replacement[1]:
-                        current_text = current_text.replace(pattern, new_path)
-                content_buffer.append(current_text)
+                        current_text = pattern.sub(new_path, current_text)
+
+                result_buffer.append(current_text)
                 process = False
             if data:
-                content_buffer.append(data)
+                result_buffer.append(data)
 
-        if current_content:
-            current_text = ''.join(current_content).strip()
+        if current_buffer:
+            current_text = ''.join(current_buffer).strip()
             for pattern, new_path in current_replacement[1]:
                 current_text = current_text.replace(pattern, new_path)
             for current_replacement, next_replacement in replace_iterator:
                 for pattern, new_path in current_replacement[1]:
                     current_text = current_text.replace(pattern, new_path)
-            content_buffer.append(current_text)
+            result_buffer.append(current_text)
 
 
 def find_frame_range(path):
