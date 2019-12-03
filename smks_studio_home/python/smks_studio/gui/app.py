@@ -1,5 +1,5 @@
 import sys
-import os
+import functools
 import getpass
 import logging
 from logging.handlers import SMTPHandler
@@ -463,7 +463,8 @@ class CreateOrganProjectAction(CreateProjectAction):
 
 
 class OrganProjectMap(ProjectsMap):
-    create_organ_project = flow.Child(CreateOrganProjectAction)
+    create_organ_project = flow.Child(CreateOrganProjectAction).ui(group='Admin')
+    create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
 
 
 class AddUserAction(flow.Action):
@@ -582,13 +583,15 @@ class MessageBoxLogger(logging.Handler):
                 dialog.close()
                 return None
         else:
-            dialog = self.make_message_box()
+            if id in self.dialogs and self.dialogs[id].isVisible():
+                dialog = self.dialogs[id]
+                msg = dialog.text() + "<br/>\n" + msg
+            else:
+                dialog = self.make_message_box()
+                self.dialogs[id] = dialog
             dialog.setText(msg)
             if icon:
                 dialog.setIcon(icon)
-            if id in self.dialogs:
-                self.dialogs[id].finished.connect(dialog.open)
-            self.dialogs[id] = dialog
 
         dialog.adjustSize()
         dialog.show()
@@ -606,8 +609,7 @@ class MessageBoxLogger(logging.Handler):
                     msg = record.message
                 except:
                     msg = self.format(record)
-            message_box = self.message_box(msg, self.level_to_icon[record.levelno],
-                                           id="%s:%r" % (record.funcName, record.thread))
+            message_box = self.message_box(msg, self.level_to_icon[record.levelno])
             if not message_box:
                 return
             if self.window_parent:
@@ -787,6 +789,16 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
         else:
+            class ExceptionRaiser(logging.StreamHandler):
+
+                def __init__(self):
+                    super(ExceptionRaiser, self).__init__(sys.stderr)
+                    self.setLevel(logging.WARN)
+
+                def emit(self, record):
+                    super(ExceptionRaiser, self).emit(record)
+                    raise RuntimeWarning(record)
+
             handler = logging.StreamHandler(
                 open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
             handler.setLevel(logging.DEBUG)
