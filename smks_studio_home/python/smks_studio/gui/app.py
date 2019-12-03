@@ -598,6 +598,7 @@ class MessageBoxLogger(logging.Handler):
         return dialog
 
     def emit(self, record):
+        import threading
         """
         Emit a record.
         """
@@ -609,6 +610,9 @@ class MessageBoxLogger(logging.Handler):
                     msg = record.message
                 except:
                     msg = self.format(record)
+
+            if record.threadName != threading.current_thread().name:
+                return
             message_box = self.message_box(msg, self.level_to_icon[record.levelno])
             if not message_box:
                 return
