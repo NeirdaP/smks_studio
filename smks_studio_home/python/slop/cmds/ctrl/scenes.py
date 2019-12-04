@@ -303,7 +303,8 @@ class GetSceneActions(_SceneCmd):
                     except RuntimeError as e:
                         logging.getLogger("slop").warning(str(e))
                     else:
-                        entities.append(ent)
+                        if ent:
+                            entities.append(ent)
             if entities:
                 type = entities[0].__class__
                 same = True
@@ -383,7 +384,7 @@ class GetSceneActions(_SceneCmd):
                 except RuntimeError as e:
                     logging.getLogger("slop").warning(str(e))
                 else:
-                    if ent is not None:
+                    if ent:
                         preset_names = [ n for n in ent.preset_names() if not n.startswith('_') ]
                         if preset_names:
                             ret.append(({'Apply Preset': preset_names}, self.app.cmds.item.apply_preset))
