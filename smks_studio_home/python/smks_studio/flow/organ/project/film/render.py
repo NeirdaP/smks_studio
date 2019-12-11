@@ -152,7 +152,7 @@ class RenderLayer(ReviewableFolder):
         matcher = seq_matcher()
         for file in sorted(files):
             basename = os.path.basename(file)
-            if not file.endswith('mov') and not file.endswith('avi'):
+            if not file.endswith('mov') and not file.endswith('avi') and not file.endswith('mp4'):
                 match = matcher.search(file)
                 if match:
                     basename = basename.split(match.group(), 1)[0]

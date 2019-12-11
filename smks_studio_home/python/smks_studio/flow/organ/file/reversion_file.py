@@ -86,7 +86,7 @@ class _AbstractPublishAction(flow.Action):
             self.message.set('Unknonw action %r ?!?' % (button,))
             return self.get_result(close=False)
 
-        publish_message = self.publish_message.get()
+        publish_message = str(self.publish_message.get())
         printable = set(string.printable)
         for x in publish_message:
             if x not in printable:
@@ -1376,10 +1376,10 @@ class ReversionFile(_Reversion_MIXIN, File):
         steal_work = flow.Child(StealWorkAction)
         trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
         history = flow.Child(HistoryGroup).ui(hidden=True)
-        open_history = flow.Child(OpenHistoryAction).ui(hidden=True)
+        open_history = flow.Child(OpenHistoryAction)
 
         publish = flow.Child(PublishSceneAction)
-        validate_last_version = flow.Child(ValidateLastVersion).ui(hidden=True)
+        validate_last_version = flow.Child(ValidateLastVersion)
 
     with flow.group("Local Mode"):
         push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
@@ -1444,10 +1444,11 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
     steal_work = flow.Child(StealWorkAction)
     trash_work = flow.Child(TrashWorkAction)
     history = flow.Child(HistoryGroup).ui(hidden=True)
-    open_history = flow.Child(OpenHistoryAction)
 
-    publish = flow.Child(PublishFolderAction)
-    validate_last_version = flow.Child(ValidateLastVersion)
+    with flow.group('Reversion'):
+        open_history = flow.Child(OpenHistoryAction)
+        publish = flow.Child(PublishFolderAction)
+        validate_last_version = flow.Child(ValidateLastVersion)
 
     def get_version_folder(self, version, revision=None, in_repo=False):
         '''
