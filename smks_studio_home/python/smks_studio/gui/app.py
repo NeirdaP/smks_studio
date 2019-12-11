@@ -1,5 +1,5 @@
 import sys
-import functools
+import os
 import getpass
 import logging
 from logging.handlers import SMTPHandler
@@ -158,10 +158,11 @@ class Current_User(Cmd):
     def _execute(self):
         user = self.actor().current_user()
         return {
-            'name': user.name(),
+            'name': user._complete_name.get(),
             'is_admin': user.is_admin(),
             'type': user.type.get(),
-            'departments': user.departments.get()
+            'departments': user.departments.get(),
+            'picture': user._profile_picture.get()
         }
 
 
@@ -314,6 +315,7 @@ class SmksFlow(Flow):
                 user.oid(),
                 dict(
                     name=user._complete_name.get(),
+                    picture=user.picture(),
                     type=user.type.get(),
                 )
             ))
@@ -507,13 +509,22 @@ class UsersMap(flow.Map):
         rows = []
         users = self.root().flow_actor.get_users_info()
         for oid, info in users:
+            style=dict(icon=info['picture'])
             rows.append((
                 oid,
                 dict(
                     Name=info['name'],
+                    _style=style,
+                    _type=info['type'],
                 )
             ))
         return rows
+
+    def _fill_ui(self, ui):
+        from smks_studio.gui.map_browser_widget import MapBrowserPage
+        current_user = self.root().flow_actor.current_user()
+        ui['editable'] = current_user.is_manager()
+        ui['custom_page'] = MapBrowserPage.__module__ + '.' + MapBrowserPage.__name__
 
 
 class SmksHome(button_home.ButtonHome):
