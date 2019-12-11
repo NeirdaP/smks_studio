@@ -503,8 +503,6 @@ class PDPlayerVersions(PDPlayer):
         return [self.CANCEL, self.OK]
 
     def _get_edited_path(self, button):
-        if not button:
-            return ''
         folder = self._get_versioned_folder()
         return folder.get_version_folder(self.version.get(), in_repo=True)
 
