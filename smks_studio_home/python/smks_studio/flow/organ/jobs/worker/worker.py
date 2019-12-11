@@ -1,15 +1,14 @@
 from __future__ import print_function
 
 import os
-from six import text_type as unicode
+import time
 import logging
 import signal
 
+from six import text_type as unicode
+
+
 from kabaret.app.session import KabaretSession
-
-
-class CancelException(Exception):
-    pass
 
 
 class WriteTee(object):
@@ -55,6 +54,7 @@ class WorkerSession(KabaretSession):
 
     def cancel(self):
         self.job.stop()
+        time.sleep(3)
         if self.job.is_running():
             self.job.cancel()
 
@@ -75,8 +75,6 @@ class WorkerSession(KabaretSession):
             self.job.start()
             namespace = dict(worker=self)
             exec (script, namespace, namespace)
-        except CancelException:
-            self.cancel()
         except Exception as err:
             import traceback
             import time
@@ -137,14 +135,10 @@ class WorkerSession(KabaretSession):
         self._stdout = None
 
     def message(self, message):
-        if self.job.should_stop():
-            raise CancelException()
         self.logger.info('MESSAGE: %s', message)
         self.job.show_message(message)
 
     def set_progress(self, step, nb_step, message):
-        if self.job.should_stop():
-            raise CancelException()
         self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
         self.job.set_progress(step, nb_step, message)
 

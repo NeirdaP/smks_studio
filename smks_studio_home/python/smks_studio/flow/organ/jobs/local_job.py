@@ -80,6 +80,7 @@ class MyGroup(flow.Object):
 import logging
 import subprocess
 import os
+import datetime
 
 import kabaret.flow as flow
 
@@ -120,6 +121,22 @@ class LocalJob(flow.Action):
     (and _get_worker_client_executable too)
         
     '''
+
+    class AbortedError(Exception):
+
+        def __init__(self, job, *args):
+            super(LocalJob.AbortedError, self).__init__(*args)
+            self._job = job
+            self._time = datetime.datetime.now().strftime("Export_%y_%m_%d__%H_%M")
+
+            self._job.cancel()
+
+        def __repr__(self):
+            return "AbortedError(%s)" % self._job.name()
+
+        def __str__(self):
+            return "%s has been aborted at %s !" % (self._job.name(), self._time)
+
     ICON = 'job'
     _parent = flow.Parent(2)
     _jobs = flow.Parent()
@@ -179,6 +196,8 @@ class LocalJob(flow.Action):
         '''
         This will be called by the worker to show a message here
         '''
+        if self.should_stop():
+            raise self.AbortedError(self)
         self.message.set(message)
         
     def set_progress(self, step, nb_step, message):
@@ -187,6 +206,9 @@ class LocalJob(flow.Action):
         '''
         import getpass
         import json
+
+        if self.should_stop():
+            raise self.AbortedError(self)
 
         self.status.set(self.WIP_STATUS)
         self.message.set('%s/%s %s' % (step, nb_step, message))
@@ -197,10 +219,18 @@ class LocalJob(flow.Action):
             content="%s\nprogress:%r" % (message, progress)
         )))
 
+    def watch_progress(self, worker, progression, message):
+        """
+        progress visitor
+        """
+        worker.set_progress(progression, 100, message)
+
     def on_error(self, message):
         '''
         This will be called by the worker if an exception is raised by the job script.
         '''
+        if not self.is_running():
+            return
         self.status.set(self.ERROR_STATUS)
         self.message.set('Error: %s' % (message,))
 
@@ -457,8 +487,8 @@ class RunJobAction(flow.Action):
 
     _parent = flow.Parent()
 
-    show_console = flow.Param(True).ui(editor='bool')
-    force = flow.Param(False).ui(hidden=True)
+    show_console = flow.Param(True).ui(editor='bool', hidden=True)
+    force = flow.Param(False).ui(editor="bool", hidden=True)
 
     def _configure_job(self, job, button):
         '''

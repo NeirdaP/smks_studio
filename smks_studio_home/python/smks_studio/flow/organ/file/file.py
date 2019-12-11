@@ -1,10 +1,24 @@
 import os
 import getpass
 import logging
+import functools
+
+
+from threading import Thread
+try:
+    from queue import Queue, Empty
+except ImportError:
+    from Queue import Queue, Empty
 
 # lib imports
 
 import kabaret.flow as flow
+from kabaret.app import resources
+
+from smks_kabaret.values import UserValue
+
+
+from . import none_progress_visitor
 from .path import FileMixin, FolderMixin
 from ..action.edit_action import ExploreEditAction
 from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
@@ -12,7 +26,44 @@ from ..utils.html import HtmlInfoLine
 
 from .browsing.browser import BrowserItem
 
-from smks_kabaret.values import UserValue
+
+class UpdateFilesThread(Thread):
+
+    def __init__(self, progress_visitor=None):
+        super(UpdateFilesThread, self).__init__()
+        self.dependencies_to_update = Queue()
+        self._running = True
+        self._force_stop = False
+        self.progress_visitor = progress_visitor if progress_visitor is not None\
+                                else (lambda message, progression: None)
+
+    def stop(self, force=False):
+        self._running = False
+        self._force_stop = force
+
+    def run(self):
+        i = 0
+        while self._running or not self.dependencies_to_update.empty():
+            try:
+                dependency = self.dependencies_to_update.get(True, 1)
+            except Empty:
+                dependency = None
+            while dependency:
+                length = float(1 + i + self.dependencies_to_update.qsize())
+
+                if self._force_stop:
+                    self.progress_visitor(95 * i / length, "Aborted.")
+                    return
+                self.progress_visitor(95 * i/length, "Update %s..." % dependency.full_path.get())
+                dependency.update_file()
+                dependency.dirty.set(False)
+                self.dependencies_to_update.task_done()
+                i += 1
+                try:
+                    dependency = self.dependencies_to_update.get(False)
+                except Empty:
+                    dependency = None
+        self.progress_visitor(100, "Updated.")
 
 
 class UpdateDependencies(flow.Action):
@@ -385,9 +436,16 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
             entries = self._users_entries.get_key(self._file.session_uid())
         except:
             entries = []
+        return entries
+
+    def rows(self):
+        try:
+            entries = self._users_entries.get_key(self._file.session_uid())
+        except:
+            entries = []
         result = [(key, self._files.get_key(key)) for key in entries]
         result = self._filter_items(result)
-        return [key for key, entry in result]
+        return (self.row(self.get_mapped(name)) for name, item in result)
 
     def new_entry(self):
         id = self._last_entry.get()
@@ -397,18 +455,20 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
         return 'C%04i' % id
 
     def add_item(self, path, original_dependency):
-        if not self.get_item(path):
+        entry = self.get_item(path)
+        if not entry:
             try:
                 entries = self._users_entries.get_key(self._file.session_uid())
             except:
                 entries = []
             entry_name = self.new_entry()
             self._files.set_key(entry_name, path)
-            entry = self.add(entry_name)
-            entry.configure_from_dependency(path, original_dependency)
-            entry.original_pattern.set(original_dependency.pattern.get())
             entries.append(entry_name)
+            entry = self.add(entry_name)
             self._users_entries.set_key(self._file.session_uid(), entries)
+            entry.configure_from_dependency(path, original_dependency)
+
+        entry.original_pattern.set(original_dependency.pattern.get())
 
     def get_item(self, path):
         try:
@@ -445,7 +505,7 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
             entries.append(entry_name)
             self._users_entries.set_key(self._file.session_uid(), entries)
 
-    def safe_clear(self):
+    def clear(self):
         names = self.mapped_names()
         for name in names:
             self._files.del_key(name)
@@ -467,7 +527,7 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
                         self.add_custom_item(input[0].replace('\\', '/'), *input)
         self.last_update.set(time.time())
 
-    def clear(self):
+    def clear_and_trash(self):
         import shutil
 
         trash_dst = os.path.join(self.root().project().local_trash_path(), os.path.basename(self._file.path()))
@@ -551,10 +611,7 @@ class PackageJob(OrganLocalJob):
         import os
 
         worker.set_log_filename(self.get_log_filename())
-        nb_step = 10
-        step = 0
-
-        worker.set_progress(step, nb_step, 'Updating Dependencies')
+        worker.set_progress(1, 100, 'Updating Dependencies')
         if not self._file.local_mode.get():
             self._dependencies.list.update()
         else:
@@ -566,7 +623,6 @@ class PackageJob(OrganLocalJob):
             worker.message("Nothing to do.")
             return
 
-        nb_step = len(dependencies) * 2 + 1
         dependencies_folder = self.destination_folder.get() or self._file.path() + '.dependencies'
         try:
             os.makedirs(dependencies_folder)
@@ -584,29 +640,26 @@ class PackageJob(OrganLocalJob):
                 new_dependencies.append(dependency)
                 return False
 
-        for old_path, new_path in self._file.package(dependencies_folder, filter, self.force.get()):
+        package_replacements = self._file.package(dependencies_folder, filter, self.force.get(),
+                                                  lambda progress, message:
+                                                  self.watch_progress(worker, 10 + progress * 55, message))
+
+        for old_path, new_path in package_replacements:
             positions = dependencies[old_path]
             for position in positions:
                 replacements_set = replacements.get(position, set())
                 replacements_set.add((old_path, new_path))
                 replacements[position] = replacements_set
             new_dependencies.append((new_path, positions))
-            worker.set_progress(step, nb_step, '%r imported' % old_path)
-            step = step + 1
-        nb_step = len(dependencies) + len(replacements) + 1
 
-        worker.set_progress(step, nb_step, "Processing %s" % self._file.path())
-        for file_pos, current_replacement in self._file.replace_paths_in_file(replacements):
-            replacements = '\n'.join("\t - %s -> %s" % replacement for replacement in current_replacement[1])
-            worker.set_progress(step, nb_step,
-                                "File position: %d -> Replacements:\n%s" % (file_pos, replacements))
-
-            step = step + 1
+        self._file.replace_paths_in_file(replacements,
+                                         lambda progress, message:
+                                         self.watch_progress(worker, 75+progress*20, message))
 
         self._dependencies.set(new_dependencies)
         self._dependencies.list.touch()
         self._file.touch()
-        worker.set_progress(nb_step, nb_step, "Done.")
+        worker.set_progress(100, 100, "Done.")
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
@@ -632,6 +685,8 @@ class UpdateDependenciesList(UpdateDependencies):
 class Dependencies(flow.Object):
 
     ICON = 'dependency'
+
+    _file = flow.Parent()
 
     list = flow.Child(DependencyBrowser)
     update_dependencies = flow.Child(UpdateDependenciesList)
@@ -662,49 +717,14 @@ class Dependencies(flow.Object):
         return self.list.mapped_items()
 
     def update(self, force=False):
+        if not force and self._file.local_mode.get():
+            logging.getLogger('kabaret.smks_studio.files')\
+                .warning("Dependencies should not be updated when local mode is active")
+            return
         self.list.update(force)
 
     def get_item(self, path):
         return self.list.get_item(path)
-
-
-class LauraHackedPullAction(RunJobAction):
-
-    ICON = 'pull'
-
-    _file = flow.Parent(2)
-    _pull_action = flow.Parent()
-    collected_media_path = flow.Param(r"E:\WORK_LAURA\CPNEF\AE")
-
-    def allow_context(self, context):
-        return True
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return self._pull_action.get_buttons()
-
-    def _get_jobs(self, button):
-        return self._file.pull_jobs
-
-    def _configure_job(self, job, button):
-        self._pull_action._configure_job(job, button)
-        job.collected_media_path.set(self.collected_media_path.get())
-
-    def run(self, button):
-        import time
-
-        if button != self._pull_action.CANCEL:
-            if button == self._pull_action.FORCE:
-                self._get_jobs('').unlock()
-            if self._pull_action.clear_local_dependencies.get():
-                self._file.local_pulled_dependencies.clear()
-            result = super(LauraHackedPullAction, self).run(button)
-            time.sleep(5)
-            if result:
-                return result.update(self.get_result(goto=self._file.oid()))
-            return self.get_result(goto=self._file.oid())
 
 
 class PullAction(RunJobAction):
@@ -748,16 +768,17 @@ class PullAction(RunJobAction):
     def run(self, button):
         import time
 
-        if button != self.CANCEL:
-            if button == self.FORCE:
-                self._get_jobs('').unlock()
-            if self.clear_local_dependencies.get():
-                self._file.local_pulled_dependencies.clear()
-            result = super(PullAction, self).run(button)
-            time.sleep(5)
-            if result:
-                return result.update(self.get_result(goto=self._file.oid()))
-            return self.get_result(goto=self._file.oid())
+        if button == self.CANCEL:
+            return
+        if button == self.FORCE:
+            self._get_jobs('').unlock()
+        if self.clear_local_dependencies.get():
+            self._file.local_pulled_dependencies.clear()
+        result = super(PullAction, self).run(button)
+        time.sleep(5)
+        if result:
+            return result.update(self.get_result(goto=self._file.oid()))
+        return self.get_result(goto=self._file.oid())
 
 
 class UpdateLocalDependencies(RunJobAction):
@@ -870,7 +891,6 @@ class PullJob(OrganLocalJob):
     _jobs = flow.Parent()
 
     only_dependencies = flow.Param(False).ui(editor="bool", editable=False)
-    collected_media_path = flow.Param(None)
     force = flow.Param(False).ui(editor="bool", editable=False)
 
     def get_log_filename(self):
@@ -886,55 +906,19 @@ class PullJob(OrganLocalJob):
         self._file.filename.touch()
         self._file.touch()
 
-    def watch_progress(self, worker, progression):
-        worker.set_progress(progression*100, 100, 'Pulling')
-
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
-        nb_step = 1
-        step = 0
 
-        worker.set_progress(step, nb_step, 'Pulling')
-        if self.collected_media_path.get():
-            self._file.local_pulled_dependencies.safe_clear()
-            self._file.local_mode.set(True)
-        if self.only_dependencies.get():
-            self._file.update_local_dependencies(self.force.get())
-            self._file.pull_dependencies(lambda progression: self.watch_progress(worker, 0.9*progression))
+        worker.set_progress(0, 100, 'Pulling')
+        if len(self._file.local_pulled_dependencies) and self._file.local_mode.get() and not self.force.get():
+            thread = self._file.update_local_dependencies(False, functools.partial(self.watch_progress, worker))
+            thread.join()
         else:
-            self._file.pull_to_local(lambda progression: self.watch_progress(worker, 0.9*progression))
-        worker.set_progress(95, 100, 'Collect Media')
-        if self.collected_media_path.get():
-            from smks_studio.flow.organ.file import seq_matcher
-
-            matcher = seq_matcher()
-            available_inputs = self._file.available_inputs()
-            for root, folder, files in os.walk(self.collected_media_path.get()):
-                medias = {}
-                for file in sorted(files):
-                    basename = file
-                    path = os.path.join(root, file)
-                    if not file.endswith('mov') and not file.endswith('avi'):
-                        match = matcher.search(file)
-                        if match:
-                            basename = basename.split(match.group(), 1)[0]
-                            frame = int(match.group(2))
-                            if basename not in medias:
-                                medias[basename] = (basename, path, frame, frame)
-                            else:
-                                product = medias[basename]
-                                medias[basename] = (basename, product[1], min(frame, product[2]), max(frame, product[3]))
-                    else:
-                        medias[basename] = (basename, path, -1, -1)
-
-                for basename, file, start, end in medias.values():
-                    matched_product = available_inputs.get(basename)
-                    if matched_product:
-                        self._file.local_pulled_dependencies.add_custom_item(file.replace('\\', '/'), file, start, end,
-                                                                             matched_product[1].replace('\\', '/'),
-                                                                             matched_product[4])
-
-        worker.set_progress(nb_step, nb_step, "Done.")
+            self._file.local_pulled_dependencies.clear()
+            if self.only_dependencies.get():
+                self._file.pull_dependencies(functools.partial(self.watch_progress, worker))
+            else:
+                self._file.pull_to_local(functools.partial(self.watch_progress, worker))
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
@@ -968,12 +952,7 @@ class PushJob(OrganLocalJob):
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
-        nb_step = 1
-        step = 0
-
-        worker.set_progress(step, nb_step, 'Pushing')
-        self._file.push_to_remote(self.remove_local.get())
-        worker.set_progress(nb_step, nb_step, "Done.")
+        self._file.push_to_remote(self.remove_local.get(), functools.partial(self.watch_progress, worker))
 
     def _build_script(self):
         return "worker.job.run_job(worker)"
@@ -1000,9 +979,13 @@ class File(flow.Object, FileMixin):
 
     explore = flow.Child(ExploreEditAction)
 
-    pull_jobs = flow.Child(PullJobs).ui(hidden=True)
-    update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
-    push_jobs = flow.Child(PushJobs).ui(hidden=True)
+    with flow.group('Local Mode'):
+        pull_action = flow.Child(PullAction).ui(label="Pull to Local").ui(hidden=True)
+        trash_local_file = flow.Child(TrashLocalAction).ui(hidden=True)
+        push_action = flow.Child(PushAction).ui(label="Push to Server", hidden=True)
+        pull_jobs = flow.Child(PullJobs).ui(hidden=True)
+        update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
+        push_jobs = flow.Child(PushJobs).ui(hidden=True)
 
     with flow.group('utils'):
         dependencies = flow.Child(Dependencies)
@@ -1146,39 +1129,34 @@ class File(flow.Object, FileMixin):
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
     def pull_dependencies(self, progress_visitor=None):
-        if not progress_visitor:
-            progress_visitor = lambda progression: None
-
         if not self.local_mode.get():
             self.dependencies.update()
 
+        if progress_visitor is None:
+            progress_visitor = none_progress_visitor
+
         self.local_mode.set(True)
         dependencies = self.dependencies.get()
-        end = float(len(dependencies))
-        i = 0.0
         if dependencies:
-            changements = dict({0: set()})
             dependencies_path = self.local_dependencies_path()
             try:
                 os.makedirs(dependencies_path)
             except OSError:
                 pass
 
-            for old_path, new_path in self.package(dependencies_path):
-                i = i + 1
-                if old_path != new_path:
-                    changements[0].add((old_path, new_path))
-                progress_visitor(i / end)
+            changes = dict({
+                0: self.package(dependencies_path,
+                                progress_visitor=lambda progress, message: progress_visitor(progress*0.45, message))
+            })
 
-            end = end + len(changements[0])
-            for file_pos, current_replacement in self.replace_paths_in_file(changements):
-                i = i + 1
-                progress_visitor(i / end)
+            self.replace_paths_in_file(changes, lambda progress, message: progress_visitor(70+progress*0.20, message))
 
-            for old_path, new_path in changements[0]:
+            progress_visitor(95, "Updating local dependencies list...")
+            for old_path, new_path in changes[0]:
                 self.local_pulled_dependencies.add_item(new_path, self.dependencies.get_item(old_path))
             self.local_pulled_dependencies.update()
             self.local_pulled_dependencies.touch()
+            progress_visitor(100, "Updated.")
 
     @classmethod
     def session_uid(cls):
@@ -1208,13 +1186,16 @@ class File(flow.Object, FileMixin):
 
         self._user_who_pulled.add(self.session_uid(), 0)
 
-    def replace_paths_in_file(self, replacements):
+    def replace_paths_in_file(self, replacements, progress_visitor=None):
+        """
+        :param replacements: dict of (file position, iterable replacements (old, new))
+        """
         from . import targeted_search_n_replace
 
         result = []
-        for file_pos, current_replacement in targeted_search_n_replace(self.filename.get(), replacements, result):
-            yield file_pos, current_replacement
-
+        targeted_search_n_replace(self.filename.get(), replacements, result, progress_visitor)
+        if progress_visitor:
+            progress_visitor(99, "Writing file %r" % self.filename.get())
         if result:
             with open(self.filename.get(), 'wb') as fp:
                 for data in result:
@@ -1262,23 +1243,45 @@ class File(flow.Object, FileMixin):
             new_path = separator.join(new_path.replace('\\', '/').split('/'))
         return new_path
 
-    def package(self, destination_path, filter=lambda dependency: True, force=False):
+    def package(self, destination_path, checker=None, force=False, progress_visitor=None):
+        if not self.local_mode.get():
+            self.dependencies.update()
+
+        if progress_visitor is None:
+            progress_visitor = none_progress_visitor
+
+        replacements = set()
         dependencies = self.dependencies.get()
-        for dependency in dependencies:
-            if filter(dependency):
+
+        end = len(dependencies)
+        for i, dependency in enumerate(dependencies):
+            progress_visitor((100*i)/end, "Copying %r into %r" % (dependency.full_path.get(), destination_path))
+            if not checker or checker(dependency):
                 new_path = self.copy_dependency(destination_path, dependency, force)
             else:
                 new_path = dependency.pattern.get()
             if os.path.exists(new_path):
-                yield (dependency.pattern.get(), new_path)
+                replacements.add((dependency.pattern.get(), new_path))
+        return replacements
 
-    def update_local_dependencies(self, force=False):
+    def update_local_dependencies(self, force, progress_visitor=False):
         if not self.local_mode.get():
             return
+        logger = logging.getLogger('kabaret.smks_studio.files')
+        update_thread = UpdateFilesThread(progress_visitor)
+        update_thread.start()
         for dependency in self.local_pulled_dependencies.mapped_items():
+            logger.debug("Check %s %s" % (dependency.full_path.get(), dependency.dirty.get()))
             if force or dependency.dirty.get():
-                dependency.update_file()
-                dependency.dirty.set(False)
+                update_thread.dependencies_to_update.put(dependency)
+        update_thread.stop()
+        return update_thread
+
+    def run_update_local_dependencies(self, force=False):
+        do_it = force or any(dependency.dirty.get() for dependency in self.local_pulled_dependencies.mapped_items())
+        if do_it:
+            self.pull_action.show_console.set(True)
+            self.pull_action.run('')
 
     def trash_local(self):
         import shutil
@@ -1296,15 +1299,14 @@ class File(flow.Object, FileMixin):
             shutil.move(local_file, trash_dst % i)
             self._user_who_pulled.remove(self.session_uid())
 
-    def push_to_remote(self, remove_local):
+    def push_to_remote(self, remove_local, progress_visitor=None):
         import shutil
 
         changements = dict({0: set()})
         for dependency in self.local_pulled_dependencies.mapped_items():
             changements[0].add((dependency.pattern.get(), dependency.original_pattern.get()))
 
-        for file_pos, current_changement in self.replace_paths_in_file(changements):
-            pass
+        self.replace_paths_in_file(changements, progress_visitor)
 
         if os.path.realpath(self.working_path()) != os.path.realpath(self.path()):
             shutil.copyfile(self.working_path(), self.path())
@@ -1379,7 +1381,14 @@ class Folder(flow.Object, FolderMixin):
         self.exists.set(self.path_exists())
 
     def summary(self):
-        ret = HtmlInfoLine()
-        if not self.exists.get():
-            ret.add('Not exist').red().bold()
-        return ret.to_html()
+        if not os.path.exists(self.path()):
+            sum_up = '<table><tr>' \
+                     '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'dead_file')
+            sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
+                      "</tr></table>"
+        else:
+            sum_up = '<table><tr>'
+            sum_up += "<td valign=\"middle\"></td>"
+            sum_up += "<td valign=\"middle\"><font color='#9BA'> Ready</font></td>"
+            sum_up += "</tr></table>"
+        return sum_up

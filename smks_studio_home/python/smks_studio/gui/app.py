@@ -158,10 +158,11 @@ class Current_User(Cmd):
     def _execute(self):
         user = self.actor().current_user()
         return {
-            'name': user.name(),
+            'name': user._complete_name.get(),
             'is_admin': user.is_admin(),
             'type': user.type.get(),
-            'departments': user.departments.get()
+            'departments': user.departments.get(),
+            'picture': user._profile_picture.get()
         }
 
 
@@ -314,6 +315,7 @@ class SmksFlow(Flow):
                 user.oid(),
                 dict(
                     name=user._complete_name.get(),
+                    picture=user.picture(),
                     type=user.type.get(),
                 )
             ))
@@ -463,7 +465,8 @@ class CreateOrganProjectAction(CreateProjectAction):
 
 
 class OrganProjectMap(ProjectsMap):
-    create_organ_project = flow.Child(CreateOrganProjectAction)
+    create_organ_project = flow.Child(CreateOrganProjectAction).ui(group='Admin')
+    create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
 
 
 class AddUserAction(flow.Action):
@@ -506,13 +509,22 @@ class UsersMap(flow.Map):
         rows = []
         users = self.root().flow_actor.get_users_info()
         for oid, info in users:
+            style=dict(icon=info['picture'])
             rows.append((
                 oid,
                 dict(
                     Name=info['name'],
+                    _style=style,
+                    _type=info['type'],
                 )
             ))
         return rows
+
+    def _fill_ui(self, ui):
+        from smks_studio.gui.map_browser_widget import MapBrowserPage
+        current_user = self.root().flow_actor.current_user()
+        ui['editable'] = current_user.is_manager()
+        ui['custom_page'] = MapBrowserPage.__module__ + '.' + MapBrowserPage.__name__
 
 
 class SmksHome(button_home.ButtonHome):
@@ -582,19 +594,22 @@ class MessageBoxLogger(logging.Handler):
                 dialog.close()
                 return None
         else:
-            dialog = self.make_message_box()
+            if id in self.dialogs and self.dialogs[id].isVisible():
+                dialog = self.dialogs[id]
+                msg = dialog.text() + "<br/>\n" + msg
+            else:
+                dialog = self.make_message_box()
+                self.dialogs[id] = dialog
             dialog.setText(msg)
             if icon:
                 dialog.setIcon(icon)
-            if id in self.dialogs:
-                self.dialogs[id].finished.connect(dialog.open)
-            self.dialogs[id] = dialog
 
         dialog.adjustSize()
         dialog.show()
         return dialog
 
     def emit(self, record):
+        import threading
         """
         Emit a record.
         """
@@ -606,8 +621,10 @@ class MessageBoxLogger(logging.Handler):
                     msg = record.message
                 except:
                     msg = self.format(record)
-            message_box = self.message_box(msg, self.level_to_icon[record.levelno],
-                                           id="%s:%r" % (record.funcName, record.thread))
+
+            if record.threadName != threading.current_thread().name:
+                return
+            message_box = self.message_box(msg, self.level_to_icon[record.levelno])
             if not message_box:
                 return
             if self.window_parent:
@@ -787,6 +804,16 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
         else:
+            class ExceptionRaiser(logging.StreamHandler):
+
+                def __init__(self):
+                    super(ExceptionRaiser, self).__init__(sys.stderr)
+                    self.setLevel(logging.WARN)
+
+                def emit(self, record):
+                    super(ExceptionRaiser, self).emit(record)
+                    raise RuntimeWarning(record)
+
             handler = logging.StreamHandler(
                 open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
             handler.setLevel(logging.DEBUG)

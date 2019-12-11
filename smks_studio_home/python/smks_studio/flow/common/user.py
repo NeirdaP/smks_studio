@@ -1,8 +1,11 @@
 import os
 import collections
+from six import string_types as basestring
 
 from kabaret import flow
 
+
+from smks_studio.flow.organ.utils.flow_utils import ActionMirror
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -54,20 +57,25 @@ class ProjectChoices(flow.values.MultiChoiceValue):
         self._value = []
         self.set([])
 
+    def _get_projects(self):
+        return self._projects
+
     def set(self, value):
         self._value = value
         self._mng._on_value_changed()
-        self.set_default_value([name for name in self._projects.mapped_names() if name in self.projects])
+        self.set_default_value([name for name in self._get_projects().mapped_names() if name in self.projects])
         self.notify()
 
     def get(self):
+        if not self._value:
+            return self._default_value
         return self._value
 
     def choices(self):
         root = self.root()
         if not self.projects:
             self.projects = root.available_project_names()
-            self.set_default_value([name for name in self._projects.mapped_names() if name in self.projects])
+            self.set_default_value([name for name in self._get_projects().mapped_names() if name in self.projects])
         return self.projects
 
     def get_projects(self):
@@ -75,11 +83,11 @@ class ProjectChoices(flow.values.MultiChoiceValue):
         return [root.get_project(project_name) for project_name in self.get()]
 
 
-class AddProjectsProject(flow.Action):
+class SetProjectsProject(flow.Action):
 
     _projects = flow.Parent()
 
-    CANCEL, OK = "Cancel", "Add"
+    CANCEL, OK = "Cancel", "Set"
 
     new_projects = flow.Param([], ProjectChoices)
 
@@ -97,11 +105,11 @@ class AddProjectsProject(flow.Action):
     def run(self, button):
         if button == self.OK:
             if self.new_projects.get():
-                self._projects.add_projects(self.new_projects.get_projects())
+                self._projects.set_projects(self.new_projects.get())
                 self._projects.touch()
             else:
                 self.message.set("<font color='red'>Please choose a project</font>")
-                self.get_result(close=False)
+                return self.get_result(close=False)
         return self.get_result()
 
 
@@ -177,7 +185,7 @@ class CrossProjectRef(flow.values.Ref):
 
 class WorkingProjects(flow.Map):
     _parent = flow.Parent()
-    assign_project = flow.Child(AddProjectsProject)
+    assign_project = flow.Child(SetProjectsProject)
 
     PERMANENT_PROJECTS = ['SupaLab', 'SupaPractice']
 
@@ -190,8 +198,10 @@ class WorkingProjects(flow.Map):
         projects_info = dict(flow.get_projects_info())
         for project_name in self.PERMANENT_PROJECTS:
             if project_name in projects_info and not self.has_mapped_name(project_name):
-                project_ref = self.add(project_name)
-                project_ref.set(flow.get_object('/'+project_name))
+                project = flow.get_object('/'+project_name)
+                if project:
+                    project_ref = self.add(project_name)
+                    project_ref.set(project)
 
     @classmethod
     def mapped_type(cls):
@@ -229,7 +239,10 @@ class WorkingProjects(flow.Map):
         self.remove(flow_object.name())
 
     def add_project(self, project):
-        if isinstance(project, flow.Object.ref_type()):
+        if isinstance(project, basestring):
+            root = self.root()
+            project = root.get_project(project)
+        elif isinstance(project, flow.Object.ref_type()):
             project = project.get()
         elif isinstance(project, flow.Object):
             project = project
@@ -240,6 +253,14 @@ class WorkingProjects(flow.Map):
     def add_projects(self, projects):
         for project in projects:
             self.add_project(project)
+
+    def set_projects(self, projects):
+        for project in projects:
+            self.add_project(project)
+        current = self.mapped_names()
+        for name in current:
+            if name not in projects:
+                self.remove_project(name)
 
     def remove_project(self, project):
         if isinstance(project, flow.Object.ref_type()):
@@ -355,18 +376,44 @@ class EditUserInfoAction(flow.Action):
         self._user._complete_name.set(self.complete_name.get())
 
 
+class ProjectChoicesMirror(ProjectChoices):
+
+    _user = flow.Parent(2)
+
+    def _get_projects(self):
+        return self._user.working_projects
+
+
+class AddProjectsProjectMirror(ActionMirror):
+
+    _user = flow.Parent()
+
+    new_projects = flow.Param([], ProjectChoicesMirror)
+
+    def __init__(self, parent, name):
+        super(AddProjectsProjectMirror, self).__init__(parent, name)
+        self._mirrored = self._user.working_projects.assign_project
+
+    def run(self, button):
+        self._mirrored.new_projects.set(self.new_projects.get())
+        return super(AddProjectsProjectMirror, self).run(button)
+
+
 class User(flow.Object):
 
-    _profile_picture = flow.Param("")
+    _profile_picture = flow.Param("L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_black.png")
     _complete_name = flow.Param("")
     edit_info = flow.Child(EditUserInfoAction)
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
     type = flow.Param(UserType.default(), UserType)
     departments = flow.Param(UserDepartments.default(), UserDepartments)
+
+    assign_project = flow.Child(AddProjectsProjectMirror).ui(hidden=True)
     working_projects = flow.Child(WorkingProjects)
 
     def __init__(self, parent, name):
         super(User, self).__init__(parent, name)
+        self._complete_name.set_default_value(name)
         self._complete_name.set_default_value(name)
 
     def projects_list(self):
@@ -380,17 +427,19 @@ class User(flow.Object):
 
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:
-            picture = self._profile_picture.get()
             sum_up = '<table><tr>' \
                      '<td valign=\"middle\">'
-            if picture and os.path.isfile(picture):
-                sum_up += '<img src="%s" height="80"/></td>' % picture
-            else:
-                sum_up += '<img src="L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_black.png" height="80"/></td>'
+            sum_up += '<img src="%s" height="80"/></td>' % self.picture()
             sum_up += "<td></td><td valign=\"middle\"><h2>%s</h2>" % self._complete_name.get()
             self.sum_up.set(sum_up)
         else:
             super(User, self).compute_child_value(child_value)
+
+    def picture(self):
+        picture = self._profile_picture.get()
+        if not picture or not os.path.isfile(picture):
+            picture = self._profile_picture._default_value
+        return picture
 
 
 class Users(flow.Map):
