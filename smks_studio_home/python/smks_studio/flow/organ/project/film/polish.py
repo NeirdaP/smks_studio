@@ -191,8 +191,6 @@ class PolishTaskScript(AfterFXScript):
     initialize = flow.Child(InitializePolishAction)
     add_input = flow.Child(AddPolishInputsAction)
 
-
-
     def path_basename(self):
         ext = self.path_extension()
         
@@ -284,7 +282,8 @@ class Polish(ShotTask):
         return path
 
     def summary(self):
-        return self.script.summary()
+        summary = self.script.summary()
+        return summary
 
     @classmethod
     def departments(cls):

@@ -503,8 +503,6 @@ class PDPlayerVersions(PDPlayer):
         return [self.CANCEL, self.OK]
 
     def _get_edited_path(self, button):
-        if not button:
-            return ''
         folder = self._get_versioned_folder()
         return folder.get_version_folder(self.version.get(), in_repo=True)
 
@@ -927,6 +925,8 @@ class BrowserItem(flow.Object):
         return self._entry
     
     def get_first_frame_full_path(self):
+        if not self._entry:
+            return ''
         return self._entry.get_first_frame().full_path()
     
 class ItemBrowser(Browser):

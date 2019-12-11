@@ -202,7 +202,7 @@ class SmksButtonHomePage(ButtonHomePage):
         import functools
         main_layout = self.layout()
         main_layout.setContentsMargins(5, 5, 15, 5)
-        main_layout.setSpacing(0)
+        main_layout.setSpacing(10)
         vlo = QtWidgets.QVBoxLayout()
 
         menu = QtWidgets.QFrame()
@@ -284,7 +284,6 @@ class SmksButtonHomePage(ButtonHomePage):
         menu_layout.addStretch()
         main_layout.addWidget(menu, 25)
         main_layout.addLayout(vlo, 70)
-        self.setSizePolicy(QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding))
 
     def on_context_menu(self):
         ui_config = self.session.cmds.Flow.get_object_ui(self.oid)

@@ -81,11 +81,12 @@ class SmksSessionToolBar(SessionToolBar):
             button.setMinimumSize(size, size)
             button.resize(size, size)
 
-        size = event.size().height() * 0.85
-        self.icon_lbl.setPixmap(
-            self.user_pix.scaled(size*0.75, size*0.75, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation))
+        if self.user_pix:
+            size = event.size().height() * 0.85
+            self.icon_lbl.setPixmap(
+                self.user_pix.scaled(size*0.75, size*0.75, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation))
         self.icon_lbl.setMaximumSize(QtCore.QSize(size, size))
-        self.icon_lbl.setStyleSheet("border-radius: %dpx;" % int(size*0.35))
+        self.icon_lbl.setStyleSheet("border-radius: %dpx;" % int(size*0.375))
         super(SmksSessionToolBar, self).resizeEvent(event)
 
     def init_btns(self):
@@ -160,11 +161,14 @@ class SmksSessionToolBar(SessionToolBar):
 
     def update_user_picture(self):
         username = self.session.session_uid().split(':')[0]
-        settings = QtCore.QSettings()
-        settings.beginGroup('user_image')
-        icon_path = settings.value(username)
-        settings.endGroup()
-
+        icon_path = ''
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.session.cmds.Flow.current_user()
+        except AttributeError:
+            pass
+        else:
+            icon_path = current_user.get('picture')
         if icon_path and os.path.exists(icon_path):
             icon = QtGui.QIcon(icon_path)
         else:

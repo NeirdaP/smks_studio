@@ -45,8 +45,7 @@ class AfterFXScript(ReversionFile):
 
     with flow.group('Local Mode'):
         pull_action = flow.Child(PullAction).ui(label="Pull to Local")
-        trash_local_file = flow.Child(TrashLocalAction).ui(hidden=True)
-        push_action = flow.Child(PushAction).ui(label="Push to Server", hidden=True)
+        push_action = flow.Child(PushAction).ui(label="Push to Server")
 
     initialize = flow.Child(InitializeScriptAction).ui(hidden=True)
     edit = flow.Child(AfterFXEdit).ui(hidden=True)
@@ -133,7 +132,7 @@ class AfterFXScript(ReversionFile):
 
         return dependencies
 
-    def replace_paths_in_file(self, replacements):
+    def replace_paths_in_file(self, replacements, progress_visitor=None):
         import json
         from smks_studio.flow.organ.file import find_frame_range
         from smks_studio.flow.organ.organ_procs import afterfx
@@ -147,12 +146,14 @@ class AfterFXScript(ReversionFile):
         for repl in replacements[0]:
             base, file, first, last = find_frame_range(repl[1])
             replacements_parameter.append((repl[0], repl[1], first, last))
+
         i = 0
+        end = len(replacements_parameter)
         while replacements_parameter[i:i+MAX]:
             self.call_afterfx_worker(js_script_path, json.dumps(replacements_parameter[i:i+MAX]))
-            yield i, replacements[0]
+            if progress_visitor:
+                progress_visitor((100*i)/end, "Processing %s:%r" % (js_script_path, replacements_parameter[i]))
             i = i + MAX
-        yield i, replacements[0]
 
     def do_init(self, settings, inputs):
         """
