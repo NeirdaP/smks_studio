@@ -82,11 +82,13 @@ class SmksSessionToolBar(SessionToolBar):
             button.resize(size, size)
 
         if self.user_pix:
-            size = event.size().height() * 0.85
+            size = event.size().height() * 0.9
             self.icon_lbl.setPixmap(
-                self.user_pix.scaled(size*0.75, size*0.75, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation))
-        self.icon_lbl.setMaximumSize(QtCore.QSize(size, size))
-        self.icon_lbl.setStyleSheet("border-radius: %dpx;" % int(size*0.375))
+                self.user_pix.scaled(size*0.7, size*0.7, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation))
+            self.icon_lbl.setMaximumSize(QtCore.QSize(size, size))
+            self.icon_lbl.setStyleSheet("border-radius: %dpx;" % int(size*0.375))
+        else:
+            self.icon_lbl.setVisible(False)
         super(SmksSessionToolBar, self).resizeEvent(event)
 
     def init_btns(self):
@@ -160,9 +162,7 @@ class SmksSessionToolBar(SessionToolBar):
         pass
 
     def update_user_picture(self):
-        username = self.session.session_uid().split(':')[0]
         icon_path = ''
-        from smks_studio.flow.common.user import UserType
         try:
             current_user = self.session.cmds.Flow.current_user()
         except AttributeError:
@@ -170,28 +170,31 @@ class SmksSessionToolBar(SessionToolBar):
         else:
             icon_path = current_user.get('picture')
         if icon_path and os.path.exists(icon_path):
-            icon = QtGui.QIcon(icon_path)
+            image = QtGui.QPixmap(icon_path)
         else:
-            icon = resources.get_icon(('icons.flow', 'default_profile'))
+            image = QtGui.QPixmap(resources.get('icons.flow', 'default_profile'))
 
         painter = QtGui.QPainter()
 
-        mask = QtGui.QPixmap(200, 200)
+        picture_size = 256
+
+        image = image.scaledToWidth(int(picture_size*0.75), QtCore.Qt.SmoothTransformation)
+
+        mask = QtGui.QPixmap(picture_size, picture_size)
         mask.fill(QtGui.QColor(255, 255, 255))
         painter.begin(mask)
         painter.setBrush(QtGui.QColor(0, 0, 0))
-        painter.drawEllipse(20, 20, 160, 160)
+        painter.drawEllipse(20, 20, picture_size-40, picture_size-40)
         painter.end()
 
         mask = mask.createMaskFromColor(QtGui.QColor(0, 0, 0), QtCore.Qt.MaskOutColor)
-        image = icon.pixmap(225, 225)
 
-        self.user_pix = QtGui.QPixmap(200, 200)
+        self.user_pix = QtGui.QPixmap(picture_size, picture_size)
         self.user_pix.fill(QtGui.QColor(255, 255, 255, 0))
         painter.begin(self.user_pix)
         painter.setClipRegion(QtGui.QRegion(mask))
-        painter.drawPixmap(QtCore.QPoint(self.user_pix.width() * 0.5 - image.width() * 0.5,
-                                         self.user_pix.height() * 0.5 - image.height() * 0.5), image)
+        painter.drawPixmap(QtCore.QPoint(int(self.user_pix.width() * 0.5 - image.width() * 0.5),
+                                         int(self.user_pix.height() * 0.5 - image.height() * 0.5)), image)
         painter.end()
 
     def flow_view(self):
@@ -298,15 +301,14 @@ class SmksSessionToolBar(SessionToolBar):
             self.handle_style_dialog(dialog)
 
     def change_profile(self):
-        username = self.session.session_uid().split(':')[0]
-        settings = QtCore.QSettings()
-        settings.beginGroup('user_image')
-        picture = settings.value(username, resources.get('icons.flow', 'default_profile2'))
-        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Image", picture,
+        try:
+            current_user = self.session.cmds.Flow.current_user()
+        except AttributeError:
+            picture_path = ""
+        else:
+            picture_path = current_user.get('picture')
+        filename = QtWidgets.QFileDialog.getOpenFileName(self, "Open Image", picture_path,
                                                          "Image Files (*.png *.jpg *.bmp)")
-        if filename[0]:
-            settings.setValue(username, filename[0])
-        settings.endGroup()
         self.update_user_picture()
 
     def change_css(self):

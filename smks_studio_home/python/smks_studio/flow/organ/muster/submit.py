@@ -256,6 +256,11 @@ class SubmitVersion(flow.values.ChoiceValue):
         return self._parent.get_muster_group()
     
     def choices(self):
+        """
+        get work file versions and return it with an additional option for sending a new version.
+        It store the choices in a cache (because getting versions is slow), but if the work file has changed
+        between the last cache and now, it will refresh the choices.
+        """
         from smks_studio.flow.organ.file import file_modification_date
         scene = self.get_muster_group().get_render_file_object()
         file_date = file_modification_date(scene.path())

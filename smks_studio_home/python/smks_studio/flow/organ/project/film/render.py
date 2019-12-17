@@ -454,6 +454,29 @@ class GoToRenderSettingsAction(flow.Action):
         return self.get_result(goto=self.render.submit.oid())
 
 
+class LightingVersionChoice(muster_submit.SubmitVersion):
+
+    def choices(self):
+        from smks_studio.flow.organ.file import file_modification_date
+
+        if self._last_update == 0:
+            return super(LightingVersionChoice, self).choices()
+
+        lighting_scene = self.get_muster_group().get_render_file_object()
+        vrak_stage = lighting_scene._shot_task.stage
+        file_date = file_modification_date(vrak_stage.path())
+        if file_date > self._last_update:
+            self._last_update = 0  # force refresh
+            return super(LightingVersionChoice, self).choices()
+
+        bake_archive = lighting_scene._shot_task.shot.bake.archive
+        file_date = file_modification_date(bake_archive.path())
+        if file_date > self._last_update:
+            self._last_update = 0  # force refresh
+
+        return super(LightingVersionChoice, self).choices()
+
+
 class RenderSubmitAction(muster_submit.SubmitAction):
 
     job_settings = flow.Child(muster_submit.JobSettingsGroup)
@@ -462,7 +485,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
     image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, LightingVersionChoice)
 
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)
