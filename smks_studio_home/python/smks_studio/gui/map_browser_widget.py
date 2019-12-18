@@ -242,6 +242,8 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         _WithMenu.__init__(self)  # ugly but QObject does not call super.__init__ so cannot auto call all super __init__
         self.shadow = None
         self.current_status = None
+        self.setLayout(QtWidgets.QHBoxLayout())
+
         self.items_list = QtWidgets.QWidget(self)
 
         layout = FlowLayout()
@@ -285,10 +287,10 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
                self.session.cmds.Flow.get_mapped_rows(self.oid)
 
     def _build_all(self):
-        # if self.parentWidget():
-        #     self.parentWidget().layout().setContentsMargins(0,0,0,0)
-        #     if self.parentWidget().layout().count() > 1:
-        #         self.parentWidget().layout().takeAt(self.parentWidget().layout().count()-1)
+        if self.parentWidget():
+            self.parentWidget().layout().setContentsMargins(0,0,0,0)
+            if self.parentWidget().layout().count() > 1:
+                self.parentWidget().layout().takeAt(self.parentWidget().layout().count()-1)
 
         main_layout = self.layout()
         main_layout.setContentsMargins(5, 5, 15, 5)
@@ -305,7 +307,6 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
 
         main_layout.addWidget(self.types_menu, 25)
         main_layout.addLayout(vlo, 70)
-        main_layout.update()
 
     def change_current_status(self, label):
         if self.current_status:
@@ -388,8 +389,6 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
                 button.setVisible(True)
 
     def build(self):
-        self.setParent(None)
-        self.setLayout(QtWidgets.QHBoxLayout())
         self._build_all()
 
     def show_action_dialog(self, action_oid):

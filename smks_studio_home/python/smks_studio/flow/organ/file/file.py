@@ -738,9 +738,6 @@ class PullAction(RunJobAction):
 
     CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
-    def allow_context(self, context):
-        return True
-
     def needs_dialog(self):
         return True
 
@@ -779,6 +776,9 @@ class PullAction(RunJobAction):
         if result:
             return result.update(self.get_result(goto=self._file.oid()))
         return self.get_result(goto=self._file.oid())
+
+    def allow_context(self, context):
+        return self._file.path_extension() == ".aep"  # for now allow push/pull only for afterFX
 
 
 class UpdateLocalDependencies(RunJobAction):
@@ -884,6 +884,9 @@ class PushAction(RunJobAction):
         if result:
             return result.update(self.get_result(goto=self._file.oid()))
         return self.get_result(goto=self._file.oid())
+
+    def allow_context(self, context):
+        return self._file.path_extension() == ".aep"  # for now allow push/pull only for afterFX
 
 
 class PullJob(OrganLocalJob):
