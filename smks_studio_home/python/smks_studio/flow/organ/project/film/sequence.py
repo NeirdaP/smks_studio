@@ -241,6 +241,9 @@ class Sequence(flow.Object, FolderMixin):
                 csv_writer.writerow([shot.name()] + shot.casting.mapped_names())
         logging.getLogger('kabaret.smks_studio.sequence').info("CSV exported at %r" % path)
 
+    def get_settings(self):
+        return self.film.get_settings()
+
 
 class CreateSequenceAction(flow.Action):
 
