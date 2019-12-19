@@ -1,3 +1,5 @@
+import logging
+
 from six import text_type as unicode
 
 from vrak.entities._base_entities import Render, Shader, Param
@@ -40,7 +42,7 @@ class VRSceneObject(VRSceneObjectBase):
         self.plugin_type = plugin_type
         self.plugin_name = plugin_name
         self._plugin = None
-        self._params = {}
+        self._params = dict()
         self.set(**params)
 
     def set(self, **params):
@@ -61,14 +63,17 @@ class VRSceneObject(VRSceneObjectBase):
             return v
 
         # Convert to vray value so that dependent plugins are created first:
-        vray_params = {}
-        for k, v in self._params.items():
-            vray_params[k] = to_vray(v)
+        available_params = vray.utils.getTypeParams(self.plugin_type)
 
         plugin = vray.utils.create(self.plugin_type, str(prefix+'_'+self.plugin_name))
-        for k, v in vray_params.items():
-            plugin.set(k, v)
-        
+        for k, v in self._params.items():
+            if v is None:
+                continue
+            if k in available_params:
+                plugin.set(k, to_vray(v))
+            else:
+                logging.warning("%r is not available for %s" % (k, self.plugin_type))
+
         return plugin 
 
 
