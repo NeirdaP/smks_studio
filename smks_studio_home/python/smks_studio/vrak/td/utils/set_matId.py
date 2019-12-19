@@ -70,6 +70,8 @@ class SetMatID(UtilWithTargets):
                         return material
                 # create and insert it here
                 mat_id = self._create_material_id(plugin, cook_context)
+                mat_id.set('base_mtl', material)
+                plugin.set('material', mat_id)
                     
             if type == 'MtlRenderStats':
                 material = plugin.get('base_mtl')
@@ -77,10 +79,9 @@ class SetMatID(UtilWithTargets):
                     return material
                 # create and insert it here
                 mat_id = self._create_material_id(plugin, cook_context)
-
-            if material and mat_id:
                 mat_id.set('base_mtl', material)
-                plugin.set('material', mat_id)
+                plugin.set('base_mtl', mat_id)
+
                 return mat_id
             raise RuntimeError("Cannot Create Material ID for %s:%r" % (plugin.type(), plugin.name()))
 
