@@ -635,13 +635,17 @@ class ParamOverride(Util):
                 except Exception as err:
                     cook_context.log('Error setting %r on plugin %r (a %r): %s'%(param_name, plugin.name(), plugin.type(), err))
 
+
 @VRAKToolsFactory.register
 class SetObjectID(UtilWithTargets):
 
     object_id = Param('AUTO')
     targets = Param()
     auto_increment = BoolParam(False)
-    set_material_id = Param(False)
+
+    @classmethod
+    def _make_object_id(cls, name):
+        return int(hashlib.sha1(name.encode()).hexdigest(), 16) % (2 ** 32)
 
     def __init__(self,  eid, **param_values):
         super(SetObjectID, self).__init__(eid, **param_values)
@@ -656,122 +660,42 @@ class SetObjectID(UtilWithTargets):
             'If the <b>object_id</b> parameter is "AUTO", the ID is generated from the node name. If not, it must be an int.',
             'If the <b>object_id</b> parameter is an int and the <b>auto_increment</b> parameter is not False, the id will be '
             'incremented for each node.'
-            '',
-            'If the <b>set_material_id</b> parameter is not False, the id is set on the material instead of the node. (And the '
-            'material name is used to generate "AUTO" ids).'
         ))
         return report
 
-    def _make_object_id(self, unique_string):
-        # TODO: we should deal here with the epic "Shape"->"ShapeDeformed" mess of maya...
-
-        int_hash = int(hashlib.md5(unique_string).hexdigest(), 16)
-        random.seed(int_hash)
-        object_id = random.randint(0, 1000000)
-        return object_id
-    
-    def _insert_material_id_after(self, plugin, param_name, cook_context, suffix=''):
-        up = plugin.get(param_name)
-        if up is None:
-            # There is no point creating a material ID without material...
-            cook_context.log('There in nothing connected to %s.%s, Aborting MtlMaterialID creation...' %
-                             (plugin.name(), param_name))
-            return None
-        
-        name = 'VRAK_'+up.name()+'@mtlid'+suffix
-        
-        # Find an existing one:
-        plugins = cook_context.get_vray().utils.findByName(name)
-        if plugins:
-            cook_context.debug_log('MtlMaterialID between %r and %r already exist (%r). Skipping creation' %
-                                   (plugin.name(), up.name(), plugins))
-            mat_id = plugins[0]
-            if mat_id.get('base_mtl') != up:
-                cook_context.debug_log('ERROR: the existing MtlMaterialID is not connected to the right plugin :/.'
-                                       ' Creating a new one')
-                return self._insert_material_id_after(plugin, param_name, cook_context, suffix=suffix+'_other')
-        else:
-            mat_id = cook_context.get_vray().utils.create('MtlMaterialID', name)
-        mat_id.set('base_mtl', up)
-        plugin.set(param_name, mat_id)
-        return mat_id
-    
-    def _get_material_id_plugin(self, plugin, cook_context):
-        '''
-        Returns the plugin on which to set material_id by following the node material upstreams.
-        (If no MtlMaterialID node exists, one will be created and inserted)
-        '''
-
-        with cook_context.log_section('search MtlMaterialID from %s', plugin.name()):
-            pt = plugin.type()
-            if pt == 'Node':
-                up = plugin.get('material')
-                if up is not None:
-                    if up.type() == 'MtlRenderStats':
-                        return self._get_material_id_plugin(up, cook_context)
-                    if up.type() == 'MtlMaterialID':
-                        return up
-                # create and insert it here
-                return self._insert_material_id_after(plugin, 'material', cook_context)
-
-            if pt == 'MtlRenderStats':
-                up = plugin.get('base_mtl')
-                if up is not None and up.type() == 'MtlMaterialID':
-                    return up
-                # create and insert it here
-                return self._insert_material_id_after(plugin, 'base_mtl', cook_context)
-
-            raise Exception("ERROR in SetObjectID._get_material_id_plugin: unhandled Type %r" % (pt,))
-            
     def cook(self, cook_context):
         auto_increment = False
-        auto_id = False        
         object_id = self.object_id
+        auto_id = False
         if object_id == 'AUTO':
             auto_id = True
         else:
             try:
-                object_id = object_id.evaluated()
-            except AttributeError:
-                pass
-        
-            try:
-                object_id = int(self.object_id)
-            except ValueError:
+                object_id = int(self.object_id) - 1
+            except (ValueError, TypeError):
                 cook_context.log('Bad value %r for object_id (should be an integer)', object_id)
                 return
         
-            auto_increment = self.auto_increment and True or False
+            auto_increment = bool(self.auto_increment)
             
         targets = self.targets
         plugins = self.get_nodes_from_pattern(cook_context, targets)
            
         if plugins:
             _material_id_plugin_affected = set()
-            param_name = 'objectID'
-            if self.set_material_id:
-                param_name = 'material_id_number'
+
             with cook_context.log_section('Setting Object ID on %d nodes.', len(plugins)):
                 for node_plugin in plugins:
-                    if self.set_material_id:
-                        node_plugin = self._get_material_id_plugin(node_plugin, cook_context)
-                        if node_plugin is None:
-                            # happens when there is no material connected to the node, or we already set an id for
-                            # the connected material
-                            continue
-                        if node_plugin.name() in _material_id_plugin_affected:
-                            # material already visited (assigned to a node we already checked)
-                            continue
-                        _material_id_plugin_affected.add(node_plugin.name())
                     if auto_id:
                         object_id = self._make_object_id(node_plugin.name())
-                        cook_context.debug_log('Auto Object ID: %r -> %r'%(node_plugin.name(), object_id))
-                    try:
-                        node_plugin.set(param_name, object_id)
-                    except Exception as err:
-                        cook_context.log('Warning: could not set objectslib id on %r: %s', node_plugin.name(), err)
-                    if auto_increment:
+                    elif auto_increment:
                         object_id += 1
+                    try:
+                        node_plugin.set("objectID", object_id)
+                    except Exception as err:
+                        cook_context.log('Warning: could not set id on %r: %s', node_plugin.name(), err)
+                    else:
+                        cook_context.debug_log('Object ID: %r -> %r' % (node_plugin.name(), object_id))
         else:
             cook_context.log('No target node found.')
 

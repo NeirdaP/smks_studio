@@ -70,7 +70,7 @@ class CustomPluginEnvironment(PluginEnvironment):
     plugin_version = flow.Param('')
     plugin_module = flow.Param('module.mll')
 
-    def install(self, maya_version):
+    def _install_plugin(self, maya_version):
         plugin_version = str(self.plugin_version.get())
         plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
 
@@ -86,8 +86,8 @@ class CustomPluginEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plugin/%s/win64" % maya_version))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plug-ins/maya%s_win" % maya_version))
 
-        if self.active.get():
-            self.load_plugin(self.plugin_module.get())
+    def _load_plugin(self, maya_version):
+        self.load_plugin(self.plugin_module.get())
 
     def status(self, editor_version):
         plugin_version = str(self.plugin_version.get())
@@ -123,7 +123,12 @@ class VrayEnvironment(PluginEnvironment):
     vray_version = CustomizableParam('36005_01')
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
-    def install(self, maya_version):
+    def get_vray_dir(self, maya_version):
+        vray_build = self.vray_version.get()
+        vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, maya_version))
+        return vray_dir
+
+    def _install_plugin(self, maya_version):
         import maya.utils
 
         if self.vray_version.has_been_overridden():
@@ -135,8 +140,7 @@ class VrayEnvironment(PluginEnvironment):
                 "message='/!\\\\ You overrode Vray Environment/!\\\\')"
             )
 
-        vray_build = self.vray_version.get()
-        vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, maya_version))
+        vray_dir = self.get_vray_dir(maya_version)
 
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
@@ -167,8 +171,8 @@ class VrayEnvironment(PluginEnvironment):
         import sys
         sys.path.append(get_vray_path('maya_vray/scripts'))
 
-        if self.active.get():
-            self.load_plugin("vrayformaya")
+    def _load_plugin(self, maya_version):
+        self.load_plugin("vrayformaya")
 
     def status(self, editor_version):
         vray_build = self.vray_version.get()
@@ -188,11 +192,62 @@ class VrayEnvironment(PluginEnvironment):
         return True, "Ready (Directory: %s)" % vray_dir
 
 
+class VrayNextEnvironment(VrayEnvironment):
+    vray_version = CustomizableParam('43000')
+
+    def _install_plugin(self, maya_version):
+        import maya.utils
+
+        if self.vray_version.has_been_overridden():
+            logging.getLogger('kabaret.organ.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
+
+            maya.utils.executeDeferred(
+                "import maya.cmds as cmds\n"
+                "cmds.confirmDialog(title='Confirm', icon='warning',"
+                "message='/!\\\\ You overrode Vray Environment/!\\\\')"
+            )
+
+        vray_dir = self.get_vray_dir(maya_version)
+
+        def get_vray_path(vray_filename):
+            path = os.path.join(vray_dir, vray_filename)
+            if not os.path.exists(path):
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
+        os.environ['VRAY_FOR_MAYA%s_MAIN' % (maya_version,)] = get_vray_path('maya_vray')
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,),
+                                  get_vray_path('maya_vray/vrayplugins'))
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,), self.custom_plugins_path.get())
+        self.add_environment_path('VRAY_PLUGINS', get_vray_path('maya_vray/vrayplugins'))
+
+        self.add_environment_path('VRAY_TOOLS_MAYA%s' % (maya_version,), get_vray_path('vray/bin'))
+        self.add_environment_path('VRAY_OSL_PATH_MAYA%s' % (maya_version,), get_vray_path('vray/opensl'))
+        self.add_environment_path('VRAY_AUTH_CLIENT_FILE_PATH', self.vray_root.get())
+
+        self.add_environment_path('PATH', get_vray_path('maya_root/bin') + ';' + get_vray_path('maya_vray/bin'))
+        self.add_environment_path('MAYA_PLUG_IN_PATH', get_vray_path('maya_vray/plug-ins'))
+        self.add_environment_path('MAYA_SCRIPT_PATH', get_vray_path('maya_vray/scripts'))
+        self.add_environment_path('XBMLANGPATH', get_vray_path('maya_vray/icons'))
+        self.add_environment_path('PYTHONPATH', get_vray_path('maya_vray/scripts'))
+        # self.add_environment_path('MAYA_MODULE_PATH', get_vray_path('maya_root/modules'))
+        os.environ['VRAY_PATH'] = get_vray_path('maya_vray/bin')
+        self.add_environment_path('VRAY_TOOLS_MAYA%s' % (maya_version,), get_vray_path('maya_vray/bin'))
+
+        import sys
+        sys.path.append(get_vray_path('maya_vray/scripts'))
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("vrayformaya")
+
+
 class BCSEnvironment(PluginEnvironment):
     bcs_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS')
     bcs_version = flow.Param('1.3.3')
 
-    def install(self, maya_version):
+    def _install_plugin(self, maya_version):
         bcs_version = self.bcs_version.get()
         bcs_root = os.path.join(self.bcs_root.get(), bcs_version)
 
@@ -207,8 +262,8 @@ class BCSEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_SCRIPT_PATH', get_bcs_path('DPK_bcs/scripts'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_bcs_path("DPK_bcs/plugin/%s/win64" % maya_version))
 
-        if self.active.get():
-            self.load_plugin("DPK_bcs.mll")
+    def _load_plugin(self, maya_version):
+        self.load_plugin("DPK_bcs.mll")
 
     def status(self, editor_version):
         bcs_version = self.bcs_version.get()
@@ -234,7 +289,7 @@ class SOuPEnvironment(PluginEnvironment):
     soup_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
     soup_version = flow.Param('2016')
 
-    def install(self, maya_version):
+    def _install_plugin(self, maya_version):
         soup_version = self.soup_version.get()
         soup_root = os.path.join(self.soup_root.get(), soup_version)
 
@@ -249,8 +304,8 @@ class SOuPEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_SCRIPT_PATH', get_soup_path('scripts'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_soup_path("plug-ins/maya%s_win" % maya_version))
 
-        if self.active.get():
-            self.load_plugin("SOuP.mll")
+    def _load_plugin(self, maya_version):
+        self.load_plugin("SOuP.mll")
 
     def status(self, editor_version):
         soup_version = self.soup_version.get()
@@ -275,7 +330,7 @@ class SOuPEnvironment(PluginEnvironment):
 class GolaemEnvironment(PluginEnvironment):
     golaem_root = flow.Param('I:/bin/Golaem/Golaem')
 
-    def install(self, maya_version):
+    def _install_plugin(self, maya_version):
 
         golaem_dir = self.golaem_root.get()
 
@@ -301,15 +356,15 @@ class GolaemEnvironment(PluginEnvironment):
         sys.path.append(get_golaem_path('bin'))
         sys.path.append(get_golaem_path('script'))
 
-        if self.active.get():
-            self.load_plugin('glmCrowd.mll')
+    def _load_plugin(self, maya_version):
+        self.load_plugin('glmCrowd.mll')
 
 
 class YetiEnvironment(PluginEnvironment):
     yeti_root = flow.Param('I:/bin/_TMP/Yeti')
     yeti_version = flow.Param("2.0.25")
 
-    def install(self, maya_version):
+    def _install_plugin(self, maya_version):
         import tempfile
 
         maya_version = str(maya_version)
@@ -339,9 +394,9 @@ class YetiEnvironment(PluginEnvironment):
 
         os.environ['PEREGRINEL_LICENSE'] = 'I:/bin/_TMP/Yeti/rlm/yeti.lic'
 
-        if self.active.get():
-            self.load_plugin('pgYetiMaya.mll')
-            self.load_plugin('pgYetiVRayMaya.mll')
+    def _load_plugin(self, maya_version):
+        self.load_plugin('pgYetiMaya.mll')
+        self.load_plugin('pgYetiVRayMaya.mll')
 
     def status(self, editor_version):
         yeti_dir = os.path.join(self.yeti_root.get(), 'v%s_Maya%s' % (self.yeti_version.get(), editor_version))
@@ -364,6 +419,7 @@ class YetiEnvironment(PluginEnvironment):
 class PluginChoices(flow.values.ChoiceValue):
     CHOICES = {
         'Vray': VrayEnvironment,
+        'Vray Next': VrayNextEnvironment,
         'Golaem': GolaemEnvironment,
         'BCS': BCSEnvironment,
         'Yeti': YetiEnvironment,
