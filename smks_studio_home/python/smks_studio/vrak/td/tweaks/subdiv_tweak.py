@@ -13,12 +13,12 @@ class SubdivisionTweak(Geom):
             for node in nodes:
                 try:
                     node.set('raytraced_subdivs', self.subdivision)
-                except Exception as e: # the attribute does not exist
-                    cook_context.debug_log(str(e))
+                except Exception as e:  # the attribute does not exist
+                    pass
                 try:
                     node.set('subdivs', self.subdivision)
-                except Exception as e:  # the attribute does not exist
-                    cook_context.debug_log(str(e))
+                except Exception as e:   # the attribute does not exist
+                    pass
 
         lights = cook_context.get_vray().utils.findByType('*Light*')
         if lights and self.light_mode:
