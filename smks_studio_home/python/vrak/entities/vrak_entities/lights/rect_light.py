@@ -90,7 +90,7 @@ class RectLight(Light):
                 bitmap = SN_BitmapTex.create_plugin(vrscene, 'Default_light_bitmap', filepath, uv, 0.454, None)
                 value = vray.utils.create('TexAColorOp', self.eid + '/Default_light_op')
                 value.set('color_a', bitmap.plugin(self.eid, vray))
-            return 'rect_tex', ''
+            return 'rect_tex', value
         return super(RectLight, self).convert_value_to_vray(cook_context, param_name, value)
         
     def cook(self, cook_context):
