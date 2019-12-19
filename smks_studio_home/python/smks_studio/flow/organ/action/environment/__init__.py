@@ -3,6 +3,8 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.values.user_value import CustomizableParam
+
 
 class CreateEnvAction(flow.Action):
 
@@ -224,7 +226,8 @@ class RemovePluginAction(flow.Action):
 class PluginEnvironment(flow.Object):
 
     remove_action = flow.Child(RemovePluginAction).ui(hidden=True)
-    active = flow.Param(False).ui(editor="bool")
+    active = flow.Param(False).ui(editor="bool", label="Auto Load")
+    disable = CustomizableParam(False).ui(editor="bool", hidden=True)
 
     @staticmethod
     def add_environment_path(key, value):
@@ -244,7 +247,17 @@ class PluginEnvironment(flow.Object):
         )
 
     def install(self, maya_version):
+        if self.disable.get():
+            return
+        self._install_plugin(maya_version)
+        if self.active.get():
+            self._load_plugin(maya_version)
+
+    def _install_plugin(self, maya_version):
         raise NotImplementedError()
+
+    def _load_plugin(self, maya_version):
+        pass
 
     def status(self, editor_version):
         return True, "Ready"
