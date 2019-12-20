@@ -72,6 +72,7 @@ class SetMatID(UtilWithTargets):
                 mat_id = self._create_material_id(plugin, cook_context)
                 mat_id.set('base_mtl', material)
                 plugin.set('material', mat_id)
+                return mat_id
                     
             if type == 'MtlRenderStats':
                 material = plugin.get('base_mtl')
