@@ -465,7 +465,7 @@ class VersionChoice(flow.values.ChoiceValue):
     def get(self):
         v = super(VersionChoice, self).get()
         choices = self.choices()
-        if v not in choices:
+        if choices and v not in choices:
             v = choices[0]
         return v
 
