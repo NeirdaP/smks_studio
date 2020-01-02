@@ -420,9 +420,9 @@ class Assets(flow.Map, FolderMixin):
                 logger(' skipping', name, '(already exists)')
             else:
                 logger('Adding', asset_type_name, name)
-                action = getattr(self, 'create_'+asset_type_name)
-                action.asset_name.set(name)
-                action.run(None)
+                self.create_asset.type.set(asset_type_name.title())
+                self.create_asset.asset_name.set(name)
+                self.create_asset.run(None)
             if recursive:
                 asset = self.get_mapped(name)
                 asset._sync_with_disk(logger, recursive)

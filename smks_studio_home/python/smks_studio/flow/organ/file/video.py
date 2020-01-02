@@ -617,7 +617,7 @@ class ConvertVideoAction(EditAction):
         self.message.set('Running the %s.' % (self.EDITOR_NAME,))
 
         command_args = self._get_command_args(button)
-        command_args = ['start' '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+        command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
 
         popen = subprocess.Popen(command_args, shell=True, env=os.environ)
         if self.TRACK_PROCESS:
