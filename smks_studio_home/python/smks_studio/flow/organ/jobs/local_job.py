@@ -305,7 +305,7 @@ class OrganLocalJob(LocalJob):
 
         shell = False
         if self.show_console.get():
-            command_args = ['start' '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
@@ -356,7 +356,7 @@ class MayaLocalJob(LocalJob):
 
         shell = False
         if self.show_console.get():
-            command_args = ['start' '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
@@ -379,7 +379,7 @@ class NukeLocalJob(LocalJob):
 
         shell = False
         if self.show_console.get():
-            command_args = ['start' '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         logging.getLogger('kabaret.smks_studio.nuke').debug('### NukeLocalJob Command Line ###\n' +
