@@ -37,7 +37,7 @@ class ObjectSelect(UtilWithTargets):
             param_name = 'objectID'
             ids = []
 
-            with cook_context.log_section('Setting Object ID on %d nodes.', len(plugins)):
+            with cook_context.log_section('Getting Object ID on %d nodes.', len(plugins)):
                 for node_plugin in plugins:
                     try:
                         ids.append(node_plugin.get(param_name))
