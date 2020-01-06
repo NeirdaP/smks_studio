@@ -645,7 +645,7 @@ class SetObjectID(UtilWithTargets):
 
     @classmethod
     def _make_object_id(cls, name):
-        return int(hashlib.sha1(name.encode()).hexdigest(), 16) % (2 ** 32)
+        return int(hashlib.sha1(name.encode()).hexdigest(), 16) % (2 ** 16)
 
     def __init__(self,  eid, **param_values):
         super(SetObjectID, self).__init__(eid, **param_values)
@@ -671,7 +671,7 @@ class SetObjectID(UtilWithTargets):
             auto_id = True
         else:
             try:
-                object_id = int(self.object_id) - 1
+                object_id = int(self.object_id)
             except (ValueError, TypeError):
                 cook_context.log('Bad value %r for object_id (should be an integer)', object_id)
                 return
@@ -691,7 +691,7 @@ class SetObjectID(UtilWithTargets):
                     elif auto_increment:
                         object_id += 1
                     try:
-                        node_plugin.set("objectID", object_id)
+                        node_plugin.set("objectID", int(object_id))
                     except Exception as err:
                         cook_context.log('Warning: could not set id on %r: %s', node_plugin.name(), err)
                     else:
