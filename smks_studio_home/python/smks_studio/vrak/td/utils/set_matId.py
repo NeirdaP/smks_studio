@@ -110,7 +110,7 @@ class SetMatID(UtilWithTargets):
 
         _visited_materials = set()
 
-        with cook_context.log_section('Setting Object ID on %d nodes.', len(plugins)):
+        with cook_context.log_section('Setting Material ID on %d nodes.', len(plugins)):
             for node_plugin in plugins:
                 material_id_plugin = self._get_material_id_plugin(node_plugin, cook_context)
 
@@ -126,11 +126,16 @@ class SetMatID(UtilWithTargets):
 
                 cook_context.debug_log('Material ID on %r: %r', node_plugin.name(), color_id)
                 material_id_plugin.set('material_id_color', color_id.to_vray())
+                try:
+                    material_id_plugin.set('material_id_number', int(sum((color_id.get(i)*512) for i in range(3))))
+                except AttributeError:
+                    pass
 
                 _visited_materials.add(material_id_plugin.name())
 
         matId_element = cook_context.get_vray().utils.create('RenderChannelColor', 'vrak_Material_ID')
-        matId_element.set('name', "vrak_Material_ID")
-        matId_element.set('alias', 115)
-        matId_element.set('consider_for_aa', 0)
-        matId_element.set('filtering', 1)
+        if matId_element:
+            matId_element.set('name', "vrak_Material_ID")
+            matId_element.set('alias', 115)
+            matId_element.set('consider_for_aa', 0)
+            matId_element.set('filtering', 1)
