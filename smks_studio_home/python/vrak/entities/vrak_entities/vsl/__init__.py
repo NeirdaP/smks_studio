@@ -223,9 +223,12 @@ class VSL_Export(Render, EntityWithTargets):
         
         if not os.path.exists(os.path.dirname(vsl_path)):
             os.makedirs(os.path.dirname(vsl_path))
-            
-        with open(vsl_path, 'w') as fh:
-            fh.write(scenes.to_script())
+
+        try:
+            with open(vsl_path, 'w') as fh:
+                fh.write(scenes.to_script())
+        except IOError as e:
+            raise RuntimeError("Cannot write into %r (%r)" % (vsl_path, e))
             
     
 @VSLFactory.register
