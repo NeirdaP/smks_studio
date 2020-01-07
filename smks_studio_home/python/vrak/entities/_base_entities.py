@@ -333,7 +333,12 @@ class VRAKEntity(_Entity):
         return param_name, value
 
     def configure_plugin(self, cook_context, plugin):
+        vray = cook_context.get_vray()
+        available_params = vray.utils.getTypeParams(plugin.type())
+
         for name, value in self.iter_params():
+            if name not in available_params:
+                continue
             cook_context.debug_log('setting %s: %r', name, value)
             param_name, value = self.convert_value_to_vray(cook_context, name, value)
             self.set_vray_param(cook_context, plugin, param_name, value)
@@ -351,8 +356,7 @@ class Light(VRAKEntity):
         try:
             self._gizmo.pre_cook(cook_context)
         except AttributeError:
-            pass
-        raise NotImplementedError
+            cook_context.log("%r has no Gizmo" % self.__class__)
 
     def cook(self, cook_context):
         vray = cook_context.get_vray()

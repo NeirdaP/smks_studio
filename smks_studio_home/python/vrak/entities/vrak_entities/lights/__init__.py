@@ -7,3 +7,4 @@ from . import directional_light
 from . import sun_light
 from . import rect_light
 from . import light_ignore
+from . import mesh_light

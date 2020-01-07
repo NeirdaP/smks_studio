@@ -1,4 +1,4 @@
-from ..._base_entities import Light, Param, FileParam
+from ..._base_entities import Light, Param, FileParam, BoolParam
 from ..shadnet import SN_BitmapTex
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ..factory import VRAKLightsFactory
@@ -44,6 +44,7 @@ class RectLight(Light):
     intensity = Param(30.0)
     intensity_tex = Param(None)
     invisible = Param(0)
+    is_disc = BoolParam(False)
     lightPortal = Param(0)
     noDecay = Param(0)
     nsamples = Param(1)
