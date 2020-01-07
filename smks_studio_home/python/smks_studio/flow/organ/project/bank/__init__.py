@@ -1,6 +1,8 @@
 # lib imports
 import kabaret.flow as flow
 
+from smks_kabaret.values.user_value import CustomizableParam
+
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
@@ -522,7 +524,7 @@ class Bank(flow.Object, FolderMixin):
 
     sources = flow.Child(Sources)
     settings = flow.Child(Settings)
-    for_anim_script = flow.Param('')
+    for_anim_script = CustomizableParam('')
 
     def get_asset_count(self):
         return len(self.assets)

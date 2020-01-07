@@ -3,6 +3,7 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.values.user_value import CustomizableParam
 from . import EditorEnvironments, Environment, MusterTemplate
 
 
@@ -57,7 +58,7 @@ class NukeEnvironment(Environment):
     version = flow.Param("10.5v5", value_type=Environment.version.related_type).watched()
     muster_template = flow.Param("Nuke", MusterTemplate)
     script_root_path = flow.Param("")
-    additionnal_python_path = flow.Param([])
+    additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
     nuke_project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01')

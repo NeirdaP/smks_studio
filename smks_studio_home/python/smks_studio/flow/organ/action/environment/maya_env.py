@@ -493,7 +493,7 @@ class MayaEnvironment(Environment):
     version = flow.Param("2015", value_type=Environment.version.related_type).watched()
     script_root_path = flow.Param(r"P:\DEV\dev\maya_tools")
     muster_template = flow.Param("Maya VRay", MusterTemplate)
-    additionnal_python_path = flow.Param([])
+    additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
     maya_project_path = flow.Computed()
     user_away_path = flow.Computed()
