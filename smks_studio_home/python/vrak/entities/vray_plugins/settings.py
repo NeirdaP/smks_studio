@@ -600,6 +600,10 @@ class RenderChannelLights(UtilWithTargets):
         all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*')
                 
         for i, light in enumerate(all_lights):
+            try:
+                light.get("channels_diffuse")
+            except:
+                continue
             if self.diffuse:
                 self._create_light_select(vray, light, i, 'channels_diffuse')
             
