@@ -1,6 +1,6 @@
 from six import string_types as basestring
 
-from .._base_entities import Settings, Util, Param, BoolParam
+from .._base_entities import Settings, Util, Param, BoolParam, UtilWithTargets
 from .factory import VrayPluginFactory
 
 from ..value_types import AColor, Color, Matrix, Vector
@@ -579,7 +579,9 @@ class SettingsLightCache(_VraySettingEntity):
 
 
 @VrayPluginFactory.register
-class RenderChannelLights(Util):
+class RenderChannelLights(UtilWithTargets):
+
+    targets = Param('*')
     consider_for_aa = Param(1)
     diffuse = Param(True)
     specular = Param(False)
@@ -595,8 +597,7 @@ class RenderChannelLights(Util):
     def post_cook(self, cook_context):
         vray = cook_context.get_vray()
         
-        light_type_patterns = ('Light*', 'SunLight', 'MayaLight*')
-        all_lights = sum([ vray.utils.findByType(LT) for LT in light_type_patterns ], []) 
+        all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*')
                 
         for i, light in enumerate(all_lights):
             if self.diffuse:
@@ -607,7 +608,8 @@ class RenderChannelLights(Util):
                 
             if self.raw:
                 self._create_light_select(vray, light, i, 'channels_raw')
-                
+
+
 @VrayPluginFactory.register
 class EnsureRenderElements(_VraySettingEntity):
     
