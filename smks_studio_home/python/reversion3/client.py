@@ -320,10 +320,8 @@ class Client(object):
         """
         locker = self.get_locker(force_read=True)
         # get all the versions and associate each one to the revision is points to
-        ver = sorted(os.listdir(self.vers_path))[-1]
-        rev = self.get_version_revision(ver)
+        rev = sorted(os.listdir(self.revs_path))[-1]
         entry = self._get_revision_entry(rev)
-        entry.add_version(ver)
         return entry
 
     @_needs_reversioned
