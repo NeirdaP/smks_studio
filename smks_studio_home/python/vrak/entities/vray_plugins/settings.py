@@ -115,6 +115,7 @@ class _VraySettingEntity(Settings):
                 plugin.set(k, v)
         return plugin
 
+
 @VrayPluginFactory.register
 class SettingsRenderChannels(_VraySettingEntity):
     unfiltered_fragment_method = Param(0)
@@ -620,6 +621,7 @@ class EnsureRenderElements(_VraySettingEntity):
     selfIllum = BoolParam(True)
     rawLight = BoolParam(True)
     lighting = BoolParam(True)
+    sampleRate = BoolParam(False)
     matte_shadow = BoolParam(True)
     GI = BoolParam(True)
     SSS = BoolParam(True)
@@ -697,7 +699,13 @@ class EnsureRenderElements(_VraySettingEntity):
             name='lighting',
             alias=107,
             color_mapping=1,
-        ),   
+        ),
+        'sampleRate': Preset(
+            name='sampleRate',
+            alias=132,
+            enableDeepOutput=1,
+            color_mapping=0,
+        ),
     }
     
     def _get_render_channel_color_plugins(self, exec_context):
@@ -723,45 +731,10 @@ class EnsureRenderElements(_VraySettingEntity):
     def pre_cook(self, exec_context):
         with exec_context.log_section('Creating Render Elements for %r', self.eid):
             plugins = self._get_render_channel_color_plugins(exec_context)
-        
-            if self.specular:
-                self._update_render_channel_color(exec_context, plugins, 'specular')
-    
-            if self.reflection:
-                self._update_render_channel_color(exec_context, plugins, 'reflection')
-    
-            if self.diffuse:
-                self._update_render_channel_color(exec_context, plugins, 'diffuse')
-    
-            if self.shadow:
-                self._update_render_channel_color(exec_context, plugins, 'shadow')
-    
-            if self.raw_shadow:
-                self._update_render_channel_color(exec_context, plugins, 'raw_shadow')
-    
-            if self.matte_shadow:
-                self._update_render_channel_color(exec_context, plugins, 'matte_shadow')
-    
-            if self.GI:
-                self._update_render_channel_color(exec_context, plugins, 'GI')
-    
-            if self.SSS:
-                self._update_render_channel_color(exec_context, plugins, 'SSS')
 
-            if self.selfIllum:
-                self._update_render_channel_color(exec_context, plugins, 'selfIllum')
-
-            if self.rawGI:
-                self._update_render_channel_color(exec_context, plugins, 'rawGI')
-
-            if self.rawLight:
-                self._update_render_channel_color(exec_context, plugins, 'rawLight')
-
-            if self.refraction:
-                self._update_render_channel_color(exec_context, plugins, 'refraction')
-
-            if self.lighting:
-                self._update_render_channel_color(exec_context, plugins, 'lighting')
+            for k, v in self.get_params().items():
+                if v:
+                    self._update_render_channel_color(exec_context, plugins, k)
 
 
 @VrayPluginFactory.register
