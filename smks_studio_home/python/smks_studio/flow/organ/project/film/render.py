@@ -39,7 +39,7 @@ class FolderChoice(flow.values.ChoiceValue):
                     if pass_folder in self._folders_cache:
                         self.set_default_value(pass_folder)
                         break
-        return self._folders_cache.keys()
+        return sorted(self._folders_cache.keys())
 
     def get_folder_path(self):
         if not self._folders_cache:
