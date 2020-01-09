@@ -637,6 +637,31 @@ class ParamOverride(Util):
 
 
 @VRAKToolsFactory.register
+class GlossinessOverride(UtilWithTargets):
+
+    targets = Param('*')
+    new_value = Param(0.8)
+
+    def cook(self, cook_context):
+        targets = self.targets
+        value = self.new_value
+        plugins = self.get_nodes_from_pattern(cook_context, targets, '*BRDF*')
+
+        if plugins:
+            with cook_context.log_section('Glossiness Overriding on %d nodes.', len(plugins)):
+                for plugin in plugins:
+                    for param_name in plugin.params(onlyExisting=True):
+                        if fnmatch.fnmatch(param_name.lower(), "*glossiness*"):
+                            cook_context.debug_log('[ParamOverride] %s.%s', plugin.name(), param_name)
+                            try:
+                                plugin.set(param_name, value)
+                            except Exception:
+                                cook_context.debug_log(
+                                    'Cannot set %r on %s.%s' % (value, plugin.name(), param_name)
+                                )
+
+
+@VRAKToolsFactory.register
 class SetObjectID(UtilWithTargets):
 
     object_id = Param('AUTO')
