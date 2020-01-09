@@ -135,8 +135,9 @@ class RenderLayer(ReviewableFolder):
 
     def update_products_list(self):
         from smks_studio.flow.organ.file import seq_matcher
+        from collections import OrderedDict
 
-        products = {}
+        products = OrderedDict()
         files = []
         root = self.get_direct_read_path()
         if not os.path.isdir(root):
@@ -547,7 +548,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         return self.submit
 
     def get_image_settings(self):
-        return self.render.shot.sequence.film.get_settings().image
+        return self.render.shot.sequence.film.get_settings().resource
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.cam_names'):
