@@ -265,14 +265,14 @@ class SubmitVersion(flow.values.ChoiceValue):
         scene = self.get_muster_group().get_render_file_object()
         file_date = file_modification_date(scene.path())
         if file_date <= self._last_update:
-            return self._versions
+            return [self.DEFAULT]+self._versions
         if not scene.exists.get():
             return ['V0']
         versions = scene.get_incremental_versions()
-        next = scene.get_next_version(versions)+' (Will be created)'
-        self._versions = [next]+versions
+        self.reset()
+        self._versions = versions
         self._last_update = file_date
-        return self._versions
+        return [self.DEFAULT]+self._versions
 
     def _get_versions(self):
         if not self._versions:
@@ -284,13 +284,6 @@ class SubmitVersion(flow.values.ChoiceValue):
             self.set_default_value(self._get_versions()[0])
         self.reset()
 
-    def get(self):
-        v = super(SubmitVersion, self).get()
-        choices = self._get_versions()
-        if v not in choices:
-            v = choices[0]
-        return v
-
     def set(self, value):
         choices = self._get_versions()
         if choices and value not in choices:
@@ -298,9 +291,22 @@ class SubmitVersion(flow.values.ChoiceValue):
         super(SubmitVersion, self).set(value)
 
     def resolved(self):
+        import re
+
+        if not self._versions:
+            self._get_versions()
         value = self.get()
-        if value == self.DEFAULT:
-            value = self._get_versions()[0]
+
+        if value not in self._versions:
+            if not self._versions:
+                scene = self.get_muster_group().get_render_file_object()
+                value = scene.get_next_version([])
+            else:
+                matcher = re.compile(r'(\d+)')
+                version_number = int(matcher.match(self._versions[0]).group(1))
+                value = matcher.sub(self._versions[0], str(version_number+1))
+            self._versions.insert(0, value)
+            self.set(value)
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
