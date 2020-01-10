@@ -39,7 +39,7 @@ class FolderChoice(flow.values.ChoiceValue):
                     if pass_folder in self._folders_cache:
                         self.set_default_value(pass_folder)
                         break
-        return self._folders_cache.keys()
+        return sorted(self._folders_cache.keys())
 
     def get_folder_path(self):
         if not self._folders_cache:
@@ -548,7 +548,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         return self.submit
 
     def get_image_settings(self):
-        return self.render.shot.sequence.film.get_settings().resource
+        return self.render.shot.sequence.film.get_settings().image
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.cam_names'):
