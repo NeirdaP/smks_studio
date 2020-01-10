@@ -548,7 +548,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         return self.submit
 
     def get_image_settings(self):
-        return self.render.shot.sequence.film.get_settings().resource
+        return self.render.shot.sequence.film.get_settings().image
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.cam_names'):
