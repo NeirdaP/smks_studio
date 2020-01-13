@@ -311,7 +311,7 @@ class SubmitVersion(flow.values.ChoiceValue):
             else:
                 matcher = re.compile(r'(\d+)')
                 version_number = int(matcher.findall(self._versions[0])[0])
-                value = matcher.sub(self._versions[0], str(version_number+1))
+                value = matcher.sub(str(version_number+1), self._versions[0])
             self._versions.insert(0, value)
             self.set(value)
 
