@@ -287,8 +287,8 @@ class SubmitVersion(flow.values.ChoiceValue):
 
     def set(self, value):
         choices = self._versions
-        if choices and value not in choices:
-            value = choices[0]
+        if not choices or value not in choices:
+            value = self.DEFAULT
         super(SubmitVersion, self).set(value)
         
     def get(self):
@@ -310,7 +310,7 @@ class SubmitVersion(flow.values.ChoiceValue):
                 value = scene.get_next_version([])
             else:
                 matcher = re.compile(r'(\d+)')
-                version_number = int(matcher.match(self._versions[0]).group(1))
+                version_number = int(matcher.findall(self._versions[0])[0])
                 value = matcher.sub(self._versions[0], str(version_number+1))
             self._versions.insert(0, value)
             self.set(value)
