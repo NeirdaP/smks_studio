@@ -247,6 +247,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         self._versions = []
         self._last_update = 0
         self.reset()
+        self._dirty = False
 
     def reset(self):
         self.set_default_value(self.DEFAULT)
@@ -269,7 +270,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         if not scene.exists.get():
             return ['V0']
         versions = scene.get_incremental_versions()
-        self.reset()
+        self._dirty = True
         self._versions = versions
         self._last_update = file_date
         return [self.DEFAULT]+self._versions
@@ -285,10 +286,16 @@ class SubmitVersion(flow.values.ChoiceValue):
         self.reset()
 
     def set(self, value):
-        choices = self._get_versions()
+        choices = self._versions
         if choices and value not in choices:
             value = choices[0]
         super(SubmitVersion, self).set(value)
+        
+    def get(self):
+        if self._dirty:
+            self._dirty = False
+            return self.DEFAULT
+        return super(SubmitVersion, self).get()
 
     def resolved(self):
         import re
