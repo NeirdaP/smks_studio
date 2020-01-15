@@ -13,6 +13,7 @@ from .layout import Layout
 
 from ...utils.flow_utils import SyncWithDiskAction
 from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+from ...file.browsing.browser import BABPDPlayer
 
 
 class RemoveThisSequenceAction(flow.Action):
@@ -188,6 +189,110 @@ class PackReport(InGridConfig):
         )
 
 
+class BABImageType(flow.values.ChoiceValue):
+
+    BLAST, LIGHTING, COMPO, POLISH, ALL = "Blast", "Lighting", "Compo", "Polish", "Maxi Best-Of"
+    CHOICES = [BLAST, LIGHTING, COMPO, POLISH]  # , ALL
+
+    @classmethod
+    def default(cls):
+        return cls.BLAST
+
+    @staticmethod
+    def _is_image(filename):
+        return any((filename.endswith(extension) for extension in [".png", ".jpg", ".jpeg", ".exr"]))
+
+    @staticmethod
+    def get_images_folder(folder):
+        files = os.listdir(folder)
+        if not any((BABImageType._is_image(filename) for filename in files)) and "rgba" in files:
+            return os.path.join(folder, "rgba")
+        return folder
+
+    @staticmethod
+    def _blast_folder(shot):
+        return shot.anim.blast.folder.get_valid_dirname()
+
+    @staticmethod
+    def _lighting_folder(shot):
+        if "Render_RGB" in shot.lighting.layers.mapped_names():
+            folder = shot.lighting.layers.get_mapped("Render_RGB").get_valid_dirname()
+        else:
+            folder = shot.lighting.layers.mapped_items()[0].get_valid_dirname()
+        return BABImageType.get_images_folder(folder)
+
+    @staticmethod
+    def _compo_folder(shot):
+        if "Out" in shot.comp.layers.mapped_names():
+            folder = shot.comp.layers.get_mapped("Out").get_valid_dirname()
+        else:
+            folder = shot.comp.layers.mapped_items()[0].get_valid_dirname()
+        return BABImageType.get_images_folder(folder)
+
+    @staticmethod
+    def _polish_folder(shot):
+        return shot.polish.render.get_valid_dirname()
+
+    def folder_getter(self):
+        if self.get() == BABImageType.LIGHTING:
+            return self._lighting_folder
+        if self.get() == BABImageType.COMPO:
+            return self._compo_folder
+        if self.get() == BABImageType.POLISH:
+            return self._polish_folder
+        return self._blast_folder
+
+
+class SequenceBABPDPlayer(BABPDPlayer):
+
+    _sequence = flow.Parent()
+    images = flow.Param(BABImageType.default(), BABImageType)
+
+    OK = 'Run PDPlayer'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.OK]
+
+    def _get_edited_path(self, button):
+        return self._sequence.layout.blast.folder.get_valid_dirname()
+
+    def _get_edited_paths(self, button):
+        bab_shots = []
+        shot_folder = self.images.folder_getter()
+        bab_shots.append((0, self._sequence.layout.blast.folder.get_valid_dirname()))
+
+        for shot in self._sequence.shots.mapped_items():
+            shot_index = shot.montage.index.get()
+            bab_shots.append((shot_index, shot_folder(shot)))
+        return [x[1] for x in sorted(bab_shots, key=lambda x: x[0])]
+
+    def _get_source_info(self, button):
+        from collections import OrderedDict
+        bab_shots = []
+        shot_folder = self.images.folder_getter()
+
+        fps = self._sequence.film.settings.image.frame_rate.get()
+        info = dict(
+            frame_count=0,
+            frame_rate=fps
+        )
+        bab_shots.append((0, self._sequence.layout.blast.folder.get_valid_dirname(), info))
+
+        for shot in self._sequence.shots.mapped_items():
+            info = dict(
+                frame_count=shot.montage.nb_frames.get(),
+                frame_rate=fps
+            )
+            shot_index = shot.montage.index.get()
+            bab_shots.append((shot_index, shot_folder(shot), info))
+        return OrderedDict((
+            (x[1], x[2]) for x in sorted(bab_shots, key=lambda x: x[0])
+        ))
+
+
 class Sequence(flow.Object, FolderMixin):
 
     ICON = 'sequence'
@@ -205,6 +310,7 @@ class Sequence(flow.Object, FolderMixin):
 
     index = flow.Param(0).ui(hidden=True)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
+    open_bab = flow.Child(SequenceBABPDPlayer)
 
     def get_ingrid_config_oids(self):
         return [

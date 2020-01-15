@@ -115,6 +115,11 @@ class SubmitInitializeAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.validate.set(self.validate_after_init.get())
+        
+    def run(self, button):
+        if button == self.CANCEL:
+            return 
+        return super(SubmitInitializeAction, self).run(button)
 
 
 class EmptyObject(flow.Object):

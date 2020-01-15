@@ -661,7 +661,7 @@ class PlayBlastParams(CtrlWidget):
             raise self.ParamError('Height')
         
         try:
-            ret['scale'] = self.scale_options[self.scale_combo.currentIndex()][1]
+            ret['scale'] = self.scale_options[self.scale_combo.currentIndex()][0]
         except:
             raise self.ParamError('Scale')
         
