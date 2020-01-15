@@ -789,11 +789,7 @@ class SubmitAction(flow.Action):
         self._muster_group.jobs.touch()
         if job_ids:
             self._open_muster.message.set("Your job has been submitted (Job ids: %s). Would you open Muster Console ?" %
-<<<<<<< smks_studio_home/python/smks_studio/flow/organ/muster/submit.py
                                           ', '.join((str(job_id) for job_id in job_ids)))
-=======
-                                          ', '.join(job_ids))
->>>>>>> smks_studio_home/python/smks_studio/flow/organ/muster/submit.py
         return self.get_result(next_action=self._open_muster.oid())
 
 #
