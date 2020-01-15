@@ -281,15 +281,14 @@ class SubmitVersion(flow.values.ChoiceValue):
         return self._versions
 
     def set_new_version(self):
-        if self._get_versions():
-            self.set_default_value(self._get_versions()[0])
-        self.reset()
+        self._dirty = True
 
     def set(self, value):
         choices = self._versions
         if not choices or value not in choices:
-            value = self.DEFAULT
-        super(SubmitVersion, self).set(value)
+            self._dirty = True
+        else:
+            super(SubmitVersion, self).set(value)
         
     def get(self):
         if self._dirty:
