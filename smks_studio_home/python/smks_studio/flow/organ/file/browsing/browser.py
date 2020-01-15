@@ -388,8 +388,12 @@ class PDPlayer(EditAction):
             command.append("--fps=%s" % self._get_fps())
             shot = self._get_shot()
             if shot:
-                wa_end = shot.montage.nb_frames.get()
-                command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
+                try:
+                    wa_end = shot.montage.nb_frames.get()
+                except AttributeError:
+                    pass
+                else:
+                    command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
         if self.occ_multiply.get():
             command.append('--blend=multiply')
         return command
@@ -400,11 +404,22 @@ class BABPDPlayer(PDPlayer):
     def _get_edited_paths(self, button):
         return [self._get_edited_path(button)]
 
+    def _get_source_info(self, button):
+        from collections import OrderedDict
+
+        info = dict()
+        shot = self._get_shot()
+        if shot:
+            info["frame_rate"] = shot.get_settings().image.frame_rate.get()
+        return OrderedDict((
+            (path, info) for path in self._get_edited_paths(button)
+        ))
+
     def _get_command_args(self, button):
-
         import json
+        import logging
 
-        files = self._get_edited_paths(button)
+        logger = logging.getLogger("kabaret.smks_studio.bab")
         executable = self._get_executable(button)
         command = [executable]
 
@@ -412,7 +427,10 @@ class BABPDPlayer(PDPlayer):
         begin = 0
         fps = self._get_fps()
         wa_end = 0
-        for filename in files:
+
+        info = self._get_source_info(button)
+
+        for filename in info.keys():
             if os.path.isdir(filename):
                 directory = filename
                 meta_files = glob.glob1(directory, "*.meta")
@@ -420,32 +438,32 @@ class BABPDPlayer(PDPlayer):
             else:
                 directory, basename = os.path.split(filename)
                 meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
-            data = {}
+            file_info = info[filename]
             if os.path.exists(meta_file):
                 with open(meta_file) as fp:
                     data = json.load(fp)
-                sound = data.get("sound")
-                if sound and sound["filename"] not in sounds:
-                    sound_path = os.path.join(directory, sound["filename"])
-                    command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 3),
-                                "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
-                    sounds.add(sound["filename"])
+            else:
+                if not file_info:
+                    logger.warning("Cannot find sequence info")
+                data = {}
+            data.update(file_info)
+            sound = data.get("sound")
+
+            if sound and sound["filename"] not in sounds:
+                sound_path = os.path.join(directory, sound["filename"])
+                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 3),
+                            "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
+                sounds.add(sound["filename"])
+
             command.append(filename)
 
-            if data:
-                wa_end = begin + int(data.get('frame_count'))
-                fps = data.get('frame_rate', fps)
-            else:
-                shot = self._get_shot()
-                if not shot:
-                    continue
-                fps = shot.get_settings().image.frame_rate.get()
-                wa_end = begin + int(shot.montage.nb_frames.get())
+            wa_end = begin + int(data.get('frame_count', 0))
+            fps = data.get('frame_rate', fps)
 
             command += ["--begin=%d" % begin]
             if self.occ_multiply.get():
                 command.append('--blend=multiply')
-            begin = wa_end + 1
+            begin = wa_end
         command += ["--timeline=%d" % wa_end, "--fps=%s" % fps, "--wa_begin=0", "--wa_end=%d" % wa_end]
         return command
 
