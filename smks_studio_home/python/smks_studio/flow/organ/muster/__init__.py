@@ -316,8 +316,10 @@ class Muster(flow.Object):
                 sys.stdout.flush()
         except (OSError, IOError, RuntimeError) as e:
             errors.append(repr(e))
-        if errors and process.returncode != 0:
-            raise RuntimeError("Error when executing Muster:\n%s\n\n%s\n" % ('\n'.join(out), '\n'.join(errors)))
+        if errors:
+            sys.stderr.writelines(errors)
+            if not out or process.returncode != 0:
+                raise RuntimeError("Error when executing Muster:\n%s\n\n%s\n" % ('\n'.join(out), '\n'.join(errors)))
         return '\n'.join(out)
 
     def run_mpython(self, script_path, *args, **kwargs):
@@ -356,7 +358,7 @@ class Muster(flow.Object):
             return json.loads(out.split('\n')[-1])
         except ValueError as e:
             logging.error(str(e))
-        return []
+            raise
 
     def submit_vray_job(
             self,

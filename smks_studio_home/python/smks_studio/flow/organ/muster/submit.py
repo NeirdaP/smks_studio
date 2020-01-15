@@ -316,7 +316,6 @@ class SubmitVersion(flow.values.ChoiceValue):
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
-        self._dirty = False
         return value
 
 

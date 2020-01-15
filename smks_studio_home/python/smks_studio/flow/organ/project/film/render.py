@@ -493,7 +493,6 @@ class RenderSubmitAction(muster_submit.SubmitAction):
 
     def get_buttons(self):
         self.message.set('Submit a render job to Muster:')
-        self.version.set_new_version()
         return [self.CANCEL, self.OK, self.DRAFT]
 
     def get_shot(self):
