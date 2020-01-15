@@ -288,11 +288,11 @@ class SubmitVersion(flow.values.ChoiceValue):
         if not choices or value not in choices:
             self._dirty = True
         else:
+            self._dirty = False
             super(SubmitVersion, self).set(value)
         
     def get(self):
         if self._dirty:
-            self._dirty = False
             return self.DEFAULT
         return super(SubmitVersion, self).get()
 
@@ -316,7 +316,7 @@ class SubmitVersion(flow.values.ChoiceValue):
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
-
+        self._dirty = False
         return value
 
 
