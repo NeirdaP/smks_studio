@@ -162,6 +162,13 @@ class OpenMusterConsoleAction(flow.Action):
 
     def __init__(self, *args, **kwargs):
         super(OpenMusterConsoleAction, self).__init__(*args, **kwargs)
+        self._process = None
+
+    def muster_is_opened(self):
+        if self._process:
+            if self._process.returncode is not None:
+                self._process = None
+        return self._process is not None
 
     def needs_dialog(self):
         return False
@@ -176,7 +183,7 @@ class OpenMusterConsoleAction(flow.Action):
         cmd += ['-connect']
         cmd += ['-server', config.server_address.get()]
         cmd += ['-user', username, '-pass', password]
-        subprocess.Popen(cmd)
+        self._process = subprocess.Popen(cmd)
 
 
 class Muster(flow.Object):

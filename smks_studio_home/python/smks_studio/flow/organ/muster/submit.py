@@ -719,10 +719,14 @@ class MusterSubmitSettings(flow.Object):
 #
 
 
-
 class OpenMuster(flow.Action):
 
     CANCEL, OK = 'Close', 'Open Muster'
+
+    def __init__(self, parent, name):
+        super(OpenMuster, self).__init__(parent, name)
+        project = self.root().project()
+        self._muster = project.muster
 
     def needs_dialog(self):
         return True
@@ -733,9 +737,7 @@ class OpenMuster(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
-        project = self.root().project()
-        muster = project.muster
-        return muster.open_console.run('')
+        return self._muster.open_console.run('')
 
 
 class SubmitAction(flow.Action):
@@ -786,7 +788,8 @@ class SubmitAction(flow.Action):
             job_ids = self._muster_group.do_submit()
         self._muster_group.jobs.touch()
         if job_ids:
-            self._open_muster.message.set("Your job has been submitted. Would you open Muster Console ?")
+            self._open_muster.message.set("Your job has been submitted (Job ids: %s). Would you open Muster Console ?" %
+                                          ', '.join(job_ids))
         return self.get_result(next_action=self._open_muster.oid())
 
 #
