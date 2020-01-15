@@ -162,6 +162,13 @@ class OpenMusterConsoleAction(flow.Action):
 
     def __init__(self, *args, **kwargs):
         super(OpenMusterConsoleAction, self).__init__(*args, **kwargs)
+        self._process = None
+
+    def muster_is_opened(self):
+        if self._process:
+            if self._process.returncode is not None:
+                self._process = None
+        return self._process is not None
 
     def needs_dialog(self):
         return False
@@ -176,7 +183,7 @@ class OpenMusterConsoleAction(flow.Action):
         cmd += ['-connect']
         cmd += ['-server', config.server_address.get()]
         cmd += ['-user', username, '-pass', password]
-        subprocess.Popen(cmd)
+        self._process = subprocess.Popen(cmd)
 
 
 class Muster(flow.Object):
@@ -316,8 +323,10 @@ class Muster(flow.Object):
                 sys.stdout.flush()
         except (OSError, IOError, RuntimeError) as e:
             errors.append(repr(e))
-        if errors and process.returncode != 0:
-            raise RuntimeError("Error when executing Muster:\n%s\n\n%s\n" % ('\n'.join(out), '\n'.join(errors)))
+        if errors:
+            sys.stderr.writelines(errors)
+            if not out or process.returncode != 0:
+                raise RuntimeError("Error when executing Muster:\n%s\n\n%s\n" % ('\n'.join(out), '\n'.join(errors)))
         return '\n'.join(out)
 
     def run_mpython(self, script_path, *args, **kwargs):
@@ -356,7 +365,7 @@ class Muster(flow.Object):
             return json.loads(out.split('\n')[-1])
         except ValueError as e:
             logging.error(str(e))
-        return []
+            raise
 
     def submit_vray_job(
             self,
