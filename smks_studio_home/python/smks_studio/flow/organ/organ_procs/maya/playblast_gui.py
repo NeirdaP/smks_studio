@@ -416,7 +416,7 @@ class PlayBlastParams(CtrlWidget):
         self.hud_options = PlayBlastHUDParams()
         self.display_options = [ display_option_type() for display_option_type in playblast_manager.ALL_DISPLAY_OPTION_TYPES ]
 
-        self.default_scale_config_index = 1
+        self.default_scale_config_index = 0
         self.default_bg_color_index = 5
         self.default_display_config_index = 0
 
@@ -661,7 +661,7 @@ class PlayBlastParams(CtrlWidget):
             raise self.ParamError('Height')
         
         try:
-            ret['scale'] = self.scale_options[self.scale_combo.currentIndex()][0]
+            ret['scale'] = self.scale_options[self.scale_combo.currentIndex()][1]
         except:
             raise self.ParamError('Scale')
         
