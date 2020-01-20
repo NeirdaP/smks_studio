@@ -1051,7 +1051,7 @@ class _Reversion_MIXIN(object):
             try:
                 return int(_v[1:])
             except:
-                return None
+                return 0
 
         sortable = [(v_to_int(v), v) for v in versions]
         sortable.sort(reverse=True)
