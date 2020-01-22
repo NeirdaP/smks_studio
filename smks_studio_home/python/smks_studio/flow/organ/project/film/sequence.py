@@ -357,6 +357,7 @@ class SequenceBABBlender(EditAction):
     def get_environment_dict(self, button, for_rendering=False):
         env = super(SequenceBABBlender, self).get_environment_dict(button, for_rendering)
         env["KABARET_CONTEXT_OID"] = str(self._blender_context.oid())
+        env["PYTHONPATH"] = ""
         return env
 
     def _get_edited_paths(self, button):
