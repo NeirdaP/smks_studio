@@ -400,7 +400,7 @@ class UpdateEidsFromVrakAction(flow.Action):
             try:
                 result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
                                               stderr=subprocess.STDOUT)
-                result = result.split(RESULT_FLAG)[-2]
+                result = str(result).split(RESULT_FLAG)[-2]
             except subprocess.CalledProcessError:
                 sys.stderr.write("Get render eids failed !\n")
             else:
