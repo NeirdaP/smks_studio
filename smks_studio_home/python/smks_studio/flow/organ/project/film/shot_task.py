@@ -96,6 +96,15 @@ class ShotTask(Task):
     def get_maya_settings(self):
         return self.get_settings().maya
 
+    def get_maya_settings_dict(self):
+        settings = self.shot.get_settings().get_maya_settings_dict()
+        montage = self.shot.montage
+        first = montage.first.get()
+        last = montage.last.get()
+        settings["start"] = first
+        settings["end"] = last
+        return settings
+
     def get_image_settings(self):
         return self.get_settings().image
 

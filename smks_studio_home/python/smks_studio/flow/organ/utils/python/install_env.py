@@ -3,6 +3,7 @@ from __future__ import print_function
 
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonKBR"
+DEFAULT_PYTHON3_DIR = r"I:\bin\Python37KBR"
 
 
 def install_python_environment():
@@ -41,3 +42,19 @@ def install_maya_python_environment():
         import smks_studio
     except ImportError:
         sys.path.append(SMKS_PYTHON_PATH)
+
+
+def install_blender_environment():
+    import os
+    import sys
+
+    system_python_dir = os.getenv("PYTHONDIR")
+    if not system_python_dir or '2' in os.path.basename(system_python_dir):
+        system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON3_DIR)
+    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Lib", "site-packages")
+    if not os.path.isdir(virtual_env_path):
+        print("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
+        return
+    print("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % virtual_env_path + "=" * 20)
+    sys.path.append(virtual_env_path)
+    os.environ["PYTHONPATH"] = ";".join(sys.path)

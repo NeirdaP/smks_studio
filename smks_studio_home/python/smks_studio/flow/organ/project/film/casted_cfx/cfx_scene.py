@@ -89,7 +89,7 @@ class InitCFXSceneJob(MayaLocalJob):
         return first, last
 
     def get_maya_settings(self):
-        return self._group.cfx_task.get_settings().get_maya_settings_dict()
+        return self._group.cfx_task.get_maya_settings_dict()
 
     def on_validated_cfx_scene(self):
         # When a file is published/validated outside the flow, the on_validate is not

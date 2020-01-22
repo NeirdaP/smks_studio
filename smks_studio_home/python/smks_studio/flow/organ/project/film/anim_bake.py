@@ -116,7 +116,7 @@ class BakeJob(MayaLocalJob):
         return archive.get_direct_write_path()
 
     def get_maya_settings(self):
-        return self._bake_group.bake_task.get_settings().get_maya_settings_dict()
+        return self._bake_group.bake_task.get_maya_settings_dict()
     
     def on_validated_alembic_cache(self):
         # When a file is published/validated outside the flow, the on_validate is not
@@ -238,7 +238,7 @@ class CookJob(MayaLocalJob):
         return self._cook_group.bake_task.scene.filename.get()
 
     def get_maya_settings(self):
-        return self._cook_group.bake_task.get_settings().get_maya_settings_dict()
+        self.bake_task.get_maya_settings_dict()
         
     def on_validated_cooked(self):
         # When a file is published/validated outside the flow, the on_validate is not

@@ -49,6 +49,8 @@ FETCHED MAYA SETTINGS
   pixel_aspect_ratio=1.0
   height=1080
   frame_rate=25
+  start=-1 # do not set range start
+  end=-1 # do not set range end
   width=1920
   maya_project_path=<str>
   user_away_path=<str>
@@ -82,6 +84,13 @@ FETCHED MAYA SETTINGS
 
     par = settings.get('pixel_aspect_ratio', 1.0)
     maya.cmds.setAttr("defaultResolution.pixelAspect", par)
+
+    start = settings.get('start', -1)
+    if start >= 0:
+        maya.cmds.playbackOptions(min=start)
+    end = settings.get('end', -1)
+    if end >= 0:
+        maya.cmds.playbackOptions(max=end)
 
     proj_path = settings.get('maya_project_path')
     if proj_path is None:
@@ -165,8 +174,13 @@ def close_current_scene(messager):
 def rename_current_scene(scene_path, messager):
     messager('Rename scene into %r' % (scene_path,))
 
+    import os
     import maya.cmds  # @UnresolvedImport
 
+    try:
+        os.makedirs(os.path.dirname(scene_path))
+    except:
+        pass
     maya.cmds.file(rename=scene_path)
         
 def save_scene_as(scene_path, messager):
@@ -179,10 +193,10 @@ def save_scene_as(scene_path, messager):
 
 
 def save_scene(messager):
-    messager('Saving scene')
-    
     import maya.cmds #@UnresolvedImport
-    
+
+    messager('Saving scene %r' % maya.cmds.file(q=True, sn=True))
+
     maya.cmds.file(save=True, force=True, type="mayaAscii")
 
 
@@ -322,6 +336,7 @@ def add_reference(ref_scene_path, namespace, messager):
         namespace=namespace,
         returnNewNodes=True,
     )
+    messager("SCENE NAME: %s" % maya.cmds.file(q=True, sn=True))
     return new_nodes
 
 
@@ -980,9 +995,9 @@ def bake_hair(export_path, messager):
 
 
 def create_global_render_layer(layer_name, messager):
-    messager('Creating Global Render Layer %r' % (layer_name,))
-    
     import maya.cmds #@UnresolvedImport
+
+    messager('Creating Global Render Layer %r' % layer_name)
 
     if int(maya.cmds.about(version=True)) > 2015:
         import maya.app.renderSetup.model.renderSetup as renderSetup
