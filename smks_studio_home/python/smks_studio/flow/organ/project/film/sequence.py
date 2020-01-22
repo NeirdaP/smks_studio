@@ -355,9 +355,10 @@ class SequenceBABBlender(EditAction):
         return self._blender_context
 
     def get_environment_dict(self, button, for_rendering=False):
+        import smks_studio
         env = super(SequenceBABBlender, self).get_environment_dict(button, for_rendering)
         env["KABARET_CONTEXT_OID"] = str(self._blender_context.oid())
-        env["PYTHONPATH"] = ""
+        env["PYTHONPATH"] = os.path.dirname(smks_studio.__file__)
         return env
 
     def _get_edited_paths(self, button):
