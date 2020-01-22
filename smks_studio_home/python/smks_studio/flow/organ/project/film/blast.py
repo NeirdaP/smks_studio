@@ -219,7 +219,7 @@ class BlastRenderJob(MayaLocalJob):
         return base.split('.', 1)[0]+'_blasts'
 
     def get_maya_settings(self):
-        return self._anim_group.get_settings().get_maya_settings_dict()
+        return self._anim_group.get_maya_settings_dict()
 
     def subprocess_env_dict(self, base):
         base['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'

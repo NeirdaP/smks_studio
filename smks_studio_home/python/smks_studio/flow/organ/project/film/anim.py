@@ -110,7 +110,7 @@ class InitAnimJob(MayaLocalJob):
         return casting.get_anim_casting_infos()
 
     def get_maya_settings(self):
-        return self._anim.get_settings().get_maya_settings_dict()
+        return self._anim.get_maya_settings_dict()
 
     def on_validated_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
