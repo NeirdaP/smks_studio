@@ -201,7 +201,13 @@ class MayaPyJob(MayaLocalJob):
         return project.get_tools_path()
 
     def get_maya_settings(self):
-        return self._script._shot.get_settings().get_maya_settings_dict()
+        settings = self._script._shot.get_settings().get_maya_settings_dict()
+        montage = self._script._shot.montage
+        first = montage.first.get()
+        last = montage.last.get()
+        settings["start"] = first
+        settings["end"] = last
+        return settings
 
 
 class SubmitMayaPyAction(RunJobAction):

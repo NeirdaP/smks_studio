@@ -193,8 +193,8 @@ class InitLightingJob(MayaLocalJob):
         return self._lighting.stage.filename.get()
 
     def get_maya_settings(self):
-        return self._lighting.get_settings().get_maya_settings_dict()
-    
+        return self._lighting.get_maya_settings_dict()
+
     def do_casting_stage_init(self):
         self._lighting.casting_stage.do_initialize(self.message.set)
     
