@@ -154,3 +154,42 @@ class ActionMirror(flow.Action):
         for key, value in new_ui.items():
             if value is not None and ui[key] is None:
                 ui[key] = value
+
+
+class PublishAll(flow.Action):
+
+    ICON = 'rvs_publish'
+
+    _parent = flow.Parent()
+
+    also_validate = flow.BoolParam(False)
+
+    def __init__(self, parent, name):
+        super(PublishAll, self).__init__(parent, name)
+        self._files_to_publish = []
+
+    def allow_context(self, context):
+        from smks_studio.flow.organ.file.reversion_file import _Reversion_MIXIN
+
+        if not self._files_to_publish:
+            for child in self._parent._relations:
+                if isinstance(child, flow.Child):
+                    if issubclass(child.related_type, _Reversion_MIXIN):
+                        self._files_to_publish.append(getattr(self._parent, child.name))
+        return any((file.publish.allow_context(context) for file in self._files_to_publish))
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return self._files_to_publish[0].publish.get_buttons()
+
+    def run(self, button):
+        result = {}
+        for file in self._files_to_publish:
+            if file.publish.allow_context(''):
+                file.publish.validate.set(self.also_validate.get())
+                sub_result = file.publish.run(button)
+                if sub_result:
+                    result.update(sub_result)
+        return result

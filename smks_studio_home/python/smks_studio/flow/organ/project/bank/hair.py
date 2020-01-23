@@ -8,7 +8,7 @@ from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
 
-from ...utils.flow_utils import ActionMirror
+from ...utils.flow_utils import ActionMirror, PublishAll
 
 from ...objectslib import cases
 from .shad_render import VrakTaskStage
@@ -145,6 +145,7 @@ class Hair(AssetTask):
     open_hair = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     scene = flow.Child(HairMayaScene)
+    publish = flow.Child(PublishAll).ui(hidden=True)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

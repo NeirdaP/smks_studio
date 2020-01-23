@@ -13,7 +13,7 @@ from ...file.reversion_file import PublishSceneAction
 from ...file.browsing.browser import Browser
 from ...file.vrak import VrakStage, VSLFile
 from ...objectslib import cases
-from ...utils.flow_utils import ActionMirror
+from ...utils.flow_utils import ActionMirror, PublishAll
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
