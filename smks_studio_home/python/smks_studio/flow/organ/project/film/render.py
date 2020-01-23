@@ -463,17 +463,20 @@ class LightingVersionChoice(muster_submit.SubmitVersion):
         if self._last_update == 0:
             return super(LightingVersionChoice, self).choices()
 
+        result = None
         lighting_scene = self.get_muster_group().get_render_file_object()
         vrak_stage = lighting_scene._shot_task.stage
-        file_date = file_modification_date(vrak_stage.path())
-        if file_date > self._last_update:
-            self._last_update = 0  # force refresh
-            return super(LightingVersionChoice, self).choices()
+        file_date_vrak = file_modification_date(vrak_stage.path())
 
         bake_archive = lighting_scene._shot_task.shot.bake.archive
-        file_date = file_modification_date(bake_archive.path())
+        file_date_bake = file_modification_date(bake_archive.path())
+
+        file_date = max(file_date_vrak, file_date_bake)
         if file_date > self._last_update:
             self._last_update = 0  # force refresh
+            result = super(LightingVersionChoice, self).choices()
+            self._last_update = file_date
+            return result
 
         return super(LightingVersionChoice, self).choices()
 
