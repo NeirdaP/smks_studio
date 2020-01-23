@@ -431,6 +431,8 @@ class BABPDPlayer(PDPlayer):
         info = self._get_source_info(button)
 
         for filename in info.keys():
+            if not os.path.exists(filename):
+                continue
             if os.path.isdir(filename):
                 directory = filename
                 meta_files = glob.glob1(directory, "*.meta")
@@ -457,12 +459,13 @@ class BABPDPlayer(PDPlayer):
 
             command.append(filename)
 
-            wa_end = begin + int(data.get('frame_count', 0))
             fps = data.get('frame_rate', fps)
 
+            begin = data.get('frame_start', begin)
             command += ["--begin=%d" % begin]
             if self.occ_multiply.get():
                 command.append('--blend=multiply')
+            wa_end = begin + int(data.get('frame_count', 0))
             begin = wa_end
         command += ["--timeline=%d" % wa_end, "--fps=%s" % fps, "--wa_begin=0", "--wa_end=%d" % wa_end]
         return command
