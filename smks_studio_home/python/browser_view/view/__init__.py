@@ -171,7 +171,7 @@ class FileItem(QtWidgets.QWidget):
             if len(file_parts) > 5:
                 tooltip_file_path = '/'.join(file_parts[:2] + ['...'] + file_parts[-3:])
         tooltip = ["<p><font color='#FED0AF' style='font-weight:bold;'>%s</font></p>" % tooltip_file_path]
-        for key, value in data.iteritems():
+        for key, value in data.items():
             if key[0].isalpha():
                 value_text = get_html_from_value(value)
                 if value_text:

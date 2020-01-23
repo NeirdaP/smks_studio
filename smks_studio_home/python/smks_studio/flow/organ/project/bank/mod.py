@@ -10,7 +10,7 @@ from ...action.maya_client_actions import (
 )
 from ...event_log import EventLog
 
-from ...utils.flow_utils import OnValidateOptions, ActionMirror
+from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 # smks_studio.organ imports
 
@@ -106,6 +106,7 @@ class Mod(AssetTask):
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     scene = flow.Child(ModMayaTaskScene)
+    publish = flow.Child(PublishAll).ui(hidden=True)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

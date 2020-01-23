@@ -10,7 +10,7 @@ from ...file.browsing.browser import Browser
 from ...file.reviewable import ReviewableFolder
 from ...file.afterfx import AfterFXScript, InitializeScriptAction
 
-from ...utils.flow_utils import ActionMirror, OnValidateOptions
+from ...utils.flow_utils import ActionMirror, OnValidateOptions, PublishAll
 
 from .shot_task import ShotTask
 from ...event_log import EventLog
@@ -234,6 +234,7 @@ class Polish(ShotTask):
     script = flow.Child(PolishTaskScript)
     on_validate_options = flow.Child(OnValidateParams)
 
+    publish = flow.Child(PublishAll).ui(hidden=True)
     render = flow.Child(PolishRenderFolder).ui(label='Render Folder')
 
     log = flow.Child(EventLog).ui(hidden=True)

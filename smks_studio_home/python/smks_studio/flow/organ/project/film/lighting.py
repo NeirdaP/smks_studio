@@ -13,7 +13,7 @@ from ...file.browsing.browser import PDPlayer
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction, SingleRunningJobs
 from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror
+from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 
 from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset, SupaSaveClientAction, \
@@ -1033,7 +1033,7 @@ class OpenRenderShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenRenderShortcut, self).__init__(parent, name)
-        # self._mirrored = self._lighting.layers.open_render
+        self._mirrored = self._lighting.layers.open_render
 
     def child_value_changed(self, child_value):
         if child_value is self.folder:
@@ -1053,7 +1053,7 @@ class SubmitMusterShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitMusterShortcut, self).__init__(parent, name)
-        # self._mirrored = self._lighting.render.submit
+        self._mirrored = self._lighting.render.submit
 
 
 class Lighting(ShotTask):
@@ -1062,7 +1062,7 @@ class Lighting(ShotTask):
 
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True, label="Initialize All")
     init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
-    open_lighting = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
+    open_lighting = flow.Child(OpenSceneAction).ui(hidden=True)
 
     scene = flow.Child(LightingMayaShotTaskScene)
     casting_stage = flow.Child(CastingVrakStage).ui(hidden=True)
@@ -1072,6 +1072,7 @@ class Lighting(ShotTask):
     work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
     
     on_validate_options = flow.Child(OnValidateParams)
+    publish_all = flow.Child(PublishAll).ui(hidden=True)
 
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
     layers = flow.Child(RenderGroupRenderLayers).ui(expanded=False)
