@@ -12,8 +12,7 @@ class KritaEdit(EditAction):
     EDITOR_NAME = 'Krita'
 
     EXES = (
-        r'C:\software\krita\4.2.6\bin\krita.exe',
-        r'C:\software\krita\4.1.7\bin\krita.exe',
+        r'C:\software\krita\*\bin\krita.exe',
         r'I:\bin\krita\bin\krita.exe',
         r'D:\krita\bin\krita.exe'
     )
@@ -27,9 +26,11 @@ class KritaEdit(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
+        import glob
         for p in cls.EXES:
-            if os.path.exists(p):
-                return p
+            found = glob.glob(p)
+            if found:
+                return found[0]
         return None
 
     def _get_edited_object(self):

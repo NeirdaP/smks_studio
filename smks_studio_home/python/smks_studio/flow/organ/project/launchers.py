@@ -197,9 +197,11 @@ class _NullableNoArgExecution(_NoArgExecution):
 
     @classmethod
     def get_default_executable(cls, button):
+        import glob
         for p in cls.EXES:
-            if os.path.exists(p):
-                return p
+            found = glob.glob(p)
+            if found:
+                return found[0]
         return None
 
     def _get_edited_object(self):
