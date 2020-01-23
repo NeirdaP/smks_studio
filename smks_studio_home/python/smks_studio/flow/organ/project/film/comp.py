@@ -25,7 +25,7 @@ from ..settings import CompExtensionValue
 from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, SingleRunningJobs, RunJobAction
 from ...action.nuke_client_actions import NukeContextTools, NukeToolActionScript
 from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror
+from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 
 def init_comp_script(worker, log_filename, comp_script, reset, read_file_patterns, first, last):
@@ -912,6 +912,7 @@ class Comp(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     layers = flow.Child(CompRenderLayers).ui(expanded=False)
+    publish = flow.Child(PublishAll).ui(hidden=True)
 
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     muster_render_jobs = flow.Child(CompMusterSubmit)

@@ -17,7 +17,7 @@ from ...file.alembic import AlembicArchive
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror
+from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
 
@@ -412,6 +412,8 @@ class ShadAnim(AssetTask):
     for_anim_scene = flow.Child(ForAnimScene)
     static_cache = flow.Child(ActorStaticCache)
     use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
+    publish = flow.Child(PublishAll).ui(hidden=True)
+
     update_for_anim = flow.Child(UpdateForAnimGroup)
     
     log = flow.Child(EventLog).ui(hidden=True)

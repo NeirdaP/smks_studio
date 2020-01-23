@@ -8,7 +8,7 @@ from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...action.maya_client_actions import SupaSaveClientAction, MayaContext, OpenLibraryBrowserAction
 
-from ...utils.flow_utils import ActionMirror
+from ...utils.flow_utils import ActionMirror, PublishAll
 # smks_studio.organ imports
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
@@ -133,6 +133,7 @@ class Facial(AssetTask):
     open_facial = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     scene = flow.Child(MayaFacialScene)
+    publish = flow.Child(PublishAll).ui(hidden=True)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

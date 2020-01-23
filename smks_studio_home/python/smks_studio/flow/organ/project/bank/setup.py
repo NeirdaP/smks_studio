@@ -19,7 +19,7 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJob
 from ...objectslib import cases
 
 from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror
+from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 # smks_studio.organ imports
 
@@ -437,6 +437,7 @@ class Setup(AssetTask):
 
     body_template = flow.Child(BodyTemplateTask)
     scene = flow.Child(SetupMayaTaskScene)
+    publish = flow.Child(PublishAll).ui(hidden=True)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
