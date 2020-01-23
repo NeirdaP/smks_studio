@@ -150,7 +150,8 @@ class Window(QtWidgets.QMainWindow):
 
         self.progress_bar = QtWidgets.QProgressDialog("Process...", "Abort", 0, 100, self)
         self.progress_bar.setWindowModality(QtCore.Qt.WindowModal)
-        self.progress_bar.setHidden(True)
+        self.progress_bar.setValue(100)
+        self.progress_bar.hide()
 
         self.message_box = QtWidgets.QMessageBox(self)
         self.message_box.setStandardButtons(QtWidgets.QMessageBox.NoButton)
@@ -296,6 +297,8 @@ class Window(QtWidgets.QMainWindow):
         if self.progress_bar.wasCanceled():
             self.progress_bar.reset()
             return True
+        if progress < 0.01 or progress > 1:
+            self.progress_bar.hide()
         return False
 
     def _handle_accept(self):
