@@ -5,6 +5,8 @@ import logging
 
 import kabaret.flow as flow
 
+from smks_studio.flow.organ.utils.flow_utils import ActionMirror
+
 # smks_studio.flow.organ imports
 
 from ...file.path import FolderMixin
@@ -738,12 +740,24 @@ class BlastPlayAction(PDPlayerVersions):
         return self._blast_group.folder
 
 
+class OpenReviewMirror(ActionMirror):
+
+    ICON = 'krita'
+
+    _blast = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenReviewMirror, self).__init__(parent, name)
+        self._mirrored = self._blast.folder.review.open
+
+
 class PlayBlastGroup(flow.Object, FolderMixin):
     
     _task = flow.Parent()
 
     folder = flow.Child(BlastFolder)
     play = flow.Child(BlastPlayAction)
+    review = flow.Child(OpenReviewMirror)
     
     _publish_blast = flow.Child(PublishBlastAction)
     
