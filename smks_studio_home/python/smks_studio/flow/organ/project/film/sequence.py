@@ -444,8 +444,9 @@ class SequenceBABPDPlayer(BABPDPlayer):
         for shot_folder in shot_folders:
             fps = self._sequence.film.settings.image.frame_rate.get()
             layout = self._sequence.layout
+            start = layout.montage.first.get()
             info = dict(
-                frame_start=layout.montage.first.get()-1,
+                frame_start=0,
                 frame_count=layout.montage.nb_frames.get(),
                 frame_rate=fps
             )
@@ -453,7 +454,7 @@ class SequenceBABPDPlayer(BABPDPlayer):
 
             for shot in self._sequence.shots.mapped_items():
                 info = dict(
-                    frame_start=shot.montage.first.get()-1,
+                    frame_start=shot.montage.first.get()-1-start,
                     frame_count=shot.montage.nb_frames.get(),
                     frame_rate=fps
                 )
