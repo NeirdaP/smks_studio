@@ -29,7 +29,7 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
     publish_message.set(publish_message_value)
     validate.set(also_validate)
 
-    publish_action.run('Publish')
+    return publish_action.run('Publish')
 
 
 class NukeToolActionScript(flow.Action):
@@ -71,8 +71,7 @@ class SupaSaveAction(NukeToolActionScript):
 
         if button == 'Run':
             publish_action = self._get_publish_action()
-            nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
-            return self.get_result(close=True)
+            return nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
 
 
 class OpenLibraryBrowserAction(flow.Action):

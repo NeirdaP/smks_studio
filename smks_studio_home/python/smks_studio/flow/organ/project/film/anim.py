@@ -9,7 +9,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror
+from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
@@ -720,6 +720,8 @@ class Anim(ShotTask):
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     on_validate_options = flow.Child(OnValidateParams)
+    publish = flow.Child(PublishAll).ui(hidden=True)
+
     bab = flow.Child(ShotBABPDPlayer)
 
     log = flow.Child(EventLog).ui(hidden=True)

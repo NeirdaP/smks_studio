@@ -217,11 +217,16 @@ class BABImageType(flow.values.ChoiceValue):
     @staticmethod
     def _lighting_folder(shot):
         if "Render_RGB" in shot.lighting.layers.mapped_names():
-            folder = shot.lighting.layers.get_mapped("Render_RGB").get_valid_dirname()
+            products = shot.lighting.layers.get_mapped("Render_RGB").products()
         else:
             layers = sorted(shot.lighting.layers.mapped_names())
-            folder = shot.lighting.layers.get_mapped(layers[0]).get_valid_dirname()
-        return BABImageType.get_images_folder(folder)
+            products = shot.lighting.layers.get_mapped(layers[0]).products()
+        for product_name in products:
+            if ".rgb" in product_name:
+                folder = products[product_name][1]
+                return folder
+        product_names = list(sorted(products.keys()))
+        return products[product_names[0]][1]
 
     @staticmethod
     def _compo_folder(shot):
@@ -246,6 +251,9 @@ class BABImageType(flow.values.ChoiceValue):
             return self._polish_folder
         return self._blast_folder
 
+    def all_folder_getters(self):
+        return [self.folder_getter(type) for type in self.CHOICES[:-1]]
+
 
 class SequenceBABBlenderContext(flow.Object):
 
@@ -255,7 +263,6 @@ class SequenceBABBlenderContext(flow.Object):
     def _get_shots_images(self, shot_folder):
         sequence = self._bab_action._sequence
         bab_shots = []
-
         for shot in sequence.shots.mapped_items():
             shot_index = shot.montage.index.get()
             bab_shots.append((shot_index, shot.montage.first.get(), shot.montage.last.get(), shot_folder(shot)))
@@ -265,7 +272,13 @@ class SequenceBABBlenderContext(flow.Object):
     def get_pattern_from_sequence_directory(cls, source_path):
         pattern = ''
         start_number, end_number = -1, -1
-        for file in os.listdir(source_path):
+        if os.path.isdir(source_path):
+            files = os.listdir(source_path)
+        elif os.path.isfile(source_path):
+            files = [os.path.basename(source_path)]
+        else:
+            return ""
+        for file in files:
             if any((file.endswith(ext) for ext in cls.IMG_EXT)):
                 for i in range(len(file)-1, 0, -1):
                     if file[i].isdigit():
@@ -278,16 +291,23 @@ class SequenceBABBlenderContext(flow.Object):
                 break
         return pattern
 
-    def load_sequence(self, seqs, directory, start, end, name="Seq", position=0):
+    def load_sequence(self, seqs, source_path, start, end, name="Seq", position=0):
         import bpy
-        pattern = self.get_pattern_from_sequence_directory(directory)
+        if os.path.isfile(source_path):
+            directory = os.path.dirname(source_path)
+        else:
+            directory = source_path
+        pattern = self.get_pattern_from_sequence_directory(source_path)
+        if not pattern:
+            return None
+        print(pattern)
         image_seq = seqs.new_image(name=name,
-                                   filepath=os.path.join(directory, pattern % start), channel=2,
+                                   filepath=os.path.abspath(os.path.join(directory, pattern % start)), channel=2,
                                    frame_start=position)
         image_seq.frame_final_duration = 1
         for i in range(start + 1, end + 1):
             image_seq.elements.append(pattern % i)
-        image_seq.blend_type = 'CROSS'
+        image_seq.blend_type = 'ALPHA_OVER'
 
         return image_seq
 
@@ -300,12 +320,11 @@ class SequenceBABBlenderContext(flow.Object):
         images_type = None
         if argv:
             images_type = argv[0]
-        if images_type == BABImageType.ALL:
-            images_types = [BABImageType.BLAST, BABImageType.LIGHTING, BABImageType.COMPO]
+        if images_type != self._bab_action.images.ALL:
+            shot_folders = [self._bab_action.images.folder_getter(images_type)]
         else:
-            images_types = [images_type]
+            shot_folders = self._bab_action.images.all_folder_getters()
 
-        import bpy
         frame_end = bpy.context.scene.frame_end
         frame_start = self._bab_action._sequence.layout.montage.first.get()
         seqs = bpy.context.scene.sequence_editor.sequences
@@ -314,8 +333,7 @@ class SequenceBABBlenderContext(flow.Object):
         self.load_sequence(seqs, layout.blast.folder.get_valid_dirname(),
                            layout.montage.first.get(), layout.montage.last.get(), "Layout", 0)
 
-        for images_type in images_types:
-            shot_folder = self._bab_action.images.folder_getter(images_type)
+        for shot_folder in shot_folders:
             for start, end, path in self._get_shots_images(shot_folder):
                 self.load_sequence(seqs, path, start, end, "%s BAB" % images_type, start-frame_start)
                 frame_end = max(frame_end, end)
@@ -361,39 +379,6 @@ class SequenceBABBlender(EditAction):
         env["PYTHONPATH"] = os.path.dirname(os.path.dirname(smks_studio.__file__))
         return env
 
-    def _get_edited_paths(self, button):
-        bab_shots = []
-        shot_folder = self.images.folder_getter()
-        bab_shots.append((0, self._sequence.layout.blast.folder.get_valid_dirname()))
-
-        for shot in self._sequence.shots.mapped_items():
-            shot_index = shot.montage.index.get()
-            bab_shots.append((shot_index, shot_folder(shot)))
-        return [x[1] for x in sorted(bab_shots, key=lambda x: x[0])]
-
-    def _get_source_info(self, button):
-        from collections import OrderedDict
-        bab_shots = []
-        shot_folder = self.images.folder_getter()
-
-        fps = self._sequence.film.settings.image.frame_rate.get()
-        info = dict(
-            frame_count=0,
-            frame_rate=fps
-        )
-        bab_shots.append((0, self._sequence.layout.blast.folder.get_valid_dirname(), info))
-
-        for shot in self._sequence.shots.mapped_items():
-            info = dict(
-                frame_count=shot.montage.nb_frames.get(),
-                frame_rate=fps
-            )
-            shot_index = shot.montage.index.get()
-            bab_shots.append((shot_index, shot_folder(shot), info))
-        return OrderedDict((
-            (x[1], x[2]) for x in sorted(bab_shots, key=lambda x: x[0])
-        ))
-
     def _get_command_args(self, button):
         from smks_studio.flow.organ.organ_procs.blender import run_startup
         import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
@@ -410,9 +395,15 @@ class SequenceBABBlender(EditAction):
         if os.path.isdir(template_directory):
             shutil.rmtree(template_directory)
 
+        try:
+            os.makedirs(os.path.dirname(template_directory))
+        except OSError:
+            pass
+
         shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
 
-        return [executable, "--app-template", "SMKS_BAB", "--python", run_startup.__file__, "--", self.images.get()]
+        return [executable, "--app-template", "SMKS_BAB", "--python", run_startup.__file__.replace(".pyc", ".py"),
+                "--", self.images.get()]
 
 
 class SequenceBABPDPlayer(BABPDPlayer):
@@ -444,22 +435,30 @@ class SequenceBABPDPlayer(BABPDPlayer):
     def _get_source_info(self, button):
         from collections import OrderedDict
         bab_shots = []
-        shot_folder = self.images.folder_getter()
+        shot_folders = []
+        if self.images.get() != self.images.ALL:
+            shot_folders = [self.images.folder_getter()]
+        else:
+            shot_folders = self.images.all_folder_getters()
 
-        fps = self._sequence.film.settings.image.frame_rate.get()
-        info = dict(
-            frame_count=0,
-            frame_rate=fps
-        )
-        bab_shots.append((0, self._sequence.layout.blast.folder.get_valid_dirname(), info))
-
-        for shot in self._sequence.shots.mapped_items():
+        for shot_folder in shot_folders:
+            fps = self._sequence.film.settings.image.frame_rate.get()
+            layout = self._sequence.layout
             info = dict(
-                frame_count=shot.montage.nb_frames.get(),
+                frame_start=layout.montage.first.get()-1,
+                frame_count=layout.montage.nb_frames.get(),
                 frame_rate=fps
             )
-            shot_index = shot.montage.index.get()
-            bab_shots.append((shot_index, shot_folder(shot), info))
+            bab_shots.append((0, layout.blast.folder.get_valid_dirname(), info))
+
+            for shot in self._sequence.shots.mapped_items():
+                info = dict(
+                    frame_start=shot.montage.first.get()-1,
+                    frame_count=shot.montage.nb_frames.get(),
+                    frame_rate=fps
+                )
+                shot_index = shot.montage.index.get()
+                bab_shots.append((shot_index, shot_folder(shot), info))
         return OrderedDict((
             (x[1], x[2]) for x in sorted(bab_shots, key=lambda x: x[0])
         ))

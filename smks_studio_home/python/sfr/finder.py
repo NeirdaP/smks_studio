@@ -115,7 +115,7 @@ class Finder(object):
         self.replacement = [(re.compile(wildcard), replacing) for wildcard, replacing in replacement]
 
     def get_search_item(self, item_id):
-        return self.search_items.values()[item_id]
+        return list(self.search_items.values())[item_id]
 
     def get_next_search_item(self, text_position=-1, only_unresolved=False, set_progress=_void_):
         """
@@ -125,9 +125,9 @@ class Finder(object):
         if not self.processed():
             self.search(set_progress)
 
-        search_items = self.search_items.values()
-        positions = self.search_items.keys()
-        replace_items = self.replace_items.values()
+        search_items = list(self.search_items.values())
+        positions = list(self.search_items.keys())
+        replace_items = list(self.replace_items.values())
         index = bisect.bisect_right(positions, text_position)
         try:
             if only_unresolved:
@@ -141,7 +141,7 @@ class Finder(object):
         text = self.document.text()
         result = []
         i = 0
-        replace_items = self.replace_items.values()
+        replace_items = list(self.replace_items.values())
         for item_id, item in enumerate(self.search_items.values()):
             result.append(text[i:item.position])
             replacing = replace_items[item_id].preview_text()
@@ -155,9 +155,9 @@ class Finder(object):
         result = []
         i = 0
         if len(self.replace_items) != len(self.search_items):
-            replace_items = self.search_items.values()
+            replace_items = list(self.search_items.values())
         else:
-            replace_items = self.replace_items.values()
+            replace_items = list(self.replace_items.values())
 
         for item_id, item in enumerate(self.search_items.values()):
             result.append(text[i:item.position])
@@ -168,8 +168,8 @@ class Finder(object):
         return ''.join(result)
 
     def item_at(self, pos, length=1):
-        search_items = self.search_items.values()
-        positions = self.search_items.keys()
+        search_items = list(self.search_items.values())
+        positions = list(self.search_items.keys())
         index = bisect.bisect_left(positions, pos) - 1
         end = bisect.bisect_right(positions, pos + length)
         while index < end:
@@ -250,10 +250,9 @@ class Finder(object):
             self.replace_items = collections.OrderedDict(sorted(self.replace_items.items(), key=lambda t: t[0]))
         _replace_items = collections.OrderedDict()
 
-        values = self.replace_items.values()
-        i, step, length = 0, 0, len(values)
+        i, step, length = 0, 0, len(self.replace_items)
         result = 0
-        for item in values:
+        for item in self.replace_items.values():
             if cancel:
                 break
             result = result + (item.position - i)
