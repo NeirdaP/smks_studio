@@ -308,7 +308,7 @@ class SubmitGroup(muster_submit.MusterSubmitGroup):
         def _submit_job(
                 self, muster, project_name, project_tools_path, dept,
                 scene_object, vrak_object, output_path, maya_project_path,
-                settings_dict
+                settings_dict, environment, muster_template_params
         ):
             version = settings_dict['version']
             render_eids = settings_dict['render.vrak_render_eids']
@@ -325,17 +325,17 @@ class SubmitGroup(muster_submit.MusterSubmitGroup):
             packet_size = settings_dict['job.packet_size']
             paused = settings_dict['job.paused']
 
-            env = scene_object.maya_edit.get_render_env()
+            template_id = int(environment.muster_template.get_template_id())
 
-            job_id = muster.submit_vray_job(
-                dept, project_tools_path,
+            job_ids = muster.submit_vray_job(
+                template_id, dept, project_tools_path,
                 scene_object, vrak_object, output_path, version, maya_project_path,
                 render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
                 first=first, last=last, step=step, image_extension=image_extension,
-                image_width=image_width, image_height=image_height, env=env,
-                pools=pools, priority=priority, packet_size=packet_size, paused=paused
+                image_width=image_width, image_height=image_height, environment=environment,
+                template_params=muster_template_params, pools=pools, priority=priority, packet_size=packet_size, paused=paused
             )
-            return job_id
+            return job_ids
 
 
 class RenderMontage(flow.Object):

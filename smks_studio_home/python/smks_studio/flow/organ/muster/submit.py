@@ -24,13 +24,15 @@ import contextlib
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ..utils.html import html_table
+
+from smks_kabaret.flow import VirtualChild
+
+from smks_studio.flow.organ.action.environment import Environment
+
 
 #
 #    SETTING VALUE (value that have a default and can reset)
 #
-
-
 class UseDefaultValueAction(flow.Action):
     
     _value = flow.Parent()
@@ -690,35 +692,11 @@ class ResetAllSettingsAction(flow.Action):
             return
         self._settings.reset()
 
-
-class MusterSubmitSettings(flow.Object):
-
-    _muster_group = flow.Parent()
-
-    reset_all_settings = flow.Child(ResetAllSettingsAction)
-
-    def get_muster_group(self):
-        return self._muster_group
-
-    def reset(self):
-        '''
-        Must be implemented to make all setting value use the default.
-        '''
-        raise NotImplementedError()
-
-    def as_dict(self):
-        '''
-        Must be implemented to return a dict with all settings.
-        '''
-        raise NotImplementedError()
-
 #
 #
 #    THE SUBMIT ACTION
 #
 #
-
-
 class OpenMuster(flow.Action):
 
     CANCEL, OK = 'Close', 'Open Muster'
@@ -805,6 +783,8 @@ class MusterJob(flow.Object):
     timestamp = flow.Param().ui(editor='datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
     settings = flow.Param().ui(editable=False)
+    environment = VirtualChild(Environment)
+
 
 class _SetNbJobDisplayAction(flow.Action):
     
@@ -835,7 +815,8 @@ class SetNbJobDisplayAction_50(_SetNbJobDisplayAction):
         
 class SetNbJobDisplayAction_ALL(_SetNbJobDisplayAction):
     NB = -1
-        
+
+
 class MusterJobs(flow.Map):
         
     _muster_group = flow.Parent()
@@ -863,7 +844,15 @@ class MusterJobs(flow.Map):
             for setting_col in setting_cols:
                 row[self.nice_setting_name(setting_col)] = settings.get(setting_col)
 
-    
+    def get_job_from_id(self, id):
+        job_entry_name = 'Job%s' % id
+        return self.get_mapped(job_entry_name)
+
+    def add(self, id, object_type=None):
+        job_entry_name = 'Job%s' % id
+        return self.add(job_entry_name)
+
+
 class MusterSubmitGroup(flow.Object):
     
     ICON = 'muster8'
@@ -880,6 +869,9 @@ class MusterSubmitGroup(flow.Object):
         '''
         Must return an instance of MusterSubmitSettings
         '''
+        raise NotImplementedError()
+
+    def get_environment(self, scene_object):
         raise NotImplementedError()
     
     def get_settings_summary(self, settings_dic):
@@ -949,6 +941,8 @@ class MusterSubmitGroup(flow.Object):
         return self.root().project().get_default_settings().maya
 
     def do_submit(self):
+        import json
+
         project = self.root().project()
         muster = project.muster
         project_name = self.get_project_name()
@@ -959,26 +953,36 @@ class MusterSubmitGroup(flow.Object):
         output_path = self.get_output_path()
         maya_project_path = self.get_maya_settings().project_path.get()
         settings = self.get_settings().as_dict()
-        
+        environment = self.get_environment(scene_object)
+
+        template_params = {
+            'KABARET_CLUSTER_ARGS':
+                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+            'ENV_OID': ('string', environment.oid()),
+            'JOBS_OID': ('string', self.jobs.oid()),
+        }
+
         job_ids = self._submit_job(
             muster, project_name, project_tools_path, dept, 
             scene_object, vrak_object, output_path, maya_project_path, 
-            settings
+            settings, environment, template_params
         )
         
         for job_id in job_ids:
-            job_entry_name = 'Job%s' % (job_id,)
-            job = self.jobs.add(job_entry_name)
+            job = self.jobs.add(job_id)
             job.job_id.set(job_id)
             job.timestamp.set(time.time())
             job.user.set(getpass.getuser())
             job.settings.set(settings)
+            if environment:
+                VirtualChild.override_child_type(job.environment, environment.__class__)
+                job.environment.copy(environment)
         return job_ids
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, output_path, maya_project_path,
-            settings_dict,
+            settings_dict, environment, muster_template_params
         ):
         '''
         Must call muster.submit_***() and return the id of the created job
