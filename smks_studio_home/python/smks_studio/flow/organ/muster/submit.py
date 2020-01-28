@@ -850,7 +850,7 @@ class MusterJobs(flow.Map):
 
     def add(self, id, object_type=None):
         job_entry_name = 'Job%s' % id
-        return self.add(job_entry_name)
+        return super(MusterJobs, self).add(job_entry_name)
 
 
 class MusterSubmitGroup(flow.Object):
