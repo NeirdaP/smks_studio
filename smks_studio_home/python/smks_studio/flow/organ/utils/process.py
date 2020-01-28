@@ -1,0 +1,39 @@
+
+def watch_process(process, on_process_ended, timeout=-1):
+    """
+    Watch a process created by subprocess module and call a function at the end of the process
+    :param process:
+    :param on_process_ended: Callable(process, bool). This handler is called with True if the process end without any problems and
+    False otherwise
+    :param timeout: Time in seconds. if greater than 0, kill the process after this delay
+    :return:
+    """
+    import time
+    import sys
+
+    try:
+        start = time.time()
+        while process and process.returncode is None:
+            time.sleep(0.5)
+            for stream in [process.stdout]:
+                line = stream.readline()
+                while line:
+                    line = line.decode("utf-8")
+                    if 'FATAL' in line.upper():
+                        raise RuntimeError(line)
+                    sys.stdout.write(line)
+                    line = stream.readline()
+            process.stdin.write(' \n')  # check if process is yet available
+            if (time.time() - start) > timeout > 0:
+                raise RuntimeError('Timeout reached: process aborted')
+    except (OSError, IOError, RuntimeError):
+        import traceback
+        traceback.print_exc()
+        on_process_ended(process, False)
+        if process and process.returncode is None:
+            try:
+                process.terminate()
+            except OSError:
+                pass
+        raise
+    on_process_ended(process, True)
