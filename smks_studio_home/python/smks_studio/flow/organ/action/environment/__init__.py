@@ -518,8 +518,8 @@ class Environment(flow.Object):
         return True, "Ready (exec: %s)" % executable
 
     def copy(self, other_env):
-        self.version.set(other_env.get())
-        self.install_path.set(other_env.get())
+        self.version.set(other_env.version.get())
+        self.install_path.set(other_env.install_path.get())
 
 
 class CustomEnvironment(Environment):
