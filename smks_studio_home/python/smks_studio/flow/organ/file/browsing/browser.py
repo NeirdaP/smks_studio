@@ -15,6 +15,9 @@ from ...action.edit_action import EditAction, ExploreEditAction, ExtensionBasedE
 from ..video import VLC, QuickTime, MediaPlayerClassic, ConvertVideoAction
 
 
+IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
+
+
 class ExploreBrowserAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
@@ -292,6 +295,7 @@ class OpenAction(ExtensionBasedEditAction):
         path = self._file.full_path.get()
         return path.replace('/', '\\')
 
+
 class TextEditAction(TextEditorsAction):
 
     def _get_edited_path(self, button):
@@ -410,6 +414,7 @@ class BABPDPlayer(PDPlayer):
         info = dict()
         shot = self._get_shot()
         if shot:
+            info["frame_start"] = 0
             info["frame_rate"] = shot.get_settings().image.frame_rate.get()
         return OrderedDict((
             (path, info) for path in self._get_edited_paths(button)
@@ -469,6 +474,264 @@ class BABPDPlayer(PDPlayer):
             begin = wa_end
         command += ["--timeline=%d" % wa_end, "--fps=%s" % fps, "--wa_begin=0", "--wa_end=%d" % wa_end]
         return command
+
+
+class BABImageType(flow.values.ChoiceValue):
+
+    BLAST, LIGHTING, COMPO, POLISH, ALL = "Blast", "Lighting", "Compo", "Polish", "Maxi Best-Of"
+    CHOICES = [BLAST, LIGHTING, COMPO, POLISH, ALL]
+
+    def __init__(self, parent, name):
+        super(BABImageType, self).__init__(parent, name)
+        self.enable_all = True
+
+    @classmethod
+    def default(cls):
+        return cls.BLAST
+
+    @staticmethod
+    def _is_image(filename):
+        return any((filename.endswith(extension) for extension in IMG_EXTS))
+
+    @staticmethod
+    def get_images_folder(folder):
+        files = os.listdir(folder)
+        if not any((BABImageType._is_image(filename) for filename in files)) and "rgba" in files:
+            return os.path.join(folder, "rgba")
+        return folder
+
+    @staticmethod
+    def _blast_folder(shot):
+        return shot.anim.blast.folder.get_valid_dirname()
+
+    @staticmethod
+    def _lighting_folder(shot):
+        layers = sorted(shot.lighting.layers.mapped_names())
+        if not layers:
+            return ""
+        if "Render_RGB" in layers:
+            products = shot.lighting.layers.get_mapped("Render_RGB").products()
+        else:
+            products = shot.lighting.layers.get_mapped(layers[0]).products()
+        for product_name in products:
+            if ".rgb" in product_name:
+                folder = products[product_name][1]
+                return folder
+        product_names = list(sorted(products.keys()))
+        return products[product_names[0]][1]
+
+    @staticmethod
+    def _compo_folder(shot):
+        if "Out" in shot.comp.layers.mapped_names():
+            folder = shot.comp.layers.get_mapped("Out").get_valid_dirname()
+        else:
+            folder = shot.comp.layers.mapped_items()[0].get_valid_dirname()
+        return BABImageType.get_images_folder(folder)
+
+    @staticmethod
+    def _polish_folder(shot):
+        return shot.polish.render.get_valid_dirname()
+
+    def folder_getter(self, type=None):
+        if type is None or type not in self.CHOICES:
+            type = self.get()
+        if type == BABImageType.LIGHTING:
+            return self._lighting_folder
+        if type == BABImageType.COMPO:
+            return self._compo_folder
+        if type == BABImageType.POLISH:
+            return self._polish_folder
+        return self._blast_folder
+
+    def all_folder_getters(self):
+        return [(type, self.folder_getter(type)) for type in self.CHOICES[:-1]]
+
+
+class ExportBABAction(flow.Action):
+
+    preset = flow.Param("Default")
+    output_path = flow.Param("")
+
+    CANCEL, OK = "Cancel", "Export !"
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return []
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        print("You click on me ! Awesome ! %s" % self.output_path.get())
+
+
+class BABBlenderContext(flow.Object):
+
+    _bab_action = flow.Parent()
+
+    export = flow.Child(ExportBABAction)
+
+    @classmethod
+    def get_pattern_from_sequence_directory(cls, source_path):
+        pattern = ''
+        start_number, end_number = -1, -1
+        if os.path.isdir(source_path):
+            files = os.listdir(source_path)
+        elif os.path.isfile(source_path):
+            files = [os.path.basename(source_path)]
+        else:
+            return ""
+        for file in files:
+            if any((file.endswith(ext) for ext in IMG_EXTS)):
+                for i in range(len(file)-1, 0, -1):
+                    if file[i].isdigit():
+                        end_number = start_number = i
+                        while file[start_number].isdigit():
+                            start_number = start_number - 1
+                        break
+                if start_number > 0:
+                    pattern = file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
+                break
+        return pattern
+
+    def load_images_clip(self, seqs, source_path, start, end, name="Seq", position=0):
+        if os.path.isfile(source_path):
+            directory = os.path.dirname(source_path)
+        else:
+            directory = source_path
+        pattern = self.get_pattern_from_sequence_directory(source_path)
+        if not pattern:
+            return None
+        image_seq = seqs.new_image(name=name,
+                                   filepath=os.path.abspath(os.path.join(directory, pattern % start)), channel=2,
+                                   frame_start=position)
+        image_seq.frame_final_duration = 1
+        for i in range(start + 1, end + 1):
+            image_seq.elements.append(pattern % i)
+        image_seq.blend_type = 'ALPHA_OVER'
+
+        return image_seq
+
+    def load(self):
+        import sys
+        import os
+        import bpy
+        import time
+
+        argv = sys.argv
+        argv = argv[argv.index("--") + 1:]
+
+        session = self.root().session()
+        session.create_view(bl_space_type="SEQUENCE_EDITOR")
+
+        bpy.context.scene.sequence_editor.use_cache_final = False
+        bpy.context.scene.sequence_editor.use_cache_raw = True
+
+        bpy.context.preferences.system.memory_cache_limit = 12288
+        frame_end = 0
+        seqs = bpy.context.scene.sequence_editor.sequences
+        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
+        try:
+            os.makedirs(proxy_dir)
+        except OSError:
+            pass
+        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
+        bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
+        for area in bpy.data.screens["Default"].areas:
+            for space in area.spaces:
+                if isinstance(space, bpy.types.SpaceSequenceEditor):
+                    space.proxy_render_size = "PROXY_50"
+
+        for path, start, end, name, position in self._bab_action.get_images(argv):
+            clip = self.load_images_clip(seqs, path, start, end, name, start)
+            if clip:
+                clip.use_proxy = True
+                clip.proxy.build_25 = False
+                clip.proxy.build_50 = True
+                clip.proxy.build_75 = False
+                clip.proxy.build_100 = True
+                frame_end = max(frame_end, end)
+                time.sleep(0.05)
+
+        bpy.context.scene.frame_end = frame_end
+        bpy.ops.sequencer.rebuild_proxy()
+        time.sleep(1)
+
+
+class BABBlender(EditAction):
+
+    ICON = 'blender'
+
+    _blender_context = flow.Child(BABBlenderContext)
+
+    OK = 'Open BAB'
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r"I:\bin\Blender Foundation\Blender\blender.exe"
+
+    def allow_context(self, context):
+        try:
+            next(iter(self.get_images([])))
+            return True
+        except StopIteration:
+            return False
+
+    def get_images(self, argv):
+        """
+        :param argv: arguments passed to Blender
+        :return: list of tuples describing images sequences to load ( path, start, end, name, position )
+        """
+        raise NotImplementedError()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.OK]
+
+    def _get_context_node(self, button):
+        return self._blender_context
+
+    def get_environment_dict(self, button, for_rendering=False):
+        import smks_studio
+        env = super(BABBlender, self).get_environment_dict(button, for_rendering)
+        env["KABARET_CONTEXT_OID"] = str(self._blender_context.oid())
+        env["PYTHONPATH"] = os.path.dirname(os.path.dirname(smks_studio.__file__))
+        return env
+
+    def _get_blender_arguments(self, button):
+        return []
+
+    def _get_command_args(self, button):
+        from smks_studio.flow.organ.organ_procs.blender import run_startup
+        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import shutil
+
+        executable = self._get_executable(button)
+
+        blender_dir = os.path.join(os.path.dirname(executable))
+        for element in os.listdir(blender_dir):
+            if element.startswith("2."):
+                blender_dir = os.path.join(blender_dir, element)
+                break
+        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
+        if os.path.isdir(template_directory):
+            shutil.rmtree(template_directory)
+
+        try:
+            os.makedirs(os.path.dirname(template_directory))
+        except OSError:
+            pass
+
+        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
+
+        return [executable, "--app-template", "SMKS_BAB", "--python", run_startup.__file__.replace(".pyc", ".py"),
+                "--"] + self._get_blender_arguments(button)
 
 
 class VersionChoice(flow.values.ChoiceValue):

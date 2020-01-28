@@ -13,7 +13,7 @@ if __name__ == '__main__':
         spec = importlib.util .spec_from_file_location("startup", script_path)
         startup = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(startup)
-        startup.generic_init()
+        startup.main()
 
 
     Timer(0.1, run_startup).start()
