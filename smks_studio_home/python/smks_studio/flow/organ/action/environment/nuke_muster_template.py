@@ -10,39 +10,45 @@ import re
 
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
-SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio_test\smks_studio_home\python"
+SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\Python37KBR"
 
 
-def install_python_environment():
+def install_python_environment(job=None):
     import os
     import sys
 
     system_python_dir = os.getenv("PYTHONDIR", DEFAULT_PYTHON_DIR)
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
-        log("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
         return
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    log("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % activate_this + "=" * 20)
     exec(open(activate_this).read(), {'__file__': activate_this})
-    sys.path.append(SMKS_PYTHON_PATH)
 
+    smks_path = SMKS_PYTHON_PATH
+    if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
+        smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
+    sys.path.append(smks_path)
+    return smks_path
 
 def log(message):
     from datetime import datetime
     import platform
     import sys
+    import os
 
     now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-    log_folder = r'L:\__TEMP__\fire\muster'
+    log_folder = r'L:\__TEMP__\fire\muster\%s' % platform.node()
+    try:
+        os.makedirs(log_folder)
+    except OSError:
+        pass
     log_file = os.path.join(log_folder, now + '.log')
     with open(log_file, 'a') as fp:
-        fp.write("%s: OS: %s machine: %s\n" % (sys.executable, platform.platform(), platform.node()))
+        fp.write("%s: OS: %s" % (sys.executable, platform.platform()))
         if message:
             fp.write(message)
             fp.write('\n')
-
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
 
@@ -66,15 +72,17 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
                 cluster_args = json.loads(cluster_args)
 
                 self.cmds.Cluster.connect(*cluster_args)
-                self.env_oid = ""
-                self.env = None
+                self.env_oid = job.attributeGetString("ENV_OID")
+                self.env = self.get_actor('Flow').get_object(self.env_oid)
 
             def get_executable(self, job):
                 # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
                 try:
-                    return self.env.find_exe()
+                    executable = self.env.find_exe()
+                    log(executable)
+                    return executable
                 except Exception as err:
                     import traceback
                     import time
@@ -89,7 +97,7 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         self.session = None
 
         MTemplateAPI.MTemplate.__init__(self)
-        self.setID(4098)
+        self.setID(4096)
         self.setName("SMKS Nuke")
         self.setIconFilename("nuke.png")
         self.setDescription("Nuke render")
@@ -184,18 +192,18 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         renderCmd += " -x \"" + job.attributeGetString(manager.resolveMappingToJob(self.getID(), "NUKEFILENAME")) + "\""
         return renderCmd
 
+    def onBuildAdditionalParameters(self, attributes):
+        renderCmd = ""
+        if (attributes.isEnabled("CUSTOM_FLAGS")):
+            renderCmd += attributes.getString("CUSTOM_FLAGS")
+        return renderCmd
+
     def onGetApplicationPath(self, job, chunk, clientTemplatePreferences, pathOut):
+        pathOut.setString(clientTemplatePreferences['NUKEAPP'])
         if not self.session:
             self.session = self.WorkerSession(job)
         pathOut.setString(self.session.get_executable(job))
         return MTemplateAPI.MTemplateError()
-
-    def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
-        if not self.session:
-            self.session = self.WorkerSession(job)
-        pathOut.setString(os.path.dirname(self.session.get_executable(job)))
-        return MTemplateAPI.MTemplateError()
-
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
         pathOut.setString(clientTemplatePreferences['NUKEHOME'])
@@ -271,6 +279,9 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         return MTemplateAPI.MTemplateError()
 
     def onCheckExitCode(self, job, chunk, clientTemplatePreferences, exitCode):
+        if self.session:
+            del self.session
+            self.session = None
         if exitCode != 0:
             return MTemplateAPI.MTemplateError(exitCode, "Exit code %d different from expected 0 value" % exitCode,
                                                MTemplateAPI.MTemplateError.kTemplateErrorTypeWarning)
@@ -298,22 +309,27 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
         return environment
 
-    def onApplicationFinder(self,moduleRegExp,moduleTag):
-        ''' Search nuke '''
-        moduleTag.setString("Nuke")
+    def onApplicationFinder(self, moduleRegExp, moduleTag):
         platform = MClientAPI.GetPlatform()
-        moduleRegExp.setString("Nuke\d+\.\dv\d+.*?")
+        ''' Search maya.exe '''
+        if platform == MClientAPI.kPlatformWindows:
+            moduleRegExp.setString("mayabatch.exe")
+        elif platform == MClientAPI.kPlatformOSX:
+            moduleRegExp.setString("mayabatch")
+        elif platform == MClientAPI.kPlatformLinux:
+            moduleRegExp.setString("maya")
+        moduleTag.setString("Maya")
         return MTemplateAPI.kTemplateScanModule
 
-    def onFindApplication(self,basePath,clientTemplatePreferences):
+    def onFindApplication(self, basePath, clientTemplatePreferences):
         pass
 
-    def onModuleFound(self,moduleExec,modulePath,clientTemplatePreferences):
+    def onModuleFound(self, moduleExec, modulePath, clientTemplatePreferences):
         platform = MClientAPI.GetPlatform()
         basePath = modulePath.getString()
         baseModule = moduleExec.getString()
         clientTemplatePreferences["NUKEHOME"] = basePath
-        clientTemplatePreferences["NUKEAPP"] = os.path.join(basePath ,baseModule)
+        clientTemplatePreferences["NUKEAPP"] = os.path.join(basePath, baseModule)
         return 1
 
 

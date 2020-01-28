@@ -15,6 +15,8 @@ from .shared_vrak import SharedVraks
 from .sequence import Sequences
 from .batch import Deliveries
 
+from ...file.browsing.browser import BABImageType, BABBlender
+
 from ...utils.flow_utils import SyncWithDiskAction
 
 
@@ -39,6 +41,45 @@ class CreateEditCutAction(flow.Action):
         self.message.set('Cut %r created.' % (cut_name,))
 
 
+class FilmBABBlender(BABBlender):
+
+    _film = flow.Parent()
+    images = flow.Param(BABImageType.default(), BABImageType)
+
+    def _get_shots_images(self, sequence, shot_folder_getter):
+        import os
+        bab_shots = []
+        for shot in sequence.shots.mapped_items():
+            shot_index = shot.montage.index.get()
+            images_path = shot_folder_getter(shot)
+            if os.path.exists(images_path):
+                bab_shots.append((shot_index, shot.montage.first.get(), shot.montage.last.get(), images_path, shot.name()))
+        return [x[1:] for x in sorted(bab_shots, key=lambda x: x[0])]
+
+    def get_images(self, argv):
+        images_type = None
+        if argv:
+            images_type = argv[0]
+        if images_type != self.images.ALL:
+            shot_folders = [(images_type, self.images.folder_getter(images_type))]
+        else:
+            shot_folders = self.images.all_folder_getters()
+
+        for sequence in self._film.sequences.mapped_items():
+            layout = sequence.layout
+            yield layout.blast.folder.get_valid_dirname(), layout.montage.first.get(), layout.montage.last.get(), \
+                  "Layout", layout.montage.first.get()
+            for bab_type, shot_folder_getter in shot_folders:
+                for start, end, path, name in self._get_shots_images(sequence, shot_folder_getter):
+                    yield path, start, end, "%s %s" % (bab_type, name), start
+
+    def _get_edited_object(self):
+        return self._film
+
+    def _get_blender_arguments(self, button):
+        return [self.images.get()]
+
+
 class Film(flow.Object, FolderMixin):
     
     ICON = 'sequence'
@@ -51,6 +92,7 @@ class Film(flow.Object, FolderMixin):
     create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
     settings = flow.Child(Settings)
     batches = flow.Child(Deliveries)
+    open_blender_bab = flow.Child(FilmBABBlender)
 
     def get_settings(self):
         return self.settings
