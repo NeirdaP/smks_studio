@@ -10,11 +10,11 @@ import re
 
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
-SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio_test\smks_studio_home\python"
+SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\Python37KBR"
 
 
-def install_python_environment():
+def install_python_environment(job=None):
     import os
     import sys
 
@@ -24,27 +24,15 @@ def install_python_environment():
         return
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
     exec(open(activate_this).read(), {'__file__': activate_this})
-    sys.path.append(SMKS_PYTHON_PATH)
 
-
-def log(message):
-    from datetime import datetime
-    import platform
-    import sys
-
-    now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-    log_folder = r'L:\__TEMP__\fire\muster'
-    log_file = os.path.join(log_folder, now + '.log')
-    with open(log_file, 'a') as fp:
-        fp.write("%s: OS: %s machine: %s\n" % (sys.executable, platform.platform(), platform.node()))
-        if message:
-            fp.write(message)
-            fp.write('\n')
+    smks_path = SMKS_PYTHON_PATH
+    if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
+        smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
+    sys.path.append(smks_path)
+    return smks_path
 
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
-
-
 class KabaretTemplate(MTemplateAPI.MTemplate):
 
     def __init__(self):
@@ -67,28 +55,52 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                 self.env_oid = ""
                 self.env = None
 
+            @staticmethod
+            def muster_log(message, job=None):
+                from datetime import datetime
+                import platform
+                import sys
+                import os
+
+                if job is not None:
+                    job_name = job.getName()
+                else:
+                    job_name = "Server"
+                now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
+                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name, platform.node())
+                try:
+                    os.makedirs(log_folder)
+                except OSError:
+                    pass
+                log_file = os.path.join(log_folder, now + '.log')
+                with open(log_file, 'a') as fp:
+                    fp.write("%s: OS: %s" % (sys.executable, platform.platform()))
+                    if message:
+                        fp.write(message)
+                        fp.write('\n')
+
             def get_executable(self, job):
                 # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
                 try:
                     executable = os.path.abspath(os.path.join(self.env.install_path.get(), 'bin', 'render.exe'))
-                    log(executable)
+                    self.muster_log(executable, job)
                     return executable
                 except Exception as err:
                     import traceback
                     import time
 
-                    log('----------- CLIENT ACTION ERROR TRACE --------------')
+                    self.muster_log('----------- CLIENT ACTION ERROR TRACE --------------', job)
                     traceback.print_exc()
-                    log('-------------------------------------------------')
-                    log('logging error in client action: %s' % err)
+                    self.muster_log('-------------------------------------------------', job)
+                    self.muster_log('logging error in client action: %s' % err, job)
                 return None
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(2048)
-        self.setName("SMKS Maya")
+        self.setID(4098)
+        self.setName("SMKS Maya Test")
         self.setIconFilename("maya.png")
         self.setDescription("Kabaret Render Manager")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -179,6 +191,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         self.addSubmissionAdditionalItem("Camera options", percentage)
 
         customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
         env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
         cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
                                                              "Specify the arguments to send to cluster", "0", 1, 0, 0)
@@ -186,6 +199,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         self.addSubmissionAdditionalItem("Custom flags",customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
+        self.addSubmissionItem(smks_path)
 
         ''' Windows support '''
         self.platformWindows.setPlatformEnabled(1)
@@ -327,6 +341,28 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
         ''' virtual functions overrides '''
 
+    @staticmethod
+    def make_bat(job, environment, cmd):
+        from datetime import datetime
+        import platform
+        import sys
+        import os
+
+        now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
+        log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job.getName(), platform.node())
+        try:
+            os.makedirs(log_folder)
+        except OSError:
+            pass
+        log_file = os.path.join(log_folder, now + '.bat')
+        with open(log_file, 'w') as fp:
+            fp.write("%% %s: OS: %s" % (sys.executable, platform.platform()))
+            for key, value in environment.map.items():
+                fp.write("SET %s=%r" % (key, value))
+                fp.write('\n')
+            fp.write(cmd)
+            fp.write('\n')
+
     def onFieldChanged(self, fieldName, fieldValue, fieldsToChange):
         ''' Tell Console/web server to change the value of the project path and the frames destination with the values according '''
         if fieldName == "MAYAFILENAME":
@@ -340,26 +376,6 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                                         MTemplateAPI.MTemplateItemEvent.kTemplateItemFieldsActivationNone)
                 fieldsToChange.addEvent("MAYADESTINATION", projectPath + separator + "images",
                                         MTemplateAPI.MTemplateItemEvent.kTemplateItemFieldsActivationNone)
-
-    def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
-        renderCmd = "-r vray"
-        if job.attributeIsEnabled("RENDERTHREADS"):
-            renderCmd += " -threads " + job.attributeGetString("RENDERTHREADS") + " "
-        else:
-            renderCmd += " -threads " + clientTemplatePreferences['RENDERTHREADS'] + " "
-        renderCmd += " -proj \"" + job.attributeGetString(
-            manager.resolveMappingToJob(self.getID(), "MAYAPROJECTPATH")) + "\""
-        if job.attributeIsEnabled(manager.resolveMappingToJob(self.getID(), "MAYADESTINATION")):
-            renderCmd += " -rd \"" + job.attributeGetString(
-                manager.resolveMappingToJob(self.getID(), "MAYADESTINATION")) + "\""
-        renderCmd += " -s " + '%.3f' % chunk.getStartFrame()
-        renderCmd += " -e " + '%.3f' % chunk.getEndFrame()
-        renderCmd += " -b " + '%.3f' % chunk.getByFrame()
-        renderCmd += " " + job.attributeGetString("ADD_FLAGS")
-        renderCmd += " \"" + job.attributeGetString(
-            manager.resolveMappingToJob(self.getID(), "MAYAFILENAME")) + "\""
-
-        return renderCmd
 
     def onBuildAdditionalParameters(self, attributes):
         renderCmd = ""
@@ -504,6 +520,9 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         return MTemplateAPI.MTemplateError()
 
     def onCheckExitCode(self, job, chunk, clientTemplatePreferences, exitCode):
+        if self.session:
+            del self.session
+            self.session = None
         if exitCode == 211:
             return MTemplateAPI.MTemplateError(exitCode, "Abnormal render termination",
                                                MTemplateAPI.MTemplateError.kTemplateErrorTypeError)
@@ -514,7 +533,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
         environment = existingEnvironment
-        install_python_environment()
+        smks_path = install_python_environment(job=job)
 
         import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
 
@@ -522,11 +541,35 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         if existingEnvironment.hasValue('PYTHONPATH'):
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
         userSetup_path = os.path.dirname(maya_startup.__file__)
-        PYTHONPATH.append(SMKS_PYTHON_PATH)
+        PYTHONPATH.append(smks_path)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
 
         return environment
+
+
+    def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
+        renderCmd = "-r vray"
+        if job.attributeIsEnabled("RENDERTHREADS"):
+            renderCmd += " -threads " + job.attributeGetString("RENDERTHREADS") + " "
+        else:
+            renderCmd += " -threads " + clientTemplatePreferences['RENDERTHREADS'] + " "
+        renderCmd += " -proj \"" + job.attributeGetString(
+            manager.resolveMappingToJob(self.getID(), "MAYAPROJECTPATH")) + "\""
+        if job.attributeIsEnabled(manager.resolveMappingToJob(self.getID(), "MAYADESTINATION")):
+            renderCmd += " -rd \"" + job.attributeGetString(
+                manager.resolveMappingToJob(self.getID(), "MAYADESTINATION")) + "\""
+        renderCmd += " -s " + '%.3f' % chunk.getStartFrame()
+        renderCmd += " -e " + '%.3f' % chunk.getEndFrame()
+        renderCmd += " -b " + '%.3f' % chunk.getByFrame()
+        renderCmd += " " + job.attributeGetString("ADD_FLAGS")
+        renderCmd += " \"" + job.attributeGetString(
+            manager.resolveMappingToJob(self.getID(), "MAYAFILENAME")) + "\""
+
+        environment = MClientAPI.MEnvironment(True)
+        environment = self.onBuildEnvironment(job, chunk, clientTemplatePreferences, environment)
+        self.make_bat(job, environment, renderCmd)
+        return renderCmd
 
     def onApplicationFinder(self, moduleRegExp, moduleTag):
         platform = MClientAPI.GetPlatform()
