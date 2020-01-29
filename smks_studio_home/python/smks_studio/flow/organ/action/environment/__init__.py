@@ -262,6 +262,10 @@ class PluginEnvironment(flow.Object):
     def status(self, editor_version):
         return True, "Ready"
 
+    def copy(self, other_env):
+        self.active.set(other_env.active.get())
+        self.disable.set(other_env.disable.get())
+
 
 class PluginEnvironments(flow.Map):
 
@@ -297,7 +301,7 @@ class MusterTemplate(flow.values.ChoiceValue):
 
 class Environment(flow.Object):
 
-    version = flow.Param("")
+    version = CustomizableParam("")
     make_default = flow.Child(MakeDefaultAction).ui(hidden=True)
     is_default = flow.Param(False).ui(editor='bool', editable=False)
     install_path = flow.Computed()
@@ -512,6 +516,10 @@ class Environment(flow.Object):
         except RuntimeError as e:
             return False, "%r" % e
         return True, "Ready (exec: %s)" % executable
+
+    def copy(self, other_env):
+        self.version.set(other_env.version.get())
+        self.install_path.set(other_env.install_path.get())
 
 
 class CustomEnvironment(Environment):

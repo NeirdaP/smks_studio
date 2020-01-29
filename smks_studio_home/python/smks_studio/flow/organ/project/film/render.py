@@ -3,6 +3,7 @@
 import os
 import contextlib
 import logging
+import json
 
 import kabaret.flow as flow
 
@@ -577,10 +578,13 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
     def get_default_extension(self):
         return self.get_shot().get_settings().lighting_render.extension.get()
 
+    def get_environment(self, scene_object):
+        return scene_object.maya_edit.get_environment()
+
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, output_path, maya_project_path,
-            settings_dict
+            settings_dict, environment, muster_template_params
     ):
         version = settings_dict['version']
         render_eids = settings_dict['render.vrak_render_eids']
@@ -597,28 +601,29 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        environment = scene_object.maya_edit.get_environment()
         template_id = int(environment.muster_template.get_template_id())
 
         if template_id < 5:  # Mental Ray
-            job_id = muster.submit_mental_ray_job(
+            job_ids = muster.submit_mental_ray_job(
                 template_id, dept, project_tools_path,
                 scene_object, output_path, version, maya_project_path,
                 cam_names=cam_names, render_layers=[vrak_render_layer],
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
-                pools=pools, priority=priority, packet_size=packet_size, paused=paused
+                template_params=muster_template_params, pools=pools, priority=priority,
+                packet_size=packet_size, paused=paused
             )
         else:
-            job_id = muster.submit_vray_job(
+            job_ids = muster.submit_vray_job(
                 template_id, dept, project_tools_path,
                 scene_object, vrak_object, output_path, version, maya_project_path,
                 render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
-                pools=pools, priority=priority, packet_size=packet_size, paused=paused
+                template_params=muster_template_params, pools=pools, priority=priority,
+                packet_size=packet_size, paused=paused
             )
-        return job_id
+        return job_ids
 
     def _sync_from_last_job(self, logger):
         if self.jobs.mapped_names():

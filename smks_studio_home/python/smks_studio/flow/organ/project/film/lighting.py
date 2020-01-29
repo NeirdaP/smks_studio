@@ -13,6 +13,7 @@ from ...file.browsing.browser import PDPlayer
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction, SingleRunningJobs
 from ...utils.python import get_call_script
+from ...utils.process import watch_process
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 
@@ -747,6 +748,20 @@ class ExportCameraData(flow.Action):
 
     CANCEL, OK, AUTO = 'Cancel', 'Generate', '__AUTO__'
 
+    @classmethod
+    def maya_conversion_end(cls, process, succeed):
+        if succeed:
+            logging.getLogger("kabaret.smks_studio.lighting").info("Export of camera into Maya scene succeed !")
+        else:
+            logging.getLogger("kabaret.smks_studio.lighting").error("Export of camera into Maya scene failed !")
+
+    @classmethod
+    def alembic_conversion_end(cls, process, succeed):
+        if succeed:
+            logging.getLogger("kabaret.smks_studio.lighting").info("Export of camera into Alembic scene succeed !")
+        else:
+            logging.getLogger("kabaret.smks_studio.lighting").error("Export of camera into Alembic scene failed !")
+
     def needs_dialog(self):
         self.exr_folder.refresh()
         if self.exr_folder.choices():
@@ -819,10 +834,12 @@ class ExportCameraData(flow.Action):
         if os.path.exists(alembic_output):
             self.remove_file(alembic_output, os.path.dirname(folder_path))
 
-        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
+        process = subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
                           maya_output, '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
-        subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
+        watch_process(process, self.maya_conversion_end)
+        process = subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
                           alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
+        watch_process(process, self.alembic_conversion_end)
 
 
 class OnValidateOptions(flow.Object):

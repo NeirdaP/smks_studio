@@ -117,6 +117,12 @@ class CustomPluginEnvironment(PluginEnvironment):
             return False, "Cannot find %r or scripts folder" % self.plugin_module.get()
         return True, "Ready (Directory: %s)" % path
 
+    def copy(self, other_env):
+        super(CustomPluginEnvironment, self).copy(other_env)
+        self.plugin_root.set(other_env.plugin_root.get())
+        self.plugin_version.set(other_env.plugin_version.get())
+        self.plugin_module.set(other_env.plugin_module.get())
+
 
 class VrayEnvironment(PluginEnvironment):
     vray_root = flow.Param('I:/bin/_OFFICIALVRAY')
@@ -190,6 +196,12 @@ class VrayEnvironment(PluginEnvironment):
         if not get_vray_path('maya_vray'):
             return False, "Cannot find %r" % get_vray_path('maya_vray')
         return True, "Ready (Directory: %s)" % vray_dir
+
+    def copy(self, other_env):
+        super(VrayEnvironment, self).copy(other_env)
+        self.vray_root.set(other_env.vray_root.get())
+        self.vray_version.set(other_env.vray_version.get())
+        self.custom_plugins_path.set(other_env.custom_plugins_path.get())
 
 
 class VrayNextEnvironment(VrayEnvironment):
@@ -283,6 +295,11 @@ class BCSEnvironment(PluginEnvironment):
             return False, "Cannot find %r" % get_bcs_path('DPK_bcs')
 
         return True, "Ready (Directory: %s)" % bcs_root
+
+    def copy(self, other_env):
+        super(BCSEnvironment, self).copy(other_env)
+        self.bcs_root.set(other_env.bcs_root.get())
+        self.bcs_version.set(other_env.bcs_version.get())
 
 
 class SOuPEnvironment(PluginEnvironment):
@@ -414,6 +431,11 @@ class YetiEnvironment(PluginEnvironment):
             return False, "Cannot find %r" % get_yeti_path('bin')
 
         return True, "Ready (Directory: %s)" % yeti_dir
+
+    def copy(self, other_env):
+        super(YetiEnvironment, self).copy(other_env)
+        self.yeti_root.set(other_env.yeti_root.get())
+        self.yeti_version.set(other_env.yeti_version.get())
 
 
 class PluginChoices(flow.values.ChoiceValue):
@@ -694,3 +716,12 @@ class MayaEnvironment(Environment):
         ok, status_message = super(MayaEnvironment, self).status()
         return (ok and all(plugins_valid)), '\n'.join(["Maya: " + status_message] + plugins_status)
 
+    def copy(self, other_env):
+        super(MayaEnvironment, self).copy(other_env)
+        self.script_root_path.set(other_env.script_root_path.get())
+        self.muster_template.set(other_env.muster_template.get())
+        self.additionnal_python_path.set(other_env.additionnal_python_path.get())
+        self.plugins.clear()
+        for plugin in other_env.plugins.mapped_items():
+            self_plugin = self.plugins.add(plugin.name(), plugin.__class__)
+            self_plugin.copy(plugin)
