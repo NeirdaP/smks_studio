@@ -78,7 +78,6 @@ class TD_Render(Render):
         with open(bat_file_path, 'w') as fh:
             fh.write(bat_file_content)
 
-
     def _configure_maya_export_vrscene(self, exec_context):
         '''
         Configure maya to export vrscene file.
@@ -91,8 +90,9 @@ class TD_Render(Render):
         # Manage folders
         scenename = maya.cmds.file(q=True, sn=True)
         foldername = scenename.replace('\\', '/').split('/')[-1].split('.')[0]
-        folderpath = self.export_path+'/'+foldername.replace('//','/')+'/'
-        file_path = self.export_path+'/'+foldername+'/'+foldername+'.vrscene'
+        export_path = str(self.export_path.get())
+        folderpath = export_path +'/'+foldername.replace('//','/')+'/'
+        file_path = export_path +'/'+foldername+'/'+foldername+'.vrscene'
         if not os.path.exists(folderpath):
             os.makedirs(folderpath)
 
