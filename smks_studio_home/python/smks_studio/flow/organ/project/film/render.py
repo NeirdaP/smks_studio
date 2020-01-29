@@ -152,6 +152,7 @@ class RenderLayer(ReviewableFolder):
                 files.append(file)
 
         matcher = seq_matcher()
+        prefix = self.name()
         for file in sorted(files):
             basename = os.path.basename(file)
             if not file.endswith('mov') and not file.endswith('avi') and not file.endswith('mp4'):
@@ -159,13 +160,15 @@ class RenderLayer(ReviewableFolder):
                 if match:
                     basename = basename.split(match.group(), 1)[0]
                     frame = int(match.group(2))
+                    key = basename.split(prefix, 1)[-1]
                     if basename not in products:
-                        products[basename] = (basename, file, frame, frame, self.oid())
+                        products[key] = (basename, file, frame, frame, self.oid())
                     else:
-                        product = products[basename]
-                        products[basename] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
+                        product = products[key]
+                        products[key] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
             else:
-                products[basename] = (basename, file, -1, -1, self.oid())
+                key = basename.split(prefix, 1)[-1]
+                products[key] = (basename, file, -1, -1, self.oid())
         self._products_info.set(products)
 
     def has_products(self):

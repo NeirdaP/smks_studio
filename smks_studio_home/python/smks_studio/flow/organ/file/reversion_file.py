@@ -976,9 +976,11 @@ class _Reversion_MIXIN(object):
             else:
                 sum_up = '<table><tr>' \
                          '<td valign=\"middle\"><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'unlock')
-                sum_up += "<td valign=\"middle\"><font color='#9BA'> Ready</font>"
+                sum_up += "<td valign=\"middle\"><font color='#9BA'> Available</font>"
                 if not self.is_validated():
                     sum_up += "<br/>\n<font color='#F85'> Last version not validated.</font>"
+                else:
+                    sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
                 sum_up += "</td></tr></table>"
         return sum_up
 
@@ -1410,9 +1412,11 @@ class ReversionFile(_Reversion_MIXIN, File):
                         owner = ("#F85", locker)
                     sum_up = "<font color='%s'>%s lock this file.</font>" % owner
                 else:
-                    sum_up = "<font color='#9CA'>Ready for edit.</font>"
+                    sum_up = "<font color='#9CA'>Available.</font>"
                     if not self.is_validated():
                         sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
+                    else:
+                        sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
             if self.local_mode.get():
                 sum_up += "<br/>\n<font color='#AB5'>Local Mode Activated (Dependencies in local disk)</font>"
             self.sum_up.set("<h4>%s</h4>" % sum_up)
@@ -1485,9 +1489,11 @@ class ReversionFolder(_Reversion_MIXIN, Folder):
                         owner = ("#F85", locker)
                     sum_up = "<font color='%s'>%s lock this file.</font>" % owner
                 else:
-                    sum_up = "<font color='#9CA'>Ready for edit.</font>"
+                    sum_up = "<font color='#9CA'>Available.</font>"
                     if not self.is_validated():
                         sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
+                    else:
+                        sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
             self.sum_up.set("<h4>%s</h4>" % sum_up)
         else:
             return super(ReversionFolder, self).compute_child_value(child_value)
