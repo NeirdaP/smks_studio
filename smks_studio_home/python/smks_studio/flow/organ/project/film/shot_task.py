@@ -12,37 +12,44 @@ from ...action.maya_client_actions import UseCurrentSceneAsWorkAction
 from ...file.reversion_file import ReVersionHistoryEntry
 
 
-class ShotReVersionHistoryEntry(ReVersionHistoryEntry):
-
-    _file = flow.Parent(3)
-
-    def get_maya_context(self):
-        return self._file.get_maya_context_for_revision()
-
-
 class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
 
-    _scene = flow.Parent(2)
+    _revision = flow.Parent(2)
 
     def get_work_scene(self):
-        return self._scene
+        return self._revision._file
 
 
 class MayaContextForRevision(flow.Object):
 
+    _revision = flow.Parent()
+
+    revision_date = flow.Computed().ui(editor="label", label="")
     use_current_scene_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+
+    def compute_child_value(self, child_value):
+        import time
+        if child_value is self.revision_date:
+            self.revision_date.set("<h3>%s</h3>" % time.strftime("%a, %d %b %Y %H:%M:%S", time.localtime(self._revision.time.get())))
+        else:
+            super(MayaContextForRevision, self).compute_child_value(child_value)
+
+
+class ShotMayaReVersionHistoryEntry(ReVersionHistoryEntry):
+
+    _file = flow.Parent(3)
+    _maya_context = flow.Child(MayaContextForRevision)
+
+    def get_maya_context(self):
+        return self._maya_context
 
 
 class MayaShotTaskScene(MayaScene):
     
     _shot_task = flow.Parent()
-    _maya_revision_context = flow.Child(MayaContextForRevision)
 
     def version_entry_type(self):
-        return ShotReVersionHistoryEntry
-
-    def get_maya_context_for_revision(self):
-        return self._maya_revision_context
+        return ShotMayaReVersionHistoryEntry
 
     def path_basename(self):
         ext = self.path_extension()
