@@ -208,6 +208,7 @@ def install_env():
         logging.getLogger('kabaret.smks_studio.maya').warning("No Kabaret session found !")
         return
 
+    print("Install environment: %r" % os.environ['KABARET_ENVIRONMENT_OID'])
     _SESSION.cmds.Flow.call(os.environ['KABARET_ENVIRONMENT_OID'], 'install', (), {})
 
 
