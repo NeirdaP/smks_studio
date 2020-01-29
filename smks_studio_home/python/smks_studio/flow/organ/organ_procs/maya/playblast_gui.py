@@ -890,15 +890,23 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             )
 
     def on_publish(self, blast):
-        check_message = self.playblast_panel.manager.check_blast(blast)
+        can_publish, check_message = self.playblast_panel.manager.check_blast(blast)
         if check_message:
-            button = QtWidgets.QMessageBox.warning(
-                self, 'Supa Blast - Publish', '<h3>' + check_message +
-                                              '</h3><h4>Do you still want to publish ?\n<br/>'
-                                              '(A brief message will be sent to the project director if so)</h4>',
-                QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.Yes
-            )
-            if button == QtWidgets.QMessageBox.No:
+            if can_publish:
+                button = QtWidgets.QMessageBox.warning(
+                    self, 'Supa Blast - Publish', '<h3>' + check_message +
+                                                  '</h3><h4>Do you still want to publish ?\n<br/>'
+                                                  '(A brief message will be sent to the project director if so)</h4>',
+                    QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.Yes
+                )
+                if button == QtWidgets.QMessageBox.No:
+                    return
+            else:
+                QtWidgets.QMessageBox.critical(
+                    self, 'Supa Blast - Publish', '<h3>' + check_message +
+                                                  '</h3><h4>Blast Publishing cancelled',
+                    QtWidgets.QMessageBox.Ok
+                )
                 return
         publish_message, ok = QtWidgets.QInputDialog.getText(
             self, 'Supa Blast - Publish', 'Publish Message', echo=QtWidgets.QLineEdit.Normal

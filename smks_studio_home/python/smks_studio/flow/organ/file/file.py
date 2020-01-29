@@ -1392,6 +1392,6 @@ class Folder(flow.Object, FolderMixin):
         else:
             sum_up = '<table><tr>'
             sum_up += "<td valign=\"middle\"></td>"
-            sum_up += "<td valign=\"middle\"><font color='#9BA'> Ready</font></td>"
+            sum_up += "<td valign=\"middle\"><font color='#9BA'> Available</font></td>"
             sum_up += "</tr></table>"
         return sum_up

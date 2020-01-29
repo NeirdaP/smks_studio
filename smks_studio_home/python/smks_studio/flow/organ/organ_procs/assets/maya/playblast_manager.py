@@ -1186,7 +1186,8 @@ class PlayBlastManager(object):
             if blast.seq_disk_range[0] != expected_range[0] or blast.seq_disk_range[1] != expected_range[1]:
                 warning = 'The blast range does not correspond to the montage ' \
                           'and should not be published !'
-        return warning
+                return False, warning
+        return True, warning
 
     def publish_blast(self, blast, publish_message, validate):
         maya = self._get_maya()

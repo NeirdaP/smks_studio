@@ -430,7 +430,7 @@ class FxScenes(flow.Map, FolderMixin):
                     else:
                         lock_info = 'Locked by '+locker
                 else:
-                    lock_info = 'Ready to edit'
+                    lock_info = 'Available'
             else:
                 lock_info = 'file is not reversionned :/'
         else:

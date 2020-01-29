@@ -9,20 +9,12 @@ from ...action.maya_client_actions import UseCurrentSceneAsWorkAction
 from ...file.reversion_file import ReVersionHistoryEntry
 
 
-class AssetReVersionHistoryEntry(ReVersionHistoryEntry):
-
-    _file = flow.Parent(3)
-
-    def get_maya_context(self):
-        return self._file.get_maya_context_for_revision()
-
-
 class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
 
-    _scene = flow.Parent(2)
+    _revision = flow.Parent(2)
 
     def get_work_scene(self):
-        return self._scene
+        return self._revision._file
 
 
 class MayaContextForRevision(flow.Object):
@@ -30,16 +22,21 @@ class MayaContextForRevision(flow.Object):
     use_current_scene_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
 
 
+class AssetReVersionHistoryEntry(ReVersionHistoryEntry):
+
+    _file = flow.Parent(3)
+    _maya_context = flow.Child(MayaContextForRevision)
+
+    def get_maya_context(self):
+        return self._maya_context
+
+
 class MayaTaskScene(MayaScene):
     
     _asset_task = flow.Parent()
-    _maya_revision_context = flow.Child(MayaContextForRevision)
 
     def version_entry_type(self):
         return AssetReVersionHistoryEntry
-
-    def get_maya_context_for_revision(self):
-        return self._maya_revision_context
     
     def path_basename(self):
         ext = self.path_extension()

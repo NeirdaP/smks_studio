@@ -513,6 +513,8 @@ class BABImageType(flow.values.ChoiceValue):
             products = shot.lighting.layers.get_mapped("Render_RGB").products()
         else:
             products = shot.lighting.layers.get_mapped(layers[0]).products()
+        if not products:
+            return ""
         for product_name in products:
             if ".rgb" in product_name:
                 folder = products[product_name][1]
@@ -627,6 +629,14 @@ class BABBlenderContext(flow.Object):
 
         session = self.root().session()
         session.create_view(bl_space_type="SEQUENCE_EDITOR")
+
+        settings = self._bab_action.get_settings()
+        bpy.context.scene.render.fps = settings.get('frame_rate', 25)
+        bpy.context.scene.render.resolution_x = settings.get('width', 960)
+        bpy.context.scene.render.resolution_y = settings.get('height', 540)
+        bpy.context.scene.render.image_settings.file_format = 'PNG'
+        bpy.context.scene.render.image_settings.color_mode = 'RGBA'
+        bpy.context.scene.render.use_placeholder = True
 
         bpy.context.scene.sequence_editor.use_cache_final = False
         bpy.context.scene.sequence_editor.use_cache_raw = True
