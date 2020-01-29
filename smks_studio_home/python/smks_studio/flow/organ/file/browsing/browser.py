@@ -513,6 +513,8 @@ class BABImageType(flow.values.ChoiceValue):
             products = shot.lighting.layers.get_mapped("Render_RGB").products()
         else:
             products = shot.lighting.layers.get_mapped(layers[0]).products()
+        if not products:
+            return ""
         for product_name in products:
             if ".rgb" in product_name:
                 folder = products[product_name][1]
