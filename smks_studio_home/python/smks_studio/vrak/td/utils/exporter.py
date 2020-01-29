@@ -18,7 +18,7 @@ class TD_Render(Render):
     first = Param()
     last = Param()
     export_path = FileParam('E:/TPS')
-    file_by_frame = BoolParam(True)
+    separate_files = BoolParam(True)
 
     def _create_bat_file(self, file_path, frame_range):
         import maya.cmds
