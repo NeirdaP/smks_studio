@@ -5,17 +5,20 @@ Add export option to render entity.
 '''
 import logging
 
-from vrak.entities.vrak_entities.render import Render, Param
+from vrak.entities.vrak_entities.render import Render
+from vrak.entities.vrak_entities import BoolParam
+from vrak.entities._base_entities import Param, FileParam
 
 
 class TD_Render(Render):
 
-    entities = Param(None)
-    verbose = Param(False)
+    entities = Param("")
+    verbose = BoolParam(False)
     camera = Param()
     first = Param()
     last = Param()
-    export_path = Param('E:/TPS')
+    export_path = FileParam('E:/TPS')
+    file_by_frame = BoolParam(True)
 
     def _create_bat_file(self, file_path, frame_range):
         import maya.cmds
@@ -106,7 +109,7 @@ class TD_Render(Render):
         maya.cmds.setAttr('vraySettings.vrscene_on', 1)
         maya.cmds.setAttr('vraySettings.vrscene_render_on', 0)
         maya.cmds.setAttr('vraySettings.vrscene_filename', file_path, type="string")
-        maya.cmds.setAttr('vraySettings.misc_separateFiles', 1)
+        maya.cmds.setAttr('vraySettings.misc_separateFiles', self.file_by_frame)
 
         # Enable animation export
         maya.cmds.setAttr('vraySettings.animType', 1)
