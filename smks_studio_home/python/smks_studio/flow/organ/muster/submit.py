@@ -830,12 +830,13 @@ class MusterJobs(flow.Map):
         return setting_name.split('.', 1)[-1].replace('_', ' ').title()
     
     def columns(self):
-        return ['Created', 'By', ]+[ self.nice_setting_name(i) for i in self._muster_group.get_setting_names_for_job_row() ]
+        return ['ID', 'Created', 'By', ]+[ self.nice_setting_name(i) for i in self._muster_group.get_setting_names_for_job_row() ]
 
     def _fill_row_cells(self, row, item):
         setting_cols = self._muster_group.get_setting_names_for_job_row()
         ts = item.timestamp.get()
         row.update(dict(
+            ID=item.job_id.get(),
             Created=time.ctime(ts),
             By=item.user.get(),
         ))
