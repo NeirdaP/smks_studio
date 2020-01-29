@@ -811,6 +811,21 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                     super(ExceptionRaiser, self).emit(record)
                     raise RuntimeWarning(record)
 
+            class DebugStreamLog(logging.StreamHandler):
+
+                def __init__(self, file_path=None):
+                    if file_path is None:
+                        file_path = sys.stderr
+                    super(DebugStreamLog, self).__init__(file_path)
+                    self.setLevel(logging.DEBUG)
+
+                def emit(self, record):
+                    super(DebugStreamLog, self).emit(record)
+                    try:
+                        print(record.traceback)
+                    except AttributeError:
+                        pass
+
             handler = logging.StreamHandler(
                 open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
             handler.setLevel(logging.DEBUG)
@@ -818,7 +833,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             k_logger.addHandler(handler)
 
             formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
-            handler = logging.StreamHandler(sys.stderr)
+            handler = DebugStreamLog()
             handler.setLevel(logging.WARN)
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)

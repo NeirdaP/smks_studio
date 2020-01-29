@@ -218,7 +218,7 @@ class BlastRenderJob(MayaLocalJob):
     def get_blast_name(self):
         scene_path = self._anim_group.scene.filename.get()
         dir, base = os.path.split(scene_path)
-        return base.split('.', 1)[0]+'_blasts'
+        return str(base.split('.', 1)[0])+'_blasts'
 
     def get_maya_settings(self):
         return self._anim_group.get_maya_settings_dict()
@@ -539,7 +539,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, output_path, maya_project_path,
-            settings_dict
+            settings_dict, environment, muster_template_params
     ):
 
         pools = settings_dict['job.pool']

@@ -373,7 +373,7 @@ class Muster(flow.Object):
             scene_object, vrak_object, output_path, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
             first, last, step, image_extension, image_width, image_height, environment,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+            template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
         import json
         from . import maya_render_vrak_hooker
@@ -443,11 +443,9 @@ class Muster(flow.Object):
                 jobs.append(target)
                 i += 1
         specific_params = {
-            'MAYADIGITS': ('int', 1),
-            'KABARET_CLUSTER_ARGS':
-                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-            'ENV_OID': ('string', environment.oid()),
+            'MAYADIGITS': ('int', 1)
         }
+        specific_params.update(template_params)
         jobs_id = []
         i = 0
 
@@ -473,7 +471,7 @@ class Muster(flow.Object):
             template_id, dept, project_tools_path,
             scene_object, output_path, version, maya_project_path,
             cam_names, render_layers, first, last, step, image_extension,
-            image_width, image_height, environment,
+            image_width, image_height, environment, template_params,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
         import json
@@ -531,11 +529,9 @@ class Muster(flow.Object):
                 )
                 jobs.append(job)
         specific_params = {
-            'MAYADIGITS': ('int', 1),
-            'KABARET_CLUSTER_ARGS':
-                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-            'ENV_OID': ('string', environment.oid()),
+            'MAYADIGITS': ('int', 1)
         }
+        specific_params.update(template_params)
 
         jobs_id = []
         i = 0
@@ -561,7 +557,7 @@ class Muster(flow.Object):
             script_object, output_path, version,
             render_node_names,
             first, last, step, image_extension,
-            environment, width, height,
+            environment, template_params, width, height,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=None
     ):
         import json
@@ -624,15 +620,10 @@ class Muster(flow.Object):
             job['extra'] = '-X ' + render_node_name
             jobs.append(job)
 
-        specific_params = {
-            'KABARET_CLUSTER_ARGS':
-                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-            'ENV_OID': ('string', environment.oid()),
-        }
+        specific_params = template_params
 
         jobs_id = []
         i = 0
-
         while jobs[i:i+self.MAX_JOBS]:
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),

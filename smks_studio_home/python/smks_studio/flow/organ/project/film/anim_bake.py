@@ -244,7 +244,8 @@ class CookJob(MayaLocalJob):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._cook_group.bake_task.scene.trigger_on_validate()
-        
+
+
 class SubmitCookAction(RunJobAction):
     
     def __init__(self, *args, **kwargs):

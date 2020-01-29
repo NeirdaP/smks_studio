@@ -6,6 +6,7 @@ This section has been built around Nuke
 # lib imports
 
 import os
+import json
 import logging
 import contextlib
 
@@ -565,7 +566,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             script_object, vrak_object, output_path, Nuke_project_path,
-            settings_dict
+            settings_dict, environment, muster_template_params
         ):
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
@@ -580,15 +581,14 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        env = script_object.nuke_edit.get_environment()
-        template_id = int(env.muster_template.get_template_id())
+        template_id = int(environment.muster_template.get_template_id())
 
         job_ids = muster.submit_nuke_job(
             template_id, dept, project_tools_path,
             script_object, output_path, version,
             render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
-            width=width, height=height, environment=env,
+            width=width, height=height, environment=environment, template_params=muster_template_params,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
         self.comp.layers.touch()

@@ -362,8 +362,8 @@ class OpenKabaretAction(EditAction):
         executable = self._get_executable(button)
         argv = sys.argv[1:]
         if len(argv) > 1:
-            return [executable, "-m", "smks_studio.configurable_gui"] + argv
-        return [executable, "-m", "smks_studio.gui"] + argv
+            return [executable, "-m", "smks_studio.gui.configurable_gui"] + argv
+        return [executable, "-m", "smks_studio.gui.app"] + argv
 
 
 class OpenEmptyVrakAction(VrakEdit):
