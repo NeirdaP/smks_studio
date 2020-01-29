@@ -56,6 +56,9 @@ class FilmBABBlender(BABBlender):
                 bab_shots.append((shot_index, shot.montage.first.get(), shot.montage.last.get(), images_path, shot.name()))
         return [x[1:] for x in sorted(bab_shots, key=lambda x: x[0])]
 
+    def get_settings(self):
+        return self._film.get_settings().image.as_dict()
+
     def get_images(self, argv):
         images_type = None
         if argv:
