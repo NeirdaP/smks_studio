@@ -119,6 +119,10 @@ def install_kabaret_client():
         SECOND_SAVE_DELAY = 5000
         LAST_SAVE_DELAY = 7200
 
+        REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km", "https://gph.is/2vR69Fx",
+                         "https://gph.is/2Lt89IS", "https://gph.is/1LFQFVn", "https://gph.is/1HXfnij",
+                         "https://gph.is/1K3j1tM"]
+
         class MayaWindowManager(MainWindowManager):
 
             def __init__(self, session):
@@ -184,7 +188,7 @@ def install_kabaret_client():
             if file_path:
                 self.last_save = max(self.last_save, self.file_modification_date(file_path))
 
-            if cmds.file(q=True, modified=True) and time.time() - self.last_save > delay / 60:
+            if cmds.file(q=True, modified=True) and time.time() - self.last_save > delay:
                 if not next_reminder:
                     buttons = ['Save']
                 else:
@@ -211,11 +215,13 @@ def install_kabaret_client():
 
         def save_last_reminder(self):
             import maya.cmds as cmds
+            import random
 
             cmds.confirmDialog(title="Crash.",
                                message="Forbidden Memory Access. Segmentation fault occurred, Maya is about to close !",
                                icon="critical")
-            os.startfile("https://gph.is/g/4o6B0Km")
+            link_index = random.randint(0, len(self.REMINDER_GIFS)-1)
+            os.startfile(self.REMINDER_GIFS[link_index])
             cmds.file(save=True)
             self.save_reminder(self.LAST_SAVE_DELAY, "Ha ! Maya is not about to close. But you should save your"
                                                      " work now :).\nI save for you because you're a baby and you "
