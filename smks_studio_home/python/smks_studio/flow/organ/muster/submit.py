@@ -209,6 +209,7 @@ class UpdatePoolsAction(flow.Action):
     def run(self, button):
         self._pool_value.update_pool_list()
 
+
 class PoolValue(flow.values.ChoiceValue):
 
     POOL_LIST = None
@@ -221,12 +222,13 @@ class PoolValue(flow.values.ChoiceValue):
 
     def update_pool_list(self):
         muster = self.root().project().muster
-        self.__class__.POOL_LIST = muster.fetch_pools()
+        self.__class__.POOL_LIST = muster.fetch_pools(True)
         self.set(self.get())
         
     def choices(self):
-        if self.__class__.POOL_LIST is None:
-            self.update_pool_list()
+        if not self.__class__.POOL_LIST:
+            muster = self.root().project().muster
+            self.__class__.POOL_LIST = muster.fetch_pools(False)
         return self.__class__.POOL_LIST
     
     def reset(self):
