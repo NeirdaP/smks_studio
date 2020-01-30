@@ -207,15 +207,21 @@ class Muster(flow.Object):
     config = flow.Child(MusterConfig)
     log = flow.Child(Log)
 
+    _pools = flow.Param(['SUPA_ALL', 'SUPAFARM', 'NUKE'])
+
     def __init__(self, *args, **kwargs):
         super(Muster, self).__init__(*args, **kwargs)
 
     def _log(self, event_name, details):
         self.log.add_entry(event_name, details)
 
-    def fetch_pools(self):
-        self._log('Fetching Pools', 'not yet implemented, returning static list')
-        return ['SUPA_ALL', 'SUPAFARM', 'NUKE']
+    def fetch_pools(self, update=False):
+        from smks_studio.flow.organ.muster.worker import fetch_pools
+        if update:
+            pools = self.run_mpython(fetch_pools.__file__.replace('.pyc', '.py'))
+            if pools:
+                self._pools.set(pools)
+        return self._pools.get()
 
     def log_error(self, context_description, err_description):
         self._log('Error', context_description + ': ' + err_description)
