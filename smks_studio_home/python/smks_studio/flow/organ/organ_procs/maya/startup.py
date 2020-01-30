@@ -184,7 +184,7 @@ def install_kabaret_client():
             if file_path:
                 self.last_save = max(self.last_save, self.file_modification_date(file_path))
 
-            if cmds.file(q=True, modified=True) and time.time() - self.last_save > delay / 60:
+            if cmds.file(q=True, modified=True) and time.time() - self.last_save > delay:
                 if not next_reminder:
                     buttons = ['Save']
                 else:
