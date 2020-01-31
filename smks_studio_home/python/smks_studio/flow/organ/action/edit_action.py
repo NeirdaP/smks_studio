@@ -162,7 +162,14 @@ class EditAction(flow.Action):
             str(command_args),
             '-------------------'
         )))
-        popen = subprocess.Popen(command_args, env=env)
+        try:
+            si = subprocess.STARTUPINFO()
+            si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
+        except (AttributeError, NameError):
+            popen = subprocess.Popen(command_args, env=env)  # Not windows
+        else:
+            popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+
         if self.TRACK_PROCESS:
             self.popen = popen
 
