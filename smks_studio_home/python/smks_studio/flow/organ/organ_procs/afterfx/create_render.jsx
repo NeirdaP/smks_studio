@@ -2,6 +2,7 @@ var comp_name = args[1];
 var newLocation = new File(args[2]);
 
 main_comp = null;
+open_project();
 for(var i=1; i <= app.project.numItems; i++)
 {
     item = app.project.item(i);
@@ -23,5 +24,4 @@ if (main_comp)
     }
 }
 
-app.endUndoGroup();
 save_project();
