@@ -8,7 +8,7 @@ import kabaret.flow as flow
 from ...file.vrak import VrakStage
 from ...file.path import FolderMixin
 
-from .shot import Shots
+from .shot import Shots, PrintShots
 from .layout import Layout
 
 from ...utils.flow_utils import SyncWithDiskAction
@@ -353,6 +353,10 @@ class Sequence(flow.Object, FolderMixin):
         return self.film.get_settings()
 
 
+class PrintSequence(Sequence):
+    shots = flow.Child(PrintShots)
+
+
 class CreateSequenceAction(flow.Action):
 
     ICON = 'add'
@@ -398,7 +402,7 @@ class Sequences(flow.Map, FolderMixin):
     def mapped_type(cls):
         return Sequence
 
-    def add(self, seq_name, object_type=Sequence):
+    def add(self, seq_name, object_type=None):
         sequence = super(Sequences, self).add(seq_name, object_type)
         sequence.index.set(len(self))
         return sequence
@@ -432,3 +436,10 @@ class Sequences(flow.Map, FolderMixin):
                 seq._sync_with_disk(logger, recursive)
 
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
+
+
+class PrintSequences(Sequences):
+
+    @classmethod
+    def mapped_type(cls):
+        return PrintSequence

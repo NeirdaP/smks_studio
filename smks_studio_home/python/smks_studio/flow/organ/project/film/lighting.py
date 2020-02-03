@@ -920,23 +920,16 @@ class InitializeFromAnimAction(flow.Action):
             self.message.set(traceback.format_exc())
 
 
-class OpenSceneAction(flow.Action):
+class OpenSceneAction(ActionMirror):
 
     ICON = "maya_lighting"
     SHOW_IN_PARENT_INLINE = True
 
     _lighting_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._lighting_parent.scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._lighting_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._lighting_parent.scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        return self._lighting_parent.scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._lighting_parent.scene.maya_edit
 
 
 class ExportVrayAttributesJob(MayaLocalJob):

@@ -130,7 +130,7 @@ class ActionMirror(flow.Action):
 
     def allow_context(self, context):
         if not self._mirrored:
-            logging.getLogger('kabaret').debug("No mirrored action set !")
+            logging.getLogger('kabaret').debug("No mirrored action set for %r!" % self.oid())
             return False
         return self._mirrored.allow_context(context)
 
@@ -162,6 +162,7 @@ class PublishAll(flow.Action):
 
     _parent = flow.Parent()
 
+    publish_message = flow.Param("First version")
     also_validate = flow.BoolParam(False)
 
     def __init__(self, parent, name):
@@ -186,10 +187,15 @@ class PublishAll(flow.Action):
 
     def run(self, button):
         result = {}
+        messages = []
         for file in self._files_to_publish:
             if file.publish.allow_context(''):
+                file.publish.publish_message.set(self.publish_message.get())
                 file.publish.validate.set(self.also_validate.get())
                 sub_result = file.publish.run(button)
                 if sub_result:
                     result.update(sub_result)
+                    messages.append(file.publish.message.get())
+        if messages:
+            self.message.set('<br/>\n'.join(messages))
         return result

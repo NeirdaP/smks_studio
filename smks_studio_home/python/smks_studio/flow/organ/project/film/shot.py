@@ -16,6 +16,7 @@ from .anim_bake import AnimBake
 from .lighting import Lighting
 from .fxs import Fxs
 from .comp import Comp
+from .print_compo import PrintComp
 from .polish import Polish
 
 from .shot_summaries import Summaries
@@ -96,8 +97,14 @@ class RemoveThisShotAction(flow.Action):
 class GenericShot(flow.Object, FolderMixin):
     ICON = 'shot'
 
+    sequence = flow.Parent(2)
+
     # status = flow.Child(Status)
     explore = flow.Child(ExploreShotAction)
+    remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
+
+    def get_settings(self):
+        return self.sequence.film.settings
 
 
 class PublishAllAction(PublishScenesAction):
@@ -162,8 +169,6 @@ class GrabAction(CloneAction):
 
 
 class Shot(GenericShot):
-        
-    sequence = flow.Parent(2)
 
     montage = flow.Child(Montage)
     summaries = flow.Child(Summaries)
@@ -180,10 +185,6 @@ class Shot(GenericShot):
 
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
-    remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
-
-    def get_settings(self):
-        return self.sequence.film.settings
 
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())
@@ -234,6 +235,17 @@ class Shot(GenericShot):
         if result:
             return result
         return super(Shot, self).object_from_path(path)
+
+
+class PrintShot(GenericShot):
+    montage = flow.Child(Montage)
+    summaries = flow.Child(Summaries)
+
+    anim = flow.Child(Anim)
+    bake = flow.Child(AnimBake)
+    lighting = flow.Child(Lighting)
+    comp = flow.Child(PrintComp)
+    casting = flow.Child(Casting).ui(sort_by="name")
 
 
 class CreateShotAction(flow.Action):
@@ -426,7 +438,7 @@ class Shots(flow.Map, FolderMixin):
     def mapped_type(cls):
         return Shot
 
-    def add(self, shot_name, object_type=Shot):
+    def add(self, shot_name, object_type=None):
         shot = super(Shots, self).add(shot_name, object_type)
         shot.montage.index.set(len(self))
         return shot
@@ -461,3 +473,14 @@ class Shots(flow.Map, FolderMixin):
                 shot._sync_with_disk(logger, recursive)
 
         logger('Done syncing', self.oid(), '(recursive=%r)' % (recursive,))
+
+
+class PrintShots(Shots):
+
+    @classmethod
+    def mapped_type(cls):
+        return PrintShot
+
+    def add(self, shot_name, object_type=None):
+        new_shot = super(PrintShots, self).add(shot_name, object_type)
+        new_shot.montage.last.set(new_shot.montage.first.get() + 1)
