@@ -47,15 +47,11 @@ class NukeEnvironments(EditorEnvironments):
     def environment_type(self):
         return NukeEnvironment
 
-    def add_default_environment(self):
-        env = self.add("Default")
-        env.version.set("10.5v5")
-        self.touch()
-
 
 class NukeEnvironment(Environment):
 
-    version = flow.Param("10.5v5", value_type=Environment.version.related_type).watched()
+    DEFAULT_VERSION = "10.5v5"
+
     muster_template = flow.Param("Nuke", MusterTemplate)
     script_root_path = flow.Param("")
     additionnal_python_path = CustomizableParam([])
@@ -82,17 +78,7 @@ class NukeEnvironment(Environment):
         else:
             super(NukeEnvironment, self).compute_child_value(child_value)
 
-    def child_value_changed(self, child_value):
-        if child_value is self.version and self.version.get():
-            self.update_paths()
-            return
-        return super(NukeEnvironment, self).child_value_changed(child_value)
-
     def update_paths(self):
-        if not self.additionnal_python_path.get():
-            # 'P:\DEV\Releases\SupaOpt\current\Nuke\Nuke%s\python\lib\site-packages'
-            # % self.version.get().split("v", 1)[0]
-            pass
         if not self.script_root_path.get():
             self.script_root_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
@@ -165,15 +151,10 @@ class MariEnvironments(EditorEnvironments):
     def environment_type(self):
         return MariEnvironment
 
-    def add_default_environment(self):
-        env = self.add("Default")
-        env.version.set("4.0v1")
-        self.touch()
-
 
 class MariEnvironment(Environment):
 
-    version = flow.Param("4.0v1", value_type=Environment.version.related_type).watched()
+    DEFAULT_VERSION = "4.0v1"
     license_server = flow.Param('4101@supafarm01')
 
     def __init__(self, parent, name):

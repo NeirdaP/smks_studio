@@ -49,14 +49,11 @@ class SubstanceEnvironments(EditorEnvironments):
     def environment_type(self):
         return SubstanceEnvironment
 
-    def add_default_environment(self):
-        self.add("Default")
-        self.touch()
-
 
 class SubstanceEnvironment(Environment):
 
-    version = flow.Param("2019.1.0.3020")
+    DEFAULT_VERSION = "2019.1.0.3020"
+
     shelf_name = flow.Param("SupaShelf")
     shelf_path = flow.Computed()
 
