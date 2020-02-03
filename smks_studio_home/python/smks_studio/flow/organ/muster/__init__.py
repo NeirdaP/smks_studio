@@ -425,7 +425,7 @@ class Muster(flow.Object):
         max = len(cam_names) * len(render_eids)
         for cam_name in cam_names:
             for render_eid in render_eids:
-                messager("Configure Job for %r %r\nprogress:%r" % (cam_name, render_eid, 20 + i * 50 / max))
+                messager("Configure Job for %r %r\nprogress:%r" % (cam_name, render_eid, 20 + i * 50.0 / max))
                 target = dict()
                 render_name = render_eid.rsplit('/', 1)[-1]
                 img_basename = scene_basename + '-Render_' + render_name

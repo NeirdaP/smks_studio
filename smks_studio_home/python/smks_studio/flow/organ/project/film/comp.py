@@ -192,6 +192,9 @@ class CompRenderLayer(RenderLayer):
 
 
 class ImportVersion(flow.Action):
+    """
+    Utils for transition from Rerversionned Layers folder to Rerversionned Layer
+    """
     comp = flow.Parent(2)
     layers = flow.Parent()
 
@@ -199,83 +202,21 @@ class ImportVersion(flow.Action):
 
     def __init__(self, parent, name):
         super(ImportVersion, self).__init__(parent, name)
-        self.locked_layer = ''
-
-    def version_path(self):
-        raise NotImplementedError
-
-    def needs_dialog(self):
-        self.locked_layer = ''
-        last_version = self.version_path()
-        if not last_version or not os.path.exists(last_version):
-            return True
-        for layer in os.listdir(last_version):
-            try:
-                layer = self.layers.get_mapped(layer)
-                if self.layers.get_mapped(layer).locked_by.get():
-                    self.locked_layer = self.layers.get_mapped(layer).name()
-                    return True
-            except flow.MappedNameError:
-                pass
-        return False
-
-    def get_buttons(self):
-        last_version = self.version_path()
-        if not last_version or not os.path.exists(last_version):
-            self.message.set("Cannot find a valid version.")
-            return [self.CANCEL]
-        if self.locked_layer:
-            self.message.set("%r is locked, the work will be overwritten. Continue anyway ?")
-            return [self.CANCEL, self.CONFIRM]
-        return [self.CANCEL,self.OK]
-
-    def run(self, button):
-        if button != self.CANCEL:
-            import shutil
-
-            version_path = self.version_path()
-            prefix = CompRenderLayer.get_layer_folder_prefix_for_layers(self.layers)
-            for layer in os.listdir(version_path):
-                old_layer_path = os.path.join(version_path, layer)
-                new_layer_path = os.path.join(self.layers.path(), prefix + 'Render_' + layer)
-                try:
-                    os.makedirs(new_layer_path)
-                except OSError:
-                    pass
-                for file in os.listdir(old_layer_path):
-                    src = os.path.join(old_layer_path, file)
-                    if os.path.isfile(src):
-                        dst = os.path.join(new_layer_path, os.path.basename(src))
-                        shutil.copyfile(src, dst)
-            self.layers.touch()
+        raise DeprecationWarning("No more valid.")
 
 
 class ImportLastValid(ImportVersion):
 
-    def version_path(self):
-        path = self.comp.layers.get_mapped('Render').get_valid_filename()
-        return path
+    def __init__(self, parent, name):
+        super(ImportLastValid, self).__init__(parent, name)
+        raise DeprecationWarning("No more valid.")
 
 
 class ImportLastVersion(ImportVersion):
 
     def __init__(self, parent, name):
         super(ImportLastVersion, self).__init__(parent, name)
-        self.versions_cache = []
-        self._version_path = ''
-
-    def update_version_cache(self):
-        render = self.comp.layers.get_mapped('Render')
-        self.versions_cache = render.get_client().get_entries(True, None)
-        if self.versions_cache:
-            self._version_path = render._get_at(self.versions_cache[0].vers[-1], None)
-        else:
-            self._version_path = ''
-
-    def version_path(self):
-        if not self.versions_cache:
-            self.update_version_cache()
-        return self._version_path
+        raise DeprecationWarning("No more valid.")
 
 
 class CompRenderLayers(RenderLayers):
@@ -627,7 +568,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
 class InitializeCompAction(RunJobAction):
     ICON = 'init-file'
-    CANCEL, FORCE = 'Sorry Dee and Steeve...', 'Override !'
+    CANCEL, FORCE = 'Sorry Dee and Steeve...', 'Nobody care ! Override !'
 
     inputs = flow.Param([], CompInputChoices)
 
@@ -680,6 +621,8 @@ class AddInputChoices(CompInputChoices):
 
 class AddInputInCompAction(InitializeCompAction):
     inputs = flow.Param([], AddInputChoices)
+
+    CANCEL, OK = 'Cancel', 'Add Inputs'
 
     def get_buttons(self):
         result = super(AddInputInCompAction, self).get_buttons()

@@ -12,7 +12,7 @@ from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, Comp
 from ..bank import FilmBank
 from ...file.path import FolderMixin
 from .shared_vrak import SharedVraks
-from .sequence import Sequences
+from .sequence import Sequences, PrintSequences
 from .batch import Deliveries
 
 from ...file.browsing.browser import BABImageType, BABBlender
@@ -100,7 +100,37 @@ class Film(flow.Object, FolderMixin):
     def get_settings(self):
         return self.settings
 
-    
+
+class PrintFilm(Film):
+    sequences = flow.Child(PrintSequences)
+
+
+class CreatePrintAction(flow.Action):
+    _create_film = flow.Parent()
+
+    CANCEL, OK_FILM, OK_PRINT = 'Cancel', 'No, Create Film', 'Yes, Create Print'
+
+    def allow_context(self, context):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Do you want to create a Film for making <b>prints</b> ?')
+        return [self.CANCEL, self.OK_FILM, self.OK_PRINT]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if button == self.OK_PRINT:
+            film_name = str(self._create_film.film_name.get())  # cannot use unicode in **kwargs :/
+
+            film = self._create_film._films.add(film_name, PrintFilm)
+            film.settings.set_settings(self._create_film)
+            self.message.set('Print %r created.' % (film_name,))
+            self._create_film._films.touch()
+        else:
+            return self._create_film.run(button)
+
+
 class CreateFilmAction(flow.Action):
 
     _films = flow.Parent()
@@ -111,15 +141,24 @@ class CreateFilmAction(flow.Action):
     compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
     maya = flow.Child(MayaSettings).ui(label="Maya Settings")
 
+    _create_print = flow.Child(CreatePrintAction)
+
+    CANCEL, OK = 'Cancel', 'Create'
+
     def allow_context(self, context):
         return True
 
     def get_buttons(self):
         self.message.set('Enter Film name and click "Create".')
-        return ['Create']
+        return [self.CANCEL, self.OK]
         
     def run(self, button):
+        if button == self.CANCEL:
+            return
+
         film_name = str(self.film_name.get()) # cannot use unicode in **kwargs :/
+        if "Print" in film_name and button not in (CreatePrintAction.OK_FILM, CreatePrintAction.OK_PRINT):
+            return self.get_result(next_action=self._create_print.oid())
         film = self._films.add(film_name)
         film.settings.set_settings(self)
         self.message.set('Film %r created.' % (film_name,))

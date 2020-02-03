@@ -121,7 +121,9 @@ class EditorEnvironments(flow.Object):
         super(EditorEnvironments, self).__init__(parent, name)
 
     def add_default_environment(self):
-        raise NotImplementedError()
+        env = self.add("Default")
+        env.version.set(self.environment_type().DEFAULT_VERSION)
+        self.touch()
 
     def get_default(self):
         return self.environments.get_default()
@@ -161,10 +163,6 @@ class CustomEnvironments(EditorEnvironments):
             self.executable.set(self.EXECUTABLE)
         if self.default_version.get() is None:
             self.default_version.set(self.DEFAULT_VERSION)
-
-    def add_default_environment(self):
-        self.add("Default")
-        self.touch()
 
     def environment_type(self):
         return CustomEnvironment
@@ -301,6 +299,8 @@ class MusterTemplate(flow.values.ChoiceValue):
 
 class Environment(flow.Object):
 
+    DEFAULT_VERSION = ""
+
     version = CustomizableParam("")
     make_default = flow.Child(MakeDefaultAction).ui(hidden=True)
     is_default = flow.Param(False).ui(editor='bool', editable=False)
@@ -324,6 +324,9 @@ class Environment(flow.Object):
             if relation_type == 'Param' and relation_name not in current_user_override:
                 current_user_override[relation_name] = ""
         self.user_override.set(current_user_override)
+        self.version.set_default_value(self.DEFAULT_VERSION)
+        if not self.version.get():
+            self.version.set(self.DEFAULT_VERSION)
 
     @staticmethod
     def add_environment_path(environ, key, value):
@@ -373,16 +376,22 @@ class Environment(flow.Object):
 
     def get_install_paths(self):
         install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
-        mayas = []
+        paths = []
         version = str(self.get_value(self.version))
         for disk in install_disks:
             disk_path = os.path.join(disk, self.install_folder_name())
-            mayas += [
+            paths += [
                 disk_path + version,
                 disk_path + ' ' + version,
                 os.path.join(disk_path, version)
             ]
-        return mayas
+        for disk in install_disks:
+            disk_path = os.path.join(disk, self.install_folder_name())
+            paths += [
+                disk_path + '*',
+                os.path.join(disk_path, '*')
+            ]
+        return paths
 
     def get_editor(self):
         return self.find_exe()
@@ -391,14 +400,16 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def find_install_path(self):
+        import glob
         logger = logging.getLogger('kabaret.smks_studio')
         logger.debug('Looking for installation path')
         install_path = None
         for path in self.get_install_paths():
             logger.debug('   ' + path)
-            if os.path.isdir(path):
+            found = glob.glob(path)
+            if found:
                 logger.debug('    Found!')
-                install_path = path
+                install_path = found[0]
                 break
             logger.debug('    Missing.')
         if install_path is None:

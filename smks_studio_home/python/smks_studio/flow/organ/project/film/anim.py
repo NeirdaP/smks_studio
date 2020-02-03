@@ -89,6 +89,7 @@ class InitAnimJob(MayaLocalJob):
 
     def final(self):
         self._anim.scene.touch()
+        self._anim.touch()
         super(InitAnimJob, self).final()
 
     def get_anim_scene(self):

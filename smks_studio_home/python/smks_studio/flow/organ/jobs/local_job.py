@@ -301,7 +301,10 @@ class OrganLocalJob(LocalJob):
 
         command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
-        env_dict['PYTHONPATH'] = os.path.dirname(os.path.dirname(smks_studio.__file__))
+        env_dict['PYTHONPATH'] = ';'.join((
+            os.path.dirname(os.path.dirname(smks_studio.__file__)),
+            os.path.dirname(organ_worker.__file__)
+        ))
 
         shell = False
         if self.show_console.get():
@@ -514,7 +517,7 @@ class RunJobAction(flow.Action):
         
     def run(self, button):
         job = self._get_jobs(button).create_job()
-        job.show_console.set(self.show_console.get() and True or False)
+        job.show_console.set(bool(self.show_console.get()))
         self._configure_job(job, button)
         job.submit()
         self._get_jobs(button).touch()

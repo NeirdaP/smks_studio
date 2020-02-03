@@ -278,7 +278,7 @@ def install_kabaret_client():
     _SESSION.cmds.Cluster.connect_from_env()
 
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
-    maya.utils.executeDeferred('import %s as startup;startup._SESSION.save_reminder();' % __name__)
+    maya.utils.executeDeferred('import %s as startup;startup._SESSION.save_first_reminder();' % __name__)
 
 def install_env():
     if not _SESSION:
