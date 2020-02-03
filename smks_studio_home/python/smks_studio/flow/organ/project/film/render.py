@@ -161,6 +161,8 @@ class RenderLayer(ReviewableFolder):
                     basename = basename.split(match.group(), 1)[0]
                     frame = int(match.group(2))
                     key = basename.split(prefix, 1)[-1]
+                    if not key:
+                        key = "MAIN"
                     if basename not in products:
                         products[key] = (basename, file, frame, frame, self.oid())
                     else:
@@ -168,6 +170,8 @@ class RenderLayer(ReviewableFolder):
                         products[key] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
             else:
                 key = basename.split(prefix, 1)[-1]
+                if not key:
+                    key = "MAIN"
                 products[key] = (basename, file, -1, -1, self.oid())
         self._products_info.set(products)
 

@@ -514,7 +514,7 @@ class RunJobAction(flow.Action):
         
     def run(self, button):
         job = self._get_jobs(button).create_job()
-        job.show_console.set(self.show_console.get() and True or False)
+        job.show_console.set(bool(self.show_console.get()))
         self._configure_job(job, button)
         job.submit()
         self._get_jobs(button).touch()
