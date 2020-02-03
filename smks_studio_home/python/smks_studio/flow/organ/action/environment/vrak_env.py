@@ -38,10 +38,6 @@ class VrakEnvironments(EditorEnvironments):
     def environment_type(self):
         return VrakEnvironment
 
-    def add_default_environment(self):
-        self.add("Default")
-        self.touch()
-
 
 class VrakEnvironment(Environment):
 

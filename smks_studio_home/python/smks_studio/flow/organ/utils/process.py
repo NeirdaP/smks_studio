@@ -11,9 +11,10 @@ def watch_process(process, on_process_ended, timeout=-1):
     import time
     import sys
 
+    endline = ' \n'.encode()
     try:
         start = time.time()
-        while process and process.returncode is None:
+        while process and process.poll() is None:
             time.sleep(0.5)
             for stream in [process.stdout]:
                 line = stream.readline()
@@ -23,7 +24,7 @@ def watch_process(process, on_process_ended, timeout=-1):
                         raise RuntimeError(line)
                     sys.stdout.write(line)
                     line = stream.readline()
-            process.stdin.write(' \n')  # check if process is yet available
+            process.stdin.write(endline)  # check if process is yet available
             if (time.time() - start) > timeout > 0:
                 raise RuntimeError('Timeout reached: process aborted')
     except (OSError, IOError, RuntimeError):

@@ -512,7 +512,8 @@ class MayaPlugins(PluginEnvironments):
 
 
 class MayaEnvironment(Environment):
-    version = flow.Param("2015", value_type=Environment.version.related_type).watched()
+    DEFAULT_VERSION = "2015"
+    version = flow.Param("", value_type=Environment.version.related_type).watched()
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
     muster_template = flow.Param("Maya VRay", MusterTemplate)
     additionnal_python_path = CustomizableParam([])

@@ -9,8 +9,9 @@ from ..file.afterfx import AfterFXScript
 
 from ..utils.flow_utils import SyncWithDiskAction
 
-from smks_studio.flow.organ.file.video import ConvertVideo, ConvertVideoFormat, ConvertVideoCodec
+from smks_studio.flow.organ.file.video import ConvertVideo, VideoPlayerChoice
 from .settings import Settings
+
 
 class ExploreFolderMixinEditAction(ExploreEditAction):
     
@@ -200,12 +201,8 @@ class OpenLastRender(flow.Action):
         self.message.set("Choose the cut whose you want to open last render")
         return [self.CANCEL, self.OK]
 
-    def run(self, button):
+    def find_last(self):
         from smks_studio.flow.organ.file import file_modification_date
-
-        if button == self.CANCEL:
-            return
-
         last_date = 0
         last = ''
         for root, folder, files in os.walk(self.cut.get_cut().render.path.get()):
@@ -218,8 +215,29 @@ class OpenLastRender(flow.Action):
                 if modification_date > last_date:
                     last = file_path
                     last_date = modification_date
+        return last
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        last = self.find_last()
         if last:
             os.startfile(last)
+        else:
+            raise RuntimeError("Cannot find any render to open :/")
+
+
+class OpenLastRenderWith(OpenLastRender):
+
+    player = flow.Param(VideoPlayerChoice.get_default(), VideoPlayerChoice)
+
+    def run(self, button):
+        import subprocess
+        if button == self.CANCEL:
+            return
+        last = self.find_last()
+        if last:
+            subprocess.Popen([self.player.get_player(), last])
         else:
             raise RuntimeError("Cannot find any render to open :/")
 
@@ -229,6 +247,7 @@ class Edit(flow.Object, FolderMixin):
     ICON = 'supa_prod'
 
     open_last = flow.Child(OpenLastRender)
+    open_last_with = flow.Child(OpenLastRenderWith)
     edith = flow.Parent(2)
     cuts = flow.Child(Cuts)
     settings = flow.Child(Settings)

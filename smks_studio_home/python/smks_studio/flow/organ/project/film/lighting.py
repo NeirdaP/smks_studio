@@ -803,6 +803,7 @@ class ExportCameraData(flow.Action):
 
     def run(self, button):
         import subprocess
+        import threading
         import sys
         import os
 
@@ -834,12 +835,13 @@ class ExportCameraData(flow.Action):
         if os.path.exists(alembic_output):
             self.remove_file(alembic_output, os.path.dirname(folder_path))
 
+        process = subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o', maya_output, '-tm'],
+                                   env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
+        threading.Thread(target=watch_process, args=(process, self.maya_conversion_end)).start()
         process = subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
-                          maya_output, '-tm'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
-        watch_process(process, self.maya_conversion_end)
-        process = subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
-                          alembic_output, '-ta'], env=environ, stdout=sys.stdout, stderr=sys.stderr)
-        watch_process(process, self.alembic_conversion_end)
+                                    alembic_output, '-ta'], env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   stdin=subprocess.PIPE)
+        threading.Thread(target=watch_process, args=(process, self.alembic_conversion_end)).start()
 
 
 class OnValidateOptions(flow.Object):
@@ -920,23 +922,16 @@ class InitializeFromAnimAction(flow.Action):
             self.message.set(traceback.format_exc())
 
 
-class OpenSceneAction(flow.Action):
+class OpenSceneAction(ActionMirror):
 
     ICON = "maya_lighting"
     SHOW_IN_PARENT_INLINE = True
 
     _lighting_parent = flow.Parent()
 
-    def needs_dialog(self):
-        return self._lighting_parent.scene.maya_edit.needs_dialog()
-
-    def get_buttons(self):
-        buttons = self._lighting_parent.scene.maya_edit.get_buttons()
-        self.message.set(self._lighting_parent.scene.maya_edit.message.get())
-        return buttons
-
-    def run(self, button):
-        return self._lighting_parent.scene.maya_edit.run(button)
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._lighting_parent.scene.maya_edit
 
 
 class ExportVrayAttributesJob(MayaLocalJob):

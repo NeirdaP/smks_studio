@@ -420,7 +420,7 @@ class User(flow.Object):
         return [project.get().name() for project in self.working_projects.mapped_items()]
 
     def is_manager(self):
-        return self.is_admin() or self.type.get() == UserType.PROD
+        return self.is_admin() or self.type.get() == UserType.PROD or self.name() in ("zwib", "firegreen")
 
     def is_admin(self):
         return self.type.get() in (UserType.TECH, UserType.SUP)

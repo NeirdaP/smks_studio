@@ -449,7 +449,7 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     maya.apply_maya_settings(maya_settings, messager)
     maya.apply_vray_settings(maya_settings, messager)
     maya.set_range(first, last, messager)
-    maya.save_scene(messager)
+    maya.save_scene_as(lighting_scene, messager)
 
 
 def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
