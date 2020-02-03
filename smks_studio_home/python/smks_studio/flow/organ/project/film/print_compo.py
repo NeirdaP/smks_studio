@@ -128,6 +128,7 @@ class InitializeCompAction(RunJobAction):
     CANCEL, FORCE = 'Sorry Dee and Steeve...', 'Nobody care ! Override !'
 
     inputs = flow.Param([], CompInputChoices)
+    keep_open = flow.BoolParam(True)
 
     _comp = flow.Parent(2)
 
@@ -156,6 +157,7 @@ class InitializeCompAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.inputs.set(self.inputs.get())
+        job.keep_open.set(self.keep_open.get())
         job.reset.set(True)
         self._get_jobs(button)._added_layers.set(self.inputs.get())
 
@@ -178,6 +180,7 @@ class AddInputChoices(CompInputChoices):
 
 class AddInputInCompAction(InitializeCompAction):
     inputs = flow.Param([], AddInputChoices)
+    CANCEL, OK = 'Cancel', 'Add Inputs'
 
     def get_buttons(self):
         result = super(AddInputInCompAction, self).get_buttons()
@@ -186,14 +189,17 @@ class AddInputInCompAction(InitializeCompAction):
 
     def _configure_job(self, job, button):
         job.inputs.set(self.inputs.get())
+        job.keep_open.set(self.keep_open.get())
         job.reset.set(False)
         added_layers = self._get_jobs(button)._added_layers.get()
         added_layers = added_layers + self.inputs.get()
         self._get_jobs(button)._added_layers.set(added_layers)
+        self.inputs.set([])
 
 
 class InitCompJob(OrganLocalJob):
     inputs = flow.Param([], CompInputChoices).ui(editable=False)
+    keep_open = flow.Param(False).ui(editor='bool', editable=False)
     reset = flow.Param(False).ui(editor='bool', editable=False)
 
     _task = flow.Parent(3)
@@ -210,9 +216,9 @@ class InitCompJob(OrganLocalJob):
 
     def run_job(self, worker):
         if self.reset.get():
-            self._document.do_init(self.get_settings(), self.inputs.get_inputs())
+            self._document.do_init(self.get_settings(), self.inputs.get_inputs(), self.keep_open.get())
         else:
-            self._document.add_inputs(self.inputs.get_inputs())
+            self._document.add_inputs(self.inputs.get_inputs(), self.keep_open.get())
 
     def get_settings(self):
         image_settings = self._task.get_settings().image

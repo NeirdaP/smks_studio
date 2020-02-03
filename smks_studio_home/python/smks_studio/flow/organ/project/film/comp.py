@@ -622,6 +622,8 @@ class AddInputChoices(CompInputChoices):
 class AddInputInCompAction(InitializeCompAction):
     inputs = flow.Param([], AddInputChoices)
 
+    CANCEL, OK = 'Cancel', 'Add Inputs'
+
     def get_buttons(self):
         result = super(AddInputInCompAction, self).get_buttons()
         self.message.set("Add new read nodes:")

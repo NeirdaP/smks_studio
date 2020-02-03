@@ -81,7 +81,7 @@ class PhotoshopDocument(ReversionFile):
         Timer(15.0, lambda: os.remove(startup_path)).start()
         return output_path, error_path
 
-    def do_init(self, settings, inputs):
+    def do_init(self, settings, inputs, keep_open=False):
         """
         :param settings: dict of comp settings ('width', 'height', 'duration', 'frame_rate')
         :param inputs: list of tuple (name, path, start, end)
@@ -100,12 +100,12 @@ class PhotoshopDocument(ReversionFile):
 
         js_script_path = str(os.path.join(os.path.dirname(photoshop.__file__), 'initialize.jsx'))
         out, err = self.configure_photoshop_startup(js_script_path, self.main_comp_name(),
-                                         settings, inputs)
+                                         settings, inputs, keep_open)
         subprocess.check_call([exe])
         sys.stdout.write(open(out).read())
         sys.stderr.write(open(err).read())
 
-    def add_inputs(self, inputs):
+    def add_inputs(self, inputs, keep_open=False):
         """
         :param inputs: list of tuple (name, path, start, end)
         :return:
@@ -119,7 +119,7 @@ class PhotoshopDocument(ReversionFile):
             raise RuntimeError("Cannot find Photoshop !")
 
         js_script_path = str(os.path.join(os.path.dirname(photoshop.__file__), 'import_files.jsx'))
-        out, err = self.configure_photoshop_startup(js_script_path, inputs)
+        out, err = self.configure_photoshop_startup(js_script_path, inputs, keep_open)
         subprocess.check_call([exe])
         sys.stdout.write(open(out).read())
         sys.stderr.write(open(err).read())

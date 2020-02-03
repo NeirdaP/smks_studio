@@ -28,4 +28,6 @@ for(var i=0; i<args[2].length; i++)
     input_doc.close(SaveOptions.DONOTSAVECHANGES);
 }
 save_project()
-exit()
+
+if (!args[3])
+    exit()
