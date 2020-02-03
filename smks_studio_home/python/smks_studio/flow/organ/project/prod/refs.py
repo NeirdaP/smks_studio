@@ -1,4 +1,5 @@
 import os
+import logging
 
 from kabaret import flow
 
@@ -78,7 +79,10 @@ class Refs(Browser, FolderMixin):
         super(Refs, self).__init__(parent, name)
         path = os.path.join(self.path.get(), "ALL")
         if not os.path.exists(path):
-            os.makedirs(path)
+            try:
+                os.makedirs(path)
+            except OSError as e:
+                logging.getLogger("kabaret.smks_studio.prod").error(str(e))
 
     def _get_mapped_item_type(self, mapped_name):
         return Ref
