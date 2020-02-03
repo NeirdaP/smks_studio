@@ -791,6 +791,8 @@ class SupaSaveClientAction(flow.Action):
     publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
     validate = flow.Param(True).ui(editor='bool')
 
+    CANCEL, OK = 'Cancel', 'Publish'
+
     def allow_context(self, context):
         try:
             self._get_publish_action()
@@ -800,16 +802,16 @@ class SupaSaveClientAction(flow.Action):
 
     def get_buttons(self):
         self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
-        return ['Run', 'Close']
+        return [self.CANCEL, self.OK]
 
     def _get_publish_action(self):
         return self._scene_parent.scene.publish
 
     def run(self, button):
-        if button == 'Close':
+        if button == self.CANCEL:
             return self.get_result(close=True)
 
-        if button == 'Run':
+        if button == self.OK:
             publish_action = self._get_publish_action()
             user_message = self.publish_message.get()
             return supa_save(publish_action, user_message, self.validate.get())
