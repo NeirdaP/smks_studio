@@ -3,65 +3,84 @@ import logging
 
 from kabaret import flow
 
-from ..action.edit_action import EditAction
+from ..action.edit_action import EditAction, AbstractEditor
 
 
-class MediaPlayerClassic(EditAction):
+class _Player(EditAction):
+    EXES = ()
+    CANCEL = 'Cancel'
+
+    _item = flow.Parent()
+
+    @classmethod
+    def get_default_executable(cls, button=None):
+        import glob
+        for p in cls.EXES:
+            found = glob.glob(p)
+            if found:
+                return found[0]
+        return None
+
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get().replace('/', '\\')
+        return path
+
+    def _get_edited_object(self):
+        return self._item
+
+    def get_environment_dict(self, button, for_rendering=False):
+        return dict()
+
+    def needs_dialog(self):
+        if self._get_executable('') is None:
+            return True
+        return super(_Player, self).needs_dialog()
+
+    def allow_context(self, context):
+        if self._get_executable('') is None:
+            return False
+        return True
+
+    def get_buttons(self):
+        if self._get_executable('') is None:
+            self.message.set("Sorry this application is not available")
+            return [self.CANCEL]
+        return super(_Player, self).get_buttons()
+
+    def run(self, button):
+        if button != self.CANCEL:
+            return super(_Player, self).run(button)
+
+
+class MediaPlayerClassic(_Player):
+    ICON = 'player'
     EDITOR_NAME = 'Media Player Classic'
 
-    _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
-
-    def _get_edited_object(self):
-        return self._item
+    EXES = (
+        r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe",
+        r"C:\Program Files (x86)\Windows Media Player\wmplayer.exe",
+        r"C:\Program Files\Windows Media Player\wmplayer.exe"
+    )
 
 
-class VLC(EditAction):
+class VLC(_Player):
+    ICON = 'vlc'
     EDITOR_NAME = 'VLC'
 
-    _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        p = r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe'
-        if os.path.exists(p):
-            return p
-
-        p = r"C:\Program Files\VideoLAN\VLC\vlc.exe"
-        return p
-
-    def _get_edited_object(self):
-        return self._item
+    EXES = (
+        r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe',
+        r"C:\Program Files\VideoLAN\VLC\vlc.exe"
+    )
 
 
-class QuickTime(EditAction):
+class QuickTime(_Player):
     ICON = 'quicktime'
-
     EDITOR_NAME = 'QuickTime'
 
-    _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
-        return path
-
-    def _get_executable(self, button):
-        path = r'C:\Program Files (x86)\(x86)\QuickTime\QuickTimePlayer.exe'
-        if not os.path.exists(path):
-            path = r'C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe'
-        return path
-
-    def _get_edited_object(self):
-        return self._item
+    EXES = (
+        r"C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe",
+        r"C:\Program Files\QuickTime\QuickTimePlayer.exe",
+    )
 
 
 class ConvertVideoFormat(flow.values.ChoiceValue):
@@ -622,3 +641,22 @@ class ConvertVideoAction(EditAction):
         popen = subprocess.Popen(command_args, shell=True, env=os.environ)
         if self.TRACK_PROCESS:
             self.popen = popen
+
+
+class VideoPlayerChoice(flow.values.ChoiceValue):
+
+    CHOICES = {
+        VLC.EDITOR_NAME: VLC.get_default_executable(),
+        QuickTime.EDITOR_NAME: QuickTime.get_default_executable(),
+        MediaPlayerClassic.EDITOR_NAME: MediaPlayerClassic.get_default_executable()
+    }
+
+    @classmethod
+    def get_default(cls):
+        return next(iter((cls.CHOICES.keys())))
+
+    def choices(self):
+        return [key for key, executable in self.CHOICES.items() if executable]
+
+    def get_player(self):
+        return self.CHOICES[self.get()]
