@@ -134,6 +134,16 @@ class RenderLayer(ReviewableFolder):
         shot = self.render.shot
         return self.get_layer_folder_prefix_for_shot(shot) + self.name()
 
+    def make_key_from_layer(self, layer_name):
+        prefix = self.name()
+
+        key = layer_name.split(prefix, 1)[-1]
+        if not key:
+            key = prefix
+        if key.startswith('.'):
+            key = key[1:]
+        return key
+
     def update_products_list(self):
         from smks_studio.flow.organ.file import seq_matcher
         from collections import OrderedDict
@@ -152,7 +162,6 @@ class RenderLayer(ReviewableFolder):
                 files.append(file)
 
         matcher = seq_matcher()
-        prefix = self.name()
         for file in sorted(files):
             basename = os.path.basename(file)
             if not file.endswith('mov') and not file.endswith('avi') and not file.endswith('mp4'):
@@ -160,18 +169,14 @@ class RenderLayer(ReviewableFolder):
                 if match:
                     basename = basename.split(match.group(), 1)[0]
                     frame = int(match.group(2))
-                    key = basename.split(prefix, 1)[-1]
-                    if not key:
-                        key = "MAIN"
+                    key = self.make_key_from_layer(basename)
                     if basename not in products:
                         products[key] = (basename, file, frame, frame, self.oid())
                     else:
                         product = products[key]
                         products[key] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
             else:
-                key = basename.split(prefix, 1)[-1]
-                if not key:
-                    key = "MAIN"
+                key = self.make_key_from_layer(basename)
                 products[key] = (basename, file, -1, -1, self.oid())
         self._products_info.set(products)
 
@@ -273,6 +278,7 @@ class LayerChoice(flow.values.ChoiceValue):
 
     def refresh(self):
         self._folders_cache = dict()
+        self.set(None)
         self.choices()
 
     def choices(self):
@@ -292,11 +298,14 @@ class LayerChoice(flow.values.ChoiceValue):
                     if pass_folder in self._folders_cache:
                         self.set_default_value(pass_folder)
                         break
+                self.set(self._default_value)
         return sorted(self._folders_cache.keys())
 
     def get_folder(self):
         if not self._folders_cache:
-            raise RuntimeError("Cannot find any folders")
+            self.choices()
+            if not self._folders_cache:
+                raise RuntimeError("Cannot find any folders")
         return self._folders_cache[self.get()][1]
 
 
@@ -432,7 +441,8 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         """
         products = dict()
         for layer in self.mapped_items():
-            products.update(layer.products())
+            for key, product in layer.products().items():
+                products[layer.name() + '.' + key] = product
         return products
 
 
