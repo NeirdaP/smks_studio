@@ -484,3 +484,4 @@ class PrintShots(Shots):
     def add(self, shot_name, object_type=None):
         new_shot = super(PrintShots, self).add(shot_name, object_type)
         new_shot.montage.last.set(new_shot.montage.first.get() + 1)
+        return new_shot
