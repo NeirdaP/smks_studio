@@ -13,6 +13,7 @@ from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 from qtpy import QtWidgets, QtGui, QtCore
 
 from .style import SmksStyle, StyleDialog
+import json
 
 
 class SmksSessionToolBar(SessionToolBar):
@@ -92,6 +93,8 @@ class SmksSessionToolBar(SessionToolBar):
         super(SmksSessionToolBar, self).resizeEvent(event)
 
     def init_btns(self):
+        from smks_studio.flow.common.user import UserType
+
         size = self.height()
 
         icon = resources.get_icon(('icons.gui', 'supa_network'))
@@ -118,8 +121,15 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.launcher_btn.clicked.connect(self.open_launcher)
 
-        if getpass.getuser() in ('firegreen', 'max', 'zwib'):
-            icon = resources.get_icon(('icons.flow', 'note'))
+        try:
+            current_user = self.session.cmds.Flow.current_user()
+        except AttributeError:
+            current_user = None
+
+        allow_message = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+
+        if allow_message:
+            icon = resources.get_icon(('icons.gui', 'message'))
             self.message_btn.setMinimumSize(size, size)
 
             self.message_btn.resize(size, size)
@@ -218,7 +228,7 @@ class SmksSessionToolBar(SessionToolBar):
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit
-        import json
+        from smks_studio.flow.common.user import UserType
 
         dialog = QDialog(self.parentWidget())
         dialog.setWindowTitle('Send a message to Kabaret user(s)')
@@ -226,12 +236,12 @@ class SmksSessionToolBar(SessionToolBar):
         form_layout = QFormLayout()
         form_layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        user_line_edit = QLineEdit(self)
-        user_line_edit.setText('*')
+        destination_line_edit = QLineEdit(self)
+        destination_line_edit.setText('*')
         message_text = QTextEdit(self)
         message_text.setText('')
 
-        form_layout.addRow("User(s) to send a message to", user_line_edit)
+        form_layout.addRow("User(s) to send a message to", destination_line_edit)
         form_layout.addRow("Message", message_text)
 
         main_layout.addLayout(form_layout)
@@ -242,10 +252,19 @@ class SmksSessionToolBar(SessionToolBar):
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
 
+        try:
+            current_user = self.session.cmds.Flow.current_user()
+        except AttributeError:
+            current_user = None
+
+        if UserType.get_level_of(current_user['type']) <= UserType.get_level_of(UserType.LEAD_ARTIST):
+            destination_line_edit.setText("type:%s" % UserType.TECH)
+            destination_line_edit.setEnabled(False)
+
         if dialog.exec_() == QDialog.Rejected:
             return
         self.session.publish(message=json.dumps(dict(
-            user=user_line_edit.text(),
+            user=destination_line_edit.text(),
             content="%s send:\n\n%s" % (getpass.getuser(), message_text.toPlainText())
         )))
 
