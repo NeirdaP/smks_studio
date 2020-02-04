@@ -22,6 +22,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         try:
             import maya.cmds
             toolbar.addAction('Maya Color Picker', self.colorPicker)
+            toolbar.addAction('Make VSL', self.make_vsl)
             toolbar.addAction('Export Partitions', self.export_partitions)
             toolbar.addAction('Export UV', self.export_uv)
             toolbar.addAction('Find Matching Selector', self.find_matching_selector)
@@ -246,6 +247,28 @@ class TDToolsGuiPlugin(GuiPlugin):
                                   '\n'.join([' - %s' % id for id in results]))
         else:
             FormInput.message_box(self.app, "Result", "No selectors match the current selection")
+
+    def make_vsl(self):
+        results = []
+        vsl_exports = self.app.cmds.item.get_item_ids("VSL_Export")
+        vsl_loads = self.app.cmds.item.get_item_ids("VSL_Load")
+
+        inputs = FormInput('Make VSL')
+        inputs.add_field('Export Entity', ('pick_item', 0), value=vsl_exports)
+        inputs.add_field('Import Entity', ('pick_item', 0), value=vsl_loads)
+        inputs.add_button('Create', 1)
+        inputs.add_button('Cancel', 0)
+        inputs = self.get_inputs(inputs)
+        if not inputs.result:
+            return
+
+        vsl_export = inputs.get_value('Export Entity')
+        vsl_import = inputs.get_value('Import Entity')
+        self.app.cmds.item.current.set(vsl_export)
+        self.app.cmds.item.execute(vsl_export, [], exec_name='render')
+        self.app.cmds.item.current.set(vsl_import)
+        self.app.cmds.item.execute(vsl_import, [], exec_name='load_material')
+        self.app.cmds.item.execute(vsl_import, [], exec_name='init_all_vsl_shading')
 
     def export_partitions(self):
         import maya.cmds

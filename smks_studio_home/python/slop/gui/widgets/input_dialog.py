@@ -17,7 +17,6 @@ def get_string(v):
 
 
 class ListWidget(QtWidgets.QWidget):
-    # NB: PLEASE SYNC THIS CODE WITH /SupaDevRepository/python/smks/appli/modules/rvs/dialogs.py -> _ComplexMultiSelect class
     def __init__(self, parent, single_selection=True):
         super(ListWidget, self).__init__(parent)
 
@@ -31,59 +30,24 @@ class ListWidget(QtWidgets.QWidget):
         self.filter_le.setToolTip('Filter list\nSeparate filters with a space, they are or\'ed filters together.\nYou can use straight strings or wildcard patterns.')
         self.filter_case_cb = QtWidgets.QCheckBox(self)
         self.filter_case_cb.setToolTip('Use case sensitive filter')
+
         self.select_all_btn = QtWidgets.QToolButton(self)
-        self.select_all_btn.setText('*')
-        self.select_all_btn.setToolTip('Select all')
-        
+        self.select_all_btn.setText('Select all')
+
         self.lw = QtWidgets.QListWidget(self)
         self.lw.setSelectionRectVisible(True)
         self.lw.setSelectionMode(self.lw.ExtendedSelection)
-    
-        # left to right controls
-        self._add_to_selected = QtWidgets.QToolButton(self)
-        self._add_to_selected.setText('>>')
-        self._add_to_selected.setToolTip('Add to selected items')
-        self._add_to_selected.clicked.connect(self._on_add_to_selected)
-        
-        self._remove_from_selected = QtWidgets.QToolButton(self)
-        self._remove_from_selected.setText('<<')
-        self._remove_from_selected.setToolTip('Remove from selected items')
-        self._remove_from_selected.clicked.connect(self._on_remove_from_selected)
-        
-        # right widgets
-        self.selected_panel = QtWidgets.QWidget(self)
-        self.selected_panel.setLayout(QtWidgets.QVBoxLayout())
-        self.selected_panel.layout().setContentsMargins(0,0,0,0) 
-        self.selected_lw = QtWidgets.QListWidget(self.selected_panel)
-        self.selected_lw.setSelectionRectVisible(True)
-        self.selected_lw.setSelectionMode(self.selected_lw.ExtendedSelection)
-        self.selected_panel.layout().addWidget(self.selected_lw)
-        
+
         # Layouts
         filter_lo = QtWidgets.QHBoxLayout()
         filter_lo.addWidget(self.filter_le)
         filter_lo.addWidget(self.filter_case_cb)
         filter_lo.addWidget(self.select_all_btn)
-        
-        left_layout = QtWidgets.QVBoxLayout()
-        left_layout.setContentsMargins(0,0,0,0) 
-        left_layout.addLayout(filter_lo)
-        left_layout.addWidget(self.lw)
-        
-        left_to_right_lo = QtWidgets.QVBoxLayout()
-        left_to_right_lo.setContentsMargins(0,0,0,0) 
-        left_to_right_lo.addWidget(self._add_to_selected)
-        left_to_right_lo.addWidget(self._remove_from_selected)
-        
-        right_layout = QtWidgets.QHBoxLayout()
-        right_layout.setContentsMargins(0,0,0,0) 
-        right_layout.addWidget(self.selected_panel)
 
-        self.setLayout(QtWidgets.QHBoxLayout())
-        self.layout().setContentsMargins(0,0,0,0) 
-        self.layout().addLayout(left_layout)
-        self.layout().addLayout(left_to_right_lo)
-        self.layout().addLayout(right_layout)
+        self.setLayout(QtWidgets.QVBoxLayout())
+        self.layout().setContentsMargins(0,0,0,0)
+        self.layout().addLayout(filter_lo)
+        self.layout().addWidget(self.lw)
         
         self.setSizePolicy(
             QtWidgets.QSizePolicy(
@@ -103,25 +67,7 @@ class ListWidget(QtWidgets.QWidget):
         self._single_selection = True
         self.lw.setSelectionMode(self.lw.SingleSelection)
         self.select_all_btn.hide()
-        self.selected_panel.hide()
-        self._add_to_selected.hide()
-        self._remove_from_selected.hide()
-        
-    def _on_add_to_selected(self):
-        selected = self.get_selected()
-        new_selected = set(selected+[ str(item.text()) for item in self.lw.selectedItems() ])
-        self.selected_lw.clear()
-        self.selected_lw.addItems(sorted(new_selected))
-        self._update_hidden()
-        
-    def _on_remove_from_selected(self):
-        selected = self.get_selected()
-        to_remove = [ str(item.text()) for item in self.selected_lw.selectedItems() ]
-        self.selected_lw.clear()
-        new_selected = [ i for i in selected if i not in to_remove ]
-        self.selected_lw.addItems(new_selected)
-        self._update_hidden()
-        
+
     def _select_all_btn_clicked(self, _=None):
         self.lw.selectAll()
         
@@ -150,10 +96,15 @@ class ListWidget(QtWidgets.QWidget):
         self.filter_le.setText('')
 
         self.lw.clear()
-        self.selected_lw.clear()
         self.lw.addItems(sorted(value))
         
         self._update_hidden()
+
+    def select(self, value):
+        for index in range(self.lw.count()):
+            item = self.lw.item(index)
+            if item.text() == value:
+                item.setSelected(True)
     
     def _update_hidden(self):
         match = fnmatch.fnmatch
@@ -185,17 +136,15 @@ class ListWidget(QtWidgets.QWidget):
             item.setHidden(hidden)
     
     def get_selected(self):
-        ret = [ str(self.selected_lw.item(row).text()) for row in range(self.selected_lw.count()) ]
+        ret = [item.text() for item in self.lw.selectedItems()]
         return ret
 
     def get_value(self):
         ret = self.get_selected()
-        if not ret:
-            ret = [ str(item.text()) for item in self.lw.selectedItems() ]
-
-        if self._single_selection:
-            ret = ret and ret[0] or None
+        if self._single_selection and len(ret):
+            ret = ret[0]
         return ret
+
 
 class FileSelectorWidget(QtWidgets.QWidget):
     
@@ -420,10 +369,15 @@ class InputDialog(QtWidgets.QDialog):
                 w.get_value = lambda w=w: get_string(w.text())
                 self._add_to_layout(w)
             
-            elif field_type == 'pick_item':
-                from . import picker 
-                w = picker.ItemPicker(app, self)
-                w.get_value = w.get_selected_item_path
+            elif field_type == 'pick_item' or field_type[0] == 'pick_item':
+                w = QtWidgets.QComboBox(self)
+                w.setEnabled(options.get('enabled', True))
+                w.addItems(input_request.values.get(field_name))
+                try:
+                    w.setCurrentIndex(int(field_type[1]))
+                except ValueError:
+                    pass
+                w.get_value = lambda _w=w: _w.currentText()
                 self._add_to_layout(w, field_name)
             
             elif field_type == 'select_one' or field_type[0] == 'select_one':
@@ -436,10 +390,15 @@ class InputDialog(QtWidgets.QDialog):
                     w.lw.itemDoubleClicked.connect(lambda item, value=value_to_set: self._on_button(value))
                 self._add_to_layout(w, field_name)
                             
-            elif field_type == 'select_list':
+            elif field_type == 'select_list' or field_type[0] == 'select_list':
                 w = ListWidget(self, single_selection=False)
                 w.setEnabled(options.get('enabled', True))
                 w.set_value(input_request.values.get(field_name))
+                try:
+                    for item in field_type[1]:
+                        w.select(item)
+                except ValueError:
+                    pass
                 self._add_to_layout(w, field_name)
                             
             elif field_type == 'label':
