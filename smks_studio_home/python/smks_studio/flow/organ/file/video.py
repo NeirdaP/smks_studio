@@ -73,6 +73,15 @@ class VLC(_Player):
     )
 
 
+class PDPlayer(_Player):
+    ICON = 'pdplayer'
+    EDITOR_NAME = 'PD Player'
+
+    EXES = (
+        r'I:/bin/Pdplayer/pdplayer.exe',
+    )
+
+
 class QuickTime(_Player):
     ICON = 'quicktime'
     EDITOR_NAME = 'QuickTime'
@@ -647,6 +656,7 @@ class VideoPlayerChoice(flow.values.ChoiceValue):
 
     CHOICES = {
         VLC.EDITOR_NAME: VLC.get_default_executable(),
+        PDPlayer.EDITOR_NAME: PDPlayer.get_default_executable(),
         QuickTime.EDITOR_NAME: QuickTime.get_default_executable(),
         MediaPlayerClassic.EDITOR_NAME: MediaPlayerClassic.get_default_executable()
     }
