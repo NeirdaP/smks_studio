@@ -216,6 +216,7 @@ def install_kabaret_client():
         def save_last_reminder(self):
             import maya.cmds as cmds
             import random
+            import time
 
             cmds.confirmDialog(title="Crash.",
                                message="Forbidden Memory Access. Segmentation fault occurred, Maya is about to close !",
@@ -223,6 +224,7 @@ def install_kabaret_client():
             link_index = random.randint(0, len(self.REMINDER_GIFS)-1)
             os.startfile(self.REMINDER_GIFS[link_index])
             cmds.file(save=True)
+            time.sleep(3)
             self.save_reminder(self.LAST_SAVE_DELAY, "Ha ! Maya is not about to close. But you should save your"
                                                      " work now :).\nI save for you because you're a baby and you "
                                                      "cannot save on your own !", None)
