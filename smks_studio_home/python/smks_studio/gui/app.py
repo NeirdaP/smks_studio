@@ -743,8 +743,18 @@ class MessageHandlerActor(Actor):
             self.logger.debug("Cannot handle data %r" % data)
             return
         user = data['user']
-        if user == '*' or getpass.getuser() in user.split(';'):
-            self.logger.info(data['content'])
+        try:
+            current_user = self.session().cmds.Flow.current_user()
+        except AttributeError:
+            current_user = None
+
+        for dst in user.split(';'):
+            if current_user and ':' in dst:
+                key, value = dst.split(':', 1)
+                if current_user.get(key) == value:
+                    self.logger.info(data['content'])
+            elif dst == '*' or getpass.getuser() == dst:
+                self.logger.info(data['content'])
 
     def on_session_connected(self):
         self.log('Subcribing to flow_touched messages.')

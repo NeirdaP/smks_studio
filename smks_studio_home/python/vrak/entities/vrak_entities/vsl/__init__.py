@@ -83,6 +83,7 @@ class VSL_Export(Render, EntityWithTargets):
         nodes = vray.utils.findByType('Node')
         for node in nodes:
             vray.utils.delete(node)
+        raise RuntimeError("Stop Rendering.")
 
     def cook(self, exec_context):
         vsl_path = str(self.vsl_path or '')
@@ -229,6 +230,8 @@ class VSL_Export(Render, EntityWithTargets):
                 fh.write(scenes.to_script())
         except IOError as e:
             raise RuntimeError("Cannot write into %r (%r)" % (vsl_path, e))
+        else:
+            pass
             
     
 @VSLFactory.register
@@ -306,7 +309,8 @@ class VSL_Load(Util):
     def load_material(self, exec_context):
         scenes = self._get_scenes(exec_context)
         inputs = FormInput('Load Material')
-        inputs.add_field('Materials', 'select_list', value=scenes.scene_names(scene_type='materials'))
+        materials = scenes.scene_names(scene_type='materials')
+        inputs.add_field('Materials', ('select_list', materials), value=materials)
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
