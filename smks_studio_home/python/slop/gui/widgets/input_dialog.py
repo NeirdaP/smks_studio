@@ -155,8 +155,8 @@ class FileSelectorWidget(QtWidgets.QWidget):
         self.app = app
         
         vlo = QtWidgets.QVBoxLayout()
-        #vlo.setContentsMargins(0,0,0,0)
-        #vlo.setSpacing(0)
+        # vlo.setContentsMargins(0,0,0,0)
+        # vlo.setSpacing(0)
         
         hlo = QtWidgets.QHBoxLayout()
         hlo.setContentsMargins(0,0,0,0)
