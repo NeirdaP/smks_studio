@@ -716,9 +716,8 @@ class EXRFolderChoice(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.folders:
-            folder_path = self.render_layer_folder.get_valid_dirname()
-            self.folders = self.find_exr_folders(folder_path)
-        return self.folders
+            self.folders = self.render_layer_folder.products().keys()
+        return self.render_layer_folder.products().keys()
 
     def refresh(self):
         self.folders = []
@@ -764,10 +763,15 @@ class ExportCameraData(flow.Action):
 
     def needs_dialog(self):
         self.exr_folder.refresh()
-        if self.exr_folder.choices():
-            self.exr_folder.set(self.exr_folder.choices()[0])
-            return len(self.exr_folder.choices()) > 1
-        return True
+        choices = iter(self.exr_folder.choices())
+        try:
+            choice = next(choices)
+            self.exr_folder.set(choice)
+            next(choices)
+            return True
+        except StopIteration:
+            pass
+        return False
 
     def get_buttons(self):
         choices = self.exr_folder.choices()
@@ -817,7 +821,7 @@ class ExportCameraData(flow.Action):
 
         if (not self.exr_folder.get() or not os.path.isdir(input_folder)) and button == self.AUTO:
             default = ('rgb', 'rgba')
-            self.exr_folder.set(choices[0])
+            self.exr_folder.set(next(iter(choices)))
             for default_choice in default:
                 if default_choice in choices:
                     self.exr_folder.set(default_choice)

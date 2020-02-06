@@ -62,12 +62,79 @@ class CustomWindowManager(MainWindowManager):
         super(CustomWindowManager, self).__init__(session, main_window, embed_mode)
         self._tbs = []
 
+        self.level_to_icon = {
+            logging.NOTSET: QtWidgets.QMessageBox.NoIcon,
+            logging.DEBUG: QtWidgets.QMessageBox.Information,
+            logging.INFO: QtWidgets.QMessageBox.Information,
+            logging.WARN: QtWidgets.QMessageBox.Warning,
+            logging.ERROR: QtWidgets.QMessageBox.Critical,
+            logging.CRITICAL: QtWidgets.QMessageBox.Critical,
+        }
+
+        self.dialogs = dict()
+        self.progress_dialogs = dict()
+        self._messages = []
+
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = super(CustomWindowManager, self).create_docked_view_dock(view, hidden, area)
         self._tbs.append(CustomTitleBar(self, dock, view))
         view.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         dock.setFeatures(dock.features() | dock.DockWidgetFloatable)
         return dock
+
+    def make_message_box(self):
+        dialog = QtWidgets.QMessageBox(self.main_window)
+        dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
+        StylesManager.get().apply_default_style(dialog)
+        return dialog
+
+    def make_progress_dialog(self):
+        progress_dialog = QtWidgets.QProgressDialog(self.main_window)
+        StylesManager.get().apply_default_style(progress_dialog)
+        return progress_dialog
+
+    def message_box(self, msg, progress=None, info_level=None, id="0"):
+        self._messages.append((msg, progress, info_level, id))
+
+    def _message_box(self, msg, progress=None, info_level=None, id="0"):
+        from qtpy import QtWidgets
+
+        icon = self.level_to_icon[info_level]
+
+        if progress is not None:
+            if id in self.progress_dialogs:
+                dialog = self.progress_dialogs[id]
+            else:
+                dialog = self.make_progress_dialog()
+                self.progress_dialogs[id] = dialog
+            dialog.setValue(int(progress))
+            dialog.update()
+            QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            if progress >= 100:
+                dialog.close()
+                return None
+        else:
+            if id in self.dialogs and self.dialogs[id].isVisible():
+                dialog = self.dialogs[id]
+                msg = dialog.text() + "<br/>\n" + msg
+            else:
+                dialog = self.make_message_box()
+                self.dialogs[id] = dialog
+            dialog.setText(msg)
+            if icon:
+                dialog.setIcon(icon)
+
+        dialog.adjustSize()
+        dialog.show()
+        if self.main_window:
+            self.main_window.raise_()
+            # self.window_parent.activateWindow()
+        return dialog
+
+    def show_messages(self):
+        for message_args in self._messages:
+            self._message_box(*message_args)
+        self._messages = []
 
 
 class SmksFlowCmds(FlowCmds):
@@ -547,66 +614,21 @@ class SmksHomeRoot(AbstractHomeRoot):
 
 class MessageBoxLogger(logging.Handler):
 
-    def __init__(self, window_parent=None):
-        from qtpy import QtWidgets
+    def __init__(self, window_manager=None):
         import re
 
         super(MessageBoxLogger, self).__init__()
-        self.level_to_icon = {
-            logging.NOTSET: QtWidgets.QMessageBox.NoIcon,
-            logging.DEBUG: QtWidgets.QMessageBox.Information,
-            logging.INFO: QtWidgets.QMessageBox.Information,
-            logging.WARN: QtWidgets.QMessageBox.Warning,
-            logging.ERROR: QtWidgets.QMessageBox.Critical,
-            logging.CRITICAL: QtWidgets.QMessageBox.Critical,
-        }
-        self.window_parent = window_parent
-        self.dialogs = dict()
-        self.progress_dialogs = dict()
+        self.window_parent = window_manager
         self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
 
-    def make_message_box(self):
-        dialog = QtWidgets.QMessageBox(self.window_parent)
-        dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
-        StylesManager.get().apply_default_style(dialog)
-        return dialog
-
-    def make_progress_dialog(self):
-        progress_dialog = QtWidgets.QProgressDialog(self.window_parent)
-        StylesManager.get().apply_default_style(progress_dialog)
-        return progress_dialog
-
-    def message_box(self, msg, icon=None, id="0"):
+    def message_box(self, msg, info_level):
         match = self.progress_finder.search(msg)
         if match:
-            if id in self.progress_dialogs:
-                dialog = self.progress_dialogs[id]
-            else:
-                dialog = self.make_progress_dialog()
-                self.progress_dialogs[id] = dialog
             msg = msg.replace(match.group(), '')
-            dialog.setLabelText(msg)
             progress = float(match.group(1))
-            dialog.setValue(int(progress))
-            dialog.update()
-            QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            if progress >= 100:
-                dialog.close()
-                return None
         else:
-            if id in self.dialogs and self.dialogs[id].isVisible():
-                dialog = self.dialogs[id]
-                msg = dialog.text() + "<br/>\n" + msg
-            else:
-                dialog = self.make_message_box()
-                self.dialogs[id] = dialog
-            dialog.setText(msg)
-            if icon:
-                dialog.setIcon(icon)
-
-        dialog.adjustSize()
-        dialog.show()
-        return dialog
+            progress = None
+        self.window_parent.message_box(msg, progress, info_level)
 
     def emit(self, record):
         import threading
@@ -624,12 +646,8 @@ class MessageBoxLogger(logging.Handler):
 
             if record.threadName != threading.current_thread().name:
                 return
-            message_box = self.message_box(msg, self.level_to_icon[record.levelno])
-            if not message_box:
-                return
-            if self.window_parent:
-                self.window_parent.raise_()
-                # self.window_parent.activateWindow()
+            self.message_box(msg, record.levelno)
+
         except (KeyboardInterrupt, SystemExit):
             raise
         except:
@@ -797,7 +815,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n%(message)s\n")
 
         if not debug:
-            handler = MessageBoxLogger(self.main_window_manager.main_window)
+            handler = MessageBoxLogger(self.main_window_manager)
             handler.setLevel(logging.INFO)
             smks_logger.addHandler(handler)
             handler = logging.StreamHandler(
@@ -893,6 +911,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             else:
                 break
         self.close()
+
+    def tick(self):
+        super(SmksGuiSession, self).tick()
+        self.main_window_manager.show_messages()
 
     def watch_focus(self, old, new):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
