@@ -24,9 +24,14 @@ def watch_process(process, on_process_ended, timeout=-1):
                         raise RuntimeError(line)
                     sys.stdout.write(line)
                     line = stream.readline()
-            process.stdin.write(endline)  # check if process is yet available
-            if (time.time() - start) > timeout > 0:
-                raise RuntimeError('Timeout reached: process aborted')
+            if process.poll() is not None:
+                try:
+                    process.stdin.write(endline)  # check if process is yet available
+                except IOError as e:
+                    if e.errno != 22:
+                        raise
+                if (time.time() - start) > timeout > 0:
+                    raise RuntimeError('Timeout reached: process aborted')
     except (OSError, IOError, RuntimeError):
         import traceback
         traceback.print_exc()
