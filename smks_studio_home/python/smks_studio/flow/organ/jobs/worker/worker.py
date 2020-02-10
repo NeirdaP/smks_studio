@@ -62,6 +62,7 @@ class WorkerSession(KabaretSession):
         import sys
 
         logging.debug('######### EXECUTING CLIENT ACTION OBJECT', self.job_oid)
+        self.set_progress(0, 1, "Initialisation of Job")
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
 
@@ -140,7 +141,8 @@ class WorkerSession(KabaretSession):
 
     def set_progress(self, step, nb_step, message):
         self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
-        self.job.set_progress(step, nb_step, message)
+        if self.job:
+            self.job.set_progress(step, nb_step, message)
 
     def log_error(self, message, *args, **kwargs):
         self.logger.error('ERROR:', message)
