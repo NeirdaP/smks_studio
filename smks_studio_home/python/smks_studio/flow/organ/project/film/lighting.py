@@ -777,7 +777,7 @@ class ExportCameraData(flow.Action):
         choices = self.exr_folder.choices()
         if choices:
             default = ('rgb', 'rgba')
-            self.exr_folder.set(choices[0])
+            self.exr_folder.set(next(iter(choices)))
             for default_choice in default:
                 if default_choice in choices:
                     self.exr_folder.set(default_choice)
