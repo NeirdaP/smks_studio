@@ -29,7 +29,7 @@ class _Player(EditAction):
         return self._item
 
     def get_environment_dict(self, button, for_rendering=False):
-        return dict()
+        return os.environ.copy()
 
     def needs_dialog(self):
         if self._get_executable('') is None:
