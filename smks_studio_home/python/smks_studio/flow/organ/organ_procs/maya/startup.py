@@ -115,13 +115,21 @@ def install_kabaret_client():
 
     class SmksMayaSession(KabaretSession):
 
-        FIRST_SAVE_DELAY = 3600
-        SECOND_SAVE_DELAY = 5000
-        LAST_SAVE_DELAY = 7200
+        SAVE_DELAYS = [3600, 5000, 7200, 10000, 14000]
+        SAVE_MESSAGES = [
+            "Don't forget to save !",
+            "<font color='orange'>Okay now</font>, you really should save "
+            "<font color='red'>if</font> <font color='white'>you</font> <font color='blue'>don't</font>"
+            " want to <font color='green'>cry</font> by <font color='pink'>losing</font> your work !",
+            "You have not yet saved your work. Are you joking with me ? ",
+            "Seriously think about all these scenes made in Maya and "
+            "which <b>didn't have the chance to be saved :'(</b> ! ",
+            "Still unsaved ? Ok do whatever you want but I will remind you anyway !"
+        ]
 
         REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km", "https://gph.is/2vR69Fx",
                          "https://gph.is/2Lt89IS", "https://gph.is/1LFQFVn", "https://gph.is/1HXfnij",
-                         "https://gph.is/1K3j1tM"]
+                         "https://gph.is/1K3j1tM", "https://gph.is/17a18SE"]
 
         class MayaWindowManager(MainWindowManager):
 
@@ -193,25 +201,30 @@ def install_kabaret_client():
                     buttons = ['Save']
                 else:
                     buttons = ['Later', "Let's Save Bro"]
-                message = cmds.confirmDialog(title='Save Reminder', message=message,
+                message = cmds.confirmDialog(title='Save Reminder', message="<h3>%s</h3>" % message,
                                              button=buttons,
                                              defaultButton=buttons[-1], cancelButton='Later', dismissString='Later')
                 if not next_reminder or message == buttons[-1]:
                     cmds.file(save=True)
                     self.last_save = time.time()
-                    self.save_first_reminder()
+                    self.call_save_reminder(0)
                 else:
-                    QtCore.QTimer.singleShot(2000, next_reminder)
+                    QtCore.QTimer.singleShot(72000, next_reminder)
             else:
-                QtCore.QTimer.singleShot(2000, functools.partial(self.save_reminder, delay, message, next_reminder))
+                QtCore.QTimer.singleShot(72000, functools.partial(self.save_reminder, delay, message, next_reminder))
 
-        def save_first_reminder(self):
-            self.save_reminder(self.FIRST_SAVE_DELAY, "Don't forget to save !", self.save_second_reminder)
+        def call_save_reminder(self, reminder_number):
+            import functools
 
-        def save_second_reminder(self):
-            self.save_reminder(self.SECOND_SAVE_DELAY, "Okay now, you really should save "
-                                                       "if you don't want to cry by losing your work !",
-                               self.save_last_reminder)
+            if reminder_number == 2:
+                self.save_last_reminder()
+            if reminder_number >= len(self.SAVE_DELAYS):
+                self.save_reminder(self.SAVE_DELAYS[-1] + (reminder_number-len(self.SAVE_DELAYS)) * self.SAVE_DELAYS[0],
+                                   self.SAVE_MESSAGES[-1],
+                                   functools.partial(self.call_save_reminder, reminder_number + 1))
+            else:
+                self.save_reminder(self.SAVE_DELAYS[reminder_number], self.SAVE_MESSAGES[reminder_number],
+                                   functools.partial(self.call_save_reminder, reminder_number + 1))
 
         def save_last_reminder(self):
             import maya.cmds as cmds
@@ -223,11 +236,7 @@ def install_kabaret_client():
                                icon="critical")
             link_index = random.randint(0, len(self.REMINDER_GIFS)-1)
             os.startfile(self.REMINDER_GIFS[link_index])
-            cmds.file(save=True)
             time.sleep(3)
-            self.save_reminder(self.LAST_SAVE_DELAY, "Ha ! Maya is not about to close. But you should save your"
-                                                     " work now :).\nI save for you because you're a baby and you "
-                                                     "cannot save on your own !", None)
 
         def install_kabaret_menu(self):
             try:
@@ -261,7 +270,7 @@ def install_kabaret_client():
             timer = QtCore.QTimer(view)
             timer.timeout.connect(self.tick)
             timer.start(self.tick_every_ms)
-            self.save_first_reminder()
+            self.call_save_reminder(0)
 
         def _on_cluster_connected(self):
             super(SmksMayaSession, self)._on_cluster_connected()
@@ -280,7 +289,7 @@ def install_kabaret_client():
     _SESSION.cmds.Cluster.connect_from_env()
 
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
-    maya.utils.executeDeferred('import %s as startup;startup._SESSION.save_first_reminder();' % __name__)
+    maya.utils.executeDeferred('import %s as startup;startup._SESSION.call_save_reminder(0);' % __name__)
 
 def install_env():
     if not _SESSION:

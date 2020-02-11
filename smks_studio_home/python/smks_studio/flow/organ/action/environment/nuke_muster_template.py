@@ -11,7 +11,7 @@ import re
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-DEFAULT_PYTHON_DIR = r"I:\bin\Python37KBR"
+DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
 
 
 def install_python_environment(job=None):
@@ -31,28 +31,8 @@ def install_python_environment(job=None):
     sys.path.append(smks_path)
     return smks_path
 
-def log(message):
-    from datetime import datetime
-    import platform
-    import sys
-    import os
-
-    now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-    log_folder = r'L:\__TEMP__\fire\muster\%s' % platform.node()
-    try:
-        os.makedirs(log_folder)
-    except OSError:
-        pass
-    log_file = os.path.join(log_folder, now + '.log')
-    with open(log_file, 'a') as fp:
-        fp.write("%s: OS: %s" % (sys.executable, platform.platform()))
-        if message:
-            fp.write(message)
-            fp.write('\n')
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
-
-
 class NukeSmksTemplate(MTemplateAPI.MTemplate):
 
     def __init__(self):
@@ -75,22 +55,46 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
 
+            @staticmethod
+            def muster_log(message, job=None):
+                from datetime import datetime
+                import platform
+                import sys
+                import os
+
+                if job is not None:
+                    job_name = job.getName()
+                else:
+                    job_name = "Server"
+                now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
+                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name, platform.node())
+                try:
+                    os.makedirs(log_folder)
+                except OSError:
+                    pass
+                log_file = os.path.join(log_folder, now + '.log')
+                with open(log_file, 'a') as fp:
+                    fp.write("%s: OS: %s" % (sys.executable, platform.platform()))
+                    if message:
+                        fp.write(message)
+                        fp.write('\n')
+
             def get_executable(self, job):
                 # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
                 try:
                     executable = self.env.find_exe()
-                    log(executable)
+                    self.muster_log(executable)
                     return executable
                 except Exception as err:
                     import traceback
                     import time
 
-                    log('----------- CLIENT ACTION ERROR TRACE --------------')
+                    self.muster_log('----------- CLIENT ACTION ERROR TRACE --------------')
                     traceback.print_exc()
-                    log('-------------------------------------------------')
-                    log('logging error in client action: %s' % err)
+                    self.muster_log('-------------------------------------------------')
+                    self.muster_log('logging error in client action: %s' % err)
                 return None
 
         self.WorkerSession = WorkerSession
@@ -295,7 +299,6 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         import smks_studio.flow.organ.organ_procs.nuke
         NUKE_PATH = []
         if existingEnvironment.hasValue('NUKE_PATH'):
-            log(existingEnvironment.getValue('NUKE_PATH'))
             NUKE_PATH = existingEnvironment.getValue('NUKE_PATH').split(';')
         nuke_start = os.path.dirname(smks_studio.flow.organ.organ_procs.nuke.__file__)
         NUKE_PATH.append(os.path.abspath(nuke_start))
@@ -303,7 +306,6 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
 
         PYTHONPATH = []
         if existingEnvironment.hasValue('PYTHONPATH'):
-            log(existingEnvironment.getValue('PYTHONPATH'))
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
         PYTHONPATH.append(SMKS_PYTHON_PATH)
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
