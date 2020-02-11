@@ -11,14 +11,14 @@ import re
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-DEFAULT_PYTHON_DIR = r"I:\bin\Python37KBR"
+DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
 
 
 def install_python_environment(job=None):
     import os
     import sys
 
-    system_python_dir = os.getenv("PYTHONDIR", DEFAULT_PYTHON_DIR)
+    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
         return
@@ -53,9 +53,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
                 self.cmds.Cluster.connect(*cluster_args)
                 self.env_oid = ""
-                self.jobs_oid = ""
                 self.env = None
-                self.executable = self.get_executable(job)
 
             @staticmethod
             def muster_log(message, job=None):
@@ -83,19 +81,11 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
             def get_executable(self, job):
                 # execute the script
-                self.jobs_oid = job.attributeGetString("JOBS_OID")
-                self.env_oid = ""
+                self.env_oid = job.attributeGetString("ENV_OID")
+                self.env = self.get_actor('Flow').get_object(self.env_oid)
                 try:
-                    if not self.jobs_oid:
-                        self.env_oid = job.attributeGetString("ENV_OID")
-                        self.env = self.get_actor('Flow').get_object(self.env_oid)
-                    else:
-                        jobs = self.get_actor('Flow').get_object(self.jobs_oid)
-                        k_job = jobs.get_job_from_id(job.getJobId())
-                        self.env = k_job.environment
-                        self.env_oid = self.env.oid()
-                    self.muster_log(self.env_oid)
                     executable = os.path.abspath(os.path.join(self.env.install_path.get(), 'bin', 'render.exe'))
+                    self.muster_log(executable, job)
                     return executable
                 except Exception as err:
                     import traceback
@@ -109,8 +99,8 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(4099)
-        self.setName("SMKS Maya Beta")
+        self.setID(2048)
+        self.setName("SMKS Maya Test")
         self.setIconFilename("maya.png")
         self.setDescription("Kabaret Render Manager")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -202,14 +192,12 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
         customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
         smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
-        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "", 1, 0, 0)
-        jobs_oid_item = MTemplateAPI.MTemplateItemString("JOBS_OID", "Jobs oid", "Specify the Jobs oid", "", 1, 0, 0)
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
         cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
-                                                             "Specify the arguments to send to cluster", "", 1, 0, 0)
+                                                             "Specify the arguments to send to cluster", "0", 1, 0, 0)
 
         self.addSubmissionAdditionalItem("Custom flags",customFlags)
         self.addSubmissionItem(env_oid_item)
-        self.addSubmissionItem(jobs_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
 
@@ -361,16 +349,16 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         import os
 
         now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-        bat_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job.getName(), platform.node())
+        log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job.getName(), platform.node())
         try:
-            os.makedirs(bat_folder)
+            os.makedirs(log_folder)
         except OSError:
             pass
-        log_file = os.path.join(bat_folder, now + '.bat')
+        log_file = os.path.join(log_folder, now + '.bat')
         with open(log_file, 'w') as fp:
-            fp.write("%%%% %s: OS: %s\n" % (sys.executable, platform.platform()))
+            fp.write("%% %s: OS: %s" % (sys.executable, platform.platform()))
             for key, value in environment.map.items():
-                fp.write("SET %s=%s" % (key, value))
+                fp.write("SET %s=%r" % (key, value))
                 fp.write('\n')
             fp.write(cmd)
             fp.write('\n')
@@ -546,8 +534,6 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
         environment = existingEnvironment
         smks_path = install_python_environment(job=job)
-        if not self.session:
-            self.session = self.WorkerSession(job)
 
         import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
 
@@ -558,16 +544,11 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         PYTHONPATH.append(smks_path)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
-        environment.setValue('KABARET_ENVIRONMENT_OID', self.session.env_oid)
 
-        renderCmd = self.onBuildCommandLine("", job, chunk, clientTemplatePreferences, 0)
-        self.make_bat(job, environment, self.session.get_executable(job) + " " + renderCmd)
         return environment
 
-    def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
-        if not self.session:
-            self.session = self.WorkerSession(job)
 
+    def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
         renderCmd = "-r vray"
         if job.attributeIsEnabled("RENDERTHREADS"):
             renderCmd += " -threads " + job.attributeGetString("RENDERTHREADS") + " "
@@ -585,9 +566,9 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         renderCmd += " \"" + job.attributeGetString(
             manager.resolveMappingToJob(self.getID(), "MAYAFILENAME")) + "\""
 
-        # environment = MClientAPI.MEnvironment(True)
-        # environment = self.onBuildEnvironment(job, chunk, clientTemplatePreferences, environment)
-        # self.make_bat(job, environment, self.session.get_executable(job) + " " + renderCmd)
+        environment = MClientAPI.MEnvironment(True)
+        environment = self.onBuildEnvironment(job, chunk, clientTemplatePreferences, environment)
+        self.make_bat(job, environment, renderCmd)
         return renderCmd
 
     def onApplicationFinder(self, moduleRegExp, moduleTag):

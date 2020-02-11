@@ -212,6 +212,22 @@ def copy_file_and_publish(src, dst, publish_message, also_validate, messager):
     return True
 
 
+def trash_file(path, messager):
+    messager('Publishing File %r' % (path,))
+    rvs = get_rvs(path, messager)
+
+    if not rvs.is_reversionned:
+        messager('Cannot publish unreversionned file %r' % (path,))
+        try:
+            ensure_reversionned(path, messager)
+        except Exception as err:
+            return 'Error Adding to reversion for first publish: %s' % (err,), False
+        else:
+            return None, True
+    msg, ok = rvs.trash()
+    return msg, ok
+
+
 def filter_func(client, _versions):
     return [v for v in _versions if not client.is_dynamic_versions(v)]
 

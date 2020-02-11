@@ -236,6 +236,7 @@ def update_for_anim(maya_settings, setup_scene,
             bake_error = e
             messager(str(e))
     if reap_error and bake_error:
+        utils.trash_file(static_cache, messager)
         raise Exception("Errors:\n%s\n\n%s" % (str(reap_error), str(bake_error)))
 
     maya.save_scene_as(for_anim_scene, messager)
