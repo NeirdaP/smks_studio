@@ -162,6 +162,14 @@ class InitializeCompAction(RunJobAction):
         self._get_jobs(button)._added_layers.set(self.inputs.get())
 
 
+class InitializePrintCompAction(InitializeCompAction):
+    background_color = flow.Param([0, 0, 0])
+
+    def _configure_job(self, job, button):
+        super(InitializePrintCompAction, self)._configure_job(job, button)
+        job.background_color.set(self.background_color.get())
+
+
 class AddInputChoices(CompInputChoices):
 
     _run_action = flow.Parent()
@@ -201,6 +209,7 @@ class InitCompJob(OrganLocalJob):
     inputs = flow.Param([], CompInputChoices).ui(editable=False)
     keep_open = flow.Param(False).ui(editor='bool', editable=False)
     reset = flow.Param(False).ui(editor='bool', editable=False)
+    background_color = flow.Param([169, 210, 228]).ui(editable=False)
 
     _task = flow.Parent(3)
     _document = flow.Parent(2)
@@ -227,6 +236,7 @@ class InitCompJob(OrganLocalJob):
             width=image_settings.width.get(),
             height=image_settings.height.get(),
             frame_rate=image_settings.frame_rate.get(),
+            background_color=self.background_color.get(),
             pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
         )
 
@@ -280,7 +290,7 @@ class OpenRenderShortcut(ActionMirror):
 class ShotTaskPSDocument(PhotoshopDocument):
     _shot_task = flow.Parent()
 
-    initialize = flow.Child(InitializeCompAction).ui(hidden=True)
+    initialize = flow.Child(InitializePrintCompAction).ui(hidden=True)
     add_input = flow.Child(AddInputInCompAction).ui(hidden=True)
     init_jobs = flow.Child(InitializeJobs)
 
