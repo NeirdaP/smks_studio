@@ -105,6 +105,25 @@ class PrintFilm(Film):
     sequences = flow.Child(PrintSequences)
 
 
+class FilmTypeChoice(flow.values.ChoiceValue):
+
+    DEFAULT, PRINT = "Normal", "Print"
+    CHOICES = {
+        DEFAULT: Film,
+        PRINT: PrintFilm
+    }
+
+    @classmethod
+    def default_value(cls):
+        return cls.DEFAULT
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_type(self):
+        return self.CHOICES[self.get()]
+
+
 class CreatePrintAction(flow.Action):
     _create_film = flow.Parent()
 
@@ -135,6 +154,7 @@ class CreateFilmAction(flow.Action):
 
     _films = flow.Parent()
 
+    film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
     film_name = flow.Param('Film01')
     image = flow.Child(ImageSettings).ui(label="Image Settings")
     lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
@@ -156,13 +176,48 @@ class CreateFilmAction(flow.Action):
         if button == self.CANCEL:
             return
 
-        film_name = str(self.film_name.get()) # cannot use unicode in **kwargs :/
-        if "Print" in film_name and button not in (CreatePrintAction.OK_FILM, CreatePrintAction.OK_PRINT):
+        film_name = str(self.film_name.get())  # cannot use unicode in **kwargs :/
+        if self.film_type.get() != FilmTypeChoice.PRINT and \
+                "Print" in film_name and button not in (CreatePrintAction.OK_FILM, CreatePrintAction.OK_PRINT):
             return self.get_result(next_action=self._create_print.oid())
-        film = self._films.add(film_name)
+        film = self._films.add(film_name, self.film_type.get_type())
         film.settings.set_settings(self)
-        self.message.set('Film %r created.' % (film_name,))
+        self.message.set('Film %r created.' % film_name)
         self._films.touch()
+
+
+
+
+class FilmChoice(flow.values.ChoiceValue):
+
+    _films = flow.Parent(2)
+
+    def choices(self):
+        names = self._films.mapped_names()
+        if not self.get():
+            self.set_default_value(names[0])
+        return self._films.mapped_names()
+
+
+class ChangeFilmTypeAction(flow.Action):
+    _films = flow.Parent()
+
+    film = flow.Param(None, FilmChoice)
+    film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
+    CANCEL, OK = 'Cancel', 'Change'
+
+    def allow_context(self, context):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Change type of:')
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if self.film_type.get_type() != self._films.get_mapped_type(self.film.get()):
+            self._films.change_type(self.film.get(), self.film_type.get_type())
 
 
 class RemoveFilmAction(flow.Action):
@@ -191,6 +246,7 @@ class Films(flow.Map, FolderMixin):
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
+    change_film_type = flow.Child(ChangeFilmTypeAction)
     _remove_film = flow.Child(RemoveFilmAction)
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
@@ -199,9 +255,22 @@ class Films(flow.Map, FolderMixin):
     def mapped_type(cls):
         return Film
     
-    def add(self, name, object_type=Film):
+    def add(self, name, object_type=None):
         film = super(Films, self).add(name, object_type)
         return film
+
+    def change_type(self, mapped_name, object_type):
+        if not self._mapped_types.has_key(mapped_name):
+            raise ValueError("Cannot find %r in %r" % (mapped_name, self.oid()))
+        try:
+            self._mng.destroy_child(mapped_name)
+        except flow.MissingChildError:
+            pass
+        qualified_type_name = self._mng.get_qualified_type_name(object_type)
+        self._mapped_types.set_key(mapped_name, qualified_type_name)
+
+    def get_mapped_type(self, mapped_name):
+        return self._mapped_types.get_key(mapped_name)
 
     def columns(self):
         return ['Name']

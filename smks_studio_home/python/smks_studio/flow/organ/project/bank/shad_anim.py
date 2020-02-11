@@ -118,15 +118,14 @@ class InitializeGroup(flow.Object):
     jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 
- 
 def update_for_anim(worker, log_filename, maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene,
                     bksn_static_set_name,  static_cache, static_cache_write_path,
                     after_reap_script):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
+
     NB_STEPS = 3
-    
+
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
     got_some_static_stuff = assets_module.update_for_anim(
@@ -134,7 +133,7 @@ def update_for_anim(worker, log_filename, maya_settings, setup_scene,
         bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
         worker.message
     )
-    
+
     # This must be called to trigger next jobs in the pipeline:
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.set_use_static_cache(got_some_static_stuff)
