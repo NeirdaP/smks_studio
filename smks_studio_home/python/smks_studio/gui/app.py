@@ -267,6 +267,8 @@ class UsersRoot(Root):
         self._session = None
 
     def current_user(self):
+        if self.users.current_user.name() != getpass.getuser():
+            self.users.reset_current_user()
         return self.users.current_user
 
     def add_user(self, username):

@@ -445,15 +445,19 @@ class User(flow.Object):
 class Users(flow.Map):
 
     def __init__(self, parent, name):
+        super(Users, self).__init__(parent, name)
+        self.current_user = None
+        self.reset_current_user()
+
+    @classmethod
+    def mapped_type(cls):
+        return User
+
+    def reset_current_user(self):
         import getpass
 
-        super(Users, self).__init__(parent, name)
         self.current_user = getpass.getuser()
         if not self.has_mapped_name(self.current_user):
             self.current_user = self.add(self.current_user)
         else:
             self.current_user = self.get_mapped(self.current_user)
-
-    @classmethod
-    def mapped_type(cls):
-        return User

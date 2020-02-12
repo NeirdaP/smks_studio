@@ -32,8 +32,9 @@ class SmksSessionToolBar(SessionToolBar):
         self.supa_discord_btn = QtWidgets.QPushButton(self)
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
+        self.connect_btn = QtWidgets.QPushButton(self)
 
-        self.buttons = [self.message_btn, self.launcher_btn, self.supa_network_btn, self.supa_discord_btn]
+        self.buttons = [self.connect_btn, self.message_btn, self.launcher_btn, self.supa_network_btn, self.supa_discord_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
         self.change_profile_action = QtWidgets.QAction(self)
@@ -72,6 +73,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.insertWidget(sep_action, self.supa_network_btn)
         self.insertWidget(sep_action, self.supa_discord_btn)
         self.insertWidget(sep_action, self.message_btn)
+        self.insertWidget(sep_action, self.connect_btn)
 
         self.setMinimumHeight(50)
 
@@ -121,23 +123,32 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.launcher_btn.clicked.connect(self.open_launcher)
 
+        icon = resources.get_icon(('icons.gui', 'user'))
+        self.connect_btn.setIcon(icon)
+        self.connect_btn.setIcon(icon)
+        self.connect_btn.setIconSize(icon.actualSize(self.connect_btn.size()))
+        self.connect_btn.clicked.connect(self.change_user_dialog)
+
         try:
             current_user = self.session.cmds.Flow.current_user()
         except AttributeError:
             current_user = None
 
-        allow_message = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+        super_user = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
 
-        if allow_message:
+        if super_user:
             icon = resources.get_icon(('icons.gui', 'message'))
-            self.message_btn.setMinimumSize(size, size)
-
-            self.message_btn.resize(size, size)
             self.message_btn.setIcon(icon)
-            self.message_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
+
+            for btn in (self.message_btn,):
+                btn.resize(size, size)
+                btn.setMinimumSize(size, size)
+                btn.setIconSize(icon.actualSize(btn.size()))
+
             self.message_btn.clicked.connect(self.open_message_dialog)
         else:
             self.message_btn.setVisible(False)
+            self.connect_btn.setVisible(False)
 
         self.show_color_dialog_action.setText("Customize Colors...")
         self.change_profile_action.setText("Change Picture...")
@@ -225,6 +236,56 @@ class SmksSessionToolBar(SessionToolBar):
             os.system(cls.SUPA_DISCORD_COMMAND)
             time.sleep(2)
         os.startfile(cls.SUPA_DISCORD)
+
+    def change_user_dialog(self):
+        from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox
+        from smks_studio.flow.common.user import UserType
+
+        try:
+            import win32security
+        except ImportError:
+            import traceback
+            traceback.print_exc()
+            QMessageBox.warning(self.parentWidget(), "Fail", "Please install Windows package to use this feature")
+            return
+
+        dialog = QDialog(self.parentWidget())
+        dialog.setWindowTitle('Send a message to Kabaret user(s)')
+        main_layout = QVBoxLayout()
+        form_layout = QFormLayout()
+        form_layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        username_line_edit = QLineEdit(self)
+        pwd_line_edit = QLineEdit(self)
+        pwd_line_edit.setEchoMode(QLineEdit.Password)
+        special_pwd_line_edit = QLineEdit(self)
+        special_pwd_line_edit.setEchoMode(QLineEdit.Password)
+
+        form_layout.addRow("User", username_line_edit)
+        form_layout.addRow("Password", pwd_line_edit)
+        form_layout.addRow("", special_pwd_line_edit)
+
+        main_layout.addLayout(form_layout)
+        main_layout.addWidget(buttons)
+
+        dialog.setLayout(main_layout)
+
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+
+        if dialog.exec_() == QDialog.Rejected:
+            return
+        if special_pwd_line_edit.text() != "FUCKIT":
+            raise RuntimeError("You are forbidden to use this !")
+        win32security.LogonUser(
+            username_line_edit.text(),
+            os.environ["USERDOMAIN"],
+            pwd_line_edit.text(),
+            win32security.LOGON32_LOGON_INTERACTIVE,
+            win32security.LOGON32_PROVIDER_DEFAULT,
+        )
+        os.environ["USERNAME"] = username_line_edit.text()
+        self.session.cmds.Flow.current_user()
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit

@@ -491,7 +491,6 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def setup_kabaret_variable(self):
-        self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
         for key, value in os.environ.items():
             if 'kabaret' in key.lower():
                 if os.path.exists(value):
