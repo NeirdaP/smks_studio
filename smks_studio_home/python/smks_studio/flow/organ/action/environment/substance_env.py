@@ -86,7 +86,10 @@ class SubstanceEnvironment(Environment):
         try:
             import _winreg as winreg
         except ImportError:
-            raise NotImplementedError("setup_editor_variable: Only implemented for Windows")
+            try:
+                import winreg
+            except:
+                raise NotImplementedError("setup_editor_variable: Only implemented for Windows")
 
         super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
         ShelfPath = self.shelf_path.get()
