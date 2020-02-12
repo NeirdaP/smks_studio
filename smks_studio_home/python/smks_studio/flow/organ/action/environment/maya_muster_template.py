@@ -100,7 +100,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         self.WorkerSession = WorkerSession
         self.session = None
         self.setID(2048)
-        self.setName("SMKS Maya Test")
+        self.setName("SMKS Maya")
         self.setIconFilename("maya.png")
         self.setDescription("Kabaret Render Manager")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
