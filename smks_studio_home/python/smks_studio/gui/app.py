@@ -128,7 +128,7 @@ class CustomWindowManager(MainWindowManager):
         dialog.show()
         if self.main_window:
             self.main_window.raise_()
-            # self.window_parent.activateWindow()
+            self.main_window.activateWindow()
         return dialog
 
     def show_messages(self):
