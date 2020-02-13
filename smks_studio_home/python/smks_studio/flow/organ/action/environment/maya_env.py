@@ -43,28 +43,6 @@ class AddMayaEnvironment(flow.Action):
         return self.get_result(goto=env.oid())
 
 
-class MayaEnvironments(EditorEnvironments):
-
-    NAMESPACE = "Maya"
-
-    create_environment = flow.Child(AddMayaEnvironment)
-
-    def environment_type(self):
-        return MayaEnvironment
-
-    def add_default_environment(self):
-        env = self.add("Default")
-        env.add_plugin("BCS", BCSEnvironment)
-        env.add_plugin("Yeti", YetiEnvironment)
-        env.add_plugin("Vray", VrayEnvironment)
-
-        env = self.add("Lighting")
-        env.add_plugin("Yeti", YetiEnvironment)
-        plug = env.add_plugin("Vray", VrayEnvironment)
-        plug.active.set(True)
-        self.touch()
-
-
 class CustomPluginEnvironment(PluginEnvironment):
     plugin_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/')
     plugin_version = flow.Param('')
@@ -164,7 +142,8 @@ class VrayEnvironment(PluginEnvironment):
         self.add_environment_path('VRAY_OSL_PATH_MAYA%s_x64' % (maya_version,), get_vray_path('vray/opensl'))
         self.add_environment_path('VRAY_AUTH_CLIENT_FILE_PATH', self.vray_root.get())
 
-        self.add_environment_path('PATH', get_vray_path('maya_root/bin') + ';' + get_vray_path('maya_vray/bin'))
+        self.add_environment_path('PATH', get_vray_path('maya_root/bin').replace('/', '\\') + ';'
+                                  + get_vray_path('maya_vray/bin').replace('/', '\\'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_vray_path('maya_vray/plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_vray_path('maya_vray/scripts'))
         self.add_environment_path('XBMLANGPATH', get_vray_path('maya_vray/icons'))
@@ -239,7 +218,8 @@ class VrayNextEnvironment(VrayEnvironment):
         self.add_environment_path('VRAY_OSL_PATH_MAYA%s' % (maya_version,), get_vray_path('vray/opensl'))
         self.add_environment_path('VRAY_AUTH_CLIENT_FILE_PATH', self.vray_root.get())
 
-        self.add_environment_path('PATH', get_vray_path('maya_root/bin') + ';' + get_vray_path('maya_vray/bin'))
+        self.add_environment_path('PATH', get_vray_path('maya_root/bin').replace('/', '\\') + ';' +
+                                  get_vray_path('maya_vray/bin').replace('/', '\\'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_vray_path('maya_vray/plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_vray_path('maya_vray/scripts'))
         self.add_environment_path('XBMLANGPATH', get_vray_path('maya_vray/icons'))
@@ -303,8 +283,8 @@ class BCSEnvironment(PluginEnvironment):
 
 
 class SOuPEnvironment(PluginEnvironment):
-    soup_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
-    soup_version = flow.Param('2016')
+    soup_root = CustomizableParam('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
+    soup_version = CustomizableParam('2016')
 
     def _install_plugin(self, maya_version):
         soup_version = self.soup_version.get()
@@ -345,7 +325,7 @@ class SOuPEnvironment(PluginEnvironment):
 
 
 class GolaemEnvironment(PluginEnvironment):
-    golaem_root = flow.Param('I:/bin/Golaem/Golaem')
+    golaem_root = CustomizableParam('I:/bin/Golaem/Golaem')
 
     def _install_plugin(self, maya_version):
 
@@ -378,8 +358,8 @@ class GolaemEnvironment(PluginEnvironment):
 
 
 class YetiEnvironment(PluginEnvironment):
-    yeti_root = flow.Param('I:/bin/_TMP/Yeti')
-    yeti_version = flow.Param("2.0.25")
+    yeti_root = CustomizableParam('I:/bin/_TMP/Yeti')
+    yeti_version = CustomizableParam("2.0.25")
 
     def _install_plugin(self, maya_version):
         import tempfile
@@ -395,7 +375,7 @@ class YetiEnvironment(PluginEnvironment):
                 return ''
             return path
 
-        self.add_environment_path('PATH', get_yeti_path('bin'))
+        self.add_environment_path('PATH', get_yeti_path('bin').replace('/', '\\'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_yeti_path('plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_yeti_path('scripts'))
         # self.add_environment_path('MAYA_MODULE_PATH', get_yeti_path(''))
@@ -511,7 +491,32 @@ class MayaPlugins(PluginEnvironments):
             style['icon'] = ('icons.status', 'DONE')
 
 
+class MayaEnvironments(EditorEnvironments):
+
+    NAMESPACE = "Maya"
+
+    create_environment = flow.Child(AddMayaEnvironment)
+
+    def environment_type(self):
+        return MayaEnvironment
+
+    def add_default_environment(self):
+        env = self.add("Default")
+        env.add_plugin("BCS", BCSEnvironment)
+        env.add_plugin("Yeti", YetiEnvironment)
+        env.add_plugin("Vray", VrayEnvironment)
+
+        env = self.add("Lighting")
+        env.add_plugin("Yeti", YetiEnvironment)
+        plug = env.add_plugin("Vray", VrayEnvironment)
+        plug.active.set(True)
+        self.touch()
+
+
 class MayaEnvironment(Environment):
+
+    _environments = flow.Parent(2)
+
     DEFAULT_VERSION = "2015"
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
