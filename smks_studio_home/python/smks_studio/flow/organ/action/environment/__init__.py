@@ -4,6 +4,7 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.values.user_value import CustomizableParam
+from smks_kabaret.flow import VirtualChild
 
 
 class CreateEnvAction(flow.Action):
@@ -29,56 +30,6 @@ class CreateEnvAction(flow.Action):
             return self.get_result(close=False)
         self._environments.add(self.environment_name.get())
         self._environments.touch()
-
-
-class Environments(flow.Map):
-
-    # create_environment = flow.Child(CreateEnvAction)
-
-    def __init__(self, parent, name):
-        super(Environments, self).__init__(parent, name)
-        self._default = None
-
-    @classmethod
-    def mapped_type(cls):
-        return Environment
-
-    def columns(self):
-        return ['Name', 'Status']
-
-    def _fill_row_cells(self, row, item):
-        row['Name'] = item.name()
-        row['Status'] = '\n' + item.status()[1] + '\n'
-
-    def _fill_row_style(self, style, item, row):
-        style['background-color'] = (50, 45, 50)
-        if not item.status()[0]:
-            style['Status_background-color'] = (130, 85, 70)
-            style['Status_foreground-color'] = (200, 200, 187)
-            style['icon'] = ('icons.status', 'WARN')
-
-        else:
-            style['Status_background-color'] = (80, 130, 75)
-            style['Status_foreground-color'] = (200, 210, 208)
-            style['icon'] = ('icons.status', 'DONE')
-
-    def get_default(self):
-        if not self._default:
-            items = self.mapped_items()
-            if not items:
-                raise RuntimeError("There is no environment set for this editor !")
-            self._default = items[0]
-            for item in self.mapped_items():
-                if item.is_default.get():
-                    self._default = item
-        return self._default
-
-    def set_default(self, env_name):
-        default = self.get_default()
-        default.is_default.set(False)
-        if env_name:
-            self._default = self.get_mapped(env_name)
-            self._default.is_default.set(True)
 
 
 class RemoveEnvironmentsAction(flow.Action):
@@ -108,71 +59,6 @@ class RemoveEnvironmentsAction(flow.Action):
             return self.get_result(close=False)
         self._environments.environments.remove(self.env_name.get())
         self._environments.environments.touch()
-
-
-class EditorEnvironments(flow.Object):
-
-    NAMESPACE = ''
-
-    environments = flow.Child(Environments)
-    _remove_env = flow.Child(RemoveEnvironmentsAction)
-
-    def __init__(self, parent, name):
-        super(EditorEnvironments, self).__init__(parent, name)
-
-    def add_default_environment(self):
-        env = self.add("Default")
-        env.version.set(self.environment_type().DEFAULT_VERSION)
-        self.touch()
-
-    def get_default(self):
-        return self.environments.get_default()
-
-    def set_default(self, env_name):
-        self.environments.set_default(env_name)
-
-    def environment_type(self):
-        raise NotImplementedError()
-
-    def add(self, environment_name, environment_type=None):
-        if not environment_type:
-            environment_type = self.environment_type()
-        return self.environments.add(environment_name, environment_type)
-
-    def get(self, environment_name, default=None):
-        if not self.environments.has_mapped_name(environment_name):
-            return default or self.get_default()
-        return self.environments.get_mapped(environment_name)
-
-
-class CustomEnvironments(EditorEnvironments):
-    EXECUTABLE_FOLDER = ''
-    EXECUTABLE = ''
-    DEFAULT_VERSION = ''
-
-    executable_folder = flow.Param(None)
-    executable = flow.Param(None)
-    default_version = flow.Param(None)
-    environments = flow.Child(EditorEnvironments.environments.related_type)
-
-    def __init__(self, parent, name):
-        super(CustomEnvironments, self).__init__(parent, name)
-        if self.executable_folder.get() is None:
-            self.executable_folder.set(self.EXECUTABLE_FOLDER)
-        if self.executable.get() is None:
-            self.executable.set(self.EXECUTABLE)
-        if self.default_version.get() is None:
-            self.default_version.set(self.DEFAULT_VERSION)
-
-    def environment_type(self):
-        return CustomEnvironment
-
-    def add(self, environment_name, environment_type=None):
-        env = super(CustomEnvironments, self).add(environment_name, environment_type)
-        env.executable_folder.set(self.executable_folder.get())
-        env.executable.set(self.executable.get())
-        env.version.set(self.default_version.get())
-        return env
 
 
 class MakeDefaultAction(flow.Action):
@@ -560,6 +446,56 @@ class CustomEnvironment(Environment):
         return file_content
 
 
+class Environments(flow.Map):
+
+    # create_environment = flow.Child(CreateEnvAction)
+
+    def __init__(self, parent, name):
+        super(Environments, self).__init__(parent, name)
+        self._default = None
+
+    @classmethod
+    def mapped_type(cls):
+        return Environment
+
+    def columns(self):
+        return ['Name', 'Status']
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Status'] = '\n' + item.status()[1] + '\n'
+
+    def _fill_row_style(self, style, item, row):
+        style['background-color'] = (50, 45, 50)
+        if not item.status()[0]:
+            style['Status_background-color'] = (130, 85, 70)
+            style['Status_foreground-color'] = (200, 200, 187)
+            style['icon'] = ('icons.status', 'WARN')
+
+        else:
+            style['Status_background-color'] = (80, 130, 75)
+            style['Status_foreground-color'] = (200, 210, 208)
+            style['icon'] = ('icons.status', 'DONE')
+
+    def get_default(self):
+        if not self._default:
+            items = self.mapped_items()
+            if not items:
+                raise RuntimeError("There is no environment set for this editor !")
+            self._default = items[0]
+            for item in self.mapped_items():
+                if item.is_default.get():
+                    self._default = item
+        return self._default
+
+    def set_default(self, env_name):
+        default = self.get_default()
+        default.is_default.set(False)
+        if env_name:
+            self._default = self.get_mapped(env_name)
+            self._default.is_default.set(True)
+
+
 class AbstractEnvironment(object):
 
     def __init__(self, version):
@@ -645,3 +581,72 @@ class AbstractEnvironment(object):
 
     def setup(self, context, for_rendering):
         pass
+
+
+class EditorEnvironments(flow.Object):
+
+    NAMESPACE = ''
+
+    environments = flow.Child(Environments)
+    common_environment = VirtualChild(Environments.mapped_type()).ui(label='Common (not yet available)')
+    _remove_env = flow.Child(RemoveEnvironmentsAction)
+
+    def __init__(self, parent, name):
+        super(EditorEnvironments, self).__init__(parent, name)
+
+    def add_default_environment(self):
+        env = self.add("Default")
+        env.version.set(self.environment_type().DEFAULT_VERSION)
+        self.touch()
+
+    def get_default(self):
+        default = self.environments.get_default()
+        if default:
+            VirtualChild.override_child_type(self.common_environment, default.__class__)
+        return default
+
+    def set_default(self, env_name):
+        self.environments.set_default(env_name)
+
+    def environment_type(self):
+        raise NotImplementedError()
+
+    def add(self, environment_name, environment_type=None):
+        if not environment_type:
+            environment_type = self.environment_type()
+        return self.environments.add(environment_name, environment_type)
+
+    def get(self, environment_name, default=None):
+        if not self.environments.has_mapped_name(environment_name):
+            return default or self.get_default()
+        return self.environments.get_mapped(environment_name)
+
+
+class CustomEnvironments(EditorEnvironments):
+    EXECUTABLE_FOLDER = ''
+    EXECUTABLE = ''
+    DEFAULT_VERSION = ''
+
+    executable_folder = flow.Param(None)
+    executable = flow.Param(None)
+    default_version = flow.Param(None)
+    environments = flow.Child(EditorEnvironments.environments.related_type)
+
+    def __init__(self, parent, name):
+        super(CustomEnvironments, self).__init__(parent, name)
+        if self.executable_folder.get() is None:
+            self.executable_folder.set(self.EXECUTABLE_FOLDER)
+        if self.executable.get() is None:
+            self.executable.set(self.EXECUTABLE)
+        if self.default_version.get() is None:
+            self.default_version.set(self.DEFAULT_VERSION)
+
+    def environment_type(self):
+        return CustomEnvironment
+
+    def add(self, environment_name, environment_type=None):
+        env = super(CustomEnvironments, self).add(environment_name, environment_type)
+        env.executable_folder.set(self.executable_folder.get())
+        env.executable.set(self.executable.get())
+        env.version.set(self.default_version.get())
+        return env
