@@ -839,10 +839,10 @@ class ExportCameraData(flow.Action):
         if os.path.exists(alembic_output):
             self.remove_file(alembic_output, os.path.dirname(folder_path))
 
-        process = subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o', maya_output, '-tm'],
+        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', input_folder, '-o', maya_output, '-tm'],
                                    env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
         threading.Thread(target=watch_process, args=(process, self.maya_conversion_end)).start()
-        process = subprocess.Popen([sys.executable, "-m", "cafe.converter", '-i', input_folder, '-o',
+        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', input_folder, '-o',
                                     alembic_output, '-ta'], env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    stdin=subprocess.PIPE)
         threading.Thread(target=watch_process, args=(process, self.alembic_conversion_end)).start()
