@@ -5,6 +5,18 @@ new_layer.name = "Main";
 var select_region = Array(Array(0, 0),
                           Array(document.width.value, 0), Array(document.width.value, document.height.value),
                           Array(0, document.height.value), Array(0, 0));
+
+
+var background_color = args[1]["background_color"] || [0, 0, 0];
+var background_layer = app.activeDocument.backgroundLayer
+app.activeDocument.activeLayer = background_layer
+app.activeDocument.selection.selectAll()
+app.foregroundColor.rgb.red = background_color[0]
+app.foregroundColor.rgb.green = background_color[1]
+app.foregroundColor.rgb.blue = background_color[2]
+app.activeDocument.selection.fill(app.foregroundColor)
+
+
 for(var i=0; i<args[2].length; i++)
 {
     input = args[2][i];

@@ -97,7 +97,7 @@ class RemoveThisShotAction(flow.Action):
 class GenericShot(flow.Object, FolderMixin):
     ICON = 'shot'
 
-    sequence = flow.Parent(2)
+    sequence = flow.Parent(2).ui(hidden=True)
 
     # status = flow.Child(Status)
     explore = flow.Child(ExploreShotAction)
