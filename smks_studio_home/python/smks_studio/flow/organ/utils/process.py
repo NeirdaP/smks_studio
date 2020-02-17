@@ -16,7 +16,7 @@ def watch_process(process, on_process_ended, timeout=-1):
         start = time.time()
         while process and process.poll() is None:
             time.sleep(0.5)
-            for stream in [process.stdout]:
+            for stream in [process.stdout, process.stderr]:
                 line = stream.readline()
                 while line:
                     line = line.decode("utf-8")
