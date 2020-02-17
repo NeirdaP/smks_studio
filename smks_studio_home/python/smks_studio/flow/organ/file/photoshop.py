@@ -83,7 +83,7 @@ class PhotoshopDocument(ReversionFile):
 
     def do_init(self, settings, inputs, keep_open=False):
         """
-        :param settings: dict of comp settings ('width', 'height', 'duration', 'frame_rate')
+        :param settings: dict of comp settings ('width', 'height', 'duration', 'frame_rate', 'background_color')
         :param inputs: list of tuple (name, path, start, end)
         :return:
         """

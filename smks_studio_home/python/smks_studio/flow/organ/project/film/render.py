@@ -170,7 +170,7 @@ class RenderLayer(ReviewableFolder):
                     basename = basename.split(match.group(), 1)[0]
                     frame = int(match.group(2))
                     key = self.make_key_from_layer(basename)
-                    if basename not in products:
+                    if key not in products:
                         products[key] = (basename, file, frame, frame, self.oid())
                     else:
                         product = products[key]
@@ -443,6 +443,16 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
         for layer in self.mapped_items():
             for key, product in layer.products().items():
                 products[layer.name() + '.' + key] = product
+        return products
+
+    def products_names(self):
+        """
+        :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
+        """
+        products = []
+        for layer in self.mapped_items():
+            for key in layer.products().keys():
+                products.append(layer.name() + '.' + key)
         return products
 
 

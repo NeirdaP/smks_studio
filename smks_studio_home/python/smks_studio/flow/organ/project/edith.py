@@ -1,16 +1,23 @@
 import os
 
 import kabaret.flow as flow
+
+
+from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
+
 # smks_studio.flow.organ imports
 from ..action.edit_action import ExploreEditAction
 from ..file.browsing.browser import FolderBrowser
 from ..file.path import FolderMixin
-from ..file.afterfx import AfterFXScript
+from ..file.afterfx import AfterFXScript, InitializeScriptAction
 
 from ..utils.flow_utils import SyncWithDiskAction
 
 from smks_studio.flow.organ.file.video import ConvertVideo, VideoPlayerChoice
 from .settings import Settings
+
+from smks_studio.flow.organ.project.film.shot import Shot
+from smks_studio.flow.organ.project.film.shot_task import ShotTask
 
 
 class ExploreFolderMixinEditAction(ExploreEditAction):
@@ -19,9 +26,38 @@ class ExploreFolderMixinEditAction(ExploreEditAction):
         return self._file.path()
 
 
+class InitializeCutAction(InitializeScriptAction):
+    
+    CANCEL, OK, FORCE = 'Cancel', 'Initialize', 'Reset'
+
+    def get_buttons(self):
+        if self._file.exists.get():
+            self.message.set("<font color='orange'>This file already exists !</font>")
+            return [self.CANCEL, self.FORCE]
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        self._file.do_init(self.get_settings(), self._task.get_inputs())
+
+
+class UpdateCutInputsAction(InitializeScriptAction):
+
+    def allow_context(self, context):
+        return self._file.exists.get()
+
+    def get_buttons(self):
+        return ['Update']
+
+    def run(self, button):
+        self._file.add_inputs(self._task.get_inputs())
+
+
 class CutComp(AfterFXScript):
 
     cut = flow.Parent()
+
+    initialize = flow.Child(InitializeCutAction).ui(hidden=True)
+    update = flow.Child(UpdateCutInputsAction).ui(hidden=True)
 
     def path_extension(self):
         return 'aep'
@@ -35,12 +71,396 @@ class CutComp(AfterFXScript):
         
         return '%s_%s-%s%s' % (edit_name, cut_name, self.name(), ext)
 
+
+class CastingChoice(flow.values.MultiChoiceValue):
+    _casting = flow.Parent(2)
+
+    STRICT_CHOICES = True
+
+    def __init__(self, parent, name):
+        super(CastingChoice, self).__init__(parent, name)
+        self._choices = []
+
+    def choices(self):
+        try:
+            self._choices = self._casting.mapped_names()
+        except:
+            return ['Error in choice list !']
+        return self._choices
+
+
+class RemoveShotTasksAction(flow.Action):
+    ICON = 'delete'
+
+    _casting = flow.Parent()
+
+    assets_to_delete = flow.Param([], CastingChoice)
+
+    confirm_label = flow.Label("Are you sure ?")
+    confirm_param = flow.SessionParam(False).ui(editor='bool', label="I know what i'm doing !")
+
+    CANCEL, OK = 'Cancel', 'Remove Them Moda Fucka !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.assets_to_delete.set([])
+        self.confirm_param.set(False)
+        self.message.set("Select the assets to remove from casting:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.confirm_param.get():
+                self.message.set("<font color='orange'>Please confirm the removing.</font>")
+                return self.get_result(close=False)
+            self._casting.remove_assets(self.assets_to_delete.get_items_names())
+            return self.get_result()
+
+
+class AddShotLightingToCasting(flow.ConnectAction):
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (Shot, LayerCastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s Lighting to %s' % (', '.join(labels), self._casting._cut.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            shot_task = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, LayerCastingItem):
+                    shot_task = o.shot_task.get()
+                elif isinstance(o, Shot):
+                    shot_task = o.lighting
+                if shot_task:
+                    self._casting.add(shot_task)
+        self._casting.touch()
+
+
+class AddShotCompToCasting(flow.ConnectAction):
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (Shot, LayerCastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s Comp to %s' % (', '.join(labels), self._casting._cut.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            shot_task = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, LayerCastingItem):
+                    shot_task = o.shot_task.get()
+                elif isinstance(o, Shot):
+                    shot_task = o.comp
+                if shot_task:
+                    self._casting.add(shot_task)
+        self._casting.touch()
+
+
+class RemoveShotTaskFromCasting(flow.ConnectAction):
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        removable_objects = [o for o in objects if isinstance(o, ShotTask) and self._casting.has_asset(o)]
+        if not removable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in removable_objects]
+        return 'Remove %s from %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if isinstance(o, ShotTask) and self._casting.has_asset(o):
+                self._casting.remove_asset(o)
+        self._casting.touch()
+
+
+class AddCastingToCasting(flow.ConnectAction):
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects if isinstance(o, LayerCasting)]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add all assets from %s to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if isinstance(object, LayerCasting):
+                self._casting.add_casting(o)
+        self._casting.touch()
+
+
+class ClearCastingAction(flow.Action):
+
+    ICON = 'delete'
+
+    _casting = flow.Parent()
+
+    def get_buttons(self):
+        if self._casting.mapped_names():
+            self.message.set('BEWARE: NO UNDO!!!')
+            return ['Confirm']
+        else:
+            self.message.set('The LayerCasting is already empty...')
+            return ['I know...']
+
+    def run(self, button):
+        if button != 'Confirm':
+            return
+        self._casting.clear()
+        self._casting.touch()
+
+
+class LayerChoices(flow.values.MultiChoiceValue):
+
+    _casting_item = flow.Parent(2)
+    clear_selection = flow.Child(ClearChoices)
+    select_all = flow.Child(SelectAllChoices)
+    filter = flow.Child(FilterChoices).ui(label='Filter...')
+    _filter = flow.SessionParam('')
+
+    def __init__(self, parent, name):
+        super(LayerChoices, self).__init__(parent, name)
+        self._choices = {}
+
+    def clear(self):
+        self.set([])
+        self._choices = {}
+
+    def choices(self):
+        if not self._choices:
+            self._choices.update(self._casting_item.shot_task.get().layers.products())
+        filter = self._filter.get()
+        return sorted(key for key in self._choices.keys() if filter in key)
+
+    def set(self, value):
+        if self.STRICT_CHOICES:
+            if not isinstance(value, list):
+                value = [value]
+            if not self._choices:
+                self._choices.update(self._casting_item.shot_task.get().layers.products())
+            for v in value:
+                if v not in self._choices:
+                    raise ValueError(
+                        'Invalid value %r. Should be one of %r' % (v, self._choices))
+        super(flow.values.ChoiceValue, self).set(value)
+
+    def get_inputs(self):
+        if not self._choices:
+            self.choices()
+        return [self._choices[key] for key in self.get()]
+
+
+class CastingLayerChoices(flow.values.MultiChoiceValue):
+
+    _casting = flow.Parent(2)
+    clear_selection = flow.Child(ClearChoices)
+    select_all = flow.Child(SelectAllChoices)
+    filter = flow.Child(FilterChoices).ui(label='Filter...')
+    _filter = flow.SessionParam('')
+
+    def __init__(self, parent, name):
+        super(CastingLayerChoices, self).__init__(parent, name)
+        self._choices = {}
+
+    def clear(self):
+        self.set([])
+        self._choices = {}
+
+    def choices(self):
+        names = self._casting.mapped_names()
+        if not self._choices and len(names):
+            for name in names:
+                self._choices.update(self._casting.get_mapped(name).shot_task.get().layers.products())
+        filter = self._filter.get()
+        return sorted(key for key in self._choices.keys() if filter in key)
+
+    def set(self, value):
+        if self.STRICT_CHOICES:
+            names = self._casting.mapped_names()
+            if not isinstance(value, list):
+                value = [value]
+            if not self._choices:
+                self._choices.update(self._casting.get_mapped(names[0]).shot_task.get().layers.products())
+            for v in value:
+                if v not in self._choices:
+                    raise ValueError(
+                        'Invalid value %r. Should be one of %r' % (v, self._choices))
+        super(flow.values.ChoiceValue, self).set(value)
+
+    def get_inputs(self):
+        if not self._choices:
+            self.choices()
+        return [self._choices[key] for key in self.get()]
+
+
+class SetLayersAction(flow.Action):
+
+    _casting = flow.Parent(2)
+    _casting_item = flow.Parent()
+
+    layers = flow.Param([], LayerChoices)
+
+    CANCEL, OK = 'Cancel', 'Ok'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if not self.layers.choices():
+            self.message.set("<font color='red'>Cannot find layers !</font>")
+            return [self.CANCEL]
+        self.layers.set(self._casting_item.layers.get())
+        self.message.set("Select casted layers:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._casting_item.set_layers(self.layers.get())
+        self._casting_item.touch()
+
+        self._casting.touch()
+
+
+class LayerCastingItem(flow.Object):
+
+    _casting = flow.Parent()
+
+    shot_task = flow.Connection(ShotTask)
+
+    sequence_name = flow.Param().ui(editable=False)
+    shot_name = flow.Param().ui(editable=False)
+    department = flow.Param().ui(editable=False)
+    layers = flow.OrderedStringSetParam().ui(editable=False)
+
+    set_layers_action = flow.Child(SetLayersAction).ui(label="Set Layers")
+
+    def __init__(self, parent, name):
+        super(LayerCastingItem, self).__init__(parent, name)
+
+    def set_shot_task(self, shot_task):
+        self.shot_task.set(shot_task)
+        self.sequence_name.set(shot_task.shot.sequence.name())
+        self.shot_name.set(shot_task.shot.name())
+        self.department.set(shot_task.name().title())
+        
+    def add_layer(self, layer_name):
+        self.layers.add(layer_name, 0)
+
+    def add_layers(self, layers_names):
+        for layer_name in layers_names:
+            self.layers.add(layer_name, 0)
+
+    def set_layers(self, layers_names):
+        self.layers.revert_to_default()
+        for layer_name in layers_names:
+            self.layers.add(layer_name, 0)
+
+
+class CastingSetLayers(flow.Action):
+    _casting = flow.Parent()
+
+    layers = flow.Param([], CastingLayerChoices)
+
+    CANCEL, OK = 'Cancel', 'Set'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        for item in self._casting.mapped_items():
+            for layer in self.layers.get():
+                products = item.shot_task.get().layers.products_names()
+                if layer in products:
+                    item.add_layer(layer)
+            item.touch()
+
+
+class LayerCasting(flow.Map):
+    ICON = 'casting'
+
+    _cut = flow.Parent()
+
+    _next_id = flow.IntParam(1)
+
+    _add_lighting = flow.Child(AddShotLightingToCasting)
+    _add_comp = flow.Child(AddShotCompToCasting)
+    _remove_asset = flow.Child(RemoveShotTaskFromCasting)
+    _add_casting = flow.Child(AddCastingToCasting)
+
+    set_layers = flow.Child(CastingSetLayers)
+
+    remove_assets_action = flow.Child(RemoveShotTasksAction).ui(hidden=True, label='Remove many assets')
+    clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
+    force_usable = flow.Param(False).ui(editor='bool')
+
+    @classmethod
+    def mapped_type(cls):
+        return LayerCastingItem
+
+    def __init__(self, *args, **kwargs):
+        super(LayerCasting, self).__init__(*args, **kwargs)
+
+    def columns(self):
+        return ['Sequence', 'Shot', 'Dpt', 'Layers']
+
+    def remove_assets(self, names):
+        for name in names:
+            self.remove(name)
+        self.touch()
+
+    def _fill_row_cells(self, row, item):
+        if not item.shot_task.get():
+            row['Shot'] = 'INVALID'
+            return
+        row['Sequence'] = item.sequence_name.get()
+        row['Shot'] = item.shot_name.get()
+        row['Dpt'] = item.department.get()
+        row['Layers'] = ', '.join(item.layers.get())
+
+    def get_id(self, shot_task):
+        return "%s_%s_%s" % (shot_task.shot.sequence.name(), shot_task.shot.name(), shot_task.name())
+
+    def add(self, shot_task, cast_id=None):
+        if cast_id is None:
+            cast_id = self.get_id(shot_task)
+
+        if not self.has_mapped_name(cast_id):
+            casting_item = super(LayerCasting, self).add(cast_id)
+        else:
+            casting_item = self.get_mapped(cast_id)
+        casting_item.set_shot_task(shot_task)
+        return casting_item
+
+    def get_inputs(self):
+        inputs = []
+        for item in self.mapped_items():
+            products = item.shot_task.get().layers.products()
+            inputs += [products[layer] for layer in item.layers.get()]
+        return inputs
+
     
 class Cut(flow.Object, FolderMixin):
     
-    edit = flow.Parent(2)
-    
-    explore = flow.Child(ExploreFolderMixinEditAction)
+    edit = flow.Parent(2).ui(hidden=True)
+
+    # explore = flow.Child(ExploreFolderMixinEditAction)
+    layer_casting = flow.Child(LayerCasting)
     comp = flow.Child(CutComp)
     render = flow.Child(FolderBrowser)
     source_files = flow.Child(FolderBrowser)
@@ -60,6 +480,10 @@ class Cut(flow.Object, FolderMixin):
 
     def get_duration(self):
         return 100
+    
+    def get_inputs(self):
+        return self.layer_casting.get_inputs()
+            
 
 
 class CreateCutAction(flow.Action):
