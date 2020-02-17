@@ -114,7 +114,7 @@ class AfterFXScript(ReversionFile):
         with codecs.open(output_path, encoding='latin-1') as fp:
             output = fp.read()
         if output:
-            return json.loads(output)
+            return json.loads(str(output))
         else:
             return None
 
