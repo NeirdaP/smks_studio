@@ -530,7 +530,7 @@ class AssetList(flow.DynamicMap):
     def get_key(self, path):
         key = path[len(self._files_parent.path.get()):]
         key = key.replace('\\', '/').replace('/', '')
-        key = str(hashlib.sha224(key).hexdigest())
+        key = str(hashlib.sha224(key.encode()).hexdigest())
         return 'K' + key
 
     def get_file(self, path, file_type=None):
