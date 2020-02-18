@@ -897,3 +897,9 @@ class Comp(ShotTask):
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.FX]
+
+    def products_names(self):
+        return self.layers.products_names()
+
+    def products(self):
+        return self.layers.products()

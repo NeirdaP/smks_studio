@@ -757,3 +757,9 @@ class Anim(ShotTask):
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary
+
+    def products_names(self):
+        return self.blast.folder.products().keys()
+
+    def products(self):
+        return self.blast.folder.products()
