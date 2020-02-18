@@ -53,11 +53,11 @@ class AfterFXScript(ReversionFile):
     SEQ_MATCHER = None
 
     def path_extension(self):
-        return '.aep'
+        return 'aep'
 
     def main_comp_name(self):
         name = self.path_basename().replace(self.path_extension(), '')
-        return name + '-Render'
+        return name
 
     def local_dependencies_path(self):
         dirname = os.path.dirname(self.local_file.get())

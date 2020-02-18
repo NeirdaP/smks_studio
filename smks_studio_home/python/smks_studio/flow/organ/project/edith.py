@@ -72,12 +72,19 @@ class CutComp(AfterFXScript):
     
     def path_basename(self):
         ext = self.path_extension()
-        ext = ext and ('.'+ext) or ''
+        ext = ext and ext or ''
 
         cut_name = self.cut.name()
         edit_name = self.cut.edit.name()
         
-        return '%s_%s-%s%s' % (edit_name, cut_name, self.name(), ext)
+        return '%s_%s-%s.%s' % (edit_name, cut_name, self.name(), ext)
+
+    def main_comp_name(self):
+        edit_name = self.cut.edit.name()
+        cut_name = self.cut.name()
+        if 'delivery' not in cut_name.lower():
+            cut_name += "_Delivery"
+        return '%s_%s-Cut' % (edit_name, cut_name)
 
 
 class CastingChoice(flow.values.MultiChoiceValue):
