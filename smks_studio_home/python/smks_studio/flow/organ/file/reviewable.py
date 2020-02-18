@@ -53,3 +53,84 @@ class ReviewableFolder(ReversionFolder):
     review = flow.Child(FolderReview)
     reviews = flow.Child(ReviewsFolder)
     export = flow.Child(ExportSequenceAction)
+    _products_info = flow.Param({})
+
+    def make_key_from_layer(self, layer_name):
+        prefix = self.name()
+
+        key = layer_name.split(prefix, 1)[-1]
+        if not key:
+            key = prefix
+        if key.startswith('.'):
+            key = key[1:]
+        return key
+
+    def update_products_list(self):
+        from smks_studio.flow.organ.file import seq_matcher
+        from collections import OrderedDict
+
+        products = OrderedDict()
+        files = []
+        root = self.get_direct_read_path()
+        if not os.path.isdir(root):
+            return
+        for item in os.listdir(root):
+            file = os.path.join(root, item)
+            if os.path.isdir(file):
+                sub_files = [os.path.join(file, sub_file) for sub_file in os.listdir(file)]
+                files += [sub_file for sub_file in sub_files if os.path.isfile(sub_file)]
+            elif os.path.isfile(file):
+                files.append(file)
+
+        matcher = seq_matcher()
+        for file in sorted(files):
+            basename = os.path.basename(file)
+            if not file.endswith('mov') and not file.endswith('avi') and not file.endswith('mp4'):
+                match = matcher.search(file)
+                if match:
+                    basename = basename.split(match.group(), 1)[0]
+                    frame = int(match.group(2))
+                    key = self.make_key_from_layer(basename)
+                    if key not in products:
+                        products[key] = (basename, file, frame, frame, self.oid())
+                    else:
+                        product = products[key]
+                        products[key] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
+            else:
+                key = self.make_key_from_layer(basename)
+                products[key] = (basename, file, -1, -1, self.oid())
+        self._products_info.set(products)
+
+    def has_products(self):
+        root = self.get_direct_read_path()
+        if not os.path.isdir(root):
+            return False
+        return len(os.listdir(root)) > 1
+
+    def match_products(self, paths):
+        from smks_studio.flow.organ.file import seq_matcher
+
+        matcher = seq_matcher()
+        paths_corresponding = dict()
+        for path in sorted(paths):
+            basename = os.path.basename(path)
+            if not path.endswith('mov') and not path.endswith('avi'):
+                match = matcher.search(path)
+                if match:
+                    basename = basename.split(match.group(), 1)[0]
+            if basename not in paths_corresponding:
+                paths_corresponding[basename] = path
+
+        result = dict([(path, '') for path in paths])
+        for product in self.products():
+            if product[0] in paths_corresponding:
+                result[paths_corresponding[product[0]]] = product[1]
+        return result
+
+    def products(self):
+        """
+        :return: [layer_name, first_frame_path, start, end, oid]
+        """
+        if not self._products_info.get():
+            self.update_products_list()
+        return self._products_info.get()

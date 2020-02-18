@@ -1147,6 +1147,12 @@ class Lighting(ShotTask):
     def _sync_with_disk(self, logger, recursive=False):
         self.render._sync_from_last_job(logger)
 
+    def products_names(self):
+        return self.layers.products_names()
+
+    def products(self):
+        return self.products()
+
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
