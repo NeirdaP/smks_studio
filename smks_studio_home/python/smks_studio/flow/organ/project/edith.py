@@ -44,7 +44,7 @@ class InitializeCutAction(InitializeScriptAction):
             for name, path, i_start, i_end, oid in inputs:
                 start = min(start, i_start)
                 end = max(end, i_end)
-            settings["duration"] = end - start
+            settings["duration"] = end + 1
         self._file.do_init(settings, inputs)
 
 
