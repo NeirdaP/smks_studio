@@ -160,3 +160,12 @@ class Task(flow.Object, FolderMixin):
         if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
             return
         ui['hidden'] = all(dpt not in current_user['departments'] for dpt in self.departments())
+
+    def products_names(self):
+        return []
+
+    def products(self):
+        """
+        :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
+        """
+        return dict()

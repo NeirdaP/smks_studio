@@ -39,8 +39,8 @@ main_comp = app.project.items.addComp(main_comp_name+"_WORK", comp_settings['wid
 main_comp.parentFolder = works_folder
 
 render_duration = 2 + Math.round(comp_settings['duration']/comp_settings['frame_rate'])
-render_comp = app.project.items.addComp(main_comp_name + '-Render[' + comp_settings['width'] + 'x' + comp_settings['height'] + ']_' +
-                                        render_duration + 's', comp_settings['width'], comp_settings['height'], 1,
+render_comp = app.project.items.addComp(main_comp_name + '-Render[' + comp_settings['width'] + 'x' + comp_settings['height'] + '_' +
+                                        render_duration + 's]', comp_settings['width'], comp_settings['height'], 1,
                                         render_duration, comp_settings['frame_rate']);
 render_comp.parentFolder = out_folder
 frame_comp = app.project.items.addComp("SUPA_FRAME_N_BEEP", comp_settings['width'], comp_settings['height'], 1,

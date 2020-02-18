@@ -768,7 +768,11 @@ class PlayBlastGroup(flow.Object, FolderMixin):
         return self._task.scene
     
     def on_validate(self, rvs_file):
-        pass
-    
+        import threading
+        import time
+
+        threading.Thread(target=self.folder.update_products_list).start()
+        time.sleep(2)
+
     def summary(self):
         return self.folder.summary()

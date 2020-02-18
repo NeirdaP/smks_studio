@@ -158,6 +158,31 @@ class AddShotLightingToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class AddShotAnimToCasting(flow.ConnectAction):
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (Shot, LayerCastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s Anim to %s' % (', '.join(labels), self._casting._cut.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            shot_task = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, LayerCastingItem):
+                    shot_task = o.shot_task.get()
+                elif isinstance(o, Shot):
+                    shot_task = o.anim
+                if shot_task:
+                    item = self._casting.add(shot_task)
+                    item.set_layers(shot_task.products_names())
+        self._casting.touch()
+
+
 class AddShotCompToCasting(flow.ConnectAction):
     _casting = flow.Parent()
 
@@ -349,6 +374,36 @@ class SetLayersAction(flow.Action):
         self._casting.touch()
 
 
+class DisableItem(flow.Action):
+
+    _casting = flow.Parent(2)
+    _casting_item = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._casting_item.disabled.set(True)
+        self._casting_item.touch()
+
+        self._casting.touch()
+
+
+class EnableItem(flow.Action):
+
+    _casting = flow.Parent(2)
+    _casting_item = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._casting_item.disabled.set(False)
+        self._casting_item.touch()
+
+        self._casting.touch()
+
+
 class LayerCastingItem(flow.Object):
 
     _casting = flow.Parent()
@@ -360,7 +415,11 @@ class LayerCastingItem(flow.Object):
     department = flow.Param().ui(editable=False)
     layers = flow.OrderedStringSetParam().ui(editable=False)
 
+    disabled = flow.Param(False).ui(editor='bool')
+
     set_layers_action = flow.Child(SetLayersAction).ui(label="Set Layers")
+    disable = flow.Child(DisableItem).ui(hidden=True)
+    enable = flow.Child(EnableItem).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(LayerCastingItem, self).__init__(parent, name)
@@ -400,7 +459,7 @@ class CastingSetLayers(flow.Action):
     def run(self, button):
         for item in self._casting.mapped_items():
             for layer in self.layers.get():
-                products = item.shot_task.get().layers.products_names()
+                products = item.shot_task.get().products_names()
                 if layer in products:
                     item.add_layer(layer)
             item.touch()
@@ -415,6 +474,7 @@ class LayerCasting(flow.Map):
 
     _add_lighting = flow.Child(AddShotLightingToCasting)
     _add_comp = flow.Child(AddShotCompToCasting)
+    _add_anim = flow.Child(AddShotAnimToCasting)
     _remove_asset = flow.Child(RemoveShotTaskFromCasting)
     _add_casting = flow.Child(AddCastingToCasting)
 
@@ -432,7 +492,7 @@ class LayerCasting(flow.Map):
         super(LayerCasting, self).__init__(*args, **kwargs)
 
     def columns(self):
-        return ['Sequence', 'Shot', 'Dpt', 'Layers']
+        return ['Sequence', 'Shot', 'Dpt', 'Layers', 'Enabled']
 
     def remove_assets(self, names):
         for name in names:
@@ -447,6 +507,10 @@ class LayerCasting(flow.Map):
         row['Shot'] = item.shot_name.get()
         row['Dpt'] = item.department.get()
         row['Layers'] = ', '.join(item.layers.get())
+        row['Enabled'] = ''
+
+    def _fill_row_style(self, style, item, row):
+        style['Enabled_icon'] = ('icons.gui', 'checked-white') if not item.disabled.get() else None
 
     def get_id(self, shot_task):
         return "%s_%s_%s" % (shot_task.shot.sequence.name(), shot_task.shot.name(), shot_task.name())
@@ -465,7 +529,9 @@ class LayerCasting(flow.Map):
     def get_inputs(self):
         inputs = []
         for item in self.mapped_items():
-            products = item.shot_task.get().layers.products()
+            if item.disabled.get():
+                continue
+            products = item.shot_task.get().products()
             inputs += [products[layer] for layer in item.layers.get()]
         return inputs
 
