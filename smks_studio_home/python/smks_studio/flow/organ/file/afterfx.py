@@ -72,7 +72,7 @@ class AfterFXScript(ReversionFile):
         with codecs.open(error_path, encoding='latin-1') as fp:
             while 1:
                 try:
-                    char = fp.read(4).encode('utf-8')
+                    char = fp.read(4)
                 except UnicodeError:
                     char = '?'
                 if not char:

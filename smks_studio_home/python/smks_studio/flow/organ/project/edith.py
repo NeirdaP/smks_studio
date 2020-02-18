@@ -37,7 +37,15 @@ class InitializeCutAction(InitializeScriptAction):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
-        self._file.do_init(self.get_settings(), self._task.get_inputs())
+        settings = self.get_settings()
+        inputs = self._task.get_inputs()
+        if inputs:
+            start, end = inputs[0][2], inputs[0][3]
+            for name, path, i_start, i_end, oid in inputs:
+                start = min(start, i_start)
+                end = max(end, i_end)
+            settings["duration"] = end - start
+        self._file.do_init(settings, inputs)
 
 
 class UpdateCutInputsAction(InitializeScriptAction):
