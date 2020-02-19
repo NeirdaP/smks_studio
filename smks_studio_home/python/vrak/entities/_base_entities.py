@@ -670,7 +670,10 @@ class Render(Executable):
                 except Exception as e:
                     exec_context.debug_log(e)
                 try:
-                    clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").replace("pgYetiVRayPreRender", "")
+                    clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel")
+                    clean_value = clean_value.replace("pgYetiVRayPreRender", "print \""
+                                                                             "Initialization of YetiVRay by VRAK\"")
+                    clean_value = clean_value.replace("pgYetiPreRender", "print \"Initialization of Yeti by VRAK\"")
                     maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
                     maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
                 except Exception as e:
