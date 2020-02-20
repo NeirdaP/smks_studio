@@ -181,7 +181,7 @@ class AfterFXScript(ReversionFile):
         self.do_add_to_reversion()
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'import_files.jsx'))
-        self.call_afterfx_worker(js_script_path, json.dumps(inputs))
+        self.call_afterfx_worker(js_script_path, self.main_comp_name(), json.dumps(inputs))
         self.edit.run('')
 
     def create_render(self, output_folder):
