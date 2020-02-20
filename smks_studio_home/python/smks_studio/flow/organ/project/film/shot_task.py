@@ -2,6 +2,7 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
@@ -20,7 +21,7 @@ class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
         return self._revision._file
 
 
-class MayaContextForRevision(flow.Object):
+class MayaContextForRevision(SmksObject):
 
     _revision = flow.Parent()
 

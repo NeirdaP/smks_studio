@@ -3,14 +3,18 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksObject, SmksDocumented
+
 from ...file.browsing.browser import Browser, Entry
 from ...file.path import FolderMixin, AddFolderAction
 
 from . import CreateFoldersAction, FolderExploreAction, ProdFolder, WorkFolder
 
 
-class Prod(flow.Object, FolderMixin):
+class Prod(SmksObject, FolderMixin):
     ICON = 'folder'
+
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/prod-le-suivi?authuser=0'
 
     _parent = flow.Parent()
 
@@ -48,8 +52,9 @@ class Prod(flow.Object, FolderMixin):
         self._path = entry.full_path()
 
 
-class Prods(Browser, FolderMixin):
+class Prods(Browser, FolderMixin, SmksDocumented):
     ICON = 'prod'
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/prod-le-suivi'
 
     _parent = flow.Parent()
 

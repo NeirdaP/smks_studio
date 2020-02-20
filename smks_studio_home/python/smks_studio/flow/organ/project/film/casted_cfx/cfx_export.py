@@ -4,6 +4,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -99,7 +101,7 @@ class ExportCFXJobs(Jobs):
     def _update_stats(self, message):
         message.set('No Statistic for export cfx :/')
 
-class ExportCFXGroup(flow.Object):
+class ExportCFXGroup(SmksObject):
 
     ICON = 'job'
 

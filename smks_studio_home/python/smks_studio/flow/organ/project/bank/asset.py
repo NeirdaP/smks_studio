@@ -4,6 +4,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 
 # smks_studio.flow.organ imports
 from ...file.reversion_file import PublishScenesAction
@@ -18,6 +20,35 @@ from .setup import Setup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
+
+
+DEFAULT_CAM_CONTENT = "createNode transform -n \"CAMERA_ROOT\";\n" \
+    "createNode transform -n \"%(name)s\" -p \"CAMERA_ROOT\";\n" \
+        "addAttr -ci true -sn \"CAM_INFO\" -ln \"CAM_INFO\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
+        "addAttr -ci true -sn \"NEAR_FAR\" -ln \"NEAR_FAR\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
+        "addAttr -ci true -sn \"FOCUS\" -ln \"FOCUS\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
+        "setAttr \".t\" -type \"double3\" -40.5077 19.7361 14.7436 ;\n" \
+        "setAttr \".r\" -type \"double3\" -24.6 -70 0.0 ;\n" \
+        "setAttr -cb on \".CAM_INFO\" 1;\n" \
+        "setAttr -cb on \".NEAR_FAR\";\n" \
+        "setAttr -cb on \".FOCUS\";\n" \
+        "setAttr -cb on \".FrameDisplay\" 2;\n" \
+    "createNode camera -n \"%(name)sShapef\" -p \"%(name)s\";\n" \
+        "setAttr -k off \".v\";\n" \
+        "setAttr \".rnd\" no;\n" \
+        "setAttr \".cap\" -type \"double2\" 1.6797 0.945 ;\n" \
+        "setAttr \".ff\" 0;\n" \
+        "setAttr \".ovr\" 1.3;\n" \
+        "setAttr \".fl\" 50.0;\n" \
+        "setAttr \".ncp\" 0.001;\n" \
+        "setAttr \".fcp\" 100000;\n" \
+        "setAttr \".fd\" 30.2354;\n" \
+        "setAttr \".coi\" 47.41062;\n" \
+        "setAttr \".ow\" 30;\n" \
+        "setAttr \".imn\" -type \"string" "%(name)s1\";\n" \
+        "setAttr \".den\" -type \"string" "%(name)s1_depth\";\n" \
+        "setAttr \".man\" -type \"string" "%(name)s1_mask\";\n" \
+        "setAttr \".dr\" yes;\n"
 
 
 class RemoveAssetAction(flow.Action):
@@ -178,7 +209,9 @@ class GrabAction(CloneAction):
         return super(GrabAction, self).run(button)
 
 
-class Asset(flow.Object, FolderMixin):
+class Asset(SmksObject, FolderMixin):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
     
     ICON = 'asset'
     
@@ -291,7 +324,7 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
 GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 
-class AssetConfig(flow.Object):
+class AssetConfig(SmksObject):
 
     ICON = 'settings'
 

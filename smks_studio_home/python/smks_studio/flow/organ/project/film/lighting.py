@@ -6,6 +6,8 @@ import logging
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...file.vrak import VrakStage
@@ -312,7 +314,7 @@ class RebootVrak(MayaToolActionScript):
         return self.get_result(close=True)
 
 
-class MayaContextVrakTools(flow.Object):
+class MayaContextVrakTools(SmksObject):
     
     ICON = 'vrak'
     
@@ -848,7 +850,7 @@ class ExportCameraData(flow.Action):
         threading.Thread(target=watch_process, args=(process, self.alembic_conversion_end)).start()
 
 
-class OnValidateOptions(flow.Object):
+class OnValidateOptions(SmksObject):
     export_camera_data = flow.Param(True).ui(editor='bool')
 
 
@@ -1114,6 +1116,7 @@ class LightingUnitTest(MayaLocalJob):
 class Lighting(ShotTask):
 
     ICON = 'lighting'
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/prod-le-suivi?authuser=0'
 
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True, label="Initialize All")
     init_jobs = flow.Child(InitializeJobs).ui(hidden=True)

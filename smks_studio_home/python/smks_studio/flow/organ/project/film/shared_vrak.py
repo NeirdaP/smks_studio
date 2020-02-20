@@ -2,6 +2,8 @@
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 
 from ...file.path import FolderMixin
@@ -58,7 +60,7 @@ class ExtraVrakStages(flow.Map, FolderMixin):
         self.touch() #TODO: this should occur automaticaly!!! >:/
         return stage
 
-class SharedVraks(flow.Object, FolderMixin):
+class SharedVraks(SmksObject, FolderMixin):
 
     ICON = 'vrak'
 

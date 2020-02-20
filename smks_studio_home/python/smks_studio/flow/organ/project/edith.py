@@ -2,6 +2,7 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject, SmksMap
 
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 
@@ -422,7 +423,7 @@ class EnableItem(flow.Action):
         self._casting.touch()
 
 
-class LayerCastingItem(flow.Object):
+class LayerCastingItem(SmksObject):
 
     _casting = flow.Parent()
 
@@ -555,8 +556,9 @@ class LayerCasting(flow.Map):
         return inputs
 
     
-class Cut(flow.Object, FolderMixin):
-    
+class Cut(SmksObject, FolderMixin):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/edith"
     edit = flow.Parent(2).ui(hidden=True)
 
     # explore = flow.Child(ExploreFolderMixinEditAction)
@@ -766,8 +768,9 @@ class OpenLastRenderWith(OpenLastRender):
             raise RuntimeError("Cannot find any render to open :/")
 
 
-class Edit(flow.Object, FolderMixin):
+class Edit(SmksObject, FolderMixin):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/edith"
     ICON = 'supa_prod'
 
     open_last = flow.Child(OpenLastRender)
@@ -803,8 +806,10 @@ class CreateEditAction(flow.Action):
         self.message.set('Edit %r created.' % (edit_name,))
         return self.get_result()
 
-class Edith(flow.Map, FolderMixin):
 
+class Edith(SmksMap, FolderMixin):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/edith"
     ICON = 'supa_prod'
     
     project = flow.Parent()

@@ -1163,6 +1163,8 @@ def create_template_sky():
 def create_render_template_scene(shader):
     import maya.cmds as cmds
 
+    _ensure_vray_loaded(lambda message:None)
+
     sphere = cmds.polySphere(sx=30, sy=30, r=5)[0]
     cmds.setAttr(sphere+".translateY", 10)
     sphere_shape = cmds.listRelatives(sphere, shapes=True)[0]
@@ -1234,3 +1236,68 @@ def create_template_camera(targets):
             break
     cmds.modelPanel(panel, edit=True, camera=camera)
     return cameras
+
+
+TEST_CUBES_NAMES = ["TEST_CUBEBOTTOM", "TEST_CUBEMIDDLE", "TEST_CUBETOP"]
+TEST_JOINT_NAMES = ["c_leg_TEST", "c_body_TEST", "c_arm_TEST"]
+TEST_POSITIONS = [(0 + i % 2, 0.5 + i * 2, 0) for i in range(len(TEST_CUBES_NAMES))]
+
+
+def make_mod_test_scene():
+    import maya.cmds as cmds
+    cubes = []
+
+    for i in range(len(TEST_CUBES_NAMES)):
+        cube = cmds.polyCube(name=TEST_CUBES_NAMES[i], w=1, h=1, d=1, sx=1, sz=1, ax=[0, 1, 0], cuv=4, ch=1)
+        cmds.select(cube[0], r=True)
+        cmds.move(*TEST_POSITIONS[i])
+        cubes += cube
+
+    cmds.select(cubes)
+
+
+def make_setup_test_scene():
+    import maya.cmds as cmds
+    joints = []
+
+    joints.append(cmds.joint(name=TEST_JOINT_NAMES[0], p=TEST_POSITIONS[0]))
+    for i in range(1, len(TEST_JOINT_NAMES)):
+        joints.append(cmds.joint(name=TEST_JOINT_NAMES[i], p=TEST_POSITIONS[i]))
+        cmds.joint(TEST_JOINT_NAMES[i-1], e=True, sao="yup", zso=True, oj='xyz')
+
+    for i in range(0, len(TEST_CUBES_NAMES)):
+        cmds.select(cmds.ls([TEST_CUBES_NAMES[i], TEST_JOINT_NAMES[i]]), r=True)
+        cmds.parent()
+
+    for i in range(0, len(TEST_CUBES_NAMES)-1, 2):
+        cmds.select(cmds.ls([TEST_JOINT_NAMES[i+2], TEST_JOINT_NAMES[i]]), r=True)
+        cmds.ikHandle()
+
+    cmds.select(joints)
+
+
+def make_lighting_test_scene():
+    import maya.cmds as cmds
+
+    _ensure_vray_loaded(lambda message:None)
+
+    plane = cmds.polyPlane(width=60, height=60, sx=15, sy=15)[0]
+    plane_shape = cmds.listRelatives(plane, shapes=True)[0]
+    plane_shd_group = cmds.sets(name='%sSG' % plane_shape, empty=True, renderable=True, noSurfaceShader=True)
+
+    plane_file = cmds.shadingNode('file', name=plane + '_file', asTexture=True)
+    pattern_shader = cmds.createNode('VRayMtl')
+
+    cmds.setAttr(plane_file + '.fileTextureName', r"L:\IMAGESBANK\Mire\hv10_mire.jpg", type='string')
+    cmds.setAttr(plane_file + '.filterType', 0)
+
+    cmds.connectAttr(plane_file + '.outColor', pattern_shader + '.color')
+    cmds.connectAttr('%s.outColor' % pattern_shader, '%s.surfaceShader' % plane_shd_group)
+
+    # cmds.setAttr(pattern_shader + ".illumColor", 0.1, 0.1, 0.1, type="double3")
+
+    cmds.sets(plane_shape, e=True, forceElement=plane_shd_group)
+
+    light = cmds.directionalLight(rotation=(-90, 15, 50), intensity=1.2, decayRate=1)
+
+    sky_lights = create_template_sky()

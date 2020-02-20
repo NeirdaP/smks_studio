@@ -1,5 +1,7 @@
 # lib imports
 
+from smks_kabaret.flow import SmksObject
+
 import kabaret.flow as flow
 from .bake_hair import HairCacheFolder, BakeHairGroup
 from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
@@ -9,18 +11,20 @@ from ....event_log import EventLog
 from ....utils.html import HtmlInfoLine
 
 
-class OnValidateParams(flow.Object):
+class OnValidateParams(SmksObject):
 
     ICON = 'rvs_valid'
 
     bake_hair = flow.Param(False).ui(editor='bool')
-         
-class OnValidateCacheParams(flow.Object):
+
+
+class OnValidateCacheParams(SmksObject):
 
     ICON = 'rvs_valid'
 
     cook = flow.Param(False).ui(editor='bool')
-         
+
+
 class CastedAssetHairTask(CastedTask):
     
     initialize_scene = flow.Child(InitHairSceneGroup)

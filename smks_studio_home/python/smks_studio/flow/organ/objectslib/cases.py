@@ -4,6 +4,7 @@ import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 
+
 class GotoCaseAction(flow.Action):
     '''
     Subclass this Action to provide case access to your assets.
@@ -21,6 +22,8 @@ class GotoCaseAction(flow.Action):
     CASE_TYPE_NAME = 'Some'
     CASE_TYPE = 'Cases'
     CASE_CATEGORY = None
+
+    CANCEL, OK = 'Cancel', 'Go'
     
     def _get_asset(self):
         raise NotImplementedError(self)
@@ -41,7 +44,7 @@ class GotoCaseAction(flow.Action):
             return super(GotoCaseAction, self).get_buttons()
         else:
             self.message.set('The %s Case does not exists.\nCreate it ?' % (self.CASE_TYPE_NAME,))
-            return ['Yes']
+            return [self.CANCEL, self.OK]
 
     def needs_dialog(self):
         if self.get_existing_case() is not None:
@@ -53,7 +56,7 @@ class GotoCaseAction(flow.Action):
         if button is None:
             return self.get_result(close=True, goto=self.get_goto_case_oid())
         
-        if button != 'Yes':
+        if button != self.OK:
             return self.get_result(close=True)
         
         self.create_case()
@@ -64,6 +67,12 @@ class GotoCaseAction(flow.Action):
         if case is None:
             return self.root().project().oid()
         return case.oid()
+
+    def ensure_case_casting(self, shot):
+        asset = self._get_asset()
+        if all((item.asset.get() != asset for item in shot.casting.mapped_items())):
+            shot.casting.force_usable.set(True)
+            shot.casting.add_asset(asset)
 
     @classmethod
     def ensure_case_lighting(cls, shot):
@@ -95,6 +104,7 @@ class GotoCaseAction(flow.Action):
         except flow.MappedNameError:
             return None
 
+        self.ensure_case_casting(shot)
         self.ensure_case_lighting(shot)
         return shot
         

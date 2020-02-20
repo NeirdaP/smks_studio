@@ -1,4 +1,6 @@
 import logging
+import six
+import os
 
 from kabaret import flow
 
@@ -59,3 +61,78 @@ class VirtualChild(flow.Child):
             )
             raise
         return related
+
+
+def indexed_relation(relation, index):
+    relation.index = index
+    return relation
+
+
+class HelpAction(flow.Action):
+    ICON = 'help'
+
+    _parent = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            return self._parent.HELP_LINK is not None
+        except AttributeError:
+            return False
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        os.startfile(self._parent.HELP_LINK)
+
+
+class SmksObjectType(flow.object.ObjectType):
+
+    def __new__(cls, class_name, bases, class_dict):
+        relations = []
+        for base in bases:
+            try:
+                base_relations = base._relations
+            except AttributeError:
+                pass
+            else:
+                relations.extend(base_relations)
+
+        relation_index = len(relations)
+
+        for o in class_dict.values():
+            if isinstance(o, flow.relations._Relation):
+                if not o.index:
+                    o.index = relation_index
+                relation_index += 1
+
+        instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
+        return instance
+
+
+class SmksDocumented(six.with_metaclass(flow.object.ObjectType, object)):
+    HELP_LINK = None
+
+    with flow.group("Documentation"):
+        help__ = indexed_relation(flow.Child(HelpAction), 70).ui(hidden=True, label="Help")
+
+    def __init__(self, *args, **kwargs):
+        super(SmksDocumented, self).__init__(*args, **kwargs)
+
+
+class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)):
+
+    def unit_test(self):
+        raise NotImplementedError()
+
+
+class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
+
+    def unit_test(self):
+        raise NotImplementedError()
+
+
+class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):
+
+    def unit_test(self):
+        raise NotImplementedError()

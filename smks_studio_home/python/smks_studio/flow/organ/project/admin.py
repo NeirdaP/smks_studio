@@ -7,6 +7,8 @@ import getpass
 import kabaret.flow as flow
 from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from ..action.edit_action import TextEditorsAction
 from ..file.file import File
@@ -62,7 +64,7 @@ class CreateMountScriptAction(flow.Action):
         self.message.set('Script saved:\n%s'%(script_path,))
 
 
-class ReversionAdmin(flow.Object):
+class ReversionAdmin(SmksObject):
 
     admin = flow.Parent()
 
@@ -249,7 +251,7 @@ class ReloadOrganAction(flow.Action):
             __import__(name)
 
 
-class OrganActions(flow.Object):
+class OrganActions(SmksObject):
     
     reload = flow.Child(ReloadOrganAction)
 
@@ -452,7 +454,7 @@ class SessionProjectStatusChoiceValue(ProjectStatusChoiceValue):
         return self._value
 
 
-class HomeSettings(flow.Object):
+class HomeSettings(SmksObject):
     color = flow.SessionParam('').watched()
     thumbnail = flow.Param('', ThumbnailValue).watched()
     status = flow.Param('WIP', SessionProjectStatusChoiceValue).watched()
@@ -477,7 +479,7 @@ class HomeSettings(flow.Object):
             flow_cmds.update_project_info(project_name, dict(settings=dict(color=self.color.get())))
 
 
-class Admin(flow.Object):
+class Admin(SmksObject):
 
     ICON = 'settings'
 

@@ -4,6 +4,7 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -111,7 +112,7 @@ class InitForCFXSceneJobs(Jobs):
     def _update_stats(self, message):
         message.set('No Statistic for For-CFX scene init :/')
 
-class InitForCFXSceneGroup(flow.Object):
+class InitForCFXSceneGroup(SmksObject):
 
     ICON = 'job'
 

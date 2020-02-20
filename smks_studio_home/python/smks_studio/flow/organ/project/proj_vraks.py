@@ -3,6 +3,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 
 from ..file.path import FolderMixin
@@ -28,7 +30,7 @@ class RenderSettingsVrak(GenericProjVrak):
     proj = flow.Parent(2)
 
 
-class ProjVraks(flow.Object, FolderMixin):
+class ProjVraks(SmksObject, FolderMixin):
 
     ICON = 'vrak'
 

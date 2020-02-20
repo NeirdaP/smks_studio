@@ -158,10 +158,22 @@ class LocalJob(flow.Action):
     show_console = flow.Param(True).ui(editor='bool')
 
     _should_stop = flow.Param(False).ui(editor='bool')
+    _kill = flow.Param(False).ui(editable=False)
+
+    def __init__(self, parent, name):
+        super(LocalJob, self).__init__(parent, name)
+        self._process = None
 
     def compute_child_value(self, child_value):
         if child_value == self.log_filename:
             self.log_filename.set(self.get_log_filename())
+
+    def get_environment_namespace(self):
+        raise NotImplementedError()
+
+    def get_environment(self):
+        namespace = self.get_environment_namespace()
+        return self.root().project().get_environment(namespace)
 
     def get_log_filename(self):
         raise NotImplementedError(self.__class__.__name__)
@@ -273,6 +285,38 @@ class LocalJob(flow.Action):
     def stop(self):
         self._should_stop.set(True)
 
+    def _create_process(self, command_args):
+        env = self.root().project().get_environment(self.get_environment_namespace())
+        env_dict = env.get_env(self, base_environment=os.environ.copy())
+
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.job').debug('### LocalJob Command Line ###\n' +
+                                                           subprocess.list2cmdline(command_args))
+        self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
+
+        return self
+
+    def kill(self):
+        if self._process:
+            if self._process.poll() is None:
+                self._process.kill()
+        else:
+            self.stop()
+
+    def wait(self):
+        import time
+        if self._process:
+            if self._process.poll() is None:
+                self._process.wait()
+        else:
+            while self.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
+                                            OrganLocalJob.CANCELLED_STATUS):
+                time.sleep(1)
+
     def summary(self):
         status = self.status.get()
         if status == self.ERROR_STATUS:
@@ -341,53 +385,31 @@ class MayaLocalJob(LocalJob):
     def get_environment_namespace(self):
         return "Maya"
 
-    def get_environment(self):
-        namespace = self.get_environment_namespace()
-        return self.root().project().get_environment(namespace)
-
     def subprocess_env_dict(self, base):
         return base
 
     def submit(self):
-        import os
         import smks_studio.flow.organ.jobs.worker.maya_worker as maya_worker
 
-        env = self.get_environment()
-
+        env = self.root().project().get_environment(self.get_environment_namespace())
         command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
-        env_dict = env.get_env(self, base_environment=os.environ.copy())
-
-        shell = False
-        if self.show_console.get():
-            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
-            shell = True
-
-        logging.getLogger('kabaret.smks_studio.maya').debug('### MayaLocalJob Command Line ###\n' +
-                                                            subprocess.list2cmdline(command_args))
-
-        return subprocess.Popen(command_args, shell=shell, env=self.subprocess_env_dict(env_dict))
+        return self._create_process(command_args)
 
 
 class NukeLocalJob(LocalJob):
+
+    def get_environment_namespace(self):
+        return "Nuke"
 
     def submit(self):
         import os
         import smks_studio.flow.organ.jobs.worker.nuke_worker as worker
 
-        env = self.root().project().get_environment("Nuke")
-
+        env = self.root().project().get_environment(self.get_environment_namespace())
         command_args = [env.get_editor(), '--safe', '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
-        env_dict = env.get_env(self, base_environment=os.environ.copy())
 
-        shell = False
-        if self.show_console.get():
-            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
-            shell = True
-
-        logging.getLogger('kabaret.smks_studio.nuke').debug('### NukeLocalJob Command Line ###\n' +
-                                                            subprocess.list2cmdline(command_args))
-        return subprocess.Popen(command_args, shell=shell, env=env_dict)
+        return self._create_process(command_args)
 
 
 class ClearJobsAction(flow.Action):
@@ -542,7 +564,7 @@ class StopCurrentJobAction(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._jobs.unlock()
+        self._jobs.unlock(5)
 
 
 class SingleRunningJobs(Jobs):
@@ -559,19 +581,24 @@ class SingleRunningJobs(Jobs):
         job = super(SingleRunningJobs, self).create_job()
         return job
 
-    def unlock(self):
+    def unlock(self, wait=-1):
         import time
         current_job = self.running_job.get()
         if current_job:
-            i, end = 0, 10
+            i = 0
             while current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
                                                    OrganLocalJob.CANCELLED_STATUS):
                 current_job.stop()
                 time.sleep(1)
-                i = i + 1
-                if i > end:
-                    break
+                if wait > 0:
+                    i = i + 1
+                    if i > wait:
+                        break
+            time.sleep(1)
             self.running_job.set(None)
+
+    def wait_current_job(self):
+        self.unlock()
 
     def lock(self, job):
         self.unlock()

@@ -188,6 +188,8 @@ class AddPolishInputsAction(InitializeScriptAction):
 
 class PolishTaskScript(AfterFXScript):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
+
     initialize = flow.Child(InitializePolishAction)
     add_input = flow.Child(AddPolishInputsAction)
 
@@ -228,6 +230,7 @@ class OpenAEScriptAction(ActionMirror):
 class Polish(ShotTask):
 
     ICON = "polish"
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 
     open_polish = flow.Child(OpenAEScriptAction).ui(default="True", hidden=True)
 

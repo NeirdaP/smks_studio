@@ -182,6 +182,7 @@ class InitializeSetupAction(RunJobAction):
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
 
     CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
+    RESET = OK_FORCE
 
     def get_buttons(self):
         if self._scene.exists.get():
@@ -367,6 +368,7 @@ class BodyTemplateTaskScene(MayaTaskScene):
 
 class BodyTemplateTask(AssetTask):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/rigging#h.p_WvVeyiyJrhjJ"
     ICON = 'body_template'
 
     asset = flow.Parent(2)
@@ -428,8 +430,38 @@ class InitializeShortcut(ActionMirror):
             super(InitializeShortcut, self).child_value_changed(child_value)
 
 
+class SetupUnitTest(MayaLocalJob):
+
+    _setup = flow.Parent()
+
+    def run_job(self, worker):
+        import os
+        import logging
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.organ.organ_procs import utils as utils
+
+        worker.set_log_filename(self.get_log_filename())
+        logger = logging.getLogger('kabaret.organ.maya')
+
+        def print_message(text):
+            logger.debug(text)
+
+        scene_path = self._setup.scene.path()
+        maya_module.open_scene(scene_path, self._setup.get_maya_settings_dict(), print_message)
+        maya_module.make_setup_test_scene()
+
+        self._setup.tools.supa_save.publish_message.set("UNIT TEST")
+        self._setup.tools.supa_save.validate.set(True)
+        self._setup.tools.supa_save.run(self._setup.tools.supa_save.OK)
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+
 class Setup(AssetTask):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/rigging"
     ICON = 'setup'
 
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
@@ -448,6 +480,7 @@ class Setup(AssetTask):
     goto_use_case = flow.Child(GotoUseCaseAction)
 
     log = flow.Child(EventLog).ui(hidden=True)
+    _unit_test = flow.Child(SetupUnitTest)
 
     def get_maya_context(self):
         return self.tools
@@ -485,3 +518,17 @@ class Setup(AssetTask):
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary
+
+    def unit_test(self):
+        import os
+        import subprocess
+        import logging
+
+        logger = logging.getLogger('kabaret.organ.mod.test')
+
+        logger.debug("Initialization")
+        self.initialize.source.set(SetupSourceChoice.default())
+        self.initialize.run(InitializeSetupAction.RESET)
+
+        logger.debug("Building")
+        self._unit_test.submit().wait()

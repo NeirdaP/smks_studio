@@ -6,6 +6,8 @@ The Film Module list all steps of a shot which are mainly Animation, Lighting an
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject, SmksMap
+
 # smks_studio.flow.organ imports
 from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
@@ -83,7 +85,9 @@ class FilmBABBlender(BABBlender):
         return [self.images.get()]
 
 
-class Film(flow.Object, FolderMixin):
+class Film(SmksObject, FolderMixin):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
     
     ICON = 'sequence'
 
@@ -239,7 +243,9 @@ class RemoveFilmAction(flow.Action):
         self._films.force_touch()
 
 
-class Films(flow.Map, FolderMixin):
+class Films(SmksMap, FolderMixin):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
 
     ICON = 'sequence'
 

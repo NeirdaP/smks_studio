@@ -3,6 +3,8 @@
 import os
 import logging
 
+from smks_kabaret.flow import SmksObject
+
 import kabaret.flow as flow
 
 from smks_studio.flow.organ.utils.flow_utils import ActionMirror
@@ -267,7 +269,7 @@ class BlastDisplayOptions(flow.values.MultiChoiceValue):
     ]
 
 
-class BlastParams(flow.Object):
+class BlastParams(SmksObject):
 
     _parent = flow.Parent()
     _anim = flow.Parent(3)
@@ -751,7 +753,7 @@ class OpenReviewMirror(ActionMirror):
         self._mirrored = self._blast.folder.review.open
 
 
-class PlayBlastGroup(flow.Object, FolderMixin):
+class PlayBlastGroup(SmksObject, FolderMixin):
     
     _task = flow.Parent()
 

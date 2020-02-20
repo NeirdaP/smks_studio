@@ -35,6 +35,7 @@ class InitializeVrakAction(flow.Action):
 
 class VrakStage(ReversionFile):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/vrak/accueil"
     ICON = 'vrak'
 
     initialize = flow.Child(InitializeVrakAction)
@@ -46,6 +47,7 @@ class VrakStage(ReversionFile):
 
 class VSLFile(ReversionFile):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/vrak/vsl"
     ICON = 'vrak'
 
     def path_extension(self):

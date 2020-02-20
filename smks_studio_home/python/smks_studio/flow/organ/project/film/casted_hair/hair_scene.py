@@ -7,6 +7,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from ....utils.python import get_call_script
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -154,7 +156,7 @@ class SubmitInitHairSceneAction(RunJobAction):
             self.message.set('This will initialize the hair scene.')
             return ['Let\'s do it !']
             
-class InitHairSceneGroup(flow.Object):
+class InitHairSceneGroup(SmksObject):
 
     ICON = 'job'
     
@@ -168,6 +170,6 @@ class HairScene(CastedTaskMayaScene):
     pass
 
 
-class HairSceneTools(flow.Object):
+class HairSceneTools(SmksObject):
     
     supa_save = flow.Child(SupaSaveClientAction)
