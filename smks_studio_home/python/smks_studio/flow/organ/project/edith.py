@@ -139,7 +139,7 @@ class AddShotLightingToCasting(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         dropable_objects = [o for o in objects
-                            if isinstance(o, (Shot, LayerCastingItem)) and not o.oid().startswith(self._casting.oid())]
+                            if isinstance(o, Shot) and not o.oid().startswith(self._casting.oid())]
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
@@ -149,9 +149,7 @@ class AddShotLightingToCasting(flow.ConnectAction):
         for o in objects:
             shot_task = None
             if not o.oid().startswith(self._casting.oid()):
-                if isinstance(o, LayerCastingItem):
-                    shot_task = o.shot_task.get()
-                elif isinstance(o, Shot):
+                if isinstance(o, Shot):
                     shot_task = o.lighting
                 if shot_task:
                     self._casting.add(shot_task)
@@ -163,7 +161,7 @@ class AddShotAnimToCasting(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         dropable_objects = [o for o in objects
-                            if isinstance(o, (Shot, LayerCastingItem)) and not o.oid().startswith(self._casting.oid())]
+                            if isinstance(o, Shot) and not o.oid().startswith(self._casting.oid())]
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
@@ -173,9 +171,7 @@ class AddShotAnimToCasting(flow.ConnectAction):
         for o in objects:
             shot_task = None
             if not o.oid().startswith(self._casting.oid()):
-                if isinstance(o, LayerCastingItem):
-                    shot_task = o.shot_task.get()
-                elif isinstance(o, Shot):
+                if isinstance(o, Shot):
                     shot_task = o.anim
                 if shot_task:
                     item = self._casting.add(shot_task)
@@ -188,7 +184,7 @@ class AddShotCompToCasting(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         dropable_objects = [o for o in objects
-                            if isinstance(o, (Shot, LayerCastingItem)) and not o.oid().startswith(self._casting.oid())]
+                            if isinstance(o, Shot) and not o.oid().startswith(self._casting.oid())]
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
@@ -198,11 +194,33 @@ class AddShotCompToCasting(flow.ConnectAction):
         for o in objects:
             shot_task = None
             if not o.oid().startswith(self._casting.oid()):
-                if isinstance(o, LayerCastingItem):
-                    shot_task = o.shot_task.get()
-                elif isinstance(o, Shot):
+                if isinstance(o, Shot):
                     shot_task = o.comp
                 if shot_task:
+                    self._casting.add(shot_task)
+        self._casting.touch()
+
+
+class AddShotAllToCasting(flow.ConnectAction):
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, Shot) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s Maxi Best-Of to %s' % (', '.join(labels), self._casting._cut.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, Shot):
+                    shot_task = o.anim
+                    self._casting.add(shot_task)
+                    shot_task = o.lighting
+                    self._casting.add(shot_task)
+                    shot_task = o.comp
                     self._casting.add(shot_task)
         self._casting.touch()
 
@@ -280,7 +298,7 @@ class LayerChoices(flow.values.MultiChoiceValue):
 
     def choices(self):
         if not self._choices:
-            self._choices.update(self._casting_item.shot_task.get().layers.products())
+            self._choices.update(self._casting_item.shot_task.get().products())
         filter = self._filter.get()
         return sorted(key for key in self._choices.keys() if filter in key)
 
@@ -289,7 +307,7 @@ class LayerChoices(flow.values.MultiChoiceValue):
             if not isinstance(value, list):
                 value = [value]
             if not self._choices:
-                self._choices.update(self._casting_item.shot_task.get().layers.products())
+                self._choices.update(self._casting_item.shot_task.get().products())
             for v in value:
                 if v not in self._choices:
                     raise ValueError(
@@ -322,7 +340,7 @@ class CastingLayerChoices(flow.values.MultiChoiceValue):
         names = self._casting.mapped_names()
         if not self._choices and len(names):
             for name in names:
-                self._choices.update(self._casting.get_mapped(name).shot_task.get().layers.products())
+                self._choices.update(self._casting.get_mapped(name).shot_task.get().products())
         filter = self._filter.get()
         return sorted(key for key in self._choices.keys() if filter in key)
 
@@ -332,7 +350,7 @@ class CastingLayerChoices(flow.values.MultiChoiceValue):
             if not isinstance(value, list):
                 value = [value]
             if not self._choices:
-                self._choices.update(self._casting.get_mapped(names[0]).shot_task.get().layers.products())
+                self._choices.update(self._casting.get_mapped(names[0]).shot_task.get().products())
             for v in value:
                 if v not in self._choices:
                     raise ValueError(
@@ -475,6 +493,7 @@ class LayerCasting(flow.Map):
     _add_lighting = flow.Child(AddShotLightingToCasting)
     _add_comp = flow.Child(AddShotCompToCasting)
     _add_anim = flow.Child(AddShotAnimToCasting)
+    _add_all = flow.Child(AddShotAllToCasting)
     _remove_asset = flow.Child(RemoveShotTaskFromCasting)
     _add_casting = flow.Child(AddCastingToCasting)
 
