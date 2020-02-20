@@ -1072,6 +1072,45 @@ class SubmitMusterShortcut(ActionMirror):
         self._mirrored = self._lighting.render.submit
 
 
+class LightingUnitTest(MayaLocalJob):
+
+    _lighting = flow.Parent()
+
+    def get_environment_namespace(self):
+        return "Maya", self._lighting.scene.get_environment_namespace()
+
+    def run_job(self, worker):
+        import tempfile
+        import logging
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.organ.organ_procs import utils as utils
+
+        worker.set_log_filename(self.get_log_filename())
+        logger = logging.getLogger('kabaret.organ.maya')
+
+        def print_message(text):
+            logger.debug(text)
+
+        scene_path = self._lighting.scene.path()
+        maya_module.open_scene(scene_path, self._lighting.get_maya_settings_dict(), print_message)
+        logger.info("Scene: %s" % scene_path)
+        maya_module.make_lighting_test_scene()
+
+        self._lighting.tools.supa_save.publish_message.set("UNIT TEST")
+        self._lighting.tools.supa_save.validate.set(True)
+        self._lighting.tools.supa_save.run(self._lighting.tools.supa_save.OK)
+
+        output_path = tempfile.NamedTemporaryFile(delete=False).name()
+        logger.debug("Output: %s" % output_path)
+        maya_module.render_vray(output_path, 960, 540)
+
+        self._lighting.tools.supa_save.run(self._lighting.tools.supa_save.OK)
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+
 class Lighting(ShotTask):
 
     ICON = 'lighting'
@@ -1099,6 +1138,7 @@ class Lighting(ShotTask):
     render = flow.Child(LightingMusterSubmit)
 
     log = flow.Child(EventLog).ui(hidden=True)
+    _unit_test = flow.Child(LightingUnitTest)
 
     def get_maya_context(self):
         if self.is_workcase():
@@ -1151,9 +1191,29 @@ class Lighting(ShotTask):
         return self.layers.products_names()
 
     def products(self):
-        return self.products()
+        return self.layers.products()
 
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.LIGHTING, UserDepartments.SHADING]
+
+    def unit_test(self):
+        import logging
+        import time
+
+        logger = logging.getLogger('kabaret.organ.mod.test')
+
+        logger.debug("Initialization")
+        self.initialize.init_vrak.set(InitMode.FORCE_INIT)
+        self.initialize.init_casting_stage.set(InitMode.FORCE_INIT)
+        self.initialize.init_scene.set(InitMode.FORCE_INIT)
+
+        job = self.init_jobs.create_job()
+        job.show_console.set(False)
+        self.initialize._configure_job(job, '')
+        job.submit().wait()
+
+        logger.debug("Building")
+        self._unit_test.show_console.set(False)
+        self._unit_test.submit().wait()
