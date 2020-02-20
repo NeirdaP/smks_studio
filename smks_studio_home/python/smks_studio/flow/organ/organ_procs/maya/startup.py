@@ -115,7 +115,7 @@ def install_kabaret_client():
 
     class SmksMayaSession(KabaretSession):
 
-        SAVE_DELAYS = [3600, 5000, 7200, 10000, 14000]
+        SAVE_DELAYS = [3600, 4000, 5000, 6000, 7000]
         SAVE_MESSAGES = [
             "Don't forget to save !",
             "<font color='orange'>Okay now</font>, you really should save "
@@ -186,6 +186,7 @@ def install_kabaret_client():
             self.tick_every_ms = tick_every_ms
             self.show_view_action = None
             self.last_save = time.time()
+            self.last_reminder_time = time.time()
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -196,15 +197,28 @@ def install_kabaret_client():
             if file_path:
                 self.last_save = max(self.last_save, self.file_modification_date(file_path))
 
-            if cmds.file(q=True, modified=True) and time.time() - self.last_save > delay:
+            if cmds.file(q=True, modified=True) and (time.time() - self.last_reminder_time) > delay:
+                if self.last_save > self.last_reminder_time:
+                    print("Reset")
+                    self.last_reminder_time = time.time()
+                    self.call_save_reminder(0)
+                    return
                 if not next_reminder:
                     buttons = ['Save']
                 else:
                     buttons = ['Later', "Let's Save Bro"]
-                message = cmds.confirmDialog(title='Save Reminder', message="<h3>%s</h3>" % message,
-                                             button=buttons,
-                                             defaultButton=buttons[-1], cancelButton='Later', dismissString='Later')
-                if not next_reminder or message == buttons[-1]:
+
+                try:
+                    button = cmds.confirmDialog(title='Save Reminder', message="<h3>%s</h3>" % message,
+                                                 button=buttons,
+                                                 defaultButton=buttons[-1], cancelButton='Later', dismissString='Later')
+                except:
+                    import traceback
+                    traceback.print_exc()
+                    QtCore.QTimer.singleShot(36000, functools.partial(self.save_reminder, delay, message, next_reminder))
+                    return
+                self.last_reminder_time = time.time()
+                if not next_reminder or button == buttons[-1]:
                     cmds.file(save=True)
                     self.last_save = time.time()
                     self.call_save_reminder(0)
@@ -215,9 +229,15 @@ def install_kabaret_client():
 
         def call_save_reminder(self, reminder_number):
             import functools
+            import time
+            import maya.cmds as cmds
 
-            if reminder_number == 2:
-                self.save_last_reminder()
+            if reminder_number == 3:
+                file_path = cmds.file(q=True, sn=True)
+                if file_path:
+                    self.last_save = max(self.last_save, self.file_modification_date(file_path))
+                if self.last_save < self.last_reminder_time:
+                    self.save_last_reminder()
             if reminder_number >= len(self.SAVE_DELAYS):
                 self.save_reminder(self.SAVE_DELAYS[-1] + (reminder_number-len(self.SAVE_DELAYS)) * self.SAVE_DELAYS[0],
                                    self.SAVE_MESSAGES[-1],
@@ -233,7 +253,10 @@ def install_kabaret_client():
 
             cmds.confirmDialog(title="Crash.",
                                message="Forbidden Memory Access. Segmentation fault occurred, Maya is about to close !",
-                               icon="critical")
+                               icon="critical",
+                               button=['OK'],
+                               defaultButton='OK', cancelButton='OK', dismissString='OK'
+                               )
             link_index = random.randint(0, len(self.REMINDER_GIFS)-1)
             os.startfile(self.REMINDER_GIFS[link_index])
             time.sleep(3)
@@ -289,7 +312,6 @@ def install_kabaret_client():
     _SESSION.cmds.Cluster.connect_from_env()
 
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
-    maya.utils.executeDeferred('import %s as startup;startup._SESSION.call_save_reminder(0);' % __name__)
 
 def install_env():
     if not _SESSION:
