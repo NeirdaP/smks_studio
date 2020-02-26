@@ -335,8 +335,15 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         self._manage_news_action = QtWidgets.QAction("Manage...", self)
         self._manage_news_action.triggered.connect(self.open_news_manager)
-        self.addAction(self._manage_news_action)
-        self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
+
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = session.cmds.Flow.current_user()
+        except AttributeError:
+            return
+        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD):
+            self.addAction(self._manage_news_action)
+            self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
 
         self._dock = self._main_window_manager.create_docked_view_dock(self, hidden=hidden, area=QtCore.Qt.TopDockWidgetArea)
         self._dock.setAllowedAreas(QtCore.Qt.TopDockWidgetArea)
