@@ -81,6 +81,12 @@ class SmksNewsFeedActor(Actor):
         ))
         db.lset(key, id, json.dumps(news))
 
+    def remove_news(self, id):
+        db = self._news_list_value_store._db
+        key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
+        db.lset(key, id, "None")
+        db.lrem(key, 1, "None")
+
 
 class GhostTitleBar(DockTitleBar):
 
@@ -120,8 +126,22 @@ class NewsTable(QtWidgets.QTableWidget):
         self._add_action.setIcon(resources.get_icon(('icons.gui', 'plus-sign-in-a-black-circle')))
         self.addAction(self._add_action)
 
+        self._remove_action = QtWidgets.QAction("Remove", self)
+        icon = resources.get_icon(('icons.gui', 'remove-symbol'))
+        icon.addPixmap(QtGui.QPixmap(resources.get('icons.gui', 'blank_overlay')), QtGui.QIcon.Disabled)
+        self._remove_action.setIcon(icon)
+        self._remove_action.setEnabled(False)
+        self.addAction(self._remove_action)
+
         self.itemDoubleClicked.connect(self._edit_row)
+        self.itemSelectionChanged.connect(self.handle_selection)
         self._add_action.triggered.connect(self._create_row)
+        self._remove_action.triggered.connect(self._remove_row)
+
+        self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
+
+    def handle_selection(self):
+        self._remove_action.setEnabled(self.currentItem() is not None)
 
     def showEvent(self, event):
         super(NewsTable, self).showEvent(event)
@@ -210,6 +230,12 @@ class NewsTable(QtWidgets.QTableWidget):
         if not self._row_editor_dialog:
             self._build_row_editor()
         return self._row_editor_dialog.exec_()
+
+    def _remove_row(self):
+        current_row = self.currentRow()
+        if current_row >= 0:
+            self.smks_news.remove_news(current_row)
+        self.removeRow(current_row)
 
 
 class NewsManagerDialog(QtWidgets.QDialog):
