@@ -2,6 +2,8 @@
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from ...file.file import Folder
 from ...file.path import FolderMixin
@@ -11,13 +13,16 @@ from ...file.vrak import VSLFile
 class GenericExtraVSL(VSLFile):
     pass
 
+
 class BankVSL(GenericExtraVSL):
     shared_vsls = flow.Parent()
     bank = flow.Parent(2)
 
+
 class ExtraVSL(GenericExtraVSL):
     shared_vsls = flow.Parent(2)
     bank = flow.Parent(3)
+
 
 class CreateExtraVSLAction(flow.Action):
     _vsls = flow.Parent()
@@ -87,8 +92,9 @@ class ExtraVSLFiles(flow.Map, FolderMixin):
 class BankVSLFolder(Folder):
     pass
 
-class SharedVSL(flow.Object, FolderMixin):
 
+class SharedVSL(SmksObject, FolderMixin):
+    HELP_LINK = "https://sites.google.com/supamonks.com/vrak/vsl"
     ICON = 'vrak'
 
     bank_vsl = flow.Child(BankVSL)

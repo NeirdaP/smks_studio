@@ -3,12 +3,16 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksObject
+
 from ...file.browsing.browser import Browser, Entry
 from ...file.path import FolderMixin, AddFolderAction
 from . import CreateFoldersAction, FolderExploreAction, ProdFolder, WorkFolder, WorkFolders
 
 
-class FilmFolder(flow.Object, FolderMixin):
+class FilmFolder(SmksObject, FolderMixin):
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/preprod-du-concept-à-lanimatique'
+
     ICON = 'folder'
 
     _parent = flow.Parent()
@@ -29,7 +33,9 @@ class CreateRefFoldersAction(CreateFoldersAction):
         self._parent.film.create_folders.run(button)
 
 
-class Ref(flow.Object, FolderMixin):
+class Ref(SmksObject, FolderMixin):
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/preprod-du-concept-à-lanimatique'
+
     ICON = 'folder'
 
     _parent = flow.Parent()
@@ -69,6 +75,8 @@ class Ref(flow.Object, FolderMixin):
 
 
 class Refs(Browser, FolderMixin):
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/preprod-du-concept-à-lanimatique'
+
     ICON = 'image'
 
     _parent = flow.Parent()

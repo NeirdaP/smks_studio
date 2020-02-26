@@ -6,6 +6,9 @@ import shutil
 import logging
 
 import kabaret.flow as flow
+
+import smks_kabaret.flow as smks_flow
+
 from .entry import Entry
 from ..path import FolderMixin
 from .. import url_to_path
@@ -149,7 +152,7 @@ class ImportFileAction(flow.Action):
             self._dest_directory.touch()
 
 
-class Browser(flow.DynamicMap):
+class Browser(smks_flow.SmksDynamicMap):
 
     ICON = 'folder'
 
@@ -372,7 +375,7 @@ class PDPlayer(EditAction):
             meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
         else:
             directory, basename = os.path.split(filename)
-            meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
+            meta_file = os.path.join(directory, str(basename.split('.', 1)[0]) + '.meta')
         command = [executable]
         data = {}
         logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
@@ -444,7 +447,7 @@ class BABPDPlayer(PDPlayer):
                 meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
             else:
                 directory, basename = os.path.split(filename)
-                meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
+                meta_file = os.path.join(directory, str(basename.split('.', 1)[0]) + '.meta')
             file_info = info[filename]
             if os.path.exists(meta_file):
                 with open(meta_file) as fp:

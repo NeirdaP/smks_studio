@@ -4,6 +4,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject, SmksMap
+
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
 from ...file.path import FolderMixin
@@ -294,7 +296,9 @@ class SequenceBABPDPlayer(BABPDPlayer):
         ))
 
 
-class Sequence(flow.Object, FolderMixin):
+class Sequence(SmksObject, FolderMixin):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
 
     ICON = 'sequence'
 
@@ -389,9 +393,10 @@ class CreateSequenceAction(flow.Action):
         return self.get_result(goto=new_seq.oid(), close=cam is not None)
 
 
-class Sequences(flow.Map, FolderMixin):
+class Sequences(SmksMap, FolderMixin):
 
     ICON = 'sequence'
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
 
     film = flow.Parent()
 

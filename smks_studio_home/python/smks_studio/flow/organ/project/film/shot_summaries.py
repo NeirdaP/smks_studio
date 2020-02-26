@@ -2,7 +2,10 @@
 
 import kabaret.flow as flow
 
-class Summaries(flow.Object):
+from smks_kabaret.flow import SmksObject
+
+
+class Summaries(SmksObject):
     
     shot = flow.Parent()
     

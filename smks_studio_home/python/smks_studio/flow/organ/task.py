@@ -13,6 +13,8 @@ import os
 import shutil
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.file.path import FolderMixin
 
@@ -117,7 +119,7 @@ class TrashFolder(flow.Action):
         self._folder.touch()
 
 
-class Task(flow.Object, FolderMixin):
+class Task(SmksObject, FolderMixin):
 
     status = flow.Param(None, TaskStatus).ui(hidden=True)
     environment_namespace = flow.Computed().ui(hidden=True)

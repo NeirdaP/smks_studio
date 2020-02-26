@@ -1,9 +1,8 @@
-
-# lib imports
-
 import os
 
 import kabaret.flow as flow
+
+from smks_kabaret.flow import SmksObject, SmksMap
 
 # smks_studio.flow.organ imports
 from ..bank.asset import Asset
@@ -190,7 +189,7 @@ class GotoAssetAction(flow.Action):
             dst = getattr(asset, button.lower().replace(' ', '_'))
         return self.get_result(goto=dst.oid())
         
-class CastingItem(flow.Object):
+class CastingItem(SmksObject):
 
     ICON = 'asset'
 
@@ -503,8 +502,9 @@ class RemoveAssetsAction(flow.Action):
             return self.get_result()
 
 
-class Casting(flow.Map):
+class Casting(SmksMap):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
 
     shot = flow.Parent()

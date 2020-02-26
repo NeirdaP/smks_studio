@@ -2,6 +2,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
@@ -149,7 +151,7 @@ class BakeJobs(SingleRunningJobs):
         message.set('No Statistics for BakeJobs :/')
 
 
-class BakeGroup(flow.Object):
+class BakeGroup(SmksObject):
 
     ICON = 'job'
 
@@ -266,7 +268,7 @@ class CookJobs(SingleRunningJobs):
     def _update_stats(self, message):
         message.set('No Statistics for CookJobs :/')
         
-class CookGroup(flow.Object):
+class CookGroup(SmksObject):
     
     ICON = 'job'
     
@@ -327,6 +329,7 @@ class SubmitBakeActionMirror(RunJobAction):
 
 class AnimBake(ShotTask):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"
     ICON = 'alembic'
 
     open_archive = flow.Child(OpenCacheAction).ui(hidden=True)

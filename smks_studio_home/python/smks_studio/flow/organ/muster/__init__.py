@@ -11,10 +11,7 @@ import logging
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
-from ..utils.python import get_call_script, get_function_script
-
-from ..organ_procs import utils
+from smks_kabaret.flow import SmksObject
 
 from ..event_log import EventLog
 
@@ -186,8 +183,9 @@ class OpenMusterConsoleAction(flow.Action):
         self._process = subprocess.Popen(cmd)
 
 
-class Muster(flow.Object):
+class Muster(SmksObject):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/muster"
     ICON = 'muster'
     # From the doc https://www.vvertex.com/wiki/doku.php?id=muster:8.0:classes_reference
     MERR_STATUS_DISCONNECTED = 0

@@ -4,6 +4,9 @@
 import os
 
 import kabaret.flow as flow
+
+from smks_kabaret.flow import SmksObject
+
 from ..casted_task import CastedTaskFolder
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....utils.python import get_call_script
@@ -201,7 +204,7 @@ class SubmitBakeHairAction(RunJobAction):
         self.version.set_new_version()
         self.run('Script Validated')
 
-class BakeHairGroup(flow.Object):
+class BakeHairGroup(SmksObject):
 
     ICON = 'job'
     

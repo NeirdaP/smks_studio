@@ -705,6 +705,7 @@ class ShotBABPDPlayer(BABPDPlayer):
 
 
 class Anim(ShotTask):
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/anim"
     ICON = 'anim'
 
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)

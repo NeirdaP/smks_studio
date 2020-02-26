@@ -3,8 +3,10 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
 
-class ImageSettings(flow.Object):
+
+class ImageSettings(SmksObject):
     ICON = 'settings'
     frame_rate = flow.Param(25)
     width = flow.Param(1920)
@@ -54,7 +56,7 @@ class LightingExtensionValue(flow.values.ChoiceValue):
     ]
 
 
-class LightingRenderSettings(flow.Object):
+class LightingRenderSettings(SmksObject):
     ICON = 'settings'
 
     extension = flow.Param('exr', LightingExtensionValue)
@@ -85,7 +87,7 @@ class CompExtensionValue(flow.values.ChoiceValue):
         return out_config.get_config_extension(self.get())
 
 
-class CompoRenderSettings(flow.Object):
+class CompoRenderSettings(SmksObject):
     ICON = 'settings'
 
     extension = flow.Param('png', CompExtensionValue)
@@ -103,7 +105,7 @@ class CompoRenderSettings(flow.Object):
         self.extension.set(compo_render_settings.extension.get())
 
 
-class MayaSettings(flow.Object):
+class MayaSettings(SmksObject):
     ICON = 'settings'
     _settings = flow.Parent()
 
@@ -132,7 +134,7 @@ class MayaSettings(flow.Object):
         return self.root().project().get_user_away_path().replace('\\', '/')
 
 
-class Settings(flow.Object):
+class Settings(SmksObject):
     ICON = 'settings'
     image = flow.Child(ImageSettings)
     lighting_render = flow.Child(LightingRenderSettings)

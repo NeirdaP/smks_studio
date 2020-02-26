@@ -87,6 +87,36 @@ function save_project() {
     app.project.save(project_file);
 }
 
+function find_folder_item(name)
+{
+    for (var i=1; i<=app.project.items.length; i++)
+    {
+        if (app.project.items[i].name == name)
+            return app.project.items[i];
+    }
+    return undefined;
+}
+
+function find_item(name)
+{
+    for (var i=1; i<=app.project.items.length; i++)
+    {
+        if (app.project.items[i].name == name)
+            return app.project.items[i];
+    }
+    return undefined;
+}
+
+function ensure_folder_item(name)
+{
+    for (var i=1; i<=app.project.items.length; i++)
+    {
+        if (app.project.items[i].name == name)
+            return app.project.items[i];
+    }
+    return app.project.items.addFolder(name);
+}
+
 script_file = args[1]
 if (!app.exitAfterLaunchAndEval)
 {

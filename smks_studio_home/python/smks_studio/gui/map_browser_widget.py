@@ -175,9 +175,9 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
             else:
                 self.thumbnail = QtGui.QPixmap(thumbnail)
                 self.thumbnail.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding,
-                                      mode=QtCore.Qt.SmoothTransformation).save(cached)
+                                      QtCore.Qt.SmoothTransformation).save(cached)
         self.scaled_thumbnail = self.thumbnail.scaled(100, 100, QtCore.Qt.KeepAspectRatioByExpanding,
-                                                      mode=QtCore.Qt.SmoothTransformation)
+                                                      QtCore.Qt.SmoothTransformation)
 
         self.thumbnail_lbl = QtWidgets.QLabel(self)
         self.separator = QtWidgets.QFrame(self)
@@ -220,7 +220,8 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         if h > self.height() * 0.5:
             h = self.height() * 0.5
             w = h * orig_size.width() / orig_size.height()
-        self.scaled_thumbnail = self.thumbnail.scaled(w, h, mode=QtCore.Qt.SmoothTransformation)
+        self.scaled_thumbnail = self.thumbnail.scaled(w, h,  QtCore.Qt.IgnoreAspectRatio,
+                                                      QtCore.Qt.SmoothTransformation)
         self.thumbnail_lbl.setPixmap(self.scaled_thumbnail)
         self.thumbnail_lbl.setFixedSize(self.scaled_thumbnail.size())
         super(ItemButton, self).resizeEvent(event)

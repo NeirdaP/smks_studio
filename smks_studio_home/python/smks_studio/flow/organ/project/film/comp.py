@@ -854,6 +854,7 @@ class Comp(ShotTask):
     You can initialize the script with the action Initialize which will make an empty script
     """
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
     ICON = 'compo'
 
     open_comp = flow.Child(OpenNukeScriptAction).ui(default=True, hidden=True)

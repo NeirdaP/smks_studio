@@ -4,6 +4,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
 from ...file.browsing.browser import FolderBrowser
@@ -449,7 +451,7 @@ class FxScenes(flow.Map, FolderMixin):
     def on_validate(self, file):
         pass
     
-class Fxs(flow.Object, FolderMixin):
+class Fxs(SmksObject, FolderMixin):
 
     in_files = flow.Child(FolderBrowser)
     scenes = flow.Child(FxScenes)

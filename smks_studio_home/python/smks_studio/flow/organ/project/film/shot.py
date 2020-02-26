@@ -21,10 +21,12 @@ from .polish import Polish
 
 from .shot_summaries import Summaries
 
+from smks_kabaret.flow import SmksObject
+
 from ...utils.flow_utils import SyncWithDiskAction
 
 
-class Montage(flow.Object):
+class Montage(SmksObject):
 
     ICON = 'edit'
 
@@ -94,7 +96,7 @@ class RemoveThisShotAction(flow.Action):
             shots.touch()
 
 
-class GenericShot(flow.Object, FolderMixin):
+class GenericShot(SmksObject, FolderMixin):
     ICON = 'shot'
 
     sequence = flow.Parent(2).ui(hidden=True)

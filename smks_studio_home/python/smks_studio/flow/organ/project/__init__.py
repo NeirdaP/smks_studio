@@ -5,6 +5,9 @@ OrganProject
 import os
 
 import kabaret.flow as flow
+
+from smks_kabaret.flow import SmksObject, SmksDocumented
+
 from .prod.refs import Refs
 from .prod.prod import Prods
 from .bank import Banks
@@ -52,7 +55,7 @@ class CustomBrowser(Browser):
         return self.path.get()
 
 
-class User(flow.Object):
+class User(SmksObject):
     pass
 
 
@@ -105,7 +108,7 @@ class Team(flow.DynamicMap):
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
 
 
-class Supalib(flow.Object):
+class Supalib(SmksObject):
     open_library = flow.Child(OpenLibraryBrowserAction)
     library = flow.Child(LibraryView).ui(hidden=True)
 
@@ -113,7 +116,7 @@ class Supalib(flow.Object):
         return self.library.get_library()
 
 
-class OrganProject(flow.Object, FolderMixin):
+class OrganProject(SmksObject, FolderMixin):
     """
     This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
     """

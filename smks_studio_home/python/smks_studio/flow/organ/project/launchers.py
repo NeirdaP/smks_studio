@@ -4,6 +4,8 @@ import logging
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 from ..action.edit_action import EditAction, TextEditorsAction, NoContextView
 from ..action.maya import MayaEdit
@@ -409,7 +411,7 @@ class OpenVideoConverter(ConvertVideoAction):
         return self.source.get()
 
 
-class Launchers(flow.Object):
+class Launchers(SmksObject):
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
     guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.get_default_executable('') is None)

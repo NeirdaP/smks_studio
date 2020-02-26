@@ -14,7 +14,7 @@ from kabaret.flow.object import Root
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot, \
     ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd, Actor
-from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
+from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
 
@@ -23,6 +23,7 @@ from kabaret.flow_button_pages import button_home
 from .style import SmksStyle
 from .subtitlebar import CustomTitleBar
 from .toolbar import SmksSessionToolBar
+from .smks_news_feed import SmksNewsFeed
 
 from smks_studio.flow.common.user import Users, User
 
@@ -56,7 +57,34 @@ else:
     got_ingrid = True
 
 
+class SmksMainWindow(MainWindow):
+
+    def __init__(self, parent=None):
+        super(MainWindow, self).__init__(parent)
+        self._middle_space = QtWidgets.QWidget()
+        self._middle_space.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
+        self._middle_space.setMaximumWidth(1)
+
+        self.setCentralWidget(self._middle_space)
+        # self._middle_space.setVisible(False)
+
+    def resizeEvent(self, event):
+        super(MainWindow, self).resizeEvent(event)
+
+        for child in self.children():
+            if isinstance(child, QtWidgets.QDockWidget):
+                self.resizeDocks([child], [child.maximumWidth()], QtCore.Qt.Horizontal)
+                if child.maximumSize().height() <= child.height():
+                    self.resizeDocks([child], [child.maximumHeight()], QtCore.Qt.Vertical)
+
+
 class CustomWindowManager(MainWindowManager):
+
+    @classmethod
+    def create_window(cls, session, parent=None):
+        main_window = SmksMainWindow(parent)
+        manager = cls(session, main_window, False)
+        return manager
 
     def __init__(self, session, main_window, embed_mode=False):
         super(CustomWindowManager, self).__init__(session, main_window, embed_mode)
@@ -135,6 +163,11 @@ class CustomWindowManager(MainWindowManager):
         for message_args in self._messages:
             self._message_box(*message_args)
         self._messages = []
+
+    def install(self):
+        super(CustomWindowManager, self).install()
+        self.main_window.resize(1000, 1000)
+        self.main_window.move(self.main_window.pos()-QtCore.QPoint(100, 100))
 
 
 class SmksFlowCmds(FlowCmds):
@@ -970,18 +1003,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         type_name = self.register_view_type(SmksSessionToolBar)
         self.add_view(type_name)
-
-        if script_view:
-            type_name = self.register_view_type(script_view)
-            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
-
-        if browser_view:
-            type_name = self.register_view_type(browser_view)
-            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
-
-        if got_ingrid:
-            type_name = self.register_view_type(ingrid_view.InGridView)
-            self.add_view(type_name, hidden=True, area=QtCore.Qt.RightDockWidgetArea)
+        type_name = self.register_view_type(SmksNewsFeed)
+        self.add_view(type_name)
 
     def _create_actors(self):
         '''
@@ -990,7 +1013,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         replace default ones.
         '''
         SmksFlow(self, CustomHomeRootType=SmksHomeRoot)
-
+        SmksNewsFeed.Actor(self)
         MessageHandlerActor(self)
 
     def _on_cluster_connected(self):

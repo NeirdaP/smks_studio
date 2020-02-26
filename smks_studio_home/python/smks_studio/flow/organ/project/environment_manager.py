@@ -1,5 +1,7 @@
 from kabaret import flow
 
+from smks_kabaret.flow import SmksObject
+
 from smks_studio.flow.organ.action.environment import EditorEnvironments, CustomEnvironments
 from smks_studio.flow.organ.action.environment.maya_env import MayaEnvironments
 from smks_studio.flow.organ.action.environment.nuke_env import NukeEnvironments, MariEnvironments
@@ -164,7 +166,7 @@ class RemoveCustomEnvironment(flow.Action):
         self._environments.environments.touch()
 
 
-class EnvironmentManager(flow.Object):
+class EnvironmentManager(SmksObject):
 
     ICON = 'settings'
 
