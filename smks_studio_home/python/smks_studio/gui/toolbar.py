@@ -74,8 +74,6 @@ class SmksSessionToolBar(SessionToolBar):
         sep_action = self.insertSeparator(actions[4])
         for button in self.buttons:
             self.insertWidget(sep_action, button)
-
-
         self.setMinimumHeight(50)
 
     def resizeEvent(self, event):
