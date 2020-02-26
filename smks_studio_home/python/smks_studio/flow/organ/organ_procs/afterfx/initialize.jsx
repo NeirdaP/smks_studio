@@ -38,6 +38,7 @@ comp_duration =  (comp_settings['duration']+1)/comp_settings['frame_rate'];
 main_comp = app.project.items.addComp(main_comp_name+"_WORK", comp_settings['width'], comp_settings['height'], 1,
                                       comp_duration, comp_settings['frame_rate']);
 main_comp.parentFolder = works_folder;
+main_comp.displayStartTime = 1/comp_settings['frame_rate'];
 
 render_duration = 2 + comp_duration;
 render_comp = app.project.items.addComp(main_comp_name + '-Render[' + comp_settings['width'] + 'x' + comp_settings['height'] + '_' +
