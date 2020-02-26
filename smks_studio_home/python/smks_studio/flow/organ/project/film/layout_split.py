@@ -1,8 +1,6 @@
-# lib imports
-
-import os
-
 import kabaret.flow as flow
+
+from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
@@ -139,7 +137,7 @@ class SplitJobs(SingleRunningJobs):
         message.set('No Statistics for SplitJobs :/')
 
 
-class SplitGroup(flow.Object):
+class SplitGroup(SmksObject):
 
     layout = flow.Parent()
     ICON = 'job'

@@ -2,6 +2,8 @@
 
 import os
 
+from smks_kabaret.flow import SmksObject
+
 import kabaret.flow as flow
 from ..blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
@@ -131,7 +133,7 @@ class InitCFXSceneJobs(Jobs):
         message.set('No Statistic for cfx scene init :/')
 
 
-class InitCFXSCeneGroup(flow.Object):
+class InitCFXSCeneGroup(SmksObject):
 
     ICON = 'job'
 
@@ -243,7 +245,7 @@ class ShowPlayBlastManager(anim.ShowPlayBlastManager):
         return self._task.cfx
 
 
-class CFXSceneTools(flow.Object):
+class CFXSceneTools(SmksObject):
     
     supa_save = flow.Child(CFXSceneSupaSaveClientAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')

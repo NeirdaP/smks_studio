@@ -215,6 +215,7 @@ class VrakTaskStage(VrakStage):
 
 class ShadRender(AssetTask):
 
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/surfacing"
     ICON = 'shad'
 
     initialize = flow.Child(InitializeShadRenderAction).ui(label="Initialize All").ui(hidden=True)
@@ -232,3 +233,16 @@ class ShadRender(AssetTask):
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.SHADING]
+
+    def unit_test(self):
+        import logging
+
+        logger = logging.getLogger('kabaret.organ.mod.test')
+
+        logger.debug("Initialization")
+        self.initialize.run(InitializeShadRenderAction.RESET_EMPTY_TXT)
+
+        logger.debug("Building")
+        result = self.goto_work_case.run(self.goto_work_case.OK)
+        logger.debug(self.goto_work_case.message.get())
+        self.root().session().cmds.Flow.call(result["goto"]+'/lighting', 'unit_test', [], {})

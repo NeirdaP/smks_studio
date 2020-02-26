@@ -1,6 +1,8 @@
 # lib imports
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 
 from ...task import Task
@@ -17,7 +19,7 @@ class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
         return self._revision._file
 
 
-class MayaContextForRevision(flow.Object):
+class MayaContextForRevision(SmksObject):
 
     use_current_scene_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
 
@@ -61,6 +63,9 @@ class AssetTask(Task):
     
     def get_maya_settings(self):
         return self.get_settings().maya
+
+    def get_maya_settings_dict(self):
+        return self.get_settings().get_maya_settings_dict()
 
     def get_image_settings(self):
         return self.get_settings().image

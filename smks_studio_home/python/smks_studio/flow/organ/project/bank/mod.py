@@ -11,7 +11,7 @@ from ...action.maya_client_actions import (
 from ...event_log import EventLog
 
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
-
+from ...jobs.local_job import MayaLocalJob
 # smks_studio.organ imports
 
 
@@ -98,7 +98,39 @@ class InitializeShortcut(ActionMirror):
         self._mirrored = self._mod.scene.initialize
 
 
+class ModUnitTest(MayaLocalJob):
+
+    _mod = flow.Parent()
+
+    def run_job(self, worker):
+        import os
+        import logging
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.organ.organ_procs import utils as utils
+
+        worker.set_log_filename(self.get_log_filename())
+        logger = logging.getLogger('kabaret.organ.maya')
+
+        def print_message(text):
+            logger.debug(text)
+
+        scene_path = self._mod.scene.path()
+        maya_module.open_scene(scene_path, self._mod.get_maya_settings_dict(), print_message)
+        maya_module.make_mod_test_scene()
+
+        self._mod.tools.add_to_BKSN.run('')
+        self._mod.tools.supa_save.publish_message.set("UNIT TEST")
+        self._mod.tools.supa_save.validate.set(True)
+        self._mod.tools.supa_save.run(self._mod.tools.supa_save.OK)
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+
 class Mod(AssetTask):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/modeling"
 
     ICON = 'mod'
 
@@ -113,6 +145,7 @@ class Mod(AssetTask):
     on_validate_options = flow.Child(OnValidateParams)
     
     log = flow.Child(EventLog).ui(hidden=True)
+    _unit_test = flow.Child(ModUnitTest)
 
     def get_maya_context(self):
         return self.tools
@@ -135,3 +168,14 @@ class Mod(AssetTask):
 
     def summary(self):
         return self.scene.summary()
+
+    def unit_test(self):
+        import logging
+
+        logger = logging.getLogger('kabaret.organ.mod.test')
+
+        logger.debug("Initialization")
+        self.initialize.run(InitializeModAction.RESET)
+
+        logger.debug("Building")
+        self._unit_test.submit().wait()

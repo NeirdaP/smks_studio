@@ -19,6 +19,7 @@ import json
 class SmksSessionToolBar(SessionToolBar):
 
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
+    SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
@@ -30,11 +31,13 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
+        self.supa_help_btn = QtWidgets.QPushButton(self)
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
 
-        self.buttons = [self.connect_btn, self.message_btn, self.launcher_btn, self.supa_network_btn, self.supa_discord_btn]
+        self.buttons = [self.connect_btn, self.message_btn, self.launcher_btn,
+                        self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
         self.change_profile_action = QtWidgets.QAction(self)
@@ -69,12 +72,8 @@ class SmksSessionToolBar(SessionToolBar):
         self.session_id_label.setText(label)
 
         sep_action = self.insertSeparator(actions[4])
-        self.insertWidget(sep_action, self.launcher_btn)
-        self.insertWidget(sep_action, self.supa_network_btn)
-        self.insertWidget(sep_action, self.supa_discord_btn)
-        self.insertWidget(sep_action, self.message_btn)
-        self.insertWidget(sep_action, self.connect_btn)
-
+        for button in self.buttons:
+            self.insertWidget(sep_action, button)
         self.setMinimumHeight(50)
 
     def resizeEvent(self, event):
@@ -100,33 +99,23 @@ class SmksSessionToolBar(SessionToolBar):
         size = self.height()
 
         icon = resources.get_icon(('icons.gui', 'supa_network'))
-        self.supa_network_btn.setMinimumSize(size, size)
-
-        self.supa_network_btn.resize(size, size)
         self.supa_network_btn.setIcon(icon)
-        self.supa_network_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.supa_network_btn.clicked.connect(self.open_supa_network)
 
-        icon = resources.get_icon(('icons.gui', 'discord'))
-        self.supa_discord_btn.setMinimumSize(size, size)
+        icon = resources.get_icon(('icons.flow', 'help'))
+        self.supa_help_btn.setIcon(icon)
+        self.supa_help_btn.clicked.connect(self.open_help)
 
-        self.supa_discord_btn.resize(size, size)
+        icon = resources.get_icon(('icons.gui', 'discord'))
         self.supa_discord_btn.setIcon(icon)
-        self.supa_discord_btn.setIconSize(icon.actualSize(self.supa_discord_btn.size()))
         self.supa_discord_btn.clicked.connect(self.open_discord)
 
         icon = resources.get_icon(('icons.gui', 'apps'))
-        self.launcher_btn.setMinimumSize(size, size)
-
-        self.launcher_btn.resize(size, size)
         self.launcher_btn.setIcon(icon)
-        self.launcher_btn.setIconSize(icon.actualSize(self.supa_network_btn.size()))
         self.launcher_btn.clicked.connect(self.open_launcher)
 
         icon = resources.get_icon(('icons.gui', 'user'))
         self.connect_btn.setIcon(icon)
-        self.connect_btn.setIcon(icon)
-        self.connect_btn.setIconSize(icon.actualSize(self.connect_btn.size()))
         self.connect_btn.clicked.connect(self.change_user_dialog)
 
         try:
@@ -140,15 +129,15 @@ class SmksSessionToolBar(SessionToolBar):
             icon = resources.get_icon(('icons.gui', 'message'))
             self.message_btn.setIcon(icon)
 
-            for btn in (self.message_btn,):
-                btn.resize(size, size)
-                btn.setMinimumSize(size, size)
-                btn.setIconSize(icon.actualSize(btn.size()))
-
             self.message_btn.clicked.connect(self.open_message_dialog)
         else:
             self.message_btn.setVisible(False)
             self.connect_btn.setVisible(False)
+
+        for btn in self.buttons:
+            btn.resize(size, size)
+            btn.setMinimumSize(size, size)
+            btn.setIconSize(icon.actualSize(btn.size()))
 
         self.show_color_dialog_action.setText("Customize Colors...")
         self.change_profile_action.setText("Change Picture...")
@@ -224,8 +213,14 @@ class SmksSessionToolBar(SessionToolBar):
 
     @classmethod
     def open_supa_network(cls):
-        import webbrowser
-        webbrowser.open(cls.SUPA_NETWORK)
+        os.startfile(cls.SUPA_NETWORK)
+
+    def open_help(self):
+        current_oid = self.flow_view().flow_page.current_oid()
+        try:
+            self.session.cmds.Flow.run_action(current_oid + '/help__', None)
+        except:
+            os.startfile(self.SUPA_NETWORK_DOC)
 
     @classmethod
     def open_discord(cls):

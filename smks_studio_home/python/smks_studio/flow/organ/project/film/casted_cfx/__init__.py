@@ -3,6 +3,9 @@
 # kabaret.flow imports
 
 import kabaret.flow as flow
+
+from smks_kabaret.flow import SmksObject
+
 from .cfx_export import ExportCFXGroup, CFXExportCache
 from .cfx_scene import InitCFXSCeneGroup, CFXScene, CFXPlayBlastGroup, CFXSceneTools
 from .doc import CFXDoc
@@ -13,7 +16,7 @@ from ....event_log import EventLog
 from ....utils.html import HtmlInfoLine
 
 
-class OnValidateCfxSceneParams(flow.Object):
+class OnValidateCfxSceneParams(SmksObject):
 
     ICON = 'rvs_valid'
 

@@ -2,6 +2,8 @@ import logging
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 from smks_studio.flow.organ.jobs.local_job import RunJobAction
 
 from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
@@ -13,7 +15,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
 
-class OnValidateParams(flow.Object):
+class OnValidateParams(SmksObject):
     ICON = 'rvs_valid'
 
     do_split = flow.Param(False).ui(editor='bool')
@@ -122,11 +124,13 @@ class SubmitInitializeAction(RunJobAction):
         return super(SubmitInitializeAction, self).run(button)
 
 
-class EmptyObject(flow.Object):
+class EmptyObject(SmksObject):
     pass
 
 
 class Layout(Anim):
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/layout"
+
     sequence = flow.Parent()
     montage = flow.Child(Montage)
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)

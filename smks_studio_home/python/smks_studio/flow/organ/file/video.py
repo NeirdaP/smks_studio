@@ -263,6 +263,8 @@ class ConvertVideo(object):
             for img_ext in cls.IMG_EXT:
                 if file.lower().endswith(img_ext):
                     if pattern:
+                        if not file.startswith(pattern[:start_number-1]):
+                            break
                         start = min(start, int(file[start_number + 1:end_number + 1]))
                         continue
                     for i in range(len(file)-1, 0, -1):
@@ -338,6 +340,7 @@ class ConvertVideo(object):
                            sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
                            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
+        import subprocess
 
         args = [cls.executable(), '-hide_banner']
         if os.path.isdir(source_path):
@@ -360,10 +363,16 @@ class ConvertVideo(object):
                 args += ['-filter_complex', '[1:a]channelsplit']
             args += ['-metadata:s:a', 'language=fra']
         elif os.path.isfile(source_path):
-            args += ['-map', '0:a']
-            if double_audio:
-                args += ['-filter_complex', '[0:a]channelsplit']
-            args += ['-metadata:s:a', 'language=fra']
+            try:
+                out, err = subprocess.check_output([cls.executable(), '-i', source_path])
+            except:
+                pass
+            else:
+                if "Audio:" in out.decode():
+                    args += ['-map', '0:a']
+                    if double_audio:
+                        args += ['-filter_complex', '[0:a]channelsplit']
+                    args += ['-metadata:s:a', 'language=fra']
         args += ['-map', '0:v']
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
@@ -408,7 +417,7 @@ class ConvertVideo(object):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-formats']
         out = subprocess.check_output(args)
-        formats = [format for format in str(out).replace('\r', '').split('\n') if ' DE ' in format or ' E ' in format]
+        formats = [format for format in out.decode().replace('\r', '').split('\n') if ' DE ' in format or ' E ' in format]
         formats = [format.replace(' DE ', ' E ').replace(' E ', '').strip() for format in formats]
         result = ['']
         for format in formats:
@@ -427,7 +436,7 @@ class ConvertVideo(object):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-pix_fmts']
         out = subprocess.check_output(args)
-        formats = [format for format in str(out).replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
+        formats = [format for format in out.decode().replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
         formats = [format.strip().split(' ', 1)[1] for format in formats]
         result = ['']
         for format in formats:
@@ -446,7 +455,7 @@ class ConvertVideo(object):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-codecs']
         out = subprocess.check_output(args)
-        codecs = [codec for codec in str(out).replace('\r', '').split('\n') if 'DEV' in codec]
+        codecs = [codec for codec in out.decode().replace('\r', '').split('\n') if 'DEV' in codec]
         codecs = [codec.strip().split(' ', 1)[1] for codec in codecs]
         result = ['']
         for codec in codecs:
@@ -467,7 +476,7 @@ class ConvertVideo(object):
                 '-f', 'mp4', '-']
         process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out, _ = process.communicate()
-        modes = [mode for mode in str(out).replace('\r', '').split('\n') if 'tunes:' in mode]
+        modes = [mode for mode in out.decode().replace('\r', '').split('\n') if 'tunes:' in mode]
         modes = [mode.rsplit(':', 1)[-1] for mode in modes]
         result = ['']
         for mode in modes:
@@ -485,7 +494,7 @@ class ConvertVideo(object):
                 '-f', 'mp4', '-']
         process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out, _ = process.communicate()
-        modes = [mode for mode in str(out).replace('\r', '').split('\n') if 'presets:' in mode]
+        modes = [mode for mode in out.decode().replace('\r', '').split('\n') if 'presets:' in mode]
         modes = [mode.rsplit(':', 1)[-1] for mode in modes]
         result = ['']
         for mode in modes:
@@ -501,7 +510,7 @@ class ConvertVideo(object):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-codecs']
         out = subprocess.check_output(args)
-        codecs = [codec for codec in str(out).replace('\r', '').split('\n') if 'DEA' in codec]
+        codecs = [codec for codec in out.decode().replace('\r', '').split('\n') if 'DEA' in codec]
         codecs = [codec.strip().split(' ', 1)[1] for codec in codecs]
         result = ['']
         for codec in codecs:

@@ -2,6 +2,8 @@
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
@@ -93,7 +95,7 @@ class MayaContextTools(MayaContext):
 
 
 
-class OnValidateParams(flow.Object):
+class OnValidateParams(SmksObject):
 
     ICON = 'rvs_valid'
 
@@ -126,7 +128,7 @@ class InitializeShortcut(ActionMirror):
 
 
 class Facial(AssetTask):
-
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/modeling"
     ICON = 'facial'
 
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)

@@ -1,0 +1,485 @@
+import os
+import json
+import time
+
+try:
+    from importlib import reload
+except ImportError:
+    from imp import reload
+
+from kabaret.app.actors.flow.value_store import RedisValueStore
+from kabaret.app.actors.flow.actor import Actor, Cmds
+
+from kabaret.app.ui.gui.widgets.widget_view import ViewMixin
+from kabaret.app.ui.gui.widgets.main_window import DockTitleBar
+
+from qtpy import QtWidgets, QtGui, QtCore
+from kabaret.app import resources
+
+
+class SmksNewsFeedCmds(Cmds):
+    pass
+
+
+class SmksNewsFeedActor(Actor):
+
+    NAMESPACE = "SmksNewsFeed"
+    NEWS_LIST_KEY = "News"
+
+    def __init__(self, session):
+        super(SmksNewsFeedActor, self).__init__(session)
+        self._news_list_value_store = None
+
+    def _create_cmds(self):
+        return SmksNewsFeedCmds(self)
+
+    def on_session_connected(self):
+        super(SmksNewsFeedActor, self).on_session_connected()
+        cluster = self.session().get_actor('Cluster')
+        db = cluster.get_db()
+        cluster_name = cluster.get_cluster_name()
+        self._news_list_value_store = RedisValueStore(db, cluster_name, self.NAMESPACE)
+        self._news_list_value_store._namespace = ':'.join((
+            cluster_name, self.NAMESPACE
+        ))
+
+    def get_last_news(self):
+        db = self._news_list_value_store._db
+        news_list = db.lrange(self._news_list_value_store._key(self.NEWS_LIST_KEY), -10, -1)
+        return [json.loads(news) for news in news_list]
+
+    def get_all_news(self):
+        db = self._news_list_value_store._db
+        news_list = db.lrange(self._news_list_value_store._key(self.NEWS_LIST_KEY), 0, -1)
+        return [json.loads(news) for news in news_list]
+
+    def get_news(self, index):
+        db = self._news_list_value_store._db
+        news = db.lindex(self._news_list_value_store._key(self.NEWS_LIST_KEY), index)
+        return json.loads(news)
+
+    def add_news(self, message, media_path, link):
+        if not any((media_path.startswith(prefix) for prefix in ("file://", "http://",))):
+            media_path = "file://" + media_path
+        news = dict(
+            date=time.time(),
+            message=message,
+            media_path=media_path,
+            link=link
+        )
+        db = self._news_list_value_store._db
+        return db.rpush(self._news_list_value_store._key(self.NEWS_LIST_KEY), json.dumps(news))
+
+    def change_news(self, id, message, media_path, link):
+        db = self._news_list_value_store._db
+        key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
+        news = json.loads(db.lindex(key, id))
+        news.update(dict(
+            message=message,
+            media_path=media_path,
+            link=link
+        ))
+        db.lset(key, id, json.dumps(news))
+
+
+class GhostTitleBar(DockTitleBar):
+
+    def __init__(self, main_window_manager, dock, view):
+        super(GhostTitleBar, self).__init__( main_window_manager, dock, view)
+
+    def sizeHint(self):
+        return QtCore.QSize(5, 5)
+
+    def minimumSizeHint(self):
+        return QtCore.QSize(5, 5)
+
+    def install_tools(self):
+        pass
+
+    def uninstall_tools(self):
+        pass
+
+    def on_view_title_change(self):
+        pass
+
+    def on_floating(self, b):
+        pass
+
+    def float_dock(self):
+        pass
+
+
+class NewsTable(QtWidgets.QTableWidget):
+
+    def __init__(self, parent):
+        super(NewsTable, self).__init__(4, 3, parent)
+        self.smks_news = self.parent().session.get_actor(SmksNewsFeedActor.__name__)
+
+        self._row_editor_dialog = None
+        self._add_action = QtWidgets.QAction("Add", self)
+        self._add_action.setIcon(resources.get_icon(('icons.gui', 'plus-sign-in-a-black-circle')))
+        self.addAction(self._add_action)
+
+        self.itemDoubleClicked.connect(self._edit_row)
+        self._add_action.triggered.connect(self._create_row)
+
+    def showEvent(self, event):
+        super(NewsTable, self).showEvent(event)
+        self.update_content()
+
+    def update_content(self):
+        news_list = self.smks_news.get_all_news()
+
+        self.clearContents()
+
+        self.setRowCount(len(news_list))
+        self.setHorizontalHeaderLabels(["Message", "Media Path", "Link"])
+        self.horizontalHeader().setStretchLastSection(True)
+
+        for i, news in enumerate(news_list):
+            self.setItem(i, 0, QtWidgets.QTableWidgetItem(news["message"]))
+            self.setItem(i, 1, QtWidgets.QTableWidgetItem(news["media_path"]))
+            self.setItem(i, 2, QtWidgets.QTableWidgetItem(news["link"]))
+            for j in range(3):
+                self.item(i, j).setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled)
+
+    def _build_row_editor(self):
+        self._row_editor_dialog = QtWidgets.QDialog()
+        self._message_line_edit = QtWidgets.QLineEdit()
+        self._media_path_line_edit = QtWidgets.QLineEdit()
+        self._link_line_edit = QtWidgets.QLineEdit()
+
+        self._row_editor_dialog.setWindowTitle("Edit News")
+
+        self._row_editor_dialog.setLayout(QtWidgets.QVBoxLayout())
+
+        media_path_field = QtWidgets.QWidget()
+        media_path_browse_btn = QtWidgets.QPushButton('...')
+
+        media_path_field.setLayout(QtWidgets.QHBoxLayout())
+        media_path_field.layout().addWidget(self._media_path_line_edit, 9)
+        media_path_field.layout().addWidget(media_path_browse_btn, 1)
+        media_path_field.layout().setContentsMargins(0, 0, 0, 0)
+
+        form_layout = QtWidgets.QFormLayout()
+
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+
+        form_layout.addRow("Message", self._message_line_edit)
+        form_layout.addRow("Media", media_path_field)
+        form_layout.addRow("Link", self._link_line_edit)
+
+        buttons.accepted.connect(self._row_editor_dialog.accept)
+        buttons.rejected.connect(self._row_editor_dialog.reject)
+        media_path_browse_btn.clicked.connect(self._browse_media_file)
+
+        self._row_editor_dialog.layout().addLayout(form_layout, 7)
+        self._row_editor_dialog.layout().addStretch(2)
+        self._row_editor_dialog.layout().addWidget(buttons)
+        self._row_editor_dialog.adjustSize()
+
+    def _browse_media_file(self):
+        url = QtWidgets.QFileDialog.getOpenFileUrl(self, "Select Media", QtCore.QUrl(),
+                                                   "*.jpg;*.jpeg;*.png;*.gif;*.mp4;*.amv;*.avi")
+        if url[0] and url[0].isValid():
+            self._media_path_line_edit.setText(url[0].toDisplayString())
+
+    def _edit_row(self, index):
+        if not self._row_editor_dialog:
+            self._build_row_editor()
+        news = self.smks_news.get_news(index.row())
+        self._media_path_line_edit.setText(news.get("media_path", ''))
+        self._link_line_edit.setText(news.get("link", ''))
+        self._message_line_edit.setText(news.get("message", ''))
+        result = self._open_row_editor()
+        if result == QtWidgets.QDialog.Accepted:
+            self.smks_news.change_news(index.row(), self._message_line_edit.text(), self._media_path_line_edit.text(),
+                                    self._link_line_edit.text())
+            self.update_content()
+
+    def _create_row(self):
+        if not self._row_editor_dialog:
+            self._build_row_editor()
+        result = self._open_row_editor()
+        if result == QtWidgets.QDialog.Accepted:
+            self.smks_news.add_news(self._message_line_edit.text(), self._media_path_line_edit.text(),
+                                    self._link_line_edit.text())
+            self.update_content()
+
+    def _open_row_editor(self):
+        if not self._row_editor_dialog:
+            self._build_row_editor()
+        return self._row_editor_dialog.exec_()
+
+
+class NewsManagerDialog(QtWidgets.QDialog):
+
+    def __init__(self, parent):
+        super(NewsManagerDialog, self).__init__(parent)
+        self.setWindowTitle("News")
+        self.setLayout(QtWidgets.QVBoxLayout())
+
+        self.session = parent.session
+
+        self._table = NewsTable(self)
+        self._actions_bar = QtWidgets.QWidget()
+        layout = QtWidgets.QHBoxLayout()
+        layout.setDirection(QtWidgets.QBoxLayout.RightToLeft)
+        self._actions_bar.setLayout(layout)
+
+        for action in self._table.actions():
+            button = QtWidgets.QToolButton(self._actions_bar)
+            button.setDefaultAction(action)
+            layout.addWidget(button)
+        layout.addStretch(10)
+
+        self.layout().addWidget(self._actions_bar)
+        self.layout().addWidget(self._table)
+        self.resize(500, 200)
+
+
+class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
+
+    ANIM_FRAMES = 20
+    ANIM_DURATION = 10000
+    TRANSITION_DURATION = 1200
+
+    class SmksSceneView(QtWidgets.QGraphicsView):
+
+        def __init__(self, news_feed_parent):
+            super(SmksNewsFeed.SmksSceneView, self).__init__(news_feed_parent)
+            self._news_feed = news_feed_parent
+
+        def mousePressEvent(self, event):
+            super(SmksNewsFeed.SmksSceneView, self).mousePressEvent(event)
+            if event.button() == QtCore.Qt.LeftButton and self._news_feed.current_link():
+                os.startfile(self._news_feed.current_link())
+
+    @classmethod
+    def Actor(cls, session):
+        return SmksNewsFeedActor(session)
+
+    def __init__(self, session, view_id=None, hidden=False):
+        try:
+            from qtpy import QtMultimediaWidgets, QtMultimedia
+        except ImportError:
+            QtMultimediaWidgets, QtMultimedia = None, None
+
+        try:
+            parent = session.main_window_manager.main_window
+        except AttributeError:
+            raise TypeError(
+                'The "%s" view cannont be used in a session without a main_window'%(
+                    self.__class__.__name__
+                )
+            )
+        ViewMixin.__init__(self, session, view_id)
+        QtWidgets.QWidget.__init__(self, None)
+
+        self.smks_news = self.session.get_actor(SmksNewsFeedActor.__name__)
+        self._main_window_manager = session.main_window_manager
+        self._news_manager_dialog = None
+
+        self.setLayout(QtWidgets.QHBoxLayout())
+
+        self._view = self.SmksSceneView(self)
+        self.layout().addWidget(self._view)
+
+        self._scene = QtWidgets.QGraphicsScene()
+        self._scene.setSceneRect(-1000,-1000, 2000, 2000)
+        self._scene.setBackgroundBrush(QtGui.QColor(25,25,25))
+        self._view.setScene(self._scene)
+        self._view.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self._view.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+
+        self._animation_timer = QtCore.QTimeLine(self.ANIM_DURATION)
+        self._animation_timer.setCurveShape(QtCore.QTimeLine.LinearCurve)
+        self._animation_timer.setLoopCount(0)
+        self._animation_timer.setUpdateInterval(33)
+
+        self._news = []
+        self._current_news_index = 0
+
+        if QtMultimediaWidgets:
+            self._media_player = QtMultimedia.QMediaPlayer(self)
+            self._media_player.mediaStatusChanged.connect(self.restart_media_player)
+            self._media_player.error.connect(self.player_error)
+            self._media_item = QtMultimediaWidgets.QGraphicsVideoItem()
+            self._media_item.setMediaObject(self._media_player)
+            self._scene.addItem(self._media_item)
+
+            self._media_timer = QtCore.QTimeLine(self.TRANSITION_DURATION)
+            # self._media_timer.setCurveShape(QtCore.QTimeLine.EaseInCurve)
+            self._media_timer.setUpdateInterval(33)
+            self._media_timer.setFrameRange(0, 100)
+            self._media_timer.frameChanged.connect(self.update_transition)
+            self._media_timer.finished.connect(self.end_transition)
+        else:
+            self._media_player = None
+            self._media_item = None
+
+        self._information_item = QtWidgets.QGraphicsTextItem("")
+        font = self.font()
+        font.setPointSize(16)
+        self._information_item.setFont(font)
+
+        self._text_animation = QtWidgets.QGraphicsItemAnimation(self._scene)
+        self._text_animation.setTimeLine(self._animation_timer)
+        self._text_animation.setItem(self._information_item)
+
+        self._scene.addItem(self._information_item)
+
+        self._news_timer = QtCore.QTimer(self)
+        self._news_timer.setInterval(self.ANIM_DURATION)
+        self._news_timer.timeout.connect(self.update_current_news)
+
+        self._manage_news_action = QtWidgets.QAction("Manage...", self)
+        self._manage_news_action.triggered.connect(self.open_news_manager)
+        self.addAction(self._manage_news_action)
+        self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
+
+        self._dock = self._main_window_manager.create_docked_view_dock(self, hidden=hidden, area=QtCore.Qt.TopDockWidgetArea)
+        self._dock.setAllowedAreas(QtCore.Qt.TopDockWidgetArea)
+
+        title_bar = self._dock.titleBarWidget()
+        self._dock.setTitleBarWidget(GhostTitleBar(self._main_window_manager, self._dock, self))
+        title_bar.deleteLater()
+        self._dock.setMaximumSize(9999, 200)
+        self._dock.setMinimumSize(0, 30)
+
+        # This is needed for layout state
+        # Multi instance view types must use another policy
+        self._dock.setObjectName(self.view_id())
+
+    def update_transition(self):
+        self._media_item.setOpacity(self._media_timer.currentValue())
+
+    def end_transition(self):
+        self._media_timer.toggleDirection()
+        if self._media_timer.currentValue() <= 0.1:
+            self._media_player.stop()
+            self._media_player.setMedia(QtCore.QUrl(self._news[self._current_news_index].get("media_path", '')))
+            if self.isVisible():
+                self._media_player.play()
+                self._information_item.show()
+                self._media_timer.start()
+                self._animation_timer.start()
+
+    def _build_news_manager(self):
+        self._news_manager_dialog = NewsManagerDialog(self)
+        self._news_manager_dialog.finished.connect(self.update_news)
+
+    def open_news_manager(self):
+        if not self._news_manager_dialog:
+            self._build_news_manager()
+        self._news_manager_dialog.show()
+
+    def update_news(self):
+        self._news = self.smks_news.get_last_news()
+        self._current_news_index = -1
+        self.update_current_news()
+
+    def update_current_news(self):
+        self._animation_timer.stop()
+        self._information_item.hide()
+        self._current_news_index = (self._current_news_index + 1) % len(self._news)
+        news = self._news[self._current_news_index]
+        if news.get("link"):
+            self._view.setCursor(QtCore.Qt.PointingHandCursor)
+        else:
+            self._view.setCursor(QtCore.Qt.ArrowCursor)
+
+        media_path = news.get("media_path", '')
+        if media_path:
+            self._media_timer.setDirection(QtCore.QTimeLine.Backward)
+            if not self._media_player.media().isNull():
+                self._media_timer.setCurrentTime(self.TRANSITION_DURATION)
+            else:
+                self._media_timer.setCurrentTime(100)
+            self._media_timer.start()
+        else:
+            self._information_item.show()
+            self._animation_timer.start()
+
+        message = news.get("message", media_path)
+        self._information_item.setPlainText(message)
+
+    def current_link(self):
+        return self._news[self._current_news_index].get("link")
+
+    def player_error(self):
+        from qtpy import QtMultimedia
+        print(self._media_player.error(), self._media_player.errorString())
+        media_path = self._media_player.media().request().url()
+        self._media_player.stop()
+        self._media_player.setMedia(QtMultimedia.QMediaContent())
+
+        QtCore.QTimer.singleShot(500,
+                                 lambda *args: self._media_player.setMedia(media_path) and self._media_player.play())
+
+    def resizeEvent(self, event):
+        super(SmksNewsFeed, self).resizeEvent(event)
+
+        sceneRect = self._scene.sceneRect()
+        scroll_bar = self._view.horizontalScrollBar()
+        length = scroll_bar.pageStep() + scroll_bar.maximum() - scroll_bar.minimum()
+        scroll_bar.setValue(scroll_bar.minimum() +
+                            (-sceneRect.x()) * length / sceneRect.width() +
+                            (scroll_bar.pageStep() / -2))
+
+        scroll_bar = self._view.verticalScrollBar()
+        length = scroll_bar.pageStep() + scroll_bar.maximum() - scroll_bar.minimum()
+        scroll_bar.setValue(scroll_bar.minimum() +
+                            (-sceneRect.y()) * length / sceneRect.height() +
+                            (scroll_bar.pageStep() / -2))
+
+        if self._media_item.nativeSize().width() < self.width() * 0.75:
+            size = self._media_item.size()
+            ratio = size.height() / size.width()
+            size = self.width() * 0.75
+            self._media_item.setSize(QtCore.QSize(size, size*ratio))
+
+        size = self._media_item.size()
+        self._media_item.setPos(-size.width()*0.5, -size.height()*0.5)
+
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.75, 0))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.75 -
+                                                       QtGui.QFontMetrics(self.font()).width(self._information_item.toPlainText()), 0))
+
+    def sizeHint(self):
+        return QtCore.QSize(1000, 30)
+
+    def add_header_tool(self, tool_id, label, tooltip, f):
+        return None
+
+    def remove_header_tool(self, tool_id):
+        return None
+
+    def restart_media_player(self):
+        self._media_player.setPosition(0)
+        self._media_player.play()
+
+    def on_show(self):
+        self.update_news()
+        self._information_item.show()
+        self._animation_timer.resume()
+        if self._media_player:
+            self._media_player.play()
+        self._news_timer.start()
+
+    def on_hide(self):
+        self._animation_timer.setPaused(True)
+        self._news_timer.stop()
+
+    def about_to_delete(self):
+        return None
+
+    def delete_on_close(self):
+        return False
+
+    def receive_event(self, event_type, data):
+        pass
+
+    def flow_view(self):
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+        return self.session.find_view(FlowView.view_type_name())

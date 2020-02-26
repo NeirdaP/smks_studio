@@ -101,9 +101,9 @@ class ProjectButton(QtWidgets.QPushButton):
             else:
                 self.thumbnail = QtGui.QPixmap(thumbnail)
                 self.thumbnail.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding,
-                                      mode=QtCore.Qt.SmoothTransformation).save(cached)
-        self.scaled_thumbnail = self.thumbnail.scaled(100, 100, QtCore.Qt.KeepAspectRatioByExpanding,
-                                                      mode=QtCore.Qt.SmoothTransformation)
+                                      QtCore.Qt.SmoothTransformation).save(cached)
+        self.scaled_thumbnail = self.thumbnail.scaled(QtCore.QSize(100,100), QtCore.Qt.KeepAspectRatioByExpanding,
+                                                      QtCore.Qt.SmoothTransformation)
 
         self.thumbnail_lbl = QtWidgets.QLabel(self)
         self.separator = QtWidgets.QFrame(self)
@@ -147,11 +147,11 @@ class ProjectButton(QtWidgets.QPushButton):
     def resizeEvent(self, event):
         orig_size = self.thumbnail.size()
         w = min(orig_size.width(), self.width()*0.8)
-        h = w * orig_size.height() / orig_size.width()
+        h = w * orig_size.height() / (orig_size.width()+1)
         if h > self.height() * 0.5:
             h = self.height() * 0.5
             w = h * orig_size.width() / orig_size.height()
-        self.scaled_thumbnail = self.thumbnail.scaled(w, h, mode=QtCore.Qt.SmoothTransformation)
+        self.scaled_thumbnail = self.thumbnail.scaled(w, h,  QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation)
         self.thumbnail_lbl.setPixmap(self.scaled_thumbnail)
         self.thumbnail_lbl.setFixedSize(self.scaled_thumbnail.size())
         super(ProjectButton, self).resizeEvent(event)

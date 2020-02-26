@@ -16,6 +16,7 @@ import kabaret.flow as flow
 from kabaret.app import resources
 
 from smks_kabaret.values import UserValue
+from smks_kabaret.flow import SmksObject
 
 
 from . import none_progress_visitor
@@ -768,7 +769,7 @@ class PullAction(RunJobAction):
         if button == self.CANCEL:
             return
         if button == self.FORCE:
-            self._get_jobs('').unlock()
+            self._get_jobs('').unlock(5)
         if self.clear_local_dependencies.get():
             self._file.local_pulled_dependencies.clear()
         result = super(PullAction, self).run(button)
@@ -814,7 +815,7 @@ class UpdateLocalDependencies(RunJobAction):
     def run(self, button):
         if button != self.CANCEL:
             if button == self.FORCE:
-                self._get_jobs('').unlock()
+                self._get_jobs('').unlock(5)
             return super(UpdateLocalDependencies, self).run(button)
 
 
@@ -878,7 +879,7 @@ class PushAction(RunJobAction):
         if button == self.CANCEL:
             return
         if button == self.FORCE:
-            self._get_jobs('').unlock()
+            self._get_jobs('').unlock(5)
         result = super(PushAction, self).run(button)
         time.sleep(5)
         if result:
@@ -968,7 +969,7 @@ class PushJobs(SingleRunningJobs):
         return PushJob
 
 
-class File(flow.Object, FileMixin):
+class File(SmksObject, FileMixin):
 
     ICON = 'file'
 

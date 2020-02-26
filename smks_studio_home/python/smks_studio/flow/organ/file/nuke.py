@@ -6,7 +6,10 @@ import kabaret.flow as flow
 from .reversion_file import ReversionFile
 from ..action.nuke import NukeEdit
 
+
 class NukeScript(ReversionFile):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
 
     ICON = 'nuke'
 

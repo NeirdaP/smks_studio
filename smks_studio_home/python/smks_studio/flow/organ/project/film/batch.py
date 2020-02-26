@@ -3,6 +3,8 @@ import os
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksObject
+
 from smks_studio.flow.organ.file.file import FolderMixin
 from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, RunJobAction, Jobs
 
@@ -206,11 +208,11 @@ class BatchStatus(flow.values.ChoiceValue):
         return cls.CHOICES[0]
 
 
-class BatchItem(flow.Object):
+class BatchItem(SmksObject):
 
     batch = flow.Parent(2)
 
-    flow_object = flow.Connection(flow.Object)
+    flow_object = flow.Connection(SmksObject)
     status = flow.Param(BatchStatus.default(), BatchStatus)
     progress = flow.Param(0).ui(editor="percent", editable=False)
     message = flow.Param('')
@@ -285,7 +287,7 @@ class RemoveBatchAction(flow.Action):
         batches.touch()
 
 
-class Batch(flow.Object):
+class Batch(SmksObject):
 
     ICON = 'job'
 
@@ -366,7 +368,7 @@ class DropFile(flow.ConnectAction):
         pass
 
 
-class Deliveries(flow.Object, FolderMixin):
+class Deliveries(SmksObject, FolderMixin):
 
     _drop_file_action = flow.Child(DropFile)
 
@@ -382,7 +384,7 @@ class Deliveries(flow.Object, FolderMixin):
             self.destination_folder.set_default_value(os.path.join(self.root().project().get_work_path(), "EXPORT"))
 
     def accept_object(self, o):
-        return isinstance(o, flow.Object)
+        return isinstance(o, SmksObject)
 
     def script(self):
         return self.batch_script.get()

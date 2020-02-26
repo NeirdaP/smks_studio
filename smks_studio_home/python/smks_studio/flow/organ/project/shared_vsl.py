@@ -1,6 +1,8 @@
 # kabaret.flow imports
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # smks_studio.flow.organ imports
 
 from ..file.file import Folder
@@ -66,7 +68,7 @@ class ExtraVSLFiles(flow.Map, FolderMixin):
 class BankVSLFolder(Folder):
     pass
 
-class SharedVSL(flow.Object, FolderMixin):
+class SharedVSL(SmksObject, FolderMixin):
 
     ICON = 'vrak'
 

@@ -5,6 +5,8 @@ import logging
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksObject
+
 # kabaret.flow.objects imports
 
 from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction,\
@@ -108,7 +110,7 @@ class InitializeJobs(SingleRunningJobs):
     def _update_stats(self, message):
         message.set('No Statistic for shad anim init :/')
 
-class InitializeGroup(flow.Object):
+class InitializeGroup(SmksObject):
 
     ICON = 'job'
 
@@ -252,7 +254,7 @@ class UpdateForAnimJobs(SingleRunningJobs):
         message.set('No Statistics for UpdateForAnim :/')
 
 
-class UpdateForAnimGroup(flow.Object):
+class UpdateForAnimGroup(SmksObject):
 
     ICON = 'job'
 
@@ -396,6 +398,7 @@ class SubmitShortcut(ActionMirror):
 class ShadAnim(AssetTask):
 
     ICON = 'actor'
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
 
     build_actor = flow.Child(SubmitShortcut).ui(hidden=True)
     open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
