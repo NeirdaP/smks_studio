@@ -463,6 +463,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
     def update_current_news(self):
         self._animation_timer.stop()
         self._information_item.hide()
+        if not self._news:
+            return
         self._current_news_index = (self._current_news_index + 1) % len(self._news)
         news = self._news[self._current_news_index]
         if news.get("link"):
