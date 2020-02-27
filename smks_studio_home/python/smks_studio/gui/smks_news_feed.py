@@ -163,6 +163,8 @@ class NewsTable(QtWidgets.QTableWidget):
         self._remove_action.setEnabled(False)
         self.addAction(self._remove_action)
 
+        self._media_checker = None
+
         self.itemDoubleClicked.connect(self._edit_row)
         self.itemSelectionChanged.connect(self.handle_selection)
         self._add_action.triggered.connect(self._create_row)
@@ -194,10 +196,14 @@ class NewsTable(QtWidgets.QTableWidget):
                 self.item(i, j).setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled)
 
     def _build_row_editor(self):
+        from qtpy import QtMultimedia
+
         self._row_editor_dialog = QtWidgets.QDialog()
         self._message_line_edit = QtWidgets.QLineEdit()
         self._media_path_line_edit = QtWidgets.QLineEdit()
         self._link_line_edit = QtWidgets.QLineEdit()
+
+        self._media_checker = QtMultimedia.QMediaPlayer()
 
         self._row_editor_dialog.setWindowTitle("Edit News")
 
@@ -222,17 +228,36 @@ class NewsTable(QtWidgets.QTableWidget):
         buttons.accepted.connect(self._row_editor_dialog.accept)
         buttons.rejected.connect(self._row_editor_dialog.reject)
         media_path_browse_btn.clicked.connect(self._browse_media_file)
+        self._media_path_line_edit.returnPressed.connect(self._check_media_path)
+        self._media_checker.mediaStatusChanged.connect(self._check_status)
 
         self._row_editor_dialog.layout().addLayout(form_layout, 7)
         self._row_editor_dialog.layout().addStretch(2)
         self._row_editor_dialog.layout().addWidget(buttons)
         self._row_editor_dialog.adjustSize()
 
+    def _check_media_path(self):
+        from qtpy import QtMultimedia
+        self._media_path_line_edit.setStyleSheet("")
+        path = self._media_path_line_edit.text()
+        self._media_checker.setMedia(QtMultimedia.QMediaContent(path))
+        # self._media_checker.play()
+
+    def _check_status(self):
+        from qtpy import QtMultimedia
+        status = self._media_checker.mediaStatus()
+        if status == QtMultimedia.QMediaPlayer.InvalidMedia:
+            self._media_path_line_edit.setStyleSheet("background: red;")
+            self._media_path_line_edit.setToolTip(self._media_checker.errorString())
+        elif status in (QtMultimedia.QMediaPlayer.LoadedMedia, QtMultimedia.QMediaPlayer.LoadingMedia) :
+            self._media_path_line_edit.setStyleSheet("background: green;")
+
     def _browse_media_file(self):
-        url = QtWidgets.QFileDialog.getOpenFileUrl(self, "Select Media", QtCore.QUrl(),
+        url = QtWidgets.QFileDialog.getOpenFileUrl(self, "Select Media", QtCore.QUrl(self._media_path_line_edit.text()),
                                                    "*.jpg;*.jpeg;*.png;*.gif;*.mp4;*.amv;*.avi")
         if url[0] and url[0].isValid():
             self._media_path_line_edit.setText(url[0].toDisplayString())
+        self._check_media_path()
 
     def _edit_row(self, index):
         if not self._row_editor_dialog:
@@ -442,10 +467,22 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self._media_player.stop()
             self._media_player.setMedia(QtCore.QUrl(self._news[self._current_news_index].get("media_path", '')))
             if self.isVisible():
-                self._media_player.play()
-                self._information_item.show()
-                self._media_timer.start()
-                self._animation_timer.start()
+                self.start()
+            self._media_timer.start()
+
+    def start(self):
+        self._information_item.show()
+        if self._media_player:
+            self._media_player.play()
+        self._animation_timer.start()
+        self._news_timer.start()
+
+    def stop(self):
+        self._information_item.show()
+        if self._media_player:
+            self._media_player.stop()
+        self._animation_timer.stop()
+        self._news_timer.stop()
 
     def _build_news_manager(self):
         self._news_manager_dialog = NewsManagerDialog(self)
@@ -519,10 +556,10 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                             (-sceneRect.y()) * length / sceneRect.height() +
                             (scroll_bar.pageStep() / -2))
 
-        if self._media_item.nativeSize().width() < self.width() * 0.75:
+        if self._media_item.nativeSize().width() < self.width() * 0.95:
             size = self._media_item.size()
             ratio = size.height() / size.width()
-            size = self.width() * 0.75
+            size = self.width() * 0.95
             self._media_item.setSize(QtCore.QSize(size, size*ratio))
 
         size = self._media_item.size()
@@ -547,15 +584,11 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
     def on_show(self):
         self.update_news()
-        self._information_item.show()
-        self._animation_timer.resume()
-        if self._media_player:
-            self._media_player.play()
-        self._news_timer.start()
+        self.start()
 
     def on_hide(self):
-        self._animation_timer.setPaused(True)
-        self._news_timer.stop()
+        self.stop()
+
 
     def about_to_delete(self):
         return None
