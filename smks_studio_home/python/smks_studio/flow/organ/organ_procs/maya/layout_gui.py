@@ -916,7 +916,7 @@ class LayoutPanel(QtWidgets.QWidget):
 
 
 def create_panel(layout):
-    import utils
+    from . import utils
 
     try:
         mw = utils.get_main_window("Maya Panel creation aborted.")
