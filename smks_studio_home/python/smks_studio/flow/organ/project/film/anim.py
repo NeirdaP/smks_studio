@@ -704,6 +704,20 @@ class ShotBABPDPlayer(BABPDPlayer):
         return [x[1] for x in sorted(bab_shots, key=lambda x: x[0])]
 
 
+class GoToLastJobAction(flow.Action):
+
+    _anim = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._anim.init_jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self._anim.init_jobs.get_mapped(self._anim.init_jobs.mapped_names()[-1]).oid())
+
+
 class Anim(ShotTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/anim"
     ICON = 'anim'
@@ -726,6 +740,7 @@ class Anim(ShotTask):
 
     bab = flow.Child(ShotBABPDPlayer)
 
+    last_job = flow.Child(GoToLastJobAction).ui(hidden=True)
     log = flow.Child(EventLog).ui(hidden=True)
 
     def get_casting(self):
