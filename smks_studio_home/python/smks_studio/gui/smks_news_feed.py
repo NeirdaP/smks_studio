@@ -77,9 +77,9 @@ class SmksNewsFeedActor(Actor):
 
     def get_news(self, index):
         db = self._news_list_value_store._db
-        news = db.lindex(self._news_list_value_store._key(self.NEWS_LIST_KEY), index)
+        news = json.loads(db.lindex(self._news_list_value_store._key(self.NEWS_LIST_KEY), index))
         news["id"] = index
-        return json.loads(news)
+        return news
 
     def add_news(self, message, media_path, link):
         if not any((media_path.startswith(prefix) for prefix in ("file://", "http://",))):
@@ -297,7 +297,7 @@ class NewsManagerDialog(QtWidgets.QDialog):
 class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
     ANIM_FRAMES = 20
-    ANIM_DURATION = 10000
+    ANIM_DURATION = 15000
     TRANSITION_DURATION = 1200
 
     class SmksSceneView(QtWidgets.QGraphicsView):
@@ -352,6 +352,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._animation_timer.setCurveShape(QtCore.QTimeLine.LinearCurve)
         self._animation_timer.setLoopCount(0)
         self._animation_timer.setUpdateInterval(33)
+        self._animation_timer.setFrameRange(0, self.ANIM_DURATION/60)
 
         self._news = []
         self._current_news_index = 0
@@ -386,7 +387,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._scene.addItem(self._information_item)
 
         self._news_timer = QtCore.QTimer(self)
-        self._news_timer.setInterval(self.ANIM_DURATION)
+        self._news_timer.setInterval(self.ANIM_DURATION*1.05)
         self._news_timer.timeout.connect(self.update_current_news)
 
         self._manage_news_action = QtWidgets.QAction("Manage...", self)
@@ -486,6 +487,9 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         message = news.get("message", media_path)
         self._information_item.setPlainText(message)
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.75, 0))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.75 -
+                                                       QtGui.QFontMetrics(self.font()).width(self._information_item.toPlainText()), 0))
 
     def current_link(self):
         return self._news[self._current_news_index].get("link")
