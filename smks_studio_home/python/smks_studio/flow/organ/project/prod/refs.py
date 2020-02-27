@@ -11,6 +11,7 @@ from . import CreateFoldersAction, FolderExploreAction, ProdFolder, WorkFolder, 
 
 
 class FilmFolder(SmksObject, FolderMixin):
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/preprod-du-concept-%C3%A0-lanimatique'
 
     ICON = 'folder'
 
@@ -33,6 +34,7 @@ class CreateRefFoldersAction(CreateFoldersAction):
 
 
 class Ref(SmksObject, FolderMixin):
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/preprod-du-concept-%C3%A0-lanimatique'
 
     ICON = 'folder'
 
@@ -73,6 +75,7 @@ class Ref(SmksObject, FolderMixin):
 
 
 class Refs(Browser, FolderMixin):
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/preprod-du-concept-%C3%A0-lanimatique'
 
     ICON = 'image'
 
