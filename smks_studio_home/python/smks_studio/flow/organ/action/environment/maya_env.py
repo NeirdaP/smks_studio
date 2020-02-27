@@ -104,7 +104,7 @@ class CustomPluginEnvironment(PluginEnvironment):
 
 class VrayEnvironment(PluginEnvironment):
     vray_root = flow.Param('I:/bin/_OFFICIALVRAY')
-    vray_version = CustomizableParam('36005_01')
+    vray_version = CustomizableParam('43000')
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
     def get_vray_dir(self, maya_version):

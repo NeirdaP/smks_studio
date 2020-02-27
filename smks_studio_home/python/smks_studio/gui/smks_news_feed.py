@@ -204,6 +204,7 @@ class NewsTable(QtWidgets.QTableWidget):
         self._link_line_edit = QtWidgets.QLineEdit()
 
         self._media_checker = QtMultimedia.QMediaPlayer()
+        self._media_checker.setMuted(True)
 
         self._row_editor_dialog.setWindowTitle("Edit News")
 
@@ -385,6 +386,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         if QtMultimediaWidgets:
             self._media_player = QtMultimedia.QMediaPlayer(self)
             self._media_player.mediaStatusChanged.connect(self.restart_media_player)
+            self._media_player.setMuted(True)
             self._media_player.error.connect(self.player_error)
             self._media_item = QtMultimediaWidgets.QGraphicsVideoItem()
             self._media_item.setMediaObject(self._media_player)
