@@ -29,6 +29,7 @@ class SmksNewsFeedActor(Actor):
     def __init__(self, session):
         super(SmksNewsFeedActor, self).__init__(session)
         self._news_list_value_store = None
+        self.touch_unsubscribe = None
 
     def _create_cmds(self):
         return SmksNewsFeedCmds(self)
@@ -42,33 +43,60 @@ class SmksNewsFeedActor(Actor):
         self._news_list_value_store._namespace = ':'.join((
             cluster_name, self.NAMESPACE
         ))
+        self.touch_unsubscribe = self.session().channels_subscribe(
+            news_touched=self._on_touch_message
+        )
+        self.touch_unsubscribe = self.session().channels_subscribe(
+            news_touched=self._on_remove_message
+        )
+
+    def _on_touch_message(self, message):
+        self.session().dispatch_event('news_touched', id=message['data'])
+
+    def _on_remove_message(self, message):
+        self.session().dispatch_event('news_removed', id=message['data'])
 
     def get_last_news(self):
         db = self._news_list_value_store._db
-        news_list = db.lrange(self._news_list_value_store._key(self.NEWS_LIST_KEY), -10, -1)
-        return [json.loads(news) for news in news_list]
+        key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
+        news_list = db.lrange(key, -10, -1)
+        news_list = [json.loads(news) for news in news_list]
+
+        length = db.llen(key)
+        for i, news in enumerate(news_list):
+            news["id"] = length - i - 1
+        return news_list
 
     def get_all_news(self):
         db = self._news_list_value_store._db
         news_list = db.lrange(self._news_list_value_store._key(self.NEWS_LIST_KEY), 0, -1)
-        return [json.loads(news) for news in news_list]
+        news_list = [json.loads(news) for news in news_list]
+        for i, news in enumerate(news_list):
+            news["id"] = i
+        return news_list
 
     def get_news(self, index):
         db = self._news_list_value_store._db
         news = db.lindex(self._news_list_value_store._key(self.NEWS_LIST_KEY), index)
+        news["id"] = index
         return json.loads(news)
 
     def add_news(self, message, media_path, link):
         if not any((media_path.startswith(prefix) for prefix in ("file://", "http://",))):
             media_path = "file://" + media_path
+        db = self._news_list_value_store._db
+        key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
+        id = db.llen(key)
         news = dict(
+            id=id,
             date=time.time(),
             message=message,
             media_path=media_path,
             link=link
         )
-        db = self._news_list_value_store._db
-        return db.rpush(self._news_list_value_store._key(self.NEWS_LIST_KEY), json.dumps(news))
+        result = db.rpush(key, json.dumps(news))
+        self.session().publish(news_touched=id)
+        return result
 
     def change_news(self, id, message, media_path, link):
         db = self._news_list_value_store._db
@@ -80,6 +108,14 @@ class SmksNewsFeedActor(Actor):
             link=link
         ))
         db.lset(key, id, json.dumps(news))
+        self.session().publish(news_touched=id)
+
+    def remove_news(self, id):
+        db = self._news_list_value_store._db
+        key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
+        db.lset(key, id, "None")
+        db.lrem(key, 1, "None")
+        self.session().publish(news_removed=id)
 
 
 class GhostTitleBar(DockTitleBar):
@@ -120,8 +156,22 @@ class NewsTable(QtWidgets.QTableWidget):
         self._add_action.setIcon(resources.get_icon(('icons.gui', 'plus-sign-in-a-black-circle')))
         self.addAction(self._add_action)
 
+        self._remove_action = QtWidgets.QAction("Remove", self)
+        icon = resources.get_icon(('icons.gui', 'remove-symbol'))
+        icon.addPixmap(QtGui.QPixmap(resources.get('icons.gui', 'blank_overlay')), QtGui.QIcon.Disabled)
+        self._remove_action.setIcon(icon)
+        self._remove_action.setEnabled(False)
+        self.addAction(self._remove_action)
+
         self.itemDoubleClicked.connect(self._edit_row)
+        self.itemSelectionChanged.connect(self.handle_selection)
         self._add_action.triggered.connect(self._create_row)
+        self._remove_action.triggered.connect(self._remove_row)
+
+        self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
+
+    def handle_selection(self):
+        self._remove_action.setEnabled(self.currentItem() is not None)
 
     def showEvent(self, event):
         super(NewsTable, self).showEvent(event)
@@ -210,6 +260,12 @@ class NewsTable(QtWidgets.QTableWidget):
         if not self._row_editor_dialog:
             self._build_row_editor()
         return self._row_editor_dialog.exec_()
+
+    def _remove_row(self):
+        current_row = self.currentRow()
+        if current_row >= 0:
+            self.smks_news.remove_news(current_row)
+        self.removeRow(current_row)
 
 
 class NewsManagerDialog(QtWidgets.QDialog):
@@ -358,6 +414,24 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         # Multi instance view types must use another policy
         self._dock.setObjectName(self.view_id())
 
+    def receive_event(self, event, data):
+        if event == "news_touched":
+            id = data["id"]
+            for news in self._news:
+                if news["id"] == id:
+                    news.update(self.smks_news.get_news(id))
+                    return
+            self._news.append(self.smks_news.get_news(id))
+        elif event == "news_removed":
+            id = data["id"]
+            index = -1
+            for i, news in enumerate(self._news):
+                if news["id"] == id:
+                    index = i
+                    break
+            if index >= 0:
+                self._news.pop(index)
+
     def update_transition(self):
         self._media_item.setOpacity(self._media_timer.currentValue())
 
@@ -416,7 +490,6 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
     def player_error(self):
         from qtpy import QtMultimedia
-        print(self._media_player.error(), self._media_player.errorString())
         media_path = self._media_player.media().request().url()
         self._media_player.stop()
         self._media_player.setMedia(QtMultimedia.QMediaContent())
