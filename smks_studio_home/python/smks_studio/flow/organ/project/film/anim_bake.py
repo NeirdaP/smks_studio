@@ -327,6 +327,21 @@ class SubmitBakeActionMirror(RunJobAction):
         self.run('any button')
 
 
+class GoToLastJobAction(flow.Action):
+
+    _parent = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._parent.update_archive.jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._parent.update_archive.jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
 class AnimBake(ShotTask):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"
@@ -343,6 +358,7 @@ class AnimBake(ShotTask):
     on_validate_cook_options = flow.Child(OnValidateCookParams)
     
     log = flow.Child(EventLog).ui(hidden=True)
+    last_job = flow.Child(GoToLastJobAction)
 
     def on_validate(self, rvs_file):
         if rvs_file == self.archive:

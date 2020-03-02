@@ -9,6 +9,11 @@ except ImportError:
 
 from qtpy import QtWidgets, QtGui, QtCore
 
+try:
+    from qtpy import QtMultimediaWidgets, QtMultimedia
+except ImportError:
+    QtMultimediaWidgets, QtMultimedia = None, None
+
 from kabaret.app.actors.flow.value_store import RedisValueStore
 from kabaret.app.actors.flow.actor import Actor, Cmds
 
@@ -115,6 +120,17 @@ class SmksNewsFeedActor(Actor):
         db.lset(key, id, json.dumps(news))
         self.session().publish(news_touched=id)
 
+    def switch_news(self, id_1, id_2):
+        db = self._news_list_value_store._db
+        key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
+        news_1 = db.lindex(key, id_1)
+        news_2 = db.lindex(key, id_2)
+
+        db.lset(key, id_2, news_1)
+        db.lset(key, id_1, news_2)
+        self.session().publish(news_touched=id_1)
+        self.session().publish(news_touched=id_2)
+
     def remove_news(self, id):
         db = self._news_list_value_store._db
         key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
@@ -201,9 +217,9 @@ class NewsTable(QtWidgets.QTableWidget):
                 self.item(i, j).setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled)
 
     def _build_row_editor(self):
-        from qtpy import QtMultimedia
-
         self._row_editor_dialog = QtWidgets.QDialog()
+
+        self._order_spin_box = QtWidgets.QSpinBox()
         self._message_line_edit = QtWidgets.QLineEdit()
         self._media_path_line_edit = QtWidgets.QLineEdit()
         self._link_line_edit = QtWidgets.QLineEdit()
@@ -228,6 +244,7 @@ class NewsTable(QtWidgets.QTableWidget):
 
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
 
+        form_layout.addRow("Order", self._order_spin_box)
         form_layout.addRow("Message", self._message_line_edit)
         form_layout.addRow("Message Color", self._message_color_edit)
         form_layout.addRow("Media", media_path_field)
@@ -245,14 +262,14 @@ class NewsTable(QtWidgets.QTableWidget):
         self._row_editor_dialog.adjustSize()
 
     def _check_media_path(self):
-        from qtpy import QtMultimedia
         self._media_path_line_edit.setStyleSheet("")
         path = self._media_path_line_edit.text()
-        self._media_checker.setMedia(QtMultimedia.QMediaContent(path))
+        base, ext = os.path.splitext(path)
+        if ext not in (".png", ".jpg", ".gif"):
+            self._media_checker.setMedia(QtMultimedia.QMediaContent(path))
         # self._media_checker.play()
 
     def _check_status(self):
-        from qtpy import QtMultimedia
         status = self._media_checker.mediaStatus()
         if status == QtMultimedia.QMediaPlayer.InvalidMedia:
             self._media_path_line_edit.setStyleSheet("background: red;")
@@ -271,6 +288,9 @@ class NewsTable(QtWidgets.QTableWidget):
         if not self._row_editor_dialog:
             self._build_row_editor()
         news = self.smks_news.get_news(index.row())
+
+        self._order_spin_box.setRange(1, self.rowCount())
+        self._order_spin_box.setValue(index.row()+1)
         self._media_path_line_edit.setText(news.get("media_path", ''))
         self._link_line_edit.setText(news.get("link", ''))
         self._message_line_edit.setText(news.get("message", ''))
@@ -279,6 +299,8 @@ class NewsTable(QtWidgets.QTableWidget):
         if result == QtWidgets.QDialog.Accepted:
             self.smks_news.change_news(index.row(), self._message_line_edit.text(), self._media_path_line_edit.text(),
                                     self._link_line_edit.text(), message_color=self._message_color_edit.color().rgb())
+            if (self._order_spin_box.value()-1) != index.row():
+                self.smks_news.switch_news(index.row(), self._order_spin_box.value()-1)
             self.update_content()
 
     def _create_row(self):
@@ -351,11 +373,6 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
     def __init__(self, session, view_id=None, hidden=False):
         try:
-            from qtpy import QtMultimediaWidgets, QtMultimedia
-        except ImportError:
-            QtMultimediaWidgets, QtMultimedia = None, None
-
-        try:
             parent = session.main_window_manager.main_window
         except AttributeError:
             raise TypeError(
@@ -371,12 +388,16 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._news_manager_dialog = None
 
         self.setLayout(QtWidgets.QHBoxLayout())
+        self.layout().setContentsMargins(1, 1, 1, 1)
+
+        self._background_lbl = QtWidgets.QLabel()
+        self._background_lbl.setLayout(QtWidgets.QHBoxLayout())
 
         self._view = self.SmksSceneView(self)
         self.layout().addWidget(self._view)
 
         self._scene = QtWidgets.QGraphicsScene()
-        self._scene.setSceneRect(-1000,-1000, 2000, 2000)
+        self._scene.setSceneRect(-1000, -1000, 2000, 2000)
         self._scene.setBackgroundBrush(QtGui.QColor(25,25,25))
         self._view.setScene(self._scene)
         self._view.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
@@ -385,6 +406,9 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._news = []
         self._current_news_index = 0
 
+        self._media_group_item = QtWidgets.QGraphicsItemGroup()
+        self._scene.addItem(self._media_group_item)
+
         if QtMultimediaWidgets:
             self._media_player = QtMultimedia.QMediaPlayer(self)
             self._media_player.setMuted(True)
@@ -392,19 +416,24 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self._media_playist.setPlaybackMode(QtMultimedia.QMediaPlaylist.CurrentItemInLoop)
             self._media_player.setPlaylist(self._media_playist)
             self._media_player.error.connect(self.player_error)
+
             self._media_item = QtMultimediaWidgets.QGraphicsVideoItem()
             self._media_item.setMediaObject(self._media_player)
-            self._scene.addItem(self._media_item)
-
-            self._media_timer = QtCore.QTimeLine(self.TRANSITION_DURATION)
-            # self._media_timer.setCurveShape(QtCore.QTimeLine.EaseInCurve)
-            self._media_timer.setUpdateInterval(33)
-            self._media_timer.setFrameRange(0, 100)
-            self._media_timer.frameChanged.connect(self.update_transition)
-            self._media_timer.finished.connect(self.end_transition)
+            self._media_group_item.addToGroup(self._media_item)
+            self._media_item.nativeSizeChanged.connect(self.adjust_media_size)
         else:
             self._media_player = None
             self._media_item = None
+
+        self._media_pixmap = QtWidgets.QGraphicsPixmapItem()
+        self._media_group_item.addToGroup(self._media_pixmap)
+
+        self._transition_timer = QtCore.QTimeLine(self.TRANSITION_DURATION)
+        # self._media_timer.setCurveShape(QtCore.QTimeLine.EaseInCurve)
+        self._transition_timer.setUpdateInterval(33)
+        self._transition_timer.setFrameRange(0, 100)
+        self._transition_timer.frameChanged.connect(self.update_transition)
+        self._transition_timer.finished.connect(self.end_transition)
 
         self._information_item = QtWidgets.QGraphicsTextItem("")
         font = self.font()
@@ -415,7 +444,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._animation_timer.setCurveShape(QtCore.QTimeLine.LinearCurve)
         self._animation_timer.setLoopCount(0)
         self._animation_timer.setUpdateInterval(33)
-        self._animation_timer.setFrameRange(0, self.ANIM_DURATION/60)
+        self._animation_timer.setFrameRange(0, self.ANIM_DURATION/66)
 
         self._text_animation = QtWidgets.QGraphicsItemAnimation(self._scene)
         self._text_animation.setTimeLine(self._animation_timer)
@@ -428,6 +457,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._news_timer.timeout.connect(self.update_current_news)
 
         self._animation_timer.valueChanged.connect(self._player_looping)
+        self._animation_timer.valueChanged.connect(self._update_media_pixmap)
 
         self._manage_news_action = QtWidgets.QAction("Manage...", self)
         self._manage_news_action.triggered.connect(self.open_news_manager)
@@ -473,23 +503,44 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                 self._news.pop(index)
 
     def update_transition(self):
-        self._media_item.setOpacity(self._media_timer.currentValue())
+        self._media_group_item.setOpacity(self._transition_timer.currentValue())
 
-    def end_transition(self):
-        self._media_timer.toggleDirection()
-        if self._media_timer.currentValue() <= 0.1:
+    def set_media(self, media_path):
+        base, ext = os.path.splitext(media_path)
+
+        if self._media_player:
             self._media_player.stop()
             self._media_player.playlist().clear()
-            self._media_player.playlist().addMedia(QtCore.QUrl(self._news[self._current_news_index].get("media_path", '')))
+        self._background_lbl.setPixmap(QtGui.QPixmap())
+        self._media_pixmap.setPixmap(QtGui.QPixmap())
+
+        if not media_path:
+            return
+
+        media_url = QtCore.QUrl(media_path)
+        if ext in ('.png', '.jpg', '.jpeg'):
+            pixmap = QtGui.QPixmap(media_url.toLocalFile())
+            self._background_lbl.setFixedSize(pixmap.size())
+            self._background_lbl.setPixmap(pixmap)
+        elif ext in ('.gif',) or not self._media_player:
+            movie = QtGui.QMovie(media_url.toLocalFile())
+            movie.start()
+            self._background_lbl.setFixedSize(movie.currentPixmap().size())
+            self._background_lbl.setMovie(movie)
+        else:
+            self._media_player.playlist().addMedia(media_url)
+
+    def end_transition(self):
+        self._transition_timer.toggleDirection()
+        if self._transition_timer.currentValue() <= 0.1:
+            self.set_media(self._news[self._current_news_index].get("media_path", ''))
             if self.isVisible():
                 self.start()
-            self.adjust_media_size()
-            self._media_timer.start()
+            self._transition_timer.start()
 
     def start(self):
-        self.adjust_media_size()
         self._information_item.show()
-        if self._media_player:
+        if self._media_player and self._media_player.playlist().mediaCount():
             self._media_player.play()
         self._animation_timer.start()
         self._news_timer.start()
@@ -529,13 +580,14 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         media_path = news.get("media_path", '')
         if media_path:
-            self._media_timer.setDirection(QtCore.QTimeLine.Backward)
+            self._transition_timer.setDirection(QtCore.QTimeLine.Backward)
             if not self._media_player.media().isNull():
-                self._media_timer.setCurrentTime(self.TRANSITION_DURATION)
+                self._transition_timer.setCurrentTime(self.TRANSITION_DURATION)
             else:
-                self._media_timer.setCurrentTime(100)
-            self._media_timer.start()
+                self._transition_timer.setCurrentTime(100)
+            self._transition_timer.start()
         else:
+            self._media_player.playlist().clear()
             self._information_item.show()
             self._animation_timer.start()
 
@@ -551,7 +603,6 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         return self._news[self._current_news_index].get("link")
 
     def player_error(self):
-        from qtpy import QtMultimedia
         media_path = self._media_player.media().request().url()
         self._media_player.stop()
         self._media_player.playlist().clear()
@@ -582,23 +633,51 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                                                        QtGui.QFontMetrics(self.font()).width(self._information_item.toPlainText()), 0))
 
     def sizeHint(self):
-        return QtCore.QSize(1000, 30)
+        return QtCore.QSize(1000, 60)
 
     def adjust_media_size(self):
-        if self._media_item.nativeSize().width() < self.width() * 0.95:
-            size = self._media_item.size()
-            ratio = size.height() / size.width()
-            size = self.width() * 0.95
-            self._media_item.setSize(QtCore.QSize(size, size*ratio))
+        if self._media_item:
+            if self._media_item.nativeSize().width() != self._media_item.boundingRect().width():
+                self._media_item.setSize(self._media_item.nativeSize())
 
-        size = self._media_item.size()
-        self._media_item.setPos(-size.width()*0.5, -size.height()*0.5)
+        scale = 1
+        self._media_group_item.setScale(scale)
+        size = QtCore.QSize()
+        for child in self._media_group_item.childItems():
+            child_size = child.boundingRect()
+            if child_size.width() > size.width():
+                size = child_size.size()
+        # width = bounding_rect.width() / self._media_group_item.scale()
+        if size.width():
+            if size.width() < self.width() * 0.95:
+                scale = self.width() * 0.95/size.width()
+            elif size.width() > self.width() * 1.05:
+                scale = self.width() * 1.05/size.width()
+            self._media_group_item.setScale(scale)
+            size = size*scale
+
+        self._media_group_item.setPos(-size.width()*0.5, -size.height()*0.5)
 
     def add_header_tool(self, tool_id, label, tooltip, f):
         return None
 
     def remove_header_tool(self, tool_id):
         return None
+
+    def _update_media_pixmap(self):
+        if self._background_lbl.pixmap() or self._background_lbl.movie():
+            size = self._background_lbl.size()
+        else:
+            self._media_pixmap.setPixmap(QtGui.QPixmap())
+            return
+        current_width = self._media_pixmap.boundingRect().width()
+        pixmap = QtGui.QPixmap(size)
+        painter = QtGui.QPainter(pixmap)
+        self._background_lbl.render(painter, QtCore.QPoint(), QtGui.QRegion(self._background_lbl.rect()))
+        painter.end()
+        self._media_pixmap.setPixmap(pixmap)
+        if current_width != pixmap.width():
+            self.adjust_media_size()
 
     def _player_looping(self):
         if self._media_player.state() == self._media_player.PlayingState\
@@ -614,15 +693,11 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
     def on_hide(self):
         self.stop()
 
-
     def about_to_delete(self):
         return None
 
     def delete_on_close(self):
         return False
-
-    def receive_event(self, event_type, data):
-        pass
 
     def flow_view(self):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
