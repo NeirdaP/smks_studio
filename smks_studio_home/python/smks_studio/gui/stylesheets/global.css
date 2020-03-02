@@ -7,7 +7,7 @@ QAbstractButton {
     border: none;
 }
 
-QLineEdit, QAbstractViewItem, QAbstractScrollArea, QComboBox
+QLineEdit, QAbstractViewItem, QAbstractScrollArea, QComboBox, QSpinBox
 {
     background-color: palette(base);
     color: palette(text);

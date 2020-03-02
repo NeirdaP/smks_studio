@@ -120,6 +120,17 @@ class SmksNewsFeedActor(Actor):
         db.lset(key, id, json.dumps(news))
         self.session().publish(news_touched=id)
 
+    def switch_news(self, id_1, id_2):
+        db = self._news_list_value_store._db
+        key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
+        news_1 = db.lindex(key, id_1)
+        news_2 = db.lindex(key, id_2)
+
+        db.lset(key, id_2, news_1)
+        db.lset(key, id_1, news_2)
+        self.session().publish(news_touched=id_1)
+        self.session().publish(news_touched=id_2)
+
     def remove_news(self, id):
         db = self._news_list_value_store._db
         key = self._news_list_value_store._key(self.NEWS_LIST_KEY)
@@ -207,6 +218,8 @@ class NewsTable(QtWidgets.QTableWidget):
 
     def _build_row_editor(self):
         self._row_editor_dialog = QtWidgets.QDialog()
+
+        self._order_spin_box = QtWidgets.QSpinBox()
         self._message_line_edit = QtWidgets.QLineEdit()
         self._media_path_line_edit = QtWidgets.QLineEdit()
         self._link_line_edit = QtWidgets.QLineEdit()
@@ -231,6 +244,7 @@ class NewsTable(QtWidgets.QTableWidget):
 
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
 
+        form_layout.addRow("Order", self._order_spin_box)
         form_layout.addRow("Message", self._message_line_edit)
         form_layout.addRow("Message Color", self._message_color_edit)
         form_layout.addRow("Media", media_path_field)
@@ -274,6 +288,9 @@ class NewsTable(QtWidgets.QTableWidget):
         if not self._row_editor_dialog:
             self._build_row_editor()
         news = self.smks_news.get_news(index.row())
+
+        self._order_spin_box.setRange(1, self.rowCount())
+        self._order_spin_box.setValue(index.row()+1)
         self._media_path_line_edit.setText(news.get("media_path", ''))
         self._link_line_edit.setText(news.get("link", ''))
         self._message_line_edit.setText(news.get("message", ''))
@@ -282,6 +299,8 @@ class NewsTable(QtWidgets.QTableWidget):
         if result == QtWidgets.QDialog.Accepted:
             self.smks_news.change_news(index.row(), self._message_line_edit.text(), self._media_path_line_edit.text(),
                                     self._link_line_edit.text(), message_color=self._message_color_edit.color().rgb())
+            if (self._order_spin_box.value()-1) != index.row():
+                self.smks_news.switch_news(index.row(), self._order_spin_box.value()-1)
             self.update_content()
 
     def _create_row(self):
@@ -369,6 +388,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._news_manager_dialog = None
 
         self.setLayout(QtWidgets.QHBoxLayout())
+        self.layout().setContentsMargins(1, 1, 1, 1)
 
         self._background_lbl = QtWidgets.QLabel()
         self._background_lbl.setLayout(QtWidgets.QHBoxLayout())
@@ -613,7 +633,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                                                        QtGui.QFontMetrics(self.font()).width(self._information_item.toPlainText()), 0))
 
     def sizeHint(self):
-        return QtCore.QSize(1000, 75)
+        return QtCore.QSize(1000, 60)
 
     def adjust_media_size(self):
         if self._media_item:
