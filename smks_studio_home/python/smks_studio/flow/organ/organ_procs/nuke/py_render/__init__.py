@@ -83,6 +83,14 @@ def prepare_write_node(write_node):
     config = OutConfig.get_config(out_config_name)
     config.apply(write_node)
 
+    color_space = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE')
+    if color_space:
+        if "ACES" in color_space:
+            color_space = "ACES/ACES - " + color_space
+        else:
+            color_space = "Output/Output - " + color_space
+        write_node['colorspace'].setValue(color_space)
+
 
 def get_main_script():
     ret = __file__
