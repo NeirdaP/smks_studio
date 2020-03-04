@@ -29,7 +29,7 @@ from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 
-def init_comp_script(worker, log_filename, comp_script, reset, read_file_patterns, first, last):
+def init_comp_script(worker, log_filename, comp_script, reset, image_settings, read_file_patterns, first, last):
     import nuke  # @UnresolvedImport
     import os
 
@@ -47,6 +47,15 @@ def init_comp_script(worker, log_filename, comp_script, reset, read_file_pattern
         nuke.scriptClear()
     elif os.path.exists(comp_script):
         nuke.scriptOpen(comp_script.replace('\\', '/'))
+
+    nuke.root()["colorManagement"].setValue("OCIO")
+    nuke.root()["OCIO_config"].setValue("custom")
+    color_config = image_settings.get("ocio_config_file", "P:/SYSTEM/OpenColorIO-Configs/aces_1.1/config.ocio").replace("\\", "/")
+    nuke.root()["customOCIOConfigPath"].setValue(color_config)
+    nuke.root()["workingSpaceLUT"].setValue(image_settings.get("rendering_color_space"))
+    nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
+    nuke.root()["int16Lut"].setValue(image_settings.get("rendering_color_space"))
+    nuke.root()["floatLut"].setValue(image_settings.get("rendering_color_space"))
 
     nodes = dict()
     all_nodes = nuke.allNodes("Read")
@@ -528,6 +537,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
         image_extension = settings_dict['sequence.extension']
         width = settings_dict['image.width']
         height = settings_dict['image.height']
+        color_space = settings_dict['image.color_space']
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
@@ -540,7 +550,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             script_object, output_path, version,
             render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
-            width=width, height=height, environment=environment, template_params=muster_template_params,
+            width=width, height=height, color_space=color_space, environment=environment, template_params=muster_template_params,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused
         )
         self.comp.layers.touch()
@@ -744,6 +754,7 @@ class InitCompJob(NukeLocalJob):
         # do what you want to get the value of parameters:
         comp_script = self.get_comp_script()
         read_file_patterns = self.get_read_file_patterns()
+        image_settings = self.get_image_settings()
 
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
@@ -752,6 +763,7 @@ class InitCompJob(NukeLocalJob):
             log_filename=self.get_log_filename(),
             comp_script=comp_script,
             reset=self.reset.get(),
+            image_settings=image_settings,
             read_file_patterns=read_file_patterns,
             first=self._shot.montage.first.get(),
             last=self._shot.montage.last.get(),
@@ -763,6 +775,9 @@ class InitCompJob(NukeLocalJob):
 
     def get_comp_script(self):
         return self._comp.script.path()
+
+    def get_image_settings(self):
+        return self._comp.get_image_settings().as_dict()
 
     def get_read_file_patterns(self):
         result = dict()

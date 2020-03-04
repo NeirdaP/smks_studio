@@ -561,7 +561,7 @@ class Muster(SmksObject):
             script_object, output_path, version,
             render_node_names,
             first, last, step, image_extension,
-            environment, template_params, width, height,
+            environment, template_params, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=None
     ):
         import json
@@ -603,6 +603,7 @@ class Muster(SmksObject):
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
+        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
         i = 0
         max = len(render_node_names)
         for render_node_name in render_node_names:

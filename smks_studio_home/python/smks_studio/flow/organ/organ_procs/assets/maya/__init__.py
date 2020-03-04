@@ -98,6 +98,19 @@ FETCHED MAYA SETTINGS
     else:
         utils.ensure_dir_exists(proj_path, add_to_reversion=False, messager=messager)
         maya.mel.eval('setProject("%s")'%proj_path)
+
+    color_config = settings.get("ocio_config_file", "P:/SYSTEM/OpenColorIO-Configs/aces_1.1/config.ocio")
+    maya.cmds.colorManagementPrefs(e=True, configFilePath=color_config)
+    maya.cmds.colorManagementPrefs(e=True, cmEnabled=True)
+    maya.cmds.colorManagementPrefs(e=True, cmConfigFileEnabled=True)
+    maya.cmds.colorManagementPrefs(e=True, ocioRulesEnabled=True)
+
+    monitor_space = settings.get("monitor_color_space")
+    if not monitor_space.endswith("(ACES)"):
+        monitor_space = monitor_space + " (ACES)"
+    maya.cmds.colorManagementPrefs(e=True, viewTransformName=monitor_space)
+    maya.cmds.colorManagementPrefs(e=True, renderingSpaceName=settings.get("rendering_color_space"))
+    maya.cmds.colorManagementFileRules('Default', edit=True, colorSpace='srgb_texture')
     
     user_away_path = settings.get('user_away_path')
     if user_away_path is None:
@@ -128,6 +141,7 @@ FETCHED MAYA SETTINGS
 
     calculated_dar = w / (h * 1.0)
     maya.cmds.setAttr("vraySettings.aspectRatio", calculated_dar)
+    maya.cmds.setAttr('vraySettings.imageFormatStr', 'exr', type="string")
             
 
 def open_new_scene(scene_path, maya_settings, messager):

@@ -899,7 +899,7 @@ class RenderGroupRenderLayers(RenderLayers):
 class InitializeFromAnimAction(flow.Action):
     ICON = 'init-file'
     _lighting = flow.Parent(2)
-    
+
     def get_buttons(self):
         self.message.set('Will init Lighting Scene by copying Anim scene.')
         return ['Ok, go.']
@@ -1113,6 +1113,21 @@ class LightingUnitTest(MayaLocalJob):
         return "worker.job.run_job(worker)"
 
 
+class GoToLastJobAction(flow.Action):
+
+    _parent = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._parent.init_jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._parent.init_jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
 class Lighting(ShotTask):
 
     ICON = 'lighting'
@@ -1120,6 +1135,7 @@ class Lighting(ShotTask):
 
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True, label="Initialize All")
     init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
+
     open_lighting = flow.Child(OpenSceneAction).ui(hidden=True)
 
     scene = flow.Child(LightingMayaShotTaskScene)
@@ -1139,6 +1155,8 @@ class Lighting(ShotTask):
 
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     render = flow.Child(LightingMusterSubmit)
+
+    last_job = flow.Child(GoToLastJobAction).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(LightingUnitTest)

@@ -143,6 +143,13 @@ class FrameRateValue(ImageSettingsValue):
     def get_image_setting(self, image_settings):
         return image_settings.frame_rate.get()
 
+
+class ColorSpaceValue(ImageSettingsValue):
+
+    def get_image_setting(self, image_settings):
+        return image_settings.color_space.delivery_space.get()
+
+
 class WidthValue(ImageSettingsValue):
 
     def get_image_setting(self, image_settings):
@@ -569,6 +576,7 @@ class ImageSettingsGroup(SettingsGroup):
     padding = flow.Param('', PaddingValue).ui(placeholder='Film image padding by default')
     pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue).ui(placeholder='Film ratio by default')
     frame_rate = flow.Param('', FrameRateValue).ui(placeholder='Film fps by default')
+    color_space = flow.Param('', ColorSpaceValue).ui(placeholder='Film color space by default')
 
     def reset(self):
         self.width.reset()
@@ -576,6 +584,7 @@ class ImageSettingsGroup(SettingsGroup):
         self.padding.reset()
         self.pixel_aspect_ratio.reset()
         self.frame_rate.reset()
+        self.color_space.reset()
 
     def as_dict(self, namespace=None):
         return self._with_namespace(namespace, dict(
@@ -583,7 +592,8 @@ class ImageSettingsGroup(SettingsGroup):
             height=self.height.resolved(),
             padding=self.padding.resolved(),
             pixel_aspect_ratio=self.pixel_aspect_ratio.resolved(),
-            frame_rate=self.frame_rate.resolved()
+            frame_rate=self.frame_rate.resolved(),
+            color_space=self.color_space.resolved()
         ))
 
 
