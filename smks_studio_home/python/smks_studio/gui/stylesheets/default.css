@@ -340,7 +340,6 @@ QProgressBar {
     border-color: palette(text);
     border-radius: 2px;
     text-align: center;
-    color: palette(mid);
     background-color: palette(base);
 }
 
