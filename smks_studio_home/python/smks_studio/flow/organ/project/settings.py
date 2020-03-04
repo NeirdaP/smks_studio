@@ -6,6 +6,57 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 
+class RenderingSpaceChoice(flow.values.ChoiceValue):
+
+    _settings = flow.Parent()
+
+    @classmethod
+    def default(cls):
+        return "ACES - ACEScg"
+
+    def choices(self):
+        return ["ACES - ACEScg"]
+
+
+class DeliverySpaceChoice(flow.values.ChoiceValue):
+
+    _settings = flow.Parent()
+
+    @classmethod
+    def default_delivery(cls):
+        return "sRGB"
+
+    @classmethod
+    def default_monitor(cls):
+        return "Rec.709"
+
+    def choices(self):
+        return ['ACES2065-1', 'ACEScc', 'ACEScct', 'ACESproxy', 'ACEScg',
+                'sRGB', 'DCDM', 'DCDM P3 gamut clip', 'P3-D60',
+                'P3-D60 ST2084 (1000 nits)', 'P3-D60 ST2084 (2000 nits)', 'P3-D60 ST2084 (4000 nits)',
+                'P3-DCI', 'Rec.2020', 'Rec.2020 ST2084 (1000 nits)',
+                'Rec.709', 'Rec.709 (D60 sim.)', 'sRGB (D60 sim.)', 'Raw', 'Log']
+
+
+class ColorspaceSettings(SmksObject):
+
+    ICON = "colorspace"
+
+    config_path = flow.Param(r"P:\SYSTEM\OpenColorIO-Configs")
+    config_name = flow.Param("aces_1.2")
+    rendering_space = flow.Param(RenderingSpaceChoice.default(), RenderingSpaceChoice)
+    monitor_space = flow.Param(DeliverySpaceChoice.default_monitor(), RenderingSpaceChoice)
+    delivery_space = flow.Param(DeliverySpaceChoice.default_delivery(), DeliverySpaceChoice)
+
+    def as_dict(self):
+        return dict(
+            ocio_config_file=os.path.join(self.config_path.get(), self.config_name.get(), "config.ocio"),
+            rendering_color_space=self.rendering_space.get(),
+            monitor_color_space=self.monitor_space.get(),
+            delivery_color_space=self.delivery_space.get()
+        )
+
+
 class ImageSettings(SmksObject):
     ICON = 'settings'
     frame_rate = flow.Param(25)
@@ -13,6 +64,7 @@ class ImageSettings(SmksObject):
     height = flow.Param(1080)
     padding = flow.Param(4)
     pixel_aspect_ratio = flow.Param(1.0)
+    color_space = flow.Child(ColorspaceSettings)
 
     def reset(self):
         self.frame_rate.set(25)
@@ -29,6 +81,7 @@ class ImageSettings(SmksObject):
             padding=self.padding.get(),
             pixel_aspect_ratio=self.pixel_aspect_ratio.get(),
         )
+        ret.update(self.color_space.as_dict())
         return ret
 
     def set_settings(self, image_settings):
