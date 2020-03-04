@@ -57,6 +57,10 @@ def init_comp_script(worker, log_filename, comp_script, reset, image_settings, r
     nuke.root()["int16Lut"].setValue(image_settings.get("rendering_color_space"))
     nuke.root()["floatLut"].setValue(image_settings.get("rendering_color_space"))
 
+    project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
+    nuke.addFormat(project_format)
+    nuke.root()["format"].setValue("project_format")
+
     nodes = dict()
     all_nodes = nuke.allNodes("Read")
 
