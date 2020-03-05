@@ -48,14 +48,16 @@ def init_comp_script(worker, log_filename, comp_script, reset, image_settings, r
     elif os.path.exists(comp_script):
         nuke.scriptOpen(comp_script.replace('\\', '/'))
 
-    nuke.root()["colorManagement"].setValue("OCIO")
-    nuke.root()["OCIO_config"].setValue("custom")
-    color_config = image_settings.get("ocio_config_file", "P:/SYSTEM/OpenColorIO-Configs/aces_1.1/config.ocio").replace("\\", "/")
-    nuke.root()["customOCIOConfigPath"].setValue(color_config)
-    nuke.root()["workingSpaceLUT"].setValue(image_settings.get("rendering_color_space"))
-    nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
-    nuke.root()["int16Lut"].setValue(image_settings.get("rendering_color_space"))
-    nuke.root()["floatLut"].setValue(image_settings.get("rendering_color_space"))
+    color_config = image_settings.get("ocio_config_file")
+    if color_config and os.path.exists(color_config):
+        color_config = color_config.replace("\\", "/")
+        nuke.root()["colorManagement"].setValue("OCIO")
+        nuke.root()["OCIO_config"].setValue("custom")
+        nuke.root()["customOCIOConfigPath"].setValue(color_config)
+        nuke.root()["workingSpaceLUT"].setValue(image_settings.get("rendering_color_space"))
+        nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
+        nuke.root()["int16Lut"].setValue(image_settings.get("rendering_color_space"))
+        nuke.root()["floatLut"].setValue(image_settings.get("rendering_color_space"))
 
     project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
     nuke.addFormat(project_format)

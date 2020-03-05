@@ -42,6 +42,7 @@ class ColorspaceSettings(SmksObject):
 
     ICON = "colorspace"
 
+    active = flow.BoolParam(False)
     config_path = flow.Param(r"P:\SYSTEM\OpenColorIO-Configs")
     config_name = flow.Param("aces_1.2")
     rendering_space = flow.Param(RenderingSpaceChoice.default(), RenderingSpaceChoice)
@@ -49,6 +50,14 @@ class ColorspaceSettings(SmksObject):
     delivery_space = flow.Param(DeliverySpaceChoice.default_delivery(), DeliverySpaceChoice)
 
     def as_dict(self):
+        if not self.active.get():
+            return dict(
+                ocio_config_file="",
+                rendering_color_space="",
+                monitor_color_space="sRGB gamma",
+                delivery_color_space="sRGB"
+            )
+
         return dict(
             ocio_config_file=os.path.join(self.config_path.get(), self.config_name.get(), "config.ocio"),
             rendering_color_space=self.rendering_space.get(),
