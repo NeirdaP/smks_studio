@@ -441,15 +441,14 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_lightin_scene()' % (__name__,))
 
-    ensure_file_exists(lighting_scene, True, default_maya_content(lighting_scene), messager)
+    maya.open_new_scene(lighting_scene, maya_settings, messager)
 
-    maya.open_scene(lighting_scene, maya_settings, messager)
-    maya.add_reference(cooked_path, cooked_namespace, messager)
     maya.activate_vray(messager)
     maya.create_global_render_layer('VRAK', messager)
     maya.apply_maya_settings(maya_settings, messager)
     maya.apply_vray_settings(maya_settings, messager)
     maya.set_range(first, last, messager)
+    maya.add_reference(cooked_path, cooked_namespace, messager)
     maya.save_scene_as(lighting_scene, messager)
 
 

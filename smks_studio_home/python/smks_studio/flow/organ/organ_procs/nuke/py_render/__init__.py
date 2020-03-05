@@ -60,6 +60,8 @@ def set_resolution(write_node, width, height):
 
 
 def prepare_write_node(write_node):
+    import nuke  # @UnresolvedImport
+
     logger = logging.getLogger('kabaret.organ.nuke')
 
     logger.debug('Organ preparing Write Node', write_node.name())
@@ -84,7 +86,7 @@ def prepare_write_node(write_node):
     config.apply(write_node)
 
     color_space = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE')
-    if color_space:
+    if color_space and nuke.root()["colorManagement"].value() == "OCIO":
         if "ACES" in color_space:
             color_space = "ACES/ACES - " + color_space
         else:

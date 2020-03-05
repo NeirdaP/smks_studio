@@ -3,6 +3,7 @@ This module contains some wrapper of maya cmds function
 """
 from __future__ import absolute_import  # this modules name "maya" clashes w/ "maya.cmds" from mayapy...
 import contextlib
+import os
 
 from .. import utils
 
@@ -99,18 +100,22 @@ FETCHED MAYA SETTINGS
         utils.ensure_dir_exists(proj_path, add_to_reversion=False, messager=messager)
         maya.mel.eval('setProject("%s")'%proj_path)
 
-    color_config = settings.get("ocio_config_file", "P:/SYSTEM/OpenColorIO-Configs/aces_1.1/config.ocio")
-    maya.cmds.colorManagementPrefs(e=True, configFilePath=color_config)
-    maya.cmds.colorManagementPrefs(e=True, cmEnabled=True)
-    maya.cmds.colorManagementPrefs(e=True, cmConfigFileEnabled=True)
-    maya.cmds.colorManagementPrefs(e=True, ocioRulesEnabled=True)
+    color_config = settings.get("ocio_config_file")
+    if color_config and os.path.exists(color_config):
+        rendering_space = settings.get("rendering_color_space")
+        color_config = color_config.replace("\\", "/")
+        messager('Applying color space %r' % rendering_space)
+        maya.cmds.colorManagementPrefs(e=True, configFilePath=color_config)
+        maya.cmds.colorManagementPrefs(e=True, cmEnabled=True)
+        maya.cmds.colorManagementPrefs(e=True, cmConfigFileEnabled=True)
+        maya.cmds.colorManagementPrefs(e=True, ocioRulesEnabled=True)
 
-    monitor_space = settings.get("monitor_color_space")
-    if not monitor_space.endswith("(ACES)"):
-        monitor_space = monitor_space + " (ACES)"
-    maya.cmds.colorManagementPrefs(e=True, viewTransformName=monitor_space)
-    maya.cmds.colorManagementPrefs(e=True, renderingSpaceName=settings.get("rendering_color_space"))
-    maya.cmds.colorManagementFileRules('Default', edit=True, colorSpace='srgb_texture')
+        monitor_space = settings.get("monitor_color_space")
+        if not monitor_space.endswith("(ACES)"):
+            monitor_space = monitor_space + " (ACES)"
+        maya.cmds.colorManagementPrefs(e=True, viewTransformName=monitor_space)
+        maya.cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
+        maya.cmds.colorManagementFileRules('Default', edit=True, colorSpace='srgb_texture')
     
     user_away_path = settings.get('user_away_path')
     if user_away_path is None:
@@ -350,7 +355,7 @@ def add_reference(ref_scene_path, namespace, messager):
         namespace=namespace,
         returnNewNodes=True,
     )
-    messager("SCENE NAME: %s" % maya.cmds.file(q=True, sn=True))
+    messager("Added: %s" % ', '.join(new_nodes))
     return new_nodes
 
 
