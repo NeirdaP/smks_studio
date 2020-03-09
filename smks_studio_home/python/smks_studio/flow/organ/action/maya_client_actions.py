@@ -132,7 +132,7 @@ class ExportSelectionAction(flow.Action):
 
         main_window = self._context.get_main_window()
         dialog = ImportDialog(self._library, main_window, self.validate_import)
-        dialog.accepted.connect(lambda _dialog=dialog: self.handle_import(_dialog))
+        dialog.accepted.connect(lambda _dialog=dialog: self.handle_export(_dialog))
         self.configure_dialog(dialog)
 
     def configure_dialog(self, dialog):
@@ -201,7 +201,7 @@ class ExportSelectionAction(flow.Action):
             cmds.undo()
         return result, to_export
 
-    def handle_import(self, dialog):
+    def handle_export(self, dialog):
         import maya.cmds as cmds
         import tempfile
         import os
@@ -360,7 +360,15 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
     @classmethod
     def to_export(cls):
         import maya.cmds as cmds
-        return cmds.ls(selection=True, transforms=True, shapes=True, geometry=True, materials=True)
+
+        from ..organ_procs.assets import maya as maya_utils
+
+        current_selection = cmds.ls(selection=True)
+        maya_objects = current_selection
+        maya_objects = maya_objects + (cmds.listRelatives(maya_objects, shapes=True) or [])
+        objects = cmds.ls(maya_objects, geometry=True, lights=True)
+        shaders = maya_utils.get_shaders_from_objects(objects)
+        return shaders
 
     def category(self):
         return ShadersList.CATEGORY
@@ -381,11 +389,7 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
         from ..organ_procs.assets import maya as maya_utils
 
         tmp_folder = tempfile.mkdtemp()
-        current_selection = cmds.ls(selection=True)
-        maya_objects = current_selection
-        maya_objects = maya_objects + (cmds.listRelatives(maya_objects, shapes=True) or [])
-        objects = cmds.ls(maya_objects, geometry=True, lights=True)
-        shaders = maya_utils.get_shaders_from_objects(objects)
+        shaders = self.to_export()
         if not shaders:
             cmds.confirmDialog(title='Fail', message="No shaders found !", button=['Ok'],
                                defaultButton='Ok', dismissString='Ok')
