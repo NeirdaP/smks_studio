@@ -154,6 +154,11 @@ def open_new_scene(scene_path, maya_settings, messager):
 
     import maya.cmds #@UnresolvedImport
 
+    try:
+        os.makedirs(os.path.dirname(scene_path))
+    except OSError:
+        pass
+
     maya.cmds.file(newFile=True, force=True)
     maya.cmds.file(rename=scene_path)
 
