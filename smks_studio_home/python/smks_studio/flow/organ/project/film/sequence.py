@@ -373,7 +373,10 @@ class CreateSequenceAction(flow.Action):
         return True
 
     def get_buttons(self):
-        self.message.set('Enter Sequence name and click "Create".')
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
+            self.message.set("<font color='orange'><b>Please ask your lead before creating a sequence !</b></orange>")
         return ['Create']
         
     def run(self, button):

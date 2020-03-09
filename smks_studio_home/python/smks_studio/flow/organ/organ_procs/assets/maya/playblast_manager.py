@@ -1107,6 +1107,7 @@ class PlayBlastManager(object):
             )
 
     def get_montage_range(self):
+        self.montage_range_value.touch()
         ret = self.montage_range_value.get()
         (first, last) = ret
         return int(first), int(last)
