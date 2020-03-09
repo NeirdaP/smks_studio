@@ -262,7 +262,10 @@ class CreateShotAction(flow.Action):
         return True
 
     def get_buttons(self):
-        self.message.set('Enter Shot name and click "Create".')
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
+            self.message.set("<font color='orange'><b>Please ask your lead before creating a shot !</b></orange>")
         return ['Create']
         
     def run(self, button):
@@ -427,6 +430,7 @@ class EditImageSettings(flow.Action):
 class Shots(flow.Map, FolderMixin):
 
     ICON = 'shot'
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"
 
     sequence = flow.Parent()
 

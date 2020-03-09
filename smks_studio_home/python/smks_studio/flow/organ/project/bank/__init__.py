@@ -26,12 +26,11 @@ class _CreateAssetAction(flow.Action):
 
     CANCEL, OK, OK_GOTO = 'Cancel', 'Create', 'Create and Open'
 
-    def allow_context(self, context):
+    def get_buttons(self):
         from smks_studio.flow.common.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
-
-    def get_buttons(self):
+        if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
+            self.message.set("<font color='orange'><b>Please ask your lead before creating an asset !</b></orange>")
         return [self.CANCEL, self.OK, self.OK_GOTO]
 
     def needs_dialog(self):
