@@ -27,7 +27,6 @@ class AfterFXEnv(object):
         logging.getLogger('kabaret.smks_studio.organ').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
 
-
 class AfterFXEdit(EditAction):
 
     ICON = 'afterfx'

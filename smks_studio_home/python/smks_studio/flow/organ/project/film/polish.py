@@ -195,7 +195,8 @@ class PolishTaskScript(AfterFXScript):
 
     def path_basename(self):
         ext = self.path_extension()
-        
+        ext = ext and ('.'+ext) or ''
+
         shot = self.task.shot
         seq = shot.sequence
         film = seq.film
