@@ -18,6 +18,16 @@ app.preferences.savePrefAsLong("Import Options Preference Section", "Import Opti
                                 comp_settings['frame_rate'], PREFType.PREF_Type_MACHINE_INDEPENDENT);
 app.project.timeDisplayType = TimeDisplayType.FRAMES;
 
+if (comp_settings['color_space'])
+{
+    color_space = comp_settings['color_space'];
+    color_spaces = app.project.listColorProfiles();
+    for(var i=0;i<color_spaces.length;i++)
+        if (color_spaces[i].indexOf(color_space) >= 0)
+            app.project.workingSpace = color_spaces[i];
+    app.project.bitsPerChannel = 16;
+}
+
 src_folder = app.project.items.addFolder("SRC");
 images_folder = app.project.items.addFolder("IMAGES");
 images_folder.parentFolder = src_folder;
