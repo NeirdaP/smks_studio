@@ -141,9 +141,8 @@ class InitializeCompAction(RunJobAction):
     def needs_dialog(self):
         if self._comp.document.exists.get():
             self.message.set('Compo Scene Already exists...<br/>dummy...')
-            return True
-        else:
-            return False
+        return True
+
 
     def get_buttons(self):
         return [self.CANCEL, self.FORCE]
