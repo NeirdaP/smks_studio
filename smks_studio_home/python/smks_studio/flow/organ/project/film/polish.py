@@ -170,7 +170,11 @@ class InitializePolishAction(InitializeScriptAction):
         return ['Initialize']
 
     def run(self, button):
-        self._file.do_init(self.get_settings(), self.inputs.get_inputs())
+        inputs = self.inputs.get_inputs()
+        for input in inputs:
+            input[3] = input[3] - input[2]
+            input[2] = 0
+        self._file.do_init(self.get_settings(), inputs)
 
 
 class AddPolishInputsAction(InitializeScriptAction):
@@ -195,7 +199,8 @@ class PolishTaskScript(AfterFXScript):
 
     def path_basename(self):
         ext = self.path_extension()
-        
+        ext = ext and ('.'+ext) or ''
+
         shot = self.task.shot
         seq = shot.sequence
         film = seq.film
