@@ -12,10 +12,10 @@ class RenderingSpaceChoice(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return "ACES - ACEScg"
+        return "ACEScg"
 
     def choices(self):
-        return ["ACES - ACEScg"]
+        return ["ACEScg"]
 
 
 class DeliverySpaceChoice(flow.values.ChoiceValue):
