@@ -143,7 +143,6 @@ class InitializeCompAction(RunJobAction):
             self.message.set('Compo Scene Already exists...<br/>dummy...')
         return True
 
-
     def get_buttons(self):
         return [self.CANCEL, self.FORCE]
 
@@ -169,11 +168,27 @@ class InitializePrintCompAction(InitializeCompAction):
         job.background_color.set(self.background_color.get())
 
 
+class ShowExistingInputsAction(flow.Action):
+
+    _parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def _fill_ui(self, ui):
+        ui["label"] = "Show Existing" if self._parent._show_existing.get() else "Hide Existing"
+
+    def run(self, button):
+        self._parent._show_existing.set(not self._parent._show_existing.get())
+        return self.get_result(next_action=self._parent._run_action.oid())
+
+
 class AddInputChoices(CompInputChoices):
 
     _run_action = flow.Parent()
 
     _show_existing = flow.Param(False)
+    show_existing = flow.Child(ShowExistingInputsAction)
 
     def choices(self):
         choices = super(AddInputChoices, self).choices()
