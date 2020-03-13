@@ -512,6 +512,7 @@ class AssignInMayaAction(flow.Action):
                 for o in object:
                     cmds.sets(o, e=True, forceElement=object_shd_group)
                 cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
+                cmds.connectAttr('%s.displacement' % shader, '%s.displacementShader' % object_shd_group)
             break
 
 
@@ -696,14 +697,20 @@ class MayaFile(LibraryFile):
     def exists_in_current_scene(self):
         import maya.cmds as cmds
         namespace = self.namespace.get().split(':')[-1]
-        cmds.select('%s:*' % namespace)
+        try:
+            cmds.select('%s:*' % namespace)
+        except ValueError:
+            return False
         imported = cmds.ls(selection=True)
         return len(imported) > 0
 
     def matching_maya_objects(self):
         import maya.cmds as cmds
         namespace = self.namespace.get().split(':')[-1]
-        cmds.select('%s:*' % namespace)
+        try:
+            cmds.select('%s:*' % namespace)
+        except ValueError:
+            return []
         imported = cmds.ls(selection=True)
         return imported
 
