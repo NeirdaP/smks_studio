@@ -21,7 +21,7 @@ from .polish import Polish
 
 from .shot_summaries import Summaries
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksMap
 
 from ...utils.flow_utils import SyncWithDiskAction
 
@@ -427,7 +427,7 @@ class EditImageSettings(flow.Action):
         window.disable_search_bar(True)
 
 
-class Shots(flow.Map, FolderMixin):
+class Shots(SmksMap, FolderMixin):
 
     ICON = 'shot'
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"
