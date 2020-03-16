@@ -14,9 +14,13 @@ from .shot import Shots, PrintShots
 from .layout import Layout
 
 from ...utils.flow_utils import SyncWithDiskAction
-from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
 from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlender
 from smks_studio.flow.organ.action.edit_action import EditAction
+
+try:
+    from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+except ImportError:
+    InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
 
 
 class RemoveThisSequenceAction(flow.Action):
