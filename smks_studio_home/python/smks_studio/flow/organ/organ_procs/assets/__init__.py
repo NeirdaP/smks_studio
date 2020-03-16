@@ -452,6 +452,17 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     maya.save_scene_as(lighting_scene, messager)
 
 
+def import_files(files_by_namespace, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    for namespace, files in files_by_namespace:
+        for file in files:
+            base, ext = os.path.splitext(file)
+            if ext in ('.ma', '.mb'):
+                maya.add_reference(file, namespace, messager)
+
+
 def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
     messager = messager or print_message
     

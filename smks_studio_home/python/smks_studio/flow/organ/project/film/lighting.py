@@ -28,7 +28,7 @@ from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoic
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
                   do_scene_init, force_scene_init, cooked_path, cooked_namespace,
                   vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init,
-                  do_casting_init, force_casting_init):
+                  do_casting_init, force_casting_init, extra_files=[]):
     import os
     from smks_studio.flow.organ.organ_procs import assets as assets_module
     from smks_studio.flow.organ.organ_procs import utils as utils
@@ -66,6 +66,7 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
                 first, last,
                 worker.message
             )
+            assets_module.import_files(extra_files, worker.message)
     
             step += 1
             worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
@@ -149,6 +150,8 @@ class InitLightingJob(MayaLocalJob):
         do_casting_init, force_casting_init = self.init_casting_stage.get_do_and_force()
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
 
+        extras_files = self._lighting.shot.get_casting_extra_files()
+
         maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
@@ -169,6 +172,7 @@ class InitLightingJob(MayaLocalJob):
             force_stage_init=force_stage_init,
             do_casting_init=do_casting_init,
             force_casting_init=force_casting_init,
+            extra_files=extras_files
         )
         return def_script+'\n'+call_script
     

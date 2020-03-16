@@ -238,6 +238,13 @@ class Shot(GenericShot):
             return result
         return super(Shot, self).object_from_path(path)
 
+    def get_casting_extra_files(self):
+        extra_files = []
+        for casting_item in self.casting.mapped_items():
+            extra_files += (casting_item.namespace.get()+'_EXTRA',
+                            casting_item.asset.get().get_extra_files())
+        return extra_files
+
 
 class PrintShot(GenericShot):
     montage = flow.Child(Montage)
