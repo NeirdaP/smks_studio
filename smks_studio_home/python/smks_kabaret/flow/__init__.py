@@ -126,6 +126,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         raise NotImplementedError()
 
 
+class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
+
+    CANCEL, OK = 'Cancel', 'Run'
+
+    def unit_test(self):
+        raise NotImplementedError()
+
+
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def unit_test(self):
