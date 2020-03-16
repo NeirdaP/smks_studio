@@ -162,6 +162,7 @@ class ImportExtraFileAction(SmksAction):
     _extras = flow.Parent()
 
     file = flow.SessionParam('').ui(editor='path')
+    destination_name = flow.SessionParam('').ui(editor='path', placeholder='Original filename by default')
 
     OK = 'Import'
 
@@ -178,7 +179,7 @@ class ImportExtraFileAction(SmksAction):
         if not os.path.isfile(self.file.get()):
             self.message.set("<font color='orange'>This file is not valid</font>")
             return self.get_result(close=False)
-        self._extras.import_file(self.file.get())
+        self._extras.import_file(self.file.get(), self.destination_name.get())
 
 
 class ExtraSourcesFolder(SmksMap, FolderMixin):
@@ -204,15 +205,22 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
         self._next_id.incr()
         return new_id
 
-    def import_file(self, file_path):
+    def import_file(self, file_path, destination_name=''):
         import shutil
 
         file_id = self._get_next_id()
-        file = self.add('E%s_%i' % (os.path.basename(file_path).replace(' ', '_').split('.', 1)[0], file_id,))
-        basename, ext = os.path.splitext(os.path.basename(file_path))
+        if not destination_name:
+            destination_name=os.path.basename(file_path)
+        else:
+            if '.' not in destination_name and '.' in os.path.basename(file_path):
+                destination_name += os.path.splitext(file_path)[-1]
+        file = self.add('E%s_%i' % (destination_name.replace('-', '').replace(' ', '_').split('.', 1)[0], file_id,))
+        basename, ext = os.path.splitext(destination_name)
         file.basename.set(basename)
         file.extension.set(ext[1:])
         file.do_add_to_reversion()
+        with open(file.path(), 'w') as fp:
+            fp.write('\n')
 
         shutil.copyfile(file_path, file.path())
         self.touch()

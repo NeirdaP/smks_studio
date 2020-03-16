@@ -456,11 +456,13 @@ def import_files(files_by_namespace, messager=None):
     messager = messager or print_message
 
     from . import maya
-    for namespace, files in files_by_namespace:
+    for namespace, files in files_by_namespace.items():
         for file in files:
+            messager(file)
             base, ext = os.path.splitext(file)
             if ext in ('.ma', '.mb'):
                 maya.add_reference(file, namespace, messager)
+    maya.save_scene(messager)
 
 
 def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):

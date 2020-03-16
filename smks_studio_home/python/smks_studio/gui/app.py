@@ -1023,7 +1023,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if script_view:
             type_name = self.register_view_type(script_view)
-            self.add_view(type_name)
+            self.add_view(type_name, hidden=True)
 
     def _create_actors(self):
         '''
