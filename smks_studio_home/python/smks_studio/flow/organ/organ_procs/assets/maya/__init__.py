@@ -103,6 +103,8 @@ FETCHED MAYA SETTINGS
     color_config = settings.get("ocio_config_file")
     if color_config and os.path.exists(color_config):
         rendering_space = settings.get("rendering_color_space")
+        if 'ACES' in rendering_space:
+            rendering_space = "ACES - " + rendering_space
         color_config = color_config.replace("\\", "/")
         messager('Applying color space %r' % rendering_space)
         maya.cmds.colorManagementPrefs(e=True, configFilePath=color_config)
@@ -163,6 +165,7 @@ def open_new_scene(scene_path, maya_settings, messager):
     maya.cmds.file(rename=scene_path)
 
     apply_maya_settings(maya_settings, messager)
+
 
 def open_scene(scene_path, maya_settings, messager):
     '''
@@ -1105,7 +1108,7 @@ def get_shaders_from_objects(maya_objects):
             connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
             if connections:
                 shaders += connections
-    return shaders
+    return shaders + dependencies_of(shaders)
 
 
 def dependencies_of(objects):

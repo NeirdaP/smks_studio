@@ -3,6 +3,7 @@ OrganProject
 """
 # lib imports
 import os
+import logging
 
 import kabaret.flow as flow
 
@@ -175,7 +176,13 @@ class OrganProject(SmksObject, FolderMixin):
         return self.open.oid()
 
     def path_dirname(self):
-        return os.path.join(self.store.get(), self.name())
+        store_path = os.path.join(self.store.get(), self.name())
+        if os.path.exists(store_path):
+            return store_path
+        default_path = os.path.expanduser('~/Documents')
+        logging.getLogger('kabaret.smks_studio.organ')\
+            .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
+        return default_path
 
     def path_basename(self):
         return 'WORK'

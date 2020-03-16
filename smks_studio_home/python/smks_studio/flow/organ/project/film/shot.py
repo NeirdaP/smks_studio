@@ -21,7 +21,7 @@ from .polish import Polish
 
 from .shot_summaries import Summaries
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksMap
 
 from ...utils.flow_utils import SyncWithDiskAction
 
@@ -238,6 +238,12 @@ class Shot(GenericShot):
             return result
         return super(Shot, self).object_from_path(path)
 
+    def get_casting_extra_files(self):
+        extra_files = dict()
+        for casting_item in self.casting.mapped_items():
+            extra_files[casting_item.namespace.get()+'_EXTRA'] = casting_item.asset.get().get_extra_files()
+        return extra_files
+
 
 class PrintShot(GenericShot):
     montage = flow.Child(Montage)
@@ -427,7 +433,7 @@ class EditImageSettings(flow.Action):
         window.disable_search_bar(True)
 
 
-class Shots(flow.Map, FolderMixin):
+class Shots(SmksMap, FolderMixin):
 
     ICON = 'shot'
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"

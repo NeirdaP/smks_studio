@@ -126,10 +126,41 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         raise NotImplementedError()
 
 
+class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
+
+    CANCEL, OK = 'Cancel', 'Run'
+
+    def unit_test(self):
+        raise NotImplementedError()
+
+
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def unit_test(self):
         raise NotImplementedError()
+
+    def change_type(self, mapped_name, object_type):
+        mapped_names = []
+        if mapped_name:
+            if not self._mapped_types.has_key(mapped_name):
+                raise ValueError("Cannot find %r in %r" % (mapped_name, self.oid()))
+            mapped_names = [mapped_name]
+        else:
+            mapped_names = self.mapped_names()
+        qualified_type_name = self._mng.get_qualified_type_name(object_type) if object_type else ''
+        for name in mapped_names:
+            if name in self._mng.children:
+                del self._mng.children[name]
+            self._mapped_types.set_key(name, qualified_type_name)
+            
+    def get_mapped_type(self, mapped_name):
+        return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name))
+    
+    def _get_mapped_item_type(self, mapped_name):
+        object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        if not object_qualified_type_name:
+            return self.mapped_type()
+        return super(SmksMap, self)._get_mapped_item_type(mapped_name)
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):

@@ -4,13 +4,14 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 
 # smks_studio.flow.organ imports
-from ...file.reversion_file import PublishScenesAction
+from ...file.reversion_file import PublishScenesAction, ReversionFile
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
+from ...action.edit_action import ExtensionBasedEditAction
 
 from ..cloning import CloneAction
 
@@ -89,6 +90,141 @@ class AssetSourcesFolder(Browser):
 
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
+
+
+class RemoveExtraFileAction(SmksAction):
+    ICON = 'delete'
+
+    _extra_file = flow.Parent()
+    _extras = flow.Parent(2)
+    _asset = flow.Parent(3)
+
+    password = flow.Param().ui(editor='password')
+
+    OK = 'Remove'
+
+    def get_buttons(self):
+        self.message.set('Remove %r' % self._extra_file.name())
+        self.password.set('')
+        return [self.CANCEL, self.OK]
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if self.password.get() != 'FUCKIT':
+            self.message.set('Sorry, wrong password.')
+            return self.get_result(close=False)
+
+        asset = self._asset
+        self._extras.remove(self._extra_file.name())
+        return self.get_result(goto=asset.oid())
+
+
+class EditExtraFileAction(ExtensionBasedEditAction):
+
+    _file = flow.Parent()
+    EDITOR_NAME = 'Extra File Editor'
+
+    def _get_edited_path(self, button):
+        return self._file.path()
+
+
+class ExtraFile(ReversionFile):
+
+    basename = flow.Param('')
+    extension = flow.Param('')
+
+    open = flow.Child(EditExtraFileAction)
+
+    remove = flow.Child(RemoveExtraFileAction).ui(hidden=True)
+
+    def path_extension(self):
+        return self.extension.get()
+
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+        return self.basename.get() + ext
+
+    def _fill_ui(self, ui):
+        if self.extension.get() in ('ma', 'mb', ):
+            ui['icon'] = 'maya'
+        elif self.extension.get() in ('jpeg', 'png', 'tiff', 'exr', 'jpg', 'gif'):
+            ui['icon'] = 'image'
+
+
+class ImportExtraFileAction(SmksAction):
+
+    _asset = flow.Parent(2)
+    _extras = flow.Parent()
+
+    file = flow.SessionParam('').ui(editor='path')
+    destination_name = flow.SessionParam('').ui(editor='path', placeholder='Original filename by default')
+
+    OK = 'Import'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Import an extra resources to %s" % self._asset.name())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if not os.path.isfile(self.file.get()):
+            self.message.set("<font color='orange'>This file is not valid</font>")
+            return self.get_result(close=False)
+        self._extras.import_file(self.file.get(), self.destination_name.get())
+
+
+class ExtraSourcesFolder(SmksMap, FolderMixin):
+
+    _asset = flow.Parent()
+    _next_id = flow.IntParam(1)
+
+    add_extra = flow.Child(ImportExtraFileAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return ExtraFile
+
+    def columns(self):
+        return ["Name"]
+
+    def _fill_row_cells(self, row, item):
+        ext = ('.' + item.extension.get()) if item.extension.get() else ''
+        row["Name"] = item.basename.get() + ext
+
+    def _get_next_id(self):
+        new_id = self._next_id.get()
+        self._next_id.incr()
+        return new_id
+
+    def import_file(self, file_path, destination_name=''):
+        import shutil
+
+        file_id = self._get_next_id()
+        if not destination_name:
+            destination_name=os.path.basename(file_path)
+        else:
+            if '.' not in destination_name and '.' in os.path.basename(file_path):
+                destination_name += os.path.splitext(file_path)[-1]
+        file = self.add('E%s_%i' % (destination_name.replace('-', '').replace(' ', '_').split('.', 1)[0], file_id,))
+        basename, ext = os.path.splitext(destination_name)
+        file.basename.set(basename)
+        file.extension.set(ext[1:])
+        file.do_add_to_reversion()
+        with open(file.path(), 'w') as fp:
+            fp.write('\n')
+
+        shutil.copyfile(file_path, file.path())
+        self.touch()
+        return file
 
 
 class PublishAllAction(PublishScenesAction):
@@ -228,6 +364,8 @@ class Asset(SmksObject, FolderMixin):
     shad_render = flow.Child(ShadRender)
     shad_anim = flow.Child(ShadAnim).ui(label='Actor')
 
+    extras = flow.Child(ExtraSourcesFolder)
+
     sources = flow.Child(AssetSourcesFolder)
 
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
@@ -292,6 +430,9 @@ class Asset(SmksObject, FolderMixin):
             self.asset_cofig.has_hair.set(self.hair.scene.exists.get())
 
         logger(" Sync Settings of", self.oid(), "done")
+
+    def get_extra_files(self):
+        return [extra.path() for extra in self.extras.mapped_items()]
 
 
 class _CrossProjectAssetRef_(Asset.ref_type()):
@@ -367,6 +508,7 @@ class AssetConfig(SmksObject):
     
     def get_render_camera_name(self):
         return None
+
 
 class BakableAssetConfig(AssetConfig):
 

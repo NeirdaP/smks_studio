@@ -14,7 +14,10 @@ from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, Comp
 
 from ...utils.flow_utils import SyncWithDiskAction
 
-from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+try:
+    from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+except ImportError:
+    InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
 
 
 class _CreateAssetAction(flow.Action):

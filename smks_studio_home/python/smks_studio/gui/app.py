@@ -6,7 +6,7 @@ from logging.handlers import SMTPHandler
 
 from six import text_type as unicode
 
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret import flow
 from kabaret.flow.object import Root
@@ -19,6 +19,9 @@ from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
 
 from kabaret.flow_button_pages import button_home
+from kabaret.app.ui.gui.widgets.editors import editor_factory
+
+from smks_kabaret.editors.path_editor import PathEditor
 
 from .style import SmksStyle
 from .subtitlebar import CustomTitleBar
@@ -26,7 +29,6 @@ from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
 
 from smks_studio.flow.common.user import Users, User
-
 
 from smks_studio.resources import gui as _ # Import resources, Do not remove
 from smks_studio.resources import flow as _
@@ -468,7 +470,6 @@ class SmksFlow(Flow):
         from smks_studio.utils import rreload
 
         if project_name in self.project_roots:
-            exec(open(r"P:\DEV\update_smks.py").read(), {}, {})
             project_module = self.project_roots[project_name].project().__module__
             self.flush_projects()
             rreload(project_module)
@@ -828,6 +829,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
         self._current_view = None
+        try:
+            os.makedirs(self.LOG_PATH)
+        except OSError:
+            pass
 
     def start_log(self, debug):
         import logging
@@ -929,6 +934,14 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self.main_window_manager.install()
 
         mw.resize(950, 700)
+        mw.setGeometry(
+            QtWidgets.QStyle.alignedRect(
+                QtCore.Qt.LeftToRight,
+                QtCore.Qt.AlignCenter,
+                mw.size(),
+                app.desktop().availableGeometry()
+            )
+        )
 
         self.start_log(self.debug_mode)
         timer = QtCore.QTimer(self.main_window_manager.main_window)
@@ -937,6 +950,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
+
+        editor_factory().register_editor_type(PathEditor)
 
         while 1:
             try:
@@ -1005,6 +1020,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self.add_view(type_name)
         type_name = self.register_view_type(SmksNewsFeed)
         self.add_view(type_name)
+
+        if script_view:
+            type_name = self.register_view_type(script_view)
+            self.add_view(type_name, hidden=True)
 
     def _create_actors(self):
         '''
