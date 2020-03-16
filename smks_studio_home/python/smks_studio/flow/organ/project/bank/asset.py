@@ -4,11 +4,11 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksMap
 
 
 # smks_studio.flow.organ imports
-from ...file.reversion_file import PublishScenesAction
+from ...file.reversion_file import PublishScenesAction, ReversionFile
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
 
@@ -89,6 +89,44 @@ class AssetSourcesFolder(Browser):
 
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
+
+
+class ExtraFile(ReversionFile):
+
+    basename = flow.Param('')
+    extension = flow.Param('')
+
+    def path_extension(self):
+        return self.extension.get()
+
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+        return self.basename.get() + ext
+
+    def _fill_ui(self, ui):
+        if self.extension.get() in ('ma', 'mb', ):
+            ui['icon'] = 'maya'
+
+
+class AddExtraFileAction(flow.Action):
+
+    name = flow.SessionParam('')
+    type = flow.Param('')
+
+    def needs_dialog(self):
+        return True
+
+
+class ExtraSourcesFolder(SmksMap, FolderMixin):
+
+    _asset = flow.Parent()
+
+    add_extra = flow.Child(AddExtraFileAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return ExtraFile
 
 
 class PublishAllAction(PublishScenesAction):
@@ -227,6 +265,8 @@ class Asset(SmksObject, FolderMixin):
     hair = flow.Child(Hair)
     shad_render = flow.Child(ShadRender)
     shad_anim = flow.Child(ShadAnim).ui(label='Actor')
+
+    extras = flow.Child(ExtraSourcesFolder)
 
     sources = flow.Child(AssetSourcesFolder)
 
@@ -367,6 +407,7 @@ class AssetConfig(SmksObject):
     
     def get_render_camera_name(self):
         return None
+
 
 class BakableAssetConfig(AssetConfig):
 
