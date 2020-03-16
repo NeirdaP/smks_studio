@@ -147,7 +147,7 @@ class FrameRateValue(ImageSettingsValue):
 class ColorSpaceValue(ImageSettingsValue):
 
     def get_image_setting(self, image_settings):
-        return image_settings.color_space.delivery_space.get()
+        return image_settings.color_space.rendering_space.get()
 
 
 class WidthValue(ImageSettingsValue):

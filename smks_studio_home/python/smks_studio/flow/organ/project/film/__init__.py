@@ -193,8 +193,6 @@ class CreateFilmAction(flow.Action):
         self._films.touch()
 
 
-
-
 class FilmChoice(flow.values.ChoiceValue):
 
     _films = flow.Parent(2)
@@ -225,6 +223,10 @@ class ChangeFilmTypeAction(flow.Action):
             return
         if self.film_type.get_type() != self._films.get_mapped_type(self.film.get()):
             self._films.change_type(self.film.get(), self.film_type.get_type())
+            film = self._films.get_mapped(self.film.get())
+            film.sequences.change_type(None, None)
+            for sequence in film.sequences.mapped_items():
+                sequence.shots.change_type(None, None)
 
 
 class RemoveFilmAction(flow.Action):
@@ -267,19 +269,6 @@ class Films(SmksMap, FolderMixin):
     def add(self, name, object_type=None):
         film = super(Films, self).add(name, object_type)
         return film
-
-    def change_type(self, mapped_name, object_type):
-        if not self._mapped_types.has_key(mapped_name):
-            raise ValueError("Cannot find %r in %r" % (mapped_name, self.oid()))
-        try:
-            self._mng.destroy_child(mapped_name)
-        except flow.MissingChildError:
-            pass
-        qualified_type_name = self._mng.get_qualified_type_name(object_type)
-        self._mapped_types.set_key(mapped_name, qualified_type_name)
-
-    def get_mapped_type(self, mapped_name):
-        return self._mapped_types.get_key(mapped_name)
 
     def columns(self):
         return ['Name']

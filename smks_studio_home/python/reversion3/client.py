@@ -298,7 +298,10 @@ class Client(object):
             rev_to_entry[rev] = entry
             
         # get all the versions and associate each one to the revision is points to
-        vers = os.listdir(self.vers_path)
+        try:
+            vers = os.listdir(self.vers_path)
+        except OSError:
+            return []
         for ver in vers:
             rev = self.get_version_revision(ver)
             try:
@@ -343,7 +346,10 @@ class Client(object):
         '''
         if not force_read and self._locker is not None:
             return self._locker
-        lock_files = os.listdir(self.lock_path)
+        try:
+            lock_files = os.listdir(self.lock_path)
+        except OSError:
+            return None
         self._locker = lock_files and lock_files[0] or None
         return self._locker
         

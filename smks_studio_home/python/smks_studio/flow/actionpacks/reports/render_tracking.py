@@ -2,8 +2,10 @@
 
 from kabaret import flow
 
-from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
-
+try:
+    from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+except ImportError:
+    InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
 
 class RenderTrackingGrid(InGridConfig):
 

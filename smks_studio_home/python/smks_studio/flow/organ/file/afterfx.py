@@ -32,6 +32,7 @@ class InitializeScriptAction(flow.Action):
             height=image_settings.height.get(),
             frame_rate=image_settings.frame_rate.get(),
             pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
+            color_space=image_settings.color_space.rendering_space.get() if image_settings.color_space.active.get() else '',
         )
 
     def run(self, button):
@@ -90,6 +91,7 @@ class AfterFXScript(ReversionFile):
         import logging
         import codecs
         from smks_studio.flow.organ.organ_procs import afterfx
+        from smks_studio.flow.organ.utils.process import watch_process
 
         worker_path =  os.path.abspath(str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')))
         exe_path = self.edit._get_executable('')
@@ -104,7 +106,11 @@ class AfterFXScript(ReversionFile):
         args = ', '.join(["'%s'" % a for a in args])
         args = [exe_path, '-m', '-s', str("var args=[%s]; $.evalFile('%s');" % (args, worker_path.replace('\\', '/')))]
         logging.getLogger('kabaret.smks_studio').debug("Exec %s" % ' '.join(args))
-        return_code = subprocess.call(args)
+
+        try:
+            return_code = watch_process(subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE))
+        except:
+            return_code = -1
 
         try:
             self._handle_error(error_path, return_code)

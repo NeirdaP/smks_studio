@@ -18,7 +18,7 @@ app.preferences.savePrefAsLong("Import Options Preference Section", "Import Opti
                                 comp_settings['frame_rate'], PREFType.PREF_Type_MACHINE_INDEPENDENT);
 app.project.timeDisplayType = TimeDisplayType.FRAMES;
 
-if (comp_settings['color_space'])
+if (comp_settings['color_space'] != undefined)
 {
     color_space = comp_settings['color_space'];
     color_spaces = app.project.listColorProfiles();

@@ -1,5 +1,5 @@
 
-def watch_process(process, on_process_ended, timeout=-1):
+def watch_process(process, on_process_ended=None, timeout=-1):
     """
     Watch a process created by subprocess module and call a function at the end of the process
     :param process:
@@ -35,11 +35,14 @@ def watch_process(process, on_process_ended, timeout=-1):
     except (OSError, IOError, RuntimeError):
         import traceback
         traceback.print_exc()
-        on_process_ended(process, False)
+        if on_process_ended:
+            on_process_ended(process, False)
         if process and process.returncode is None:
             try:
                 process.terminate()
             except OSError:
                 pass
         raise
-    on_process_ended(process, True)
+    if on_process_ended:
+        on_process_ended(process, True)
+    return process.returncode
