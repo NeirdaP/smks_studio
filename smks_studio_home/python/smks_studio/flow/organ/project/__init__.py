@@ -60,6 +60,33 @@ class User(SmksObject):
     pass
 
 
+class AddAssetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            asset = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset:
+                    self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
+
+
 class Team(flow.DynamicMap):
 
     ICON = ('icons.gui', 'group-profile-users')
@@ -255,4 +282,8 @@ class OrganProject(SmksObject, FolderMixin):
     def object_from_path(self, path):
         repo_path = os.path.realpath(self.admin.reversion.get_repo_path(linux=False))
         path = path.replace(repo_path, self.path())
+        basename = os.path.basename(path)
+        if '=' in basename:
+            basename = basename.split('=', 1)[-1]
+            path = os.path.join(os.path.dirname(path), basename)
         return super(OrganProject, self).object_from_path(path)

@@ -777,9 +777,9 @@ class PullAction(RunJobAction):
         if result:
             return result.update(self.get_result(goto=self._file.oid()))
         return self.get_result(goto=self._file.oid())
-
-    def allow_context(self, context):
-        return self._file.path_extension() == ".aep"  # for now allow push/pull only for afterFX
+    #
+    # def allow_context(self, context):
+    #     return self._file.path_extension() == ".aep"  # for now allow push/pull only for afterFX
 
 
 class UpdateLocalDependencies(RunJobAction):
@@ -887,7 +887,8 @@ class PushAction(RunJobAction):
         return self.get_result(goto=self._file.oid())
 
     def allow_context(self, context):
-        return self._file.path_extension() == ".aep"  # for now allow push/pull only for afterFX
+        return self._file.local_mode.get()
+        # return self._file.path_extension() == ".aep"  # for now allow push/pull only for afterFX
 
 
 class PullJob(OrganLocalJob):
@@ -915,7 +916,7 @@ class PullJob(OrganLocalJob):
 
         worker.set_progress(0, 100, 'Pulling')
         if len(self._file.local_pulled_dependencies) and self._file.local_mode.get() and not self.force.get():
-            thread = self._file.update_local_dependencies(False, functools.partial(self.watch_progress, worker))
+            thread = self._file.update_local_dependencies(self.force.get(), functools.partial(self.watch_progress, worker))
             thread.join()
         else:
             self._file.local_pulled_dependencies.clear()
@@ -1069,7 +1070,7 @@ class File(SmksObject, FileMixin):
                 if not data:
                     break
                 try:
-                    data.decode('utf-8')  # from binary to text
+                    data = data.decode('utf-8')  # from binary to text
                 except UnicodeError:
                     current_content.append('\n')
                     current_text = ''.join(current_content).strip()
@@ -1080,7 +1081,7 @@ class File(SmksObject, FileMixin):
                         match = begin_matcher.search(current_text)
                         if match:
                             start, end = match.start(0), match.end(0)
-                            current_content = current_content[start/step:]
+                            current_content = current_content[start//step:]
                             if start <= step:
                                 current_text = current_text[start:]
                             else:
@@ -1096,7 +1097,7 @@ class File(SmksObject, FileMixin):
                         if end < limit:
                             dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
                     if end and end >= limit:
-                        current_content = current_content[start/step:]
+                        current_content = current_content[start//step:]
                     else:
                         current_content = []
                         current_start = fp.tell()
@@ -1195,13 +1196,14 @@ class File(SmksObject, FileMixin):
         :param replacements: dict of (file position, iterable replacements (old, new))
         """
         from . import targeted_search_n_replace
+        import codecs
 
         result = []
         targeted_search_n_replace(self.filename.get(), replacements, result, progress_visitor)
         if progress_visitor:
             progress_visitor(99, "Writing file %r" % self.filename.get())
         if result:
-            with open(self.filename.get(), 'wb') as fp:
+            with codecs.open(self.filename.get(), "wb", "utf-8") as fp:
                 for data in result:
                     fp.write(data)
 
@@ -1229,21 +1231,24 @@ class File(SmksObject, FileMixin):
             if_exists_behavior = UPDATE_IF_EXISTS
 
         try:
+            os.makedirs(destination_path)
+        except OSError:
+            pass
+        try:
             if os.path.isfile(path):
                 new_path = copy_file(path, destination_path,
                                      destination_name=os.path.basename(path).replace("=", "__"),
-                                     if_exists_behavior=if_exists_behavior, logger=logger.debug)
+                                     if_exists_behavior=if_exists_behavior, logger=logger.info)
             else:
                 new_path = copy_folder(path, destination_path,
                                        destination_name=os.path.basename(path).replace("=", "__"),
-                                       if_exists_behavior=if_exists_behavior, logger=logger.debug)
-        except (IOError, shutil.Error):
+                                       if_exists_behavior=if_exists_behavior, logger=logger.info)
+        except (IOError, shutil.Error) as e:
+            logger.warning(str(e))
             new_path = pattern
         else:
             if dependency.is_seq():
                 new_path = os.path.join(new_path, os.path.basename(pattern))
-            else:
-                new_path = os.path.join(os.path.dirname(new_path), os.path.basename(pattern))
             new_path = separator.join(new_path.replace('\\', '/').split('/'))
         return new_path
 
@@ -1262,7 +1267,9 @@ class File(SmksObject, FileMixin):
             progress_visitor((100*i)/end, "Copying %r into %r" % (dependency.full_path.get(), destination_path))
             if not checker or checker(dependency):
                 new_path = self.copy_dependency(destination_path, dependency, force)
+                progress_visitor((100 * (i+0.5)) / end, "Done.")
             else:
+                progress_visitor((100 * (i+0.5)) / end, "Skipped.")
                 new_path = dependency.pattern.get()
             if os.path.exists(new_path):
                 replacements.add((dependency.pattern.get(), new_path))
