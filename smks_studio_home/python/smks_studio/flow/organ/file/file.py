@@ -119,22 +119,24 @@ class DependencyItem(BrowserItem):
             self.SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%0\dd|\d+)\.')
 
         first, last = -1, -1
-        if not path.endswith('mov') and not path.endswith('avi'):
+        basename = os.path.basename(path)
+
+        if os.path.splitext(basename)[-1] in ('.jpeg', '.png', '.exr', '.jpg', '.bmp',):
             match = self.SEQ_MATCHER.search(path)
             if match:
-                basename = os.path.basename(path)
-                pattern = self.SEQ_MATCHER.sub(r'.(\d+).', basename)
-                frame_finder = re.compile(pattern)
+                pattern = self.SEQ_MATCHER.sub(r'.(\\d+).', basename)
+                if r'\d' in pattern:
+                    frame_finder = re.compile(pattern)
 
-                for file in os.listdir(directory):
-                    match = frame_finder.match(file)
-                    if match:
-                        frame = int(match.group(1))
-                        if frame > last or last < 0:
-                            last = frame
-                        if frame < first or first < 0:
-                            first = frame
-                            abs_path = os.path.abspath(os.path.join(directory, file))
+                    for file in os.listdir(directory):
+                        match = frame_finder.match(file)
+                        if match:
+                            frame = int(match.group(1))
+                            if frame > last or last < 0:
+                                last = frame
+                            if frame < first or first < 0:
+                                first = frame
+                                abs_path = os.path.abspath(os.path.join(directory, file))
         self.first.set(first)
         self.last.set(last)
         self.full_path.set(abs_path)
