@@ -8,6 +8,7 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksDocumented
+from smks_kabaret.values import UserValue
 
 from .prod.refs import Refs
 from .prod.prod import Prods
@@ -58,6 +59,33 @@ class CustomBrowser(Browser):
 
 class User(SmksObject):
     pass
+
+
+class AddAssetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            asset = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset:
+                    self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
 
 
 class Team(flow.DynamicMap):
@@ -135,7 +163,7 @@ class OrganProject(SmksObject, FolderMixin):
     edith = flow.Child(Edith)
     batches_map = flow.Child(BatchesMap)
     store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
-    local_store = flow.Param(None).ui(hidden=True)
+    local_store = flow.Param(None, UserValue).ui(hidden=True)
 
     muster = flow.Child(Muster)
 
@@ -157,10 +185,9 @@ class OrganProject(SmksObject, FolderMixin):
                 os.listdir(self.path_dirname())
             except:
                 raise RuntimeError('Access not allowed to project %r' % self.name())
-        if not self.local_store.get():
-            self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
-        if not self.local_store.get():
-            self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), self.name() + "Work"))
+        if not self.local_store.get() and self.local_store.get() is not None:
+            self.local_store.set(None)
+        self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
 
     def compute_child_value(self, child_value):
         if child_value is self.thumbnail:
@@ -194,7 +221,7 @@ class OrganProject(SmksObject, FolderMixin):
         return self.path()
 
     def local_path(self):
-        return self.local_store.get()
+        return self.local_store.get() or os.path.join(os.path.expanduser("~"), "K", self.name() + "Work")
 
     def local_trash_path(self):
         trash_path = os.path.join(self.local_path(), '.trash')
@@ -255,4 +282,8 @@ class OrganProject(SmksObject, FolderMixin):
     def object_from_path(self, path):
         repo_path = os.path.realpath(self.admin.reversion.get_repo_path(linux=False))
         path = path.replace(repo_path, self.path())
+        basename = os.path.basename(path)
+        if '=' in basename:
+            basename = basename.split('=', 1)[-1]
+            path = os.path.join(os.path.dirname(path), basename)
         return super(OrganProject, self).object_from_path(path)
