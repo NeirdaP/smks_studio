@@ -132,10 +132,28 @@ class EditExtraFileAction(ExtensionBasedEditAction):
         return self._file.path()
 
 
+class DepartmentsChoices(flow.values.MultiChoiceValue):
+
+    ANIM, LIGHTING, FX = 'Anim', 'Lighting', 'Compo'
+    CHOICES = [
+        ANIM,
+        LIGHTING,
+        FX
+    ]
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES
+
+
 class ExtraFile(ReversionFile):
+
+    ICON = 'file'
 
     basename = flow.Param('').ui(editable=False)
     extension = flow.Param('').ui(editable=False)
+
+    departments = flow.Param([], DepartmentsChoices)
 
     open = flow.Child(EditExtraFileAction)
 
@@ -184,6 +202,8 @@ class ImportExtraFileAction(SmksAction):
 
 class ExtraSourcesFolder(SmksMap, FolderMixin):
 
+    ICON = 'file'
+
     _asset = flow.Parent()
     _next_id = flow.IntParam(1)
 
@@ -199,6 +219,10 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
     def _fill_row_cells(self, row, item):
         ext = ('.' + item.extension.get()) if item.extension.get() else ''
         row["Name"] = item.basename.get() + ext
+
+    def _fill_row_style(self, style, item, row):
+        if item.extension.get() in ('ma', 'mb'):
+            style["icon"] = 'maya'
 
     def _get_next_id(self):
         new_id = self._next_id.get()
@@ -433,8 +457,11 @@ class Asset(SmksObject, FolderMixin):
 
         logger(" Sync Settings of", self.oid(), "done")
 
-    def get_extra_files(self):
-        return [extra.path() for extra in self.extras.mapped_items()]
+    def get_extra_files(self, department=None):
+        result = self.extras.mapped_items()
+        if department:
+            result=[extra for extra in result if department in extra.departments.get()]
+        return [extra.path() for extra in result]
 
 
 class _CrossProjectAssetRef_(Asset.ref_type()):
