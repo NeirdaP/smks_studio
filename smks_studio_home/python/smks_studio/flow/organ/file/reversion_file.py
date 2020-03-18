@@ -1232,7 +1232,8 @@ class PushAndPublishJob(PushJob):
 
         worker.set_progress(20, nb_step, 'Pushing')
         self._file.push_to_remote(self.remove_local.get(),
-                                  lambda progress, message: self.watch_progress(worker, 20 + progress * 55, message))
+                                  lambda progress, message:
+                                  self.watch_progress(worker, 20 + progress * 0.55, message))
 
         worker.set_progress(80, nb_step, "Publish.")
         result = None
@@ -1421,6 +1422,7 @@ class ReversionFile(_Reversion_MIXIN, File):
                 sum_up += "<br/>\n<font color='#AB5'>Local Mode Activated (Dependencies in local disk)</font>"
             self.sum_up.set("<h4>%s</h4>" % sum_up)
         else:
+            
             return super(ReversionFile, self).compute_child_value(child_value)
         
     def summary(self):

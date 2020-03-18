@@ -134,8 +134,8 @@ class EditExtraFileAction(ExtensionBasedEditAction):
 
 class ExtraFile(ReversionFile):
 
-    basename = flow.Param('')
-    extension = flow.Param('')
+    basename = flow.Param('').ui(editable=False)
+    extension = flow.Param('').ui(editable=False)
 
     open = flow.Child(EditExtraFileAction)
 
@@ -162,7 +162,7 @@ class ImportExtraFileAction(SmksAction):
     _extras = flow.Parent()
 
     file = flow.SessionParam('').ui(editor='path')
-    destination_name = flow.SessionParam('').ui(editor='path', placeholder='Original filename by default')
+    destination_name = flow.SessionParam('').ui(placeholder='Original filename by default')
 
     OK = 'Import'
 
@@ -207,6 +207,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
 
     def import_file(self, file_path, destination_name=''):
         import shutil
+        import time
 
         file_id = self._get_next_id()
         if not destination_name:
@@ -219,6 +220,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
         file.basename.set(basename)
         file.extension.set(ext[1:])
         file.do_add_to_reversion()
+        time.sleep(1)
         with open(file.path(), 'w') as fp:
             fp.write('\n')
 

@@ -24,6 +24,12 @@ class WriteTee(object):
         self._fh.write(text)
         self._orig.write(text)
 
+    def writelines(self, lines):
+        for line in lines:
+            text = self._prefix + line
+            self._fh.write(text)
+            self._orig.write(text)
+
     def flush(self):
         self._fh.flush()
         self._orig.flush()
