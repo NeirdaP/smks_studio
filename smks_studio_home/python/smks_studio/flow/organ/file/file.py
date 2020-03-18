@@ -1273,7 +1273,7 @@ class File(SmksObject, FileMixin):
             else:
                 progress_visitor((100 * (i+0.5)) / end, "Skipped.")
                 new_path = dependency.pattern.get()
-            if os.path.exists(new_path):
+            if os.path.exists(os.path.dirname(new_path)):
                 replacements.add((dependency.pattern.get(), new_path))
         return replacements
 
