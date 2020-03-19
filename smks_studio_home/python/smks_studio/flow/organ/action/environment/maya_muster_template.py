@@ -553,6 +553,8 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         return MTemplateAPI.MTemplateError()
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
+        if not self.session:
+            self.session = self.WorkerSession(job)
         environment = existingEnvironment
         smks_path = install_python_environment(job=job)
 
@@ -565,9 +567,10 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         PYTHONPATH.append(smks_path)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
+        environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))
+        environment.setValue('KABARET_ENVIRONMENT_OID', self.session.env_oid)
 
         return environment
-
 
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
         renderCmd = "-r vray"

@@ -56,7 +56,8 @@ class ErrorCatcher(QtWidgets.QLineEdit):
         menu.addMenu(std_menu)
         menu.exec_(event.globalPos())
         menu.deleteLater()
-        
+
+
 class DockTitleBar(QtWidgets.QWidget):
     def __init__(self, main_window, dock, view):
         super(DockTitleBar, self).__init__(dock)

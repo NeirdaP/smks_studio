@@ -41,19 +41,40 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         install_python_environment()
 
         from kabaret.app.session import KabaretSession
+        from kabaret.app.actors.flow import Flow
+        from kabaret.app.actors.flow.actor import ProjectRegistryValueStore
+
+        class WorkerFlow(Flow):
+            def __init__(self, session, **kwargs):
+                super(WorkerFlow, self).__init__(session, **kwargs)
+                self.actor_name = Flow.__name__
+                self._session._register_actor(self)
+                self.users_root = None
+
+            def on_session_connected(self):
+                cluster = self.session().get_actor('Cluster')
+                db = cluster.get_db()
+                cluster_name = cluster.get_cluster_name()
+                self._project_list_value_store = ProjectRegistryValueStore(
+                    db, cluster_name
+                )
+                self.touch_unsubscribe = None
 
         class WorkerSession(KabaretSession):
 
             def __init__(self, job):
                 import json
 
-                super(WorkerSession, self).__init__('KabaretMuster')
+                super(WorkerSession, self).__init__('KabaretNukeMuster')
                 cluster_args = job.attributeGetString("KABARET_CLUSTER_ARGS")
                 cluster_args = json.loads(cluster_args)
 
                 self.cmds.Cluster.connect(*cluster_args)
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
+
+            def _create_actors(self):
+                WorkerFlow(self)
 
             @staticmethod
             def muster_log(message, job=None):
@@ -207,6 +228,9 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         if not self.session:
             self.session = self.WorkerSession(job)
         pathOut.setString(self.session.get_executable(job))
+        if self.session:
+                del self.session
+        self.session = None
         return MTemplateAPI.MTemplateError()
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
@@ -293,13 +317,15 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         return MTemplateAPI.MTemplateError()
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
+        if not self.session:
+            self.session = self.WorkerSession(job)
         environment = existingEnvironment
-        install_python_environment()
+        smks_path = install_python_environment()
 
         import smks_studio.flow.organ.organ_procs.nuke
         NUKE_PATH = []
         if existingEnvironment.hasValue('NUKE_PATH'):
-            NUKE_PATH = existingEnvironment.getValue('NUKE_PATH').split(';')
+               NUKE_PATH = existingEnvironment.getValue('NUKE_PATH').split(';')
         nuke_start = os.path.dirname(smks_studio.flow.organ.organ_procs.nuke.__file__)
         NUKE_PATH.append(os.path.abspath(nuke_start))
         environment.setValue('NUKE_PATH', ';'.join(NUKE_PATH))
@@ -307,8 +333,11 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         PYTHONPATH = []
         if existingEnvironment.hasValue('PYTHONPATH'):
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
-        PYTHONPATH.append(SMKS_PYTHON_PATH)
+        PYTHONPATH.append(smks_path)
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
+        environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))
+        environment.setValue('KABARET_ENVIRONMENT_OID', self.session.env_oid)
+
         return environment
 
     def onApplicationFinder(self, moduleRegExp, moduleTag):
