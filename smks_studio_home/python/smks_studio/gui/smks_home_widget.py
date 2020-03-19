@@ -134,7 +134,7 @@ class ProjectButton(QtWidgets.QPushButton):
             name = name[:20] + '...'
         self.title_lbl.setText(name)
         font = self.font()
-        font.setPointSize(int(thumbnail_width*0.01))
+        font.setPointSize(font.pointSize()*1.2)
         font.setBold(True)
         self.title_lbl.setFont(font)
         self.title_lbl.setMaximumHeight(thumbnail_width*0.5)
