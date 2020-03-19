@@ -321,6 +321,11 @@ class Client(object):
         """
         :return: the last version
         """
+        if not os.path.isdir(self.revs_path):
+            return Entry(
+                0, '', '', '', '', vers=[], file_exists=False,
+                infos=dict()
+            )
         locker = self.get_locker(force_read=True)
         # get all the versions and associate each one to the revision is points to
         rev = sorted(os.listdir(self.revs_path))[-1]
