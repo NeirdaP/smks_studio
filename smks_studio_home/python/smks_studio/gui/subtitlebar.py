@@ -77,7 +77,7 @@ class CustomTitleBar(DockTitleBar):
 
     def sizeHint(self):
         desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
-        return QtCore.QSize(self.width(), desktop_geometry.height()*0.04)
+        return QtCore.QSize(self.width(), 10+desktop_geometry.height()*0.02)
 
     def resizeEvent(self, event):
         super(CustomTitleBar, self).resizeEvent(event)
