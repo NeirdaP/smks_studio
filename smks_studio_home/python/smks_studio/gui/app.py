@@ -109,6 +109,7 @@ class CustomWindowManager(MainWindowManager):
         dock = super(CustomWindowManager, self).create_docked_view_dock(view, hidden, area)
         self._tbs.append(CustomTitleBar(self, dock, view))
         view.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+        dock.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         dock.setFeatures(dock.features() | dock.DockWidgetFloatable)
         return dock
 
@@ -165,11 +166,6 @@ class CustomWindowManager(MainWindowManager):
         for message_args in self._messages:
             self._message_box(*message_args)
         self._messages = []
-
-    def install(self):
-        super(CustomWindowManager, self).install()
-        self.main_window.resize(1000, 1000)
-        self.main_window.move(self.main_window.pos()-QtCore.QPoint(100, 100))
 
 
 class SmksFlowCmds(FlowCmds):
@@ -933,13 +929,15 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         style.apply(mw)
         self.main_window_manager.install()
 
-        mw.resize(950, 700)
+        desktop_geometry = app.desktop().availableGeometry()
+
+        mw.resize(desktop_geometry.width()*0.7, desktop_geometry.height()*0.75)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
                 QtCore.Qt.AlignCenter,
                 mw.size(),
-                app.desktop().availableGeometry()
+                desktop_geometry
             )
         )
 
