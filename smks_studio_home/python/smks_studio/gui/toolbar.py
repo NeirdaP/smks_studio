@@ -36,8 +36,9 @@ class SmksSessionToolBar(SessionToolBar):
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
 
-        self.buttons = [self.connect_btn, self.message_btn, self.launcher_btn,
-                        self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn]
+        self.buttons = [self.message_btn, self.launcher_btn,
+                        self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn,
+                        self.connect_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
         self.change_profile_action = QtWidgets.QAction(self)
@@ -245,7 +246,7 @@ class SmksSessionToolBar(SessionToolBar):
             return
 
         dialog = QDialog(self.parentWidget())
-        dialog.setWindowTitle('Send a message to Kabaret user(s)')
+        dialog.setWindowTitle('Change User')
         main_layout = QVBoxLayout()
         form_layout = QFormLayout()
         form_layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
