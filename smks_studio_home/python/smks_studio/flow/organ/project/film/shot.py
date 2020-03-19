@@ -238,10 +238,10 @@ class Shot(GenericShot):
             return result
         return super(Shot, self).object_from_path(path)
 
-    def get_casting_extra_files(self):
+    def get_casting_extra_files(self, department=False):
         extra_files = dict()
         for casting_item in self.casting.mapped_items():
-            extra_files[casting_item.namespace.get()+'_EXTRA'] = casting_item.asset.get().get_extra_files()
+            extra_files[casting_item.namespace.get()+'_EXTRA'] = casting_item.asset.get().get_extra_files(department)
         return extra_files
 
 

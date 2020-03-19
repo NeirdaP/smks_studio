@@ -905,6 +905,12 @@ class _Reversion_MIXIN(object):
         return None
 
     def do_validate(self, revision_name):
+        import shutil
+        if not revision_name:
+            path = self.path()
+            valid_name = 'VALID=' + os.path.basename(path)
+            shutil.copyfile(path, os.path.join(os.path.dirname(path), valid_name))
+            return
         rvs = self.get_client()
         msg, ok = rvs.set_version('VALID', revision_name)
         if not ok:

@@ -74,22 +74,24 @@ class SmksSessionToolBar(SessionToolBar):
 
         sep_action = self.insertSeparator(actions[4])
         for button in self.buttons:
+            button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
             self.insertWidget(sep_action, button)
-        self.setMinimumHeight(50)
+        self.setMinimumHeight(30)
 
     def resizeEvent(self, event):
-        size = event.size().height() * 0.7
+        size = event.size().height() * 0.8
 
         for button in self.buttons:
-            button.setMinimumSize(size, size)
+            button.setMaximumSize(size, size)
             button.resize(size, size)
+            button.setIconSize(button.icon().actualSize(button.size()*0.65))
 
         if self.user_pix:
             size = event.size().height() * 0.9
             self.icon_lbl.setPixmap(
                 self.user_pix.scaled(size*0.7, size*0.7, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation))
             self.icon_lbl.setMaximumSize(QtCore.QSize(size, size))
-            self.icon_lbl.setStyleSheet("border-radius: %dpx;" % int(size*0.375))
+            self.icon_lbl.setStyleSheet("border-radius: %dpx;" % int(size*0.33))
         else:
             self.icon_lbl.setVisible(False)
         super(SmksSessionToolBar, self).resizeEvent(event)
@@ -97,7 +99,7 @@ class SmksSessionToolBar(SessionToolBar):
     def init_btns(self):
         from smks_studio.flow.common.user import UserType
 
-        size = self.height()
+        size = self.height() * 0.8
 
         icon = resources.get_icon(('icons.gui', 'supa_network'))
         self.supa_network_btn.setIcon(icon)
@@ -137,8 +139,8 @@ class SmksSessionToolBar(SessionToolBar):
 
         for btn in self.buttons:
             btn.resize(size, size)
-            btn.setMinimumSize(size, size)
-            btn.setIconSize(icon.actualSize(btn.size()))
+            btn.setMaximumSize(size, size)
+            btn.setIconSize(icon.actualSize(btn.size()*0.8))
 
         self.show_color_dialog_action.setText("Customize Colors...")
         self.change_profile_action.setText("Change Picture...")
@@ -150,7 +152,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.load_settings_action.setText("Load Settings...")
         self.reset_settings_action.setText("Reset Settings")
 
-        if getpass.getuser() == "firegreen":
+        if getpass.getuser() in ('firegreen', 'steev', ):
             self.menu.addAction(self.show_color_dialog_action)
             self.menu.addAction(self.change_profile_action)
             self.menu.addAction(self.change_style_action)

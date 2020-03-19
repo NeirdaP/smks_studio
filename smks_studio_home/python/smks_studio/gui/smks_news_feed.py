@@ -476,13 +476,23 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         title_bar = self._dock.titleBarWidget()
         self._dock.setTitleBarWidget(GhostTitleBar(self._main_window_manager, self._dock, self))
-        title_bar.deleteLater()
-        self._dock.setMaximumSize(9999, 200)
-        self._dock.setMinimumSize(0, 30)
+        if title_bar:
+            title_bar.deleteLater()
+        self._dock.setMaximumSize(9999, 60)
+        self._dock.setMinimumSize(0, 20)
+        self.setMaximumSize(9999, 140)
+        self.setMinimumSize(0, 35)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        self._dock.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
 
         # This is needed for layout state
         # Multi instance view types must use another policy
         self._dock.setObjectName(self.view_id())
+
+    def showEvent(self, event):
+        super(SmksNewsFeed, self).showEvent(event)
+        self.resize(self.sizeHint())
+        self._dock.setMaximumSize(9999, 150)
 
     def receive_event(self, event, data):
         if event == "news_touched":
@@ -600,6 +610,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._information_item.setDefaultTextColor(QtGui.QColor(news.get("message_color", 0xeeeeee)))
 
     def current_link(self):
+        if not self._news:
+            return None
         return self._news[self._current_news_index].get("link")
 
     def player_error(self):
@@ -633,7 +645,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                                                        QtGui.QFontMetrics(self.font()).width(self._information_item.toPlainText()), 0))
 
     def sizeHint(self):
-        return QtCore.QSize(1000, 60)
+        return QtCore.QSize(1000, 30)
 
     def adjust_media_size(self):
         if self._media_item:

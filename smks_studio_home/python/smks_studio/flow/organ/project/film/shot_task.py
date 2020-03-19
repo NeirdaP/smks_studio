@@ -9,8 +9,11 @@ from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.organ.task import Task
 from ...file.maya import MayaScene
-from ...action.maya_client_actions import UseCurrentSceneAsWorkAction
 from ...file.reversion_file import ReVersionHistoryEntry
+
+from ...action.maya_client_actions import (
+    MayaContext, UseCurrentSceneAsWorkAction
+)
 
 
 class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
@@ -21,12 +24,13 @@ class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
         return self._revision._file
 
 
-class MayaContextForRevision(SmksObject):
+class MayaContextForRevision(MayaContext):
 
     _revision = flow.Parent()
 
     revision_date = flow.Computed().ui(editor="label", label="")
     use_current_scene_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+    supa_save = flow.Child(MayaContext.supa_save.related_type).ui(hidden=True)
 
     def compute_child_value(self, child_value):
         import time

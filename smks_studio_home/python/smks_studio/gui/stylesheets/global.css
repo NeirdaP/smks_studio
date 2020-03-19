@@ -2,14 +2,45 @@
  color: palette(window-text);
 }
 
+
+/********** Button **************/
+
 QAbstractButton {
     color: palette(button-text);
     border: none;
 }
 
+View QToolButton[square="true"] {
+    border-radius: 0px;
+}
+
+View QToolButton[circle="true"] {
+    border-radius: 15px;
+}
+
+View QToolButton[no_border="true"]{
+    border-color: transparent;
+}
+
+View QToolButton[no_border="true"]:hover {
+    border-color: palette(highlight);
+}
+
+QToolButton[hide_arrow="true"]::menu-indicator {
+    image: none;
+}
+
+QToolButton {
+    padding: 0;
+    margin: 3px;
+    color: palette(button-text);
+}
+
+/********** Fields **************/
+
 QLineEdit, QAbstractViewItem, QAbstractScrollArea, QComboBox, QSpinBox
 {
-    background-color: palette(base);
+    background: palette(base);
     color: palette(text);
     border: solid 1px palette(dark);
 }
@@ -57,7 +88,6 @@ QToolBar QToolButton {
 QDialog, QWidget[dialog='true']
 {
     color: palette(window-text);
-    background: palette(window);
 }
 
 /********** SubWindow **************/
@@ -68,10 +98,13 @@ QDockWidget > QWidget {
     margin: 10px 20px 10px 10px;
 }
 
+QDockWidget > QWidget > QWidget {
+    background: palette(window);
+}
+
 QDockWidget QMenuBar {
     background-color: palette(window);
     border: none;
-    margin: 10px 30px 10px 10px;
 }
 
 QDockWidget QMenuBar:item {
@@ -100,10 +133,6 @@ FlowPage NavigationBar QToolButton {
 
 QTreeView[form_tree="true"] {
     color: palette(window-text);
-    margin-bottom: 6px;
-    border-style: solid;
-    border-top-width: 1px;
-    margin: 10px 30px 10px 10px;
 }
 
 QTreeView[form_tree="true"]::item {
@@ -113,57 +142,9 @@ QTreeView[form_tree="true"]::item {
 
 /********** SubWindow Title **************/
 
-DockTitleBar {
-    padding: 0;
-    border: 0;
-    margin: 0;
-    spacing: 0;
-}
-
-DockTitleBar > QWidget {
+QDockWidget > DockTitleBar > QWidget {
     background-color: palette(mid);
-    margin: 0;
-    margin-top: 5px;
-}
-
-DockTitleBar QLabel {
-}
-
-DockTitleBar QPushButton {
-    margin: 0;
-    padding: 0;
-    border-width: 0;
-    background-color: transparent;
-}
-
-/********** Button **************/
-
-View QToolButton[square="true"] {
-    border-radius: 0px;
-}
-
-View QToolButton[circle="true"] {
-    border-radius: 15px;
-}
-
-View QToolButton[no_border="true"]{
-    border-color: transparent;
-}
-
-View QToolButton[no_border="true"]:hover {
-    border-color: palette(highlight);
-}
-
-QToolButton[hide_arrow="true"]::menu-indicator {
-    image: none;
-}
-
-QToolButton {
-    padding: 1px;
-    height: 22px;
-    min-width: 22px;
-    margin: 2px;
-    color: palette(button-text);
+    border: 1px solid palette(dark);
 }
 
 QHeaderView::section {
@@ -189,7 +170,6 @@ PopupMenu {
 }
 
 PopupMenu QListWidget {
-    background: palette(window);
     border: none;
 }
 
