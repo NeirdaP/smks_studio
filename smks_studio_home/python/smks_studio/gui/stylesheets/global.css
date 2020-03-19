@@ -121,10 +121,12 @@ FlowPage NavigationBar {
     color: palette(window-text);
     border-style: solid;
     border-bottom-width: 1px;
+    margin:0;
 }
 
 FlowPage NavigationBar QToolButton {
-    padding: 0;
+    padding: 2px;
+    margin: 1px;
     color: palette(window-text);
 }
 

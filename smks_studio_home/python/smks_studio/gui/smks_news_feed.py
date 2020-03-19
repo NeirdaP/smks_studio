@@ -453,7 +453,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._scene.addItem(self._information_item)
 
         self._news_timer = QtCore.QTimer(self)
-        self._news_timer.setInterval(self.ANIM_DURATION*1.05)
+        self._news_timer.setInterval(self.ANIM_DURATION*0.9)
         self._news_timer.timeout.connect(self.update_current_news)
 
         self._animation_timer.valueChanged.connect(self._player_looping)
@@ -603,9 +603,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         message = news.get("message", media_path)
         self._information_item.setPlainText(message)
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.75, 0))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.75 -
-                                                       QtGui.QFontMetrics(self.font()).width(self._information_item.toPlainText()), 0))
+        self._text_animation.setPosAt(0, QtCore.QPoint(-self.width()*0.5, self.height()*-0.25))
+        self._text_animation.setPosAt(1, QtCore.QPoint(self.width()*0.2, self.height()*-0.25))
 
         self._information_item.setDefaultTextColor(QtGui.QColor(news.get("message_color", 0xeeeeee)))
 
@@ -640,9 +639,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                             (scroll_bar.pageStep() / -2))
         self.adjust_media_size()
 
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.75, 0))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.75 -
-                                                       QtGui.QFontMetrics(self.font()).width(self._information_item.toPlainText()), 0))
+        self._text_animation.setPosAt(0, QtCore.QPoint(-self.width()*0.5, self.height()*-0.25))
+        self._text_animation.setPosAt(1, QtCore.QPoint(self.width()*0.2, self.height()*-0.25))
 
     def sizeHint(self):
         return QtCore.QSize(1000, 30)
