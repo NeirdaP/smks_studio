@@ -1025,6 +1025,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             type_name = self.register_view_type(script_view)
             self.add_view(type_name, hidden=True)
 
+        if browser_view:
+            type_name = self.register_view_type(browser_view)
+            self.add_view(type_name, hidden=True)
+
     def _create_actors(self):
         '''
         Instanciate the session actors.
