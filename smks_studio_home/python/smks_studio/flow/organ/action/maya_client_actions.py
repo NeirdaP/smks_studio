@@ -1179,7 +1179,7 @@ class ExportVRayAttributesToAsset(flow.Action):
             cmds.file(save=True)
             message.append("<font color='green'>Export of %s succeed</font>" % dest_path)
             if self.publish_n_validate_after_export.get():
-                ok, why = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
+                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
                 if not ok:
                     message.append("<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
                 else:
