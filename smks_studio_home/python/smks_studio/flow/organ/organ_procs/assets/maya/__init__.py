@@ -149,6 +149,8 @@ FETCHED MAYA SETTINGS
     calculated_dar = w / (h * 1.0)
     maya.cmds.setAttr("vraySettings.aspectRatio", calculated_dar)
     maya.cmds.setAttr('vraySettings.imageFormatStr', 'exr', type="string")
+    if 'aces' in settings.get('rendering_color_space', '').lower():
+        maya.cmds.setAttr("vraySettings.rgbColorSpace", 2)
             
 
 def open_new_scene(scene_path, maya_settings, messager):
