@@ -394,7 +394,7 @@ class Environment(flow.Object):
         logging.getLogger('kabaret.smks_studio.maya').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
-            if python_dir not in path or packages_path in path
+            if packages_path in path or python_dir not in path
         ]
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
