@@ -83,6 +83,9 @@ class VrakEdit(EditAction):
     def _get_edited_object(self):
         return self._stage
 
+    def _get_executable(self, button):
+        return sys.executable
+
     def _get_command_args(self, button):
 
         args = [
