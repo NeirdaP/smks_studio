@@ -71,6 +71,12 @@ class ProjectButton(QtWidgets.QPushButton):
 
         layout = QtWidgets.QVBoxLayout()
         self.setLayout(layout)
+        layout.setContentsMargins(2, 2, 2, 10)
+        layout.setSpacing(2)
+
+        desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
+        thumbnail_width = desktop_geometry.width()*0.07
+        status_width = desktop_geometry.width()*0.01
 
         settings = self.get_settings_object()
         settings = settings.as_dict()
@@ -82,7 +88,9 @@ class ProjectButton(QtWidgets.QPushButton):
             if status == 'Archived':
                 status = 'OOP'
             self.status_pict = resources.get('icons.status', status)
-            self.status_pict = QtGui.QPixmap(self.status_pict).scaled(18, 18, QtCore.Qt.KeepAspectRatioByExpanding, QtCore.Qt.SmoothTransformation)
+            self.status_pict = QtGui.QPixmap(self.status_pict).scaled(status_width, status_width,
+                                                                      QtCore.Qt.KeepAspectRatioByExpanding,
+                                                                      QtCore.Qt.SmoothTransformation)
 
         if not thumbnail:
             thumbnail = default_thumbnail
@@ -102,7 +110,8 @@ class ProjectButton(QtWidgets.QPushButton):
                 self.thumbnail = QtGui.QPixmap(thumbnail)
                 self.thumbnail.scaled(256, 256, QtCore.Qt.KeepAspectRatioByExpanding,
                                       QtCore.Qt.SmoothTransformation).save(cached)
-        self.scaled_thumbnail = self.thumbnail.scaled(QtCore.QSize(100,100), QtCore.Qt.KeepAspectRatioByExpanding,
+        self.scaled_thumbnail = self.thumbnail.scaled(QtCore.QSize(thumbnail_width, thumbnail_width),
+                                                      QtCore.Qt.KeepAspectRatioByExpanding,
                                                       QtCore.Qt.SmoothTransformation)
 
         self.thumbnail_lbl = QtWidgets.QLabel(self)
@@ -111,12 +120,13 @@ class ProjectButton(QtWidgets.QPushButton):
         self.status_lbl = QtWidgets.QLabel(self)
 
         self.thumbnail_lbl.setPixmap(self.scaled_thumbnail)
-        self.thumbnail_lbl.setFixedSize(100, 100)
+        self.thumbnail_lbl.setFixedSize(thumbnail_width, thumbnail_width)
 
         self.separator.setLineWidth(1)
         self.separator.setMidLineWidth(3)
         self.separator.setFrameStyle(QtWidgets.QFrame.HLine | QtWidgets.QFrame.Plain)
-        self.separator.setMinimumSize(100, 3)
+        self.separator.setMinimumSize(thumbnail_width*0.75, 3)
+        self.separator.setMaximumSize(thumbnail_width*0.9, 5)
 
         tooltip = "<font color='#FED0AF' style='font-weight:bold;'>%s</font>" % name
         self.setToolTip(tooltip)
@@ -124,18 +134,18 @@ class ProjectButton(QtWidgets.QPushButton):
             name = name[:20] + '...'
         self.title_lbl.setText(name)
         font = self.font()
-        font.setPointSize(int(font.pointSize() * 1.5))
+        font.setPointSize(font.pointSize()*1.2)
         font.setBold(True)
         self.title_lbl.setFont(font)
+        self.title_lbl.setMaximumHeight(thumbnail_width*0.5)
 
         self.status_lbl.setPixmap(self.status_pict)
-        self.status_lbl.setFixedSize(24, 24)
+        self.status_lbl.setFixedSize(status_width, status_width)
 
         layout.addWidget(self.thumbnail_lbl, 80, alignment=QtCore.Qt.AlignCenter)
-        layout.addWidget(self.separator, 5, alignment=QtCore.Qt.AlignCenter)
+        layout.addWidget(self.separator, 2, alignment=QtCore.Qt.AlignCenter)
         layout.addWidget(self.title_lbl, 20, alignment=QtCore.Qt.AlignCenter)
         layout.addWidget(self.status_lbl, 5, alignment=QtCore.Qt.AlignCenter)
-        layout.addStretch(5)
 
         self.clicked.connect(self.goto_project)
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
@@ -229,6 +239,8 @@ class SmksButtonHomePage(ButtonHomePage):
 
         projects_infos = self._get_project_infos()
         self.project_buttons = OrderedDict()
+        desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
+        button_width = desktop_geometry.width()*0.11
 
         if projects_infos:
             area = QtWidgets.QScrollArea(self)
@@ -246,8 +258,8 @@ class SmksButtonHomePage(ButtonHomePage):
             self.project_buttons['All'] = []
             for name, info in projects_infos:
                 status = info['status']
-                b = SmksProjectButton(self, name, info, 200, default_thumbnail)
-                b.setFixedWidth(200)
+                b = SmksProjectButton(self, name, info, button_width, default_thumbnail)
+                b.setFixedWidth(button_width)
                 b.setVisible(False)
                 if status not in self.project_buttons:
                     self.project_buttons[status] = []

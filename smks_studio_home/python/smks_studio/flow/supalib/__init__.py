@@ -35,6 +35,7 @@ class ChangeLibraryPath(flow.Action):
         self._lib.path.set(self.new_path.get())
         self._lib.update_libraries_path()
 
+
 class SupalibProject(flow.Object):
 
     path = flow.Param('UNDEFINED').ui(editable=False).ui(watched=True)

@@ -149,6 +149,8 @@ FETCHED MAYA SETTINGS
     calculated_dar = w / (h * 1.0)
     maya.cmds.setAttr("vraySettings.aspectRatio", calculated_dar)
     maya.cmds.setAttr('vraySettings.imageFormatStr', 'exr', type="string")
+    if 'aces' in settings.get('rendering_color_space', '').lower():
+        maya.cmds.setAttr("vraySettings.rgbColorSpace", 2)
             
 
 def open_new_scene(scene_path, maya_settings, messager):
@@ -724,7 +726,7 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     messager('Bake done in %s' % (alembic_path,))
 
 
-def import_alembic_cache(cache_path, cache_namespace, messager):
+def import_alembic_cache(cache_path, cache_namespace, root_namespace, messager):
     cache_path = cache_path.replace('//', '/')
     messager('Importing Alembic Cache: %s' % (cache_path,))
     messager('Using namespace %r' % (cache_namespace,))
@@ -735,8 +737,6 @@ def import_alembic_cache(cache_path, cache_namespace, messager):
 
     _ensure_alembic_loaded(messager)
 
-    messager("Please wait (This may take a while...)")
-    
     if cache_namespace is None:
         display_layer_name = 'Alembic_Cache'
         class NoContext(object):
@@ -747,29 +747,26 @@ def import_alembic_cache(cache_path, cache_namespace, messager):
             def __exit__(self, *args, **kwargs):
                 pass
         context_generator = NoContext
-        root = '_ASSETS_' # FIXME: this should be a parameter with default value
     else:
         display_layer_name = cache_namespace+'_layer' # YOU CAN HAVE A LAYER W/ SAME NAME AS A NAMESPACE :/ we need a suffix :'(
         context_generator = namespace.context
-        root = cache_namespace+':_ASSETS_' # FIXME: this should be a parameter with default value
-        
+        root_namespace = cache_namespace + (':%s' if root_namespace else '')
+
     with context_generator(cache_namespace):
-        maya.cmds.AbcImport(
-            cache_path,
-            fitTimeRange=True,
-            setToStartFrame=True,
-            mode='import',
-        )
+        if not root_namespace:
+            root_namespace = maya.cmds.group(n=os.path.basename(cache_path).split('.',1)[0], em=True)
+            maya.cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import', reparent=root_namespace)
+        else:
+            maya.cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import')
     maya.cmds.createDisplayLayer(
         name=display_layer_name, makeCurrent=False
     )
-    maya.cmds.editDisplayLayerMembers(
-        display_layer_name, root, noRecurse=False
-    )
-    #maya.cmds.setAttr(display_layer_name+'.visibility', False)
+    if root_namespace:
+        maya.cmds.editDisplayLayerMembers(
+            display_layer_name, root_namespace, noRecurse=False
+        )
     messager("Archive loaded.")
-    
-    return root
+    return root_namespace
 
 def list_shapes_in_namespace(namespace, messager):
     
@@ -857,7 +854,8 @@ def reparent_under_group(parent, group_name, to_move):
     group = maya.cmds.group(em=True, n=group_name, p=parent)
     maya.cmds.parent(to_move, group)
 
-def replace_shapes_with_override_cache(override_cache, namespace, hide_only, messager):
+
+def replace_shapes_with_override_cache(override_cache, namespace, hide_only, root_namespace, messager):
     '''
     Replace shapes in the scene with those coming from the given alembic.
     (delete the ones in namespace ":" and keep those from alembic)
@@ -870,7 +868,7 @@ def replace_shapes_with_override_cache(override_cache, namespace, hide_only, mes
 
     import maya.cmds #@UnresolvedImport
 
-    import_alembic_cache(override_cache, namespace, messager)
+    import_alembic_cache(override_cache, namespace, root_namespace, messager)
     
     shapes = list_shapes_in_namespace(namespace, messager)
     for override_shape in shapes:

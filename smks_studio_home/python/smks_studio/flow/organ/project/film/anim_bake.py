@@ -169,7 +169,7 @@ class OnValidateArchiveParams(OnValidateOptions):
 
 
 def cook_archive(
-    worker, log_filename, maya_settings, alembic_read_path,
+    worker, log_filename, maya_settings, alembic_read_path, root_namespace,
     namespace_to_alembic_override_cache,
     namespace_to_alembic_static_cache,
     cooked_scene):
@@ -180,7 +180,7 @@ def cook_archive(
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Cooking Scene.')
     assets_module.cook_archive(
-        maya_settings, alembic_read_path,
+        maya_settings, alembic_read_path, root_namespace,
         namespace_to_alembic_override_cache,
         namespace_to_alembic_static_cache,
         cooked_scene, worker.message
@@ -189,6 +189,7 @@ def cook_archive(
     # This must be called to trigger next jobs in the pipeline:
     worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
     worker.action.on_validated_cooked()
+
 
 class CookJob(MayaLocalJob):
     
@@ -209,6 +210,7 @@ class CookJob(MayaLocalJob):
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
             alembic_read_path=alembic_read_path,
+            root_namespace=self._cook_group.bake_task.root_namespace.get(),
             namespace_to_alembic_override_cache=namespace_to_alembic_override_cache,
             namespace_to_alembic_static_cache=namespace_to_alembic_static_cache,
             cooked_scene=cooked_scene,
@@ -249,12 +251,12 @@ class CookJob(MayaLocalJob):
 
 
 class SubmitCookAction(RunJobAction):
-    
+
     def __init__(self, *args, **kwargs):
         super(SubmitCookAction, self).__init__(*args, **kwargs)
 
     def _configure_job(self, job, button):
-        pass
+        return
 
     def submit_from_archive_validation(self):
         self.run('any button')
@@ -346,6 +348,7 @@ class AnimBake(ShotTask):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"
     ICON = 'alembic'
+    root_namespace = flow.Param("_ASSETS_")
 
     open_archive = flow.Child(OpenCacheAction).ui(hidden=True)
 
