@@ -541,7 +541,7 @@ class ConvertVideoAction(EditAction):
     EDITOR_NAME = 'FFmpeg'
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
-    export_path = flow.Param("")
+    export_path = flow.Param("").ui(editor='path', mode='f')
     export_name = flow.Param("")
 
     FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
