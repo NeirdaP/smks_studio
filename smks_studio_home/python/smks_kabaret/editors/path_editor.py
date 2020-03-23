@@ -8,6 +8,9 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
     Text field + file browser
     Editor Type Names:
         path
+    Options:
+        mode: 'r' Read, 'w' Write, 'f' Folder ('r' by default)
+        filters: extension filters ('*' by default)
     """
 
     @classmethod
@@ -19,6 +22,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         Editor_Interface.__init__(self, parent)
 
         self._filter = '*'
+        self._mode = 'r'
 
         self._path_line_edit = QtWidgets.QLineEdit()
         self.path_browse_btn = QtWidgets.QPushButton('...')
@@ -33,8 +37,14 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self.apply_options(options)
 
     def _browse_path(self):
-        path = QtWidgets.QFileDialog.getOpenFileName(self, "Select Media", self._path_line_edit.text(),
+        if self._mode == 'r':
+            path = QtWidgets.QFileDialog.getOpenFileName(self, "Open File", self._path_line_edit.text(),
                                                      self._filter)
+        elif self._mode == 'w':
+            path = QtWidgets.QFileDialog.getSaveFileName(self, "Save File", self._path_line_edit.text(),
+                                                        self._filter)
+        else:
+            path = QtWidgets.QFileDialog.getOpenFileName(self, "Select Folder", self._path_line_edit.text())
         if isinstance(path, tuple):
             # pyside vs pyqt :/
             path, ok = path
@@ -43,7 +53,8 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
             self.apply()
 
     def apply_options(self, options):
-        self._filter = options.get('filter', '*')
+        self._filter = options.get('filters', '*')
+        self._mode = options.get('mode', 'r')
 
     def set_editable(self, b):
         '''
