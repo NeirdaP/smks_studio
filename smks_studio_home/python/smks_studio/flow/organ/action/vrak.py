@@ -86,6 +86,9 @@ class VrakEdit(EditAction):
     def _get_executable(self, button):
         return sys.executable
 
+    def get_environment_dict(self, button, for_rendering=False):
+        return os.environ.copy()
+
     def _get_command_args(self, button):
 
         args = [
