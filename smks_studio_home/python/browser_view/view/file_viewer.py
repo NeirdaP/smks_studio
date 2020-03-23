@@ -84,7 +84,7 @@ class FileViewer(QtWidgets.QWidget):
         self.width_step = 300
         self._current_oid = ''
 
-        self.main_layout = QtWidgets.QVBoxLayout(self)
+        self.main_layout = QtWidgets.QVBoxLayout()
         self.setLayout(self.main_layout)
 
         self.hide_button = QtWidgets.QPushButton("hide")

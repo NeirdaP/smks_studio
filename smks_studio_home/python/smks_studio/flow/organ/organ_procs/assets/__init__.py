@@ -349,6 +349,7 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
 
 def cook_archive(
     maya_settings, alembic_read_path,
+    root_namespace,
     namespace_to_alembic_override_cache,
     namespace_to_alembic_static_cache,
     cooked_scene, messager
@@ -364,10 +365,11 @@ def cook_archive(
         raise Exception('Cannot save cooked scene: %s' % (why,))
     
     maya.open_new_scene(cooked_scene, maya_settings, messager)
-    maya.import_alembic_cache(alembic_read_path, None, messager)
+    maya.import_alembic_cache(alembic_read_path, None, root_namespace, messager)
 
     for namespace, alembic_override_cache in namespace_to_alembic_override_cache.items():
-        maya.replace_shapes_with_override_cache(alembic_override_cache, namespace, hide_only=True, messager=messager)
+        maya.replace_shapes_with_override_cache(alembic_override_cache, namespace, True,
+                                                root_namespace, messager=messager)
 
     for namespace, cache in namespace_to_alembic_static_cache.items():
         maya.add_alembic_reference(cache, namespace, messager)
@@ -510,7 +512,7 @@ def init_for_cfx_scene(maya_settings, for_cfx_scene, anim_archive_read_path, fil
         raise Exception('Cannot save cooked scene: %s' % (why,))
     
     maya.open_new_scene(for_cfx_scene, maya_settings, messager)
-    maya.import_alembic_cache(anim_archive_read_path, None, messager)
+    maya.import_alembic_cache(anim_archive_read_path, None, "_ASSETS_", messager)
     maya.filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others=True, messager=messager)
     maya.save_scene(messager)
     utils.publish_file(for_cfx_scene, '(Re)Init from Anim Archive', True, messager)

@@ -41,6 +41,24 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         install_python_environment()
 
         from kabaret.app.session import KabaretSession
+        from kabaret.app.actors.flow import Flow
+        from kabaret.app.actors.flow.actor import ProjectRegistryValueStore
+
+        class WorkerFlow(Flow):
+            def __init__(self, session, **kwargs):
+                super(WorkerFlow, self).__init__(session, **kwargs)
+                self.actor_name = Flow.__name__
+                self._session._register_actor(self)
+                self.users_root = None
+
+            def on_session_connected(self):
+                cluster = self.session().get_actor('Cluster')
+                db = cluster.get_db()
+                cluster_name = cluster.get_cluster_name()
+                self._project_list_value_store = ProjectRegistryValueStore(
+                    db, cluster_name
+                )
+                self.touch_unsubscribe = None
 
         class WorkerSession(KabaretSession):
 
@@ -54,6 +72,12 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                 self.cmds.Cluster.connect(*cluster_args)
                 self.env_oid = ""
                 self.env = None
+
+            def _create_actors(self):
+                WorkerFlow(self)
+
+            def _on_cluster_connected(self):
+                self.get_actor('Flow').on_session_connected()
 
             @staticmethod
             def muster_log(message, job=None):
@@ -532,6 +556,8 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         return MTemplateAPI.MTemplateError()
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
+        if not self.session:
+            self.session = self.WorkerSession(job)
         environment = existingEnvironment
         smks_path = install_python_environment(job=job)
 
@@ -544,9 +570,10 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         PYTHONPATH.append(smks_path)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
+        environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))
+        environment.setValue('KABARET_ENVIRONMENT_OID', self.session.env_oid)
 
         return environment
-
 
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
         renderCmd = "-r vray"

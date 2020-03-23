@@ -139,6 +139,7 @@ class InitLightingJob(MayaLocalJob):
         return "Maya", self._lighting.scene.get_environment_namespace()
 
     def _build_script(self):
+        from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
         first, last = self.get_range()
         lighting_scene = self.get_lighting_scene()
         cooked_path = self.get_cooked_path()
@@ -150,7 +151,7 @@ class InitLightingJob(MayaLocalJob):
         do_casting_init, force_casting_init = self.init_casting_stage.get_do_and_force()
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
 
-        extras_files = self._lighting.shot.get_casting_extra_files()
+        extras_files = self._lighting.shot.get_casting_extra_files(DepartmentsChoices.LIGHTING)
 
         maya_settings = self.get_maya_settings()
         

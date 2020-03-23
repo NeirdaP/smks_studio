@@ -654,7 +654,7 @@ class FilterLineEdit(QtWidgets.QLineEdit):
             self._filter_button = QtWidgets.QToolButton(self)
             self._filter_button.setStyleSheet('border: 0px; padding: 0px;')
             self._filter_button.setCursor(QtCore.Qt.ArrowCursor)
-            self._filter_button.setIcon(resources.get_pixmap(*icon_ref))
+            self._filter_button.setIcon(QtGui.QIcon(resources.get_pixmap(*icon_ref)))
             self._layout.addStretch()
             self._layout.addWidget(self._filter_button)
         self.show()

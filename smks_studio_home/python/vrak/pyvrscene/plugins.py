@@ -54,6 +54,7 @@ class LightRectangle(_VrayPluginWrapper): pass
 class TexSky(_VrayPluginWrapper): pass
 class GeomStaticSmoothedMesh(_VrayPluginWrapper): pass
 class BRDFLayered(_VrayPluginWrapper): pass
+class TexOCIO(_VrayPluginWrapper): pass
 class TexFresnel(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
