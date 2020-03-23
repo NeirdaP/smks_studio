@@ -19,8 +19,8 @@ from ..action.nuke import NukeEdit, NukeXEdit
 from ..action.nuke_client_actions import NukeContextTools
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
-from ..file.browsing.browser import PDPlayer
-from ..file.browsing.browser import ConvertVideoAction
+from ..file.browsing.browser import ConvertVideoAction, PDPlayer
+from ..file.image import ColorSpaceConvertAction
 
 
 class EmptyMayaContext(MayaContext):
@@ -399,7 +399,7 @@ class OpenVideoConverter(ConvertVideoAction):
 
     ICON = 'vide_convert'
 
-    source = flow.Param('')
+    source = flow.Param('').ui(editor='path', mode='w')
     conversion_preset = ConvertVideoAction.conversion_preset
     export_path = ConvertVideoAction.export_path
     export_name = ConvertVideoAction.export_name
@@ -437,6 +437,7 @@ class Launchers(SmksObject):
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
+    color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
