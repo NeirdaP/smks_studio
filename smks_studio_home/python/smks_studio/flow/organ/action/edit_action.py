@@ -159,7 +159,6 @@ class EditAction(flow.Action):
         logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
             '',
             '-------------------',
-            "ENV: %r\n" % ["%s=%r" % (key, value) for key,value in env.items()],
             str(command_args),
             '-------------------',
         )))
