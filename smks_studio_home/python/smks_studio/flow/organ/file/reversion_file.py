@@ -102,14 +102,66 @@ class _AbstractPublishAction(flow.Action):
 
         self.message.set('Publishing')
         file_object = self._file_object()
-        result = self.get_result(close=True)
+        result = file_object.do_publish(publish_message, also_validate)
+
+        file_object.locked_by.touch()
+        file_object.touch()
+        return result
+
+
+class FakePublishAction(flow.Action):
+    ICON = 'rvs_publish'
+
+    _PUBLISH_BUTTON = 'Publish'
+    _CANCEL_BUTTON = 'Cancel'
+
+    _file = flow.Parent()
+
+    validate = flow.Param(True).ui(editor='bool')
+    on_validate_options = flow.Mirror(OnValidateOptions).ui(expanded=False)
+
+    def _file_object(self):
+        return self._file
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+
+        if self._file_object().is_reversionned.get():
+            return False
+        if not os.path.exists(self._file_object().path()):
+            return False
         try:
-            result = file_object.do_publish(publish_message, also_validate)
-        except Exception as err:
-            self.message.set('ERROR: ' + str(err))
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.on_validate_options:
+            try:
+                self.on_validate_options.set(self._file.on_validate_options)
+            except AttributeError:
+                try:
+                    self.on_validate_options.set(self._file.get_on_validate_options())
+                except AttributeError:
+                    pass
         else:
-            self.message.set('Publish done, refreshing history...')
-            self.message.set('Done.')
+            super(FakePublishAction, self).compute_child_value(child_value)
+
+    def get_buttons(self):
+        self.message.set("<font color='orange'><b>Fake publish ! Do it if you're sure you to know "
+                         "what you are doing !</b></font>")
+        return [self._PUBLISH_BUTTON]
+
+    def run(self, button):
+        if button == self._CANCEL_BUTTON:
+            return self.get_result()
+
+        also_validate = bool(self.validate.get())
+
+        file_object = self._file_object()
+        result = self.get_result(close=True)
+        result = file_object.do_fake_publish(also_validate)
 
         file_object.locked_by.touch()
         file_object.touch()
@@ -838,6 +890,7 @@ class _Reversion_MIXIN(object):
             self.locked_by.set(rvs.get_locker(force_read=True))
 
     def do_add_to_reversion(self):
+        import time
         self.path_ensure_exists()
         rvs = self.get_client()
         if rvs.is_reversionned:
@@ -848,10 +901,10 @@ class _Reversion_MIXIN(object):
         self.exists.touch()
         self.touch()
         self._mng.parent.touch()
+        time.sleep(1)
 
     def get_valid_filename(self):
-        d, b = os.path.split(self.filename.get())
-        return os.path.join(d, 'VALID=' + b)
+        return self.get_version_path("VALID")
 
     def get_lock_infos(self):
         '''
@@ -886,6 +939,19 @@ class _Reversion_MIXIN(object):
             return self.do_validate_version('HEAD')
         return None
 
+    def do_fake_publish(self, also_validate):
+        import shutil
+        rvs = self.get_client()
+        if rvs.is_reversionned:
+            raise Exception("Cannot fake publish !"
+                            " This file is actually reversionned so use the real publish !")
+        shutil.copy2(self.path(), self.get_version_path("HEAD"))
+        self.touch()
+        self._mng.parent.touch()
+        if also_validate:
+            return self.do_validate(None)
+        return None
+
     def do_validate_version(self, version):
         rvs = self.get_client()
         revision_name = rvs.get_version_revision(version)
@@ -910,12 +976,12 @@ class _Reversion_MIXIN(object):
             path = self.path()
             valid_name = 'VALID=' + os.path.basename(path)
             shutil.copyfile(path, os.path.join(os.path.dirname(path), valid_name))
-            return
-        rvs = self.get_client()
-        msg, ok = rvs.set_version('VALID', revision_name)
-        if not ok:
-            raise Exception(msg)
-        self.history.touch()
+        else:
+            rvs = self.get_client()
+            msg, ok = rvs.set_version('VALID', revision_name)
+            if not ok:
+                raise Exception(msg)
+            self.history.touch()
         return self.trigger_on_validate()
 
     def trigger_on_validate(self):
@@ -1106,8 +1172,9 @@ class _Reversion_MIXIN(object):
         It is an error to specify both version and revision.
         If in_repo is True, the path will be the repo path (not managed by rvs, but faster)
         '''
+        rvs = self.get_client()
         path = self._get_at(version, revision)
-        if in_repo:
+        if in_repo and rvs.is_reversionned:
             repo_root, repo_path = self.root().project().get_repo_path(path)
             return '%s/%s' % (repo_root, repo_path)
         return path
@@ -1388,6 +1455,7 @@ class ReversionFile(_Reversion_MIXIN, File):
         open_history = flow.Child(OpenHistoryAction)
 
         publish = flow.Child(PublishSceneAction)
+        fake_publish = flow.Child(FakePublishAction)
         validate_last_version = flow.Child(ValidateLastVersion)
 
     with flow.group("Local Mode"):

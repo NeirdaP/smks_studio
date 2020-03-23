@@ -337,6 +337,8 @@ class Client(object):
         '''
         Returns True if the current user has the lock.
         '''
+        if not os.path.isdir(self.lock_path):
+            return True
         return os.path.exists(self.lock_file)
 
     @_needs_reversioned

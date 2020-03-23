@@ -16,7 +16,7 @@ import kabaret.flow as flow
 from kabaret.app import resources
 
 from smks_kabaret.values import UserValue
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 
 from . import none_progress_visitor
@@ -972,11 +972,46 @@ class PushJobs(SingleRunningJobs):
         return PushJob
 
 
+class OverridePathAction(SmksAction):
+
+    _file = flow.Parent()
+
+    new_path = flow.Param('').ui(editor='path')
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Override path of %r.<br/>"
+                         "<font color='orange'><b>I hope you know what you're doing !</b></font>"
+                         % self._file.oid())
+        return super(OverridePathAction, self).get_buttons()
+    
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        new_path = self.new_path.get()
+        if new_path and not os.path.isfile(new_path):
+            self.message.set("<font color='red'>You're file %r does not exists<font>" % new_path)
+            return self.get_result(close=False)
+        self._file._overridden_path.set(new_path)
+        return self.get_result(goto=self._file.oid())
+        
+
 class File(SmksObject, FileMixin):
 
     ICON = 'file'
 
     filename = flow.Computed()
+    _overridden_path = flow.Param("")
     exists = flow.Computed(cached=False).ui(editor='bool')
 
     local_file = flow.Computed().ui(hidden=True)
@@ -995,6 +1030,7 @@ class File(SmksObject, FileMixin):
         push_jobs = flow.Child(PushJobs).ui(hidden=True)
 
     with flow.group('utils'):
+        override_path = flow.Child(OverridePathAction).ui(hidden=True)
         dependencies = flow.Child(Dependencies)
 
     def __init__(self, parent, name):
@@ -1124,6 +1160,12 @@ class File(SmksObject, FileMixin):
 
     def has_local_file(self):
         return os.path.exists(self.local_file.get())
+
+    def path(self):
+        overridden = self._overridden_path.get()
+        if overridden and os.path.isfile(overridden):
+            return overridden
+        return super(File, self).path()
 
     def working_path(self):
         if self.has_local_file():
