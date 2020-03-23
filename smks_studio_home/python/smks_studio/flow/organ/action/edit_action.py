@@ -160,7 +160,7 @@ class EditAction(flow.Action):
             '',
             '-------------------',
             str(command_args),
-            '-------------------'
+            '-------------------',
         )))
         try:
             si = subprocess.STARTUPINFO()
