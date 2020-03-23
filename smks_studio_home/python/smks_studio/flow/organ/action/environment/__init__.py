@@ -386,15 +386,15 @@ class Environment(flow.Object):
     def setup_python_path(self):
         import sys
         import socket  # socket is imported from native Lib
-        import qtpy    # package
+        import kabaret    # package
 
         python_dir = os.path.dirname(os.path.dirname(socket.__file__))
-        packages_path = os.path.dirname(os.path.dirname(qtpy.__file__))
+        packages_path = os.path.dirname(os.path.dirname(kabaret.__file__))
 
         logging.getLogger('kabaret.smks_studio.maya').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
-            if python_dir not in path or packages_path in path
+            if packages_path in path or python_dir not in path
         ]
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
