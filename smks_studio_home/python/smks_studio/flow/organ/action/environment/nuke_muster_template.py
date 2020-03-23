@@ -76,6 +76,9 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
             def _create_actors(self):
                 WorkerFlow(self)
 
+            def _on_cluster_connected(self):
+                self.get_actor('Flow').on_session_connected()
+
             @staticmethod
             def muster_log(message, job=None):
                 from datetime import datetime
