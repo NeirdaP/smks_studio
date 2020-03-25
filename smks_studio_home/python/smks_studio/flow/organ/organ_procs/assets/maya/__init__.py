@@ -229,6 +229,22 @@ def save_scene(messager):
     maya.cmds.file(save=True, force=True, type="mayaAscii")
 
 
+def export(objects, destination_scene, messager, namespace=''):
+    import maya.cmds #@UnresolvedImport
+
+    messager('Export %r to %s' % (objects, destination_scene))
+
+    maya.cmds.select(objects)
+    if namespace:
+        return maya.cmds.file(destination_scene, force=True, exportSelected=True,
+                         relativeNamespace=namespace, shader=True, constraints=False,
+                         constructionHistory=False, type="mayaAscii")
+    else:
+        return maya.cmds.file(destination_scene, force=True, exportSelected=True,
+                              shader=True, constraints=False,
+                              constructionHistory=False, type="mayaAscii")
+
+
 def assert_selection_set_exists(selection_set_name, messager):
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
@@ -1098,15 +1114,75 @@ def render_blast(output_path, camera_name, width=1920, height=1080, compression=
 
 def get_shaders_from_objects(maya_objects):
     import maya.cmds as cmds
+    if not maya_objects:
+        maya_objects = cmds.ls(selection=True)
 
-    shaders = (cmds.ls(maya_objects, materials=True) or [])
-    for shape in maya_objects:
+    shaders = set(cmds.ls(maya_objects, materials=True) or [])
+    objects = maya_objects + (cmds.listRelatives(maya_objects, allDescendents=True, path=True) or [])
+    for shape in objects:
         shading = cmds.listConnections(shape, type='shadingEngine')
         if shading:
             connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
             if connections:
-                shaders += connections
-    return shaders + dependencies_of(shaders)
+                shaders.update(connections)
+    shaders.update(dependencies_of(shaders))
+    return list(shaders)
+
+
+def get_assigned_to_shader(shader):
+    import maya.cmds as cmds
+
+    cmds.hyperShade(objects=shader)
+    objects = cmds.ls(selection=True, long=True)
+    return objects or []
+
+
+def bake_assignations(shaders):
+    import maya.cmds as cmds
+    for shader in cmds.ls(shaders, materials=True):
+        try:
+            cmds.addAttr(shader, ln="_k_assignations", dt="string")
+        except RuntimeError:
+            pass
+        assigned = get_assigned_to_shader(shader)
+        cmds.setAttr(shader + '._k_assignations', ';'.join((a[1:] for a in assigned)), type="string")
+
+
+def assign_shader(shader, objects, messager):
+    import maya.cmds as cmds
+
+    for object in objects:
+        messager("Assign %r to %r" % (object, shader))
+        object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
+                                     noSurfaceShader=True)
+        try:
+            shapes = cmds.listRelatives(object, shapes=True, fullPath=True)
+            if shapes:
+                for shape in shapes:
+                    cmds.sets(shape, e=True, forceElement=object_shd_group)
+            cmds.sets(object, e=True, forceElement=object_shd_group)
+        except ValueError as e:
+            messager("Error when assign matertials: %r" % str(e))
+        cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
+        try:
+            cmds.connectAttr('%s.displacement' % shader, '%s.displacementShader' % object_shd_group)
+        except RuntimeError:
+            pass
+
+
+def assign_from_baked_assignations(shaders, messager):
+    import maya.cmds as cmds
+    if not shaders:
+        shaders = cmds.ls(materials=True)
+    else:
+        shaders = cmds.ls(shaders, materials=True)
+    for shader in shaders:
+        try:
+            objects = cmds.getAttr(shader + '._k_assignations')
+        except ValueError:
+            continue
+        if objects:
+            assign_shader(shader, objects.split(';'), messager)
 
 
 def dependencies_of(objects):

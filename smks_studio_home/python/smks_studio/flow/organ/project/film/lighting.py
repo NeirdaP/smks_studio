@@ -34,7 +34,7 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
     from smks_studio.flow.organ.organ_procs import utils as utils
 
     worker.set_log_filename(log_filename)
-    
+
     worker.message('INIT LIGHTING:')
     worker.message('    do scene: %r' % (do_scene_init,))
     worker.message('    scene exists: %r' % (os.path.exists(lighting_scene),))
@@ -43,10 +43,10 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
     worker.message('    casting stage exists: %r' % (os.path.exists(vrak_casting_stage),))
     worker.message('    stage exists: %r' % (os.path.exists(vrak_stage),))
     worker.message('    force stage: %r' % (force_stage_init,))
-    
+
     nb_steps = 6
     step = 0
-    
+
     if do_scene_init:
         do_it = True
         forced = False
@@ -56,18 +56,20 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
                 step += 3
                 worker.set_progress(step, nb_steps, 'Lighting Scene exists, skipping Init.')
                 do_it = False
-        
+
         if do_it:
             step += 1
             worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
             assets_module.init_lighting_scene(
-                maya_settings, lighting_scene, 
-                cooked_path, cooked_namespace,
+                maya_settings, lighting_scene,
                 first, last,
                 worker.message
             )
+            assets_module.add_reference(cooked_path, cooked_namespace, worker.message)
             assets_module.import_files(extra_files, worker.message)
-    
+            assets_module.handle_baked_assignations(worker.message)
+            assets_module.save_maya_scene(lighting_scene, worker.message)
+
             step += 1
             worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
             utils.publish_file(lighting_scene, 'Initialized', True, worker.message)
@@ -430,6 +432,77 @@ class SendVrakToBank(flow.Action):
         return self.get_result(close=True)
 
 
+class ExportToShadRender(flow.Action):
+
+    _shot = flow.Parent(3)
+    _lighting = flow.Parent(2)
+
+    publish_message = flow.Param("")
+    active_shad_render = flow.Param(True).ui(editor='bool')
+    validate = flow.Param(True).ui(editor='bool')
+
+    CANCEL, OK = 'Cancel', 'Export Selection and Publish!'
+
+    def __init__(self, parent, name):
+        super(ExportToShadRender, self).__init__(parent, name)
+        self._to_export = []
+
+    def get_asset(self):
+        shot = self._shot
+        casting = shot.casting
+        for name in casting.mapped_names():
+            casted_item = casting.get_mapped(name)
+            asset = casted_item.asset.get()
+            if asset.name() == shot.name():
+                return asset
+        raise Exception('Could not find asset of Work Case :/')
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import print_message
+
+        try:
+            asset = self.get_asset()
+        except Exception as e:
+            self.message.set(str(e))
+            return [self.CANCEL]
+
+        asset_scene_path = asset.shad_render.shading_scene.filename.get()
+        self._to_export = maya_utils.get_shaders_from_objects([])
+        if not self._to_export:
+            self.message.set("<font color=red>You had to select what you want to export</font>")
+            return [self.CANCEL]
+
+        self.message.set("You are about to send the selection and its shading network to %s\n\nExported:%r"
+                         % (asset_scene_path, self._to_export))
+        return [self.CANCEL, self.OK]
+
+    def publish(self):
+        asset = self.get_asset()
+
+        asset.shad_render.shading_scene.active.set(self.active_shad_render.get())
+        asset.shad_render.shading_scene.publish.publish_message.set(self.publish_message.get())
+        asset.shad_render.shading_scene.publish.validate.set(self.validate.get())
+        asset.shad_render.shading_scene.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+
+    def run(self, button):
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import print_message
+        if button == self.CANCEL:
+            return
+
+        asset = self.get_asset()
+        asset_scene_path = asset.shad_render.shading_scene.filename.get()
+        maya_utils.bake_assignations(self._to_export)
+        maya_utils.export(self._to_export, asset_scene_path, print_message)
+
+        self.publish()
+        return self.get_result(close=True)
+
+
 class HairToolAction(MayaToolActionScript):
 
     _tools = flow.Parent()
@@ -555,7 +628,8 @@ class MayaWorkCaseContextTools(MayaContextTools):
     
     shading_sep = flow.Param(None).ui(editor='label', text='<h2>Shading WCase Tools</h2>').ui(label='')
     send_vrak_to_bank = flow.Child(SendVrakToBank)
-    
+    export_to_shad_render = flow.Child(ExportToShadRender)
+
     hair_sep = flow.Param(None).ui(editor='label', text='<h2>Hair WCase Tools</h2>').ui(label='')
     create_hair_sets = flow.Child(CreateHairSetsAction)
     export_to_asset = flow.Child(ExportHairToAssetAction)
@@ -1201,14 +1275,13 @@ class Lighting(ShotTask):
             self.log.add_entry('Validate Unknown Scene', 'Path='+rvs_file.filename.get())
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
-        if self.is_workcase():
+        if self.is_workcase() and rvs_file == self.stage:
             try:
                 asset = self.get_case_asset()
             except Exception:
                 pass
             else:
-                asset.shad_render.stage.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
-                asset.shad_render.vsl.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
+                return flow.Action.get_result(next_action=asset.shad_render.publish_surfacing.oid())
 
     def _sync_with_disk(self, logger, recursive=False):
         self.render._sync_from_last_job(logger)

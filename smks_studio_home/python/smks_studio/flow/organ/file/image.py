@@ -106,9 +106,14 @@ class ColorSpaceConvertAction(SmksAction):
             return
         environ = os.environ.copy()
         environ["OCIO"] = self.config.get()
-        out = subprocess.check_output(["cmd", "/C", self.EXE, self.source.get(), self.input_space.get(),
-                                        self.destination.get(), self.output_space.get()],
-                                      env=environ, shell=True, stderr= subprocess.STDOUT)
-        self.message.set("Running conversion ended: \n%s" % out.decode("utf-8"))
+        try:
+            process = subprocess.Popen(["cmd", "/C", self.EXE, self.source.get(), self.input_space.get(),
+                                            self.destination.get(), self.output_space.get()],
+                                          env=environ, shell=True, stdout=subprocess.PIPE, stderr= subprocess.STDOUT)
+            out, err = process.communicate()
+        except subprocess.CalledProcessError:
+            self.message.set("Running conversion failed !")
+        else:
+            self.message.set("Running conversion ended: \n%s" % out.decode("utf-8"))
         return self.get_result(close=False)
 
