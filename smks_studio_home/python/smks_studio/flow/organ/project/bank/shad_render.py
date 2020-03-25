@@ -3,11 +3,14 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import indexed_relation
+
 from reversion3.client import LockError
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction, SingleRunningJobs
 
-from .asset_task import AssetTask
+from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...file.reversion_file import PublishSceneAction
 from ...file.browsing.browser import Browser
@@ -156,6 +159,10 @@ class PublishSurfacing(PublishSceneAction):
     def _file_object(self):
         return self._shader_render.stage
 
+    def get_buttons(self):
+        self.message.set("Publish VSL+Vrak of %s" % self._shader_render.asset.name())
+        return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]
+
     def run(self, button):
         if button != self._PUBLISH_BUTTON:
             return super(PublishSurfacing, self).run(button)
@@ -184,6 +191,89 @@ class PublishSurfacing(PublishSceneAction):
         if error:
             self.message.set('\n'.join(error))
             return self.get_result(close=False)
+
+
+class InitializeShadingAction(RunJobAction):
+
+    ICON = 'init-file'
+
+    _shading_scene = flow.Parent()
+
+    def __init__(self, *args, **kwargs):
+        super(InitializeShadingAction, self).__init__(*args, **kwargs)
+
+    def get_buttons(self):
+        return ['Confirm']
+
+    def _configure_job(self, job, button):
+        pass
+
+
+class InitShadingSceneJob(MayaLocalJob):
+    _shading_scene = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        return "Maya", self._shading_scene.get_environment_namespace()
+
+    def _build_script(self):
+        return "worker.job.run_job(worker)"
+
+    def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.organ.organ_procs import utils as utils
+
+        log_file = self.get_log_filename()
+        worker.set_log_filename(log_file)
+
+        nb_steps = 3
+        step = 1
+
+        scene_path = self.get_scene()
+        maya_settings = self.get_maya_settings()
+
+        worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
+        assets_module.init_lighting_scene(
+            maya_settings, scene_path,
+            0, 10,
+            worker.message
+        )
+        assets_module.save_maya_scene(scene_path, worker.message)
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
+        utils.publish_file(scene_path, 'Initialized', True, worker.message)
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Initializing ended.')
+        self._shading_scene.touch()
+
+    def get_scene(self):
+        return self._shading_scene.filename.get()
+
+    def get_vrak_stage(self):
+        return self._shading_scene._asset_task.stage.filename.get()
+
+    def get_maya_settings(self):
+        return self._shading_scene._asset_task.get_settings().get_maya_settings_dict()
+
+
+class InitializeJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitShadingSceneJob
+
+    def _update_stats(self, message):
+        message.set('No Statistic for Lighting init :/')
+
+
+class ShadingMayaTaskScene(MayaTaskScene):
+
+    ICON = 'maya_shad'
+
+    active = indexed_relation(flow.BoolParam(False), 0).ui(label="Import It in Lighting")
+    initialize = flow.Child(InitializeShadingAction)
+    jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
 
 class ShadMapsFolder(Browser):
@@ -221,6 +311,7 @@ class ShadRender(AssetTask):
     initialize = flow.Child(InitializeShadRenderAction).ui(label="Initialize All").ui(hidden=True)
     stage = flow.Child(VrakTaskStage)
     vsl = flow.Child(VSLFile)
+    shading_scene = flow.Child(ShadingMayaTaskScene)
     publish_surfacing = flow.Child(PublishSurfacing).ui(label="Publish Stage+VSL")
     
     maps = flow.Child(ShadMapsFolder)
@@ -246,3 +337,6 @@ class ShadRender(AssetTask):
         result = self.goto_work_case.run(self.goto_work_case.OK)
         logger.debug(self.goto_work_case.message.get())
         self.root().session().cmds.Flow.call(result["goto"]+'/lighting', 'unit_test', [], {})
+
+    def env_namespace(self):
+        return "Lighting"
