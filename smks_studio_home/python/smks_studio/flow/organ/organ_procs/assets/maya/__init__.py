@@ -1129,6 +1129,26 @@ def get_shaders_from_objects(maya_objects):
     return list(shaders)
 
 
+def get_assignations(maya_objects):
+    import maya.cmds as cmds
+    if not maya_objects:
+        maya_objects = cmds.ls(selection=True)
+
+    shaders = set(cmds.ls(maya_objects, materials=True) or [])
+    result = dict()
+    objects = maya_objects + (cmds.listRelatives(maya_objects, allDescendents=True, path=True) or [])
+    for shape in objects:
+        shading = cmds.listConnections(shape, type='shadingEngine')
+        if shading:
+            connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
+            if connections:
+                shaders.update(connections)
+    for shader in shaders:
+        if shader not in result:
+            result[shader] = get_assigned_to_shader(shader)
+    return result, dependencies_of(shaders)
+
+
 def get_assigned_to_shader(shader):
     import maya.cmds as cmds
 
