@@ -507,12 +507,20 @@ class AssignInMayaAction(flow.Action):
             cmds.select(shader)
             for object in objects:
                 object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
-                                            noSurfaceShader=True)
-                object = [object] + (cmds.listRelatives(object, shapes=True, fullPath=True) or [])
-                for o in object:
-                    cmds.sets(o, e=True, forceElement=object_shd_group)
+                                             noSurfaceShader=True)
+                try:
+                    shapes = cmds.listRelatives(object, shapes=True, fullPath=True)
+                    if shapes:
+                        for shape in shapes:
+                            cmds.sets(shape, e=True, forceElement=object_shd_group)
+                    cmds.sets(object, e=True, forceElement=object_shd_group)
+                except ValueError as e:
+                    print("Error when assign matertials: %r" % str(e))
                 cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
-                cmds.connectAttr('%s.displacement' % shader, '%s.displacementShader' % object_shd_group)
+                try:
+                    cmds.connectAttr('%s.displacement' % shader, '%s.displacementShader' % object_shd_group)
+                except RuntimeError:
+                    pass
             break
 
 
@@ -674,8 +682,13 @@ class MayaFile(LibraryFile):
                     pass
                 else:
                     if not connections:
-                        shdSG = cmds.sets(name='%sSG' % object, empty=True, renderable=True, noSurfaceShader=True)
-                        cmds.connectAttr('%s.outColor' % object, '%s.surfaceShader' % shdSG)
+                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
+                                                     noSurfaceShader=True)
+                        cmds.connectAttr('%s.outColor' % object, '%s.surfaceShader' % object_shd_group)
+                        try:
+                            cmds.connectAttr('%s.displacement' % object, '%s.displacementShader' % object_shd_group)
+                        except RuntimeError:
+                            pass
 
         elif isinstance(self._files, ImagesList):
             imported = [cmds.shadingNode('file', asTexture=True)]

@@ -48,6 +48,16 @@ def init_maya_scene(scene_filename, publish_message, messager=None):
     return init_file(scene_filename, publish_message, default_content, messager)
 
 
+def save_maya_scene(scene_filename='', messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    if scene_filename:
+        maya.save_scene_as(scene_filename, messager)
+    else:
+        maya.save_scene(messager)
+
+
 def update_facial(mod_filename, facial_filename, publish_message, messager=None):
     messager = messager or print_message
     
@@ -436,7 +446,7 @@ def bake_hair(asset_type, asset_name, asset_namespace, maya_settings,
     utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
     
 
-def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_namespace, first, last, messager):
+def init_lighting_scene(maya_settings, lighting_scene, first, last, messager):
     messager = messager or print_message
     
     from . import maya
@@ -450,7 +460,6 @@ def init_lighting_scene(maya_settings, lighting_scene, cooked_path, cooked_names
     maya.apply_maya_settings(maya_settings, messager)
     maya.apply_vray_settings(maya_settings, messager)
     maya.set_range(first, last, messager)
-    maya.add_reference(cooked_path, cooked_namespace, messager)
     maya.save_scene_as(lighting_scene, messager)
 
 
@@ -465,6 +474,13 @@ def import_files(files_by_namespace, messager=None):
             if ext in ('.ma', '.mb'):
                 maya.add_reference(file, namespace, messager)
     maya.save_scene(messager)
+
+
+def add_reference(reference_path, namespace='', messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.add_reference(reference_path, namespace, messager)
 
 
 def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
@@ -496,6 +512,14 @@ def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
 
     utils.save_to_file(vrak_stage, stage_script, messager)
     utils.publish_file(vrak_stage, message='Initialized.', also_validate=True, messager=messager)
+
+
+def handle_baked_assignations(messager):
+    from . import maya
+
+    messager = messager or print_message
+
+    maya.assign_from_baked_assignations(None, messager)
 
 
 def init_for_cfx_scene(maya_settings, for_cfx_scene, anim_archive_read_path, filter_attr_name, filter_attr_values, messager):

@@ -37,8 +37,6 @@ class SmksFlowView(flow_view.FlowView):
         lo.addWidget(self.flow_page)
         main_parent.setLayout(lo)
         self.flow_page.refresh()
-        self.flow_page.nav_bar.setMaximumHeight(45)
-
 
     def add_header_tool(self, tool_id, label, tooltip, f):
         pass

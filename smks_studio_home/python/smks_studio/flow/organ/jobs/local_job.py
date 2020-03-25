@@ -192,7 +192,10 @@ class LocalJob(flow.Action):
         return self.status.get() == self.WIP_STATUS
 
     def _build_script(self):
-        raise NotImplementedError('YOU MUST IMPLEMENT THE _build_script() METHOD!!!')
+        return "worker.job.run_job(worker)"
+
+    def run_job(self, worker):
+        raise NotImplementedError()
 
     def start(self):
         '''

@@ -2,11 +2,14 @@
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import indexed_relation
+
 # smks_studio.flow.organ imports
 from ...file.reversion_file import PublishScenesAction
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
 from ...action.edit_action import ExploreEditAction
+from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
 from ..cloning import CloneAction
 
@@ -238,10 +241,15 @@ class Shot(GenericShot):
             return result
         return super(Shot, self).object_from_path(path)
 
-    def get_casting_extra_files(self, department=False):
+    def get_casting_extra_files(self, department=None):
         extra_files = dict()
+
         for casting_item in self.casting.mapped_items():
-            extra_files[casting_item.namespace.get()+'_EXTRA'] = casting_item.asset.get().get_extra_files(department)
+            asset = casting_item.asset.get()
+            extra_files[casting_item.namespace.get()+'_EXTRA'] = asset.get_extra_files(department)
+            shading_scene = asset.shad_render.shading_scene
+            if department == DepartmentsChoices.LIGHTING and shading_scene.exists.get():
+                extra_files[casting_item.namespace.get() + '_SHADING'] = [shading_scene.filename.get()]
         return extra_files
 
 
