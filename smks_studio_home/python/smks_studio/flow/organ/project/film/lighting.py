@@ -438,7 +438,8 @@ class ExportToShadRender(flow.Action):
     _lighting = flow.Parent(2)
 
     publish_message = flow.Param("")
-    active_shad_render = flow.Param(True).ui(editor='bool')
+    export_meshes = flow.Param(True).ui(editor='bool')
+    active_shad_render = flow.Param(False).ui(editor='bool')
     validate = flow.Param(True).ui(editor='bool')
 
     CANCEL, OK = 'Cancel', 'Export Selection and Publish!'
@@ -497,6 +498,13 @@ class ExportToShadRender(flow.Action):
         asset = self.get_asset()
         asset_scene_path = asset.shad_render.shading_scene.filename.get()
         maya_utils.bake_assignations(self._to_export)
+        assignations, dependencies = maya_utils.get_assignations([])
+        self._to_export = dependencies + assignations.keys()
+        if self.export_meshes.get():
+            meshes = set()
+            for assigned in assignations.values():
+                meshes.update(assigned)
+            self._to_export += list(set(meshes))
         maya_utils.export(self._to_export, asset_scene_path, print_message)
 
         self.publish()
