@@ -1,6 +1,7 @@
 import sys
 import os
 import importlib
+import time
 
 for path in os.getenv("PYTHONPATH", "").split(';'):
     sys.path.append(path)
@@ -11,7 +12,7 @@ except ValueError:
     args = []
 
 try:
-    stdout = open(r'E:\system\profiles\firegreen\Desktop\tmp\rumba_log.txt', 'w')
+    stdout = open(r'L:\__TEMP__\fire\Rumba\rumba_log_%r.txt' % int(time.time()), 'w')
 except:
     pass
 else:

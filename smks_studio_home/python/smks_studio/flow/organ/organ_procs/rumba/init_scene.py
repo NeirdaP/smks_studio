@@ -5,4 +5,7 @@ def run(args):
     params = json.loads(args[1])
     print(anim_scene, params)
     for alembic in params.get("alembics_input", []):
-        rumba.reference(rumba.active_document(), alembic, "")
+        try:
+            rumba.reference(rumba.active_document(), alembic, "")
+        except Exception as e:
+            print(str(e))
