@@ -11,6 +11,7 @@ from ..action.edit_action import EditAction, TextEditorsAction, NoContextView
 from ..action.maya import MayaEdit
 from ..action.maya_client_actions import MayaContext
 from ..action.max import MaxEdit
+from ..action.rumba import RumbaEdit
 from ..action.krita import KritaEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
@@ -37,6 +38,21 @@ class OpenEmptyMayaAction(MayaEdit):
 
     def _get_context_node(self, button):
         return self._empty_maya_context
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
+
+
+class OpenEmptyRumbaAction(RumbaEdit):
+    _empty_maya_context = flow.Child(EmptyMayaContext)
+
+    def _get_command_args(self, button):
+        '''Overridden to not use any filename'''
+        executable = self._get_executable(button)
+        return [executable]
 
     def _get_edited_object(self):
         return None
@@ -413,13 +429,13 @@ class OpenVideoConverter(ConvertVideoAction):
 
 class Launchers(SmksObject):
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
+    rumba = flow.Child(OpenEmptyRumbaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
     guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.get_default_executable('') is None)
     z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.get_default_executable('') is None)
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
     mari = flow.Child(OpenMariAction).ui(group='3D')
-
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
 

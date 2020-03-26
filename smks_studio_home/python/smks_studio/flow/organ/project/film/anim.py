@@ -7,12 +7,13 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
 from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
+from ...file.rumba import RumbaScene
 from ...action.maya_client_actions import MayaContext, MayaToolActionScript
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
@@ -58,6 +59,133 @@ def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asse
         step += 1
         worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
         worker.action.on_validated_anim()
+
+
+class InitRumbaSceneJob(OrganLocalJob):
+    _anim = flow.Parent(2)
+    validate = flow.Param(False).ui(editor="bool", editable=False)
+
+    def get_environment_namespace(self):
+        return "Maya", self._anim.scene.get_environment_namespace()
+
+    def get_log_filename(self):
+        scene_filename = self.get_anim_scene()
+        log_path = os.path.normpath(
+            scene_filename + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def run_job(self, worker):
+        import subprocess
+        import smks_studio
+        import json
+        import sys
+
+        from smks_studio.flow.organ.organ_procs.rumba import init_scene
+        worker.set_log_filename(self.get_log_filename())
+
+        anim_scene = self.get_anim_scene()
+        first, last = self.get_anim_first_last()
+        asset_infos = self.get_casting_asset_infos()
+        alembics = self.get_alembics()
+
+        maya_settings = self.get_maya_settings()
+        param_dict = {
+            "montage_range": [first, last],
+            "assets": asset_infos,
+            "alembics_input": alembics
+        }
+        rumba = self._anim.rumba_scene.rumba_edit
+        env = rumba.get_environment_dict('')
+        env["PYTHONPATH"] = ';'.join([os.path.dirname(init_scene.__file__), os.path.dirname(smks_studio.__file__)])
+        command = [rumba._get_executable(''), '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
+                   '--', 'init_scene', anim_scene, json.dumps(param_dict)]
+        worker.message("Execute %s" % ' '.join(command))
+        self._anim.rumba_scene.do_add_to_reversion()
+        subprocess.check_call(command, env=env)
+
+    def final(self):
+        self._anim.rumba_scene.touch()
+        self._anim.touch()
+        super(InitRumbaSceneJob, self).final()
+
+    def get_anim_scene(self):
+        scene_path = self._anim.rumba_scene.filename.get()
+        try:
+            os.makedirs(os.path.dirname(scene_path))
+        except OSError:
+            pass
+        return scene_path
+
+    def get_alembics(self):
+        shot = self._anim.shot
+        return [shot.sequence.layout.rumba_inputs.actors.get_direct_read_path(),
+                shot.sequence.layout.rumba_inputs.decors.get_direct_read_path(),
+                shot.sequence.layout.rumba_inputs.cam.get_direct_read_path()]
+
+    def get_anim_first_last(self):
+        montage = self._anim.get_montage()
+        first = montage.first.get()
+        last = montage.last.get()
+        return first, last
+
+    def get_casting_asset_infos(self):
+        casting = self._anim.get_casting()
+        return casting.get_anim_casting_infos()
+
+    def get_maya_settings(self):
+        return self._anim.get_maya_settings_dict()
+
+    def on_validated_anim(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._anim.scene.trigger_on_validate()
+
+
+class InitRumbaSceneJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitRumbaSceneJob
+
+    def _update_stats(self, message):
+        message.set('No Statistic for Anim init :/')
+
+
+class SubmitInitializeRumbaAction(RunJobAction):
+    validate_after_init = flow.Param(False).ui(editor='bool')
+
+    OK = 'Init'
+
+    _anim = flow.Parent()
+
+    def _get_jobs(self, button):
+        return self._anim.init_rumba_scene_jobs
+
+    def get_buttons(self):
+        buttons = super(SubmitInitializeRumbaAction, self).get_buttons()
+        scene = self._anim.rumba_scene
+        if scene.is_reversionned.get():
+            locker, has_lock = scene.get_lock_infos()
+            if locker is not None and not has_lock:
+                self.message.set('You cannot initialize the scene, %s has the lock.' % (locker,))
+                return ['Cancel']
+
+        if not scene.exists.get():
+            self.message.set('This will create the scene.')
+        else:
+            self.message.set('This will reset the scene and validate it if requested')
+        return buttons
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        return super(SubmitInitializeRumbaAction, self).run(button)
+
+    def _configure_job(self, job, button):
+        job.validate.set(self.validate_after_init.get())
+
+    def submit_for_workcase(self):
+        pass
 
 
 class InitAnimJob(MayaLocalJob):
@@ -779,3 +907,64 @@ class Anim(ShotTask):
 
     def products(self):
         return self.blast.folder.products()
+
+
+class RumbaSubmitInitializeAction(SubmitInitializeAction):
+    """
+    Keep this action available but hide it for users
+    """
+    def allow_context(self, context):
+        return False
+
+
+class GoToLastRumbaJobAction(flow.Action):
+
+    _anim = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._anim.init_jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._anim.init_rumba_scene_jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
+class RumbaAnimScene(RumbaScene):
+    _shot_task = flow.Parent()
+
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        task_name = self._shot_task.name()
+
+        shot = self._shot_task.shot
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-' + task_name + ext
+
+
+class RumbaAnim(Anim):
+    ICON = 'rumba'
+
+    initialize = flow.Child(RumbaSubmitInitializeAction)
+    initialize_rumba = flow.Child(SubmitInitializeRumbaAction).ui(hidden=True)
+    init_rumba_scene_jobs = flow.Child(InitRumbaSceneJobs).ui(hidden=True)
+    scene = flow.Child(Anim.scene.related_type).ui(hidden=True)
+    rumba_scene = flow.Child(RumbaAnimScene)
+    last_job = flow.Child(GoToLastRumbaJobAction)
+
+    def summary(self):
+        summary = self.rumba_scene.summary()
+        jobs_summary = self.init_rumba_scene_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary

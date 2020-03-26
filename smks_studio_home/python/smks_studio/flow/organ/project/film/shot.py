@@ -14,8 +14,8 @@ from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 from ..cloning import CloneAction
 
 from .casting import Casting
-from .anim import Anim
-from .anim_bake import AnimBake
+from .anim import Anim, RumbaAnim
+from .anim_bake import AnimBake, RumbaInputs
 from .lighting import Lighting
 from .fxs import Fxs
 from .comp import Comp
@@ -264,6 +264,21 @@ class PrintShot(GenericShot):
     casting = flow.Child(Casting).ui(sort_by="name")
 
 
+class RumbaShot(GenericShot):
+    montage = flow.Child(Montage)
+    summaries = flow.Child(Summaries)
+
+    # alembic_inputs = flow.Child(RumbaInputs)
+    anim = flow.Child(Anim).ui(hidden=True)
+    rumba_anim = flow.Child(RumbaAnim)
+    bake = flow.Child(AnimBake)
+    lighting = flow.Child(Lighting)
+    comp = flow.Child(Comp)
+    polish = flow.Child(Polish)
+    casting = flow.Child(Casting).ui(sort_by="name")
+    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
+
+
 class CreateShotAction(flow.Action):
 
     ICON = 'add'
@@ -505,3 +520,9 @@ class PrintShots(Shots):
         new_shot = super(PrintShots, self).add(shot_name, object_type)
         new_shot.montage.last.set(new_shot.montage.first.get() + 1)
         return new_shot
+
+
+class RumbaShots(Shots):
+    @classmethod
+    def mapped_type(cls):
+        return RumbaShot
