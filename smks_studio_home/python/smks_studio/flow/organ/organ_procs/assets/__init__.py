@@ -258,8 +258,13 @@ def update_for_anim(maya_settings, setup_scene,
     else:
         messager("Update Rumba node")
         ensure_file_exists(rumba_node, True, '', messager)
-        mtorba.exporter.export(rumba_node)
-        utils.publish_file(rumba_node, 'Updated from Anim', True, messager)
+        try:
+            mtorba.exporter.export(rumba_node)
+        except Exception as e:
+            import traceback
+            messager("Error when creating Rumba node: \n%s" % traceback.format_exc())
+        else:
+            utils.publish_file(rumba_node, 'Updated from Anim', True, messager)
 
     utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
     utils.publish_file(static_cache, '(Re)Baked', True, messager)
