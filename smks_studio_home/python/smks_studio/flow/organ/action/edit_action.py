@@ -97,8 +97,6 @@ class EditAction(flow.Action):
         if not filename:
             return [executable]
         filename = os.path.normpath(filename)
-#        if len(filename) > 256 and not filename.startswith('\\\\?\\'):
-#            filename = '\\\\?\\' + filename
         if not os.path.exists(filename):
             raise RuntimeError("The file/folder %r does not exists ! Please initialize it first."
                                % filename)

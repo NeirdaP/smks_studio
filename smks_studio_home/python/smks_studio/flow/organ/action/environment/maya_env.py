@@ -57,15 +57,17 @@ class CustomPluginEnvironment(PluginEnvironment):
             if not os.path.exists(path):
                 logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
-            return path
+            return path.replace('\\', '/')
 
-        self.add_environment_path('MAYA_MODULE_PATH', plugin_root)
+        self.add_environment_path('MAYA_MODULE_PATH', get_path(''))
+        self.add_environment_path('PYTHONPATH', get_path('python'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_path('scripts'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plugin/%s/win64" % maya_version))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plug-ins/maya%s_win" % maya_version))
 
     def _load_plugin(self, maya_version):
-        self.load_plugin(self.plugin_module.get())
+        if self.plugin_module.get():
+            self.load_plugin(self.plugin_module.get())
 
     def status(self, editor_version):
         plugin_version = str(self.plugin_version.get())
@@ -688,6 +690,7 @@ class MayaEnvironment(Environment):
             logger.warning('SUPA_TOOLS_ROOT not defined in environ')
 
         for plugin in self.plugins.mapped_items():
+            logger.info("Install plugin: %s" % plugin.name())
             plugin.install(maya_version)
 
     def empty_file_content(self, filename):

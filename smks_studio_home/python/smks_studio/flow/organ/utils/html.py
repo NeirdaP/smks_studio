@@ -134,7 +134,8 @@ class HtmlInfoLine(object):
             return '' 
         ret = ' '.join([col._text for col in self._cols if col._text])
         return ret
-    
+
+
 def html_table(dict_or_items, titled_keys=True):
     if titled_keys:
         title_key = lambda x: str(x).replace('_', ' ').strip().title()

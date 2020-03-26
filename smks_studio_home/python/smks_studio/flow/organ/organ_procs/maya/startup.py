@@ -313,6 +313,7 @@ def install_kabaret_client():
 
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
 
+
 def install_env():
     if not _SESSION:
         logging.getLogger('kabaret.smks_studio.maya').warning("No Kabaret session found !")
@@ -323,6 +324,7 @@ def install_env():
 
 
 def generic_init():
+    import sys
     import maya.cmds  # @UnresolvedImport
     from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
 
@@ -337,6 +339,10 @@ def generic_init():
 
     install_kabaret_client()
     install_env()
+
+    for path in os.getenv("PYTHONPATH", "").split(';'):
+        if path not in sys.path:
+            sys.path.append(path)
 
 
 def show_kabaret_context(*args):
