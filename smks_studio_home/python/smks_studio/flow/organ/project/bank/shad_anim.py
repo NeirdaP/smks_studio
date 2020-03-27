@@ -16,6 +16,7 @@ from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction,
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...file.alembic import AlembicArchive
+from ...file.rumba import RumbaNode
 from ...event_log import EventLog
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from ...utils.python import get_call_script
@@ -121,7 +122,7 @@ class InitializeGroup(SmksObject):
 
 
 def update_for_anim(worker, log_filename, maya_settings, setup_scene,
-                    bksn_set_name, for_anim_scene,
+                    bksn_set_name, for_anim_scene, rumba_node,
                     bksn_static_set_name,  static_cache, static_cache_write_path,
                     after_reap_script):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
@@ -131,7 +132,7 @@ def update_for_anim(worker, log_filename, maya_settings, setup_scene,
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
     got_some_static_stuff = assets_module.update_for_anim(
-        maya_settings, setup_scene, bksn_set_name, for_anim_scene,
+        maya_settings, setup_scene, bksn_set_name, for_anim_scene, rumba_node,
         bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
         worker.message
     )
@@ -149,6 +150,7 @@ class UpdateForAnimJob(MayaLocalJob):
     def _build_script(self):
         setup_scene = self.get_setup_scene()
         for_anim_scene = self.get_for_anim_scene()
+        rumba_node = self.get_rumba_node()
         bksn_set_name = self.get_bksn_set_name()
         static_cache, static_cache_write_path = self.get_static_cache_paths()
         bksn_static_set_name = self.get_bksn_static_set_name()
@@ -166,6 +168,7 @@ class UpdateForAnimJob(MayaLocalJob):
             setup_scene=setup_scene,
             bksn_set_name=bksn_set_name,
             for_anim_scene=for_anim_scene,
+            rumba_node=rumba_node,
             bksn_static_set_name=bksn_static_set_name,
             static_cache = static_cache,
             static_cache_write_path = static_cache_write_path,
@@ -175,10 +178,13 @@ class UpdateForAnimJob(MayaLocalJob):
     
     def get_shad_anim_scene(self):
         return self._task_group.shad_anim.scene.filename.get()
-    
+
     def get_for_anim_scene(self):
         return self._task_group.shad_anim.for_anim_scene.filename.get()
-    
+
+    def get_rumba_node(self):
+        return self._task_group.shad_anim.rumba_node.filename.get()
+
     def get_bksn_set_name(self):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
 
@@ -282,6 +288,24 @@ class ForAnimScene(MayaTaskScene):
         return asset_name+'_'+task_name+ext 
 
 
+class ForAnimRumbaNode(RumbaNode):
+
+    ICON = 'rumba'
+
+    _asset_task = flow.Parent()
+
+    def path_extension(self):
+        return 'rumbanode'
+
+    def path_basename(self):
+        """ Overridden to use 'for_anim' instead of task name 'shad_anim'. """
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+        task_name = 'for_anim'
+        asset_name = self._asset_task.asset.name()
+        return asset_name+'_'+task_name+ext
+
+
 def supa_check_shad_anim(message, status, bksn_set_name):
 
     log_lines = []
@@ -341,6 +365,7 @@ class CheckSceneClientAction(MayaToolActionScript):
     
     def get_bksn_set_name(self):
         return self._shad_anim.asset.asset_config.bksn_set_name.get()
+
 
 class MayaContextTools(MayaContext):
 
@@ -412,6 +437,7 @@ class ShadAnim(AssetTask):
     on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     
     for_anim_scene = flow.Child(ForAnimScene)
+    rumba_node = flow.Child(ForAnimRumbaNode)
     static_cache = flow.Child(ActorStaticCache)
     use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
     publish = flow.Child(PublishAll).ui(hidden=True)

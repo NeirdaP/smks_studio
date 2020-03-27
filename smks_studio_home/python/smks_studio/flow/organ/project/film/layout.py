@@ -2,11 +2,12 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_studio.flow.organ.jobs.local_job import RunJobAction
 
 from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
+from .anim_bake import RumbaInputs
 from .shot import Casting, Montage
 from .layout_split import SplitGroup
 from ...action.maya_client_actions import MayaToolActionScript
@@ -68,8 +69,120 @@ class EditShotsStandaloneAction(EditShotsMayaClientAction):
     _layout = flow.Parent()
 
 
+class CameraChoice(flow.values.ChoiceValue):
+
+    def choices(self):
+        try:
+            import maya.cmds as cmds
+        except ImportError:
+            return []
+        return cmds.ls(cameras=True, long=True)
+
+
+class ExportMayaCamAction(SmksAction):
+
+    _layout = flow.Parent(2)
+    camera = flow.Param('', CameraChoice)
+
+    OK = 'Export Camera and Publish'
+
+    def __init__(self, parent, name):
+        super(ExportMayaCamAction, self).__init__(parent, name)
+
+    def allow_context(self, context):
+        try:
+            self._layout.rumba_inputs
+        except AttributeError:
+            return False
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return super(ExportMayaCamAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import print_message
+        maya_utils.export_alembic_cache(self._layout.rumba_inputs.cam.filename.get(), [self.camera.get()], print_message)
+        self._layout.rumba_inputs.cam.do_publish("Exported from layout", True)
+
+
+class ExportMayaActorsAction(SmksAction):
+    _layout = flow.Parent(2)
+
+    OK = 'Export Selection and Publish!'
+
+    def __init__(self, parent, name):
+        super(ExportMayaActorsAction, self).__init__(parent, name)
+
+    def allow_context(self, context):
+        try:
+            self._layout.rumba_inputs
+        except AttributeError:
+            return False
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Export selection as actors")
+        return super(ExportMayaActorsAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import print_message
+        maya_utils.export_alembic_cache(self._layout.rumba_inputs.actors.filename.get(), [], print_message)
+        self._layout.rumba_inputs.actors.do_publish("Exported from layout", True)
+
+
+class ExportMayaDecorsAction(SmksAction):
+    _layout = flow.Parent(2)
+    animated = flow.BoolParam(False)
+
+    OK = 'Export Selection and Publish!'
+
+    def __init__(self, parent, name):
+        super(ExportMayaDecorsAction, self).__init__(parent, name)
+
+    def allow_context(self, context):
+        try:
+            self._layout.rumba_inputs
+        except AttributeError:
+            return False
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Export selection as decors")
+        return super(ExportMayaDecorsAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import print_message
+        start, end = -1, -1
+        if not self.animated.get():
+            start, end = 1, 1
+        maya_utils.export_alembic_cache(self._layout.rumba_inputs.decors.filename.get(), [], print_message,
+                                        start=start, end=end)
+        self._layout.rumba_inputs.decors.do_publish("Exported from layout", True)
+
+
 class MayaContextTools(BaseMayaContextTools):
     edit_shots = flow.Child(EditShotsMayaClientAction)
+    export_cam = flow.Child(ExportMayaCamAction)
+    export_actors = flow.Child(ExportMayaActorsAction)
+    export_decors = flow.Child(ExportMayaDecorsAction)
     # check_scene = flow.Child(CheckSceneClientAction)
 
 
@@ -131,7 +244,7 @@ class EmptyObject(SmksObject):
 class Layout(Anim):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/layout"
 
-    sequence = flow.Parent()
+    sequence = flow.Parent().ui(hidden=True)
     montage = flow.Child(Montage)
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)
 
@@ -143,7 +256,7 @@ class Layout(Anim):
 
     casting = flow.Child(Casting)
 
-    on_validate_options = flow.Child(OnValidateParams)
+    on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
 
     split = flow.Child(SplitGroup)
     edit_shots = flow.Child(EditShotsStandaloneAction)
@@ -302,3 +415,7 @@ class Layout(Anim):
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.ANIM]
+
+
+class RumbaLayout(Layout):
+    rumba_inputs = flow.Child(RumbaInputs)

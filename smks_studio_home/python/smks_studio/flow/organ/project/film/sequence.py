@@ -4,14 +4,14 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, indexed_relation
 
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
 from ...file.path import FolderMixin
 
-from .shot import Shots, PrintShots
-from .layout import Layout
+from .shot import Shots, PrintShots, RumbaShots
+from .layout import Layout, RumbaLayout
 
 from ...utils.flow_utils import SyncWithDiskAction
 from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlender
@@ -365,6 +365,11 @@ class PrintSequence(Sequence):
     shots = flow.Child(PrintShots)
 
 
+class RumbaSequence(Sequence):
+    layout = indexed_relation(flow.Child(RumbaLayout), 2)
+    shots = indexed_relation(flow.Child(RumbaShots), 3)
+
+
 class CreateSequenceAction(flow.Action):
 
     ICON = 'add'
@@ -455,3 +460,10 @@ class PrintSequences(Sequences):
     @classmethod
     def mapped_type(cls):
         return PrintSequence
+
+
+class RumbaSequences(Sequences):
+
+    @classmethod
+    def mapped_type(cls):
+        return RumbaSequence

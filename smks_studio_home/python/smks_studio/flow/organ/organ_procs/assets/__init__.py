@@ -215,8 +215,9 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
 
 
 def update_for_anim(maya_settings, setup_scene,
-                    bksn_set_name, for_anim_scene,
-                    bksn_static_set_name, static_cache, static_cache_write_path, before_reap_script, messager):
+                    bksn_set_name, for_anim_scene, rumba_node,
+                    bksn_static_set_name, static_cache,
+                    static_cache_write_path, before_reap_script, messager):
     messager = messager or print_message
     
     from . import maya
@@ -250,6 +251,21 @@ def update_for_anim(maya_settings, setup_scene,
         raise Exception("Errors:\n%s\n\n%s" % (str(reap_error), str(bake_error)))
 
     maya.save_scene_as(for_anim_scene, messager)
+    try:
+        import mtorba.exporter
+    except ImportError as e:
+        messager("Cannot Update Rumba node, Skipped ! " + str(e))
+    else:
+        messager("Update Rumba node")
+        ensure_file_exists(rumba_node, True, '', messager)
+        try:
+            mtorba.exporter.export(rumba_node)
+        except Exception as e:
+            import traceback
+            messager("Error when creating Rumba node: \n%s" % traceback.format_exc())
+        else:
+            utils.publish_file(rumba_node, 'Updated from Anim', True, messager)
+
     utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
     utils.publish_file(static_cache, '(Re)Baked', True, messager)
 

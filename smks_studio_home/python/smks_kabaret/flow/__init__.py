@@ -133,6 +133,9 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def unit_test(self):
         raise NotImplementedError()
 
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
 
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 

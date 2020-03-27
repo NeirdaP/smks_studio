@@ -109,6 +109,7 @@ class GotoCaseAction(flow.Action):
         return shot
         
     def create_case(self):
+        from ..project.film import Film
         self._log('Event', 'Creating %s Case' % (self.CASE_TYPE_NAME,))
 
         asset = self._get_asset()
@@ -121,7 +122,7 @@ class GotoCaseAction(flow.Action):
             try:
                 film = project.films.get_mapped(self.CASE_TYPE)
             except flow.MappedNameError:
-                film = project.films.add(self.CASE_TYPE)
+                film = project.films.add(self.CASE_TYPE, Film)
         
         try:
             seq = film.sequences.get_mapped(self._case_category())

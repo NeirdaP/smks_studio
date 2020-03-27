@@ -86,6 +86,7 @@ import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 from smks_studio.flow.organ.action.edit_action import TextEditorsAction
+from smks_kabaret.flow import SmksAction
 
 
 class LocalJobLogEditAction(TextEditorsAction):
@@ -509,9 +510,10 @@ class Jobs(flow.Map):
         message.set('No Statistic for this job collection :/')
 
 
-class RunJobAction(flow.Action):
+class RunJobAction(SmksAction):
 
     ICON = 'action'
+    OK = 'Submit'
 
     _parent = flow.Parent()
 
@@ -534,13 +536,15 @@ class RunJobAction(flow.Action):
         return self._parent.jobs
 
     def get_buttons(self):
-        self.message.set('<check if published, warn accordingly...>')
+        self.message.set('Job submission')
         return super(RunJobAction, self).get_buttons()
 
     def needs_dialog(self):
         return True
         
     def run(self, button):
+        if button == self.CANCEL:
+            return
         job = self._get_jobs(button).create_job()
         job.show_console.set(bool(self.show_console.get()))
         self._configure_job(job, button)

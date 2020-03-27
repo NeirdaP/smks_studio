@@ -649,16 +649,19 @@ def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, message
             maya.cmds.setAttr(tr+'.'+attr_name, e=True, channelBox=True)
         maya.cmds.setAttr(tr+'.'+attr_name, repr(sorted(values)), type="string")
 
-def get_bake_range(messager):
+
+def get_bake_range(messager, start=-1, end=-1):
     '''
     Returns the start, end, step and nb frames that would be baked.
     '''
     messager('Fetching Bake range from playbackOptions.')
     
     import maya.cmds #@UnresolvedImport
-    
-    start = maya.cmds.playbackOptions( q=True, min=True)
-    end = maya.cmds.playbackOptions( q=True, max=True)
+
+    if start < 0:
+        start = maya.cmds.playbackOptions( q=True, min=True)
+    if end < 0:
+        end = maya.cmds.playbackOptions( q=True, max=True)
     end = max(start+1, end)
     step = 1
     nb_frames = int(((end-start)+1)/step)
@@ -742,6 +745,47 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     messager('Bake done in %s' % (alembic_path,))
 
 
+def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1):
+    messager('Baking Scene.')
+
+    import maya.cmds #@UnresolvedImport
+
+    alembic_path = alembic_path.replace('//', '/')
+
+    _ensure_alembic_loaded(messager)
+
+    start, end, step, nb_frames = get_bake_range(messager, start, end)
+
+    messager('Generating Cache %r' % (alembic_path,))
+    messager('In range %i -> %i (step %.2f)' % (start, end, step))
+
+    cb_script = "sys.stdout.write('Bake-Proress:%%.2f%%%%\\n'%%(((#FRAME#-%d)*100)/%d*1.0,))"%(start, nb_frames)
+
+    jobArgs = [
+        '-file %s'%alembic_path,
+        '-frameRange %i %i -step %f' % (start, end, step),
+        '-pythonPerFrameCallback %s' % (cb_script,),
+        '-selection',
+        '-writeVisibility',
+        '-uv',
+        '-attr vrayUserAttributes',
+        '-attrPrefix smks_',
+    ]
+
+    if not objects:
+        objects = maya.cmds.ls(selection=True)
+    objects += (maya.cmds.listRelatives(objects, allDescendents=True) or [])
+    maya.cmds.select(objects, replace=True)
+
+    try:
+        os.makedirs(os.path.dirname(alembic_path))
+    except OSError:
+        pass
+    maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
+
+    messager('Bake done in %s' % (alembic_path,))
+
+
 def import_alembic_cache(cache_path, cache_namespace, root_namespace, messager):
     cache_path = cache_path.replace('//', '/')
     messager('Importing Alembic Cache: %s' % (cache_path,))
@@ -783,6 +827,7 @@ def import_alembic_cache(cache_path, cache_namespace, root_namespace, messager):
         )
     messager("Archive loaded.")
     return root_namespace
+
 
 def list_shapes_in_namespace(namespace, messager):
     
