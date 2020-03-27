@@ -14,8 +14,8 @@ from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 from ..cloning import CloneAction
 
 from .casting import Casting
-from .anim import Anim
-from .anim_bake import AnimBake
+from .anim import Anim, RumbaAnim
+from .anim_bake import AnimBake, RumbaInputs
 from .lighting import Lighting
 from .fxs import Fxs
 from .comp import Comp
@@ -110,6 +110,22 @@ class GenericShot(SmksObject, FolderMixin):
 
     def get_settings(self):
         return self.sequence.film.settings
+
+    def get_casting_extra_files(self, department=None):
+        extra_files = dict()
+
+        try:
+            self.casting
+        except AttributeError:
+            return extra_files
+
+        for casting_item in self.casting.mapped_items():
+            asset = casting_item.asset.get()
+            extra_files[casting_item.namespace.get()+'_EXTRA'] = asset.get_extra_files(department)
+            shading_scene = asset.shad_render.shading_scene
+            if department == DepartmentsChoices.LIGHTING and shading_scene.exists.get():
+                extra_files[casting_item.namespace.get() + '_SHADING'] = [shading_scene.filename.get()]
+        return extra_files
 
 
 class PublishAllAction(PublishScenesAction):
@@ -241,17 +257,6 @@ class Shot(GenericShot):
             return result
         return super(Shot, self).object_from_path(path)
 
-    def get_casting_extra_files(self, department=None):
-        extra_files = dict()
-
-        for casting_item in self.casting.mapped_items():
-            asset = casting_item.asset.get()
-            extra_files[casting_item.namespace.get()+'_EXTRA'] = asset.get_extra_files(department)
-            shading_scene = asset.shad_render.shading_scene
-            if department == DepartmentsChoices.LIGHTING and shading_scene.exists.get():
-                extra_files[casting_item.namespace.get() + '_SHADING'] = [shading_scene.filename.get()]
-        return extra_files
-
 
 class PrintShot(GenericShot):
     montage = flow.Child(Montage)
@@ -262,6 +267,21 @@ class PrintShot(GenericShot):
     lighting = flow.Child(Lighting)
     comp = flow.Child(PrintComp)
     casting = flow.Child(Casting).ui(sort_by="name")
+
+
+class RumbaShot(GenericShot):
+    montage = flow.Child(Montage)
+    summaries = flow.Child(Summaries)
+
+    # alembic_inputs = flow.Child(RumbaInputs)
+    anim = flow.Child(Anim).ui(hidden=True)
+    rumba_anim = flow.Child(RumbaAnim)
+    bake = flow.Child(AnimBake)
+    lighting = flow.Child(Lighting)
+    comp = flow.Child(Comp)
+    polish = flow.Child(Polish)
+    casting = flow.Child(Casting).ui(sort_by="name")
+    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
 
 
 class CreateShotAction(flow.Action):
@@ -505,3 +525,9 @@ class PrintShots(Shots):
         new_shot = super(PrintShots, self).add(shot_name, object_type)
         new_shot.montage.last.set(new_shot.montage.first.get() + 1)
         return new_shot
+
+
+class RumbaShots(Shots):
+    @classmethod
+    def mapped_type(cls):
+        return RumbaShot

@@ -1022,18 +1022,14 @@ class _Reversion_MIXIN(object):
     #    def print_mro(self):
     #        print(self.__class__.__mro__)
 
-    def summary(self):
-        sum_up = ""
+    def summary(self, prefix='', suffix=''):
+        text = ['Available']
         if not os.path.exists(self.path()):
-            sum_up = '<table><tr>' \
-                     '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'dead_file')
-            sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
-                      "</tr></table>"
+            image = resources.get('icons.flow', 'dead_file')
+            text[0] = "<font color='#C42'> Not initialized</font>"
         elif not self.is_reversionned.get():
-            sum_up = '<table><tr>' \
-                     '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'dead_file')
-            sum_up += "<td valign=\"middle\"><font color='#C42'> Not reversionned</font></td>" \
-                      "</tr></table>"
+            image = resources.get('icons.flow', 'dead_file')
+            text[0] = "<font color='#C42'> Not reversionned</font>"
         else:
             locker, is_you = self.get_lock_infos()
             if locker:
@@ -1041,19 +1037,26 @@ class _Reversion_MIXIN(object):
                     owner = ("edit", "#9FB", "<b>You are working on</b>")
                 else:
                     owner = ("lock", "#F85", locker)
-                sum_up = '<table><tr>' \
-                         '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', owner[0])
-                sum_up += "<td valign=\"middle\"><font color='%s'> %s</font></td>" \
-                          "</tr></table>" % (owner[1], owner[2])
+                image = resources.get('icons.flow', owner[0])
+                text[0] = "<font color='%s'> %s</font>" % (owner[1], owner[2])
             else:
-                sum_up = '<table><tr>' \
-                         '<td valign=\"middle\"><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'unlock')
-                sum_up += "<td valign=\"middle\"><font color='#9BA'> Available</font>"
+                image = resources.get('icons.flow', 'unlock')
+                text[0] = "<font color='#9BA'> Available</font>"
                 if not self.is_validated():
-                    sum_up += "<br/>\n<font color='#F85'> Last version not validated.</font>"
+                    text[0] += "<br/>\n<font color='#F85'> Last version not validated.</font>"
                 else:
-                    sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
-                sum_up += "</td></tr></table>"
+                    text[0] += "<br/>\n<font color='#5F8'> Valid.</font>"
+        sum_up = '<table><tr>'
+        if prefix:
+            sum_up += "<td>%s</td>" % prefix
+        if image:
+            sum_up += '<td valign=\"middle\"><img src="%s" height="20"/></td>' % image
+        sum_up += "<td valign=\"middle\"> %s</font></td></tr>" % text[0]
+        for t in text[1:]:
+            sum_up += "<tr><td valign=\"middle\"> %s</font></td></tr>" % t
+        if suffix:
+            sum_up += "<td>%s</td>" % suffix
+        sum_up += "</table>"
         return sum_up
 
     def is_revision_public(self, revision_name):
@@ -1499,8 +1502,8 @@ class ReversionFile(_Reversion_MIXIN, File):
             
             return super(ReversionFile, self).compute_child_value(child_value)
         
-    def summary(self):
-        sum_up = super(ReversionFile, self).summary()
+    def summary(self, prefix='', suffix=''):
+        sum_up = super(ReversionFile, self).summary(prefix, suffix)
         jobs_summary = self.pull_jobs.summary()
         if jobs_summary:
             sum_up += "<br/>\n\t" + jobs_summary

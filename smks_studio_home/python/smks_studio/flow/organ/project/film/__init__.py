@@ -14,7 +14,7 @@ from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, Comp
 from ..bank import FilmBank
 from ...file.path import FolderMixin
 from .shared_vrak import SharedVraks
-from .sequence import Sequences, PrintSequences
+from .sequence import Sequences, PrintSequences, RumbaSequences
 from .batch import Deliveries
 
 from ...file.browsing.browser import BABImageType, BABBlender
@@ -109,12 +109,17 @@ class PrintFilm(Film):
     sequences = flow.Child(PrintSequences)
 
 
+class RumbaFilm(Film):
+    sequences = flow.Child(RumbaSequences)
+
+
 class FilmTypeChoice(flow.values.ChoiceValue):
 
-    DEFAULT, PRINT = "Normal", "Print"
+    DEFAULT, PRINT, RUMBA = "Normal", "Print", "Rumba"
     CHOICES = {
         DEFAULT: Film,
-        PRINT: PrintFilm
+        PRINT: PrintFilm,
+        RUMBA: RumbaFilm
     }
 
     @classmethod

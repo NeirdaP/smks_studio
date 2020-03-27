@@ -1,5 +1,8 @@
 if __name__ == '__main__':
     from threading import Timer
+    import sys, os
+    for path in os.getenv("PYTHONPATH", "").split(";"):
+        sys.path.append(path)
     from smks_studio.flow.organ.utils.python.install_env import install_blender_environment
 
     install_blender_environment()

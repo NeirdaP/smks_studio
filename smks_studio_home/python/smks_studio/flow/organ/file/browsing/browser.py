@@ -601,6 +601,7 @@ class BABBlenderContext(flow.Object):
                 if start_number > 0:
                     pattern = file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
                 break
+        logging.getLogger("kabaret.blender").info("Find pattern for %r:%r" % (source_path, pattern))
         return pattern
 
     def load_images_clip(self, seqs, source_path, start, end, name="Seq", position=0):
@@ -611,11 +612,12 @@ class BABBlenderContext(flow.Object):
         pattern = self.get_pattern_from_sequence_directory(source_path)
         if not pattern:
             return None
+        logging.getLogger("kabaret.blender").info("Import %r:%r" % (name, os.path.abspath(os.path.join(directory, pattern % start))))
         image_seq = seqs.new_image(name=name,
                                    filepath=os.path.abspath(os.path.join(directory, pattern % start)), channel=2,
                                    frame_start=position)
         image_seq.frame_final_duration = 1
-        for i in range(start + 1, end + 1):
+        for i in range(int(start) + 1, int(end) + 1):
             image_seq.elements.append(pattern % i)
         image_seq.blend_type = 'ALPHA_OVER'
 
@@ -660,6 +662,8 @@ class BABBlenderContext(flow.Object):
                     space.proxy_render_size = "PROXY_50"
 
         for path, start, end, name, position in self._bab_action.get_images(argv):
+            logging.getLogger('kabaret.blender').info("Load images %r %r %r %r %r" % (path, start, end, name, position))
+
             clip = self.load_images_clip(seqs, path, start, end, name, start)
             if clip:
                 clip.use_proxy = True

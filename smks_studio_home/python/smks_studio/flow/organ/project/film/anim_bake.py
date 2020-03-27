@@ -261,6 +261,7 @@ class SubmitCookAction(RunJobAction):
     def submit_from_archive_validation(self):
         self.run('any button')
 
+
 class CookJobs(SingleRunningJobs):
     
     @classmethod
@@ -269,7 +270,8 @@ class CookJobs(SingleRunningJobs):
     
     def _update_stats(self, message):
         message.set('No Statistics for CookJobs :/')
-        
+
+
 class CookGroup(SmksObject):
     
     ICON = 'job'
@@ -311,7 +313,6 @@ class OpenCacheAction(ActionMirror):
         self._mirrored = self._anim_bake_parent.archive.alembitch
 
 
-
 class SubmitBakeActionMirror(RunJobAction):
 
     ICON = "alembic"
@@ -342,6 +343,44 @@ class GoToLastJobAction(flow.Action):
     def run(self, button):
         jobs = self._parent.update_archive.jobs
         return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
+class OnValidateRumbaInputsParams(OnValidateOptions):
+
+    ICON = 'rvs_valid'
+
+    ensure_rumba_scene = flow.Param(True).ui(editor='bool')
+
+
+class RumbaInputs(ShotTask):
+    ICON = 'alembic'
+    root_namespace = flow.Param("_ASSETS_")
+
+    cam = flow.Child(AlembicArchive)
+    actors = flow.Child(AlembicArchive)
+    decors = flow.Child(AlembicArchive)
+    on_validate_options = flow.Child(OnValidateRumbaInputsParams)
+
+    def on_validate(self, rvs_file):
+        if rvs_file == self.actors:
+            if self.on_validate_options.ensure_rumba_scene.get():
+                pass
+                # self.shot.lighting.initialize.submit_from_bake_scene_validation()
+
+    def summary(self):
+        summary = self.cam.summary(prefix="Camera\t") + self.actors.summary(prefix="Actors\t")
+        # jobs_summary = self.update_archive.jobs.summary()
+        # if jobs_summary:
+        #     summary += "<br/>\n\t" + jobs_summary
+        # jobs_summary = self.update_scene.jobs.summary()
+        # if jobs_summary:
+        #     summary += "<br/>\n\t" + jobs_summary
+        return summary
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.ANIM]
 
 
 class AnimBake(ShotTask):

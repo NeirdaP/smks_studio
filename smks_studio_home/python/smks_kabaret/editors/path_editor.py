@@ -31,8 +31,12 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self.layout().addWidget(self._path_line_edit, 9)
         self.layout().addWidget(self.path_browse_btn, 1)
         self.layout().setContentsMargins(0, 0, 0, 0)
+
+        self.setAcceptDrops(True)
+
         self.path_browse_btn.clicked.connect(self._browse_path)
         self._path_line_edit.returnPressed.connect(self.apply)
+        self._path_line_edit.textEdited.connect(self.apply)
 
         self.apply_options(options)
 
@@ -73,6 +77,10 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
     def get_edited_value(self):
         return self._path_line_edit.text()
 
+    def _show_edited(self):
+        self._path_line_edit.setProperty('edited', True)
+        self.style().polish(self._path_line_edit)
+
     def _show_applied(self):
         '''
         Must be implemented to show that the displayed value
@@ -82,21 +90,41 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         If you are using the Editor without this kind of round trip,
         you can call update here.
         '''
-        self.setProperty('applying', True)
+        self._path_line_edit.setProperty('applying', True)
 
     def _show_clean(self):
         '''
         Must be implemented to show that the displayed value is
         up to date.
         '''
-        self.setProperty('edited', False)
-        self.setProperty('applying', False)
-        self.style().polish(self)
+        self._path_line_edit.setProperty('edited', False)
+        self._path_line_edit.setProperty('applying', False)
+        self.style().polish(self._path_line_edit)
 
     def _show_error(self, error_message):
         '''
         Must be implemented to show that the given error occured.
         '''
-        self.setProperty('error', True)
-        self.style().polish(self)
-        self.setToolTip('!!!\nERROR: %s' % (error_message,))
+        self._path_line_edit.setProperty('error', True)
+        self.style().polish(self._path_line_edit)
+        self._path_line_edit.setToolTip('!!!\nERROR: %s' % (error_message,))
+
+    def dragEnterEvent(self, event):
+        data = event.mimeData()
+        urls = data.urls()
+        if len(urls) == 1 and urls[0].scheme() == 'file':
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event):
+        data = event.mimeData()
+        urls = data.urls()
+        if len(urls) == 1 and urls[0].scheme() == 'file':
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        data = event.mimeData()
+        urls = data.urls()
+        if len(urls) == 1 and urls[0].scheme() == 'file':
+            filepath = str(urls[0].toLocalFile())#[1:]
+            self._path_line_edit.setText(filepath)
+            self._on_edited()
