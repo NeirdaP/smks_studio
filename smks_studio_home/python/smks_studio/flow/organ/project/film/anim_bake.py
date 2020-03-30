@@ -9,7 +9,7 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from ...file.alembic import AlembicArchive
 from ...utils.python import get_call_script
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
 
 from ...utils.flow_utils import ActionMirror, OnValidateOptions
 
@@ -433,3 +433,103 @@ class AnimBake(ShotTask):
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.ANIM, UserDepartments.LIGHTING]
+
+
+class SubmitRumbaArchiveActionMirror(SubmitBakeActionMirror):
+
+    def _get_jobs(self, button):
+        return self._parent.update_archive_from_rumba.jobs
+
+
+class RumbaBakeJob(OrganLocalJob):
+    _bake = flow.Parent(3)
+    _shot = flow.Parent(4)
+
+    def get_environment_namespace(self):
+        return "Maya", self._shot.anim.scene.get_environment_namespace()
+
+    def get_log_filename(self):
+        scene_filename = self._bake.archive.filename.get()
+        log_path = os.path.normpath(
+            scene_filename + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def run_job(self, worker):
+        import subprocess
+        import smks_studio
+        import json
+        import sys
+
+        from smks_studio.flow.organ.organ_procs.rumba import export_alembic
+        worker.set_log_filename(self.get_log_filename())
+
+        anim_scene = self.get_anim_scene()
+        archive_path = self.get_alembic_write_path()
+        first, last = self.get_anim_first_last()
+
+        rumba = self._shot.rumba_anim.rumba_scene.rumba_edit
+        env = rumba.get_environment_dict('')
+        self._shot.rumba_anim.rumba_scene.do_add_to_reversion()
+        env["PYTHONPATH"] = ';'.join([os.path.dirname(export_alembic.__file__), os.path.dirname(smks_studio.__file__)])
+        command = [rumba._get_executable(''), '--no-gui', '--script',
+                   os.path.join(os.path.dirname(export_alembic.__file__), 'worker.py'),
+                   '--', 'export_alembic', '-%s-' % archive_path, str(first), str(last), '--', anim_scene]
+        worker.message("Execute %s" % ' '.join(command))
+        subprocess.check_call(command, env=env, stdout=worker._stdout, stderr=worker._stdout)
+        self._bake.archive.do_publish('Export Rumba', True)
+
+    def get_anim_scene(self):
+        return self._shot.rumba_anim.rumba_scene.get_valid_filename()
+
+    def get_alembic_path(self):
+        return self._bake.archive.filename.get()
+
+    def get_alembic_write_path(self):
+        archive = self._bake.archive
+        archive.do_add_to_reversion()
+        # WARNING: THE SERVER CAN'T HANDLE TOO QUICK close/open :( so:
+        return archive.get_direct_write_path()
+
+    def get_maya_settings(self):
+        return self._bake.get_maya_settings_dict()
+
+    def get_anim_first_last(self):
+        return self._shot.montage.first.get(), self._shot.montage.last.get()
+
+
+class RumbaBakeJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return RumbaBakeJob
+
+
+class RumbaBakeGroup(SmksObject):
+
+    ICON = 'job'
+
+    bake_task = flow.Parent()
+
+    submit = flow.Child(SubmitBakeAction)
+    jobs = flow.Child(RumbaBakeJobs).ui(sort_by="Date", sort_order="desc")
+
+
+class GoToLastRumbaJobAction(GoToLastJobAction):
+
+    _parent = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._parent.update_archive_from_rumba.jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._parent.update_archive_from_rumba.jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
+class RumbaBake(AnimBake):
+    update_archive_from_rumba = flow.Child(RumbaBakeGroup).ui(hidden=True)
+    update_archive_action = flow.Child(SubmitRumbaArchiveActionMirror).ui(hidden=True, label="Update Archive from Rumba")
+    last_job = flow.Child(GoToLastRumbaJobAction)

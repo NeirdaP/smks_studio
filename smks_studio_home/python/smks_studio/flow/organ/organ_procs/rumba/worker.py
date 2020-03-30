@@ -10,6 +10,11 @@ try:
     args = sys.argv[sys.argv.index('--') + 1:]
 except ValueError:
     args = []
+else:
+    try:
+        args = args[:args.index('--')]
+    except ValueError:
+        pass
 
 try:
     stdout = open(r'L:\__TEMP__\fire\Rumba\rumba_log_%r.txt' % int(time.time()), 'w')
@@ -26,6 +31,8 @@ else:
         except Exception as e:
             import traceback
             print(traceback.format_exc())
+            sys.stdout = _stdout
+            stdout.close()
             raise
     else:
         print("No arguments !")
