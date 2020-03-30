@@ -92,16 +92,17 @@ class InitRumbaSceneJob(OrganLocalJob):
         param_dict = {
             "montage_range": [first, last],
             "assets": asset_infos,
-            "alembics_input": alembics
+            "alembics_input": alembics,
+            "settings": maya_settings
         }
         rumba = self._anim.rumba_scene.rumba_edit
         env = rumba.get_environment_dict('')
+        self._anim.rumba_scene.do_add_to_reversion()
         env["PYTHONPATH"] = ';'.join([os.path.dirname(init_scene.__file__), os.path.dirname(smks_studio.__file__)])
         command = [rumba._get_executable(''), '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
-                   '--', 'init_scene', anim_scene, json.dumps(param_dict)]
+                   '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
         worker.message("Execute %s" % ' '.join(command))
-        self._anim.rumba_scene.do_add_to_reversion()
-        subprocess.check_call(command, env=env)
+        subprocess.check_call(command, env=env, stdout=worker._stdout, stderr=worker._stdout)
 
     def final(self):
         self._anim.rumba_scene.touch()
@@ -130,7 +131,14 @@ class InitRumbaSceneJob(OrganLocalJob):
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
-        return casting.get_anim_casting_infos()
+        force_usable = casting.force_usable.get()
+        ret = [
+            list(casting_item.get_anim_casting_infos()) +
+            [casting_item.asset.get().shad_anim.rumba_node.get_valid_filename()]
+            for casting_item in casting.mapped_items()
+            if force_usable or casting_item.get_usable()
+        ]
+        return ret
 
     def get_maya_settings(self):
         return self._anim.get_maya_settings_dict()
@@ -968,3 +976,9 @@ class RumbaAnim(Anim):
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary
+
+    def on_validate(self, rvs_file):
+        if rvs_file == self.rumba_scene:
+            if self.on_validate_options.do_bake.get():
+                self.log.add_entry('Validate Scene', 'Submitting bake job.')
+                self.shot.bake.update_archive_from_rumba.submit.submit_from_anim_validation()

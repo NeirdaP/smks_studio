@@ -657,7 +657,7 @@ class Casting(SmksMap):
         Returns a list of:
             (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
         per casted asset.
-        ''' 
+        '''
         force_usable = self.force_usable.get()
         ret = [ 
             casting_item.get_anim_casting_infos() 

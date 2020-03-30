@@ -15,7 +15,7 @@ from ..cloning import CloneAction
 
 from .casting import Casting
 from .anim import Anim, RumbaAnim
-from .anim_bake import AnimBake, RumbaInputs
+from .anim_bake import AnimBake, RumbaBake
 from .lighting import Lighting
 from .fxs import Fxs
 from .comp import Comp
@@ -276,7 +276,7 @@ class RumbaShot(GenericShot):
     # alembic_inputs = flow.Child(RumbaInputs)
     anim = flow.Child(Anim).ui(hidden=True)
     rumba_anim = flow.Child(RumbaAnim)
-    bake = flow.Child(AnimBake)
+    bake = flow.Child(RumbaBake)
     lighting = flow.Child(Lighting)
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)
