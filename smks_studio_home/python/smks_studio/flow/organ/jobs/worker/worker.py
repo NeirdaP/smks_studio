@@ -19,6 +19,9 @@ class WriteTee(object):
         self._orig = orig
         self._prefix = prefix
 
+    def fileno(self):
+        return self._orig.fileno()
+
     def write(self, text):
         text = text.replace('\n', '\n'+self._prefix)
         self._fh.write(text)
