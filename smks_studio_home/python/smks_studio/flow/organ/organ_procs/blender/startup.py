@@ -260,12 +260,13 @@ def install_kabaret_client():
 
         def _context_load(self):
             context_oid = self.get_context_oid()
+            logging.getLogger("kabaret.smks_studio.blender").info("Context %r loading" % context_oid)
             try:
                 self.cmds.Flow.call(context_oid, "load", [], dict())
             except Exception:
                 import traceback
                 logging.getLogger("kabaret.smks_studio.blender")\
-                    .info("Context %r loading failed:\n%r" % (context_oid, traceback.format_exc()))
+                    .info("Context %r loading failed:\n%s" % (context_oid, traceback.format_exc()))
             else:
                 logging.getLogger("kabaret.smks_studio.blender").info("Context %r loaded" % context_oid)
 

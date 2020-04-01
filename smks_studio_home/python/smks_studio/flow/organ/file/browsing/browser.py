@@ -15,6 +15,8 @@ from .. import url_to_path
 
 # smks_studio.flow.neopipe imports
 from ...action.edit_action import EditAction, ExploreEditAction, ExtensionBasedEditAction, TextEditorsAction
+from ...action.blender import BlenderEdit
+
 from ..video import VLC, QuickTime, MediaPlayerClassic, ConvertVideoAction
 
 
@@ -623,43 +625,24 @@ class BABBlenderContext(flow.Object):
 
         return image_seq
 
-    def load(self):
-        import sys
-        import os
+    def apply_settings(self, settings):
         import bpy
-        import time
 
-        argv = sys.argv
-        argv = argv[argv.index("--") + 1:]
-
-        session = self.root().session()
-        session.create_view(bl_space_type="SEQUENCE_EDITOR")
-
-        settings = self._bab_action.get_settings()
         bpy.context.scene.render.fps = settings.get('frame_rate', 25)
         bpy.context.scene.render.resolution_x = settings.get('width', 960)
         bpy.context.scene.render.resolution_y = settings.get('height', 540)
-        bpy.context.scene.render.image_settings.file_format = 'PNG'
-        bpy.context.scene.render.image_settings.color_mode = 'RGBA'
+        bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
+        bpy.context.scene.render.image_settings.color_mode = 'RGB'
         bpy.context.scene.render.use_placeholder = True
+        bpy.context.scene.render.ffmpeg.format = 'QUICKTIME'
+        bpy.context.scene.render.ffmpeg.codec = 'H264'
+        bpy.context.scene.render.ffmpeg.audio_codec = 'MP3'
 
-        bpy.context.scene.sequence_editor.use_cache_final = False
-        bpy.context.scene.sequence_editor.use_cache_raw = True
-
-        bpy.context.preferences.system.memory_cache_limit = 12288
+    def import_media(self, argv):
+        import bpy
+        import time
         frame_end = 0
         seqs = bpy.context.scene.sequence_editor.sequences
-        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
-        try:
-            os.makedirs(proxy_dir)
-        except OSError:
-            pass
-        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
-        bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
-        for area in bpy.data.screens["Default"].areas:
-            for space in area.spaces:
-                if isinstance(space, bpy.types.SpaceSequenceEditor):
-                    space.proxy_render_size = "PROXY_50"
 
         for path, start, end, name, position in self._bab_action.get_images(argv):
             logging.getLogger('kabaret.blender').info("Load images %r %r %r %r %r" % (path, start, end, name, position))
@@ -675,21 +658,44 @@ class BABBlenderContext(flow.Object):
                 time.sleep(0.05)
 
         bpy.context.scene.frame_end = frame_end
-        bpy.ops.sequencer.rebuild_proxy()
+        logging.getLogger('kabaret.blender').info("Images imported !")
+
+    def load(self):
+        import sys
+        import os
+        import bpy
+        import time
+
+        argv = sys.argv
+        argv = argv[argv.index("--") + 1:]
+
+        session = self.root().session()
+        session.create_view(bl_space_type="SEQUENCE_EDITOR")
+
+        settings = self._bab_action.get_settings()
+        self.apply_settings(settings)
+
+        bpy.context.scene.sequence_editor.use_cache_final = False
+        bpy.context.scene.sequence_editor.use_cache_raw = True
+
+        bpy.context.preferences.system.memory_cache_limit = 12288
+        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
+        try:
+            os.makedirs(proxy_dir)
+        except OSError:
+            pass
+        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
+        bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
+
+        self.import_media(argv)
         time.sleep(1)
 
 
-class BABBlender(EditAction):
-
-    ICON = 'blender'
+class BABBlenderEdit(BlenderEdit):
 
     _blender_context = flow.Child(BABBlenderContext)
 
     OK = 'Open BAB'
-
-    @classmethod
-    def get_default_executable(cls, button):
-        return r"I:\bin\Blender Foundation\Blender\blender.exe"
 
     def allow_context(self, context):
         try:
@@ -705,6 +711,12 @@ class BABBlender(EditAction):
         """
         raise NotImplementedError()
 
+    def get_settings(self):
+        """
+        :return: bab settings dict
+        """
+        return NotImplementedError()
+
     def needs_dialog(self):
         return True
 
@@ -716,7 +728,7 @@ class BABBlender(EditAction):
 
     def get_environment_dict(self, button, for_rendering=False):
         import smks_studio
-        env = super(BABBlender, self).get_environment_dict(button, for_rendering)
+        env = super(BABBlenderEdit, self).get_environment_dict(button, for_rendering)
         env["KABARET_CONTEXT_OID"] = str(self._blender_context.oid())
         env["PYTHONPATH"] = os.path.dirname(os.path.dirname(smks_studio.__file__))
         return env
@@ -724,11 +736,7 @@ class BABBlender(EditAction):
     def _get_blender_arguments(self, button):
         return []
 
-    def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_startup
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
-        import shutil
-
+    def get_blender(self, button):
         executable = self._get_executable(button)
 
         blender_dir = os.path.join(os.path.dirname(executable))
@@ -736,10 +744,18 @@ class BABBlender(EditAction):
             if element.startswith("2."):
                 blender_dir = os.path.join(blender_dir, element)
                 break
+        return executable, blender_dir
+
+    def _get_command_args(self, button):
+        from smks_studio.flow.organ.organ_procs.blender import run_startup
+        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import shutil
+
+        executable, blender_dir = self.get_blender(button)
+
         template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
         if os.path.isdir(template_directory):
             shutil.rmtree(template_directory)
-
         try:
             os.makedirs(os.path.dirname(template_directory))
         except OSError:
@@ -747,8 +763,8 @@ class BABBlender(EditAction):
 
         shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
 
-        return [executable, "--app-template", "SMKS_BAB", "--python", run_startup.__file__.replace(".pyc", ".py"),
-                "--"] + self._get_blender_arguments(button)
+        return [executable, "--app-template", "SMKS_BAB", "--python",
+                run_startup.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
 
 
 class VersionChoice(flow.values.ChoiceValue):
