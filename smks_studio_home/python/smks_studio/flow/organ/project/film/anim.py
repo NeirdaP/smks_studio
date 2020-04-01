@@ -837,8 +837,8 @@ class ExportMayaActorsAction(SmksAction):
             return
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
         from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils.export_alembic_cache(self._shot.rumba_inputs.actors.filename.get(), [], print_message)
-        self._shot.rumba_inputs.actors.do_publish("Exported from layout", True)
+        maya_utils.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(), [], print_message)
+        self._anim.rumba_inputs.actors.do_publish("Exported from layout", True)
 
 
 class ExportMayaDecorsAction(SmksAction):
