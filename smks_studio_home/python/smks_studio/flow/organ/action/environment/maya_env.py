@@ -308,7 +308,7 @@ class SOuPEnvironment(PluginEnvironment):
 
     def status(self, editor_version):
         soup_version = self.soup_version.get()
-        soup_root = os.path.join(self.soup_root.get(), soup_version)
+        soup_root = os.path.join(self.soup_root.get(), str(soup_version))
 
         if not soup_root or not os.path.exists(soup_root):
             return False, "Cannot find %r" % soup_root
