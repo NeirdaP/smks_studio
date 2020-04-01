@@ -8,13 +8,16 @@ from smks_kabaret.flow import SmksObject, SmksMap, indexed_relation
 
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
+from ...file.blender import BlenderScene
 from ...file.path import FolderMixin
+from ...file.reversion_file import ReversionFile
+from ...file.video import QuickTime
 
 from .shot import Shots, PrintShots, RumbaShots
 from .layout import Layout, RumbaLayout
 
 from ...utils.flow_utils import SyncWithDiskAction
-from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlender
+from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.organ.action.edit_action import EditAction
 
 try:
@@ -196,9 +199,40 @@ class PackReport(InGridConfig):
         )
 
 
-class SequenceBABBlender(BABBlender):
+class MakeBABBlenderContext(BABBlenderContext):
 
-    _sequence = flow.Parent()
+    _bab_group = flow.Parent(2)
+
+    def load(self):
+        import bpy
+        import tempfile
+        import shutil
+
+        super(MakeBABBlenderContext, self).load()
+        try:
+            bpy.data.screens
+        except AttributeError:
+            pass
+        else:
+            if "Default" in bpy.data.screens:
+                for area in bpy.data.screens["Default"].areas:
+                    for space in area.spaces:
+                        if isinstance(space, bpy.types.SpaceSequenceEditor):
+                            space.proxy_render_size = "PROXY_50"
+
+        blender_bab = self._bab_group.blender_bab
+        blender_bab.do_add_to_reversion()
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.blend', delete=False).name
+        bpy.ops.wm.save_as_mainfile(filepath=tmp_file)
+        shutil.copyfile(tmp_file, blender_bab.path())
+        blender_bab.do_publish("Initialize BAB", True)
+        bpy.ops.sequencer.rebuild_proxy()
+
+
+class SequenceBABBlenderEdit(BABBlenderEdit):
+
+    _sequence = flow.Parent(2)
+    _blender_context = flow.Child(MakeBABBlenderContext)
     images = flow.Param(BABImageType.default(), BABImageType)
 
     def _get_shots_images(self, shot_folder_getter):
@@ -239,6 +273,84 @@ class SequenceBABBlender(BABBlender):
 
     def _get_blender_arguments(self, button):
         return [self.images.get()]
+
+
+class MakeMovContext(BABBlenderContext):
+
+    _bab_group = flow.Parent(2)
+
+    def load(self):
+        import tempfile
+        import logging
+        import bpy
+
+        settings = self._bab_action.get_settings()
+        self.apply_settings(settings)
+
+        bab_movie = self._bab_group.bab_movie
+        bpy.context.scene.render.filepath = bab_movie.filename.get()
+        bab_movie.do_add_to_reversion()
+        frames_count = bpy.context.scene.frame_end - bpy.context.scene.frame_start
+        logging.getLogger('kabaret.blender').info("MakeMov: Exporting %r frames to %r "
+                                                  % (frames_count, bpy.context.scene.render.filepath))
+        bpy.ops.render.render(animation=True, use_viewport=False)
+        logging.getLogger('kabaret.blender').info("MakeMov: %r frames Exported to %r "
+                                                  % (frames_count, bpy.context.scene.render.filepath))
+        bab_movie.do_publish("Creating BAB Movie", True)
+
+
+class MakeMovFromBlenderBAB(SequenceBABBlenderEdit):
+
+    _bab_group = flow.Parent()
+    _blender_context = flow.Child(MakeMovContext)
+
+    def _get_command_args(self, button):
+        from smks_studio.flow.organ.organ_procs.blender import run_worker
+        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import shutil
+
+        executable, blender_dir = self.get_blender(button)
+
+        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
+        if os.path.isdir(template_directory):
+            shutil.rmtree(template_directory)
+        try:
+            os.makedirs(os.path.dirname(template_directory))
+        except OSError:
+            pass
+
+        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
+
+        return [executable, self._bab_group.blender_bab.filename.get(), "--debug-python", "--python",
+                run_worker.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
+
+
+class QuickTimeVideo(ReversionFile):
+
+    ICON = 'quicktime'
+
+    full_path = flow.Computed().ui(hidden=True)
+    open = flow.Child(QuickTime)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.full_path:
+            self.full_path.set(self.path())
+        else:
+            super(QuickTimeVideo, self).compute_child_value(child_value)
+
+    def path_extension(self):
+        return 'mov'
+
+
+class BABBlenderGroup(SmksObject, FolderMixin):
+
+    make_bab = flow.Child(SequenceBABBlenderEdit).ui(hidden=True)
+    blender_bab = flow.Child(BlenderScene)
+    make_mov = flow.Child(MakeMovFromBlenderBAB).ui(hidden=True)
+    bab_movie = flow.Child(QuickTimeVideo)
+
+    def path_basename(self):
+        return "BAB"
 
 
 class SequenceBABPDPlayer(BABPDPlayer):
@@ -320,7 +432,7 @@ class Sequence(SmksObject, FolderMixin):
     index = flow.Param(0).ui(hidden=True)
     remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
     open_bab = flow.Child(SequenceBABPDPlayer)
-    open_blender_bab = flow.Child(SequenceBABBlender)
+    blender_bab = flow.Child(BABBlenderGroup)
 
     def get_ingrid_config_oids(self):
         return [

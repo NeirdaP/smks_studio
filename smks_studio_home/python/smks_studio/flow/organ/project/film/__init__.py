@@ -3,6 +3,7 @@ The Film Module list all steps of a shot which are mainly Animation, Lighting an
 """
 
 # lib imports
+import os
 
 import kabaret.flow as flow
 
@@ -13,11 +14,14 @@ from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, Comp
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
+from ...file.blender import BlenderScene
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
 from .batch import Deliveries
+from ...file.reversion_file import ReversionFile
+from ...file.video import QuickTime
 
-from ...file.browsing.browser import BABImageType, BABBlender
+from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlenderEdit, BABBlenderContext
 
 from ...utils.flow_utils import SyncWithDiskAction
 
@@ -43,9 +47,9 @@ class CreateEditCutAction(flow.Action):
         self.message.set('Cut %r created.' % (cut_name,))
 
 
-class FilmBABBlender(BABBlender):
+class FilmBABBlenderEdit(BABBlenderEdit):
 
-    _film = flow.Parent()
+    _film = flow.Parent(2)
     images = flow.Param(BABImageType.default(), BABImageType)
 
     def _get_shots_images(self, sequence, shot_folder_getter):
@@ -85,6 +89,84 @@ class FilmBABBlender(BABBlender):
         return [self.images.get()]
 
 
+class MakeMovContext(BABBlenderContext):
+
+    _bab_group = flow.Parent(2)
+
+    def load(self):
+        import tempfile
+        import logging
+        import bpy
+
+        settings = self._bab_action.get_settings()
+        self.apply_settings(settings)
+
+        bab_movie = self._bab_group.bab_movie
+        bpy.context.scene.render.filepath = bab_movie.filename.get()
+        bab_movie.do_add_to_reversion()
+        frames_count = bpy.context.scene.frame_end - bpy.context.scene.frame_start
+        logging.getLogger('kabaret.blender').info("MakeMov: Exporting %r frames to %r "
+                                                  % (frames_count, bpy.context.scene.render.filepath))
+        bpy.ops.render.render(animation=True, use_viewport=False)
+        logging.getLogger('kabaret.blender').info("MakeMov: %r frames Exported to %r "
+                                                  % (frames_count, bpy.context.scene.render.filepath))
+        bab_movie.do_publish("Creating BAB Movie", True)
+
+
+class MakeMovFromBlenderBAB(FilmBABBlenderEdit):
+
+    _bab_group = flow.Parent()
+    _blender_context = flow.Child(MakeMovContext)
+
+    def _get_command_args(self, button):
+        from smks_studio.flow.organ.organ_procs.blender import run_worker
+        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import shutil
+
+        executable, blender_dir = self.get_blender(button)
+
+        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
+        if os.path.isdir(template_directory):
+            shutil.rmtree(template_directory)
+        try:
+            os.makedirs(os.path.dirname(template_directory))
+        except OSError:
+            pass
+
+        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
+
+        return [executable, self._bab_group.blender_bab.filename.get(), "--debug-python", "--python",
+                run_worker.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
+
+
+class QuickTimeVideo(ReversionFile):
+
+    ICON = 'quicktime'
+
+    full_path = flow.Computed().ui(hidden=True)
+    open = flow.Child(QuickTime)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.full_path:
+            self.full_path.set(self.path())
+        else:
+            super(QuickTimeVideo, self).compute_child_value(child_value)
+
+    def path_extension(self):
+        return 'mov'
+
+
+class BABBlenderGroup(SmksObject, FolderMixin):
+
+    make_bab = flow.Child(FilmBABBlenderEdit).ui(hidden=True)
+    blender_bab = flow.Child(BlenderScene)
+    make_mov = flow.Child(MakeMovFromBlenderBAB).ui(hidden=True)
+    bab_movie = flow.Child(QuickTimeVideo)
+
+    def path_basename(self):
+        return "BAB"
+
+
 class Film(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
@@ -99,7 +181,7 @@ class Film(SmksObject, FolderMixin):
     create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
     settings = flow.Child(Settings)
     batches = flow.Child(Deliveries)
-    open_blender_bab = flow.Child(FilmBABBlender)
+    blender_bab = flow.Child(BABBlenderGroup)
 
     def get_settings(self):
         return self.settings
