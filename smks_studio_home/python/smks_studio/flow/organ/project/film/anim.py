@@ -1107,3 +1107,6 @@ class RumbaAnim(Anim):
             if self.on_validate_options.do_bake.get():
                 self.log.add_entry('Validate Scene', 'Submitting bake job.')
                 self.shot.bake.update_archive_from_rumba.submit.submit_from_anim_validation()
+
+    def departments(cls):
+        return [Anim.__name__.title()]
