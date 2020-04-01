@@ -501,7 +501,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
+        ui['hidden'] = True
 
     def get_settings(self):
         return self.submit

@@ -183,7 +183,8 @@ class PublishAll(flow.Action):
         return True
 
     def get_buttons(self):
-        return self._files_to_publish[0].publish.get_buttons()
+        from smks_studio.flow.organ.file.reversion_file import PublishSceneAction
+        return [PublishSceneAction._CANCEL_BUTTON, PublishSceneAction._PUBLISH_BUTTON]
 
     def run(self, button):
         result = {}
