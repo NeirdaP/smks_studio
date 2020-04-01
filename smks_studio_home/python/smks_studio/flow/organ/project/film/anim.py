@@ -17,6 +17,7 @@ from ...action.edit_action import ExploreEditAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
 from ...file.rumba import RumbaScene
 from ...action.maya_client_actions import MayaContext, MayaToolActionScript
+from ...action.rumba import RumbaEdit
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 from .anim_bake import AnimBake, RumbaBake, RumbaInputs
@@ -85,23 +86,29 @@ class InitRumbaSceneJob(OrganLocalJob):
 
         from smks_studio.flow.organ.organ_procs.rumba import init_scene
         worker.set_log_filename(self.get_log_filename())
+        env = dict()
+        env["PROJECT_ASSETS_PATH"] = self.root().project().banks.get_default_bank().path()
+        env["PROJECT_FILM_PATH"] = self._anim.shot.sequence.film.repo_path()
 
         anim_scene = self.get_anim_scene()
         first, last = self.get_anim_first_last()
-        asset_infos = self.get_casting_asset_infos()
-        alembics = self.get_alembics()
+        asset_infos = self.get_casting_asset_infos(env)
+        alembics = self.get_alembics(env)
 
         maya_settings = self.get_maya_settings()
+
+        rumba = self._anim.rumba_scene.rumba_edit
+        env.update(rumba.get_environment_dict(''))
+        env["PYTHONPATH"] = ';'.join([os.path.dirname(init_scene.__file__), os.path.dirname(smks_studio.__file__)])
+
         param_dict = {
             "montage_range": [first, last],
             "assets": asset_infos,
             "alembics_input": alembics,
             "settings": maya_settings
         }
-        rumba = self._anim.rumba_scene.rumba_edit
-        env = rumba.get_environment_dict('')
+
         self._anim.rumba_scene.do_add_to_reversion()
-        env["PYTHONPATH"] = ';'.join([os.path.dirname(init_scene.__file__), os.path.dirname(smks_studio.__file__)])
         command = [rumba._get_executable(''), '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
                    '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
         worker.message("Execute %s" % ' '.join(command))
@@ -120,10 +127,20 @@ class InitRumbaSceneJob(OrganLocalJob):
             pass
         return scene_path
 
-    def get_alembics(self):
-        return [self._anim.rumba_inputs.actors.get_direct_read_path(),
+    def get_alembics(self, environment):
+        _inputs = [self._anim.rumba_inputs.actors.get_direct_read_path(),
                 self._anim.rumba_inputs.decors.get_direct_read_path(),
                 self._anim.rumba_inputs.cam.get_direct_read_path()]
+        result = []
+        for input in _inputs:
+            input = os.path.realpath(input)
+            for key, value in environment.items():
+                if os.path.isdir(value):
+                    value = os.path.realpath(value)
+                    if value in input:
+                        input = input.replace(value, "$(%s)" % key)
+            result.append(input)
+        return result
 
     def get_anim_first_last(self):
         montage = self._anim.get_montage()
@@ -131,16 +148,23 @@ class InitRumbaSceneJob(OrganLocalJob):
         last = montage.last.get()
         return first, last
 
-    def get_casting_asset_infos(self):
+    def get_casting_asset_infos(self, environment):
         casting = self._anim.get_casting()
         force_usable = casting.force_usable.get()
-        ret = [
-            list(casting_item.get_anim_casting_infos()) +
-            [casting_item.asset.get().shad_anim.rumba_node.get_valid_filename()]
-            for casting_item in casting.mapped_items()
-            if force_usable or casting_item.get_usable()
-        ]
-        return ret
+
+        result = []
+        for casting_item in casting.mapped_items():
+            if not force_usable and not casting_item.get_usable():
+                continue
+            input = casting_item.asset.get().shad_anim.rumba_node.get_valid_filename()
+            input = os.path.realpath(input)
+            for key, value in environment.items():
+                if os.path.isdir(value):
+                    value = os.path.realpath(value)
+                    if value in input:
+                        input = input.replace(value, "$(%s)" % key)
+            result.append(list(casting_item.get_anim_casting_infos()) + [input])
+        return result
 
     def get_maya_settings(self):
         return self._anim.get_maya_settings_dict()
@@ -1064,8 +1088,19 @@ class GoToLastRumbaJobAction(flow.Action):
         return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
 
 
+class RumbaAnimEdit(RumbaEdit):
+    _anim = flow.Parent(2)
+
+    def get_environment_dict(self, button, for_rendering=False):
+        env = super(RumbaAnimEdit, self).get_environment_dict(button, for_rendering)
+        env["PROJECT_ASSETS_PATH"] = self.root().project().banks.get_default_bank().path()
+        env["PROJECT_SEQUENCE_PATH"] = self._anim.shot.sequence.repo_path()
+        return env
+
+
 class RumbaAnimScene(RumbaScene):
     _shot_task = flow.Parent()
+    rumba_edit = flow.Child(RumbaEdit).ui(label='Open in Rumba').ui(hidden=True)
 
     def path_basename(self):
         ext = self.path_extension()
@@ -1108,5 +1143,6 @@ class RumbaAnim(Anim):
                 self.log.add_entry('Validate Scene', 'Submitting bake job.')
                 self.shot.bake.update_archive_from_rumba.submit.submit_from_anim_validation()
 
+    @classmethod
     def departments(cls):
         return [Anim.__name__.title()]
