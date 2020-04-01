@@ -28,7 +28,7 @@ def run(args):
 
     for asset in params.get("assets", []):
         try:
-            rumba.reference(rumba.active_document(), asset[6], asset[2])
+            rumba.reference(rumba.active_document(), asset[6], asset[4])
         except Exception as e:
             print(str(e))
 
