@@ -773,8 +773,8 @@ def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1):
     ]
 
     if not objects:
-        objects = maya.cmds.ls(selection=True)
-    objects += (maya.cmds.listRelatives(objects, allDescendents=True) or [])
+        objects = maya.cmds.ls(selection=True, long=True)
+    objects += (maya.cmds.listRelatives(objects, allDescendents=True, fullPath=True) or [])
     maya.cmds.select(objects, replace=True)
 
     try:

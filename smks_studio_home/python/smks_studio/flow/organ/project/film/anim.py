@@ -19,6 +19,7 @@ from ...file.rumba import RumbaScene
 from ...action.maya_client_actions import MayaContext, MayaToolActionScript
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
+from .anim_bake import AnimBake, RumbaBake, RumbaInputs
 
 
 def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
@@ -120,10 +121,9 @@ class InitRumbaSceneJob(OrganLocalJob):
         return scene_path
 
     def get_alembics(self):
-        shot = self._anim.shot
-        return [shot.rumba_inputs.actors.get_direct_read_path(),
-                shot.rumba_inputs.decors.get_direct_read_path(),
-                shot.rumba_inputs.cam.get_direct_read_path()]
+        return [self._anim.rumba_inputs.actors.get_direct_read_path(),
+                self._anim.rumba_inputs.decors.get_direct_read_path(),
+                self._anim.rumba_inputs.cam.get_direct_read_path()]
 
     def get_anim_first_last(self):
         montage = self._anim.get_montage()
@@ -776,6 +776,7 @@ class ExportMayaCamAction(SmksAction):
     ICON = 'alembic'
 
     _shot = flow.Parent(3)
+    _anim = flow.Parent(2)
     camera = flow.Param('', CameraChoice)
 
     OK = 'Export Camera and Publish'
@@ -785,7 +786,7 @@ class ExportMayaCamAction(SmksAction):
 
     def allow_context(self, context):
         try:
-            self._shot.rumba_inputs
+            self._anim.rumba_inputs
         except AttributeError:
             return False
         return True
@@ -801,8 +802,8 @@ class ExportMayaCamAction(SmksAction):
             return
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
         from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils.export_alembic_cache(self._shot.rumba_inputs.cam.filename.get(), [self.camera.get()], print_message)
-        self._shot.rumba_inputs.cam.do_publish("Exported from layout", True)
+        maya_utils.export_alembic_cache(self._anim.rumba_inputs.cam.filename.get(), [self.camera.get()], print_message)
+        self._anim.rumba_inputs.cam.do_publish("Exported from layout", True)
 
 
 class ExportMayaActorsAction(SmksAction):
@@ -810,6 +811,7 @@ class ExportMayaActorsAction(SmksAction):
     ICON = 'alembic'
 
     _shot = flow.Parent(3)
+    _anim = flow.Parent(2)
 
     OK = 'Export Selection and Publish!'
 
@@ -818,7 +820,7 @@ class ExportMayaActorsAction(SmksAction):
 
     def allow_context(self, context):
         try:
-            self._shot.rumba_inputs
+            self._anim.rumba_inputs
         except AttributeError:
             return False
         return True
@@ -835,14 +837,15 @@ class ExportMayaActorsAction(SmksAction):
             return
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
         from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils.export_alembic_cache(self._shot.rumba_inputs.actors.filename.get(), [], print_message)
-        self._shot.rumba_inputs.actors.do_publish("Exported from layout", True)
+        maya_utils.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(), [], print_message)
+        self._anim.rumba_inputs.actors.do_publish("Exported from layout", True)
 
 
 class ExportMayaDecorsAction(SmksAction):
     ICON = 'alembic'
 
     _shot = flow.Parent(3)
+    _anim = flow.Parent(2)
     animated = flow.BoolParam(False)
 
     OK = 'Export Selection and Publish!'
@@ -852,7 +855,7 @@ class ExportMayaDecorsAction(SmksAction):
 
     def allow_context(self, context):
         try:
-            self._shot.rumba_inputs
+            self._anim.rumba_inputs
         except AttributeError:
             return False
         return True
@@ -872,9 +875,9 @@ class ExportMayaDecorsAction(SmksAction):
         start, end = -1, -1
         if not self.animated.get():
             start, end = 1, 1
-        maya_utils.export_alembic_cache(self._shot.rumba_inputs.decors.filename.get(), [], print_message,
+        maya_utils.export_alembic_cache(self._anim.rumba_inputs.decors.filename.get(), [], print_message,
                                         start=start, end=end)
-        self._shot.rumba_inputs.decors.do_publish("Exported from layout", True)
+        self._anim.rumba_inputs.decors.do_publish("Exported from layout", True)
 
 
 class MayaContextTools(BaseMayaContextTools):
@@ -986,8 +989,8 @@ class Anim(ShotTask):
     open_blast = flow.Child(OpenBlastAction).ui(hidden=True)
 
     scene = flow.Child(AnimMayaShotTaskScene)
-    submit_blast = flow.Child(BlastSubmitJobs).ui(hidden=True)
 
+    submit_blast = flow.Child(BlastSubmitJobs).ui(hidden=True)
     blast = flow.Child(PlayBlastGroup)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
@@ -1087,7 +1090,8 @@ class RumbaAnim(Anim):
     initialize = flow.Child(RumbaSubmitInitializeAction)
     initialize_rumba = flow.Child(SubmitInitializeRumbaAction).ui(hidden=True)
     init_rumba_scene_jobs = flow.Child(InitRumbaSceneJobs).ui(hidden=True)
-    scene = flow.Child(Anim.scene.related_type).ui(hidden=True)
+    scene = flow.Child(Anim.scene.related_type)
+    rumba_inputs = flow.Child(RumbaInputs)
     rumba_scene = flow.Child(RumbaAnimScene)
     last_job = flow.Child(GoToLastRumbaJobAction)
 

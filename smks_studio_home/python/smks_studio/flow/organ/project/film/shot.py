@@ -273,10 +273,7 @@ class RumbaShot(GenericShot):
     montage = flow.Child(Montage)
     summaries = flow.Child(Summaries)
 
-    # alembic_inputs = flow.Child(RumbaInputs)
-    anim = flow.Child(Anim)
-    rumba_inputs = flow.Child(RumbaInputs)
-    rumba_anim = flow.Child(RumbaAnim)
+    anim = flow.Child(RumbaAnim)
     bake = flow.Child(RumbaBake)
     lighting = flow.Child(Lighting)
     comp = flow.Child(Comp)
