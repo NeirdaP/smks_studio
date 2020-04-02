@@ -225,10 +225,6 @@ class BlastRenderJob(MayaLocalJob):
     def get_maya_settings(self):
         return self._anim_group.get_maya_settings_dict()
 
-    def subprocess_env_dict(self, base):
-        base['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'
-        return base
-
 
 class BlastRenderJobs(Jobs):
 
@@ -754,6 +750,8 @@ class OpenReviewMirror(ActionMirror):
 
 
 class PlayBlastGroup(SmksObject, FolderMixin):
+
+    ICON = 'sequence'
     
     _task = flow.Parent()
 
@@ -768,12 +766,16 @@ class PlayBlastGroup(SmksObject, FolderMixin):
     
     def get_scene(self):
         return self._task.scene
+
+    def update_products(self):
+        self.folder.update_products_list()
+        # self.get_shot().sequence.update_bab()
     
     def on_validate(self, rvs_file):
         import threading
         import time
 
-        threading.Thread(target=self.folder.update_products_list).start()
+        threading.Thread(target=self.update_products).start()
         time.sleep(2)
 
     def summary(self):
