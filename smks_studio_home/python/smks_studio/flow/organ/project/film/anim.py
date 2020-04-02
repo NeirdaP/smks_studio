@@ -186,6 +186,8 @@ class InitRumbaSceneJobs(SingleRunningJobs):
 
 
 class SubmitInitializeRumbaAction(RunJobAction):
+    ICON = 'rumba'
+
     validate_after_init = flow.Param(False).ui(editor='bool')
 
     OK = 'Init'
@@ -1129,6 +1131,17 @@ class RumbaAnim(Anim):
     rumba_inputs = flow.Child(RumbaInputs)
     rumba_scene = flow.Child(RumbaAnimScene)
     last_job = flow.Child(GoToLastRumbaJobAction)
+
+    def get_film_seq_shot_dept(self):
+        shot = self.shot
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name, seq_name, shot_name, Anim.__name__
 
     def summary(self):
         summary = self.rumba_scene.summary()
