@@ -105,7 +105,7 @@ class MakeMovContext(BABBlenderContext):
         bpy.context.scene.render.filepath = bab_movie.filename.get()
         bab_movie.do_add_to_reversion()
         frames_count = bpy.context.scene.frame_end - bpy.context.scene.frame_start
-        logging.getLogger('kabaret.blender').info("MakeMov: Exporting %r frames to %r "
+        print("\nMakeMov: Exporting %r frames to %r "
                                                   % (frames_count, bpy.context.scene.render.filepath))
         bpy.ops.render.render(animation=True, use_viewport=False)
         logging.getLogger('kabaret.blender').info("MakeMov: %r frames Exported to %r "
@@ -117,6 +117,8 @@ class MakeMovFromBlenderBAB(FilmBABBlenderEdit):
 
     _bab_group = flow.Parent()
     _blender_context = flow.Child(MakeMovContext)
+
+    OK = "Make MOV"
 
     def _get_command_args(self, button):
         from smks_studio.flow.organ.organ_procs.blender import run_worker

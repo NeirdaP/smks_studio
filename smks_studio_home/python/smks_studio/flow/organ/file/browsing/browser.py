@@ -529,7 +529,10 @@ class BABImageType(flow.values.ChoiceValue):
 
     @staticmethod
     def _compo_folder(shot):
-        if "Out" in shot.comp.layers.mapped_names():
+        layers = shot.comp.layers.mapped_names()
+        if not layers:
+            return ""
+        if "Out" in layers:
             folder = shot.comp.layers.get_mapped("Out").get_valid_dirname()
         else:
             folder = shot.comp.layers.mapped_items()[0].get_valid_dirname()
@@ -582,98 +585,17 @@ class BABBlenderContext(flow.Object):
 
     export = flow.Child(ExportBABAction)
 
-    @classmethod
-    def get_pattern_from_sequence_directory(cls, source_path):
-        pattern = ''
-        start_number, end_number = -1, -1
-        if os.path.isdir(source_path):
-            files = os.listdir(source_path)
-        elif os.path.isfile(source_path):
-            files = [os.path.basename(source_path)]
-        else:
-            return ""
-        for file in files:
-            if any((file.endswith(ext) for ext in IMG_EXTS)):
-                for i in range(len(file)-1, 0, -1):
-                    if file[i].isdigit():
-                        end_number = start_number = i
-                        while file[start_number].isdigit():
-                            start_number = start_number - 1
-                        break
-                if start_number > 0:
-                    pattern = file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
-                break
-        logging.getLogger("kabaret.blender").info("Find pattern for %r:%r" % (source_path, pattern))
-        return pattern
-
-    def load_images_clip(self, seqs, source_path, start, end, name="Seq", position=0):
-        if os.path.isfile(source_path):
-            directory = os.path.dirname(source_path)
-        else:
-            directory = source_path
-        pattern = self.get_pattern_from_sequence_directory(source_path)
-        if not pattern:
-            return None
-        logging.getLogger("kabaret.blender").info("Import %r:%r" % (name, os.path.abspath(os.path.join(directory, pattern % start))))
-        image_seq = seqs.new_image(name=name,
-                                   filepath=os.path.abspath(os.path.join(directory, pattern % start)), channel=2,
-                                   frame_start=position)
-        image_seq.frame_final_duration = 1
-        for i in range(int(start) + 1, int(end) + 1):
-            image_seq.elements.append(pattern % i)
-        image_seq.blend_type = 'ALPHA_OVER'
-
-        return image_seq
-
-    def apply_settings(self, settings):
-        import bpy
-
-        bpy.context.scene.render.fps = settings.get('frame_rate', 25)
-        bpy.context.scene.render.resolution_x = settings.get('width', 960)
-        bpy.context.scene.render.resolution_y = settings.get('height', 540)
-        bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
-        bpy.context.scene.render.image_settings.color_mode = 'RGB'
-        bpy.context.scene.render.use_placeholder = True
-        bpy.context.scene.render.ffmpeg.format = 'QUICKTIME'
-        bpy.context.scene.render.ffmpeg.codec = 'H264'
-        bpy.context.scene.render.ffmpeg.audio_codec = 'MP3'
-
-    def import_media(self, argv):
-        import bpy
-        import time
-        frame_end = 0
-        seqs = bpy.context.scene.sequence_editor.sequences
-
-        for path, start, end, name, position in self._bab_action.get_images(argv):
-            logging.getLogger('kabaret.blender').info("Load images %r %r %r %r %r" % (path, start, end, name, position))
-
-            clip = self.load_images_clip(seqs, path, start, end, name, start)
-            if clip:
-                clip.use_proxy = True
-                clip.proxy.build_25 = False
-                clip.proxy.build_50 = True
-                clip.proxy.build_75 = False
-                clip.proxy.build_100 = True
-                frame_end = max(frame_end, end)
-                time.sleep(0.05)
-
-        bpy.context.scene.frame_end = frame_end
-        logging.getLogger('kabaret.blender').info("Images imported !")
-
     def load(self):
-        import sys
-        import os
         import bpy
-        import time
+        import sys
+
+        from smks_studio.flow.organ.organ_procs.blender import utils
 
         argv = sys.argv
         argv = argv[argv.index("--") + 1:]
 
-        session = self.root().session()
-        session.create_view(bl_space_type="SEQUENCE_EDITOR")
-
         settings = self._bab_action.get_settings()
-        self.apply_settings(settings)
+        utils.apply_settings(settings)
 
         bpy.context.scene.sequence_editor.use_cache_final = False
         bpy.context.scene.sequence_editor.use_cache_raw = True
@@ -686,9 +608,9 @@ class BABBlenderContext(flow.Object):
             pass
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
         bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
-
-        self.import_media(argv)
-        time.sleep(1)
+        images = list(self._bab_action.get_images(argv))
+        utils.import_media(images)
+        # time.sleep(1)
 
 
 class BABBlenderEdit(BlenderEdit):
@@ -723,6 +645,25 @@ class BABBlenderEdit(BlenderEdit):
     def get_buttons(self):
         return [self.OK]
 
+    def is_batch_mode(self, button):
+        return True
+
+    def initialize_blender_template(self, button):
+        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import shutil
+        executable, blender_dir = self.get_blender(button)
+
+        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
+        if os.path.isdir(template_directory):
+            shutil.rmtree(template_directory)
+        try:
+            os.makedirs(os.path.dirname(template_directory))
+        except OSError:
+            pass
+
+        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
+        return "SMKS_BAB"
+
     def _get_context_node(self, button):
         return self._blender_context
 
@@ -736,35 +677,13 @@ class BABBlenderEdit(BlenderEdit):
     def _get_blender_arguments(self, button):
         return []
 
-    def get_blender(self, button):
-        executable = self._get_executable(button)
-
-        blender_dir = os.path.join(os.path.dirname(executable))
-        for element in os.listdir(blender_dir):
-            if element.startswith("2."):
-                blender_dir = os.path.join(blender_dir, element)
-                break
-        return executable, blender_dir
-
     def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_startup
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
-        import shutil
+        from smks_studio.flow.organ.organ_procs.blender import run_startup, run_worker
+        args = super(BABBlenderEdit, self)._get_command_args(button)
 
-        executable, blender_dir = self.get_blender(button)
-
-        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
-        if os.path.isdir(template_directory):
-            shutil.rmtree(template_directory)
-        try:
-            os.makedirs(os.path.dirname(template_directory))
-        except OSError:
-            pass
-
-        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
-
-        return [executable, "--app-template", "SMKS_BAB", "--python",
-                run_startup.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
+        if self.is_batch_mode(button):
+            args += ['-b', "--debug-python"]
+        return args + ["--python", run_worker.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
 
 
 class VersionChoice(flow.values.ChoiceValue):

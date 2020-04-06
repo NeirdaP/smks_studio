@@ -236,6 +236,7 @@ class ImportLastVersion(ImportVersion):
 
 class CompRenderLayers(RenderLayers):
 
+    _comp = flow.Parent()
     # import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
     # import_last_version = flow.Child(ImportLastVersion).ui(label="Import Last Render Version")
 
@@ -253,12 +254,16 @@ class CompRenderLayers(RenderLayers):
         lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
         return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
 
+    def update_products(self, render_layer_folder):
+        render_layer_folder.update_products_list()
+        self._comp.shot.sequence.update_bab()
+
     def on_validate(self, render_layer_folder):
         import threading
         import time
 
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
-        threading.Thread(target=render_layer_folder.update_products_list).start()
+        threading.Thread(target=self.update_products, args=(render_layer_folder, )).start()
         time.sleep(2)
 
 

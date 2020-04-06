@@ -18,7 +18,9 @@ from .layout import Layout, RumbaLayout
 
 from ...utils.flow_utils import SyncWithDiskAction
 from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlenderEdit, BABBlenderContext
-from smks_studio.flow.organ.action.edit_action import EditAction
+from smks_studio.flow.organ.action.blender import BlenderEdit
+from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, RunJobAction, SingleRunningJobs
+from smks_studio.flow.organ.jobs.blender_job import BlenderJob
 
 try:
     from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
@@ -199,82 +201,6 @@ class PackReport(InGridConfig):
         )
 
 
-class MakeBABBlenderContext(BABBlenderContext):
-
-    _bab_group = flow.Parent(2)
-
-    def load(self):
-        import bpy
-        import tempfile
-        import shutil
-
-        super(MakeBABBlenderContext, self).load()
-        try:
-            bpy.data.screens
-        except AttributeError:
-            pass
-        else:
-            if "Default" in bpy.data.screens:
-                for area in bpy.data.screens["Default"].areas:
-                    for space in area.spaces:
-                        if isinstance(space, bpy.types.SpaceSequenceEditor):
-                            space.proxy_render_size = "PROXY_50"
-
-        blender_bab = self._bab_group.blender_bab
-        blender_bab.do_add_to_reversion()
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.blend', delete=False).name
-        bpy.ops.wm.save_as_mainfile(filepath=tmp_file)
-        shutil.copyfile(tmp_file, blender_bab.path())
-        blender_bab.do_publish("Initialize BAB", True)
-        bpy.ops.sequencer.rebuild_proxy()
-
-
-class SequenceBABBlenderEdit(BABBlenderEdit):
-
-    _sequence = flow.Parent(2)
-    _blender_context = flow.Child(MakeBABBlenderContext)
-    images = flow.Param(BABImageType.default(), BABImageType)
-
-    def _get_shots_images(self, shot_folder_getter):
-        sequence = self._sequence
-        bab_shots = []
-        for shot in sequence.shots.mapped_items():
-            shot_index = shot.montage.index.get()
-            images_path = shot_folder_getter(shot)
-            if os.path.exists(images_path):
-                bab_shots.append((shot_index, shot.montage.first.get(), shot.montage.last.get(), images_path, shot.name()))
-        return [x[1:] for x in sorted(bab_shots, key=lambda x: x[0])]
-
-    def get_settings(self):
-        return self._sequence.get_settings().image.as_dict()
-
-    def get_images(self, argv):
-        images_type = None
-        if argv:
-            images_type = argv[0]
-        if images_type != self.images.ALL:
-            shot_folders = [(images_type, self.images.folder_getter(images_type))]
-        else:
-            shot_folders = self.images.all_folder_getters()
-
-        layout = self._sequence.layout
-        yield layout.blast.folder.get_valid_dirname(), layout.montage.first.get(), layout.montage.last.get(), \
-              "Layout", 0
-        frame_start = layout.montage.first.get()
-        for bab_type, shot_folder_getter in shot_folders:
-            for start, end, path, name in self._get_shots_images(shot_folder_getter):
-                yield path, start, end, "%s %s" % (bab_type, name), start-frame_start
-
-    def _get_edited_object(self):
-        return self._sequence.layout.blast.folder
-
-    def _get_edited_path(self, button):
-        return self._sequence.layout.blast.folder.get_valid_dirname()
-
-    def _get_blender_arguments(self, button):
-        return [self.images.get()]
-
-
 class MakeMovContext(BABBlenderContext):
 
     _bab_group = flow.Parent(2)
@@ -283,46 +209,89 @@ class MakeMovContext(BABBlenderContext):
         import tempfile
         import logging
         import bpy
+        import sys
 
-        settings = self._bab_action.get_settings()
-        self.apply_settings(settings)
+        sys.stdout.flush()
 
         bab_movie = self._bab_group.bab_movie
         bpy.context.scene.render.filepath = bab_movie.filename.get()
         bab_movie.do_add_to_reversion()
-        frames_count = bpy.context.scene.frame_end - bpy.context.scene.frame_start
-        logging.getLogger('kabaret.blender').info("MakeMov: Exporting %r frames to %r "
-                                                  % (frames_count, bpy.context.scene.render.filepath))
+        logging.getLogger('kabaret.blender').info("MakeMov: Exporting from frame %r to frame %r into %r "
+                                                  % (bpy.context.scene.frame_start, bpy.context.scene.frame_end,
+                                                     bpy.context.scene.render.filepath))
         bpy.ops.render.render(animation=True, use_viewport=False)
-        logging.getLogger('kabaret.blender').info("MakeMov: %r frames Exported to %r "
-                                                  % (frames_count, bpy.context.scene.render.filepath))
+        logging.getLogger('kabaret.blender').info("MakeMov: Exported into %r " % bpy.context.scene.render.filepath)
         bab_movie.do_publish("Creating BAB Movie", True)
 
 
-class MakeMovFromBlenderBAB(SequenceBABBlenderEdit):
+class MakeMovFromBlenderBAB(BABBlenderEdit):
+
+    ICON = 'quicktime'
 
     _bab_group = flow.Parent()
     _blender_context = flow.Child(MakeMovContext)
 
-    def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_worker
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
-        import shutil
+    OK = "Make MOV"
 
-        executable, blender_dir = self.get_blender(button)
+    @classmethod
+    def watch_process(cls, process):
+        import time
+        import sys
+        import re
+        import logging
 
-        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
-        if os.path.isdir(template_directory):
-            shutil.rmtree(template_directory)
+        start, count = 0, 0
+        range_matcher = re.compile(r"MakeMov: Exporting from frame (\d+) to frame (\d+)")
+        frame_matcher = re.compile(r"Append frame (\d+)")
+        logger = logging.getLogger('kabaret.smks_studio.blender')
         try:
-            os.makedirs(os.path.dirname(template_directory))
-        except OSError:
+            while process and process.returncode is None:
+                time.sleep(0.2)
+                line = process.stdout.readline()
+                while line:
+                    line = line.decode("utf-8")
+                    if "MakeMov: Exporting" in line:
+                        match = range_matcher.search(line)
+                        if match:
+                            start = float(match.group(1))
+                            count = float(match.group(2)) - start
+                    if count:
+                        match = frame_matcher.match(line)
+                        if match:
+                            logger.info("Exporting MOV\nprogress:%r" % (100*(float(match.group(1))-start)/count))
+                    sys.stdout.write(line)
+                    line = process.stdout.readline()
+                process.poll()
+        except (OSError, IOError, RuntimeError):
             pass
 
-        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
+    def allow_context(self, context):
+        return self._bab_group.blender_bab.exists.get()
 
-        return [executable, self._bab_group.blender_bab.filename.get(), "--debug-python", "--python",
-                run_worker.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
+    def _get_edited_object(self):
+        return self._bab_group.blender_bab
+
+    def run(self, button):
+        import subprocess
+        import threading
+
+        if button == self.CANCEL:
+            return
+        if self.is_running():
+            if button != 'Open another one...':
+                self.message.set(self.message.get() + '!!')
+                return
+        if self._ask_wait and button != self.FORCE:
+            return
+        command_args = self._get_command_args(button)
+        env = self.get_environment_dict(button)
+
+        popen = subprocess.Popen(command_args, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+        if self.TRACK_PROCESS:
+            self.popen = popen
+        watcher = threading.Thread(target=self.watch_process, args=(self.popen,))
+        watcher.start()
 
 
 class QuickTimeVideo(ReversionFile):
@@ -342,15 +311,162 @@ class QuickTimeVideo(ReversionFile):
         return 'mov'
 
 
+class OpenBlenderBAB(BlenderEdit):
+
+    _bab_group = flow.Parent()
+
+    def _get_edited_object(self):
+        return self._bab_group.blender_bab
+
+    def get_environment_dict(self, button, for_rendering=False):
+        env_dict = super(OpenBlenderBAB, self).get_environment_dict(button, for_rendering)
+
+        settings = self._bab_group.get_settings()
+        env_dict["OCIO"] = settings.get("ocio_config_file", "")
+        return env_dict
+
+    
+class MakeBABJob(BlenderJob):
+    images = flow.Param(BABImageType.default(), BABImageType)
+
+    _sequence = flow.Parent(3)
+    _bab_group = flow.Parent(2)
+
+    def get_log_filename(self):
+        sequence_path = self._sequence.path()
+        log_path = os.path.normpath(
+            sequence_path + '/.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def _get_shots_images(self, shot_folder_getter):
+        sequence = self._sequence
+        bab_shots = []
+        for shot in sequence.shots.mapped_items():
+            shot_index = shot.montage.index.get()
+            images_path = shot_folder_getter(shot)
+            if os.path.exists(images_path):
+                bab_shots.append((shot_index, shot.montage.first.get(), shot.montage.last.get(), images_path, shot.name()))
+        return [x[1:] for x in sorted(bab_shots, key=lambda x: x[0])]
+
+    def get_images(self):
+        images_type = None
+        if self.images.get() != self.images.ALL:
+            shot_folders = [(images_type, self.images.folder_getter(images_type))]
+        else:
+            shot_folders = self.images.all_folder_getters()
+
+        layout = self._sequence.layout
+        yield layout.blast.folder.get_valid_dirname(), layout.montage.first.get(), layout.montage.last.get(), \
+              "Layout", 0
+        frame_start = layout.montage.first.get()
+        for bab_type, shot_folder_getter in shot_folders:
+            for start, end, path, name in self._get_shots_images(shot_folder_getter):
+                yield path, start, end, "%s %s" % (bab_type, name), start-frame_start
+
+    def set_load_progress(self, message, progression):
+        self.set_progress(progression*0.75, 100, message)
+
+    def run_job(self, worker):
+        import bpy
+        import tempfile
+        import shutil
+
+        from smks_studio.flow.organ.organ_procs.blender import utils
+
+        settings = self._bab_group.get_settings()
+        utils.apply_settings(settings)
+
+        bpy.context.scene.sequence_editor.use_cache_final = False
+        bpy.context.scene.sequence_editor.use_cache_raw = True
+        bpy.context.preferences.system.memory_cache_limit = 12288
+        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
+        try:
+            os.makedirs(proxy_dir)
+        except OSError:
+            pass
+        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
+        bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
+        images = list(self.get_images())
+        utils.import_media(images, notify_progress=self.set_load_progress)
+
+        blender_bab = self._bab_group.blender_bab
+        blender_bab.do_add_to_reversion()
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.blend', delete=False).name
+        bpy.ops.wm.save_as_mainfile(filepath=tmp_file)
+        shutil.copyfile(tmp_file, blender_bab.path())
+        self.set_progress(80, 100, "Publishing BAB")
+        blender_bab.do_publish("Initialize BAB", True)
+        self.set_progress(85, 100, "BAB Built !")
+        self.set_progress(90, 100, "Build proxy...")
+        bpy.ops.sequencer.rebuild_proxy()
+
+    def initialize_blender_template(self):
+        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import shutil
+        blender_dir = os.path.dirname(BlenderEdit.get_default_executable(''))
+
+        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
+        if os.path.isdir(template_directory):
+            shutil.rmtree(template_directory)
+        try:
+            os.makedirs(os.path.dirname(template_directory))
+        except OSError:
+            pass
+
+        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
+        return "SMKS_BAB"
+
+    def submit(self):
+        from smks_studio.flow.organ.jobs.worker import blender_worker
+        template = self.initialize_blender_template()
+
+        command_args = [BlenderEdit.get_default_executable(''), '-b', "--debug-python"]
+        command_args += ["--app-template", template]
+        command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
+
+        return self._create_process(command_args)
+
+
+class MakeBABJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return MakeBABJob
+    
+    def create_job(self):
+        self.unlock(3)
+        return super(MakeBABJobs, self).create_job()
+
+
+class SubmitMakeBABJobs(RunJobAction):
+
+    _bab_group = flow.Parent()
+    images = flow.Param(BABImageType.default(), BABImageType)
+
+    def _get_jobs(self, button):
+        return self._bab_group.make_bab_jobs
+
+    def _configure_job(self, job, button):
+        job.images.set(self.images.get())
+
+
 class BABBlenderGroup(SmksObject, FolderMixin):
 
-    make_bab = flow.Child(SequenceBABBlenderEdit).ui(hidden=True)
+    _sequence = flow.Parent()
+
+    make_bab = flow.Child(SubmitMakeBABJobs).ui(hidden=True)
+    open_bab = flow.Child(OpenBlenderBAB).ui(hidden=True)
     blender_bab = flow.Child(BlenderScene)
     make_mov = flow.Child(MakeMovFromBlenderBAB).ui(hidden=True)
     bab_movie = flow.Child(QuickTimeVideo)
+    
+    make_bab_jobs = flow.Child(MakeBABJobs)
 
     def path_basename(self):
         return "BAB"
+
+    def get_settings(self):
+        return self._sequence.get_settings().image.as_dict()
 
 
 class SequenceBABPDPlayer(BABPDPlayer):
@@ -468,6 +584,10 @@ class Sequence(SmksObject, FolderMixin):
             for shot in self.shots.mapped_items():
                 csv_writer.writerow([shot.name()] + shot.casting.mapped_names())
         logging.getLogger('kabaret.smks_studio.sequence').info("CSV exported at %r" % path)
+
+    def update_bab(self):
+        self.blender_bab.make_bab.images.set(BABImageType.ALL)
+        self.blender_bab.make_bab.run("")
 
     def get_settings(self):
         return self.film.get_settings()

@@ -257,7 +257,7 @@ def update_for_anim(maya_settings, setup_scene,
         messager("Cannot Update Rumba node, Skipped ! " + str(e))
     else:
         messager("Update Rumba node")
-        ensure_file_exists(rumba_node, True, '', messager)
+        ensure_file_exists(rumba_node, False, '', messager)
         try:
             mtorba.exporter.export(rumba_node)
         except Exception as e:

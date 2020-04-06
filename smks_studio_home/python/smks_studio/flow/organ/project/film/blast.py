@@ -769,7 +769,7 @@ class PlayBlastGroup(SmksObject, FolderMixin):
 
     def update_products(self):
         self.folder.update_products_list()
-        # self.get_shot().sequence.update_bab()
+        self.get_shot().sequence.update_bab()
     
     def on_validate(self, rvs_file):
         import threading

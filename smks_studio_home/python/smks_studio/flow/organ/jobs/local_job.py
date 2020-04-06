@@ -193,7 +193,7 @@ class LocalJob(flow.Action):
         return self.status.get() == self.WIP_STATUS
 
     def _build_script(self):
-        return "worker.job.run_job(worker)"
+        return "worker.set_log_filename(worker.job.get_log_filename()); worker.job.run_job(worker);"
 
     def run_job(self, worker):
         raise NotImplementedError()
@@ -290,8 +290,16 @@ class LocalJob(flow.Action):
         self._should_stop.set(True)
 
     def _create_process(self, command_args):
+        from .worker import worker
+        import smks_studio
+
         env = self.root().project().get_environment(self.get_environment_namespace())
-        env_dict = env.get_env(self, base_environment=os.environ.copy())
+        env_dict = os.environ.copy()
+        if env:
+            env_dict = env.get_env(self, base_environment=env_dict)
+        env_dict["PYTHONPATH"] = env_dict.get("PYTHONPATH", '') +\
+                                 ';%s;%s' % (os.path.dirname(os.path.dirname(smks_studio.__file__)),
+                                             os.path.dirname(worker.__file__))
 
         shell = False
         if self.show_console.get():
@@ -388,9 +396,6 @@ class MayaLocalJob(LocalJob):
 
     def get_environment_namespace(self):
         return "Maya"
-
-    def subprocess_env_dict(self, base):
-        return base
 
     def submit(self):
         import smks_studio.flow.organ.jobs.worker.maya_worker as maya_worker
@@ -545,6 +550,8 @@ class RunJobAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
+        if self.force.get():
+            self._get_jobs(button).unlock(1)
         job = self._get_jobs(button).create_job()
         job.show_console.set(bool(self.show_console.get()))
         self._configure_job(job, button)
@@ -582,8 +589,8 @@ class SingleRunningJobs(Jobs):
     running_job = flow.relations.Connection(LocalJob).ui(editable=False)
     stop_current_job = flow.Child(StopCurrentJobAction)
 
-    def create_job(self):
-        if self.running_job.get() and self.running_job.get().is_running():
+    def create_job(self, force=False):
+        if not force and self.running_job.get() and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
         job = super(SingleRunningJobs, self).create_job()
         return job
@@ -601,7 +608,7 @@ class SingleRunningJobs(Jobs):
                     i = i + 1
                     if i > wait:
                         break
-            time.sleep(1)
+            time.sleep(0.5)
             self.running_job.set(None)
 
     def wait_current_job(self):
