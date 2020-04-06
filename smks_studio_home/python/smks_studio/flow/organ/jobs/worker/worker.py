@@ -109,6 +109,8 @@ class WorkerSession(KabaretSession):
         import logging
 
         if self._log_fh is not None:
+            if self._log_filename == filename:
+                return
             self.close_log()
 
         dir = os.path.dirname(filename)

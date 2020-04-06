@@ -1,0 +1,88 @@
+import os
+import logging
+
+
+IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
+
+
+def get_pattern_from_sequence_directory(source_path):
+    pattern = ''
+    start_number, end_number = -1, -1
+    if os.path.isdir(source_path):
+        files = os.listdir(source_path)
+    elif os.path.isfile(source_path):
+        files = [os.path.basename(source_path)]
+    else:
+        return ""
+    for file in files:
+        if any((file.endswith(ext) for ext in IMG_EXTS)):
+            for i in range(len(file) - 1, 0, -1):
+                if file[i].isdigit():
+                    end_number = start_number = i
+                    while file[start_number].isdigit():
+                        start_number = start_number - 1
+                    break
+            if start_number > 0:
+                pattern = file[:start_number + 1] + '%' + '0%dd' % (end_number - start_number) + file[end_number + 1:]
+            break
+    return pattern
+
+
+def load_images_clip(seqs, source_path, start, end, name="Seq", position=0):
+    if os.path.isfile(source_path):
+        directory = os.path.dirname(source_path)
+    else:
+        directory = source_path
+    pattern = get_pattern_from_sequence_directory(source_path)
+    if not pattern:
+        return None
+    image_seq = seqs.new_image(name=name,
+                               filepath=os.path.abspath(os.path.join(directory, pattern % start)), channel=2,
+                               frame_start=position)
+    image_seq.frame_final_duration = 1
+    for i in range(int(start) + 1, int(end) + 1):
+        image_seq.elements.append(pattern % i)
+    image_seq.blend_type = 'ALPHA_OVER'
+
+    return image_seq
+
+
+def apply_settings(settings):
+    import bpy
+
+    bpy.context.scene.render.fps = settings.get('frame_rate', 25)
+    bpy.context.scene.render.resolution_x = settings.get('width', 960)
+    bpy.context.scene.render.resolution_y = settings.get('height', 540)
+    bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
+    bpy.context.scene.render.image_settings.color_mode = 'RGB'
+    bpy.context.scene.render.use_placeholder = True
+    bpy.context.scene.render.ffmpeg.format = 'QUICKTIME'
+    bpy.context.scene.render.ffmpeg.codec = 'H264'
+    bpy.context.scene.render.ffmpeg.audio_codec = 'MP3'
+
+
+def import_media(images, proxy_res=(50, 100,), notify_progress=None):
+    import bpy
+    import time
+
+    if not notify_progress:
+        notify_progress = lambda message, progress: None
+
+    frame_end = 0
+    seqs = bpy.context.scene.sequence_editor.sequences
+    i = 0
+    for path, start, end, name, position in images:
+        notify_progress("Importing images %s" % path, 5 + 95 * i / len(images))
+        clip = load_images_clip(seqs, path, start, end, name, start)
+        if clip:
+            clip.use_proxy = True
+            clip.proxy.build_25 = 25 in proxy_res
+            clip.proxy.build_50 = 50 in proxy_res
+            clip.proxy.build_75 = 75 in proxy_res
+            clip.proxy.build_100 = 100 in proxy_res
+            frame_end = max(frame_end, end)
+            time.sleep(0.05)
+        i = i + 1
+
+    bpy.context.scene.frame_end = frame_end
+    notify_progress("Images Imported", 100)
