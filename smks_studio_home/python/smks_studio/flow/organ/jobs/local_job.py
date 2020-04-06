@@ -297,7 +297,8 @@ class LocalJob(flow.Action):
         env_dict = os.environ.copy()
         if env:
             env_dict = env.get_env(self, base_environment=env_dict)
-        env_dict["PYTHONPATH"] += ';%s;%s' % (os.path.dirname(smks_studio.__file__), os.path.dirname(worker.__file__))
+        env_dict["PYTHONPATH"] = env_dict.get("PYTHONPATH", '') +\
+                                 ';%s;%s' % (os.path.dirname(smks_studio.__file__), os.path.dirname(worker.__file__))
 
         shell = False
         if self.show_console.get():
