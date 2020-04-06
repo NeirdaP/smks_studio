@@ -230,6 +230,7 @@ class MakeMovFromBlenderBAB(BABBlenderEdit):
 
     _bab_group = flow.Parent()
     _blender_context = flow.Child(MakeMovContext)
+
     OK = "Make MOV"
 
     @classmethod
