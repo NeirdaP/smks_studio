@@ -572,6 +572,13 @@ class CreateBankAction(flow.Action):
         self._banks.touch()
         return self.get_result(goto=self._banks.get_mapped(bank_name).oid())
 
+    def as_dict(self):
+        result_dict = self.image.as_dict()
+        result_dict.update(self.lighting_render.as_dict())
+        result_dict.update(self.compo_render.as_dict())
+        result_dict.update(self.maya.as_dict())
+        return result_dict
+
 
 class ExistingBanksName(flow.values.ChoiceValue):
 

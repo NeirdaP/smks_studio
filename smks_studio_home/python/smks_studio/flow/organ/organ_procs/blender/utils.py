@@ -28,11 +28,14 @@ def get_pattern_from_sequence_directory(source_path):
     return pattern
 
 
-def load_images_clip(seqs, source_path, start, end, name="Seq", position=0):
+def load_images_clip(seqs, source_path, start, end, name="Seq", position=0, metadata=None):
     if os.path.isfile(source_path):
         directory = os.path.dirname(source_path)
     else:
         directory = source_path
+    if not metadata:
+        metadata = dict()
+
     pattern = get_pattern_from_sequence_directory(source_path)
     if not pattern:
         return None
@@ -43,6 +46,9 @@ def load_images_clip(seqs, source_path, start, end, name="Seq", position=0):
     for i in range(int(start) + 1, int(end) + 1):
         image_seq.elements.append(pattern % i)
     image_seq.blend_type = 'ALPHA_OVER'
+    color_space = metadata.get('color_space')
+    if color_space:
+        image_seq.colorspace_settings.name = color_space
 
     return image_seq
 
@@ -71,9 +77,9 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
     frame_end = 0
     seqs = bpy.context.scene.sequence_editor.sequences
     i = 0
-    for path, start, end, name, position in images:
+    for path, start, end, name, position, metadata in images:
         notify_progress("Importing images %s" % path, 5 + 95 * i / len(images))
-        clip = load_images_clip(seqs, path, start, end, name, start)
+        clip = load_images_clip(seqs, path, start, end, name, start, metadata)
         if clip:
             clip.use_proxy = True
             clip.proxy.build_25 = 25 in proxy_res

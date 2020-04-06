@@ -17,8 +17,8 @@ from .shot import Shots, PrintShots, RumbaShots
 from .layout import Layout, RumbaLayout
 
 from ...utils.flow_utils import SyncWithDiskAction
-from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlenderEdit, BABBlenderContext
-from smks_studio.flow.organ.action.blender import BlenderEdit
+from ...file.browsing.browser import BABPDPlayer, BABImageType
+from ...action.blender import BlenderEdit, BABBlenderContext
 from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, RunJobAction, SingleRunningJobs
 from smks_studio.flow.organ.jobs.blender_job import BlenderJob
 
@@ -224,7 +224,7 @@ class MakeMovContext(BABBlenderContext):
         bab_movie.do_publish("Creating BAB Movie", True)
 
 
-class MakeMovFromBlenderBAB(BABBlenderEdit):
+class MakeMovFromBlenderBAB(BlenderEdit):
 
     ICON = 'quicktime'
 
@@ -270,6 +270,9 @@ class MakeMovFromBlenderBAB(BABBlenderEdit):
 
     def _get_edited_object(self):
         return self._bab_group.blender_bab
+
+    def is_batch_mode(self, button):
+        return True
 
     def run(self, button):
         import subprocess
@@ -318,12 +321,8 @@ class OpenBlenderBAB(BlenderEdit):
     def _get_edited_object(self):
         return self._bab_group.blender_bab
 
-    def get_environment_dict(self, button, for_rendering=False):
-        env_dict = super(OpenBlenderBAB, self).get_environment_dict(button, for_rendering)
-
-        settings = self._bab_group.get_settings()
-        env_dict["OCIO"] = settings.get("ocio_config_file", "")
-        return env_dict
+    def get_settings_dict(self):
+        return self._bab_group.get_settings()
 
     
 class MakeBABJob(BlenderJob):
@@ -343,9 +342,11 @@ class MakeBABJob(BlenderJob):
         bab_shots = []
         for shot in sequence.shots.mapped_items():
             shot_index = shot.montage.index.get()
-            images_path = shot_folder_getter(shot)
+            images_path, metadata = shot_folder_getter(shot)
             if os.path.exists(images_path):
-                bab_shots.append((shot_index, shot.montage.first.get(), shot.montage.last.get(), images_path, shot.name()))
+                bab_shots.append((shot_index, shot.montage.first.get(),
+                                  shot.montage.last.get(), images_path,
+                                  shot.name(), metadata))
         return [x[1:] for x in sorted(bab_shots, key=lambda x: x[0])]
 
     def get_images(self):
@@ -360,8 +361,8 @@ class MakeBABJob(BlenderJob):
               "Layout", 0
         frame_start = layout.montage.first.get()
         for bab_type, shot_folder_getter in shot_folders:
-            for start, end, path, name in self._get_shots_images(shot_folder_getter):
-                yield path, start, end, "%s %s" % (bab_type, name), start-frame_start
+            for start, end, path, name, metadata in self._get_shots_images(shot_folder_getter):
+                yield path, start, end, "%s %s" % (bab_type, name), start-frame_start, metadata
 
     def set_load_progress(self, message, progression):
         self.set_progress(progression*0.75, 100, message)
@@ -398,6 +399,11 @@ class MakeBABJob(BlenderJob):
         blender_bab.do_publish("Initialize BAB", True)
         self.set_progress(85, 100, "BAB Built !")
         self.set_progress(90, 100, "Build proxy...")
+        if "Default" in bpy.data.screens:
+            for area in bpy.data.screens["Default"].areas:
+                for space in area.spaces:
+                    if isinstance(space, bpy.types.SpaceSequenceEditor):
+                        space.proxy_render_size = "PROXY_50"
         bpy.ops.sequencer.rebuild_proxy()
 
     def initialize_blender_template(self):

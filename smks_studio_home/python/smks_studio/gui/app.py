@@ -139,6 +139,8 @@ class CustomWindowManager(MainWindowManager):
                 dialog = self.make_progress_dialog()
                 self.progress_dialogs[id] = dialog
             dialog.setValue(int(progress))
+            dialog.setLabelText(msg)
+            dialog.setCancelButton(None)
             dialog.update()
             QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             if progress >= 100:
@@ -157,9 +159,9 @@ class CustomWindowManager(MainWindowManager):
 
         dialog.adjustSize()
         dialog.show()
+        dialog.raise_()
         if self.main_window:
             self.main_window.raise_()
-            self.main_window.activateWindow()
         return dialog
 
     def show_messages(self):

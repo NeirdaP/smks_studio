@@ -54,10 +54,10 @@ def init_comp_script(worker, log_filename, comp_script, reset, image_settings, r
         nuke.root()["colorManagement"].setValue("OCIO")
         nuke.root()["OCIO_config"].setValue("custom")
         nuke.root()["customOCIOConfigPath"].setValue(color_config)
-        nuke.root()["workingSpaceLUT"].setValue("ACES/ACES - " + image_settings.get("rendering_color_space"))
+        nuke.root()["workingSpaceLUT"].setValue("ACES/" + image_settings.get("rendering_color_space"))
         nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
-        nuke.root()["int16Lut"].setValue("ACES/ACES - " + image_settings.get("rendering_color_space"))
-        nuke.root()["floatLut"].setValue("ACES/ACES - " + image_settings.get("rendering_color_space"))
+        nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+        nuke.root()["floatLut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
 
     project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
     nuke.addFormat(project_format)

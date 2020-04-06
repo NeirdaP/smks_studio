@@ -11,6 +11,8 @@ import kabaret.flow as flow
 from ...file.path import FolderMixin
 from ...file.reviewable import ReviewableFolder
 from ...file.browsing.browser import PDPlayer
+from ...action.blender import BABBlenderEdit, BABBlenderContext
+
 from ...action.edit_action import ExploreEditAction
 
 from ...muster import submit as muster_submit
@@ -76,10 +78,37 @@ class RenderLayerPlayer(PDPlayer):
         return super(RenderLayerPlayer, self)._get_edited_path(button)
     
 
+class RenderLayerBlenderEdit(BABBlenderEdit):
+
+    _layer = flow.Parent()
+    _shot_task = flow.Parent(3)
+
+    def get_settings_dict(self):
+        return self._shot_task.get_settings().as_dict()
+
+    def get_images(self, argv):
+        products = self._layer.products()
+        if not products:
+            return ""
+        for product_name in products:
+            if ".rgb" in product_name:
+                folder = products[product_name][1]
+                return folder
+        product_names = list(sorted(products.keys()))
+        product = products[product_names[0]]
+        settings = self.get_settings_dict()
+        return [(product[1], product[2], product[3], product[0], 0,
+                 {'color_space': settings.get('rendering_color_space')})]
+
+    def _get_edited_object(self):
+        return None
+
+
 class RenderLayer(ReviewableFolder):
 
     render = flow.Parent(2)
     open = flow.Child(RenderLayerPlayer)
+    open_with_blender = flow.Child(RenderLayerBlenderEdit)
 
     DEFAULT_PASS = ('rgb', 'rgba')
     
