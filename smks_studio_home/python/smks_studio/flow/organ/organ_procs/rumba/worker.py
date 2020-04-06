@@ -16,6 +16,7 @@ else:
     except ValueError:
         pass
 
+print("Start SMKS Worker")
 try:
     stdout = open(r'L:\__TEMP__\fire\Rumba\rumba_log_%r.txt' % int(time.time()), 'w')
 except:

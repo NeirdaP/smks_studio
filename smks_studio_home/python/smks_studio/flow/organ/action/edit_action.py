@@ -157,7 +157,7 @@ class EditAction(flow.Action):
         logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
             '',
             '-------------------',
-            str(command_args),
+            ' '.join(command_args),
             '-------------------',
         )))
         try:
@@ -170,6 +170,7 @@ class EditAction(flow.Action):
 
         if self.TRACK_PROCESS:
             self.popen = popen
+
 
 
 class AbstractEditor(object):
