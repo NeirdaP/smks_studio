@@ -71,7 +71,10 @@ class ReviewableFolder(ReversionFolder):
 
         products = OrderedDict()
         files = []
-        root = self.get_direct_read_path()
+        if not self._products_info.get():
+            root = self.path()
+        else:
+            root = self.get_direct_read_path()
         if not os.path.isdir(root):
             return
         for item in os.listdir(root):

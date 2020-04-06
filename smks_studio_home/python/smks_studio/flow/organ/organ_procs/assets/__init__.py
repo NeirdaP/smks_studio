@@ -10,11 +10,11 @@ from .. import utils
 logger = None
 
 
-def print_message(text):
+def print_message(text, *args):
     global logger
     if logger is None:
         logger = logging.getLogger('kabaret.organ.maya')
-    logger.debug(text)
+    logger.info(text, *args)
 
 
 def ensure_file_exists(filename, force, default_file_content=None, messager=None):

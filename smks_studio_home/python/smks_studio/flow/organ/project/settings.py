@@ -12,10 +12,10 @@ class RenderingSpaceChoice(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return "ACEScg"
+        return "ACES - ACEScg"
 
     def choices(self):
-        return ["ACEScg"]
+        return ["ACES - ACEScg"]
 
 
 class DeliverySpaceChoice(flow.values.ChoiceValue):
@@ -212,3 +212,10 @@ class Settings(SmksObject):
         self.image.set_settings(settings.image)
         self.lighting_render.set_settings(settings.lighting_render)
         self.compo_render.set_settings(settings.compo_render)
+
+    def as_dict(self):
+        result_dict = self.image.as_dict()
+        result_dict.update(self.lighting_render.as_dict())
+        result_dict.update(self.compo_render.as_dict())
+        result_dict.update(self.maya.as_dict())
+        return result_dict

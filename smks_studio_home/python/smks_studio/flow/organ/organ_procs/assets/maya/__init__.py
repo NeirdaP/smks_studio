@@ -103,8 +103,6 @@ FETCHED MAYA SETTINGS
     color_config = settings.get("ocio_config_file")
     if color_config and os.path.exists(color_config):
         rendering_space = settings.get("rendering_color_space")
-        if 'ACES' in rendering_space:
-            rendering_space = "ACES - " + rendering_space
         color_config = color_config.replace("\\", "/")
         messager('Applying color space %r' % rendering_space)
         maya.cmds.colorManagementPrefs(e=True, configFilePath=color_config)
@@ -117,7 +115,7 @@ FETCHED MAYA SETTINGS
             monitor_space = monitor_space + " (ACES)"
         maya.cmds.colorManagementPrefs(e=True, viewTransformName=monitor_space)
         maya.cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
-        maya.cmds.colorManagementFileRules('Default', edit=True, colorSpace='srgb_texture')
+        maya.cmds.colorManagementFileRules('Default', edit=True, colorSpace='Utility - sRGB - Texture')
     
     user_away_path = settings.get('user_away_path')
     if user_away_path is None:
@@ -283,6 +281,29 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
                 
     return list(all_export)
 
+
+def get_shapes(objects, messager, selection_set_patterns=[]):
+    import maya.cmds  # @UnresolvedImport
+    from . import roots
+
+    objects = objects + (maya.cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    if not selection_set_patterns:
+        to_export = maya.cmds.ls(objects, shapes=True, transforms=True) or []
+        messager('  get %r shape(s).' % (len(to_export)))
+        return to_export
+
+    all_export = set()
+    maya.cmds.select(objects, replace=True)
+    for selection_set_pattern in selection_set_patterns:
+        messager(' pattern %r' % (selection_set_pattern,))
+        for selection_set_name in maya.cmds.ls(selection_set_pattern, sets=True):
+            set_objects = maya.cmds.sets(selection_set_name, q=True) or []
+            to_export = maya.cmds.listRelatives(set_objects, allDescendents=True, path=True) or []
+            to_export = maya.cmds.ls(to_export, selection=True, shapes=True, transforms=True) or []
+            messager('  set %r: %r shape(s).' % (selection_set_name, len(to_export)))
+            all_export.update(to_export)
+
+    return list(all_export)
 
 def ensure_group_exists(group_path, messager):
     messager('Ensuring Group exists: %r' % (group_path,))
@@ -745,7 +766,7 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     messager('Bake done in %s' % (alembic_path,))
 
 
-def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1):
+def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1, selection_set=[]):
     messager('Baking Scene.')
 
     import maya.cmds #@UnresolvedImport
@@ -774,7 +795,8 @@ def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1):
 
     if not objects:
         objects = maya.cmds.ls(selection=True, long=True)
-    objects += (maya.cmds.listRelatives(objects, allDescendents=True, fullPath=True) or [])
+    messager("%r %r", objects, selection_set)
+    objects = get_shapes(objects, messager, selection_set)
     maya.cmds.select(objects, replace=True)
 
     try:

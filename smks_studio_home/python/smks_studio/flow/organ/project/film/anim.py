@@ -863,7 +863,8 @@ class ExportMayaActorsAction(SmksAction):
             return
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
         from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(), [], print_message)
+        maya_utils.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(), [], print_message,
+                                        selection_set=['*:*_BKSN', 'ADDITIONAL_BKSN'])
         self._anim.rumba_inputs.actors.do_publish("Exported from layout", True)
 
 
@@ -902,7 +903,7 @@ class ExportMayaDecorsAction(SmksAction):
         if not self.animated.get():
             start, end = 1, 1
         maya_utils.export_alembic_cache(self._anim.rumba_inputs.decors.filename.get(), [], print_message,
-                                        start=start, end=end)
+                                        start=start, end=end, selection_set=['*:*_BKSN', 'ADDITIONAL_BKSN'])
         self._anim.rumba_inputs.decors.do_publish("Exported from layout", True)
 
 
