@@ -21,7 +21,8 @@ from .batch import Deliveries
 from ...file.reversion_file import ReversionFile
 from ...file.video import QuickTime
 
-from ...file.browsing.browser import BABPDPlayer, BABImageType, BABBlenderEdit, BABBlenderContext
+from ...file.browsing.browser import BABPDPlayer, BABImageType
+from ...action.blender import BABBlenderEdit, BABBlenderContext
 
 from ...utils.flow_utils import SyncWithDiskAction
 
@@ -52,6 +53,9 @@ class FilmBABBlenderEdit(BABBlenderEdit):
     _film = flow.Parent(2)
     images = flow.Param(BABImageType.default(), BABImageType)
 
+    def allow_context(self, context):
+        return False
+
     def _get_shots_images(self, sequence, shot_folder_getter):
         import os
         bab_shots = []
@@ -62,8 +66,8 @@ class FilmBABBlenderEdit(BABBlenderEdit):
                 bab_shots.append((shot_index, shot.montage.first.get(), shot.montage.last.get(), images_path, shot.name()))
         return [x[1:] for x in sorted(bab_shots, key=lambda x: x[0])]
 
-    def get_settings(self):
-        return self._film.get_settings().image.as_dict()
+    def get_settings_dict(self):
+        return self._film.get_settings().as_dict()
 
     def get_images(self, argv):
         images_type = None

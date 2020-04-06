@@ -1153,6 +1153,11 @@ class OpenRenderShortcut(ActionMirror):
 
     def get_layers(self):
         return self._lighting.layers
+    
+    def run(self, button):
+        self._mirrored.folder.set(self.folder.get())
+        self._mirrored.layer.set(self.layer.get())
+        return super(OpenRenderShortcut, self).run(button)
 
 
 class SubmitMusterShortcut(ActionMirror):

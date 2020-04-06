@@ -507,7 +507,7 @@ class BABImageType(flow.values.ChoiceValue):
 
     @staticmethod
     def _blast_folder(shot):
-        return shot.anim.blast.folder.get_valid_dirname()
+        return shot.anim.blast.folder.get_valid_dirname(), dict()
 
     @staticmethod
     def _lighting_folder(shot):
@@ -525,7 +525,8 @@ class BABImageType(flow.values.ChoiceValue):
                 folder = products[product_name][1]
                 return folder
         product_names = list(sorted(products.keys()))
-        return products[product_names[0]][1]
+        settings = shot.get_settings().as_dict()
+        return products[product_names[0]][1], {'colorspace': settings.get('rendering_color_space')}
 
     @staticmethod
     def _compo_folder(shot):
@@ -536,11 +537,13 @@ class BABImageType(flow.values.ChoiceValue):
             folder = shot.comp.layers.get_mapped("Out").get_valid_dirname()
         else:
             folder = shot.comp.layers.mapped_items()[0].get_valid_dirname()
-        return BABImageType.get_images_folder(folder)
+        settings = shot.get_settings().as_dict()
+        return BABImageType.get_images_folder(folder), {'colorspace': settings.get('rendering_color_space')}
 
     @staticmethod
     def _polish_folder(shot):
-        return shot.polish.render.get_valid_dirname()
+        settings = shot.get_settings().as_dict()
+        return shot.polish.render.get_valid_dirname(), {'colorspace': settings.get('delivery_color_space')}
 
     def folder_getter(self, type=None):
         if type is None or type not in self.CHOICES:
@@ -555,135 +558,6 @@ class BABImageType(flow.values.ChoiceValue):
 
     def all_folder_getters(self):
         return [(type, self.folder_getter(type)) for type in self.CHOICES[:-1]]
-
-
-class ExportBABAction(flow.Action):
-
-    preset = flow.Param("Default")
-    output_path = flow.Param("")
-
-    CANCEL, OK = "Cancel", "Export !"
-
-    def allow_context(self, context):
-        return True
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return []
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-        print("You click on me ! Awesome ! %s" % self.output_path.get())
-
-
-class BABBlenderContext(flow.Object):
-
-    _bab_action = flow.Parent()
-
-    export = flow.Child(ExportBABAction)
-
-    def load(self):
-        import bpy
-        import sys
-
-        from smks_studio.flow.organ.organ_procs.blender import utils
-
-        argv = sys.argv
-        argv = argv[argv.index("--") + 1:]
-
-        settings = self._bab_action.get_settings()
-        utils.apply_settings(settings)
-
-        bpy.context.scene.sequence_editor.use_cache_final = False
-        bpy.context.scene.sequence_editor.use_cache_raw = True
-
-        bpy.context.preferences.system.memory_cache_limit = 12288
-        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
-        try:
-            os.makedirs(proxy_dir)
-        except OSError:
-            pass
-        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
-        bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
-        images = list(self._bab_action.get_images(argv))
-        utils.import_media(images)
-        # time.sleep(1)
-
-
-class BABBlenderEdit(BlenderEdit):
-
-    _blender_context = flow.Child(BABBlenderContext)
-
-    OK = 'Open BAB'
-
-    def allow_context(self, context):
-        try:
-            next(iter(self.get_images([])))
-            return True
-        except StopIteration:
-            return False
-
-    def get_images(self, argv):
-        """
-        :param argv: arguments passed to Blender
-        :return: list of tuples describing images sequences to load ( path, start, end, name, position )
-        """
-        raise NotImplementedError()
-
-    def get_settings(self):
-        """
-        :return: bab settings dict
-        """
-        return NotImplementedError()
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return [self.OK]
-
-    def is_batch_mode(self, button):
-        return True
-
-    def initialize_blender_template(self, button):
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
-        import shutil
-        executable, blender_dir = self.get_blender(button)
-
-        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
-        if os.path.isdir(template_directory):
-            shutil.rmtree(template_directory)
-        try:
-            os.makedirs(os.path.dirname(template_directory))
-        except OSError:
-            pass
-
-        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
-        return "SMKS_BAB"
-
-    def _get_context_node(self, button):
-        return self._blender_context
-
-    def get_environment_dict(self, button, for_rendering=False):
-        import smks_studio
-        env = super(BABBlenderEdit, self).get_environment_dict(button, for_rendering)
-        env["KABARET_CONTEXT_OID"] = str(self._blender_context.oid())
-        env["PYTHONPATH"] = os.path.dirname(os.path.dirname(smks_studio.__file__))
-        return env
-
-    def _get_blender_arguments(self, button):
-        return []
-
-    def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_startup, run_worker
-        args = super(BABBlenderEdit, self)._get_command_args(button)
-
-        if self.is_batch_mode(button):
-            args += ['-b', "--debug-python"]
-        return args + ["--python", run_worker.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
 
 
 class VersionChoice(flow.values.ChoiceValue):

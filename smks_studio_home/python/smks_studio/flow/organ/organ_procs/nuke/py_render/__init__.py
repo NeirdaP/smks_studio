@@ -90,7 +90,7 @@ def prepare_write_node(write_node):
     color_space = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE')
     if color_space and nuke.root()["colorManagement"].value() == "OCIO":
         if "ACES" in color_space:
-            color_space = "ACES/ACES - " + color_space
+            color_space = "ACES/" + color_space
         else:
             color_space = "Output/Output - " + color_space
         write_node['colorspace'].setValue(color_space)
