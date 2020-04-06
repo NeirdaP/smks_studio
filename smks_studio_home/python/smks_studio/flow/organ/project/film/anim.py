@@ -1096,13 +1096,13 @@ class RumbaAnimEdit(RumbaEdit):
     def get_environment_dict(self, button, for_rendering=False):
         env = super(RumbaAnimEdit, self).get_environment_dict(button, for_rendering)
         env["PROJECT_ASSETS_PATH"] = self.root().project().banks.get_default_bank().path()
-        env["PROJECT_SEQUENCE_PATH"] = self._anim.shot.sequence.repo_path()
+        env["PROJECT_FILM_PATH"] = self._anim.shot.sequence.film.repo_path()
         return env
 
 
 class RumbaAnimScene(RumbaScene):
     _shot_task = flow.Parent()
-    rumba_edit = flow.Child(RumbaEdit).ui(label='Open in Rumba').ui(hidden=True)
+    rumba_edit = flow.Child(RumbaAnimEdit).ui(label='Open in Rumba').ui(hidden=True)
 
     def path_basename(self):
         ext = self.path_extension()

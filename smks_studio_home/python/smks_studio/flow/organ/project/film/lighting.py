@@ -971,6 +971,10 @@ class RenderGroupRenderLayers(RenderLayers):
     def mapped_type(cls):
         return LightingRenderLayer
 
+    def update_products(self, render_layer_folder):
+        render_layer_folder.update_products_list()
+        self.lighting.shot.sequence.update_bab()
+
     def on_validate(self, render_layer_folder):
         import threading
         import time
@@ -979,7 +983,7 @@ class RenderGroupRenderLayers(RenderLayers):
         if render_layer_folder.on_validate_options.export_camera_data.get():
             render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
             time.sleep(1)
-        threading.Thread(target=render_layer_folder.update_products_list).start()
+        threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
         time.sleep(2)
 
 
