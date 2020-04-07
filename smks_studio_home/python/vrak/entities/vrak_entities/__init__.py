@@ -95,7 +95,7 @@ class ShaderAssign(GeomWithTargets):
             return '...'  # return a positive match
         
         return shader
-    
+
     def _get_shader_and_material(self, cook_context):
         shader = self._get_shader_entity(cook_context)
         if cook_context is None:
