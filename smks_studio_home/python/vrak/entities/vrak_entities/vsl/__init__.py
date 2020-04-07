@@ -5,7 +5,7 @@ from six.moves import reload_module as reload
 
 from six import string_types as basestring
 
-from ..._base_entities import Settings, Shader, Render, Util, Param, EntityWithTargets
+from ..._base_entities import Settings, Shader, Render, Util, Param, EntityWithTargets, GeomWithTargets
 from ..factory import VSLFactory
 
 from ... import value_types
@@ -132,54 +132,55 @@ class VSL_Export(Render, EntityWithTargets):
                 if material is None:
                     exec_context.log('Skipping node w/o material %r'%(node.name(),)) 
                     continue
-                
-                if scenes.has_scene(material.name()):
-                    scenes.scene_infos(material.name())['assigned_nodes'].append(node.name())
-                    continue
 
                 displacement_name = None
                 smooth_geom = node.get('geometry')
                 if smooth_geom.type() == 'GeomStaticSmoothedMesh':
                     displacement_tex_float = smooth_geom.get('displacement_tex_float')
                     if displacement_tex_float is not None:
-                        displacement_name = displacement_tex_float.name()
-                        # we dont save the whole smooth_geom bc the mesh param 
-                        # contains the mesh and we dont want it.
-                        # So we store all other param as scene metadata:
-                        param_names = (
-                            'displacement_amount',
-                            'displacement_shift',
-                            'keep_continuity',
-                            'cache_normals',
-                            'static_subdiv',
-                            'use_globals',
-                            'view_dep',
-                            'edge_length',
-                            'max_subdivs',
-                            'use_bounds',
-                            'preserve_map_borders',
-                            'classic_catmark',
-                            'min_bound',
-                            'max_bound',
-                        )
-                        params = {}
-                        for param_name in param_names:
-                            params[param_name] = smooth_geom.get(param_name)
-                        with exec_context.log_section('Converting Displacement for '+node.name()):
-                            displacement_scene = scenes.create_scene(
-                                displacement_name,
-                                master_material=material.name(),
-                                scene_type='displacement_tex',
-                                smoothed_mesh_params=params,
+                        displacement_name = smooth_geom.name().split('@', 1)[0] + "Disp@displTexFloat"
+                        if not scenes.has_scene(displacement_name):
+                            # we dont save the whole smooth_geom bc the mesh param
+                            # contains the mesh and we dont want it.
+                            # So we store all other param as scene metadata:
+                            param_names = (
+                                'displacement_amount',
+                                'displacement_shift',
+                                'keep_continuity',
+                                'cache_normals',
+                                'static_subdiv',
+                                'use_globals',
+                                'view_dep',
+                                'edge_length',
+                                'max_subdivs',
+                                'use_bounds',
+                                'preserve_map_borders',
+                                'classic_catmark',
+                                'min_bound',
+                                'max_bound',
                             )
-                            load_plugin(vray, displacement_scene, displacement_tex_float)
-                        
+                            params = {}
+                            for param_name in param_names:
+                                params[param_name] = smooth_geom.get(param_name)
+                            with exec_context.log_section('Converting Displacement for '+node.name()):
+                                displacement_scene = scenes.create_scene(
+                                    displacement_name,
+                                    scene_type='displacement_tex',
+                                    smoothed_mesh_params=params,
+                                    assigned_nodes=[node.name()],
+                                )
+                                load_plugin(vray, displacement_scene, displacement_tex_float, displacement_name)
+                                exec_context.log('Exported Displacement %r' % (displacement_name,))
+
+                if scenes.has_scene(material.name()):
+                    scenes.scene_infos(material.name())['assigned_nodes'].append(node.name())
+                    continue
                 with exec_context.log_section('Converting Material from node %s'%(node.name(),)):
                     scene = scenes.create_scene(
                         material.name(), 
                         assigned_nodes=[node.name()],
                         material_name=material.name(),
-                        displacement_name=displacement_name,
+                        displacement_name=None,
                         scene_type='materials',
                     )
                     load_plugin(vray, scene, material)
@@ -214,6 +215,7 @@ class VSL_Export(Render, EntityWithTargets):
         
         inputs = FormInput('Export to VSL')
         inputs.add_field('Materials', 'select_one', value=scenes.scene_names(scene_type='materials'))
+        inputs.add_field('Displacement', 'select_one', value=scenes.scene_names(scene_type='displacement_tex'))
         inputs.add_field('Settings', 'select_one', value=scenes.scene_names(scene_type='settings'))
         inputs.add_text('VSL path: %s'%(vsl_path,))
         inputs.add_button('Save VSL file', 1)
@@ -310,19 +312,26 @@ class VSL_Load(Util):
         scenes = self._get_scenes(exec_context)
         inputs = FormInput('Load Material')
         materials = scenes.scene_names(scene_type='materials')
+        displacements = scenes.scene_names(scene_type='displacement_tex')
         inputs.add_field('Materials', ('select_list', materials), value=materials)
+        inputs.add_field('Displacements', ('select_list', displacements), value=displacements)
         inputs.add_button('Load', 1)
         inputs.add_button('Cancel', 0)
         inputs = exec_context.get_inputs(inputs)
         if not inputs.result:
             return
-        
+
+        eid = ''
+
+        displacement_scene_names = inputs.get_value('Displacements')
+        for scene_name in displacement_scene_names:
+            eid = self.add_displacement(exec_context, scenes, scene_name)
         material_scene_names = inputs.get_value('Materials')
-        material_eid = ''
         for scene_name in material_scene_names:
-            material_eid = self.add_material(exec_context, scenes, scene_name)
-        if material_eid:
-            exec_context.app.cmds.item.current.set(material_eid)
+            eid = self.add_material(exec_context, scenes, scene_name)
+
+        if eid:
+            exec_context.app.cmds.item.current.set(eid)
         exec_context.app.cmds.ctrl.scenes.refresh(None, [])
         exec_context.app.cmds.ctrl.opinions.refresh(None, [])
     
@@ -332,6 +341,15 @@ class VSL_Load(Util):
             eid = self.eid+'/'+ename
             app = exec_context.app
             app.cmds.item.change_kind(eid, [], None, 'VSL_Material')
+            app.cmds.item.set_properties(eid, [], __vsl_scene=scene_name)
+        return eid
+
+    def add_displacement(self, exec_context, scenes, scene_name):
+        with exec_context.log_section('Loading Displacement %r' % (scene_name,)):
+            ename = scene_name.split('@',1)[0]
+            eid = self.eid+'/'+ename
+            app = exec_context.app
+            app.cmds.item.change_kind(eid, [], None, 'VSL_Displacement')
             app.cmds.item.set_properties(eid, [], __vsl_scene=scene_name)
         return eid
 
@@ -408,6 +426,8 @@ class VSL_Load(Util):
         for item_id in self_item.children_paths():
             item = scene.get(item_id)
             if item.kind() == 'VSL_Material':
+                to_update.append((item_id, item))
+            if item.kind() == 'VSL_Displacement':
                 to_update.append((item_id, item))
 
         error_messages = []
@@ -503,12 +523,12 @@ class VSL_Plugin_MIXIN(object):
     def _show_scene(self, exec_context):
         if not exec_context.app.has_gui():
             raise RuntimeError('No GUI for VSL_Material.show_scene')
-        
+
         # PyQt4/PySide mess up here: gui = exec_context.app.plugins().get_gui()
         from ....vrsceneview.gui.widgets.graph_view.graph_view import GraphView, QtWidgets
         from ....vrsceneview.gui.models.graph_vrscene import GraphVRScene
         scene = GraphVRScene(self._get_scene_object(exec_context).scene())
-        
+
         dialog = QtWidgets.QDialog(None)
         dialog.setLayout(QtWidgets.QVBoxLayout())
         graph_view = GraphView(dialog)
@@ -516,7 +536,8 @@ class VSL_Plugin_MIXIN(object):
         graph_view.setScene(scene)
         scene.set_use_focus_ids(False)
         dialog.exec_()
-        
+
+
 @VSLFactory.register
 class VSL_Setting(Settings, VSL_Plugin_MIXIN):
 
@@ -535,6 +556,7 @@ class VSL_Setting(Settings, VSL_Plugin_MIXIN):
 
     def cook(self, exec_context):
         self.create_plugin(exec_context)
+
 
 @VSLFactory.register
 class VSL_PluginParam(Util):
@@ -811,3 +833,86 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                     smoothed_mesh.set(name, value)
 
             smoothed_mesh.set('displacement_tex_float', displacement_plugin)
+
+
+@VSLFactory.register
+class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
+
+    def __init__(self, *args, **kwargs):
+        super(VSL_Displacement, self).__init__(*args, **kwargs)
+        self._displacement = None
+
+    @Util.maya_exec_name
+    def show_scene(self, exec_context):
+        self._show_scene(exec_context)
+
+    targets = Param('VSL')
+
+    def cook(self, cook_context):
+        targets = self.targets
+        if not targets:
+            cook_context.log('No target set. Failing...')
+            raise Exception('No material found for %s %r' % (self.__class__.__name__, self.eid))
+
+        if targets.strip() == 'VSL':
+            plugins = self._get_target_plugins_from_vsl(cook_context)
+        else:
+            plugins = self.get_nodes_from_pattern(cook_context, targets)
+
+        if plugins:
+            displacement = self.get_displacement_plugin(cook_context)
+            if displacement is None:
+                cook_context.log('No material found. Failing...')
+                return
+
+            cook_context.log('Material found: %r %r', displacement.type(), displacement.name())
+
+            with cook_context.log_section('Setting material on %d nodes.', len(plugins)):
+                for node_plugin in plugins:
+                    self._assign_displacement(node_plugin, displacement)
+        else:
+            cook_context.log('No target node found for shader %r', self.shader)
+
+    def _get_target_plugins_from_vsl(self, cook_context):
+        with cook_context.log_section('Finding target nodes using VSL stored assignations'):
+            shader_ent = self
+            try:
+                vsl_scene_name = shader_ent._get_vsl_scene_name()
+                scenes = shader_ent._get_scenes(cook_context)
+            except:
+                raise Exception(
+                    'Could not use "VSL" pattern keyword: the shader %r does not seems to be a VSL_Material' % (
+                        shader_ent.eid,)
+                )
+            assigned_node_names = scenes.scene_infos(vsl_scene_name).get('assigned_nodes', [])
+            with cook_context.log_section('Searching %d nodes in this scene' % (len(assigned_node_names),)):
+                nodes_to_affect = []
+                all_nodes = cook_context.get_vray().utils.findByType('Node')
+                for assigned_name in assigned_node_names:
+                    found = False
+                    with cook_context.log_section(assigned_name):
+                        for node in all_nodes:
+                            if node.name().endswith(assigned_name):
+                                nodes_to_affect.append(node)
+                                found = True
+                        if not found:
+                            cook_context.log('Cannot find any node for %r' % assigned_name)
+
+        return nodes_to_affect
+    
+    def _affect_scene_object(self, exec_context, scene_object):
+        pass
+
+    def _assign_displacement(self, plugin, material):
+        if plugin.type() == 'Node':
+            geometry = plugin.get('geometry')
+            geometry.set('displacement_tex_float', material)
+
+    def get_displacement_plugin(self, cook_context):
+        if self._displacement is None:
+            self._displacement = self.create_plugin(cook_context)
+        elif self._displacement:
+            displacements = cook_context.get_vray().utils.findByName(self._displacement.name())
+            if len(displacements) == 0:
+                self._displacement = self.create_plugin(cook_context)
+        return self._displacement
