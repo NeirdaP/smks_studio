@@ -22,6 +22,7 @@ def reboot():
         while i < max_try and not main_window.close():
             i = i + 1
         slop.gui.embedded.MAIN_WIN = None
+    print("Reboot VRAK...")
     
     import sys
     from six.moves import reload_module
