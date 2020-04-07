@@ -293,10 +293,12 @@ def get_shapes(objects, messager, selection_set_patterns=[]):
         return to_export
 
     all_export = set()
-    maya.cmds.select(objects, replace=True)
+
+    messager("  with objects %r" % objects)
     for selection_set_pattern in selection_set_patterns:
         messager(' pattern %r' % (selection_set_pattern,))
         for selection_set_name in maya.cmds.ls(selection_set_pattern, sets=True):
+            maya.cmds.select(objects, replace=True)
             set_objects = maya.cmds.sets(selection_set_name, q=True) or []
             to_export = maya.cmds.listRelatives(set_objects, allDescendents=True, path=True) or []
             to_export = maya.cmds.ls(to_export, selection=True, shapes=True, transforms=True) or []

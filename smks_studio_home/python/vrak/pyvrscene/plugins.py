@@ -170,26 +170,23 @@ class UVWGenMayaPlace2dTexture(_VrayPluginWrapper):
             'noise_v',
             'rotate_uv',
         )
-        skipped = [ i+'_tex' for i in auto_tex ]
         done = set()
+
+        for to_synchro in auto_tex:
+            tex_param = to_synchro + '_tex'
+            value = vray_params.get(tex_param)
+            if not value:
+                value = vray_params.get(to_synchro)
+            plugin.set(tex_param, value)
+            plugin.set(to_synchro, value)
+            done.add(tex_param)
+            done.add(to_synchro)
+
         for k, v in vray_params.items():
-            if k in skipped:
-                try:
-                    int(v)
-                    continue
-                except TypeError:
-                    plugin.set(k, v)
-                    done.add(k)
-                    plugin.set(k.split('_tex')[0], v)
-                    done.add(k.split('_tex')[0])
-                    continue
             if k in done:
                 continue
-            if k in auto_tex:
-                plugin.set(k+'_tex', v)
-                done.add(k+'_tex')
             plugin.set(k, v)
-            done.add(k)
+
 
 class BitmapBuffer(_VrayPluginWrapper):
     EDIT_PARAMS = {

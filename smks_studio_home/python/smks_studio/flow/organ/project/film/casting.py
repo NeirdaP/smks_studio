@@ -2,7 +2,7 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 # smks_studio.flow.organ imports
 from ..bank.asset import Asset
@@ -188,7 +188,28 @@ class GotoAssetAction(flow.Action):
             asset = self._casting_item.asset.get()
             dst = getattr(asset, button.lower().replace(' ', '_'))
         return self.get_result(goto=dst.oid())
-        
+
+
+class DisableCastingItemAction(SmksAction):
+    _item = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._item.enabled.set(False)
+
+
+class EnableCastingItemAction(SmksAction):
+    _item = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._item.enabled.set(True)
+
+
 class CastingItem(SmksObject):
 
     ICON = 'asset'
@@ -196,12 +217,15 @@ class CastingItem(SmksObject):
     _casting = flow.Parent()
 
     asset = flow.Connection(Asset)
+    enabled = flow.BoolParam(True).ui(hidden=True)
     
     cast_id = flow.Param(0).ui(editable=False)
     namespace = flow.Param('').ui(editable=False)
     comment = flow.Param('')
     
     goto_asset_task = flow.Child(GotoAssetAction).ui(group='Goto')
+    disable_this_asset = flow.Child(DisableCastingItemAction).ui(hidden=True)
+    enable_this_asset = flow.Child(EnableCastingItemAction).ui(hidden=True)
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction)
     remove_this_asset = flow.Child(RemoveCastingItemAction)
 
@@ -251,6 +275,8 @@ class CastingItem(SmksObject):
         return asset.asset_config.get_render_camera_name()
     
     def get_usable(self):
+        if not self.enabled.get():
+            return False
         try:
             asset = self.asset.get()
         except:
@@ -564,6 +590,11 @@ class Casting(SmksMap):
 
         row['Namespace'] = item.name()
         row['Bank'] = bank
+
+    def _fill_row_style(self, style, item, row):
+        if not item.enabled.get():
+            style['foreground-color'] = (80, 80, 80)
+            style['Bank_foreground-color'] = (80, 80, 80)
     
     def add(self, asset_name, cast_id=None):
         if cast_id is None:
