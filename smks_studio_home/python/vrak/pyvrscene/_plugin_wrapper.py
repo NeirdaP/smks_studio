@@ -134,7 +134,6 @@ class _VrayPluginWrapper(object):
         to work around some vray scene access bugs
         '''
         for k, v in vray_params.items():
-            #print '  ->', k, v
             plugin.set(k, v)
                 
     def create(self, prefix, vray):
@@ -143,25 +142,20 @@ class _VrayPluginWrapper(object):
         except KeyError:
             pass
         
-        #print '--CREATE', self.plugin_name()
         def to_vray(v, prefix, vray):
             try:
                 return v.to_vray(prefix, vray)
             except AttributeError as err:
-                #print '  !', err
                 if isinstance(v, list):
                     return [ to_vray(i, prefix, vray) for i in v ]
                 elif isinstance(v, basestring):
-                    v = str(v) # vray dont like unicodes :/
+                    v = str(v)
                 return v
 
-        # Convert to vray value so that connected plugins are created first:
         vray_params = {}
         for k, v in self.params():
-            #print ' ', k, v
             vray_params[k] = to_vray(v, prefix, vray)
-        
-        plugin = None
+
         plugin_type = self.vray_plugin_type()
         plugin_name = prefix+'_'+self.plugin_name()
         if plugin_type in self._SINGLETON_TYPES:
@@ -172,7 +166,6 @@ class _VrayPluginWrapper(object):
         if plugins:
             plugin = plugins[0]
         else:
-            #print 'CREATING VRAY PLUGIN', self.plugin_type, self.plugin_name
             plugin = vray.utils.create(plugin_type, prefix+'_'+self.plugin_name())
 
         self._set_created_plugin_params(prefix, vray, plugin, vray_params)
