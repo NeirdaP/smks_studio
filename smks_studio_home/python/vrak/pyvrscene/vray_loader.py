@@ -10,18 +10,19 @@ from . import values
 from . import plugins
 
 
-def load_plugin(vray, scene, plugin):
-
+def load_plugin(vray, scene, plugin, name=''):
+    if not name:
+        name = plugin.name()
     try:
-        return scene[plugin.name()]
+        return scene[name]
     except KeyError:
         pass
     else:
-        raise Exception('A Plugin %r already exists in this pyvrscene'%(plugin.name(),))
+        raise Exception('A Plugin %r already exists in this pyvrscene'%(name,))
     
     # This registers o in self._objects
     PluginClass = plugins.get_class_from_vray_plugin_type_name(plugin.type())
-    pyplugin = PluginClass(plugin.name())
+    pyplugin = PluginClass(name)
     scene.add_plugin(pyplugin)
     
     def translate_param(pyplugin, name, value, value_index=None):
