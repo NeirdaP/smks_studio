@@ -9,7 +9,6 @@ def run(args):
         import rumba_utils
     import json
     framework = Framework.instance()
-    framework_doc = framework.get_current_document()
 
     anim_scene = args[0].strip('-')
     params = json.loads(args[1])
@@ -49,12 +48,8 @@ def run(args):
         except Exception as e:
             print(str(e))
 
-    print(settings)
-    print(framework_doc.start_frame.as_int())
-    print(settings.get('start', 0))
-    framework_doc.set_start_frame(settings.get('start', 0))
-    framework_doc.set_end_frame(settings.get('end', 100))
-    framework_doc.set_range_start_frame(settings.get('start', 0))
-    framework_doc.set_range_end_frame(settings.get('end', 100))
-    print(framework_doc.start_frame.as_int())
+    doc.start_frame.set_value(settings.get('start', 0))
+    doc.end_frame.set_value(settings.get('end', 100))
+    doc.range_start_frame.set_value(settings.get('start', 0))
+    doc.range_end_frame.set_value(settings.get('end', 100))
     rumba_utils.save(anim_scene)
