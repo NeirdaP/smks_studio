@@ -1186,7 +1186,8 @@ class PlayBlastManager(object):
             expected_range = self.get_montage_range()
             if blast.seq_disk_range[0] != expected_range[0] or blast.seq_disk_range[1] != expected_range[1]:
                 warning = 'The blast range does not correspond to the montage ' \
-                          'and should not be published !'
+                          'and should not be published ! (expected: %r, found: %r)' \
+                          % (expected_range, blast.seq_disk_range)
                 return False, warning
         return True, warning
 

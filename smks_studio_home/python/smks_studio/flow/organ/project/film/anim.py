@@ -68,6 +68,7 @@ def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asse
 class InitRumbaSceneJob(OrganLocalJob):
     _anim = flow.Parent(2)
     validate = flow.Param(False).ui(editor="bool", editable=False)
+    override = flow.Param(False)
 
     def get_environment_namespace(self):
         return "Maya", self._anim.scene.get_environment_namespace()
@@ -102,6 +103,7 @@ class InitRumbaSceneJob(OrganLocalJob):
         env["PYTHONPATH"] = ';'.join([os.path.dirname(init_scene.__file__), os.path.dirname(smks_studio.__file__)])
 
         param_dict = {
+            "override": self.override.get(),
             "montage_range": [first, last],
             "assets": asset_infos,
             "alembics_input": alembics,
@@ -109,8 +111,11 @@ class InitRumbaSceneJob(OrganLocalJob):
         }
 
         self._anim.rumba_scene.do_add_to_reversion()
-        command = [rumba._get_executable(''), '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
-                   '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
+        command = [rumba._get_executable('')]
+        command += ['--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
+                    '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
+        if not self.override.get() and os.path.exists(anim_scene):
+            command.append(anim_scene)
         worker.message("Execute %s" % ' '.join(command))
         subprocess.check_call(command, env=env, stdout=worker._stdout, stderr=worker._stdout)
 
@@ -219,9 +224,23 @@ class SubmitInitializeRumbaAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.validate.set(self.validate_after_init.get())
+        job.override.set(True)
 
     def submit_for_workcase(self):
         pass
+
+
+class SubmitUpdateRumbaAction(SubmitInitializeRumbaAction):
+    OK = 'Update'
+
+    _anim = flow.Parent(2)
+
+    def _get_jobs(self, button):
+        return self._anim.init_rumba_scene_jobs
+
+    def _configure_job(self, job, button):
+        job.validate.set(self.validate_after_init.get())
+        job.override.set(False)
 
 
 class InitAnimJob(MayaLocalJob):
@@ -1104,6 +1123,7 @@ class RumbaAnimEdit(RumbaEdit):
 class RumbaAnimScene(RumbaScene):
     _shot_task = flow.Parent()
     rumba_edit = flow.Child(RumbaAnimEdit).ui(label='Open in Rumba').ui(hidden=True)
+    update_rumba = flow.Child(SubmitUpdateRumbaAction).ui(hidden=True)
 
     def path_basename(self):
         ext = self.path_extension()

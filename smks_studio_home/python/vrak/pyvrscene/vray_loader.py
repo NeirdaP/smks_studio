@@ -41,7 +41,7 @@ def load_plugin(vray, scene, plugin, name=''):
         return value
     
     # for debug, when some plugin crash vray on plugin.params(getValues=True)
-    param_names = plugin.params(getValues=False, onlyExisting=False)
+    param_names = plugin.params(getValues=False, onlyExisting=True)
     for name in param_names:
         
         pyplugin.set(name, translate_param(pyplugin, name, plugin.get(name)))
