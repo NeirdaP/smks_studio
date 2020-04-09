@@ -899,7 +899,7 @@ class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
                             cook_context.log('Cannot find any node for %r' % assigned_name)
 
         return nodes_to_affect
-    
+
     def _affect_scene_object(self, exec_context, scene_object):
         pass
 

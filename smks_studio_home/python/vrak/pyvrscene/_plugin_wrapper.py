@@ -124,6 +124,7 @@ class _VrayPluginWrapper(object):
             
         script = [indent_str+'scene.add_plugin(%s(%r, '%(self.vray_plugin_type(), self.plugin_name())]
         for k, v in self._params.items():
+            print(self.plugin_name(), k, v)
             script += [indent_str+'    %s=%s,'%(k, value_to_script(v))]
         script += [indent_str+'))', '']
         return '\n'.join(script)
