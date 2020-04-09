@@ -138,7 +138,7 @@ class VSL_Export(Render, EntityWithTargets):
                 if smooth_geom.type() == 'GeomStaticSmoothedMesh':
                     displacement_tex_float = smooth_geom.get('displacement_tex_float')
                     if displacement_tex_float is not None:
-                        displacement_name = smooth_geom.name().split('@', 1)[0] + "Disp@displTexFloat"
+                        displacement_name = displacement_tex_float.name().rsplit('|', 1)[-1]
                         if not scenes.has_scene(displacement_name):
                             # we dont save the whole smooth_geom bc the mesh param
                             # contains the mesh and we dont want it.
@@ -162,22 +162,25 @@ class VSL_Export(Render, EntityWithTargets):
                             params = {}
                             for param_name in param_names:
                                 params[param_name] = smooth_geom.get(param_name)
-                            with exec_context.log_section('Converting Displacement for '+node.name()):
-                                displacement_scene = scenes.create_scene(
-                                    displacement_name,
-                                    scene_type='displacement_tex',
-                                    smoothed_mesh_params=params,
-                                    assigned_nodes=[node.name()],
-                                )
-                                load_plugin(vray, displacement_scene, displacement_tex_float, displacement_name)
-                                exec_context.log('Exported Displacement %r' % (displacement_name,))
+                            if scenes.has_scene(displacement_name):
+                                scenes.scene_infos(displacement_name)['assigned_nodes'].append(node.name())
+                            else:
+                                with exec_context.log_section('Converting Displacement for '+node.name()):
+                                    displacement_scene = scenes.create_scene(
+                                        displacement_name,
+                                        scene_type='displacement_tex',
+                                        smoothed_mesh_params=params,
+                                        assigned_nodes=[node.name()],
+                                    )
+                                    load_plugin(vray, displacement_scene, displacement_tex_float, displacement_name)
+                                    exec_context.log('Exported Displacement %r' % (displacement_name,))
 
                 if scenes.has_scene(material.name()):
                     scenes.scene_infos(material.name())['assigned_nodes'].append(node.name())
                     continue
                 with exec_context.log_section('Converting Material from node %s'%(node.name(),)):
                     scene = scenes.create_scene(
-                        material.name(), 
+                        material.name(),
                         assigned_nodes=[node.name()],
                         material_name=material.name(),
                         displacement_name=None,
@@ -815,13 +818,13 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
         with exec_context.log_section('Assigning Displacement'):
             geom = node_plugin.get('geometry')
             if geom.type() != 'GeomStaticSmoothedMesh':
-                exec_context.log('Geometry in not SmoothedMesh, creating the SmoothedMesh plugin')
+                exec_context.debug_log('Geometry in not SmoothedMesh, creating the SmoothedMesh plugin')
                 smoothed_mesh_name = node_plugin.name()+'@_VSL_DISPLACEMENT_'
                 smoothed_mesh = vray.utils.create('GeomStaticSmoothedMesh', smoothed_mesh_name)
                 smoothed_mesh.set('mesh', geom)
                 node_plugin.set('geometry', smoothed_mesh)
             else:
-                exec_context.log('Geometry already has SmoothedMesh...')
+                exec_context.debug_log('Geometry already has SmoothedMesh...')
                 smoothed_mesh = geom
             
             with exec_context.log_section('Configuring SmoothedMesh'):
@@ -848,6 +851,20 @@ class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
 
     targets = Param('VSL')
 
+    def _assign_displacement(self, plugin, material, cook_context):
+        if plugin.type() == 'Node':
+            geometry = plugin.get('geometry')
+            if geometry.type() != 'GeomStaticSmoothedMesh':
+                cook_context.debug_log('Geometry in not SmoothedMesh, creating the SmoothedMesh plugin')
+                smoothed_mesh_name = plugin.name() + '@_VSL_DISPLACEMENT_'
+                smoothed_mesh = cook_context.get_vray().utils.create('GeomStaticSmoothedMesh', smoothed_mesh_name)
+                smoothed_mesh.set('mesh', geometry)
+                plugin.set('geometry', smoothed_mesh)
+            else:
+                cook_context.debug_log('Geometry already has SmoothedMesh...')
+                smoothed_mesh = geometry
+            smoothed_mesh.set('displacement_tex_float', material)
+
     def cook(self, cook_context):
         targets = self.targets
         if not targets:
@@ -869,7 +886,7 @@ class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
 
             with cook_context.log_section('Setting material on %d nodes.', len(plugins)):
                 for node_plugin in plugins:
-                    self._assign_displacement(node_plugin, displacement)
+                    self._assign_displacement(node_plugin, displacement, cook_context)
         else:
             cook_context.log('No target node found for shader %r', self.shader)
 
@@ -897,16 +914,10 @@ class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
                                 found = True
                         if not found:
                             cook_context.log('Cannot find any node for %r' % assigned_name)
-
         return nodes_to_affect
 
     def _affect_scene_object(self, exec_context, scene_object):
         pass
-
-    def _assign_displacement(self, plugin, material):
-        if plugin.type() == 'Node':
-            geometry = plugin.get('geometry')
-            geometry.set('displacement_tex_float', material)
 
     def get_displacement_plugin(self, cook_context):
         if self._displacement is None:
