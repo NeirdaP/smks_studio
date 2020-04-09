@@ -853,16 +853,36 @@ class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
 
     def _assign_displacement(self, plugin, material, cook_context):
         if plugin.type() == 'Node':
+            vray = cook_context.get_vray()
+
+            try:
+                vsl_scene_name = self._get_vsl_scene_name()
+                scenes = self._get_scenes(cook_context)
+            except:
+                raise Exception(
+                    'Could not use "VSL" pattern keyword: the shader %r does not seems to be a VSL_Material' % (
+                        self.eid,)
+                )
+            smoothed_mesh_params = scenes.scene_infos(vsl_scene_name).get('smoothed_mesh_params', [])
+
             geometry = plugin.get('geometry')
             if geometry.type() != 'GeomStaticSmoothedMesh':
                 cook_context.debug_log('Geometry in not SmoothedMesh, creating the SmoothedMesh plugin')
                 smoothed_mesh_name = plugin.name() + '@_VSL_DISPLACEMENT_'
-                smoothed_mesh = cook_context.get_vray().utils.create('GeomStaticSmoothedMesh', smoothed_mesh_name)
+                smoothed_mesh = vray.utils.create('GeomStaticSmoothedMesh', smoothed_mesh_name)
                 smoothed_mesh.set('mesh', geometry)
                 plugin.set('geometry', smoothed_mesh)
             else:
                 cook_context.debug_log('Geometry already has SmoothedMesh...')
                 smoothed_mesh = geometry
+
+            for name, _value in smoothed_mesh_params.items():
+                try:
+                    value = _value.to_vray('', vray)
+                except Exception:
+                    value = _value
+                smoothed_mesh.set(name, value)
+
             smoothed_mesh.set('displacement_tex_float', material)
 
     def cook(self, cook_context):
@@ -884,7 +904,7 @@ class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
 
             cook_context.log('Material found: %r %r', displacement.type(), displacement.name())
 
-            with cook_context.log_section('Setting material on %d nodes.', len(plugins)):
+            with cook_context.log_section('Setting displacement on %d nodes.', len(plugins)):
                 for node_plugin in plugins:
                     self._assign_displacement(node_plugin, displacement, cook_context)
         else:
