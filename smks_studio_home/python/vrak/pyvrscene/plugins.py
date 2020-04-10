@@ -14,8 +14,11 @@ class BRDFDiffuse(_VrayPluginWrapper):
 
 class CameraDefault(_VrayPluginWrapper): pass
 class FilterArea(_VrayPluginWrapper): pass
+class FloatToTex(_VrayPluginWrapper): pass
 class GeomStaticMesh(_VrayPluginWrapper): pass
+class GeomStaticSmoothedMesh(_VrayPluginWrapper): pass
 class MayaLightDirect(_VrayPluginWrapper): pass
+class MtlMaterialID(_VrayPluginWrapper): pass
 class MtlSingleBRDF(_VrayPluginWrapper): pass
 class Node(_VrayPluginWrapper): pass
 class RenderView(_VrayPluginWrapper): pass
@@ -52,9 +55,19 @@ class SettingsVFB(_VrayPluginWrapper): pass
 class SunLight(_VrayPluginWrapper): pass
 class LightRectangle(_VrayPluginWrapper): pass
 class TexSky(_VrayPluginWrapper): pass
-class GeomStaticSmoothedMesh(_VrayPluginWrapper): pass
 class BRDFLayered(_VrayPluginWrapper): pass
 class TexOCIO(_VrayPluginWrapper): pass
+class TexLayered(_VrayPluginWrapper): pass
+class TexVectorToColor(_VrayPluginWrapper): pass
+class TexBlend(_VrayPluginWrapper): pass
+class TexSampler(_VrayPluginWrapper): pass
+class TexFloat(_VrayPluginWrapper): pass
+class TexFloatToColor(_VrayPluginWrapper): pass
+class TexFloatOp(_VrayPluginWrapper): pass
+class TexNoiseMaya(_VrayPluginWrapper): pass
+class TexPlusMinusAverage(_VrayPluginWrapper): pass
+class TexInvert(_VrayPluginWrapper): pass
+class TexRemap(_VrayPluginWrapper): pass
 class TexFresnel(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
@@ -77,6 +90,35 @@ class TexAColorOp(_VrayPluginWrapper):
         1: (),
         2: (),
     }
+class TexRamp(_VrayPluginWrapper):
+    EDIT_PARAMS = {
+        0: (
+            'positions',
+        ),
+        1: (),
+        2: (),
+    }
+
+    def _set_created_plugin_params(self, prefix, vray, plugin, vray_params):
+        '''
+        The TextRamp position parameter is bugged in vray scene access.
+        We must encapsulate the positions in TexFloatOp plugins
+        '''
+        for k, v in vray_params.items():
+            if k == 'positions':
+                new_v = []
+                for n, i in enumerate(v):
+                    try:
+                        float(i)
+                    except Exception as err:
+                        new_v.append(i)
+                        continue
+                    tex_float = TexFloatOp(self.plugin_name()+'_ramp_pos_bugg_workaround_%i'%(n,))
+                    tex_float.set('float_a', i)
+                    tex_float_plugin = tex_float.create(prefix, vray)
+                    new_v.append(tex_float_plugin)
+                v = new_v
+            plugin.set(k, v)
 
 class BRDFBlinn(_VrayPluginWrapper):
     EDIT_PARAMS = {
@@ -226,43 +268,9 @@ class BRDFSSS2Complex(_VrayPluginWrapper):
         2: (),
     }
 
-class MtlMaterialID(_VrayPluginWrapper): pass
 class UVWGenChannel(_VrayPluginWrapper): pass
 class UVWGenExplicit(_VrayPluginWrapper): pass
-class TexSampler(_VrayPluginWrapper): pass
-class TexRamp(_VrayPluginWrapper):
-    EDIT_PARAMS = {
-        0: (
-            'positions',
-        ),
-        1: (),
-        2: (),
-    }
-
-    def _set_created_plugin_params(self, prefix, vray, plugin, vray_params):
-        '''
-        The TextRamp position parameter is bugged in vray scene access.
-        We must encapsulate the positions in TexFloatOp plugins
-        '''
-        for k, v in vray_params.items():
-            if k == 'positions':
-                new_v = []
-                for n, i in enumerate(v):
-                    try:
-                        float(i)
-                    except Exception as err:
-                        new_v.append(i)
-                        continue
-                    tex_float = TexFloatOp(self.plugin_name()+'_ramp_pos_bugg_workaround_%i'%(n,))
-                    tex_float.set('float_a', i)
-                    tex_float_plugin = tex_float.create(prefix, vray)
-                    new_v.append(tex_float_plugin)
-                v = new_v
-            plugin.set(k, v)
-
-class TexLayered(_VrayPluginWrapper): pass
 class BRDFMirror(_VrayPluginWrapper): pass
-class TexVectorToColor(_VrayPluginWrapper): pass
 class BRDFGlass(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
@@ -275,7 +283,6 @@ class BRDFGlass(_VrayPluginWrapper):
         2: (),
     }
 
-class TexBlend(_VrayPluginWrapper): pass
 class VolumeScatterFog(_VrayPluginWrapper): pass
 class VolumeFog(_VrayPluginWrapper):
     EDIT_PARAMS = {
@@ -288,8 +295,6 @@ class VolumeFog(_VrayPluginWrapper):
         2: (),
     }
 
-class TexFloat(_VrayPluginWrapper): pass
-class TexFloatOp(_VrayPluginWrapper): pass
 class MtlRenderStats(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
@@ -305,8 +310,6 @@ class MtlRenderStats(_VrayPluginWrapper):
         2: (),
     }
 
-class TexNoiseMaya(_VrayPluginWrapper): pass
-class TexPlusMinusAverage(_VrayPluginWrapper): pass
 class BRDFWard(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
@@ -340,9 +343,6 @@ class ColorCorrect(_VrayPluginWrapper):
         2: (),
     }
 
-class TexInvert(_VrayPluginWrapper): pass
-class TexRemap(_VrayPluginWrapper): pass
-class FloatToTex(_VrayPluginWrapper): pass
 class BRDFPhong(_VrayPluginWrapper): pass
 class BRDFLight(_VrayPluginWrapper): pass
 
