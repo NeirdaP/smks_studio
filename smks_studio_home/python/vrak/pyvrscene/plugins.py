@@ -11,6 +11,30 @@ class BRDFDiffuse(_VrayPluginWrapper):
         1: (),
         2: (),
     }
+class BRDFBlinn(_VrayPluginWrapper):
+    EDIT_PARAMS = {
+        0: (
+            'hilightGlossiness_tex',
+            'reflectionGlossiness_tex',
+            'subdivs',
+            'anisotropy',
+            'anisotropy_rotation',
+            'cutoff',
+            'back_side',
+            'trace_reflections',
+            'trace_depth',
+            'affect_alpha',
+        ),
+        1: (),
+        2: (),
+    }
+
+class BRDFBump(_VrayPluginWrapper):
+    EDIT_PARAMS = {
+        0: ('bump_tex_mult_tex'),
+        1: (),
+        2: (),
+    }
 
 class CameraDefault(_VrayPluginWrapper): pass
 class FilterArea(_VrayPluginWrapper): pass
@@ -61,6 +85,7 @@ class TexLayered(_VrayPluginWrapper): pass
 class TexVectorToColor(_VrayPluginWrapper): pass
 class TexBlend(_VrayPluginWrapper): pass
 class TexSampler(_VrayPluginWrapper): pass
+class TexColorCorrect(_VrayPluginWrapper): pass
 class TexFloat(_VrayPluginWrapper): pass
 class TexFloatToColor(_VrayPluginWrapper): pass
 class TexFloatOp(_VrayPluginWrapper): pass
@@ -120,31 +145,6 @@ class TexRamp(_VrayPluginWrapper):
                 v = new_v
             plugin.set(k, v)
 
-class BRDFBlinn(_VrayPluginWrapper):
-    EDIT_PARAMS = {
-        0: (
-            'hilightGlossiness_tex',
-            'reflectionGlossiness_tex',
-            'subdivs',
-            'anisotropy',
-            'anisotropy_rotation',
-            'cutoff',
-            'back_side',
-            'trace_reflections',
-            'trace_depth',
-            'affect_alpha',
-        ),
-        1: (),
-        2: (),
-    }
-
-class BRDFBump(_VrayPluginWrapper):
-    EDIT_PARAMS = {
-        0: ('bump_tex_mult_tex'),
-        1: (),
-        2: (),
-    }
-
 class UVWGenMayaPlace2dTexture(_VrayPluginWrapper):
     EDIT_PARAMS = {
         0: (
@@ -166,32 +166,6 @@ class UVWGenMayaPlace2dTexture(_VrayPluginWrapper):
         1: (),
         2: (),
     }
-
-    # def _set_created_plugin_params(self, prefix, vray, plugin, vray_params):
-    #     '''
-    #     We must sync the value of repeat_[u/v]_tex with repeat_[u/v].
-    #     Don't ask me why...
-    #     '''
-    #     auto_tex = (
-    #         'coverage_u',
-    #         'coverage_v',
-    #         'translate_frame_u',
-    #         'translate_frame_v',
-    #         'rotate_frame',
-    #         'repeat_u',
-    #         'repeat_v',
-    #         'offset_u',
-    #         'offset_v',
-    #         'noise_u',
-    #         'noise_v',
-    #     )
-    #     skipped = [ i+'_tex' for i in auto_tex ]
-    #     for k, v in vray_params.items():
-    #         if k in skipped:
-    #             continue
-    #         if k in auto_tex:
-    #             plugin.set(k+'_tex', v)
-    #         plugin.set(k, v)
 
     def _set_created_plugin_params(self, prefix, vray, plugin, vray_params):
         '''
