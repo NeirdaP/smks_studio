@@ -195,7 +195,7 @@ class CookJob(MayaLocalJob):
     def get_environment_dict(self):
         env_dict = super(CookJob, self).get_environment_dict()
         settings = self._shot.get_settings().as_dict()
-        env_dict["OCIO"] = settings.get("ocio_config_file", '')
+        env_dict["OCIO"] = str(settings.get("ocio_config_file", ''))
         return env_dict
 
     def _build_script(self):
