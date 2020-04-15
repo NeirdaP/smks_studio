@@ -1,6 +1,9 @@
 * {
  color: palette(window-text);
 }
+QDialog {
+    background: palette(window);
+}
 
 
 /********** Button **************/
