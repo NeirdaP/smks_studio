@@ -3,6 +3,7 @@ import os
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.values.overridable import OverridableComputed
 
 # smks_studio.flow.organ imports
 from ..bank.asset import Asset
@@ -219,19 +220,44 @@ class CastingItem(SmksObject):
     asset = flow.Connection(Asset)
     enabled = flow.BoolParam(True).ui(hidden=True)
     
-    cast_id = flow.Param(0).ui(editable=False)
+    cast_id = flow.Param(0).ui(editable=False, hidden=True)
     namespace = flow.Param('').ui(editable=False)
-    comment = flow.Param('')
+    comment = flow.Param('').ui(hidden=True)
     
-    goto_asset_task = flow.Child(GotoAssetAction).ui(group='Goto')
     disable_this_asset = flow.Child(DisableCastingItemAction).ui(hidden=True)
     enable_this_asset = flow.Child(EnableCastingItemAction).ui(hidden=True)
-    duplicate_this_asset = flow.Child(DuplicateCastingItemAction)
-    remove_this_asset = flow.Child(RemoveCastingItemAction)
+    duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
+    remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
 
-    hair = flow.Child(CastedAssetHairTask)
-    needs_cfx = flow.Param('Default', NeedsCFXChoices)
-    cfx = flow.Child(CastedAssetCFXTask)
+    _is_static_override = flow.Param(None)
+    _use_shading_scene_override = flow.Param(None)
+
+    is_static = OverridableComputed().ui(editor='bool', label='Static',
+                                         tooltip='If checked the asset will be baked in one frame')
+    use_static_cache = OverridableComputed().ui(editor='bool',
+                                         tooltip='If checked the asset will be baked in one frame')
+    use_shading_scene = OverridableComputed().ui(editor='bool',
+                                           tooltip='If checked the asset will import shading scene in lighting')
+
+    with flow.group('Simulation'):
+        hair = flow.Child(CastedAssetHairTask)
+        needs_cfx = flow.Param('Default', NeedsCFXChoices)
+        cfx = flow.Child(CastedAssetCFXTask)
+
+    def compute_child_value(self, child_value):
+        from ..bank.asset import BakableAssetConfig
+        asset = self.asset.get()
+        if child_value is self.is_static:
+            if asset and isinstance(asset.asset_config, BakableAssetConfig):
+                self.is_static.set(asset.asset_config.is_static.get())
+        elif child_value is self.use_shading_scene:
+            if asset and isinstance(asset.asset_config, BakableAssetConfig):
+                self.use_shading_scene.set(asset.asset_config.use_shading_scene.get())
+        elif child_value is self.use_static_cache:
+            if asset and isinstance(asset.asset_config, BakableAssetConfig):
+                self.use_static_cache.set(asset.shad_anim.use_static_cache.get())
+        else:
+            super(CastingItem, self).compute_child_value(child_value)
     
     def get_maya_namespace(self, for_dept=None):
         ns = self.namespace.get()
