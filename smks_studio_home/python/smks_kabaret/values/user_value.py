@@ -1,6 +1,6 @@
 import getpass
 
-from kabaret.flow.values import HashValue, Value
+from kabaret.flow.values import HashValue
 from kabaret import flow
 
 
@@ -105,4 +105,3 @@ class CustomizableValue(UserValue):
 
 class CustomizableParam(flow.Param):
     _DEFAULT_VALUE_TYPE = CustomizableValue
-
