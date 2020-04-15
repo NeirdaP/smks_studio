@@ -43,17 +43,6 @@ class MayaEdit(EditAction):
     def _get_edited_object(self):
         return self._scene
 
-    def get_settings_dict(self):
-        parent = self._mng.parent
-        while parent:
-            try:
-                return parent.get_settings().as_dict()
-            except (AttributeError, NotImplementedError):
-                parent = parent._mng.parent
-        logging.getLogger('kabaret.organ.maya').debug(
-            "There is no settings defined. Default settings will be used...")
-        return self.root().project().get_default_settings().as_dict()
-
     def get_maya_settings(self):
         parent = self._mng.parent
         while parent:

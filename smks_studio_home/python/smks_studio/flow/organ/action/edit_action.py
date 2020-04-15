@@ -78,7 +78,15 @@ class EditAction(flow.Action):
         return dict([(str(key), str(value)) for key, value in env_dict.items()])
 
     def get_settings_dict(self):
-        return dict()
+        parent = self._mng.parent
+        while parent:
+            try:
+                return parent.get_settings().as_dict()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        logging.getLogger('kabaret.organ.maya').debug(
+            "There is no settings defined. Default settings will be used...")
+        return self.root().project().get_default_settings().as_dict()
 
     def _get_executable(self, button):
         env = self.get_environment()
