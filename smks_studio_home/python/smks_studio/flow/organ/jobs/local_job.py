@@ -176,6 +176,19 @@ class LocalJob(flow.Action):
         namespace = self.get_environment_namespace()
         return self.root().project().get_environment(namespace)
 
+    def get_environment_dict(self):
+        from .worker import worker
+        import smks_studio
+
+        env = self.root().project().get_environment(self.get_environment_namespace())
+        env_dict = os.environ.copy()
+        if env:
+            env_dict = env.get_env(self, base_environment=env_dict)
+        env_dict["PYTHONPATH"] = env_dict.get("PYTHONPATH", '') +\
+                                 ';%s;%s' % (os.path.dirname(os.path.dirname(smks_studio.__file__)),
+                                             os.path.dirname(worker.__file__))
+        return env_dict
+
     def get_log_filename(self):
         raise NotImplementedError(self.__class__.__name__)
 
@@ -290,24 +303,16 @@ class LocalJob(flow.Action):
         self._should_stop.set(True)
 
     def _create_process(self, command_args):
-        from .worker import worker
-        import smks_studio
-
-        env = self.root().project().get_environment(self.get_environment_namespace())
-        env_dict = os.environ.copy()
-        if env:
-            env_dict = env.get_env(self, base_environment=env_dict)
-        env_dict["PYTHONPATH"] = env_dict.get("PYTHONPATH", '') +\
-                                 ';%s;%s' % (os.path.dirname(os.path.dirname(smks_studio.__file__)),
-                                             os.path.dirname(worker.__file__))
-
         shell = False
         if self.show_console.get():
             command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
+        env_dict = self.get_environment_dict()
+
         logging.getLogger('kabaret.smks_studio.job').debug('### LocalJob Command Line ###\n' +
                                                            subprocess.list2cmdline(command_args))
+        logging.getLogger('kabaret.smks_studio.job').info("Running Process %s\nprogress:0" % command_args[0])
         self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
 
         return self
@@ -615,7 +620,7 @@ class SingleRunningJobs(Jobs):
         self.unlock()
 
     def lock(self, job):
-        self.unlock()
+        self.unlock(5)
         self.running_job.set(job)
 
     def locked(self):
@@ -629,3 +634,7 @@ class SingleRunningJobs(Jobs):
             if last.status.get() == LocalJob.ERROR_STATUS:
                 return last.summary()
         return ''
+
+    def clear(self):
+        self.running_job.set(None)
+        super(Jobs, self).clear()

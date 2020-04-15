@@ -18,7 +18,6 @@
 QWindow {
     background: palette(base);
 }
-
 /********** Button **************/
 
 QAbstractButton {

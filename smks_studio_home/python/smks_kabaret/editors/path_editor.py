@@ -41,17 +41,25 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self.apply_options(options)
 
     def _browse_path(self):
-        if self._mode == 'r':
-            path = QtWidgets.QFileDialog.getOpenFileName(self, "Open File", self._path_line_edit.text(),
-                                                     self._filter)
-        elif self._mode == 'w':
-            path = QtWidgets.QFileDialog.getSaveFileName(self, "Save File", self._path_line_edit.text(),
-                                                        self._filter)
+        dialog = QtWidgets.QFileDialog(self)
+        dialog.setOption(QtWidgets.QFileDialog.DontUseNativeDialog, True)
+
+        if self._mode == 'd':
+                dialog.setFileMode(QtWidgets.QFileDialog.Directory)
         else:
-            path = QtWidgets.QFileDialog.getOpenFileName(self, "Select Folder", self._path_line_edit.text())
-        if isinstance(path, tuple):
-            # pyside vs pyqt :/
-            path, ok = path
+            if 'w' in self._mode:
+                dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptSave)
+            else:
+                dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptOpen)
+            if '+' in self._mode:
+                dialog.setFileMode(QtWidgets.QFileDialog.ExistingFiles)
+
+        dialog.setNameFilter(self._filter.replace(';', ' '))
+
+        dialog.exec_()
+        if dialog.result() == QtWidgets.QFileDialog.Rejected:
+            return
+        path = ';'.join(dialog.selectedFiles())
         if path:
             self._path_line_edit.setText(path)
             self.apply()

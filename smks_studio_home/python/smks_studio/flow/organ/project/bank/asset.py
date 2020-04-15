@@ -541,8 +541,11 @@ class AssetConfig(SmksObject):
 
 class BakableAssetConfig(AssetConfig):
 
-    bksn_set_name = flow.Computed().ui(label='BKSN Set Name').ui(hidden=True)
-    bksn_static_set_name = flow.Computed().ui(label='BKSN Static Set Name').ui(hidden=True)
+    bksn_set_name = flow.Computed().ui(label='BKSN Set Name').ui(hidden=False)
+    bksn_static_set_name = flow.Computed().ui(label='BKSN Static Set Name').ui(hidden=False)
+
+    is_static = flow.BoolParam(False).ui(label='Static', tooltip='If checked the asset will be baked in one frame')
+    use_shading_scene = flow.BoolParam(False).ui(tooltip='If checked the asset will import shading scene in lighting')
 
     def compute_child_value(self, child_value):
         if child_value == self.bksn_set_name:
@@ -568,26 +571,37 @@ class BakableAssetConfig(AssetConfig):
     def get_static_bksn_set_name(self):
         return self.bksn_static_set_name.get()
 
+
 class CharAssetConfig(BakableAssetConfig):
 
     has_cfx = flow.Param(True).ui(editor='bool').ui(editable=True)
+
+
+class SetAssetConfig(BakableAssetConfig):
+
+    is_static = flow.BoolParam(True).ui(**BakableAssetConfig.is_static.get_ui())
+
 
 class Char(Asset):
     
     asset_config = flow.Child(CharAssetConfig)
 
+
 class Prop(Asset):
     
     asset_config = flow.Child(BakableAssetConfig)
 
+
 class Set(Asset):
     
-    asset_config = flow.Child(BakableAssetConfig)
+    asset_config = flow.Child(SetAssetConfig)
+
 
 class NoHairAssetConfig(AssetConfig):
 
     has_hair = flow.Param(False).ui(editor='bool').ui(editable=False)
     has_cfx = flow.Param(False).ui(editor='bool').ui(editable=False)
+
 
 class LightSet(Asset):
     

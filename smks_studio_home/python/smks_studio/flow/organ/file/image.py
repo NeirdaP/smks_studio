@@ -1,4 +1,6 @@
 import os
+import logging
+import subprocess
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -100,20 +102,52 @@ class ColorSpaceConvertAction(SmksAction):
         self.message.set("Utility for running ocioconvert:")
         return super(ColorSpaceConvertAction, self).get_buttons()
 
-    def run(self, button):
-        import subprocess
-        if button == self.CANCEL:
-            return
+    def export(self, source, destination_path, environ):
+        logger = logging.getLogger("kabaret.smks_studio.file")
+        if os.path.isdir(source):
+            files = [os.path.join(source, file) for file in os.listdir(source)]
+            if not os.path.exists(destination_path):
+                os.makedirs(destination_path)
+            elif os.path.isfile(destination_path):
+                destination_path = os.path.dirname(destination_path)
+        else:
+            files = [source]
+
+        logger.info("Export %s\nprogress:1" % source)
+        for i, file in enumerate(files):
+            logger.info("Export %s\nprogress:%d" % (source, 100.0 * i / len(files)))
+
+            if os.path.isdir(file):
+                self.export(file, os.path.join(destination_path, os.path.basename(file)), environ)
+                continue
+            if not os.path.exists(destination_path) or os.path.isfile(destination_path):
+                destination_file = destination_path
+                if '.' not in os.path.basename(destination_file):
+                    destination_file += os.path.splitext(file)[1]
+            else:
+                destination_file = os.path.join(destination_path, os.path.basename(file))
+            try:
+                process = subprocess.Popen(["cmd", "/C", self.EXE, file, self.input_space.get(),
+                                            destination_file, self.output_space.get()],
+                                           env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                out, err = process.communicate()
+            except subprocess.CalledProcessError:
+                self.message.set("Running conversion failed !")
+            else:
+                self.message.set("Running conversion ended: \n%s" % out.decode("utf-8"))
+        logger.info("Export %s Ended\nprogress:100" % source)
+
+    def export_process(self):
         environ = os.environ.copy()
         environ["OCIO"] = self.config.get()
-        try:
-            process = subprocess.Popen(["cmd", "/C", self.EXE, self.source.get(), self.input_space.get(),
-                                            self.destination.get(), self.output_space.get()],
-                                          env=environ, shell=True, stdout=subprocess.PIPE, stderr= subprocess.STDOUT)
-            out, err = process.communicate()
-        except subprocess.CalledProcessError:
-            self.message.set("Running conversion failed !")
-        else:
-            self.message.set("Running conversion ended: \n%s" % out.decode("utf-8"))
+
+        for source in self.source.get().split(';'):
+            self.export(source, self.destination.get(), environ)
+
+    def run(self, button):
+        import threading
+        if button == self.CANCEL:
+            return
+        threading.Thread(target=self.export_process).start()
         return self.get_result(close=False)
 

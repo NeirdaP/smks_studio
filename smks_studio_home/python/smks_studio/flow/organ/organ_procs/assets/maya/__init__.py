@@ -176,7 +176,8 @@ def open_scene(scene_path, maya_settings, messager):
     import maya.cmds  # @UnresolvedImport
 
     try:
-        maya.cmds.file(scene_path, open=True, force=True)
+        if maya.cmds.file(sn=True, q=True) != scene_path:
+            maya.cmds.file(scene_path, open=True, force=True)
     except Exception:
         import traceback
         messager(traceback.format_exc())
@@ -280,6 +281,11 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
             all_export.update(to_export)
                 
     return list(all_export)
+
+
+def get_selection_shapes(messager, selection_set_patterns=[]):
+    import maya.cmds
+    return get_shapes(maya.cmds.ls(selection=True), messager, selection_set_patterns)
 
 
 def get_shapes(objects, messager, selection_set_patterns=[]):
@@ -392,15 +398,19 @@ def remove_selection_from_set(name, messager):
         maya.cmds.sets(name=name)
 
 
-def add_reference(ref_scene_path, namespace, messager):
-    messager('Adding Reference to (%s:)%s' % (namespace, ref_scene_path,))
+def add_reference(scene_path, namespace, messager):
+    messager('Adding Reference to (%s:)%s' % (namespace, scene_path,))
 
     import maya.cmds #@UnresolvedImport
 
+    file_type = "mayaAscii"
+    if scene_path.endswith('.abc'):
+        file_type = "Alembic"
+
     new_nodes = maya.cmds.file(
-        ref_scene_path,
+        scene_path,
         reference=True,
-        type="mayaAscii",
+        type=file_type,
         namespace=namespace,
         returnNewNodes=True,
     )
@@ -421,15 +431,19 @@ def ensure_reference(ref_scene_path, namespace, messager):
 
 
 def import_file(scene_path, namespace, messager, preserve_references=False):
-    messager('Adding Reference to (%s:)%s' % (namespace, scene_path,))
-
     import maya.cmds  # @UnresolvedImport
+
+    file_type = "mayaAscii"
+    if scene_path.endswith('.abc'):
+        file_type = "Alembic"
+
+    messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
 
     if namespace:
         new_nodes = maya.cmds.file(
             scene_path,
             i=True,
-            type="mayaAscii",
+            type=file_type,
             namespace=namespace,
             returnNewNodes=True,
             preserveReferences=preserve_references
@@ -438,11 +452,41 @@ def import_file(scene_path, namespace, messager, preserve_references=False):
         new_nodes = maya.cmds.file(
             scene_path,
             i=True,
-            type="mayaAscii",
+            type=file_type,
             returnNewNodes=True,
             preserveReferences=preserve_references
         )
     return new_nodes
+
+
+def filter_scene(to_keep, messager):
+    import maya.cmds  # @UnresolvedImport
+
+    maya_object_to_keep = set()
+    for object in to_keep:
+        try:
+            matching_objects = maya.cmds.ls('::' + object.rsplit(':', 1)[-1])
+        except:
+            pass
+        else:
+            if not matching_objects:
+                print("Cannot find %r" % object)
+                continue
+            for match in maya.cmds.ls(matching_objects, long=True):
+                object_path = ''
+                for path_part in match.split('|')[1:]:  # getting all parents
+                    object_path += '|' + path_part
+                    maya_object_to_keep.add(object_path)
+
+    messager("To keep: %r" % maya_object_to_keep)
+    for object in maya.cmds.ls(transforms=True, geometry=True, long=True):
+        if object not in maya_object_to_keep:
+            try:
+                # maya.cmds.hide(object)
+                messager("Delete %r" % object)
+                maya.cmds.delete(object)
+            except ValueError:
+                pass  # Already deleted
 
 
 def add_alembic_reference(ref_scene_path, namespace, messager):
@@ -808,6 +852,7 @@ def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1, sele
     maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
 
     messager('Bake done in %s' % (alembic_path,))
+    return objects
 
 
 def import_alembic_cache(cache_path, cache_namespace, root_namespace, messager):
@@ -870,6 +915,19 @@ def list_shapes_in_namespace(namespace, messager):
         type='mesh', l=True
     )
 
+
+def list_objects_in_namespace(namespace, messager):
+    import maya.cmds  # @UnresolvedImport
+    try:
+        return maya.cmds.ls(
+            maya.cmds.namespaceInfo(namespace, lod=True, r=True, dp=True),
+            dagObjects=True
+        )
+    except RuntimeError:
+        messager("WARNING: Cannot find %r namespace" % namespace)
+    return []
+
+
 def change_namespace(dag_path, new_namespace):
     if not new_namespace or new_namespace == ':':
         preffix = ''
@@ -881,6 +939,29 @@ def change_namespace(dag_path, new_namespace):
         for name in dag_path.split('|')
     ]
     return '|'.join(names)
+
+
+def replace_namespace(dag_path, original_namespace, new_namespace):
+    if not new_namespace or new_namespace == ':':
+        new_namespace = ''
+
+    names = []
+    for name in dag_path.split('|'):
+        prefix, name = name.rsplit(':', 1)
+        if original_namespace in prefix:
+            prefix = new_namespace
+        names.append('%s:%s' % (prefix, name))
+    return '|'.join(names)
+
+
+def find_matching_objects(dag_path, original_namespace, target_namespace):
+    import maya.cmds #@UnresolvedImport
+
+    target_path = replace_namespace(dag_path, original_namespace, target_namespace)
+    target_wide_path = replace_namespace(dag_path, original_namespace, target_namespace + ':*')
+    targets = maya.cmds.ls([target_path, target_wide_path])
+    return targets
+
 
 def find_matching_shape(shape_path, namespace, messager):
     namespace = namespace or ':'
@@ -900,6 +981,7 @@ def find_matching_shape(shape_path, namespace, messager):
     
     return None
 
+
 def copy_missing_attrs(src, dst, messager):
     messager('Copying missing attributes from %r to %r' % (src, dst))
     
@@ -916,6 +998,19 @@ def copy_missing_attrs(src, dst, messager):
     missing = src_attrs.difference(dst_attrs)
     maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(missing))
 
+
+def copy_attrs(src, dst, messager):
+    messager('Copying attributes from %r to %r' % (src, dst))
+
+    import maya.cmds  # @UnresolvedImport
+
+    src_attrs = maya.cmds.listAttr(src, write=True)
+    try:
+        maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(src_attrs))
+    except RuntimeError as e:
+        messager(str(e))
+
+
 def add_vray_user_attrs(dag, messager, *attrs_values):
     
     import maya.cmds #@UnresolvedImport
@@ -929,9 +1024,11 @@ def add_vray_user_attrs(dag, messager, *attrs_values):
         to_set = ';'.join(attrs_values)
     maya.cmds.setAttr(dag+".vrayUserAttributes", to_set, type="string" )
 
+
 def get_shape_parent(shape):
     import maya.cmds #@UnresolvedImport
     return maya.cmds.listRelatives(shape, parent=True, fullPath=True)[0]
+
 
 def reparent_under_group(parent, group_name, to_move):
     import maya.cmds #@UnresolvedImport
@@ -969,6 +1066,32 @@ def replace_shapes_with_override_cache(override_cache, namespace, hide_only, roo
             maya.cmds.hide(anim_shape)
         else:
             maya.cmds.delete(anim_shape)
+
+
+def process_replacement(to_replace_namespace, replacer_namespace, delete_existing, visited, messager):
+    import maya.cmds # @UnresolvedImport
+
+    replacer_list = list_objects_in_namespace(replacer_namespace, messager)
+    for replacer in replacer_list:
+        objects = find_matching_objects(replacer, replacer_namespace, to_replace_namespace)
+        to_replace = None
+        for object in objects:
+            if object not in visited:
+                to_replace = object
+                break
+        if not to_replace:
+            messager("Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
+            continue
+
+        messager("Replace %r by %r" % (to_replace, replacer))
+        visited.add(to_replace)
+        copy_attrs(to_replace, replacer, messager)
+        # add_vray_user_attrs(replacer, messager, namespace)
+        # reparent_under_group(parent, to_replace_namespace, get_shape_parent(replacer))
+        if delete_existing:
+            maya.cmds.delete(to_replace)
+        else:
+            maya.cmds.hide(to_replace)
         
     
 def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, messager):
