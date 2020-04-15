@@ -88,13 +88,12 @@ class WorkerSession(KabaretSession):
         except Exception as err:
             import traceback
             import time
-
+            self.job.on_error(unicode(err) + '\n' + '*' * 10
+                              + '\n\nInternal:\n' + unicode(traceback.format_exc()))
             logging.debug('----------- CLIENT ACTION ERROR TRACE --------------')
             traceback.print_exc()
             logging.debug('-------------------------------------------------')
-            logging.debug('logging error in client action:', str(err))
-            self.job.on_error(unicode(err) + '\n' + '*' * 10
-                              + '\n\nInternal:\n' + unicode(traceback.format_exc()))
+            logging.debug('logging error in client action: %s' % err)
             for i in range(10):
                 sys.stderr.write('.')
                 time.sleep(1)

@@ -168,22 +168,15 @@ class OnValidateArchiveParams(OnValidateOptions):
     cook = flow.Param(True).ui(editor='bool')
 
 
-def cook_archive(
-    worker, log_filename, maya_settings, alembic_read_path, root_namespace,
-    namespace_to_alembic_override_cache,
-    namespace_to_alembic_static_cache,
-    cooked_scene):
+def cook_archive(worker, log_filename, maya_settings, inputs, to_keep, replacements_namespaces, cooked_scene):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
+
     NB_STEPS = 2
     
     worker.set_log_filename(log_filename)
     worker.set_progress(1, NB_STEPS, 'Cooking Scene.')
     assets_module.cook_archive(
-        maya_settings, alembic_read_path, root_namespace,
-        namespace_to_alembic_override_cache,
-        namespace_to_alembic_static_cache,
-        cooked_scene, worker.message
+        maya_settings, inputs, to_keep, replacements_namespaces, cooked_scene, worker.message
     )
     
     # This must be called to trigger next jobs in the pipeline:
@@ -192,14 +185,30 @@ def cook_archive(
 
 
 class CookJob(MayaLocalJob):
-    
+
+    _shot = flow.Parent(4)
     _cook_group = flow.Parent(2)
 
+    def get_environment_namespace(self):
+        return "Maya", self._shot.lighting.scene.get_environment_namespace()
+
+    def get_environment_dict(self):
+        env_dict = super(CookJob, self).get_environment_dict()
+        settings = self._shot.get_settings().as_dict()
+        env_dict["OCIO"] = settings.get("ocio_config_file", '')
+        return env_dict
+
     def _build_script(self):
-        alembic_read_path = self.get_alembic_read_path()
+        """
+        TODO: to_keep is a workaround for filtering Rumba export, should be removed
+        """
+        inputs, replacements = self.get_inputs_and_replacements()
         cooked_scene = self.get_cooked_scene()
-        namespace_to_alembic_override_cache = self.get_namespace_to_alembic_override_cache()
-        namespace_to_alembic_static_cache = self.get_namespace_to_alembic_static_cache()
+        to_keep = None
+        try:
+            to_keep = self._shot.anim.rumba_inputs.actors._exported.get()
+        except AttributeError:
+            pass
 
         maya_settings = self.get_maya_settings()
         
@@ -209,10 +218,9 @@ class CookJob(MayaLocalJob):
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
-            alembic_read_path=alembic_read_path,
-            root_namespace=self._cook_group.bake_task.root_namespace.get(),
-            namespace_to_alembic_override_cache=namespace_to_alembic_override_cache,
-            namespace_to_alembic_static_cache=namespace_to_alembic_static_cache,
+            inputs=inputs,
+            to_keep=to_keep,
+            replacements_namespaces=replacements,
             cooked_scene=cooked_scene,
         )
         return def_script+'\n'+call_script
@@ -221,6 +229,12 @@ class CookJob(MayaLocalJob):
         # We must ensure it exists and is reversionned first!
         archive = self._cook_group.bake_task.archive
         return archive.get_direct_read_path()
+
+    def get_inputs_and_replacements(self):
+        inputs = []
+        replacements = []
+        inputs.append({'path': self.get_alembic_read_path(), 'position': (0,0,0), 'namespace': None})
+        return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
         '''
@@ -259,7 +273,9 @@ class SubmitCookAction(RunJobAction):
         return
 
     def submit_from_archive_validation(self):
-        self.run('any button')
+        jobs = self._get_jobs('')
+        jobs.unlock(5)
+        self.run('')
 
 
 class CookJobs(SingleRunningJobs):
@@ -352,13 +368,17 @@ class OnValidateRumbaInputsParams(OnValidateOptions):
     ensure_rumba_scene = flow.Param(True).ui(editor='bool')
 
 
+class RumbaInput(AlembicArchive):
+    _exported = flow.Param([])
+
+
 class RumbaInputs(ShotTask):
     ICON = 'alembic'
     root_namespace = flow.Param("_ASSETS_")
 
-    cam = flow.Child(AlembicArchive)
-    actors = flow.Child(AlembicArchive)
-    decors = flow.Child(AlembicArchive)
+    cam = flow.Child(RumbaInput)
+    actors = flow.Child(RumbaInput)
+    decors = flow.Child(RumbaInput)
     on_validate_options = flow.Child(OnValidateRumbaInputsParams)
 
     def on_validate(self, rvs_file):

@@ -26,9 +26,9 @@ from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoic
 
 
 def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
-                  do_scene_init, force_scene_init, cooked_path, cooked_namespace,
+                  do_scene_init, force_scene_init, inputs, replacements_namespaces,
                   vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init,
-                  do_casting_init, force_casting_init, extra_files=[]):
+                  do_casting_init, force_casting_init):
     import os
     from smks_studio.flow.organ.organ_procs import assets as assets_module
     from smks_studio.flow.organ.organ_procs import utils as utils
@@ -62,11 +62,10 @@ def init_lighting(worker, log_filename, maya_settings, first, last, lighting_sce
             worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
             assets_module.init_lighting_scene(
                 maya_settings, lighting_scene,
-                first, last,
+                first, last, inputs, replacements_namespaces,
                 worker.message
             )
-            assets_module.add_reference(cooked_path, cooked_namespace, worker.message)
-            assets_module.import_files(extra_files, worker.message)
+
             assets_module.handle_baked_assignations(worker.message)
             assets_module.save_maya_scene(lighting_scene, worker.message)
 
@@ -140,26 +139,30 @@ class InitLightingJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._lighting.scene.get_environment_namespace()
 
+    def get_environment_dict(self):
+        env_dict = super(InitLightingJob, self).get_environment_dict()
+        settings = self._lighting.get_settings().as_dict()
+        env_dict["OCIO"] = settings.get("ocio_config_file", '')
+        return env_dict
+
     def _build_script(self):
         from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
         first, last = self.get_range()
         lighting_scene = self.get_lighting_scene()
         cooked_path = self.get_cooked_path()
-        cooked_namespace = self.get_cooked_namespace(cooked_path)
         vrak_casting_stage = self.get_vrak_casting_stage()
         vrak_stage = self.get_vrak_stage()
-        
+        inputs, replacements = self.get_inputs_and_replacements()
+
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
         do_casting_init, force_casting_init = self.init_casting_stage.get_do_and_force()
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
-
-        extras_files = self._lighting.shot.get_casting_extra_files(DepartmentsChoices.LIGHTING)
 
         maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
         def_script, call_script = get_call_script(
-            init_lighting, 
+            init_lighting,
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
@@ -167,15 +170,14 @@ class InitLightingJob(MayaLocalJob):
             lighting_scene=lighting_scene,
             do_scene_init=do_scene_init,
             force_scene_init=force_scene_init,
-            cooked_path=cooked_path,
-            cooked_namespace=cooked_namespace,
+            inputs=inputs,
+            replacements_namespaces=replacements,
             vrak_casting_stage=vrak_casting_stage,
             vrak_stage=vrak_stage,
             do_stage_init=do_stage_init,
             force_stage_init=force_stage_init,
             do_casting_init=do_casting_init,
-            force_casting_init=force_casting_init,
-            extra_files=extras_files
+            force_casting_init=force_casting_init
         )
         return def_script+'\n'+call_script
     
@@ -192,8 +194,35 @@ class InitLightingJob(MayaLocalJob):
         cooked = self._lighting.shot.bake.scene
         return cooked.get_version_path(version='VALID')
 
-    def get_cooked_namespace(self, alembic_path):
-        ns = 'AnimBake' #os.path.basename(alembic_path).split('=',1)[-1].split('.',1)[0].replace('-', '_')
+    def get_inputs_and_replacements(self):
+        from .anim import RumbaAnim
+
+        casting = self._lighting.shot.casting
+        inputs = []
+        replacements = []
+
+        inputs.append({'path': self.get_cooked_path(), 'position': (0, 0, 0), 'namespace': 'AnimBake'})
+        if isinstance(self._lighting.shot.anim, RumbaAnim):
+            anim = self._lighting.shot.anim
+            inputs.append(
+                {'path': anim.rumba_inputs.decors.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': 'AnimSet'})
+
+        for casting_item in casting.mapped_items():
+            if casting_item.use_shading_scene.get():
+                path = casting_item.asset.get().shad_render.shading_scene.get_direct_read_path()
+                namespace = '%s_Shading' % casting_item.namespace.get()
+                inputs.append({'path': path, 'position': (0, 0, 0),
+                               'namespace': namespace})
+                replacements.append(('AnimSet', namespace))
+                replacements.append(('AnimBake', namespace))
+            if casting_item.use_static_cache.get():
+                path = casting_item.asset.get().shad_anim.static_cache.get_direct_write_path()
+                inputs.append({'path': path, 'position': (0, 0, 0),
+                               'namespace': '%s_Static' % casting_item.namespace.get()})
+        return inputs, replacements
+
+    def get_cooked_namespace(self):
+        ns = 'AnimBake'  # os.path.basename(alembic_path).split('=',1)[-1].split('.',1)[0].replace('-', '_')
         return ns
     
     def get_vrak_casting_stage(self):
@@ -447,6 +476,7 @@ class ExportToShadRender(flow.Action):
     def __init__(self, parent, name):
         super(ExportToShadRender, self).__init__(parent, name)
         self._to_export = []
+        self._meshes = []
 
     def get_asset(self):
         shot = self._shot
@@ -472,13 +502,15 @@ class ExportToShadRender(flow.Action):
             return [self.CANCEL]
 
         asset_scene_path = asset.shad_render.shading_scene.filename.get()
+        self._meshes = maya_utils.get_selection_shapes(print_message)
         self._to_export = maya_utils.get_shaders_from_objects([])
         if not self._to_export:
             self.message.set("<font color=red>You had to select what you want to export</font>")
             return [self.CANCEL]
 
-        self.message.set("You are about to send the selection and its shading network to %s\n\nExported:%r"
-                         % (asset_scene_path, self._to_export))
+        self.message.set("You are about to send the selection and its shading network to %s\n\nExported:%r\n\n"
+                         "Meshes:%d shapes"
+                         % (asset_scene_path, self._to_export, len(self._meshes)))
         return [self.CANCEL, self.OK]
 
     def publish(self):
@@ -501,10 +533,7 @@ class ExportToShadRender(flow.Action):
         assignations, dependencies = maya_utils.get_assignations([])
         self._to_export = dependencies + assignations.keys()
         if self.export_meshes.get():
-            meshes = set()
-            for assigned in assignations.values():
-                meshes.update(assigned)
-            self._to_export += list(set(meshes))
+            self._to_export += self._meshes
         maya_utils.export(self._to_export, asset_scene_path, print_message)
 
         self.publish()

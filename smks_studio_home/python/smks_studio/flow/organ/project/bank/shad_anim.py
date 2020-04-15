@@ -22,8 +22,6 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJob
 from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
-import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
-
 
 def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_name, shad_anim_scene):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
@@ -194,7 +192,7 @@ class UpdateForAnimJob(MayaLocalJob):
     def get_static_cache_paths(self):
         return (
             self._task_group.shad_anim.static_cache.filename.get(),
-            self._task_group.shad_anim.static_cache.get_direct_write_path()
+            self._task_group.shad_anim.static_cache.filename.get()
         )
 
     def get_bksn_static_set_name(self):
@@ -240,6 +238,7 @@ class SubmitUpdateForAnimAction(RunJobAction):
         pass
 
     def run(self, button):
+        self._get_jobs(button).unlock(5)
         super(SubmitUpdateForAnimAction, self).run(button)
         self._for_anim.touch()
 
@@ -293,6 +292,7 @@ class ForAnimRumbaNode(RumbaNode):
     ICON = 'rumba'
 
     _asset_task = flow.Parent()
+    _to_bake = flow.Param([])
 
     def path_extension(self):
         return 'rumbanode'
@@ -307,6 +307,7 @@ class ForAnimRumbaNode(RumbaNode):
 
 
 def supa_check_shad_anim(message, status, bksn_set_name):
+    import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
 
     log_lines = []
     log = lambda txt, l=log_lines: (l.append(txt) or 1) and message.set('\n'.join(l))
@@ -420,6 +421,21 @@ class SubmitShortcut(ActionMirror):
         self._mirrored = self._task.initialize.submit
 
 
+class GoToLastJobAction(flow.Action):
+
+    _shad_anim = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._shad_anim.update_for_anim.jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._shad_anim.update_for_anim.jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
 class ShadAnim(AssetTask):
 
     ICON = 'actor'
@@ -443,7 +459,8 @@ class ShadAnim(AssetTask):
     publish = flow.Child(PublishAll).ui(hidden=True)
 
     update_for_anim = flow.Child(UpdateForAnimGroup)
-    
+    last_job = flow.Child(GoToLastJobAction).ui(hidden=True)
+
     log = flow.Child(EventLog).ui(hidden=True)
     
     def get_maya_context(self):

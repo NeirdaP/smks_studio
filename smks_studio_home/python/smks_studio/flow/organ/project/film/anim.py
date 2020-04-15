@@ -847,7 +847,7 @@ class ExportMayaCamAction(SmksAction):
             return
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
         from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils.export_alembic_cache(self._anim.rumba_inputs.cam.filename.get(), [self.camera.get()], print_message)
+        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.cam.filename.get(), [self.camera.get()], print_message)
         self._anim.rumba_inputs.cam.do_publish("Exported from layout", True)
 
 
@@ -882,9 +882,11 @@ class ExportMayaActorsAction(SmksAction):
             return
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
         from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(), [], print_message,
+        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(), [], print_message,
                                         selection_set=['*:*_BKSN', 'ADDITIONAL_BKSN'])
+        self._anim.rumba_inputs.actors._exported.set(exported)
         self._anim.rumba_inputs.actors.do_publish("Exported from layout", True)
+
 
 
 class ExportMayaDecorsAction(SmksAction):
@@ -921,8 +923,9 @@ class ExportMayaDecorsAction(SmksAction):
         start, end = -1, -1
         if not self.animated.get():
             start, end = 1, 1
-        maya_utils.export_alembic_cache(self._anim.rumba_inputs.decors.filename.get(), [], print_message,
+        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.decors.filename.get(), [], print_message,
                                         start=start, end=end, selection_set=['*:*_BKSN', 'ADDITIONAL_BKSN'])
+        self._anim.rumba_inputs.decors._exported.set(exported)
         self._anim.rumba_inputs.decors.do_publish("Exported from layout", True)
 
 
@@ -1092,7 +1095,14 @@ class RumbaSubmitInitializeAction(SubmitInitializeAction):
     Keep this action available but hide it for users
     """
     def allow_context(self, context):
-        return False
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.TECH):
+            return False
+        return True
 
 
 class GoToLastRumbaJobAction(flow.Action):

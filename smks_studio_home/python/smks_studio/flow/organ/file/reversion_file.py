@@ -52,7 +52,8 @@ class _AbstractPublishAction(flow.Action):
         raise NotImplementedError
 
     def allow_context(self, context):
-        return self._file_object().is_reversionned.get() and self._file_object().can_publish()
+        # return self._file_object().is_reversionned.get() and self._file_object().can_publish()
+        return True
     
     def compute_child_value(self, child_value):
         if child_value is self.on_validate_options:
@@ -68,7 +69,7 @@ class _AbstractPublishAction(flow.Action):
 
     def get_buttons(self):
         if not self._file_object().is_reversionned.get():
-            self.message.set('The file is not Reversioned, cannot publish it.')
+            self.message.set('<font color="red">The file is not Reversioned, cannot publish it.</font>')
             return [self._CANCEL_BUTTON]
         elif not self._file_object().can_publish():
             self.message.set('Sorry, you cannot publish this.')

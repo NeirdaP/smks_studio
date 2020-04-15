@@ -20,8 +20,7 @@ def run(args):
     existing = dict()
     override = settings.get("override", False)
     for node in doc.children():
-        existing[node.name()] = node.type_name()
-        print("%s=%s" % (node.name(), node.type_name()))
+        existing[node.name()] = node
 
     for alembic in params.get("alembics_input", []):
         try:
@@ -31,6 +30,7 @@ def run(args):
                 if override:
                     pass  # remove node
                 else:
+                    existing[node_name].replace_reference(alembic)
                     continue
             rumba.reference(rumba.active_document(), alembic, node_name)
         except Exception as e:
@@ -39,12 +39,14 @@ def run(args):
     for asset in params.get("assets", []):
         try:
             node_name = asset[4]
+            path = asset[6]
             if node_name in existing:
                 if override:
                     pass  # remove node
                 else:
+                    existing[node_name].replace_reference(path)
                     continue
-            rumba.reference(rumba.active_document(), asset[6], node_name)
+            rumba.reference(rumba.active_document(), path, node_name)
         except Exception as e:
             print(str(e))
 

@@ -224,8 +224,10 @@ def update_for_anim(maya_settings, setup_scene,
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.update_for_anim' % (__name__,))
 
-    # init a reversionned file if it does not exists yet:
-    ensure_file_exists(for_anim_scene, True, default_maya_content(for_anim_scene), messager)
+    try:
+        os.makedirs(os.path.dirname(for_anim_scene))
+    except OSError:
+        pass
 
     maya.open_scene(setup_scene, maya_settings, messager)
     maya.rename_current_scene(for_anim_scene, messager)
@@ -373,32 +375,40 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
 
-def cook_archive(
-    maya_settings, alembic_read_path,
-    root_namespace,
-    namespace_to_alembic_override_cache,
-    namespace_to_alembic_static_cache,
-    cooked_scene, messager
-    ):
+def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked_scene, messager):
+    """
+    :param maya_settings:
+    :param inputs: list of Maya inputs (dict with
+     { path: Alembics or Maya scene, position: tuple xyz, namespace: string})
+    :param to_keep: should be removed ! Used for filtering scene after inputs importation
+    :param replacements_namespaces: list of replacements of shapes (tuple of namespaces to_replace and replacer)
+    :param cooked_scene:
+    :param messager:
+    :return:
+    """
     messager = messager or print_message
     
     from . import maya
+
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.cook_archive()' % (__name__,))
-    
-    ok, why = utils.can_write(cooked_scene, True, messager)
-    if not ok:
-        raise Exception('Cannot save cooked scene: %s' % (why,))
-    
+
     maya.open_new_scene(cooked_scene, maya_settings, messager)
-    maya.import_alembic_cache(alembic_read_path, None, root_namespace, messager)
 
-    for namespace, alembic_override_cache in namespace_to_alembic_override_cache.items():
-        maya.replace_shapes_with_override_cache(alembic_override_cache, namespace, True,
-                                                root_namespace, messager=messager)
+    for input in inputs:
+        path = input["path"]
+        namespace = input.get('namespace')
+        if input.get('as_reference', False):
+            maya.add_reference(path, namespace, messager)
+        else:
+            maya.import_file(path, namespace, messager)
 
-    for namespace, cache in namespace_to_alembic_static_cache.items():
-        maya.add_alembic_reference(cache, namespace, messager)
+    if to_keep:
+        maya.filter_scene(to_keep, messager)
+
+    visited = set()
+    for to_replace_namespace, replacer_namespace in replacements_namespaces:
+        maya.process_replacement(to_replace_namespace, replacer_namespace, False, visited, messager=messager)
 
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
@@ -462,7 +472,7 @@ def bake_hair(asset_type, asset_name, asset_namespace, maya_settings,
     utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
     
 
-def init_lighting_scene(maya_settings, lighting_scene, first, last, messager):
+def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs, replacements_namespaces, messager):
     messager = messager or print_message
     
     from . import maya
@@ -476,6 +486,19 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, messager):
     maya.apply_maya_settings(maya_settings, messager)
     maya.apply_vray_settings(maya_settings, messager)
     maya.set_range(first, last, messager)
+
+    for input in inputs:
+        path = input["path"]
+        namespace = input.get("namespace")
+        if input.get("as_reference", True):
+            maya.add_reference(path, namespace or '', messager)
+        else:
+            maya.import_file(path, namespace or '', messager)
+
+    visited = set()
+    for to_replace_namespace, replacer_namespace in replacements_namespaces:
+        maya.process_replacement(to_replace_namespace, replacer_namespace, False, visited, messager=messager)
+
     maya.save_scene_as(lighting_scene, messager)
 
 
@@ -497,6 +520,13 @@ def add_reference(reference_path, namespace='', messager=None):
 
     from . import maya
     maya.add_reference(reference_path, namespace, messager)
+
+
+def import_file(reference_path, namespace='', messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.import_file(reference_path, namespace, messager)
 
 
 def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
