@@ -195,17 +195,11 @@ class InitLightingJob(MayaLocalJob):
         return cooked.get_version_path(version='VALID')
 
     def get_inputs_and_replacements(self):
-        from .anim import RumbaAnim
-
         casting = self._lighting.shot.casting
         inputs = []
         replacements = []
 
         inputs.append({'path': self.get_cooked_path(), 'position': (0, 0, 0), 'namespace': 'AnimBake'})
-        if isinstance(self._lighting.shot.anim, RumbaAnim):
-            anim = self._lighting.shot.anim
-            inputs.append(
-                {'path': anim.rumba_inputs.decors.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': 'AnimSet'})
 
         for casting_item in casting.mapped_items():
             if casting_item.use_shading_scene.get():

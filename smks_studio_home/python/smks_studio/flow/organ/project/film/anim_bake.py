@@ -231,9 +231,17 @@ class CookJob(MayaLocalJob):
         return archive.get_direct_read_path()
 
     def get_inputs_and_replacements(self):
+        from .anim import RumbaAnim
+
         inputs = []
         replacements = []
         inputs.append({'path': self.get_alembic_read_path(), 'position': (0,0,0), 'namespace': None})
+        if isinstance(self._shot.anim, RumbaAnim):
+            anim = self._shot.anim
+            inputs.append(
+                {'path': anim.rumba_inputs.decors.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
+            inputs.append(
+                {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
