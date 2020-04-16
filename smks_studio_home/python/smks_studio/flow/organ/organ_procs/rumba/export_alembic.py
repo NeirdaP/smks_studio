@@ -1,12 +1,21 @@
 def run(args):
     import rumba
-    from kernel import Framework, export_to_alembic  # non-documented api
+    import rumba_alembic
 
-    try:
-        from . import rumba_utils
-    except (ImportError, ValueError):
-        import rumba_utils
+    doc = rumba.active_document()
 
-    print("Export to %s" % args[0].strip('-'))
-    rumba_utils.export_alembic(args[0].strip('-'), int(args[1]), int(args[2]))
-    print("Export Ended")
+    nodes = []  # nodes to export
+
+    for node in doc.children():
+        bksn_nodes = [child for child in node.children() if 'BKSN' in child.name() and child.has_plug('content')]
+        if not bksn_nodes:
+            continue
+        for bksn in bksn_nodes:
+            bksn_content = bksn.plug("content").as_string()
+            try:
+                nodes.append(node.child(bksn_content))
+            except RuntimeError:
+                print("%r is not available for %r" % (bksn_content, node.name()))
+
+    rumba_alembic.export_nodes(args[0].strip('-'), nodes, first_frame=int(args[1]),
+                               frame_count=int(args[2])-int(args[1]))
