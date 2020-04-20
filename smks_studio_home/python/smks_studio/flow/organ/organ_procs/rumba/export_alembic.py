@@ -27,5 +27,4 @@ def run(args):
 
     rumba_alembic.export_nodes(args[0].strip('-'), nodes, first_frame=int(args[1]),
                                frame_count=int(args[2])-int(args[1]),
-                                progress=progress_visitor,
-                               get_name=lambda node: node.full_document_name().replace('/', '__'))
+                                progress=progress_visitor)
