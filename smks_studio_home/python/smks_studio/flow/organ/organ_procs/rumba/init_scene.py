@@ -30,7 +30,9 @@ def run(args):
                 if override:
                     pass  # remove node
                 else:
+                    rumba.modify_begin("Replace Reference")
                     existing[node_name].replace_reference(alembic)
+                    rumba.modify_end()
                     continue
             rumba.reference(rumba.active_document(), alembic, node_name)
         except Exception as e:
@@ -44,7 +46,9 @@ def run(args):
                 if override:
                     pass  # remove node
                 else:
+                    rumba.modify_begin("Replace Reference")
                     existing[node_name].replace_reference(path)
+                    rumba.modify_end()
                     continue
             rumba.reference(rumba.active_document(), path, node_name)
         except Exception as e:

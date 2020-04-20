@@ -5,6 +5,7 @@ def run(args):
     doc = rumba.active_document()
 
     nodes = []  # nodes to export
+    nodes_group = dict()
 
     for node in doc.children():
         bksn_nodes = [child for child in node.children() if 'BKSN' in child.name() and child.has_plug('content')]
@@ -12,10 +13,19 @@ def run(args):
             continue
         for bksn in bksn_nodes:
             bksn_content = bksn.plug("content").as_string()
+
             try:
-                nodes.append(node.child(bksn_content))
+                for to_bake_node in bksn_content.split(';'):
+                    to_bake_node = node.child(to_bake_node)
+                    nodes.append(to_bake_node)
+                    nodes_group[to_bake_node.full_document_name()] = node.name()
             except RuntimeError:
                 print("%r is not available for %r" % (bksn_content, node.name()))
 
+    def progress_visitor(ratio, message):
+        print("Progress: %s - %s" % (ratio, message))
+
     rumba_alembic.export_nodes(args[0].strip('-'), nodes, first_frame=int(args[1]),
-                               frame_count=int(args[2])-int(args[1]))
+                               frame_count=int(args[2])-int(args[1]),
+                                progress=progress_visitor,
+                               get_name=lambda node: node.full_document_name().replace('/', '__'))
