@@ -15,7 +15,21 @@ class RenderingSpaceChoice(flow.values.ChoiceValue):
         return "ACES - ACEScg"
 
     def choices(self):
-        return ["ACES - ACEScg"]
+        return [
+            "ACES - ACEScg",
+            "ACES - ACES2065 - 1",
+            "ACES - ACEScc",
+            "ACES - ACEScct",
+            "ACES - ACESproxy",
+            "Output - DCDM",
+            "Output - P3-D60",
+            "Output - P3D65",
+            "Output - Rec.2020",
+            "Output - Rec.709",
+            "Output - Rec.709 (D60 sim.)",
+            "Output - sRGB",
+            "Output - sRGB (D60 sim.)"
+        ]
 
 
 class DeliverySpaceChoice(flow.values.ChoiceValue):
