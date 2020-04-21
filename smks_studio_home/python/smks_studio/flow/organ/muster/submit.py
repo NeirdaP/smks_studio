@@ -144,7 +144,41 @@ class FrameRateValue(ImageSettingsValue):
         return image_settings.frame_rate.get()
 
 
-class ColorSpaceValue(ImageSettingsValue):
+class ColorSpaceValue(flow.values.ChoiceValue):
+    _parent = flow.Parent()
+
+    use_default = flow.Child(UseDefaultValueAction)
+
+    def choices(self):
+        image_settings = self.get_image_settings()
+        return [self.get_unset_value()] + image_settings.color_space.rendering_space.choices()
+
+    def reset(self):
+        self.do_use_default()
+
+    def get_muster_group(self):
+        return self._parent.get_muster_group()
+
+    def do_use_default(self):
+        self.set(self.get_unset_value())
+
+    def get_unset_value(self):
+        return ''
+
+    def do_set_default(self):
+        self.set(self.get_default_value())
+
+    def resolved(self):
+        v = self.get()
+        if v == self.get_unset_value():
+            return self.get_default_value()
+        return v
+
+    def get_image_settings(self):
+        return self._parent.get_muster_group().get_image_settings()
+
+    def get_default_value(self):
+        return self.get_image_setting(self.get_image_settings())
 
     def get_image_setting(self, image_settings):
         return image_settings.color_space.rendering_space.get()

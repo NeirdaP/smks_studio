@@ -206,7 +206,28 @@ class SmksButtonHomePage(ButtonHomePage):
 
     def _get_project_infos(self):
         flow_actor = self.session.get_actor('Flow')
-        return flow_actor.get_user_projects()
+        user = self.session.cmds.Flow.current_user()
+
+        result = []
+
+        user_projects = dict(flow_actor.get_user_projects())
+        projects = flow_actor.get_projects_info()
+
+        for name, info in projects:
+            if not user['is_manager']:
+                if name not in user_projects:
+                    continue
+            else:
+                if info['status'] == 'WIP' and name in user_projects:
+                    info_copy = info.copy()
+                    info_copy['category'] = 'Your WIP'
+                    result.append((name, info_copy))
+            info_copy = info.copy()
+            info_copy['category'] = 'ALL'
+            result.append((name, info_copy))
+            info['category'] = info['status']
+            result.append((name, info))
+        return result
 
     def _build_all(self):
         import functools
@@ -254,17 +275,17 @@ class SmksButtonHomePage(ButtonHomePage):
 
             home_settings = self.get_home().home_settings
             default_thumbnail = home_settings.default_thumbnail.get()
+            self.project_buttons['Your WIP'] = []
             self.project_buttons['WIP'] = []
-            self.project_buttons['All'] = []
+
             for name, info in projects_infos:
-                status = info['status']
+                status = info['category']
                 b = SmksProjectButton(self, name, info, button_width, default_thumbnail)
                 b.setFixedWidth(button_width)
                 b.setVisible(False)
                 if status not in self.project_buttons:
                     self.project_buttons[status] = []
                 self.project_buttons[status].append(b)
-                self.project_buttons['All'].append(b)
 
             labels = []
             for status in self.project_buttons:

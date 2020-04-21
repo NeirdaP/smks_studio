@@ -812,6 +812,21 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     messager('Bake done in %s' % (alembic_path,))
 
 
+def set_vray_selection_attributes(nodes, messager):
+    messager('Setting Vray Selection Attributes for %d nodes' % len(nodes))
+
+    import maya.cmds  # @UnresolvedImport
+
+    for node in nodes:
+        vray_attribute = maya.cmds.ls(node, shortNames=True)[0].split(':', 1)[-1].split('_', 1)[0] + "=sel"
+        if not maya.cmds.attributeQuery('vrayUserAttributes', node=node, exists=True):
+            try:
+                maya.cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
+            except AttributeError:
+                maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
+        maya.cmds.setAttr(node + '.vrayUserAttributes', vray_attribute, type='string')
+
+
 def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1, selection_set=[]):
     messager('Baking Scene.')
 
