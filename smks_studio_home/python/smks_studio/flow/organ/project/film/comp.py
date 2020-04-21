@@ -410,15 +410,15 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
     def choices(self):
         return [''] + super(CompExtensionSettingsValue, self).choices()
 
+    def get_default_value(self):
+        return self.get_muster_group().get_default_extension()
+
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
 
     extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
-
-    def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
 
     def parameters(self):
         return dict([

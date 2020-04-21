@@ -205,10 +205,10 @@ class CookJob(MayaLocalJob):
         inputs, replacements = self.get_inputs_and_replacements()
         cooked_scene = self.get_cooked_scene()
         to_keep = None
-        try:
-            to_keep = self._shot.anim.rumba_inputs.actors._exported.get()
-        except AttributeError:
-            pass
+        # try:
+        #     to_keep = self._shot.anim.rumba_inputs.actors._exported.get()
+        # except AttributeError:
+        #     pass
 
         maya_settings = self.get_maya_settings()
         
@@ -231,9 +231,17 @@ class CookJob(MayaLocalJob):
         return archive.get_direct_read_path()
 
     def get_inputs_and_replacements(self):
+        from .anim import RumbaAnim
+
         inputs = []
         replacements = []
         inputs.append({'path': self.get_alembic_read_path(), 'position': (0,0,0), 'namespace': None})
+        if isinstance(self._shot.anim, RumbaAnim):
+            anim = self._shot.anim
+            inputs.append(
+                {'path': anim.rumba_inputs.decors.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
+            inputs.append(
+                {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
@@ -487,9 +495,9 @@ class RumbaBakeJob(OrganLocalJob):
         archive_path = self.get_alembic_write_path()
         first, last = self.get_anim_first_last()
 
-        rumba = self._shot.rumba_anim.rumba_scene.rumba_edit
+        rumba = self._shot.anim.rumba_scene.rumba_edit
         env = rumba.get_environment_dict('')
-        self._shot.rumba_anim.rumba_scene.do_add_to_reversion()
+        self._shot.anim.rumba_scene.do_add_to_reversion()
         env["PYTHONPATH"] = ';'.join([os.path.dirname(export_alembic.__file__), os.path.dirname(smks_studio.__file__)])
         command = [rumba._get_executable(''), '--no-gui', '--script',
                    os.path.join(os.path.dirname(export_alembic.__file__), 'worker.py'),
@@ -499,7 +507,7 @@ class RumbaBakeJob(OrganLocalJob):
         self._bake.archive.do_publish('Export Rumba', True)
 
     def get_anim_scene(self):
-        return self._shot.rumba_anim.rumba_scene.get_valid_filename()
+        return self._shot.anim.rumba_scene.get_valid_filename()
 
     def get_alembic_path(self):
         return self._bake.archive.filename.get()

@@ -1,12 +1,30 @@
 def run(args):
     import rumba
-    from kernel import Framework, export_to_alembic  # non-documented api
+    import rumba_alembic
 
-    try:
-        from . import rumba_utils
-    except (ImportError, ValueError):
-        import rumba_utils
+    doc = rumba.active_document()
 
-    print("Export to %s" % args[0].strip('-'))
-    rumba_utils.export_alembic(args[0].strip('-'), int(args[1]), int(args[2]))
-    print("Export Ended")
+    nodes = []  # nodes to export
+    nodes_group = dict()
+
+    for node in doc.children():
+        bksn_nodes = [child for child in node.children() if 'BKSN' in child.name() and child.has_plug('content')]
+        if not bksn_nodes:
+            continue
+        for bksn in bksn_nodes:
+            bksn_content = bksn.plug("content").as_string()
+
+            try:
+                for to_bake_node in bksn_content.split(';'):
+                    to_bake_node = node.child(to_bake_node)
+                    nodes.append(to_bake_node)
+                    nodes_group[to_bake_node.full_document_name()] = node.name()
+            except RuntimeError:
+                print("%r is not available for %r" % (bksn_content, node.name()))
+
+    def progress_visitor(ratio, message):
+        print("Progress: %s - %s" % (ratio, message))
+
+    rumba_alembic.export_nodes(args[0].strip('-'), nodes, first_frame=int(args[1]),
+                               frame_count=int(args[2])-int(args[1]),
+                                progress=progress_visitor)

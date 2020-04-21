@@ -399,9 +399,10 @@ def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked
         path = input["path"]
         namespace = input.get('namespace')
         if input.get('as_reference', False):
-            maya.add_reference(path, namespace, messager)
+            new_nodes = maya.add_reference(path, namespace, messager)
         else:
-            maya.import_file(path, namespace, messager)
+            new_nodes = maya.import_file(path, namespace, messager)
+        maya.set_vray_selection_attributes(new_nodes, messager)
 
     if to_keep:
         maya.filter_scene(to_keep, messager)

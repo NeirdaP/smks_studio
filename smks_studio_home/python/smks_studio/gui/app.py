@@ -260,6 +260,7 @@ class Current_User(Cmd):
         return {
             'name': user._complete_name.get(),
             'is_admin': user.is_admin(),
+            'is_manager': user.is_manager(),
             'type': user.type.get(),
             'departments': user.departments.get(),
             'picture': user._profile_picture.get()
@@ -426,8 +427,6 @@ class SmksFlow(Flow):
     def get_user_projects(self):
         user = self.users_root.current_user()
         projects_info = super(SmksFlow, self).get_projects_info()
-        if user.is_admin():
-            return projects_info
         user_projects = user.projects_list()
         return [project_info for project_info in projects_info if project_info[0] in user_projects]
 
