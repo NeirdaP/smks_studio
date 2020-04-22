@@ -50,7 +50,7 @@ main_comp = app.project.items.addComp(main_comp_name+"_WORK", comp_settings['wid
 main_comp.parentFolder = works_folder;
 main_comp.displayStartTime = 1/comp_settings['frame_rate'];
 
-render_duration = 2 + comp_duration;
+render_duration = Math.floor((2 + comp_duration)*100)/100;
 render_comp = app.project.items.addComp(main_comp_name + '-Render[' + comp_settings['width'] + 'x' + comp_settings['height'] + '_' +
                                         render_duration + 's]', comp_settings['width'], comp_settings['height'], 1,
                                         render_duration, comp_settings['frame_rate']);
@@ -65,15 +65,23 @@ scaled = comp_settings['height']/1080.0;
 /*** SUPABEEP ***/
 background_layer = frame_comp.layers.addSolid([0.0,0.0,0.0], "Background", comp_settings['width'], comp_settings['height'], 1,
                                       comp_settings['duration']*2/comp_settings['frame_rate']);
-background_layer.startTime = 2;
+background_layer.startTime = 0;
 background = background_layer.source;
 background.parentFolder = solids_folder;
+
+
+use_beep = false
+if (comp_settings['use_beep'] != undefined)
+    use_beep = comp_settings['use_beep']
 
 import_options = new ImportOptions(new File("L:/SONOBANK/Beep_50fr.mov"));
 beep = project.importFile(import_options);
 beep.parentFolder = sounds_folder;
 layer = frame_comp.layers.add(beep);
 layer.endTime = 2;
+if (!use_beep)
+    layer.enabled = false;
+
 
 import_options = new ImportOptions(new File("L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_white.png"));
 supa_logo = project.importFile(import_options);
@@ -90,6 +98,7 @@ for(var i = 0; i < inputs.length; i++)
     path = inputs[i][1];
     start = inputs[i][2];
     end = inputs[i][3];
+    position = inputs[i][4];
     try{
         import_options = new ImportOptions(new File(path));
         if (end > start)
@@ -104,7 +113,7 @@ for(var i = 0; i < inputs.length; i++)
         parts = path.split(".")
         item.name = name + ".[" + start + "-" + end + "]." + parts[parts.length-1];
         layer = main_comp.layers.add(item);
-        layer.startTime = start/comp_settings['frame_rate'];
+        layer.startTime = position/comp_settings['frame_rate'];
     }
     catch(e) {
         stderr.writeln(e.toString());
@@ -113,9 +122,13 @@ for(var i = 0; i < inputs.length; i++)
 }
 
 /*** TIMECODE FRAME ***/
+if (use_beep)
+    startTime = 2;
+else
+    startTime = 0;
 timecode_layer = frame_comp.layers.addSolid([1.0,1.0,1.0], "Timecode", comp_settings['width'], comp_settings['height'], 1,
                                       comp_settings['duration']*2/comp_settings['frame_rate']);
-timecode_layer.startTime = 2;
+timecode_layer.startTime = startTime;
 timecode = timecode_layer.source;
 timecode.parentFolder = solids_folder;
 
@@ -139,7 +152,7 @@ import_options = new ImportOptions(new File("L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-
 supa_logo = project.importFile(import_options);
 supa_logo.parentFolder = images_folder;
 layer = frame_comp.layers.add(supa_logo);
-layer.startTime = 2;
+layer.startTime = startTime;
 layer.endTime = comp_settings['duration']/comp_settings['frame_rate'];
 var scale = 20 * scaled;
 layer.property("Transform").property("Scale").setValue([scale, scale]);

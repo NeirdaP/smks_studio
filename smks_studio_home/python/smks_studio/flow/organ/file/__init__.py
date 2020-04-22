@@ -216,7 +216,7 @@ def find_frame_range(path):
             return base, path, first, last
         match = matcher.search(path)
         if match:
-            pattern = matcher.sub(r'.(\d+).', base)
+            pattern = matcher.sub(r'.(\\d+).', base)
             base = base.split(match.group(), 1)[0]
             frame_finder = re.compile(pattern)
 

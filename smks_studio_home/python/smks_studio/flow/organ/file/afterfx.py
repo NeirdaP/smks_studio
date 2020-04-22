@@ -32,7 +32,8 @@ class InitializeScriptAction(flow.Action):
             height=image_settings.height.get(),
             frame_rate=image_settings.frame_rate.get(),
             pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
-            color_space=image_settings.color_space.rendering_space.get() if image_settings.color_space.active.get() else '',
+            color_space=image_settings.color_space.monitor_space.get() if image_settings.color_space.active.get() else '',
+            use_beep=False
         )
 
     def run(self, button):
@@ -107,8 +108,11 @@ class AfterFXScript(ReversionFile):
         args = [exe_path, '-m', '-s', str("var args=[%s]; $.evalFile('%s');" % (args, worker_path.replace('\\', '/')))]
         logging.getLogger('kabaret.smks_studio').debug("Exec %s" % ' '.join(args))
 
+        env = self.edit.get_environment_dict('')
+
         try:
-            return_code = watch_process(subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE))
+            return_code = watch_process(subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                                         stdin=subprocess.PIPE, env=env))
         except:
             return_code = -1
 
@@ -163,8 +167,8 @@ class AfterFXScript(ReversionFile):
 
     def do_init(self, settings, inputs):
         """
-        :param settings: dict of comp settings ('width', 'height', 'duration', 'frame_rate')
-        :param inputs: list of tuple (name, path, start, end)
+        :param settings: dict of comp settings ('width', 'height', 'duration', 'frame_rate', 'use_beep')
+        :param inputs: list of tuple (name, path, start, end, position)
         :return:
         """
         import json
