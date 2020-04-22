@@ -8,6 +8,15 @@ def run(args):
     nodes_group = dict()
 
     for node in doc.children():
+        if node.is_reference_root():
+            if not node.is_reference_loaded():
+                rumba.modify_begin("Load Reference")
+                node.load_reference()
+                rumba.modify_end()
+
+        if not node.has_plug('visible') or not node.visible.as_bool():
+            continue
+
         bksn_nodes = [child for child in node.children() if 'BKSN' in child.name() and child.has_plug('content')]
         if not bksn_nodes:
             continue
@@ -26,5 +35,5 @@ def run(args):
         print("Progress: %s - %s" % (ratio, message))
 
     rumba_alembic.export_nodes(args[0].strip('-'), nodes, first_frame=int(args[1]),
-                               frame_count=int(args[2])-int(args[1]),
+                               frame_count=int(args[2])-int(args[1])+1,
                                 progress=progress_visitor)
