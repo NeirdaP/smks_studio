@@ -9,7 +9,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
     Editor Type Names:
         path
     Options:
-        mode: 'r' Read, 'w' Write, 'f' Folder ('r' by default)
+        mode: 'r' Read, 'w' Write, 'd' Directory ('r' by default)
         filters: extension filters ('*' by default)
     """
 

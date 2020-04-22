@@ -39,13 +39,18 @@ class InitializeCutAction(InitializeScriptAction):
 
     def run(self, button):
         settings = self.get_settings()
-        inputs = self._task.get_inputs()
-        if inputs:
-            start, end = inputs[0][2], inputs[0][3]
-            for name, path, i_start, i_end, oid in inputs:
+        _inputs = self._task.get_inputs()
+        inputs = []
+        if _inputs:
+            start, end = _inputs[0][2], _inputs[0][3]
+            for name, path, i_start, i_end, oid in _inputs:
                 start = min(start, i_start)
                 end = max(end, i_end)
+                inputs.append((name, path, i_start, i_end, i_start))
+
             settings["duration"] = end + 1
+
+        settings['use_beep'] = True
         self._file.do_init(settings, inputs)
 
 

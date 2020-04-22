@@ -110,7 +110,7 @@ class SetRangeFromSheetAction(flow.Action):
 class ExportCastingInfoAction(flow.Action):
     _sequence = flow.Parent()
 
-    export_path = flow.Param('')
+    export_path = flow.Param('').ui(editor='path', mode='d')
     CANCEL, OK = 'Cancel', 'Export'
 
     def __init__(self, parent, name):
