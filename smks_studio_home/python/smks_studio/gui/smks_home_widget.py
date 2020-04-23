@@ -289,6 +289,8 @@ class SmksButtonHomePage(ButtonHomePage):
 
             labels = []
             for status in self.project_buttons:
+                if not self.project_buttons[status]:
+                    continue
                 label = StatusLabel(status)
                 label.setIndent(40)
                 label.setFont(self.normal_font)
