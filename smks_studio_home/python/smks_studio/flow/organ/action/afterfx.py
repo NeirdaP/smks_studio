@@ -32,6 +32,7 @@ class AfterFXEdit(EditAction):
     ICON = 'afterfx'
 
     EDITOR_NAME = 'AfterFX'
+    PLUGINS_PATH = r"T:\TOOLZ\plugins\AE"
 
     _afterfx_file = flow.Parent()
 
@@ -40,6 +41,18 @@ class AfterFXEdit(EditAction):
 
     def _get_edited_object(self):
         return self._afterfx_file
+
+    def get_environment_dict(self, button, for_rendering=False):
+        import glob
+        import shutil
+        env_dict = super(AfterFXEdit, self).get_environment_dict(button, for_rendering)
+        ae_extension_folder = os.path.join(os.path.dirname(self._get_executable(button)), "Plug-ins", "Extensions")
+
+        for file in glob.glob(os.path.join(self.PLUGINS_PATH, "*.aex")):
+            destination = os.path.join(ae_extension_folder, os.path.basename(file))
+            if not os.path.exists(destination):
+                shutil.copy(os.path.join(self.PLUGINS_PATH, file), destination)
+        return env_dict
 
 
 @ExtensionBasedEditAction.add_editor

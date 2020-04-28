@@ -1337,6 +1337,8 @@ class File(SmksObject, FileMixin):
         if do_it:
             self.pull_action.show_console.set(True)
             self.pull_action.run('')
+            return True
+        return False
 
     def trash_local(self):
         import shutil

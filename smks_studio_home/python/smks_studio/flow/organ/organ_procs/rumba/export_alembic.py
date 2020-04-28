@@ -11,8 +11,12 @@ def run(args):
         if node.is_reference_root():
             if not node.is_reference_loaded():
                 rumba.modify_begin("Load Reference")
-                node.load_reference()
-                rumba.modify_end()
+                try:
+                    node.load_reference()
+                except:
+                    pass
+                finally:
+                    rumba.modify_end()
 
         if not node.has_plug('visible') or not node.visible.as_bool():
             continue

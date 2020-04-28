@@ -105,6 +105,7 @@ class TrashFolder(flow.Action):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
+        from threading import Timer
         if button is self.CANCEL or not self.confirm.get():
             return
         trash_folder = os.path.join(os.path.dirname(self._folder.path()), ".trash")
@@ -114,9 +115,12 @@ class TrashFolder(flow.Action):
             pass
         dst = os.path.join(trash_folder, os.path.basename(self._folder.path()))
         os.rename(self._folder.path(), dst)
-        shutil.make_archive(dst, 'zip', dst)
-        shutil.rmtree(dst, ignore_errors=True)
         self._folder.touch()
+
+        def zip_trash(to_zip=dst):
+            shutil.make_archive(to_zip, 'zip', to_zip)  # too long
+            shutil.rmtree(to_zip, ignore_errors=True)
+        Timer(0.1, zip_trash).start()
 
 
 class Task(SmksObject, FolderMixin):

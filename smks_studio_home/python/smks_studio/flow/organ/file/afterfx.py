@@ -26,13 +26,16 @@ class InitializeScriptAction(flow.Action):
 
     def get_settings(self):
         image_settings = self._task.get_settings().image
+        color_space = ''
+        if image_settings.color_space.active.get():
+            color_space = image_settings.color_space.rendering_space.get().split('-', 1)[-1].strip()
         return dict(
             duration=self._task.get_duration(),
             width=image_settings.width.get(),
             height=image_settings.height.get(),
             frame_rate=image_settings.frame_rate.get(),
             pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
-            color_space=image_settings.color_space.monitor_space.get() if image_settings.color_space.active.get() else '',
+            color_space=color_space,
             use_beep=False
         )
 
