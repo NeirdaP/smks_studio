@@ -159,7 +159,11 @@ class EditAction(flow.Action):
         self.message.set('Running the %s.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
 
         try:
-            self._get_edited_object().run_update_local_dependencies()
+            updating = self._get_edited_object().run_update_local_dependencies()
+            if updating:
+                logging.getLogger('kabaret.organ').info("Kabaret is updating dependencies")
+            else:
+                logging.getLogger('kabaret.organ').debug("No dependencies to update")
         except (AttributeError, NotImplementedError) as e:
             logging.getLogger('kabaret.organ').debug(str(e))
 

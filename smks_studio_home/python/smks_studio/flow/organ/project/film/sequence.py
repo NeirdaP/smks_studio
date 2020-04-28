@@ -358,7 +358,7 @@ class MakeBABJob(BlenderJob):
 
         layout = self._sequence.layout
         yield layout.blast.folder.get_valid_dirname(), layout.montage.first.get(), layout.montage.last.get(), \
-              "Layout", 0
+              "Layout", 0, dict()
         frame_start = layout.montage.first.get()
         for bab_type, shot_folder_getter in shot_folders:
             for start, end, path, name, metadata in self._get_shots_images(shot_folder_getter):

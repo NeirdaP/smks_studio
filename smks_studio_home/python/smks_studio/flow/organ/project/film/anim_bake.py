@@ -238,10 +238,12 @@ class CookJob(MayaLocalJob):
         inputs.append({'path': self.get_alembic_read_path(), 'position': (0,0,0), 'namespace': None})
         if isinstance(self._shot.anim, RumbaAnim):
             anim = self._shot.anim
-            inputs.append(
-                {'path': anim.rumba_inputs.decors.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
-            inputs.append(
-                {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
+            if os.path.isfile(anim.rumba_inputs.decors.get_direct_read_path()):
+                inputs.append(
+                    {'path': anim.rumba_inputs.decors.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
+            if os.path.isfile(anim.rumba_inputs.decors.get_direct_read_path()):
+                inputs.append(
+                    {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
