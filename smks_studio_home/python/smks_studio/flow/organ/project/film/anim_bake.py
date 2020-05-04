@@ -34,6 +34,7 @@ class AnimCacheArchive(AlembicArchive):
         
         return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
 
+
 def bake_anim(
         worker, log_filename, 
         maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
@@ -82,7 +83,8 @@ class BakeJob(MayaLocalJob):
             anim_scene=anim_scene,
             alembic_path=alembic_path,
             alembic_write_path=alembic_write_path,
-            bksn_set_patterns=['*:*_BKSN', 'ADDITIONAL_BKSN'], #FIXME: shouldn't this be build from asset.asset_config.get_bksn_set_name()?
+            # FIXME: shouldn't this be build from asset.asset_config.get_bksn_set_name()?
+            bksn_set_patterns=['*:*_BKSN', 'ADDITIONAL_BKSN'],
             attr_sets_to_bake=attr_sets_to_bake,
             attr_values_to_store=attr_values_to_store, 
             attr_bake_name=attr_bake_name,
@@ -102,7 +104,7 @@ class BakeJob(MayaLocalJob):
         attr_bake_name = 'smks_cfx_contexts'
         
         casting = self._bake_group.bake_task.shot.casting
-        for namespace in casting.get_cfx_asset_namespaces():
+        for namespace in casting.get_asset_namespaces():
             set_names.append('CFX_EXPORT_'+namespace)
             values_to_store.append(namespace)
             
@@ -128,8 +130,6 @@ class BakeJob(MayaLocalJob):
 
 class SubmitBakeAction(RunJobAction):
 
-    block = flow.Param(False)  # Step Mode
-    
     def __init__(self, *args, **kwargs):
         super(SubmitBakeAction, self).__init__(*args, **kwargs)
 
@@ -137,7 +137,7 @@ class SubmitBakeAction(RunJobAction):
         return True
 
     def _configure_job(self, job, button):
-        job.block.set(self.block.get())
+        pass
 
     def submit_from_anim_validation(self):
         self.run('any button')
@@ -545,6 +545,13 @@ class RumbaBakeJobs(SingleRunningJobs):
     @classmethod
     def mapped_type(cls):
         return RumbaBakeJob
+
+
+class SubmitRumbaBakeJob(SubmitBakeAction):
+    block = flow.Param(False).ui(editor="bool")  # Step Mode
+
+    def _configure_job(self, job, button):
+        job.block.set(self.block.get())
 
 
 class RumbaBakeGroup(SmksObject):
