@@ -27,6 +27,22 @@ class RumbaEdit(EditAction):
     def _get_edited_object(self):
         return self._rumba_file
 
+    def _get_command_args(self, button):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+
+        if not filename:
+            return [executable]
+        filename = os.path.normpath(filename)
+        if not os.path.exists(filename):
+            raise RuntimeError("The file/folder %r does not exists ! Please initialize it first."
+                               % filename)
+        return [executable, "-l", "trace", filename]
+
+
 
 @ExtensionBasedEditAction.add_editor
 class RumbaEditor(AbstractEditor):
