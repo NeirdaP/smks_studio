@@ -52,8 +52,11 @@ class _AbstractPublishAction(flow.Action):
         raise NotImplementedError
 
     def allow_context(self, context):
-        # return self._file_object().is_reversionned.get() and self._file_object().can_publish()
         return True
+
+    def needs_dialog(self):
+        return True
+        # return not self._file_object().is_reversionned.get() or not self._file_object().can_publish()
     
     def compute_child_value(self, child_value):
         if child_value is self.on_validate_options:
@@ -91,7 +94,7 @@ class _AbstractPublishAction(flow.Action):
         printable = set(string.printable)
         for x in publish_message:
             if x not in printable:
-                self.message.set("<font color='red'>You cannot use %r in your message !</font>" % x)
+                self.message.set("<font color='#F05656'>You cannot use %r in your message !</font>" % x)
                 self.publish_message.set('')
                 return self.get_result(close=False)
 
@@ -620,6 +623,9 @@ class PublishSceneAction(_AbstractPublishAction):
         return self._file
 
     def get_buttons(self):
+        if not self._file_object().is_reversionned.get() or not self._file_object().can_publish():
+            self.message.set("<font color=#F05656'>You Cannot Publish this, you have not the lock !</font>")
+            return [self._CANCEL_BUTTON]
         if self._file.local_mode.get():
             return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]
         return super(PublishSceneAction, self).get_buttons()

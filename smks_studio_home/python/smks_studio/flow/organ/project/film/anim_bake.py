@@ -127,6 +127,8 @@ class BakeJob(MayaLocalJob):
 
 
 class SubmitBakeAction(RunJobAction):
+
+    block = flow.Param(False)  # Step Mode
     
     def __init__(self, *args, **kwargs):
         super(SubmitBakeAction, self).__init__(*args, **kwargs)
@@ -135,7 +137,7 @@ class SubmitBakeAction(RunJobAction):
         return True
 
     def _configure_job(self, job, button):
-        pass
+        job.block.set(self.block.get())
 
     def submit_from_anim_validation(self):
         self.run('any button')
@@ -244,6 +246,13 @@ class CookJob(MayaLocalJob):
             if os.path.isfile(anim.rumba_inputs.decors.get_direct_read_path()):
                 inputs.append(
                     {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
+
+        casting = self._cook_group.bake_task.shot.casting
+        for casted_item in casting.mapped_items():
+            if casted_item.has_cfx():
+                inputs.append(
+                    casted_item.get_namespaced_cfx()
+                )
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
@@ -475,6 +484,8 @@ class RumbaBakeJob(OrganLocalJob):
     _bake = flow.Parent(3)
     _shot = flow.Parent(4)
 
+    block = flow.Param(False)  # Step Mode
+
     def get_environment_namespace(self):
         return "Maya", self._shot.anim.scene.get_environment_namespace()
 
@@ -501,9 +512,11 @@ class RumbaBakeJob(OrganLocalJob):
         env = rumba.get_environment_dict('')
         self._shot.anim.rumba_scene.do_add_to_reversion()
         env["PYTHONPATH"] = ';'.join([os.path.dirname(export_alembic.__file__), os.path.dirname(smks_studio.__file__)])
-        command = [rumba._get_executable(''), '--no-gui', '--script',
+        settings = {'block': self.block.get()}
+        command = [rumba._get_executable(''), "-l", "trace", '--no-gui', '--script',
                    os.path.join(os.path.dirname(export_alembic.__file__), 'worker.py'),
-                   '--', 'export_alembic', '-%s-' % archive_path, str(first), str(last), '--', anim_scene]
+                   '--', 'export_alembic', '-%s-' % archive_path, str(first), str(last), json.dumps(settings),
+                   '--', anim_scene]
         worker.message("Execute %s" % ' '.join(command))
         subprocess.check_call(command, env=env, stdout=worker._stdout, stderr=worker._stdout)
         self._bake.archive.do_publish('Export Rumba', True)

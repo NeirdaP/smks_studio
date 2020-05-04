@@ -112,7 +112,7 @@ class InitRumbaSceneJob(OrganLocalJob):
 
         self._anim.rumba_scene.do_add_to_reversion()
         command = [rumba._get_executable('')]
-        command += ['--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
+        command += ["-l", "trace", '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
                     '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
         if not self.override.get() and os.path.exists(anim_scene):
             command.append(anim_scene)
@@ -427,7 +427,7 @@ class EditCastingAction(MayaToolActionScript):
         return False
 
     def run(self, button):
-        self.message.set("<font color='red'>This function is not yet implemented.\nContact support if needed.<font>")
+        self.message.set("<font color='#F05656'>This function is not yet implemented.\nContact support if needed.<font>")
         return self.get_result(close=False)
         # casting_oid = self._anim.get_casting()._mng.parent.oid()
         # banks_oid = self.root().project().banks.oid()
