@@ -177,13 +177,20 @@ class PublishAll(flow.Action):
                 if isinstance(child, flow.Child):
                     if issubclass(child.related_type, _Reversion_MIXIN):
                         self._files_to_publish.append(getattr(self._parent, child.name))
-        return any((file.publish.allow_context(context) for file in self._files_to_publish))
+        return len(self._files_to_publish) > 0
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
         from smks_studio.flow.organ.file.reversion_file import PublishSceneAction
+        if all((not file.is_reversionned.get()) for file in self._files_to_publish):
+            self.message.set('<font color="#F05656">The file is not Reversioned, cannot publish it.</font>')
+            return [PublishSceneAction._CANCEL_BUTTON]
+        elif all((not file.can_publish()) for file in self._files_to_publish):
+            self.message.set('<font color="#F05656">Sorry, you cannot publish this.</font>')
+            return [PublishSceneAction._CANCEL_BUTTON]
+        self.message.set("Publish:")
         return [PublishSceneAction._CANCEL_BUTTON, PublishSceneAction._PUBLISH_BUTTON]
 
     def run(self, button):

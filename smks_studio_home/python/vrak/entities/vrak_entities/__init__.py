@@ -670,7 +670,7 @@ class SetObjectID(UtilWithTargets):
 
     @classmethod
     def _make_object_id(cls, name):
-        return int(hashlib.sha1(name.encode()).hexdigest(), 16) % (2 ** 16)
+        return int(hashlib.sha1(name.encode()).hexdigest(), 16) % (2 ** 24)
 
     def __init__(self,  eid, **param_values):
         super(SetObjectID, self).__init__(eid, **param_values)
