@@ -73,7 +73,7 @@ class EditAction(flow.Action):
         else:
             env_dict = os.environ.copy()
         settings = self.get_settings_dict()
-        if "ocio_config_file" in settings:
+        if settings.get("ocio_config_file"):
             env_dict["OCIO"] = settings["ocio_config_file"]
         return dict([(str(key), str(value)) for key, value in env_dict.items()])
 
