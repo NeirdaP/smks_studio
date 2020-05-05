@@ -514,7 +514,7 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
     return new_nodes
 
     
-def reap_for_anim(bksn_set_name, messager):
+def reap_for_anim(messager):
     messager('Reaping scene for Anim')
     
     import maya.cmds  # @UnresolvedImport
@@ -525,9 +525,6 @@ def reap_for_anim(bksn_set_name, messager):
         for path in ref_paths:
             maya.cmds.file(path, importReference=True)
         ref_paths = maya.cmds.file(query=True, reference=True)
-
-    assert_selection_set_exists(bksn_set_name, messager)
-    
     messager('Reaping for Anim Done.')
 
 
@@ -849,13 +846,14 @@ def export_alembic_cache(alembic_path, objects, messager, with_cams=False, start
     if not objects:
         objects = maya.cmds.ls(selection=True, long=True)
 
-    # export all camera ?
-    if with_cams:
-        maya.cmds.select(maya.cmds.ls(type='camera'), add=True)
-
-    messager("%r %r" % (objects, selection_set))
     objects = get_shapes_to_export(objects, messager, selection_set)
     maya.cmds.select(objects, replace=True)
+
+    cams = []
+    if with_cams:
+        cams = maya.cmds.ls(type='camera')
+        maya.cmds.select(cams, add=True)
+    messager("%r %r %r" % (objects, selection_set, cams))
 
     try:
         os.makedirs(os.path.dirname(alembic_path))

@@ -217,7 +217,7 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
 def update_for_anim(maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene, rumba_node,
                     bksn_static_set_name, static_cache,
-                    static_cache_write_path, before_reap_script, messager):
+                    static_cache_write_path, after_reap_script, messager):
     messager = messager or print_message
     
     from . import maya
@@ -231,26 +231,29 @@ def update_for_anim(maya_settings, setup_scene,
 
     maya.open_scene(setup_scene, maya_settings, messager)
     maya.rename_current_scene(for_anim_scene, messager)
-    if before_reap_script:
-        utils.exec_hook(before_reap_script)
-    reap_error = None
-    try:
-        maya.reap_for_anim(bksn_set_name, messager)
-    except Exception as e:
-        reap_error = e
-        messager(str(e))
+    maya.reap_for_anim(messager)
+
+    if after_reap_script:
+        utils.exec_hook(after_reap_script)
 
     got_some_static_stuff = False
     bake_error = None
+    bksn_error = None
+
+    try:
+        maya.assert_selection_set_exists(bksn_set_name, messager)
+    except Exception as e:
+        bksn_error = e
+
     if bksn_static_set_name is not None:
         try:
             got_some_static_stuff = maya.bake_static_cache(bksn_static_set_name, static_cache_write_path, messager)
         except Exception as e:
             bake_error = e
             messager(str(e))
-    if reap_error and bake_error:
+    if bksn_error and bake_error:
         utils.trash_file(static_cache, messager)
-        raise Exception("Errors:\n%s\n\n%s" % (str(reap_error), str(bake_error)))
+        raise Exception("Errors:\n%s\n\n%s" % (str(bksn_error), str(bake_error)))
 
     maya.save_scene_as(for_anim_scene, messager)
     try:
