@@ -2,14 +2,14 @@
 
 import os
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 import kabaret.flow as flow
 from ..blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
 from ....action.edit_action import ExploreEditAction
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....action.maya_client_actions import MayaToolActionScript, SupaSaveClientAction
+from ....action.maya_client_actions import MayaContext
 from ....file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ....utils.python import get_call_script
 
@@ -140,7 +140,8 @@ def _do_create_cfx_export_set():
 
     maya_create_cfx_export_set(lambda x: sys.stderr.write('%s\n' % (x,)))
 
-class CreateCFXExportSetAction(MayaToolActionScript):
+
+class CreateCFXExportSetAction(SmksAction):
     
     def get_buttons(self):
         self.message.set('This will create a CFX_EXPORT selection set if needed.')
@@ -149,11 +150,6 @@ class CreateCFXExportSetAction(MayaToolActionScript):
     def run(self, button):
         _do_create_cfx_export_set()
         return self.get_result(close=True)
-
-class CFXSceneSupaSaveClientAction(SupaSaveClientAction):
-
-    def _get_publish_action(self,):
-        return self._scene_parent.cfx.publish
 
 
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action, play_bab_action,
@@ -232,9 +228,8 @@ class ShowPlayBlastManager(anim.ShowPlayBlastManager):
         return self._task.cfx
 
 
-class CFXSceneTools(SmksObject):
+class CFXSceneTools(MayaContext):
     
-    supa_save = flow.Child(CFXSceneSupaSaveClientAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
 
