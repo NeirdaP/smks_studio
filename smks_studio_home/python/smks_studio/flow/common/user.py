@@ -108,7 +108,7 @@ class SetProjectsProject(flow.Action):
                 self._projects.set_projects(self.new_projects.get())
                 self._projects.touch()
             else:
-                self.message.set("<font color='red'>Please choose a project</font>")
+                self.message.set("<font color='#F05656'>Please choose a project</font>")
                 return self.get_result(close=False)
         return self.get_result()
 

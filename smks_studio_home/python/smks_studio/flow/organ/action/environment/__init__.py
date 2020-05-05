@@ -55,7 +55,7 @@ class RemoveEnvironmentsAction(flow.Action):
             self.message.set("Please enter the environment to remove")
             return self.get_result(close=False)
         if self.password.get() != self.__PASSWORD:
-            self.message.set("Nice try but <font color='red' weight='bold'>this is not the right password</font>")
+            self.message.set("Nice try but <font color='#F05656' weight='bold'>this is not the right password</font>")
             return self.get_result(close=False)
         self._environments.environments.remove(self.env_name.get())
         self._environments.environments.touch()

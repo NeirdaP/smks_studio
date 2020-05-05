@@ -654,8 +654,9 @@ def create_cfx_export_set(messager):
         maya.cmds.sets(name=set_name)
     else:
         messager('Set %r already exists...' % (set_name,))
-    
-def create_cfx_export_sets(cfx_asset_namespaces, messager):
+
+
+def create_cfx_export_sets(asset_namespaces, messager):
     '''
     Creates a set CFX_EXPORT_* for each given namespace (<asset>_id<i>)
     if it does not exists yet in the current scene.
@@ -668,25 +669,27 @@ def create_cfx_export_sets(cfx_asset_namespaces, messager):
     
     import maya.cmds #@UnresolvedImport
 
-    for namespace in cfx_asset_namespaces:
+    for namespace in asset_namespaces:
         set_name = 'CFX_EXPORT_'+namespace
         try:
             assert_selection_set_exists(set_name, messager)
         except:
-            asset_name, index = namespace.rsplit('_', 1)
-            messager('Creating set %r for %s %s' % (set_name, asset_name, index))
-            maya.cmds.select("*|%s|%s"%(asset_name, index))
+            object = maya.cmds.referenceQuery("%sRN" % namespace, nodes=True)[0]
+            messager('Creating set %r for %s' % (set_name, object))
+            maya.cmds.select(maya.cmds.ls(object, transforms=True), add=True)
             maya.cmds.sets(name=set_name)
         else:
             messager('Set %r already exists, skipping...' % (set_name,))
-            
+
+
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
     messager('Baking set content to shape transforms: %r' % (set_names,))
     
-    import maya.cmds #@UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
     
     POLYGON = 12
     tr_to_values = {}
+    to_bake = []
     for set_name, value_to_store in zip(set_names, values_to_store):
         messager(' -> %s' % (set_name,))
         try:
@@ -694,12 +697,7 @@ def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, message
         except:
             messager('  !!! Set %r not found, skipped !!!' % (set_name,))
             continue
-        geometries = maya.cmds.filterExpand(
-            set_name, 
-            expand=True,
-            selectionMask=POLYGON,
-            fullPath=True
-        ) or []
+        geometries = get_shapes(maya.cmds.sets(set_name, q=True), messager)
         messager('    got %r shape(s).' % (len(geometries),))
         transforms = maya.cmds.listRelatives(geometries, p=True, path=True, f=True)
         for tr in transforms or []:
@@ -708,13 +706,15 @@ def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, message
             except KeyError:
                 values = set()
                 tr_to_values[tr] = values
-            values.add(value_to_store)
+            values.add(str(value_to_store))
+        to_bake += geometries
     
     for tr, values in tr_to_values.items():
         if not maya.cmds.attributeQuery(attr_name, node=tr, exists=True):
             maya.cmds.addAttr(tr, ln=attr_name, dt="string")
             maya.cmds.setAttr(tr+'.'+attr_name, e=True, channelBox=True)
         maya.cmds.setAttr(tr+'.'+attr_name, repr(sorted(values)), type="string")
+    return to_bake
 
 
 def get_bake_range(messager, start=-1, end=-1):
@@ -772,44 +772,17 @@ def _ensure_vray_loaded(messager):
         messager('  -> Already loaded.')
         return
 
+
 def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     messager('Baking Scene.')
     
     import maya.cmds #@UnresolvedImport
 
     alembic_path = alembic_path.replace('//', '/')
-
-    _ensure_alembic_loaded(messager)
-
     start, end, step, nb_frames = get_bake_range(messager)
-
-    messager('Generating Cache %r' % (alembic_path,))
     shapes = get_selection_set_shapes(to_bake_set_patterns, skip_layout=True, messager=messager)
-    messager('Using %i shapes' % len(shapes))
-    messager('In range %i -> %i (step %.2f)' % (start, end, step))
-
-    cb_script = "sys.stdout.write('Bake-Proress:%%.2f%%%%\\n'%%(((#FRAME#-%d)*100)/%d*1.0,))"%(start, nb_frames)
-
-    jobArgs = [
-        '-file %s'%alembic_path,
-        '-frameRange %i %i -step %f' % (start, end, step),
-        '-pythonPerFrameCallback %s' % (cb_script,),
-        '-selection',
-        '-writeVisibility',
-        '-uv',
-        '-attr vrayUserAttributes',
-        '-attrPrefix smks_',
-    ]
-    
-    maya.cmds.select(shapes, replace=True)
-    
-    # export all camera ?
-    if with_cams:
-        maya.cmds.select(maya.cmds.ls(type='camera'), add=True)
-
-    maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
-    
-    messager('Bake done in %s' % (alembic_path,))
+    export_alembic_cache(alembic_path, shapes, messager,
+                         with_cams=with_cams, start=start, end=end)
 
 
 def set_vray_selection_attributes(nodes, messager):
@@ -817,21 +790,30 @@ def set_vray_selection_attributes(nodes, messager):
 
     import maya.cmds  # @UnresolvedImport
 
-    for node in nodes:
-        vray_attribute = maya.cmds.ls(node, shortNames=True)[0].split(':', 1)[-1].split('_', 1)[0] + "=sel"
+    for node in maya.cmds.ls(nodes, transforms=True):
+        if maya.cmds.listRelatives(node, parent=True):
+            continue  # set on roots only
+        if len(maya.cmds.listRelatives(node, children=True) or []) == 1:
+            continue  # set on container
+        vray_attribute = maya.cmds.ls(node, shortNames=True)[0].split(':', 1)[-1].split('_', 1)[0].slit('|', 1)[-1]
+        if not vray_attribute:
+            continue
+
         if not maya.cmds.attributeQuery('vrayUserAttributes', node=node, exists=True):
             try:
                 maya.cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
             except AttributeError:
                 maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
-        maya.cmds.setAttr(node + '.vrayUserAttributes', vray_attribute, type='string')
+            messager("Set vray attribute on %s: %s" % (node, vray_attribute))
+            maya.cmds.setAttr(node + '.vrayUserAttributes', vray_attribute + "=sel", type='string')
 
 
-def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1, selection_set=[]):
+def export_alembic_cache(alembic_path, objects, messager, with_cams=False, start=-1, end=-1, selection_set=[]):
     messager('Baking Scene.')
 
     import maya.cmds #@UnresolvedImport
 
+    alembic_path = alembic_path.replace('\\', '/')
     alembic_path = alembic_path.replace('//', '/')
 
     _ensure_alembic_loaded(messager)
@@ -856,7 +838,12 @@ def export_alembic_cache(alembic_path, objects, messager, start=-1, end=-1, sele
 
     if not objects:
         objects = maya.cmds.ls(selection=True, long=True)
-    messager("%r %r", objects, selection_set)
+
+    # export all camera ?
+    if with_cams:
+        maya.cmds.select(maya.cmds.ls(type='camera'), add=True)
+
+    messager("%r %r" % (objects, selection_set))
     objects = get_shapes(objects, messager, selection_set)
     maya.cmds.select(objects, replace=True)
 

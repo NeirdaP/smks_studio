@@ -21,7 +21,7 @@ from ..action.nuke_client_actions import NukeContextTools
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import ConvertVideoAction, PDPlayer
-from ..file.image import ColorSpaceConvertAction
+from ..file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 
 
 class EmptyMayaContext(MayaContext):
@@ -454,6 +454,8 @@ class Launchers(SmksObject):
     muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
+    make_tx = flow.Child(MakeTXAction).ui(group='Others')
+    make_tx_ui = flow.Child(MakeTXUIAction).ui(group='Others')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')

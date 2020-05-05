@@ -383,7 +383,7 @@ class SetLayersAction(flow.Action):
 
     def get_buttons(self):
         if not self.layers.choices():
-            self.message.set("<font color='red'>Cannot find layers !</font>")
+            self.message.set("<font color='#F05656'>Cannot find layers !</font>")
             return [self.CANCEL]
         self.layers.set(self._casting_item.layers.get())
         self.message.set("Select casted layers:")

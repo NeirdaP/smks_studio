@@ -1000,7 +1000,7 @@ class OverridePathAction(SmksAction):
             return
         new_path = self.new_path.get()
         if new_path and not os.path.isfile(new_path):
-            self.message.set("<font color='red'>You're file %r does not exists<font>" % new_path)
+            self.message.set("<font color='#F05656'>You're file %r does not exists<font>" % new_path)
             return self.get_result(close=False)
         self._file._overridden_path.set(new_path)
         return self.get_result(goto=self._file.oid())

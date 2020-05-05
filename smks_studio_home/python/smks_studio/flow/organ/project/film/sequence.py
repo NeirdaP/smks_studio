@@ -103,7 +103,7 @@ class SetRangeFromSheetAction(flow.Action):
                 self.split(self.shots_splitting.get())
                 return self.get_result()
             else:
-                self.message.set("<font color='red'>Please enter the splitting data</font>")
+                self.message.set("<font color='#F05656'>Please enter the splitting data</font>")
                 return self.get_result(close=False)
 
 
@@ -545,7 +545,7 @@ class Sequence(SmksObject, FolderMixin):
     layout = flow.Child(Layout)
     override_stage = flow.Child(SeqVrakStage)
     set_range = flow.Child(SetRangeFromSheetAction)
-    shots = flow.Child(Shots)
+    shots = flow.Child(Shots).ui(expanded=True)
 
     pack_report = flow.Child(PackReport).ui(hidden=True)
     open_report = flow.Child(ShowInGridDialogAction)

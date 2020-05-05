@@ -99,7 +99,7 @@ class ColorSpaceConvertAction(SmksAction):
         return True
 
     def get_buttons(self):
-        self.message.set("Utility for running ocioconvert:")
+        self.message.set("Utility for running maketx:")
         return super(ColorSpaceConvertAction, self).get_buttons()
 
     def export(self, source, destination_path, environ):
@@ -151,3 +151,194 @@ class ColorSpaceConvertAction(SmksAction):
         threading.Thread(target=self.export_process).start()
         return self.get_result(close=False)
 
+
+class MakeTXAction(SmksAction):
+
+    ICON = 'maketx'
+
+    EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
+    DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
+
+    source = flow.Param('').ui(editor='path', mode='r', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+
+    ocio_config = flow.Param(DEFAULT_CONFIG).ui(editor='path', mode='r')
+    input_space = flow.Param(InputSpaceChoice.default(), InputSpaceChoice)
+    output_space = flow.Param(DeliverySpaceChoice.default(), DeliverySpaceChoice)
+
+    destination = flow.Param('').ui(editor='path', mode='w', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+
+    OK = 'Convert'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Utility for running ocioconvert:")
+        return super(MakeTXAction, self).get_buttons()
+
+    def export(self, source, destination_path, environ):
+        logger = logging.getLogger("kabaret.smks_studio.file")
+        if os.path.isdir(source):
+            files = [os.path.join(source, file) for file in os.listdir(source)]
+            if not os.path.exists(destination_path):
+                os.makedirs(destination_path)
+            elif os.path.isfile(destination_path):
+                destination_path = os.path.dirname(destination_path)
+        else:
+            files = [source]
+
+        logger.info("Export %s\nprogress:1" % source)
+        for i, file in enumerate(files):
+            logger.info("Export %s\nprogress:%d" % (source, 100.0 * i / len(files)))
+
+            if os.path.isdir(file):
+                self.export(file, os.path.join(destination_path, os.path.basename(file)), environ)
+                continue
+            if not os.path.exists(destination_path) or os.path.isfile(destination_path):
+                destination_file = destination_path
+                if '.' not in os.path.basename(destination_file):
+                    destination_file += os.path.splitext(file)[1]
+            else:
+                destination_file = os.path.join(destination_path, os.path.basename(file))
+            if not destination_file.endswith('.tx'):
+                destination_file += '.tx'
+            try:
+                process = subprocess.Popen(["cmd", "/C", self.EXE, "-v", "-u", "--oiio", "--checknan", "--filter",
+                                            "lanczos3", "--colorconvert", self.input_space.get(), self.output_space.get(),
+                                            file, '-o', destination_file],
+                                           env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                out, err = process.communicate()
+                if err:
+                    raise RuntimeError(err.decode('UTF-8'))
+                if b"ERROR" in out:
+                    raise RuntimeError(out.decode('UTF-8'))
+            except Exception as e:
+                self.message.set("<font color='#F05656'>Running conversion failed ! %s</font>" % str(e))
+            else:
+                self.message.set("Running conversion ended: \n%s" % out.decode("utf-8"))
+        logger.info("Export %s Ended\nprogress:100" % source)
+
+    def export_process(self):
+        environ = os.environ.copy()
+        environ["OCIO"] = self.ocio_config.get()
+
+        for source in self.source.get().split(';'):
+            self.export(source, self.destination.get(), environ)
+
+    def run(self, button):
+        import threading
+        if button == self.CANCEL:
+            return
+        threading.Thread(target=self.export_process).start()
+        return self.get_result(close=False)
+
+
+class MakeTXUIAction(SmksAction):
+
+    ICON = 'maketx'
+
+    EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
+    EXT = ('.jpg', '.png', '.bmp', '.raw', '.exr', '.tx', '.tiff')
+    DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
+
+    source = flow.Param('').ui(editor='path', mode='d', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+    destination = flow.Param('').ui(editor='path', mode='d', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+
+    ocio_config = flow.Param(DEFAULT_CONFIG).ui(editor='path', mode='r')
+
+    OK = 'Convert'
+
+    def get_main_window(self):
+        try:
+            return self.root().session().main_window_manager.main_window
+        except AttributeError as e:
+            import logging
+            logging.getLogger('kabaret.smks_studio.maya').warn("Cannot find MainWindow: %r", e)
+        return None
+
+    def allow_context(self, context):
+        return self.get_main_window() is not None
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Utility for running ocioconvert:")
+        return super(MakeTXUIAction, self).get_buttons()
+
+    def export(self, source, destination_path, input_space, output_space, environ):
+        logger = logging.getLogger("kabaret.smks_studio.file")
+        errors = []
+        if os.path.isdir(source):
+            files = [os.path.join(source, file) for file in os.listdir(source)]
+            if not os.path.exists(destination_path):
+                os.makedirs(destination_path)
+            elif os.path.isfile(destination_path):
+                destination_path = os.path.dirname(destination_path)
+        else:
+            files = [source]
+
+        for i, file in enumerate(files):
+            if not os.path.exists(destination_path) or os.path.isfile(destination_path):
+                destination_file = destination_path
+                if '.' not in os.path.basename(destination_file):
+                    destination_file += os.path.splitext(file)[1]
+            else:
+                destination_file = os.path.join(destination_path, os.path.basename(file))
+            if not destination_file.endswith('.tx'):
+                destination_file += '.tx'
+            try:
+                process = subprocess.Popen(["cmd", "/C", self.EXE, "-v", "-u", "--oiio", "--checknan", "--filter",
+                                            "lanczos3", "--colorconvert", input_space, output_space,
+                                            file, '-o', destination_file],
+                                           env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                out, err = process.communicate()
+                if err:
+                    raise RuntimeError(err.decode('UTF-8'))
+                if b"ERROR" in out:
+                    raise RuntimeError(out.decode('UTF-8'))
+            except Exception as e:
+                errors.append(str(e))
+        if errors:
+            logger.error("Error when exporting images:\n%s" % '\n'.join(errors))
+
+    def export_process(self, dialog, destination_path):
+        logger = logging.getLogger("kabaret.smks_studio.file")
+
+        textures = dialog.get_textures()
+        output = dialog.get_output_space()
+        environ = os.environ.copy()
+        environ["OCIO"] = self.ocio_config.get()
+
+        logger.info("Export...\nprogress:1")
+        for i, texture in enumerate(textures):
+            logger.info("Export %s\nprogress:%d" % (texture, 2.0 + 95.0 * i / len(textures)))
+            input = dialog.get_input_space(texture)
+            self.export(texture, destination_path, input, output, environ)
+        logger.info("Export Ended !\nprogress:100")
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        from . import ocio_dialog
+        import threading
+
+        source = self.source.get()
+        destination_path = self.destination.get()
+
+        if os.path.isdir(source):
+            files = [os.path.join(source, file) for file in os.listdir(source)]
+            files = [file for file in files if os.path.isfile(file)]
+            files = [file for file in files if any((file.endswith(ext) for ext in self.EXT))]
+            if not os.path.exists(destination_path):
+                os.makedirs(destination_path)
+            elif os.path.isfile(destination_path):
+                destination_path = os.path.dirname(destination_path)
+        else:
+            files = [source]
+        dialog = ocio_dialog.OCIOConvertUi(files, self.get_main_window())
+        if dialog.exec_() == ocio_dialog.OCIOConvertUi.Rejected:
+            return
+
+        threading.Thread(target=self.export_process, args=[dialog, destination_path]).start()

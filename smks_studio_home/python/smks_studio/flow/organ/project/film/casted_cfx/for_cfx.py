@@ -34,6 +34,8 @@ class InitForCFXSceneJob(MayaLocalJob):
     _group = flow.Parent(2)
     _task = flow.Parent(3)
 
+    also_init_cfx = flow.Param(False)
+
     def get_environment_namespace(self):
         return "Maya", self._task.cfx.get_environment_namespace()
 
@@ -42,26 +44,24 @@ class InitForCFXSceneJob(MayaLocalJob):
         log_path = os.path.normpath(for_cfx_scene_path+'/../.log_files/.'+self.name()+'.log') # use leading '.' to avoid versioning
         return log_path
 
-    def _build_script(self):
+    def run_job(self, worker):
         for_cfx_scene = self.get_for_cfx_scene()
         anim_archive_read_path = self.get_anim_archive_read_path()
         filter_attr_name = 'smks_cfx_contexts'
         filter_attr_values = self.get_anim_filter_values()
-        
+
         maya_settings = self.get_maya_settings()
-        
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_for_cfx_scene, 
-            litteral_args='worker',
+        init_for_cfx_scene(
+            worker,
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
             for_cfx_scene=for_cfx_scene,
             anim_archive_read_path=anim_archive_read_path,
             filter_attr_name=filter_attr_name,
-            filter_attr_values=filter_attr_values,
+            filter_attr_values=filter_attr_values
         )
-        return def_script+'\n'+call_script
+        if self.also_init_cfx.get():
+            self._group.cfx_task.init_cfx.submit.run_after_for_cfx_validation()
     
     def get_for_cfx_scene(self):
         return self._group.cfx_task.for_cfx.filename.get()
@@ -82,7 +82,9 @@ class InitForCFXSceneJob(MayaLocalJob):
         self._group.cfx_task.for_cfx.touch()
         self._group.cfx_task.touch()
 
+
 class SubmitInitForCFXSceneAction(RunJobAction):
+    also_init_cfx = flow.Param(False)
     
     def get_buttons(self):
         if self._parent.cfx_task.cfx.exists.get():
@@ -93,16 +95,19 @@ class SubmitInitForCFXSceneAction(RunJobAction):
             return ['Yes', 'No']
     
     def _configure_job(self, job, button):
-        pass
-    
+        job.also_init_cfx.set(self.also_init_cfx.get())
+        self.also_init_cfx.set(False)
+
     def run(self, button):
         if button != 'Yes':
             return
         super(SubmitInitForCFXSceneAction, self).run(button)
             
-    def run_without_confirm(self):
+    def run_without_confirm(self, also_init_cfx=False):
+        self.also_init_cfx.set(also_init_cfx)
         self.run('Yes')
-        
+
+
 class InitForCFXSceneJobs(Jobs):
 
     @classmethod
@@ -120,7 +125,8 @@ class InitForCFXSceneGroup(SmksObject):
     
     submit = flow.Child(SubmitInitForCFXSceneAction)
     jobs = flow.Child(InitForCFXSceneJobs).ui(sort_by="Date", sort_order="desc")
-        
+
+
 class ForCFXScene(CastedTaskMayaScene):
     pass
 

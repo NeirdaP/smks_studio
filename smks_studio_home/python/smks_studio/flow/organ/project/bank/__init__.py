@@ -143,12 +143,12 @@ class CreateOneAssetAction(_CreateAssetAction):
             return
         asset_name = str(self.asset_name.get())  # be sure to avoid unicodes!!
         if not asset_name:
-            self.message.set("<font color='red'>Please enter the new asset name:</font>")
+            self.message.set("<font color='#F05656'>Please enter the new asset name:</font>")
             return self.get_result(close=False)
 
         asset_names = self._assets.mapped_names()
         if asset_name in asset_names:
-            self.message.set("<font color='red'>The Asset %r already exists in %s.</font>"
+            self.message.set("<font color='#F05656'>The Asset %r already exists in %s.</font>"
                              % (asset_name, self._assets.name()))
             return self.get_result(close=False)
 
@@ -210,13 +210,13 @@ class CreateFromAction(_CreateAssetAction):
         if button == self.CANCEL:
             return
         if not self.asset_name.get():
-            self.status.set("<font color='red'>Please set a name !</font>")
+            self.status.set("<font color='#F05656'>Please set a name !</font>")
             return self.get_result(close=False)
         if self._assets.has_mapped_name(self.asset_name.get()):
-            self.status.set("<font color='red'>Asset name is already taken !</font>")
+            self.status.set("<font color='#F05656'>Asset name is already taken !</font>")
             return self.get_result(close=False)
         if not self.from_asset.get():
-            self.status.set("<font color='red'>Please set a valid asset !</font>")
+            self.status.set("<font color='#F05656'>Please set a valid asset !</font>")
             return self.get_result(close=False)
 
         asset_name = str(self.asset_name.get().strip())
@@ -313,7 +313,7 @@ class RemoveAssetsAction(flow.Action):
     def run(self, button):
         if button != self.CANCEL:
             if self.password.get() != "FUCKIT":
-                self.message.set(self.MESSAGE + "\n<br><font color='red'>Wrong password :p</font>")
+                self.message.set(self.MESSAGE + "\n<br><font color='#F05656'>Wrong password :p</font>")
                 return self.get_result(close=False)
             for asset in self.assets.get():
                 self._assets.remove(asset.name())
@@ -496,7 +496,7 @@ class Bank(SmksObject, FolderMixin):
     _banks = flow.Parent()
     
     shared_vsl = flow.Child(SharedVSL)
-    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name")
+    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name", expanded=True)
     pack_report = flow.Child(PackReport).ui(hidden=True)
     open_report = flow.Child(ShowInGridDialogAction)
 

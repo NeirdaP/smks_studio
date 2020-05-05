@@ -1043,18 +1043,22 @@ class PlayBlastManager(object):
         if blast.sound:
             sound_file = maya.cmds.sound(blast.sound, q=True, file=True)
             filename = os.path.basename(sound_file)
-            dest_sound_file = os.path.join(directory, filename)
-            shutil.copyfile(sound_file, dest_sound_file)
-            source_start = maya.cmds.sound(blast.sound, q=True, sourceStart=True)
-            source_end = maya.cmds.sound(blast.sound, q=True, sourceEnd=True)
-            offset = maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start
-            meta_data["sound"] = {
-                "filename": filename,
-                "offset": offset,
-                "source_start": source_start,
-                "source_end": source_end
-            }
-            blast.sound_file = dest_sound_file
+            if not os.path.exists(sound_file):
+                maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !", button=['Ok'],
+                                        defaultButton='Ok', dismissString='Ok')
+            else:
+                dest_sound_file = os.path.join(directory, filename)
+                shutil.copyfile(sound_file, dest_sound_file)
+                source_start = maya.cmds.sound(blast.sound, q=True, sourceStart=True)
+                source_end = maya.cmds.sound(blast.sound, q=True, sourceEnd=True)
+                offset = maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start
+                meta_data["sound"] = {
+                    "filename": filename,
+                    "offset": offset,
+                    "source_start": source_start,
+                    "source_end": source_end
+                }
+                blast.sound_file = dest_sound_file
         with open(meta_file, 'w') as fp:
             dump(meta_data, fp)
         blast.meta_file = meta_file

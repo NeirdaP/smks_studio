@@ -4,11 +4,11 @@
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.values.overridable import OverridableComputed
 
 from .cfx_export import ExportCFXGroup, CFXExportCache
 from .cfx_scene import InitCFXSCeneGroup, CFXScene, CFXPlayBlastGroup, CFXSceneTools
-from .doc import CFXDoc
 from .for_cfx import InitForCFXSceneGroup, ForCFXScene
 from ..casted_task import CastedTask
 # smks_studio.flow.organ imports
@@ -19,38 +19,117 @@ from ....utils.html import HtmlInfoLine
 class OnValidateCfxSceneParams(SmksObject):
 
     ICON = 'rvs_valid'
-
     export_cfx = flow.Param(True).ui(editor='bool')
+
+
+class InitCFXAction(SmksAction):
+
+    ICON = 'init-file'
+
+    _cfx = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self._cfx.cfx.exists.get():
+            self.message.set("You're about to <font color='white'><b>reset</b></font> CFX scene")
+        else:
+            self.message.set("You're about to initialize CFX scene")
+        return super(InitCFXAction, self).get_buttons()
+
+    def run(self, button):
+        if button == 'Cancel':
+            return
+        self._cfx.init_for_cfx.submit.run_without_confirm(also_init_cfx=True)
+
+
+class UpdateCFXAction(SmksAction):
+    ICON = 'init-file'
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return self._cfx.for_cfx.exists.get()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You're about to update CFX scene")
+        return super(UpdateCFXAction, self).get_buttons()
+
+    def run(self, button):
+        if button == 'Cancel':
+            return
+        self._cfx.init_for_cfx.submit.run_without_confirm()
+
+
+class GoToLastInitJobAction(flow.Action):
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._cfx.init_for_cfx.jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._cfx.init_for_cfx.jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
+class GoToLastExportJobAction(flow.Action):
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._cfx.export_cfx.jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._cfx.export_cfx.jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
 
 
 class CastedAssetCFXTask(CastedTask):
 
-    doc = flow.Child(CFXDoc).ui(label='Need Help? click here...')
-    
-    preroll = flow.Param(50)
-    
-    for_cfx_label = flow.Param(None).ui(label='').ui(editor='label',
-        text='<hr><h3>For CFX (filtering Anim Bake)</h3>'
-    )
-    init_for_cfx = flow.Child(InitForCFXSceneGroup)
-    for_cfx = flow.Child(ForCFXScene)
-    
-    cfx_label = flow.Param(None).ui(label='').ui(editor='label',
-        text='<hr><h3>CFX Scene (Where you work)</h3>'
-    )
-    init_cfx = flow.Child(InitCFXSCeneGroup)
+    ICON = 'cfx'
+
+    with flow.group('config'):
+        active = flow.Param(False).ui(editor="bool")
+        preroll = flow.Param(50)
+        cfx_set_name = OverridableComputed(None)
+
+    with flow.group("Pipe stuff"):
+        for_cfx = flow.Child(ForCFXScene)
+
+    init_cfx_action = flow.Child(InitCFXAction).ui(hidden=True, label="Init CFX")
+    update_cfx = flow.Child(UpdateCFXAction).ui(hidden=True)
+
     cfx = flow.Child(CFXScene)
     blast = flow.Child(CFXPlayBlastGroup)
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
-    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
-
-    export_label = flow.Param(None).ui(label='').ui(editor='label',
-        text='<hr><h3>Export (Will be used in anim cook)</h3>'
-    )
-    export_cfx = flow.Child(ExportCFXGroup)
+    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams).ui(hidden=True)
     cfx_export = flow.Child(CFXExportCache)
+
+    last_init_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
+    last_export_job = flow.Child(GoToLastExportJobAction).ui(hidden=True)
     
-    log = flow.Child(EventLog).ui(hidden=True)
+    init_for_cfx = flow.Child(InitForCFXSceneGroup).ui(hidden=True)
+    init_cfx = flow.Child(InitCFXSCeneGroup).ui(hidden=True)
+    export_cfx = flow.Child(ExportCFXGroup).ui(hidden=True)
+    
+    log = flow.Child(EventLog).ui(hidden=True)    
+    
+    def compute_child_value(self, child_value):
+        if child_value is self.cfx_set_name:
+            self.cfx_set_name.set(self._casting_item.get_namespace('_CFX'))
+        else:
+            return super(CastedAssetCFXTask, self).compute_child_value(child_value)
     
     def get_film_seq_shot_dept(self):
         # used by Blast
@@ -62,7 +141,11 @@ class CastedAssetCFXTask(CastedTask):
     
     def _summary(self, no_cfx_txt=None):
         ret = HtmlInfoLine()
-        
+
+        if not self.active.get():
+            ret.add("Not activated")
+            return ret
+
         asset = self._casting_item.asset.get()
         has_cfx = asset.asset_config.has_cfx.get()
 
@@ -95,16 +178,9 @@ class CastedAssetCFXTask(CastedTask):
 
     def get_maya_context(self):
         return self.maya_tools
-#
+
     def on_validate(self, rvs_file):
-        if rvs_file == self.for_cfx:
-            if not self.cfx.exists.get():
-                self.log.add_entry('Validate For CFX Scene', 'CFX Scene does not exists, submitting initialization...')
-                self.init_cfx.submit.run_after_for_cfx_validation()
-            else:
-                self.log.add_entry('Validate For CFX Scene', 'CFX Scene already exists, nothing to do...')
-        
-        elif rvs_file == self.cfx:
+        if rvs_file == self.cfx:
             if self.on_validate_cfx_options.export_cfx.get():
                 self.log.add_entry('Validate Cfx Scene', 'Submitting CFX Export')
             else:

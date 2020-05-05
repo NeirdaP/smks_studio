@@ -183,7 +183,7 @@ class Film(SmksObject, FolderMixin):
     
     bank = flow.Child(FilmBank)
     shared_vrak = flow.Child(SharedVraks)
-    sequences = flow.Child(Sequences)
+    sequences = flow.Child(Sequences).ui(expanded=True)
     create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
     settings = flow.Child(Settings)
     batches = flow.Child(Deliveries)
