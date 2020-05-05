@@ -816,6 +816,7 @@ class SupaSaveClientAction(flow.Action):
     ICON = 'rvs_publish'
 
     _scene_parent = flow.Parent(2)
+    _context = flow.Parent()
 
     publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
     validate = flow.Param(True).ui(editor='bool')
@@ -830,6 +831,13 @@ class SupaSaveClientAction(flow.Action):
         return True
 
     def get_buttons(self):
+        try:
+            ok, message = self._context.sanity_check()
+            if not ok:
+                self.message.set("<font color='red'>%s</font>" % message)
+                return [self.CANCEL]
+        except AttributeError:
+            pass
         self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
         return [self.CANCEL, self.OK]
 
@@ -866,6 +874,9 @@ class MayaContext(flow.Object):
 
     def get_library(self):
         return self.library
+
+    def sanity_check(self):
+        pass
 
 
 class AddToBKSNAction(flow.Action):

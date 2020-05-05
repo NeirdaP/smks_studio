@@ -20,6 +20,7 @@ class OnValidateCfxSceneParams(SmksObject):
 
     ICON = 'rvs_valid'
     export_cfx = flow.Param(True).ui(editor='bool')
+    update_shot_cook = flow.Param(False).ui(editor='bool')
 
 
 class InitCFXAction(SmksAction):
@@ -65,6 +66,27 @@ class UpdateCFXAction(SmksAction):
         self._cfx.init_for_cfx.submit.run_without_confirm()
 
 
+class UpdateCFXCacheAction(SmksAction):
+    ICON = 'alembic'
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return self._cfx.cfx.exists.get()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You're about to update CFX scene")
+        return super(UpdateCFXCacheAction, self).get_buttons()
+
+    def run(self, button):
+        if button == 'Cancel':
+            return
+        self._cfx.export_cfx.submit.run_without_confirm()
+
+
 class GoToLastInitJobAction(flow.Action):
 
     _cfx = flow.Parent()
@@ -98,6 +120,7 @@ class GoToLastExportJobAction(flow.Action):
 class CastedAssetCFXTask(CastedTask):
 
     ICON = 'cfx'
+    _shot = flow.Parent(3)
 
     with flow.group('config'):
         active = flow.Param(False).ui(editor="bool")
@@ -109,12 +132,13 @@ class CastedAssetCFXTask(CastedTask):
 
     init_cfx_action = flow.Child(InitCFXAction).ui(hidden=True, label="Init CFX")
     update_cfx = flow.Child(UpdateCFXAction).ui(hidden=True)
+    update_cfx_cache = flow.Child(UpdateCFXAction).ui(hidden=True)
 
     cfx = flow.Child(CFXScene)
     blast = flow.Child(CFXPlayBlastGroup)
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
-    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams).ui(hidden=True)
     cfx_export = flow.Child(CFXExportCache)
+    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
 
     last_init_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
     last_export_job = flow.Child(GoToLastExportJobAction).ui(hidden=True)
@@ -187,3 +211,7 @@ class CastedAssetCFXTask(CastedTask):
                 self.log.add_entry('Validate Cfx Scene', 'CFX Export not requested in on_validate_cfx_options, nothing to do...')
                 return
             self.export_cfx.submit.submit_from_cfx_scene_validation()
+        if rvs_file == self.cfx_export:
+            if self.on_validate_cfx_options.update_shot_cook.get():
+                self.log.add_entry('Validate Cfx Archive', 'Update cook')
+                self._shot.bake.update_scene.submit.submit_from_archive_validation()

@@ -248,9 +248,9 @@ class CookJob(MayaLocalJob):
             if casted_item.has_cfx():
                 namespaced_cfx = casted_item.get_namespaced_cfx()
                 inputs.append(
-                    {'path': namespaced_cfx[1], 'position': (0, 0, 0), 'namespace': None}
+                    {'path': namespaced_cfx[1], 'position': (0, 0, 0), 'namespace': namespaced_cfx[0]}
                 )
-                # replacements.append(('AnimBake', namespaced_cfx[0]))
+                replacements.append(('', namespaced_cfx[0]))
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
