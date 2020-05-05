@@ -122,13 +122,13 @@ class AddCustomEnvironment(flow.Action):
         if button == self.CANCEL:
             return
         if not self.environment_name.get():
-            self.message.set("<font color='red'>Please set an environment name !</font>")
+            self.message.set("<font color='#F05656'>Please set an environment name !</font>")
             return self.get_result(close=False)
         if not self.executable_folder.get():
-            self.message.set("<font color='red'>Please set the executable folder !</font>")
+            self.message.set("<font color='#F05656'>Please set the executable folder !</font>")
             return self.get_result(close=False)
         if not self.executable.get():
-            self.message.set("<font color='red'>Please set the executable name !</font>")
+            self.message.set("<font color='#F05656'>Please set the executable name !</font>")
             return self.get_result(close=False)
         custom_env = self._environments.environments.add_custom(self.environment_name.get())
         custom_env.executable_folder.set(self.executable_folder.get())
@@ -156,10 +156,10 @@ class RemoveCustomEnvironment(flow.Action):
         if button == self.CANCEL:
             return
         if not self.environment_name.get():
-            self.message.set("<font color='red'>Please set an environment name !</font>")
+            self.message.set("<font color='#F05656'>Please set an environment name !</font>")
             return self.get_result(close=False)
         if self.password.get() != "FUCKIT":
-            self.message.set("Nice try but <font color='red'>This is not the right password !</font>")
+            self.message.set("Nice try but <font color='#F05656'>This is not the right password !</font>")
             return self.get_result(close=False)
         self._environments.environments.remove_custom(self.environment_name.get())
         self._environments.touch()

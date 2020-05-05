@@ -119,7 +119,7 @@ def install_kabaret_client():
         SAVE_MESSAGES = [
             "Don't forget to save !",
             "<font color='orange'>Okay now</font>, you really should save "
-            "<font color='red'>if</font> <font color='white'>you</font> <font color='blue'>don't</font>"
+            "<font color='#F05656'>if</font> <font color='white'>you</font> <font color='blue'>don't</font>"
             " want to <font color='green'>cry</font> by <font color='pink'>losing</font> your work !",
             "You have not yet saved your work. Are you joking with me ? ",
             "Seriously think about all these scenes made in Maya and "

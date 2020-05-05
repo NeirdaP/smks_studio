@@ -41,7 +41,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self.apply_options(options)
 
     def _browse_path(self):
-        dialog = QtWidgets.QFileDialog(self)
+        dialog = QtWidgets.QFileDialog(self, "", self._path_line_edit.text())
         dialog.setOption(QtWidgets.QFileDialog.DontUseNativeDialog, True)
 
         if self._mode == 'd':

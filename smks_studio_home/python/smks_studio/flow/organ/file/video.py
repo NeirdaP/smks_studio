@@ -556,7 +556,7 @@ class ConvertVideoAction(EditAction):
         import os
 
         if not self.conversion_preset.choices():
-            self.message.set("<font color='red'>There is no preset</font>")
+            self.message.set("<font color='#F05656'>There is no preset</font>")
             return [self.FAIL]
 
         if not self.conversion_preset.get():
@@ -648,7 +648,7 @@ class ConvertVideoAction(EditAction):
             return
 
         if '<' in self.export_name.get() or '>' in self.export_name.get():
-            self.message.set("<font color='red'>Please set a valid filename !</font>")
+            self.message.set("<font color='#F05656'>Please set a valid filename !</font>")
             return self.get_result(close=False)
 
         self.message.set('Running the %s.' % (self.EDITOR_NAME,))
