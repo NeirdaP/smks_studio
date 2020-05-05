@@ -127,9 +127,9 @@ class BitmapTweak(GeomWithTargets):
 
                     possible_extensions = []
                     if extension:
-                        possible_extensions = [extension, ext+'_MIPMAP.'+extension]
+                        possible_extensions = [ext+'_MIPMAP.'+extension, extension]
                     if auto_find:
-                        possible_extensions += ['tx', 'jpg', 'exr', 'png', 'tif', 'tiff']
+                        possible_extensions += [ext+'_MIPMAP.tx', 'tx', 'jpg', 'exr', 'png', 'tif', 'tiff']
 
                     found_ext = None
                     for possible_ext in possible_extensions:

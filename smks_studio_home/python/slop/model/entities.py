@@ -144,10 +144,13 @@ class Entity(with_metaclass(EntityType, object)):
 
     class ExecContext(object):
         def __init__(self, app):
+            import logging
+
             self.debug_log = self.quiet_debug_log
             self._log_indent_str = '    '
             self._log_indent_len = 0
             self.app = app
+            self.logger = logging.getLogger('slop.cook')
             
             self._user_data = {}
         
@@ -176,9 +179,11 @@ class Entity(with_metaclass(EntityType, object)):
                 self._log_indent_len -= 1
                     
         def log(self, text, *format_args):
-            import logging
-            logging.getLogger('slop.cook').info((self._log_indent_len*self._log_indent_str) + text % format_args)
-        
+            self.logger.info((self._log_indent_len*self._log_indent_str) + text % format_args)
+
+        def warn(self, text, *format_args):
+            self.logger.warning((self._log_indent_len * self._log_indent_str) + text % format_args)
+
         def verbose_debug_log(self, text, *format):
             self.log(text, *format)
 
