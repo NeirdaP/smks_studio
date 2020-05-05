@@ -28,9 +28,6 @@ class _Player(EditAction):
     def _get_edited_object(self):
         return self._item
 
-    def get_environment_dict(self, button, for_rendering=False):
-        return os.environ.copy()
-
     def needs_dialog(self):
         if self._get_executable('') is None:
             return True
