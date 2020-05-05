@@ -635,6 +635,7 @@ You can use some special tokens:
             return
         self._cam.render_cam_name.set(self._cam.get_default_render_camera_name())
 
+
 class CamAssetConfig(NoHairAssetConfig):
 
     render_cam_name = flow.Param('AnimBake:%(AssetName)s')

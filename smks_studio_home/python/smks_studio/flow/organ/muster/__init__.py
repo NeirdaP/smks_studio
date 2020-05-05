@@ -42,7 +42,7 @@ class TestConnectAction(flow.Action):
         if ok:
             message = "<font color='green'>%s</font>" % message
         else:
-            message = "<font color='red'>%s</font>" % message
+            message = "<font color='#F05656'>%s</font>" % message
         self.message.set(message)
         return self.get_result(close=False)
 

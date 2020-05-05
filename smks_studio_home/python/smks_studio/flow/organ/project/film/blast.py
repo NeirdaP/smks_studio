@@ -93,6 +93,9 @@ class ColorChoice(flow.values.ChoiceValue):
     def get_default(cls):
         return 'Black'
 
+    def reset(self):
+        self.set(self.get_default())
+
     def choices(self):
         return self.CHOICES.keys()
 

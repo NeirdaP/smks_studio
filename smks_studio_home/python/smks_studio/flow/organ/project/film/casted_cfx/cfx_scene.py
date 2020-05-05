@@ -30,10 +30,7 @@ def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene
     assets_module.init_cfx_scene(
         maya_settings, for_cfx_scene, cfx_scene, first, last, worker.message
     )
-
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, nb_steps, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_cfx_scene()
+    worker.set_progress(3, nb_steps, 'End.')
 
 
 class InitCFXSceneJob(MayaLocalJob):
@@ -49,28 +46,18 @@ class InitCFXSceneJob(MayaLocalJob):
         log_path = os.path.normpath(cfx_scene_path+'/../.log_files/.'+self.name()+'.log')
         return log_path
 
-    def _build_script(self):
-        for_cfx_scene = self.get_for_cfx_scene()
-        cfx_scene = self.get_cfx_scene()
+    def run_job(self, worker):
+
+        for_cfx_scene = self._group.cfx_task.for_cfx
+        cfx_scene = self._group.cfx_task.cfx
         first, last = self.get_montage_range()
 
         maya_settings = self.get_maya_settings()
-        
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_cfx_scene, 
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            for_cfx_scene=for_cfx_scene,
-            cfx_scene=cfx_scene,
-            first=first,
-            last=last,
-        )
-        return def_script+'\n'+call_script
-    
-    def get_for_cfx_scene(self):
-        return self._group.cfx_task.for_cfx.get_valid_filename()
+        init_cfx_scene(worker, self.get_log_filename(), maya_settings, for_cfx_scene.path(), cfx_scene.path(),
+                       first, last)
+        self._task.active.set(True)
+        self._task.touch()
+        cfx_scene.touch()
 
     def get_cfx_scene(self):
         return self._group.cfx_task.cfx.filename.get()

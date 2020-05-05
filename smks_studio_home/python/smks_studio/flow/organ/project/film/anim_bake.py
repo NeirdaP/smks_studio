@@ -207,10 +207,6 @@ class CookJob(MayaLocalJob):
         inputs, replacements = self.get_inputs_and_replacements()
         cooked_scene = self.get_cooked_scene()
         to_keep = None
-        # try:
-        #     to_keep = self._shot.anim.rumba_inputs.actors._exported.get()
-        # except AttributeError:
-        #     pass
 
         maya_settings = self.get_maya_settings()
         
@@ -250,9 +246,11 @@ class CookJob(MayaLocalJob):
         casting = self._cook_group.bake_task.shot.casting
         for casted_item in casting.mapped_items():
             if casted_item.has_cfx():
+                namespaced_cfx = casted_item.get_namespaced_cfx()
                 inputs.append(
-                    casted_item.get_namespaced_cfx()
+                    {'path': namespaced_cfx[1], 'position': (0, 0, 0), 'namespace': None}
                 )
+                # replacements.append(('AnimBake', namespaced_cfx[0]))
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):

@@ -367,7 +367,7 @@ class OnValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
     do_bake = flow.Param(True).ui(editor='bool')
-    do_blast = flow.Param(False).ui(editor='bool')
+    do_blast = flow.Param(False).ui(editor='bool', hidden=True)
 
 
 def apply_casting(message, status, asset_infos):
@@ -418,6 +418,8 @@ def apply_casting(message, status, asset_infos):
 
 
 class EditCastingAction(MayaToolActionScript):
+    ICON = 'casting'
+
     _anim = flow.Parent(2)
 
     def __init__(self, *args, **kwargs):
@@ -436,6 +438,7 @@ class EditCastingAction(MayaToolActionScript):
 
 
 class ApplyCastingAction(MayaToolActionScript):
+    ICON = 'casting'
     _anim = flow.Parent(2)
 
     status = flow.Param('_').ui(editable=False)
@@ -511,6 +514,7 @@ def _do_create_additional_bksn():
 
 
 class CreateAdditionalBksnClientAction(MayaToolActionScript):
+    ICON = 'selection_set'
 
     def get_buttons(self):
         self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
@@ -659,6 +663,8 @@ def _do_create_cfx_export_sets(cfx_asset_namespaces):
 
 
 class CreateCFXExportSetsAction(MayaToolActionScript):
+    ICON = 'selection_set'
+
     _anim_task = flow.Parent(3)
 
     def get_buttons(self):
@@ -666,7 +672,7 @@ class CreateCFXExportSetsAction(MayaToolActionScript):
         return ['Go']
 
     def run(self, button):
-        cfx_asset_namespaces = self._anim_task.shot.casting.get_cfx_asset_namespaces()
+        cfx_asset_namespaces = self._anim_task.shot.casting.get_asset_namespaces()
         _do_create_cfx_export_sets(cfx_asset_namespaces)
         return self.get_result(close=True)
 
@@ -802,8 +808,21 @@ class BaseMayaContextTools(MayaContext):
     export_to_asset_mod = flow.Child(ExportToAssetMod)
 
 
-class CFXContextTools(MayaContext):
-    create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction)
+class CFXHelpAction(flow.Action):
+    ICON = 'help'
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        os.startfile("https://sites.google.com/supamonks.com/workflows/cfx?authuser=0")
+
+
+class CFXContextTools(flow.Object):
+    ICON = 'cfx'
+
+    create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction).ui(label='Make CFX Set')
+    help = flow.Child(CFXHelpAction)
 
 
 class CameraChoice(flow.values.ChoiceValue):
@@ -1060,16 +1079,14 @@ class Anim(ShotTask):
 
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
-            if self.on_validate_options.do_blast.get():
-                self.log.add_entry('Validate Scene', 'Submitting blast job.')
-                # _paused = self.shot.anim.submit_blast.submit.job_settings.paused.get()
-                # self.shot.anim.submit_blast.submit.job_settings.paused.set(False)
-                self.shot.anim.submit_blast.submit.reset()
-                self.shot.anim.submit_blast.submit.publish_message.set('<MAYAPY> Blast after anim validation')
-                self.shot.anim.submit_blast.submit.run(self.shot.anim.submit_blast.submit.WITH_LAST_PARAM)
-                # self.shot.anim.submit_blast.submit.job_settings.paused.set(_paused)
-            else:
-                self.log.add_entry('Validate Scene', 'Configured to not submit blast...')
+
+            # OBSOLETE
+            # if self.on_validate_options.do_blast.get():
+            #     self.log.add_entry('Validate Scene', 'Submitting blast job.')
+            #     self.shot.anim.submit_blast.submit.reset()
+            #     self.shot.anim.submit_blast.submit.publish_message.set('<MAYAPY> Blast after anim validation')
+            #     self.shot.anim.submit_blast.submit.run(self.shot.anim.submit_blast.submit.WITH_LAST_PARAM)
+
             if self.on_validate_options.do_bake.get():
                 self.log.add_entry('Validate Scene', 'Submitting bake job.')
                 self.shot.bake.update_archive.submit.submit_from_anim_validation()

@@ -95,7 +95,7 @@ class CreateWorkFolderAction(flow.Action):
 
         path = os.path.join(self._folder.path.get(), self.folder_name.get())
         if os.path.exists(path):
-            self.message.set("<font color='red'>%r already exists</font>" % path)
+            self.message.set("<font color='#F05656'>%r already exists</font>" % path)
             return self.get_result(close=False)
         os.makedirs(path)
         os.makedirs(os.path.join(path, "SRC"))
