@@ -1383,7 +1383,7 @@ class HistoryGroupVersions(ReversionFileHistory):
 class HistoryGroup(flow.Object):
     _file = flow.Parent()
 
-    versions = flow.Child(HistoryGroupVersions)
+    versions = flow.Child(HistoryGroupVersions).ui(expanded=True)
 
     def columns(self):
         return self.versions.columns()
@@ -1408,7 +1408,7 @@ class OpenHistoryAction(flow.Action):
     ICON = 'time'
 
     _file = flow.Parent()
-    history = flow.Child(HistoryGroupVersions)
+    history = flow.Child(HistoryGroupVersions).ui(expanded=TrashWorkAction)
 
     OK = 'Close'
 

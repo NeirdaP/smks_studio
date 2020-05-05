@@ -199,6 +199,7 @@ class DisableCastingItemAction(SmksAction):
 
     def run(self, button):
         self._item.enabled.set(False)
+        return self.get_result(goto=self._item._casting.shot.oid())
 
 
 class EnableCastingItemAction(SmksAction):
@@ -209,6 +210,7 @@ class EnableCastingItemAction(SmksAction):
 
     def run(self, button):
         self._item.enabled.set(True)
+        return self.get_result(goto=self._item._casting.shot.oid())
 
 
 class CastingItem(SmksObject):
@@ -232,17 +234,17 @@ class CastingItem(SmksObject):
     _is_static_override = flow.Param(None)
     _use_shading_scene_override = flow.Param(None)
 
-    is_static = OverridableComputed().ui(editor='bool', label='Static',
-                                         tooltip='If checked the asset will be baked in one frame')
-    use_static_cache = OverridableComputed().ui(editor='bool',
-                                         tooltip='If checked the asset will be baked in one frame')
-    use_shading_scene = OverridableComputed().ui(editor='bool',
-                                           tooltip='If checked the asset will import shading scene in lighting')
+    with flow.group("Config"):
+        is_static = OverridableComputed().ui(editor='bool', label='Static',
+                                             tooltip='If checked the asset will be baked in one frame')
+        use_static_cache = OverridableComputed().ui(editor='bool',
+                                             tooltip='If checked the asset import static bake in lighting')
+        use_shading_scene = OverridableComputed().ui(editor='bool',
+                                               tooltip='If checked the asset will import shading scene in lighting')
 
     with flow.group('Simulation'):
         hair = flow.Child(CastedAssetHairTask)
-        needs_cfx = flow.Param('Default', NeedsCFXChoices)
-        cfx = flow.Child(CastedAssetCFXTask)
+        cfx = flow.Child(CastedAssetCFXTask).ui(expanded=True)
 
     def compute_child_value(self, child_value):
         from ..bank.asset import BakableAssetConfig
@@ -258,13 +260,6 @@ class CastingItem(SmksObject):
                 self.use_static_cache.set(asset.shad_anim.use_static_cache.get())
         else:
             super(CastingItem, self).compute_child_value(child_value)
-    
-    def get_maya_namespace(self, for_dept=None):
-        ns = self.namespace.get()
-        if not for_dept:
-            return ns
-        name, id = ns.split('_')
-        return '_'.join((name, 'For', for_dept, id))
 
     def get_anim_casting_infos(self):
         '''
@@ -303,26 +298,14 @@ class CastingItem(SmksObject):
     def get_usable(self):
         if not self.enabled.get():
             return False
-        try:
-            asset = self.asset.get()
-        except:
-            return False
-        try:
-            return asset.usable.get()
-        except:
-            return False
+        asset = self.asset.get()
+        return asset and asset.usable.get()
 
     def _get_asset_comment(self):
-        try:
-            asset = self.asset.get()
-        except:
-            return ''
-        try:
-            ret = asset.comment.get()
-        except:
-            return ''
-        else:
-            return str(ret or '').strip()
+        asset = self.asset.get()
+        if asset:
+            return str(asset.comment.get() or '').strip()
+        return ''
             
     def get_comments(self):
         item_comment = str(self.comment.get() or '').strip()
@@ -333,41 +316,17 @@ class CastingItem(SmksObject):
 
         return item_comment+asset_comment
     
-    def get_needs_cfx(self):
-        try:
-            asset = self.asset.get()
-        except:
-            return False
-
-        return (
-            self.needs_cfx.get() != 'Skipped'
-            and 
-            asset.asset_config.has_cfx.get()
-        )
-    
-    def get_namespaced_anim_override_caches(self):
-        try:
-            asset = self.asset.get()
-        except:
-            return []
-        
-        ret = {}
-        
-        base_namespace = self.namespace.get()
-
-        # Hair
-        # namespace_suffix = '_HAIR'
-        # -> no hair cache, it's VRAK managed...
-
-        #CFX
-        namespace_suffix = '_CFX'
-        if self.needs_cfx.get() != 'Skipped' and asset.asset_config.has_cfx.get():
+    def has_cfx(self):
+        if self.cfx.active.get():
             path = self.cfx.cfx_export.get_direct_read_path()
-            # only feed path that are ready to use:
-            if os.path.exists(path):
-                ret[base_namespace+namespace_suffix] = path
-            
-        return ret
+            return os.path.exists(path)
+        return False
+
+    def get_namespace(self, suffix=''):
+        return self.namespace.get() + suffix
+
+    def get_namespaced_cfx(self):
+        return self.cfx.cfx_set_name.get(), self.cfx.cfx_export.get_direct_read_path()
 
     def get_namespaced_static_caches(self):
         try:
@@ -697,17 +656,6 @@ class Casting(SmksMap):
             if name.startswith(asset.name()+'_id'):
                 return True
         return False
-
-    def get_maya_namespaces(self, for_dept=None):
-        '''
-        Used by the Bake files.
-        The for_dept param can be None or a string like 'Anim' (used by the old pipe)
-        '''
-        ret = []
-        for namespace in self.mapped_names():
-            casting_item = self.get_mapped(namespace)
-            ret.append(casting_item.get_maya_namespace(for_dept))
-        return ret
     
     def get_anim_casting_infos(self, usable_only=True):
         '''
@@ -751,23 +699,14 @@ class Casting(SmksMap):
         '''
         Returns a list of (namespaced) camera names usable for render.
         '''
-        ret = [casting_item.get_render_cam_name() for casting_item in self.mapped_items()]
+        ret = [casting_item.get_render_cam_name() for casting_item in self.mapped_items() if casting_item.asset.get()]
         return [ i for i in ret if i is not None ]
-    
-    def get_cfx_asset_namespaces(self):
-        '''
-        Returns a list of namespace (asset_idX) that requires a CFX scene.
-        '''
-        ret = [casting_item.namespace.get() for casting_item in self.mapped_items() if casting_item.get_needs_cfx()]
-        return ret
-    
-    def get_namespaced_anim_override_caches(self):
-        '''
-        Returns a list of alembic files with shapes that should replace the ones from anim bake.
-        (Path is VALID and in the repo)
-        '''
-        ret = {}
-        [ret.update(casting_item.get_namespaced_anim_override_caches()) for casting_item in self.mapped_items()]
+
+    def get_asset_namespaces(self, suffix=''):
+        ret = []
+        for casting_item in self.mapped_items():
+            if casting_item.asset.get().asset_config.has_cfx.get():
+                ret.append(casting_item.get_namespace(suffix))
         return ret
 
     def get_namespaced_static_caches(self):

@@ -64,10 +64,7 @@ class CastedTask(Task):
 def get_casted_path_basename(Object):
     ext = Object.path_extension()
     ext = ext and ('.'+ext) or ''
-    
-    asset_namespace = Object._casted_asset_task._casting_item.namespace.get()
-    task_name = Object._casted_asset_task.name()
-    
+
     shot = Object._casted_asset_task.shot
     seq = shot.sequence
     film = seq.film
@@ -76,7 +73,7 @@ def get_casted_path_basename(Object):
     seq_name = seq.name()
     film_name = film.name()
     
-    return film_name+'_'+seq_name+'_'+shot_name+'-'+asset_namespace+'_'+task_name+'-'+Object.name()+ext 
+    return film_name+'_'+seq_name+'_'+shot_name+'_'+Object.name()+ext
     
 class CastedTaskVrakStage(VrakStage):
 
@@ -84,6 +81,7 @@ class CastedTaskVrakStage(VrakStage):
 
     def path_basename(self):
         return get_casted_path_basename(self)
+
 
 class CastedTaskAlembicArchive(AlembicArchive):
     
