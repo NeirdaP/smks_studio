@@ -12,6 +12,7 @@ class _CopyCatValue(SessionValue):
 
 
 class OverrideValueAction(flow.Action):
+    SHOW_IN_PARENT_INLINE = False
 
     _parent = flow.Parent(2)
     _value = flow.Parent()

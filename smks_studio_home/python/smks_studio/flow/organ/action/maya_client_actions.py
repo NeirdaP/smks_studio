@@ -772,6 +772,8 @@ class MayaLibraryView(LibraryView):
 
 
 class InitMayaSettings(flow.Action):
+    ICON = 'settings'
+
     _maya_edit = flow.Parent(2)
 
     def needs_dialog(self):
@@ -787,6 +789,7 @@ class InitMayaSettings(flow.Action):
 
 
 class OpenLibraryBrowserAction(flow.Action):
+    ICON = 'supalib'
 
     _scene = flow.Parent(2)
     _context = flow.Parent()
@@ -809,6 +812,8 @@ class OpenLibraryBrowserAction(flow.Action):
 
 
 class SupaSaveClientAction(flow.Action):
+
+    ICON = 'rvs_publish'
 
     _scene_parent = flow.Parent(2)
 
@@ -864,6 +869,7 @@ class MayaContext(flow.Object):
 
 
 class AddToBKSNAction(flow.Action):
+    ICON = 'selection_set_add'
     _scene = flow.Parent(2)
 
     def needs_dialog(self):
@@ -882,6 +888,8 @@ class AddToBKSNAction(flow.Action):
 
 
 class RemoveFromBKSNAction(flow.Action):
+    ICON = 'selection_set_remove'
+
     _scene = flow.Parent(2)
 
     def needs_dialog(self):

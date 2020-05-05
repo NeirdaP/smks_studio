@@ -369,9 +369,11 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
         raise ValueError('The folder for alembic archive does not exists: %r' % (alembic_path,))
 
     maya.open_scene(anim_scene, maya_settings, messager)
-    maya.bake_sets_to_shape_transforms(attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager)
-    maya.bake(alembic_write_path, bksn_set_patterns, with_cams=True, messager=messager)
-    
+    to_bake = maya.bake_sets_to_shape_transforms(attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager)
+    start, end, step, nb_frames = maya.get_bake_range(messager)
+    bksn_shapes = maya.get_selection_set_shapes(bksn_set_patterns, skip_layout=True, messager=messager)
+    maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager, with_cams=True, start=start, end=end)
+
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
 

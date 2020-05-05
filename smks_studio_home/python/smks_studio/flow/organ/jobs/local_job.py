@@ -166,7 +166,7 @@ class LocalJob(flow.Action):
         self._process = None
 
     def compute_child_value(self, child_value):
-        if child_value == self.log_filename:
+        if child_value is self.log_filename:
             self.log_filename.set(self.get_log_filename())
 
     def get_environment_namespace(self):
@@ -337,7 +337,7 @@ class LocalJob(flow.Action):
     def summary(self):
         status = self.status.get()
         if status == self.ERROR_STATUS:
-            status = "<font color='red'>%s</font>" % status
+            status = "<font color='#F05656'>%s</font>" % status
         return "%s: <b>Progression</b>=%d%% <b>Status</b>=%s" % \
                (self._jobs.name(), self.progress.get(), status)
 
@@ -555,8 +555,13 @@ class RunJobAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        if self.force.get():
-            self._get_jobs(button).unlock(1)
+
+        jobs = self._get_jobs(button)
+        if isinstance(jobs, SingleRunningJobs):
+            if self.force.get():
+                self._get_jobs(button).unlock(1)
+            else:
+                self._get_jobs(button).unlock(5)
         job = self._get_jobs(button).create_job()
         job.show_console.set(bool(self.show_console.get()))
         self._configure_job(job, button)
