@@ -397,6 +397,7 @@ def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked
 
     maya.open_new_scene(cooked_scene, maya_settings, messager)
 
+    maya._ensure_alembic_loaded()
     for input in inputs:
         path = input["path"]
         namespace = input.get('namespace')
