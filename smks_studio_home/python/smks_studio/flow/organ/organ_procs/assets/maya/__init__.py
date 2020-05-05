@@ -285,10 +285,20 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
 
 def get_selection_shapes(messager, selection_set_patterns=[]):
     import maya.cmds
-    return get_shapes(maya.cmds.ls(selection=True), messager, selection_set_patterns)
+    return get_shapes_to_export(maya.cmds.ls(selection=True), messager, selection_set_patterns)
 
 
-def get_shapes(objects, messager, selection_set_patterns=[]):
+def get_shapes(objects, messager):
+    import maya.cmds  # @UnresolvedImport
+    from . import roots
+
+    objects = objects + (maya.cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    to_export = set(maya.cmds.ls(objects, shapes=True, geometry=True) or [])
+    messager('  get %r shape(s).' % (len(to_export)))
+    return to_export
+
+
+def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
     import maya.cmds  # @UnresolvedImport
     from . import roots
 
@@ -697,7 +707,7 @@ def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, message
         except:
             messager('  !!! Set %r not found, skipped !!!' % (set_name,))
             continue
-        geometries = get_shapes(maya.cmds.sets(set_name, q=True), messager)
+        geometries = get_shapes_to_export(maya.cmds.sets(set_name, q=True), messager)
         messager('    got %r shape(s).' % (len(geometries),))
         transforms = maya.cmds.listRelatives(geometries, p=True, path=True, f=True)
         for tr in transforms or []:
@@ -795,7 +805,7 @@ def set_vray_selection_attributes(nodes, messager):
             continue  # set on roots only
         if len(maya.cmds.listRelatives(node, children=True) or []) == 1:
             continue  # set on container
-        vray_attribute = maya.cmds.ls(node, shortNames=True)[0].split(':', 1)[-1].split('_', 1)[0].slit('|', 1)[-1]
+        vray_attribute = maya.cmds.ls(node, shortNames=True)[0].rsplit(':', 1)[-1].split('_', 1)[0].rsplit('|', 1)[-1]
         if not vray_attribute:
             continue
 
@@ -844,7 +854,7 @@ def export_alembic_cache(alembic_path, objects, messager, with_cams=False, start
         maya.cmds.select(maya.cmds.ls(type='camera'), add=True)
 
     messager("%r %r" % (objects, selection_set))
-    objects = get_shapes(objects, messager, selection_set)
+    objects = get_shapes_to_export(objects, messager, selection_set)
     maya.cmds.select(objects, replace=True)
 
     try:
@@ -946,13 +956,20 @@ def change_namespace(dag_path, new_namespace):
 def replace_namespace(dag_path, original_namespace, new_namespace):
     if not new_namespace or new_namespace == ':':
         new_namespace = ''
+    else:
+        new_namespace = new_namespace + ':'
 
     names = []
     for name in dag_path.split('|'):
-        prefix, name = name.rsplit(':', 1)
+        if not name:
+            continue
+        if ':' in name:
+            prefix, name = name.rsplit(':', 1)
+        else:
+            prefix = ''
         if original_namespace in prefix:
             prefix = new_namespace
-        names.append('%s:%s' % (prefix, name))
+        names.append('%s%s' % (prefix, name))
     return '|'.join(names)
 
 
@@ -962,7 +979,7 @@ def find_matching_objects(dag_path, original_namespace, target_namespace):
     target_path = replace_namespace(dag_path, original_namespace, target_namespace)
     target_wide_path = replace_namespace(dag_path, original_namespace, target_namespace + ':*')
     targets = maya.cmds.ls([target_path, target_wide_path])
-    return targets
+    return [target for target in targets if target != dag_path]
 
 
 def find_matching_shape(shape_path, namespace, messager):
@@ -1029,7 +1046,10 @@ def add_vray_user_attrs(dag, messager, *attrs_values):
 
 def get_shape_parent(shape):
     import maya.cmds #@UnresolvedImport
-    return maya.cmds.listRelatives(shape, parent=True, fullPath=True)[0]
+    result = maya.cmds.listRelatives(shape, parent=True, fullPath=True)
+    if result:
+        return result[0]
+    return ''
 
 
 def reparent_under_group(parent, group_name, to_move):
@@ -1070,11 +1090,25 @@ def replace_shapes_with_override_cache(override_cache, namespace, hide_only, roo
             maya.cmds.delete(anim_shape)
 
 
+def clean_unsed_transforms(dag_object):
+    import maya.cmds # @UnresolvedImport
+
+    parent = dag_object
+    while parent:
+        if maya.cmds.listRelatives(parent, allDescendents=True):
+            break
+        to_delete = parent
+        parent = get_shape_parent(parent)
+        maya.cmds.delete(to_delete)
+
+
 def process_replacement(to_replace_namespace, replacer_namespace, delete_existing, visited, messager):
     import maya.cmds # @UnresolvedImport
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
+    replacer_list = get_shapes(replacer_list, messager)
     for replacer in replacer_list:
+        replacer = get_shape_parent(replacer)
         objects = find_matching_objects(replacer, replacer_namespace, to_replace_namespace)
         to_replace = None
         for object in objects:
@@ -1089,7 +1123,14 @@ def process_replacement(to_replace_namespace, replacer_namespace, delete_existin
         visited.add(to_replace)
         copy_attrs(to_replace, replacer, messager)
         # add_vray_user_attrs(replacer, messager, namespace)
-        # reparent_under_group(parent, to_replace_namespace, get_shape_parent(replacer))
+        to_replace_parent = get_shape_parent(to_replace)
+        if to_replace_parent:
+            messager("Parenting %r to %r" % (replacer, to_replace_parent))
+            replacer_parent = get_shape_parent(replacer)
+            maya.cmds.parent(replacer, to_replace_parent)
+
+            clean_unsed_transforms(replacer_parent)
+
         if delete_existing:
             maya.cmds.delete(to_replace)
         else:
