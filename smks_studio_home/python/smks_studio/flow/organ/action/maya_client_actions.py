@@ -815,7 +815,7 @@ class SupaSaveClientAction(flow.Action):
 
     ICON = 'rvs_publish'
 
-    _scene_parent = flow.Parent(2)
+    _task = flow.Parent(2)
     _context = flow.Parent()
 
     publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
@@ -830,6 +830,9 @@ class SupaSaveClientAction(flow.Action):
             return False
         return True
 
+    def needs_dialog(self):
+        return True
+
     def get_buttons(self):
         try:
             ok, message = self._context.sanity_check()
@@ -842,7 +845,7 @@ class SupaSaveClientAction(flow.Action):
         return [self.CANCEL, self.OK]
 
     def _get_publish_action(self):
-        return self._scene_parent.scene.publish
+        return self._task.scene.publish
 
     def run(self, button):
         if button == self.CANCEL:
@@ -876,7 +879,11 @@ class MayaContext(flow.Object):
         return self.library
 
     def sanity_check(self):
-        pass
+        """
+        :return: a boolean which indicate if the scene can be published or not and a
+        message explaining why
+        """
+        return True, "No Sanity Check"
 
 
 class AddToBKSNAction(flow.Action):
