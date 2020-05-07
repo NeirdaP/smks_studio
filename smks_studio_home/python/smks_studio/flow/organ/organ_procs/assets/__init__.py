@@ -48,6 +48,13 @@ def init_maya_scene(scene_filename, publish_message, messager=None):
     return init_file(scene_filename, publish_message, default_content, messager)
 
 
+def open_new_scene(scene_filename, maya_settings, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.open_new_scene(scene_filename, maya_settings, messager)
+
+
 def save_maya_scene(scene_filename='', messager=None):
     messager = messager or print_message
 
@@ -74,6 +81,19 @@ def update_setup(mod_filename, setup_filename, publish_message, messager=None):
     ok = utils.copy_file_and_publish(mod_filename, setup_filename, publish_message, also_validate=True, messager=messager)
     if ok:
         messager('Setup Scene Updated.')
+
+
+def make_cam(name, messager=None):
+    messager = messager or print_message
+
+    from third_party.smks_core.utils.maya import camera as cam_utils
+    from . import maya
+
+    root = maya.create_transform("CAMERA_ROOT")
+
+    messager("Make Default Camera...")
+    cam, cam_shape = cam_utils.create_rigged_camera(name)
+    maya.reparent(cam, root)
 
 
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
@@ -146,72 +166,6 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
     maya.add_reference(setup_scene, 'Setup', messager)
     
     maya.save_scene(messager)
-
-#def hooked_update_for_anim(
-#        maya_settings, 
-#        setup_scene,
-#        hook_filename,
-#        asset_oid, 
-#        to_bake_set_name, 
-#        for_anim_scene, 
-#        messager,
-#    ):
-#    messager = messager or print_message
-#    
-#    from . import maya
-#    if not maya.is_mayapy(messager):
-#        raise Exception('You must be in maya to execute %s.update_for_anim' % (__name__,))
-#
-#    if hook_filename is not None:
-#        try:
-#            hook = utils.wild_import(hook_filename)
-#        except:
-#            import traceback
-#            traceback.print_exc()
-#            raise Exception(
-#                'Error on wild import from %r :/' % (
-#                    hook_filename
-#                )
-#            )
-#    else:
-#        class Hook:
-#            def pre_reap(self, oid, messager): pass
-#            def post_reap(self, oid, messager): pass
-#        hook = Hook()
-#        
-#        
-#    # init a reversionned file if it does not exists yet:
-#    utils.ensure_file_exists(for_anim_scene, add_to_reversion=True, messager=messager)
-#    
-#    maya.open_scene(setup_scene, maya_settings, messager)
-#
-#    try:
-#        hook.pre_reap(asset_oid, messager)
-#    except:
-#        import traceback
-#        traceback.print_exc()
-#        raise Exception(
-#            'Error on pre_reap hook from %r :/' % (
-#                hook_filename
-#            )
-#        )
-#        
-#    maya.reap_setup_for_anim(to_bake_set_name, messager)
-#
-#    try:
-#        hook.post_reap(asset_oid, messager)
-#    except:
-#        import traceback
-#        traceback.print_exc()
-#        raise Exception(
-#            'Error on pre_reap hook from %r :/' % (
-#                hook_filename
-#            )
-#        )
-#    
-#    maya.save_scene_as(for_anim_scene, messager)
-#    
-#    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
 
 
 def update_for_anim(maya_settings, setup_scene,
