@@ -9,7 +9,7 @@ from ..blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
 from ....action.edit_action import ExploreEditAction
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....action.maya_client_actions import MayaContext
+from ....action.maya_client_actions import MayaContext, SupaSaveClientAction
 from ....file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ....utils.python import get_call_script
 
@@ -228,10 +228,17 @@ class ShowPlayBlastManager(anim.ShowPlayBlastManager):
         return self._task.cfx
 
 
+class CFXSupaSaveClientAction(SupaSaveClientAction):
+
+    def _get_publish_action(self):
+        return self._task.cfx.publish
+
+
 class CFXSceneTools(MayaContext):
-    
+
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
+    supa_save = flow.Child(CFXSupaSaveClientAction)
 
 
 class CFXPlayBlastGroup(PlayBlastGroup):
