@@ -899,16 +899,16 @@ class VSL_Displacement(GeomWithTargets, VSL_Plugin_MIXIN):
         if plugins:
             displacement = self.get_displacement_plugin(cook_context)
             if displacement is None:
-                cook_context.log('No material found. Failing...')
+                cook_context.log('No displacement found. Failing...')
                 return
 
-            cook_context.log('Material found: %r %r', displacement.type(), displacement.name())
+            cook_context.log('displacement found: %r %r', displacement.type(), displacement.name())
 
             with cook_context.log_section('Setting displacement on %d nodes.', len(plugins)):
                 for node_plugin in plugins:
                     self._assign_displacement(node_plugin, displacement, cook_context)
         else:
-            cook_context.log('No target node found for shader %r', self.shader)
+            cook_context.log('No target nodes found. Failing...')
 
     def _get_target_plugins_from_vsl(self, cook_context):
         with cook_context.log_section('Finding target nodes using VSL stored assignations'):
