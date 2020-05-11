@@ -613,7 +613,10 @@ class MayaEnvironment(Environment):
         for path in self.smks_core_path.get().split(';'):
             PYTHONPATH.append(os.path.abspath(path))
 
-        for path in self.get_value(self.additionnal_python_path).split(';'):
+        additionnal_path = self.additionnal_python_path.get()
+        if not isinstance(additionnal_path, list):
+            additionnal_path = additionnal_path.split(';')
+        for path in additionnal_path:
             PYTHONPATH.append(os.path.abspath(path))
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
