@@ -853,8 +853,7 @@ class PlayBlastManager(object):
             labelFontSize=hud_options.get('labelFontSize', 'large')
         )
 
-        #--- lower right
-        
+        # --- lower right
         hud_cb_name = 'organ_hud_lr_cb'
         hud_lr_display_name = 'organ_hud_lr_button'
         m_first, m_last = self.get_montage_range()
