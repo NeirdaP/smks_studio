@@ -385,6 +385,13 @@ def create_set(name, messager):
         import maya.cmds  # @UnresolvedImport
         maya.cmds.sets(name=name)
 
+
+def add_objects_to_set(objects, set_name, messager):
+    import maya.cmds  # @UnresolvedImport
+    maya.cmds.select(objects)
+    add_selection_to_set(set_name, messager)
+
+
 def add_selection_to_set(name, messager):
     import maya.cmds  # @UnresolvedImport
 
@@ -395,6 +402,7 @@ def add_selection_to_set(name, messager):
         maya.cmds.sets(selected, addElement=name)
     except:
         maya.cmds.sets(name=name)
+
 
 def remove_selection_from_set(name, messager):
     import maya.cmds  # @UnresolvedImport

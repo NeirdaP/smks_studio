@@ -617,10 +617,13 @@ You can use some special tokens:
         self._cam.render_cam_name.set(self._cam.get_default_render_camera_name())
 
 
-class CamAssetConfig(NoHairAssetConfig):
+class CamAssetConfig(BakableAssetConfig):
 
     render_cam_name = flow.Param('AnimBake:%(AssetName)s')
     reset_render_cam_name = flow.Child(ResetRenderCamName)
+
+    has_hair = flow.Param(False).ui(editor='bool').ui(editable=False)
+    has_cfx = flow.Param(False).ui(editor='bool').ui(editable=False)
 
     def get_default_render_camera_name(self):
         return 'AnimBake:%(AssetName)s'
@@ -648,11 +651,11 @@ class MakeCamJob(MayaLocalJob):
 
         setup_scene.do_add_to_reversion()
         assets_module.open_new_scene(setup_scene.path(), maya_settings)
-        assets_module.make_cam(cam_name)
+        cam_root = assets_module.make_cam(cam_name)
+        assets_module.add_to_bksn([cam_root], self._cam.asset_config.get_bksn_set_name())
         assets_module.save_maya_scene(setup_scene.path())
         setup_scene.do_publish("Init Cam", True)
         self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)
-
 
     def get_maya_settings(self):
         return self._cam.get_maya_settings_dict()

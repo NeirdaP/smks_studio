@@ -94,6 +94,7 @@ def make_cam(name, messager=None):
     messager("Make Default Camera...")
     cam, cam_shape = cam_utils.create_rigged_camera(name)
     maya.reparent(cam, root)
+    return root
 
 
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
@@ -125,6 +126,13 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
     maya.open_new_scene(setup_filename, maya_settings, messager)
     maya.import_file(body_template, '', messager, preserve_references=True)
     maya.save_scene(messager)
+
+
+def add_to_bksn(objects, bksn_set_name, messager=None):
+    from . import maya
+    messager = messager or print_message
+
+    maya.add_objects_to_set(objects, bksn_set_name, messager)
 
 
 def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, messager=None):
