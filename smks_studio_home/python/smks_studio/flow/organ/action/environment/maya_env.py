@@ -4,6 +4,7 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.values.user_value import CustomizableParam
+from smks_kabaret.values.overridable import OverridableComputed
 
 from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments, MusterTemplate
 
@@ -522,8 +523,9 @@ class MayaEnvironment(Environment):
     DEFAULT_VERSION = "2015"
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
+    smks_core_path = CustomizableParam(None)
     muster_template = flow.Param("Maya VRay", MusterTemplate)
-    additionnal_python_path = CustomizableParam([])
+    additionnal_python_path = CustomizableParam("")
     project_tools_path = flow.Computed()
     maya_project_path = flow.Computed()
     user_away_path = flow.Computed()
@@ -532,6 +534,12 @@ class MayaEnvironment(Environment):
 
     def __init__(self, parent, name):
         super(MayaEnvironment, self).__init__(parent, name)
+        if self.smks_core_path.get() is None:
+            import third_party
+            smks_core_path = os.path.dirname(third_party.__file__)
+            smks_core_path = os.path.abspath(smks_core_path)
+            self.smks_core_path.set_default_value(os.path.abspath(smks_core_path))
+            self.smks_core_path.set(os.path.abspath(smks_core_path))
         if self.version.get():
             self.update_paths()
 
@@ -559,8 +567,7 @@ class MayaEnvironment(Environment):
         return super(MayaEnvironment, self).child_value_changed(child_value)
 
     def update_paths(self):
-        if not self.additionnal_python_path.get():
-            pass  # 'P:\DEV\Releases\SupaOpt\current\Maya\Maya%s\python\lib\site-packages'
+        pass
 
     def install_folder_name(self):
         return "Autodesk/Maya"
@@ -603,11 +610,10 @@ class MayaEnvironment(Environment):
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
 
-        import third_party
-        smks_core_path = os.path.dirname(third_party.__file__)
-        PYTHONPATH.append(os.path.abspath(smks_core_path))
+        for path in self.smks_core_path.get().split(';'):
+            PYTHONPATH.append(os.path.abspath(path))
 
-        for path in self.get_value(self.additionnal_python_path):
+        for path in self.get_value(self.additionnal_python_path).split(';'):
             PYTHONPATH.append(os.path.abspath(path))
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
