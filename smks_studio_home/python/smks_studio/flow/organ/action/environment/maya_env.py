@@ -603,9 +603,9 @@ class MayaEnvironment(Environment):
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
 
-        import third_party.smks_core as smks_core
-        smks_core_path = os.path.dirname(smks_core.__file__)
-        PYTHONPATH.append(os.path.abspath(os.path.dirname(smks_core_path)))
+        import third_party
+        smks_core_path = os.path.dirname(third_party.__file__)
+        PYTHONPATH.append(os.path.abspath(smks_core_path))
 
         for path in self.get_value(self.additionnal_python_path):
             PYTHONPATH.append(os.path.abspath(path))
