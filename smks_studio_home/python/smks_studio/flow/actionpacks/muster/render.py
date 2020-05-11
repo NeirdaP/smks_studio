@@ -187,7 +187,7 @@ class SubmitRenderAction(flow.Action):
             return
 
         if not os.path.isfile(self.muster_group.get_scene_path()) or not os.path.isfile(self.muster_group.get_vrak_path()):
-            self.message.set("<font color='red'>Files are not set !</font>")
+            self.message.set("<font color='#F05656'>Files are not set !</font>")
             return self.get_result(close=False)
 
         first, last, step = self.muster_group.get_frame_range()

@@ -65,7 +65,7 @@ class EditNewsAction(EditAction):
     def get_buttons(self):
         self.at_date.set(NewsChoice.get_default())
         if not can_edit():
-            self.message.set("<font color='red'>You're not allow to edit this... Fucking dummy... !</font>")
+            self.message.set("<font color='#F05656'>You're not allow to edit this... Fucking dummy... !</font>")
             return [self.CANCEL]
         self.message.set("Edit news:")
         return ['Open']
@@ -92,7 +92,7 @@ class EnableNews(flow.Action):
     def get_buttons(self):
         self.at_date.set(NewsChoice.get_default(only_disable=True))
         if not can_edit():
-            self.message.set("<font color='red'>You're not allow to edit this... Fucking dummy... !</font>")
+            self.message.set("<font color='#F05656'>You're not allow to edit this... Fucking dummy... !</font>")
             return [self.CANCEL]
         self.message.set("Edit news:")
         return [self.CANCEL, self.OK]
@@ -149,7 +149,7 @@ class AddNewsAction(EditAction):
 
     def get_buttons(self):
         if not can_edit():
-            self.message.set("<font color='red'>You're not allow to edit this... Fucking dummy... !</font>")
+            self.message.set("<font color='#F05656'>You're not allow to edit this... Fucking dummy... !</font>")
             return [self.CANCEL]
         self.message.set("Edit new news:")
         return ['Open']
@@ -180,7 +180,7 @@ underline
 <u>Underline</u>
 
 colored
-<font color='red'>red</font>
+<font color='#F05656'>red</font>
 
 title
 <div class="title">title</div> or <h2>title of level 2</h2>
@@ -211,7 +211,7 @@ class OpenNewsAction(ExploreEditAction):
 
     def get_buttons(self):
         if not can_edit():
-            self.message.set("<font color='red'>You're not allow to edit this... Fucking dummy... !</font>")
+            self.message.set("<font color='#F05656'>You're not allow to edit this... Fucking dummy... !</font>")
             return [self.CANCEL]
         self.message.set("Edit new news:")
         return ['Open']

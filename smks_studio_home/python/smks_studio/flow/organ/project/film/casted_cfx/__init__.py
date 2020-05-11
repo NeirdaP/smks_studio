@@ -119,6 +119,8 @@ class GoToLastExportJobAction(flow.Action):
 
 class CastedAssetCFXTask(CastedTask):
 
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/cfx'
+
     ICON = 'cfx'
     _shot = flow.Parent(3)
 

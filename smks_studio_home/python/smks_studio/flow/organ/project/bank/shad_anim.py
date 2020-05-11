@@ -453,7 +453,7 @@ class ShadAnim(AssetTask):
     on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     
     for_anim_scene = flow.Child(ForAnimScene)
-    rumba_node = flow.Child(ForAnimRumbaNode)
+    rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
     static_cache = flow.Child(ActorStaticCache)
     use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
     publish = flow.Child(PublishAll).ui(hidden=True)
