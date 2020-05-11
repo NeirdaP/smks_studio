@@ -313,6 +313,8 @@ def get_current_vrak_app():
 
 
 class OpenVrak(MayaToolActionScript):
+
+    ICON = 'vrak'
     
     _lighting = flow.Parent(3)
         
@@ -335,6 +337,7 @@ def do_reboot_vrak():
 
 
 class RebootVrak(MayaToolActionScript):
+    ICON = 'vrak'
 
     def needs_dialog(self):
         return False
@@ -650,7 +653,7 @@ class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
-    vrak_tools = flow.Child(MayaContextVrakTools)
+    vrak_tools = flow.Child(MayaContextVrakTools).ui(expanded=True)
 
 
 class MayaWorkCaseContextTools(MayaContextTools):
