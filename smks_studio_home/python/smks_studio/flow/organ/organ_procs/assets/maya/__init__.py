@@ -385,6 +385,13 @@ def create_set(name, messager):
         import maya.cmds  # @UnresolvedImport
         maya.cmds.sets(name=name)
 
+
+def add_objects_to_set(objects, set_name, messager):
+    import maya.cmds  # @UnresolvedImport
+    maya.cmds.select(objects)
+    add_selection_to_set(set_name, messager)
+
+
 def add_selection_to_set(name, messager):
     import maya.cmds  # @UnresolvedImport
 
@@ -395,6 +402,7 @@ def add_selection_to_set(name, messager):
         maya.cmds.sets(selected, addElement=name)
     except:
         maya.cmds.sets(name=name)
+
 
 def remove_selection_from_set(name, messager):
     import maya.cmds  # @UnresolvedImport
@@ -1057,6 +1065,12 @@ def reparent_under_group(parent, group_name, to_move):
     maya.cmds.parent(to_move, group)
 
 
+def reparent(to_move, parent):
+    import maya.cmds  # @UnresolvedImport
+
+    maya.cmds.parent(to_move, parent)
+
+
 def replace_shapes_with_override_cache(override_cache, namespace, hide_only, root_namespace, messager):
     '''
     Replace shapes in the scene with those coming from the given alembic.
@@ -1477,6 +1491,11 @@ def ls(filter, showNamespace=False, **kwargs):
         return result
 
 
+def create_transform(name, parent=''):
+    import maya.cmds as cmds
+    return cmds.createNode("transform", n=name, p=parent)
+
+
 def create_template_sky():
     import maya.cmds as cmds
 
@@ -1572,6 +1591,11 @@ def render_vray(output, width, height, format='png'):
 
 
 def create_template_camera(targets):
+    """
+    Make a camera which look at the targets
+    :param targets: list of maya objects
+    :return: camera_transform, camera_shape
+    """
     import maya.cmds as cmds
 
     cameras = cmds.camera()
@@ -1589,6 +1613,28 @@ def create_template_camera(targets):
             panel = model_panel
             break
     cmds.modelPanel(panel, edit=True, camera=camera)
+    return cameras
+
+
+def create_rigged_camera(name):
+    """
+    Make a camera which look at the targets
+    :param name: name of the camera to create
+    :return: camera_transform, camera_shape
+    """
+    import maya.cmds as cmds
+
+    ratio = cmds.getAttr("defaultResolution.deviceAspectRatio")
+
+    cameras = cmds.camera(aspectRatio=ratio, focalLength=50,
+                          nearClipPlane=0.001, farClipPlane=10000, farFocusDistance=30.2354,
+                          orthographicWidth=30, displayResolution=True, centerOfInterest=47.41)
+    camera = cameras[0]
+    cmds.setAttr("%s.translateX" % camera, -7)
+    cmds.setAttr("%s.translateY" % camera, 10)
+    cmds.setAttr("%s.translateZ" % camera, 7)
+    cmds.viewLookAt(camera, pos=(0, 5, 0))
+    cameras[0] = cmds.rename(cameras[0], name)  # rename here because camera() add an id at the end of the name
     return cameras
 
 

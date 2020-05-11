@@ -103,7 +103,7 @@ class NatronEnv(object):
         PYTHONPATH.append(self.get_smks_studio_home())
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
         
-        # We will be using this to run nuke processes
+        # We will be using this to run nuke extra_processes
         self._env['NATRON'] = self.find_natron_exe()
         
         NATRON_PATH = []

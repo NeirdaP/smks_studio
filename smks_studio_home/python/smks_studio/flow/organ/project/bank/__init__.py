@@ -8,7 +8,7 @@ from smks_kabaret.flow import SmksObject, SmksMap
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
 
-from .asset import Asset, Char, Prop, Set, LightSet, Cam, DEFAULT_CAM_CONTENT, _CrossProjectAssetRef_
+from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
 from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
@@ -84,7 +84,6 @@ class CreateCamAction(_CreateAssetAction):
     ASSET_TYPE = Cam
 
     def run(self, button):
-        import time
         if button == self.CANCEL:
             return
         asset_name = self.asset_name.get()
@@ -93,24 +92,8 @@ class CreateCamAction(_CreateAssetAction):
             return result
         asset = self._assets.get_mapped(asset_name)
         asset.usable.set(True)
-        for_anim_scene = asset.shad_anim.for_anim_scene
-        for_anim_scene.do_add_to_reversion()
-        env = for_anim_scene.maya_edit.get_environment()
-        if not env:
-            raise RuntimeError("Maya environment is not set correctly ! Please refer to your lead.")
-        time.sleep(2)  # delay for server acknowledgement
-        camera_name = "render_%s" % asset_name.lower()
-        with open(for_anim_scene.filename.get(), 'w') as fp:
-            fp.write(
-                env.empty_file_content(for_anim_scene.filename.get())
-            )
-            fp.write(
-                DEFAULT_CAM_CONTENT % dict(name=camera_name)
-            )
-        for_anim_scene.do_publish("Auto Cam Creation", True)
-        asset.asset_config.render_cam_name.set("AnimBake:%s" % camera_name)
+        asset.make_cam_action.run('')
         return result
-
 
 
 class AssetTypeChoice(flow.values.ChoiceValue):

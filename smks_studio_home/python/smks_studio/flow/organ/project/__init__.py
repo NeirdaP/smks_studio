@@ -138,6 +138,8 @@ class Team(flow.DynamicMap):
 
 
 class Supalib(SmksObject):
+    ICON = 'supalib'
+
     open_library = flow.Child(OpenLibraryBrowserAction)
     library = flow.Child(LibraryView).ui(hidden=True)
 

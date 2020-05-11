@@ -34,8 +34,6 @@ QToolButton[hide_arrow="true"]::menu-indicator {
 }
 
 QToolButton {
-    padding: 0;
-    margin: 3px;
     color: palette(button-text);
 }
 
@@ -66,23 +64,20 @@ QToolBar QLabel[image="true"] {
 QToolBar {
     background-color: palette(midlight);
     border-width: 0;
-    border-bottom: 5px solid;
+    border-bottom: 4px solid;
     border-color: palette(highlight);
-    padding: 2px;
 }
 
 QToolBar QPushButton {
     background-color: palette(midlight);
     border-width: 0;
     border-bottom: 2px solid palette(highlight);
-    padding: 2px;
-    margin: 2px;
+    margin: 3px;
 }
 
 QToolBar QToolButton {
     border-bottom: 2px solid palette(highlight);
-    padding: 3px;
-    margin: 0;
+    margin: 3px;
 }
 
 

@@ -624,7 +624,7 @@ class PublishSceneAction(_AbstractPublishAction):
 
     def get_buttons(self):
         if not self._file_object().is_reversionned.get() or not self._file_object().can_publish():
-            self.message.set("<font color=#F05656'>You Cannot Publish this, you have not the lock !</font>")
+            self.message.set("<font color='#F05656'>You Cannot Publish this, you have not the lock !</font>")
             return [self._CANCEL_BUTTON]
         if self._file.local_mode.get():
             return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]

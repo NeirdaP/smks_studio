@@ -22,6 +22,7 @@ from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
 from ..file.browsing.browser import ConvertVideoAction, PDPlayer
 from ..file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
+from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
 
 
 class EmptyMayaContext(MayaContext):
@@ -456,7 +457,11 @@ class Launchers(SmksObject):
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
     make_tx = flow.Child(MakeTXAction).ui(group='Others')
     make_tx_ui = flow.Child(MakeTXUIAction).ui(group='Others')
+    open_library = flow.Child(OpenLibraryBrowserAction).ui(group='Others')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
     natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
+
+    def get_library(self):
+        return get_default_library(self.root())

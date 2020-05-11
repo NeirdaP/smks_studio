@@ -11,6 +11,17 @@ from kabaret.app import resources
 from ...organ.action.edit_action import ExploreEditAction
 
 
+DEFAULT_LIBRAIRIES = "/Supalib/libraries"
+DEFAULT_LIBRARY = "SUPALIB"
+
+
+def get_default_library(flow_root):
+    library_root_object = flow_root.session().get_actor('Flow').get_object(DEFAULT_LIBRAIRIES)
+    if not isinstance(library_root_object, Libraries):
+        raise RuntimeError('Object<%s> is not a LibraryBrowser, we can\'t use it !')
+    return library_root_object.get_library(DEFAULT_LIBRARY)
+
+
 class Matcher(object):
     def __init__(self, attribute, value):
         self.attribute = attribute
@@ -206,9 +217,12 @@ class ThumbnailAction(flow.Action):
     _file = flow.Parent()
 
     def allow_context(self, context):
-        if isinstance(context, str):
-            return 'thumb' in context.lower()
-        return False
+        try:
+            from qtpy import QtWidgets
+        except Exception:
+            return False
+        else:
+            return context is not None and "thumb" in context
 
 
 class SetThumbnailFromSnapshotAction(ThumbnailAction):
@@ -464,7 +478,7 @@ class AssetList(flow.DynamicMap):
     @classmethod
     def _search_info_from(cls, data):
         search_info = []
-        for key, value in data.iteritems():
+        for key, value in data.items():
             if not key.startswith('_') and not key.startswith('#'):
                 search_info.append(str(value).lower())
         return ' '.join(search_info)
@@ -754,6 +768,19 @@ class HDRIList(ImagesList):
         return ['.jpg', '.jpeg', '.png', '.exr']
 
 
+class PythonScriptsList(AssetList):
+    CATEGORY = 'Sc'
+    ICON = 'python'
+
+    @classmethod
+    def default_editors(cls):
+        return ['Sublime Text']
+
+    @classmethod
+    def default_extensions(cls):
+        return ['.py', '.pyc']
+
+
 class Files(flow.Object):
 
     _folder = flow.Parent()
@@ -767,11 +794,12 @@ class Files(flow.Object):
     shaders = flow.Child(ShadersList)
     images = flow.Child(ImagesList)
     hdri = flow.Child(HDRIList).ui(label='HDRI')
-    favorites = flow.Child(AssetList)
+    py_script = flow.Child(PythonScriptsList).ui(label='HDRI')
+    # favorites = flow.Child(AssetList)
 
-    MODEL, ACTOR, IMAGE, SHADER, LIGHTS, HDR, FAVORITE = \
+    MODEL, ACTOR, IMAGE, SHADER, LIGHTS, HDR, PY_SCRIPT = \
         ModelsList.CATEGORY, ActorsList.CATEGORY, ImagesList.CATEGORY, \
-        ShadersList.CATEGORY, LightsList.CATEGORY, HDRIList.CATEGORY, 'F'
+        ShadersList.CATEGORY, LightsList.CATEGORY, HDRIList.CATEGORY, PythonScriptsList.CATEGORY
 
     def __init__(self, parent, name):
         super(Files, self).__init__(parent, name)
@@ -783,7 +811,7 @@ class Files(flow.Object):
         self.assets[self.IMAGE] = self.images
         self.assets[self.SHADER] = self.shaders
         self.assets[self.HDR] = self.hdri
-        self.assets[self.FAVORITE] = self.favorites
+        self.assets[self.PY_SCRIPT] = self.py_script
 
     def compute_child_value(self, child_value):
         if child_value is self.path:
@@ -964,7 +992,10 @@ class Library(flow.Object):
             try:
                 cat['style']['icon'] = resources.get('icons.gui', asset_list.ICON)
             except resources.NotFoundError:
-                pass
+                try:
+                    cat['style']['icon'] = resources.get('icons.flow', asset_list.ICON)
+                except resources.NotFoundError:
+                    pass
             cat['name'] = asset_list.name()
             categories.append(cat)
         return categories
@@ -1065,6 +1096,8 @@ class Libraries(flow.Map):
 
 class OpenLibraryBrowserAction(flow.Action):
 
+    ICON = 'supalib'
+
     _parent = flow.Parent()
 
     def __init__(self, parent, name):
@@ -1076,7 +1109,7 @@ class OpenLibraryBrowserAction(flow.Action):
     def allow_context(self, context):
         try:
             self._parent.get_library()
-        except:
+        except (NotImplemented, AttributeError):
             import logging
             logging.getLogger('kabaret.smks_studio').warning('get_library() is not implemented in %r, '
                                                              'cannot allow OpenLibraryBrowserAction' % self._parent)
@@ -1094,8 +1127,8 @@ class OpenLibraryBrowserAction(flow.Action):
 
 
 class LibraryView(flow.Object):
-    libraries = flow.Param('/Supalib/libraries')
-    library_name = flow.Param('SUPALIB')
+    libraries = flow.Param(DEFAULT_LIBRAIRIES)
+    library_name = flow.Param(DEFAULT_LIBRARY)
 
     def __init__(self, parent, name):
         super(LibraryView, self).__init__(parent, name)

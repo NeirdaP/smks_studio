@@ -12,6 +12,7 @@ from ...file.reversion_file import PublishScenesAction, ReversionFile
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
 from ...action.edit_action import ExtensionBasedEditAction
+from ...jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 
 from ..cloning import CloneAction
 
@@ -21,35 +22,6 @@ from .setup import Setup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
-
-
-DEFAULT_CAM_CONTENT = "createNode transform -n \"CAMERA_ROOT\";\n" \
-    "createNode transform -n \"%(name)s\" -p \"CAMERA_ROOT\";\n" \
-        "addAttr -ci true -sn \"CAM_INFO\" -ln \"CAM_INFO\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
-        "addAttr -ci true -sn \"NEAR_FAR\" -ln \"NEAR_FAR\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
-        "addAttr -ci true -sn \"FOCUS\" -ln \"FOCUS\" -min 0 -max 1 -en \"off:on\" -at \"enum\";\n" \
-        "setAttr \".t\" -type \"double3\" -40.5077 19.7361 14.7436 ;\n" \
-        "setAttr \".r\" -type \"double3\" -24.6 -70 0.0 ;\n" \
-        "setAttr -cb on \".CAM_INFO\" 1;\n" \
-        "setAttr -cb on \".NEAR_FAR\";\n" \
-        "setAttr -cb on \".FOCUS\";\n" \
-        "setAttr -cb on \".FrameDisplay\" 2;\n" \
-    "createNode camera -n \"%(name)sShapef\" -p \"%(name)s\";\n" \
-        "setAttr -k off \".v\";\n" \
-        "setAttr \".rnd\" no;\n" \
-        "setAttr \".cap\" -type \"double2\" 1.6797 0.945 ;\n" \
-        "setAttr \".ff\" 0;\n" \
-        "setAttr \".ovr\" 1.3;\n" \
-        "setAttr \".fl\" 50.0;\n" \
-        "setAttr \".ncp\" 0.001;\n" \
-        "setAttr \".fcp\" 100000;\n" \
-        "setAttr \".fd\" 30.2354;\n" \
-        "setAttr \".coi\" 47.41062;\n" \
-        "setAttr \".ow\" 30;\n" \
-        "setAttr \".imn\" -type \"string" "%(name)s1\";\n" \
-        "setAttr \".den\" -type \"string" "%(name)s1_depth\";\n" \
-        "setAttr \".man\" -type \"string" "%(name)s1_mask\";\n" \
-        "setAttr \".dr\" yes;\n"
 
 
 class RemoveAssetAction(flow.Action):
@@ -390,7 +362,7 @@ class Asset(SmksObject, FolderMixin):
     shad_render = flow.Child(ShadRender)
     shad_anim = flow.Child(ShadAnim).ui(label='Actor')
 
-    extras = flow.Child(ExtraSourcesFolder)
+    extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
 
@@ -420,6 +392,15 @@ class Asset(SmksObject, FolderMixin):
 
     def get_settings(self):
         return self.bank.settings
+
+    def get_maya_settings(self):
+        return self.get_settings().maya
+
+    def get_maya_settings_dict(self):
+        return self.get_settings().get_maya_settings_dict()
+
+    def get_image_settings(self):
+        return self.get_settings().image
 
     def _sync_with_disk(self, logger, recursive=False):
         self.usable.set(True)
@@ -636,10 +617,13 @@ You can use some special tokens:
         self._cam.render_cam_name.set(self._cam.get_default_render_camera_name())
 
 
-class CamAssetConfig(NoHairAssetConfig):
+class CamAssetConfig(BakableAssetConfig):
 
     render_cam_name = flow.Param('AnimBake:%(AssetName)s')
     reset_render_cam_name = flow.Child(ResetRenderCamName)
+
+    has_hair = flow.Param(False).ui(editor='bool').ui(editable=False)
+    has_cfx = flow.Param(False).ui(editor='bool').ui(editable=False)
 
     def get_default_render_camera_name(self):
         return 'AnimBake:%(AssetName)s'
@@ -652,6 +636,53 @@ class CamAssetConfig(NoHairAssetConfig):
         )
         return self.render_cam_name.get() % tokens
 
+
+class MakeCamJob(MayaLocalJob):
+
+    _cam = flow.Parent(2)
+
+    def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+
+        setup_scene = self._cam.setup.scene
+        maya_settings = self.get_maya_settings()
+        # image_settings = self.get_image_settings()
+        cam_name = "render_%s" % self._cam.name().lower()
+
+        setup_scene.do_add_to_reversion()
+        assets_module.open_new_scene(setup_scene.path(), maya_settings)
+        cam_root = assets_module.make_cam(cam_name)
+        assets_module.add_to_bksn([cam_root], self._cam.asset_config.get_bksn_set_name())
+        assets_module.save_maya_scene(setup_scene.path())
+        setup_scene.do_publish("Init Cam", True)
+        self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)
+
+    def get_maya_settings(self):
+        return self._cam.get_maya_settings_dict()
+
+    def get_image_settings(self):
+        return self._cam.get_image_settings()
+
+
+class MakeCamJobs(SingleRunningJobs):
+
+    def mapped_type(cls):
+        return MakeCamJob
+
+
+class SubmitMakeCamJob(RunJobAction):
+
+    _cam = flow.Parent()
+
+    def _configure_job(self, job, button):
+        pass
+
+    def _get_jobs(self, button):
+        return self._cam.make_cam_jobs
+
+
 class Cam(Asset):
 
+    make_cam_jobs = flow.Child(MakeCamJobs).ui(hidden=True)
+    make_cam_action = flow.Child(SubmitMakeCamJob).ui(label="Initialise Camera")
     asset_config = flow.Child(CamAssetConfig)

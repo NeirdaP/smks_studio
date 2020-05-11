@@ -169,7 +169,7 @@ class SetupSourceChoice(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return cls.MOD
+        return cls.MOD_REF
 
 
 class InitializeSetupAction(RunJobAction):

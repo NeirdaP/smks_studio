@@ -1,3 +1,5 @@
+import functools
+
 from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret.app.ui.gui.widgets.editors import editor_factory
@@ -28,7 +30,7 @@ class Form(QtWidgets.QFrame):
         self.form_layout.addItem(item)
 
 
-class FileViewer(QtWidgets.QWidget):
+class FileViewer(QtWidgets.QDialog):
 
     class Editor(QtWidgets.QWidget):
 
@@ -86,10 +88,6 @@ class FileViewer(QtWidgets.QWidget):
 
         self.main_layout = QtWidgets.QVBoxLayout()
         self.setLayout(self.main_layout)
-
-        self.hide_button = QtWidgets.QPushButton("hide")
-        self.hide_button.clicked.connect(self.hide)
-        self.main_layout.addWidget(self.hide_button)
 
         self.thumbnail_label = QtWidgets.QLabel(self)
         self.thumbnail_label.setMinimumSize(self.width_step * 0.8, self.width_step * 0.8)
@@ -208,7 +206,7 @@ class FileViewer(QtWidgets.QWidget):
             editor.setToolTip(text)
             if ui_data.get('hidden', False):
                 editor.setHidden(True)
-            editor.clicked.connect(lambda _oid=data['oid']: self.run_action(_oid))
+            editor.clicked.connect(functools.partial(self.run_action, data["oid"]))
             action_btns.append(editor)
             actions_path.append(path)
 
@@ -232,7 +230,7 @@ class FileViewer(QtWidgets.QWidget):
                 if not isinstance(icon, tuple):
                     icon = ('icons.flow', icon)
                 action.setIcon(get_icon(icon))
-            action.triggered.connect(lambda _oid=data['oid']: self.run_action(_oid))
+            action.triggered.connect(functools.partial(self.run_action, data['oid']))
             self.thumbnail_actions.append(action)
         for action in self.thumbnail_actions:
             self.addAction(action)
@@ -335,7 +333,7 @@ class FileViewer(QtWidgets.QWidget):
             if isinstance(event, QtGui.QMouseEvent):
                 if event.type() == QtGui.QMouseEvent.MouseButtonRelease:
                     menu = QtWidgets.QMenu(self.thumbnail_label)
-                    menu.addActions(self.actions())
+                    menu.addActions(self.thumbnail_actions)
                     menu.exec_(event.globalPos())
                     return False
         return super(FileViewer, self).eventFilter(source, event)

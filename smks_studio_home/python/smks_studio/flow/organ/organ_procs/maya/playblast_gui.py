@@ -339,10 +339,10 @@ class PlayBlastParams(CtrlWidget):
         self.playblast_panel = parent
         
         self.scale_options = (
-            ('Full',1.0),
-            ('50%',0.5),
-            ('33%',1/3.0),
-            ('25%',0.25),
+            ('Full', 1.0),
+            ('50%', 0.5),
+            ('33%', 1/3.0),
+            ('25%', 0.25),
         )
         
         self.bg_color_options = (

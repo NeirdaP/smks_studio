@@ -48,7 +48,7 @@ class Shots(shot_module.Shots):
 
 class Sequence(seq_module.Sequence):
 
-    shots = flow.Child(Shots)
+    shots = flow.Child(Shots).ui(expanded=True)
     source_files = flow.Child(FolderBrowser)
 
 
@@ -76,7 +76,7 @@ class Film(film_module.Film):
 
     bank = flow.Child(film_module.Film.bank.related_type).ui(hidden=True)
     batches = flow.Child(FilmBatches)
-    sequences = flow.Child(Sequences)
+    sequences = flow.Child(Sequences).ui(expanded=True)
 
 
 class Films(film_module.Films):

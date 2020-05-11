@@ -360,7 +360,8 @@ class Muster(SmksObject):
             '--kwargs', '%s' % json.dumps(kwargs).replace('"', muster_worker.double_quote_token),
             '%s' % script_path,
         ]
-        process = subprocess.Popen(args, env=muster_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        process = subprocess.Popen(args, env=muster_env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True)
         try:
             out = self.watch_process(process)
         except RuntimeError:
