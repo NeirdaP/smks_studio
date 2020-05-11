@@ -522,13 +522,15 @@ class SequenceBABPDPlayer(BABPDPlayer):
             bab_shots.append((0, layout.blast.folder.get_valid_dirname(), info))
 
             for shot in self._sequence.shots.mapped_items():
+                path, colorspace = shot_folder_getter(shot)
                 info = dict(
+                    colorspace=colorspace,
                     frame_start=shot.montage.first.get()-1-start,
                     frame_count=shot.montage.nb_frames.get(),
                     frame_rate=fps
                 )
                 shot_index = shot.montage.index.get()
-                bab_shots.append((shot_index, shot_folder_getter(shot), info))
+                bab_shots.append((shot_index, path, info))
         return OrderedDict((
             (x[1], x[2]) for x in sorted(bab_shots, key=lambda x: x[0])
         ))
