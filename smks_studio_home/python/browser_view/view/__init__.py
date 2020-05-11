@@ -303,7 +303,8 @@ class FileBrowser(ScrollArea):
         self._loading_index = 0
         self.page_count = 20
 
-        self.thumb_size = 150
+        screen_geometry = self.parent().geometry()
+        self.thumb_size = screen_geometry.height() * 0.2
 
         self.context_menu = QtWidgets.QMenu(self)
         self.context_menu.addAction('Refresh', self.refresh)
@@ -565,7 +566,7 @@ class FileBrowser(ScrollArea):
         super(FileBrowser, self).resizeEvent(event)
 
     def update_size(self, size):
-        self.thumb_size = max(100, min(200, (size.width() - 50) / 5))
+        self.thumb_size = max(75, min(200, size.height()*0.2))
         if self.files:
             for i in range(1, self.flowLayout.count()):
                 self.flowLayout.itemAt(i).widget().set_thumb_size(self.thumb_size)
@@ -700,6 +701,8 @@ class BrowserView(DockedView):
         super(BrowserView, self).__init__(session, view_id, hidden, area)
 
     def _build(self, top_parent, top_layout, main_parent, header_parent, header_layout):
+        screen_geometry = top_parent.geometry()
+
         self.categories_buttons = QtWidgets.QButtonGroup(self)
         buttons_box = QtWidgets.QWidget(main_parent)
         self.buttons_layout = QtWidgets.QHBoxLayout()
@@ -711,14 +714,15 @@ class BrowserView(DockedView):
         self.object_menu = QtWidgets.QMenu(title="*", parent=self.menubar)
         self.menubar.addMenu(self.object_menu)
         self.object_toolbar = QtWidgets.QToolBar()
-        self.object_toolbar.setMinimumHeight(50)
-        self.object_toolbar.setIconSize(QtCore.QSize(40, 40))
-        self.object_toolbar.setContentsMargins(5,5,5,5)
-        self.object_toolbar.setStyleSheet("QToolBar{border-bottom: 1px solid #555555;}")
+        height = screen_geometry.height()*0.05
+        self.object_toolbar.setMinimumHeight(height*0.7)
+        self.object_toolbar.setIconSize(QtCore.QSize(height*0.6, height*0.6))
+        self.object_toolbar.setContentsMargins(2, 2, 2, 2)
+        # self.object_toolbar.setStyleSheet("QToolBar{border-bottom: 1px solid #555555;}")
 
         self._filter_edit = FilterLineEdit(main_parent, ('icons.gui', 'search'))
         self._filter_edit.setMaximumWidth(500)
-        self._filter_edit.setMinimumHeight(30)
+        self._filter_edit.setMinimumHeight(height*0.8)
         self._filter_edit.setPlaceholderText('Search...')
         self._filter_edit.setText("*")
         self._filter_edit.editingFinished.connect(self._on_filter_change)
@@ -742,7 +746,7 @@ class BrowserView(DockedView):
         top_layout.addWidget(self.nav_oid, 95)
 
         lo = QtWidgets.QVBoxLayout()
-        lo.setContentsMargins(15, 10, 15, 10)
+        lo.setContentsMargins(10, 5, 10, 5)
         lo.setSpacing(5)
         lo.addWidget(self.object_toolbar)
         lo.addStretch(2)
@@ -755,8 +759,6 @@ class BrowserView(DockedView):
         lo.addLayout(ho, 10)
         lo.addSpacerItem(QtWidgets.QSpacerItem(10,10))
         lo.addWidget(self._file_list, 60)
-        lo.addWidget(self._viewer, 15)
-        self._viewer.hide()
 
         main_parent.setLayout(lo)
 
@@ -791,7 +793,7 @@ class BrowserView(DockedView):
                                   "background-color:#404540;"
                                   "}"
                                   )
-        buttons_box.setFixedHeight(80)
+        buttons_box.setMaximumHeight(height)
         self._filter_edit.update_button_size()
 
     def _on_filter_change(self):
@@ -854,9 +856,6 @@ class BrowserView(DockedView):
         self.buttons_layout.addStretch(10)
         for btn in self.categories_buttons.buttons():
             btn.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-            btn.setMaximumSize(75, 75)
-            if not btn.text():
-                btn.setIconSize(btn.maximumSize() * 0.8)
             self.buttons_layout.addWidget(btn, 30)
             btn.setCheckable(True)
         self.buttons_layout.addStretch(10)
@@ -881,10 +880,13 @@ class BrowserView(DockedView):
     def on_current_change(self):
         if self._file_list.current_item():
             self._viewer.set_item(self._file_list.current_item().category, self._file_list.current_item().file)
-            self._viewer.show()
+            if not self._viewer.isVisible():
+                pos = self._viewer.pos()
+                self._viewer.setVisible(True)
+                if not pos.isNull():
+                    self._viewer.move(pos)
         else:
             self._viewer.reset()
-            self._viewer.hide()
 
     def can_goto(self, oid):
         return self._oid_navigation_enabled
@@ -918,6 +920,13 @@ class BrowserView(DockedView):
         self.check_current_object()
         # self._on_nav_changed()
         self.refresh()
+
+    def resizeEvent(self, event):
+        for button in self.categories_buttons.buttons():
+            height = button.parent().height()
+            button.setMaximumSize(height, height)
+            if not button.text():
+                button.setIconSize(button.maximumSize() * 0.8)
 
     def receive_event(self, event, data):
         if not self.isVisible() or not self.current_context():

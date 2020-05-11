@@ -194,11 +194,11 @@ class Film(SmksObject, FolderMixin):
 
 
 class PrintFilm(Film):
-    sequences = flow.Child(PrintSequences)
+    sequences = flow.Child(PrintSequences).ui(expanded=True)
 
 
 class RumbaFilm(Film):
-    sequences = flow.Child(RumbaSequences)
+    sequences = flow.Child(RumbaSequences).ui(expanded=True)
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):
