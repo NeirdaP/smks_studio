@@ -664,6 +664,10 @@ class Sequences(SmksMap, FolderMixin):
         sequence.index.set(len(self))
         return sequence
 
+    def mapped_items(self, page_num=0, page_size=None):
+        items = super(Sequences, self).mapped_items(page_num, page_size)
+        return sorted(items, key=lambda item:item.index.get())
+
     def path_basename(self):
         return ''
 
