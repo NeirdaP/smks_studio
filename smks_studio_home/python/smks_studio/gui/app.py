@@ -289,7 +289,7 @@ class Run_Action(Cmd):
             exc_type, exc_value, exc_traceback = sys.exc_info()
             d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
             logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
-                                                           (self.oid, e.__class__.__name__, unicode(e.args)),
+                                                           (self.oid, e.__class__.__name__, unicode(' '.join(e.args))),
                                                            extra=d)
 
 
@@ -987,13 +987,17 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         if not current_view:
             return
 
-        if self._current_view and self._current_view != current_view:
-            self._current_view.setProperty("current", False)
-            self._current_view.style().polish(self._current_view)
-        self._current_view = current_view
-        if self._current_view:
-            self._current_view.setProperty("current", True)
-            self._current_view.style().polish(self._current_view)
+        try:
+            if self._current_view and self._current_view != current_view:
+                self._current_view.setProperty("current", False)
+                self._current_view.style().polish(self._current_view)
+            self._current_view = current_view
+            if self._current_view:
+                self._current_view.setProperty("current", True)
+                self._current_view.style().polish(self._current_view)
+        except RuntimeError:
+            # Internal C++ object already deleted :/
+            self._current_view = None
 
     def current_view(self):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView

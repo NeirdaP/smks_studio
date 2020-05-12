@@ -144,6 +144,8 @@ class MakeTx(Util):
             for node in nodes:
                 for param in node.params(onlyExisting=True):
                     value = node.get(param)
+                    if isinstance(value, vray.pluginoutput.PluginOutput):
+                        value = value.plugin
                     if isinstance(value, vray.plugin.Plugin):
                         if value.type() == "TexBitmap":
                             if value.name() not in tex_bitmaps:
@@ -161,9 +163,12 @@ class MakeTx(Util):
                     src_upper = os.path.basename(path).upper()
                     if any((texture_type in src_upper for texture_type in ["_RGB", "_DIFFUSE"])):
                         input_space = "Utility - sRGB - Texture"
-                    # if any((texture_type in src_upper for texture_type in ["_DISPLACE", "_HEIGHT", "_IOR"])):
-                    #     input_space = "Utility - Raw"
-                    #     output_space = "Utility - Raw"
+                    if any((texture_type in src_upper for texture_type in ["_SPECULAR"])):
+                        input_space = "Utility - Linear - sRGB"
+                        output_space = "Utility - Linear - sRGB"
+                    if any((texture_type in src_upper for texture_type in ["_GLOSSINESS"])):
+                        input_space = "Utility - Raw"
+                        output_space = "Utility - Raw"
 
                 if 'KABARET_PROJECTS':
                     path = path.replace('/WORK/', '/System/RVS/Repo/')
@@ -173,6 +178,7 @@ class MakeTx(Util):
                     new_path = self.prepare_map(path, cook_context, input_space=input_space, output_space=output_space)
                 if os.path.isdir(os.path.dirname(new_path)):
                     bitmap_buffer.set('file', new_path)
+                print(input_space, output_space)
                 if input_space:
                     converted_bitmap = vray.utils.create('TexOCIO', "Converted_"+bitmap_buffer.name())
                     converted_bitmap.set('basemap', tex_bitmap)
