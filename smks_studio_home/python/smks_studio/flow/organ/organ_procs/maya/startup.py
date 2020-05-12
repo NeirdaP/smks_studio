@@ -320,7 +320,11 @@ def install_env():
         return
 
     print("Install environment: %r" % os.environ['KABARET_ENVIRONMENT_OID'])
-    _SESSION.cmds.Flow.call(os.environ['KABARET_ENVIRONMENT_OID'], 'install', (), {})
+    try:
+        _SESSION.cmds.Flow.call(os.environ['KABARET_ENVIRONMENT_OID'], 'install', (), {})
+    except:
+        import traceback
+        traceback.print_exc()
 
 
 def generic_init():
