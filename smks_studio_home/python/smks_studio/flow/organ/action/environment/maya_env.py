@@ -534,12 +534,6 @@ class MayaEnvironment(Environment):
 
     def __init__(self, parent, name):
         super(MayaEnvironment, self).__init__(parent, name)
-        if self.smks_core_path.get() is None or not os.path.isdir(self.smks_core_path.get()):
-            import third_party
-            smks_core_path = os.path.dirname(third_party.__file__)
-            smks_core_path = os.path.abspath(smks_core_path)
-            self.smks_core_path.revert_to_default()
-            self.smks_core_path.set_default_value(os.path.abspath(smks_core_path))
         if self.version.get():
             self.update_paths()
 
@@ -610,7 +604,13 @@ class MayaEnvironment(Environment):
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
 
-        for path in self.smks_core_path.get().split(';'):
+        smks_core_path = self.smks_core_path.get()
+        if not smks_core_path or not os.path.exists(smks_core_path):
+            import third_party
+            smks_core_path = os.path.dirname(third_party.__file__)
+            smks_core_path = os.path.abspath(smks_core_path)
+
+        for path in smks_core_path.split(';'):
             PYTHONPATH.append(os.path.abspath(path))
 
         additionnal_path = self.additionnal_python_path.get()
