@@ -538,9 +538,8 @@ class MayaEnvironment(Environment):
             import third_party
             smks_core_path = os.path.dirname(third_party.__file__)
             smks_core_path = os.path.abspath(smks_core_path)
-            self.smks_core_path.set(None)
+            self.smks_core_path.revert_to_default()
             self.smks_core_path.set_default_value(os.path.abspath(smks_core_path))
-            self.smks_core_path.set(os.path.abspath(smks_core_path))
         if self.version.get():
             self.update_paths()
 
