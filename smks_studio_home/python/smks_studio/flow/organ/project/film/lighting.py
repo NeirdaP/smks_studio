@@ -25,89 +25,6 @@ from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAss
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoice, LayerChoice
 
 
-def init_lighting(worker, log_filename, maya_settings, first, last, lighting_scene,
-                  do_scene_init, force_scene_init, inputs, replacements_namespaces,
-                  vrak_casting_stage, vrak_stage, do_stage_init, force_stage_init,
-                  do_casting_init, force_casting_init):
-    import os
-    from smks_studio.flow.organ.organ_procs import assets as assets_module
-    from smks_studio.flow.organ.organ_procs import utils as utils
-
-    worker.set_log_filename(log_filename)
-
-    worker.message('INIT LIGHTING:')
-    worker.message('    do scene: %r' % (do_scene_init,))
-    worker.message('    scene exists: %r' % (os.path.exists(lighting_scene),))
-    worker.message('    force scene: %r' % (force_scene_init,))
-    worker.message('    do stage: %r' % (do_stage_init,))
-    worker.message('    casting stage exists: %r' % (os.path.exists(vrak_casting_stage),))
-    worker.message('    stage exists: %r' % (os.path.exists(vrak_stage),))
-    worker.message('    force stage: %r' % (force_stage_init,))
-
-    nb_steps = 6
-    step = 0
-
-    if do_scene_init:
-        do_it = True
-        forced = False
-        if os.path.exists(lighting_scene):
-            forced = True
-            if not force_scene_init:
-                step += 3
-                worker.set_progress(step, nb_steps, 'Lighting Scene exists, skipping Init.')
-                do_it = False
-
-        if do_it:
-            step += 1
-            worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
-            assets_module.init_lighting_scene(
-                maya_settings, lighting_scene,
-                first, last, inputs, replacements_namespaces,
-                worker.message
-            )
-
-            assets_module.handle_baked_assignations(worker.message)
-            assets_module.save_maya_scene(lighting_scene, worker.message)
-
-            step += 1
-            worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
-            utils.publish_file(lighting_scene, 'Initialized', True, worker.message)
-
-            step += 1
-            if not forced: # reset render setting only for first init of lighting scene.
-                worker.set_progress(step, nb_steps, 'Initializing Render Settings After First Lighting Initialization.')
-                worker.action.reset_render_settings()
-
-    if do_casting_init:
-        do_it = True
-        if os.path.exists(vrak_casting_stage):
-            if not force_casting_init:
-                step += 1
-                worker.set_progress(step, nb_steps, 'VRAK Casting Stage exists, skipping Init.')
-                do_it = False
-        if do_it:
-            step += 1
-            worker.set_progress(step, nb_steps, 'Initializing VRAK Casting Stage.')
-            worker.action.do_casting_stage_init()
-
-    if do_stage_init:
-        do_it = True
-        if os.path.exists(vrak_stage):
-            if not force_stage_init:
-                step += 1
-                worker.set_progress(step, nb_steps, 'VRAK Stage exists, skipping Init.')
-                do_it = False
-        if do_it:
-            step += 1
-            worker.set_progress(step, nb_steps, 'Initializing VRAK Stage.')
-            worker.action.do_casting_stage_file_init()
-
-    # This must be called to trigger next jobs in the pipeline:
-    step += 1
-    worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_lighting()
-
-
 class InitMode(flow.values.ChoiceValue):
 
     INIT_IF_MISSING = 'Initialize if missing'
@@ -145,13 +62,17 @@ class InitLightingJob(MayaLocalJob):
         env_dict["OCIO"] = str(settings.get("ocio_config_file", ''))
         return env_dict
 
-    def _build_script(self):
-        from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
+    def run_job(self, worker):
+        self.init_lighting(worker)
+
+    def init_lighting(self, worker):
+        import os
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.organ.organ_procs import utils as utils
+
         first, last = self.get_range()
         lighting_scene = self.get_lighting_scene()
         cooked_path = self.get_cooked_path()
-        vrak_casting_stage = self.get_vrak_casting_stage()
-        vrak_stage = self.get_vrak_stage()
         inputs, replacements = self.get_inputs_and_replacements()
 
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
@@ -159,28 +80,84 @@ class InitLightingJob(MayaLocalJob):
         do_stage_init, force_stage_init = self.init_vrak.get_do_and_force()
 
         maya_settings = self.get_maya_settings()
-        
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_lighting,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            first=first, last=last,
-            lighting_scene=lighting_scene,
-            do_scene_init=do_scene_init,
-            force_scene_init=force_scene_init,
-            inputs=inputs,
-            replacements_namespaces=replacements,
-            vrak_casting_stage=vrak_casting_stage,
-            vrak_stage=vrak_stage,
-            do_stage_init=do_stage_init,
-            force_stage_init=force_stage_init,
-            do_casting_init=do_casting_init,
-            force_casting_init=force_casting_init
-        )
-        return def_script+'\n'+call_script
-    
+
+        worker.message('INIT LIGHTING:')
+        worker.message('    do scene: %r' % (do_scene_init,))
+        worker.message('    do stage: %r' % (do_stage_init,))
+
+        nb_steps = 6
+        step = 0
+
+        if do_scene_init:
+            do_it = True
+            forced = False
+            if os.path.exists(lighting_scene):
+                forced = True
+                if not force_scene_init:
+                    step += 3
+                    worker.set_progress(step, nb_steps, 'Lighting Scene exists, skipping Init.')
+                    do_it = False
+
+            if do_it:
+                step += 1
+                worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
+                assets_module.init_lighting_scene(
+                    maya_settings, lighting_scene,
+                    first, last, inputs, replacements,
+                    worker.message
+                )
+                try:
+                    self._lighting.hook_init_lighting()
+                except AttributeError as e:
+                    worker.message(str(e))
+
+                assets_module.handle_baked_assignations(worker.message)
+                assets_module.save_maya_scene(lighting_scene, worker.message)
+
+                step += 1
+                worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
+                utils.publish_file(lighting_scene, 'Initialized', True, worker.message)
+
+                step += 1
+                if not forced:  # reset render setting only for first init of lighting scene.
+                    worker.set_progress(step, nb_steps,
+                                        'Initializing Render Settings After First Lighting Initialization.')
+                    worker.action.reset_render_settings()
+
+        if do_casting_init:
+            step += 1
+            self.init_casting_vrak(worker, force_casting_init)
+
+        if do_stage_init:
+            step += 1
+            self.init_stage_vrak(worker, force_scene_init)
+
+        # This must be called to trigger next jobs in the pipeline:
+        step += 1
+        worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
+        worker.action.on_validated_lighting()
+
+    def init_casting_vrak(self, worker, force):
+        do_it = True
+        vrak_casting_stage = self.get_vrak_casting_stage()
+        if os.path.exists(vrak_casting_stage):
+            if not force:
+                do_it = False
+        if do_it:
+            worker.message('Initializing VRAK Casting Stage.')
+            worker.action.do_casting_stage_init()
+
+    def init_stage_vrak(self, worker, force):
+        vrak_stage = self.get_vrak_stage()
+
+        do_it = True
+        if os.path.exists(vrak_stage):
+            if not force:
+                do_it = False
+        if do_it:
+            worker.message('Initializing VRAK Stage.')
+            worker.action.do_casting_stage_file_init()
+
     def get_range(self):
         montage = self._lighting.shot.montage
         first = montage.first.get()
@@ -1334,6 +1311,9 @@ class Lighting(ShotTask):
 
     def products(self):
         return self.layers.products()
+
+    def hook_init_lighting(self):
+        print("No Hook")
 
     @classmethod
     def departments(cls):
