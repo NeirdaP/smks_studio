@@ -643,16 +643,19 @@ class MakeCamJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from third_party.smks_core.utils.rigging import cam as cam_rigging
+        from third_party.smks_core.utils.maya import cameras
 
         setup_scene = self._cam.setup.scene
         maya_settings = self.get_maya_settings()
-        # image_settings = self.get_image_settings()
-        cam_name = "render_%s" % self._cam.name().lower()
+        cam_name = self._cam.asset_config.get_render_camera_name().rsplit(':', 1)[-1]
 
         setup_scene.do_add_to_reversion()
         assets_module.open_new_scene(setup_scene.path(), maya_settings)
-        cam_root = assets_module.make_cam(cam_name)
-        assets_module.add_to_bksn([cam_root], self._cam.asset_config.get_bksn_set_name())
+        cam, cam_shape = cameras.create_default_camera(cam_name)
+        cam_rigging.rig_cam(cam_name)
+        assets_module.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
+
         assets_module.save_maya_scene(setup_scene.path())
         setup_scene.do_publish("Init Cam", True)
         self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)

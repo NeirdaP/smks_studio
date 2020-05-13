@@ -162,7 +162,7 @@ class MakeTx(Util):
                 if self.handle_color_space and color_space_config:
                     src_upper = os.path.basename(path).upper()
                     if any((texture_type in src_upper for texture_type in ["_RGB", "_DIFFUSE"])):
-                        input_space = "Utility - sRGB - Texture"
+                        input_space = "Utility - Linear - sRGB"
                     if any((texture_type in src_upper for texture_type in ["_SPECULAR"])):
                         input_space = "Utility - Linear - sRGB"
                         output_space = "Utility - Linear - sRGB"
@@ -186,6 +186,10 @@ class MakeTx(Util):
                     converted_bitmap.set('colorspace_in', output_space)
                     converted_bitmap.set('colorspace_out', output_space)
                     for node, param in affected_nodes:
-                        if node.get(param) == tex_bitmap:
+                        value = node.get(param)
+                        if value == tex_bitmap:
                             cook_context.debug_log("Replace %r by %r" % (tex_bitmap.name(), converted_bitmap.name()))
                             node.set(param, converted_bitmap)
+                        elif isinstance(value, vray.pluginoutput.PluginOutput):
+                            if value.plugin == tex_bitmap:
+                                node.set(param, converted_bitmap.output(value.param))

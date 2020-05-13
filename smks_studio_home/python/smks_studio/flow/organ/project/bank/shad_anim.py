@@ -99,7 +99,8 @@ class SubmitInitializeAction(RunJobAction):
     def do_init_from_setup(self):
         self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
         self.run('any button')
-        
+
+
 class InitializeJobs(SingleRunningJobs):
 
     @classmethod
@@ -108,6 +109,7 @@ class InitializeJobs(SingleRunningJobs):
 
     def _update_stats(self, message):
         message.set('No Statistic for shad anim init :/')
+
 
 class InitializeGroup(SmksObject):
 
@@ -119,33 +121,11 @@ class InitializeGroup(SmksObject):
     jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 
-def update_for_anim(worker, log_filename, maya_settings, setup_scene,
-                    bksn_set_name, for_anim_scene, rumba_node,
-                    bksn_static_set_name,  static_cache, static_cache_write_path,
-                    after_reap_script):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-
-    NB_STEPS = 3
-
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
-    got_some_static_stuff = assets_module.update_for_anim(
-        maya_settings, setup_scene, bksn_set_name, for_anim_scene, rumba_node,
-        bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
-        worker.message
-    )
-
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.set_use_static_cache(got_some_static_stuff)
-    worker.action.on_validated_for_anim()
-
-
 class UpdateForAnimJob(MayaLocalJob):
     
     _task_group = flow.Parent(2)
 
-    def _build_script(self):
+    def run_job(self, worker):
         setup_scene = self.get_setup_scene()
         for_anim_scene = self.get_for_anim_scene()
         rumba_node = self.get_rumba_node()
@@ -156,24 +136,13 @@ class UpdateForAnimJob(MayaLocalJob):
 
         project = self.root().project()
         maya_settings = self.get_maya_settings()
-        
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            update_for_anim, 
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            setup_scene=setup_scene,
-            bksn_set_name=bksn_set_name,
-            for_anim_scene=for_anim_scene,
-            rumba_node=rumba_node,
-            bksn_static_set_name=bksn_static_set_name,
-            static_cache = static_cache,
-            static_cache_write_path = static_cache_write_path,
-            after_reap_script = after_reap_script
-        )
-        return def_script+'\n'+call_script
-    
+
+        self._task_group.shad_anim.make_for_anim(worker, maya_settings, setup_scene,
+                                                   bksn_set_name, for_anim_scene,
+                                                   rumba_node, bksn_static_set_name,
+                                                   static_cache, static_cache_write_path,
+                                                   after_reap_script)
+
     def get_shad_anim_scene(self):
         return self._task_group.shad_anim.scene.filename.get()
 
@@ -462,6 +431,26 @@ class ShadAnim(AssetTask):
     last_job = flow.Child(GoToLastJobAction).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
+
+    def make_for_anim(self, worker, maya_settings, setup_scene,
+                        bksn_set_name, for_anim_scene, rumba_node,
+                        bksn_static_set_name,  static_cache, static_cache_write_path,
+                        after_reap_script):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+        NB_STEPS = 3
+
+        worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
+        got_some_static_stuff = assets_module.update_for_anim(
+            maya_settings, setup_scene, bksn_set_name, for_anim_scene, rumba_node,
+            bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
+            worker.message
+        )
+
+        # This must be called to trigger next jobs in the pipeline:
+        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+        worker.action.set_use_static_cache(got_some_static_stuff)
+        worker.action.on_validated_for_anim()
     
     def get_maya_context(self):
         return self.tools

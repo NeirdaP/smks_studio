@@ -18,6 +18,7 @@ from .film import Films
 from .film.batch import BatchesMap
 from .settings import Settings
 from .admin import Admin
+from .monkey_patch import MonkeyPatch
 from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
@@ -173,6 +174,8 @@ class OrganProject(SmksObject, FolderMixin):
     environments = flow.Child(EnvironmentManager)
     team = flow.Child(Team)
 
+    monkey_patch = flow.Child(MonkeyPatch)
+
     supalib = flow.Child(Supalib)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
@@ -197,6 +200,18 @@ class OrganProject(SmksObject, FolderMixin):
             self.thumbnail.set(project['settings'].get('thumbnail'))
         else:
             super(OrganProject, self).compute_child_value(child_value)
+
+    def get_object_monkey_patch(self, object):
+        override = self.monkey_patch.overrides.get_override(object.__class__)
+        if override:
+            return override.code.get()
+        return ''
+
+    def set_object_monkey_patch(self, object, code):
+        override = self.monkey_patch.overrides.get_override(object.__class__)
+        if not override:
+            override = self.monkey_patch.overrides.add_override(object.__class__)
+        override.code.set(code)
 
     def get_library(self):
         return self.supalib.library.get_library()
