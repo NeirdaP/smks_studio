@@ -83,20 +83,6 @@ def update_setup(mod_filename, setup_filename, publish_message, messager=None):
         messager('Setup Scene Updated.')
 
 
-def make_cam(name, messager=None):
-    messager = messager or print_message
-
-    from third_party.smks_core.utils.maya import camera as cam_utils
-    from . import maya
-
-    root = maya.create_transform("CAMERA_ROOT")
-
-    messager("Make Default Camera...")
-    cam, cam_shape = cam_utils.create_rigged_camera(name)
-    maya.reparent(cam, root)
-    return root
-
-
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
     messager = messager or print_message
 
