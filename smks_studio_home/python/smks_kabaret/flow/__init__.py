@@ -262,23 +262,26 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         return super(SmksMap, self)._get_mapped_item_type(mapped_name)
 
     def add_relation(self, name, relation):
-        relation = relation
         relation.name = name
         self._relations.append(relation)
         setattr(self, name, relation._create_object(self))
 
     def set_relation(self, name, new_relation):
+        new_relation.name = name
         try:
             del self._mng.children[name]
         except:
             pass
         _new_relations = []
-        new_relation.name = name
+        added = False
         for relation in self._relations:
             if relation.name == name:
                 _new_relations.append(new_relation)
+                added = True
             else:
                 _new_relations.append(relation)
+        if not added:
+            _new_relations.append(new_relation)
         self._relations = _new_relations
         setattr(self, name, new_relation._create_object(self))
 
