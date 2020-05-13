@@ -287,11 +287,14 @@ class UserType(flow.values.ChoiceValue):
     STRICT_CHOICES = False
     _user = flow.Parent()
 
-    ARTIST, LEAD_ARTIST, PROD, TECH, SUP, OTHER = 'Artist', 'Lead Artist', 'Prod', 'Tech', 'Sup', 'Other'
+    ARTIST, LEAD_ARTIST, TD, PROD, \
+    TECH, SUP, OTHER = 'Artist', 'Lead Artist', 'TD', 'Prod', 'Tech', 'Sup', 'Other'
+
     CHOICES = collections.OrderedDict([
         (OTHER, 0),
         (ARTIST, 1),
         (LEAD_ARTIST, 2),
+        (TD, 3),
         (PROD, 3),
         (SUP, 4),
         (TECH, 5)

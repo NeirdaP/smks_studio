@@ -127,6 +127,11 @@ class EditMonkeyPatch(flow.Action):
 
     CANCEL, OK = "Cancel", "Patch !"
 
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.TD)
+
     def needs_dialog(self):
         return True
 
