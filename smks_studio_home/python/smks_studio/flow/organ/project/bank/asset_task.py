@@ -69,7 +69,7 @@ class MayaTaskScene(MayaScene):
 
 class AssetTask(Task):
     
-    asset = flow.Parent()
+    asset = flow.Parent().ui(hidden=True)
 
     def get_settings(self):
         return self.asset.get_settings()
