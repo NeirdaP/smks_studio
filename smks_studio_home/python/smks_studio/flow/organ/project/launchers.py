@@ -429,6 +429,7 @@ class OpenVideoConverter(ConvertVideoAction):
 
 
 class Launchers(SmksObject):
+    monkey_patch = flow.Child(SmksObject).ui(hidden=True)
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     rumba = flow.Child(OpenEmptyRumbaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
