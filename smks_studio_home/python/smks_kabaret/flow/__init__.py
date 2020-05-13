@@ -143,7 +143,16 @@ class EditMonkeyPatch(flow.Action):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self.root().project().set_object_monkey_patch(self.object, self.code.get())
+        try:
+            _locals = locals()
+            _locals["self"] = self.object
+            six.exec_(self.code.get(), globals(), _locals)
+        except Exception as e:
+            import traceback
+            logging.getLogger("kabaret.smks_kabaret").error(traceback.format_exc())
+            return self.get_result(close=False)
+        else:
+            self.root().project().set_object_monkey_patch(self.object, self.code.get())
 
 
 class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)):
@@ -169,12 +178,6 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     def unit_test(self):
         raise NotImplementedError()
 
-    def add_child(self, name, related_type):
-        relation = flow.Child(related_type)
-        setattr(self, name, relation)
-        relation.name = name
-        self._relations.append(getattr(self, name))
-
     def add_relation(self, name, relation):
         relation = relation
         relation.name = name
@@ -196,6 +199,10 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         self._relations = _new_relations
         setattr(self, name, new_relation._create_object(self))
 
+    def set_method(self, name, function):
+        import types
+        setattr(self, name, types.MethodType(function, self))
+
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
 
@@ -209,6 +216,24 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 
 
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
+
+    monkey_patch = flow.Child(EditMonkeyPatch)
+
+    def __init__(self, parent, name):
+        super(SmksMap, self).__init__(parent, name)
+        try:
+            monkey_override = self.root().project().get_object_monkey_patch(self)
+        except Exception as e:
+            pass
+        else:
+            if monkey_override:
+                locals_dict = locals()
+                locals_dict['self'] = self
+                try:
+                    six.exec_(monkey_override, globals(), locals_dict)
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
 
     def unit_test(self):
         raise NotImplementedError()
@@ -235,6 +260,27 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         if not object_qualified_type_name:
             return self.mapped_type()
         return super(SmksMap, self)._get_mapped_item_type(mapped_name)
+
+    def add_relation(self, name, relation):
+        relation = relation
+        relation.name = name
+        self._relations.append(relation)
+        setattr(self, name, relation._create_object(self))
+
+    def set_relation(self, name, new_relation):
+        try:
+            del self._mng.children[name]
+        except:
+            pass
+        _new_relations = []
+        new_relation.name = name
+        for relation in self._relations:
+            if relation.name == name:
+                _new_relations.append(new_relation)
+            else:
+                _new_relations.append(relation)
+        self._relations = _new_relations
+        setattr(self, name, new_relation._create_object(self))
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):
