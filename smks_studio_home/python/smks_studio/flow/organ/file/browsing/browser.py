@@ -18,7 +18,7 @@ from ...action.edit_action import EditAction, ExploreEditAction, ExtensionBasedE
 from ...action.blender import BlenderEdit
 
 from ..video import VLC, QuickTime, MediaPlayerClassic, ConvertVideoAction
-
+from ..image import MakeTXUIAction
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 
@@ -154,6 +154,23 @@ class ImportFileAction(flow.Action):
             self._dest_directory.touch()
 
 
+class BrowserMakeTXUIAction(MakeTXUIAction):
+
+    _item = flow.Parent()
+    source = flow.SessionParam('').ui(editable=False)
+    destination = flow.SessionParam('').ui(editable=False)
+
+    def get_buttons(self):
+        path = self._item.path.get()
+        self.source.set(path)
+        self.destination.set(path)
+        return super(BrowserMakeTXUIAction, self).get_buttons()
+
+    def allow_context(self, context):
+        path = self._item.path.get()
+        return os.path.isdir(path)
+
+
 class Browser(smks_flow.SmksDynamicMap):
 
     ICON = 'folder'
@@ -163,6 +180,7 @@ class Browser(smks_flow.SmksDynamicMap):
     create_subfolder = flow.Child(CreateSubfolderAction)
     explore = flow.Child(ExploreBrowserAction)
     import_file = flow.Child(ImportFileAction)
+    make_tx = flow.Child(BrowserMakeTXUIAction)
 
     _copy_file_here = flow.Child(CopyFileToFolderConnectAction)
     _move_file_here = flow.Child(MoveFileToFolderConnectAction)
@@ -947,6 +965,23 @@ class MrViewerBABs(MrViewer):
         return [bab3]
 
 
+class BrowserItemMakeTXUIAction(MakeTXUIAction):
+
+    _item = flow.Parent()
+    source = flow.SessionParam('').ui(editable=False)
+    destination = flow.SessionParam('').ui(editable=False)
+
+    def get_buttons(self):
+        path = self._item.path.get()
+        self.source.set(path)
+        self.destination.set(path)
+        return super(BrowserItemMakeTXUIAction, self).get_buttons()
+
+    def allow_context(self, context):
+        path = self._item.path.get()
+        return os.path.isdir(path)
+
+
 class BrowserItem(flow.Object):
 
     pd_player = flow.Child(PDPlayer).ui(group='Image Viewers')
@@ -960,7 +995,8 @@ class BrowserItem(flow.Object):
     text_edit = flow.Child(TextEditAction).ui(label='Text Edit...', group='Select Action')
     explore = flow.Child(ExploreItem).ui(group='More Actions')
     import_file = flow.Child(ImportFileAction).ui(group='More Actions')
-    convert = flow.Child(ExportToVideoAction).ui(label='Convert to Video...', group='More Actions')
+    convert = flow.Child(ExportToVideoAction).ui(label='Convert to Video...', group='Conversion')
+    make_tx = flow.Child(BrowserItemMakeTXUIAction).ui(group="Conversion")
 
     path = flow.Computed()
     full_path = flow.Computed()
