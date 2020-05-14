@@ -268,7 +268,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def add_relation(self, name, relation):
         relation.name = name
-        self._relations = self._relations.copy()
+        self._relations = self._relations[:]  # cannot use list.copy before 3.3
         self._relations.append(relation)
         setattr(self, name, relation._create_object(self))
 
