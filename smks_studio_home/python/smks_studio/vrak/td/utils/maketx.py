@@ -161,14 +161,9 @@ class MakeTx(Util):
                 input_space = ''
                 if self.handle_color_space and color_space_config:
                     src_upper = os.path.basename(path).upper()
-                    if any((texture_type in src_upper for texture_type in ["_RGB", "_DIFFUSE"])):
-                        input_space = "Utility - Linear - sRGB"
-                    if any((texture_type in src_upper for texture_type in ["_SPECULAR"])):
-                        input_space = "Utility - Linear - sRGB"
-                        output_space = "Utility - Linear - sRGB"
-                    if any((texture_type in src_upper for texture_type in ["_GLOSSINESS"])):
-                        input_space = "Utility - Raw"
-                        output_space = "Utility - Raw"
+                    if any((texture_type in src_upper for texture_type in
+                            ["_RGB", "_DIFFUSE", "_BASECOLOR", "_SPECULAR"])):
+                        input_space = "Utility - Rec.709 - Camera"
 
                 if 'KABARET_PROJECTS':
                     path = path.replace('/WORK/', '/System/RVS/Repo/')
