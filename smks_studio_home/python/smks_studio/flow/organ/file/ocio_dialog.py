@@ -41,6 +41,7 @@ class OCIOConvertUi(QtWidgets.QDialog):
         ("ACEScg", "ACES - ACEScg"),
         ("ACES 2", "ACES - ACES2065-1"),
         ("Rec.709", "Utility - Linear - Rec.709"),
+        ("No Color Conversion", ''),
         ("SKIP", '')
     ])
 
@@ -96,11 +97,10 @@ class OCIOConvertUi(QtWidgets.QDialog):
                 combo_box.currentIndexChanged.connect(combo_box.itemDelegate().update_color)
                 combo_box.itemDelegate().update_color()
 
-            combo_box.setCurrentIndex(0)
-            if any((texture_type in texture_path for texture_type in ["_Glossiness", "_Height", "_ior"])):
-                combo_box.setCurrentIndex(1)
-            elif any((texture_type in texture_path for texture_type in ["_Normal"])):
-                combo_box.setCurrentIndex(2)
+            combo_box.setCurrentIndex(combo_box.count()-2)
+            upper_path = os.path.basename(texture_path).rsplit('.', 1)[0].upper()
+            if any((texture_type in upper_path for texture_type in ["_RGB", "_DIFF", "_SPEC", "_BASECOLOR"])):
+                combo_box.setCurrentIndex(0)
 
             label = "<b>%s</b> (%s)" % (os.path.basename(texture_path), texture_path)
             self.input_fields[texture_path] = combo_box

@@ -288,9 +288,12 @@ class MakeTXUIAction(SmksAction):
             if not destination_file.endswith('.tx'):
                 destination_file += '.tx'
             try:
+                colorspace = []
+                if input_space and output_space:
+                    colorspace += ["--colorconvert", input_space, output_space]
                 process = subprocess.Popen(["cmd", "/C", self.EXE, "-v", "-u", "--oiio", "--checknan", "--filter",
-                                            "lanczos3", "--colorconvert", input_space, output_space,
-                                            file, '-o', destination_file],
+                                            "lanczos3"] + colorspace +
+                                           [file, '-o', destination_file],
                                            env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 out, err = process.communicate()
                 if err:
