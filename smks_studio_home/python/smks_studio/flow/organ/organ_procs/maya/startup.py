@@ -27,6 +27,8 @@ def install_kabaret_client():
     from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView as _FlowContextView, FlowView
 
+    from smks_studio.gui.app import SmksFlow, SmksHomeRoot  # ugly should have its own package
+
     global _SESSION
 
     class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
@@ -301,6 +303,14 @@ def install_kabaret_client():
                 'cluster_connection',
                 cluter_name=self._cluster_actor.get_cluster_name()
             )
+
+        def _create_actors(self):
+            '''
+            Instanciate the session actors.
+            Subclasses can override this to install customs actors or
+            replace default ones.
+            '''
+            SmksFlow(self, CustomHomeRootType=SmksHomeRoot)
 
         def log(self, context, *words):
             if 'cluster' in context.lower():
