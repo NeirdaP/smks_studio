@@ -286,17 +286,17 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     maya.open_scene(layout_scene, None, messager)
     original_first, original_last = maya.get_range(messager)
     duration = last-first
+    start_frame_to_keep = first - duration * 0.5
+    end_frame_to_keep = last + duration * 0.5
     with maya.tempory_context():
-        start_frame_to_keep = first - duration * 0.5
-        end_frame_to_keep = first - duration * 0.5
         if shots_start_frame:
-            maya.remove_keys(0, start_frame_to_keep, messager)
+            maya.remove_keys(1, start_frame_to_keep, messager)
             maya.remove_keys(end_frame_to_keep + 1, original_last * 2, messager)
             try:
                 maya.shift_keys(int(first-duration*0.5), int(last+duration*0.5), shots_start_frame-first, messager)
             except RuntimeError as e:
                 messager("ERROR: %r" % e)
-            maya.set_range(shots_start_frame, shots_start_frame + last - first, messager)
+            maya.set_range(shots_start_frame, shots_start_frame + duration, messager)
         else:
             maya.set_range(first, last, messager)
 

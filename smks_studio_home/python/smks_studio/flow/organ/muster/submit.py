@@ -208,10 +208,14 @@ class PixelAspectRatioValue(ImageSettingsValue):
 #         MONTAGE VALUE
 #
 
+
 class MontageValue(SettingValue):
 
     def get_montage(self):
         return self.get_muster_group().get_montage()
+
+    def get_shot_settings(self):
+        return self.get_muster_group().get_shot_settings()
     
     def get_montage_value(self, montage):
         raise NotImplementedError()
@@ -220,17 +224,26 @@ class MontageValue(SettingValue):
         return self.get_montage_value(self.get_montage())
         
     from_montage = flow.Child(SetDefaultValueAction)
-    
+
+
 class FirstFrameValue(MontageValue):
     
     def get_montage_value(self, montage):
+        first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
+        if first_frame:
+            return first_frame
         return montage.first.get()
-    
+
+
 class LastFrameValue(MontageValue):
     
     def get_montage_value(self, montage):
-        return self.get_montage().last.get()
-    
+        first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
+        if first_frame:
+            return first_frame + montage.last.get() - montage.first.get()
+        return montage.last.get()
+
+
 class StepFrameValue(MontageValue):
     
     def get_montage_value(self, montage):
@@ -943,6 +956,9 @@ class MusterSubmitGroup(flow.Object):
     
     def get_montage(self):
         return self.get_shot().montage
+
+    def get_shot_settings(self):
+        return self.get_shot().get_settings()
     
     def get_render_file_object(self):
         '''
