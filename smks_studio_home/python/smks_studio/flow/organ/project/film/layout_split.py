@@ -7,47 +7,46 @@ from smks_kabaret.flow import SmksObject
 from ...utils.python import get_call_script
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
-def split_layout(worker, log_filename, layout_scene, layout_casting, shot_infos):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
-    nb_steps = len(shot_infos)+1
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, nb_steps, 'Split Layout.')
-    
-    for i, shot_info in enumerate(shot_infos):
-        shot_name = shot_info['name']
-        first = shot_info.get('first', 1)
-        last = shot_info.get('last', 69)
-        anim_casting = shot_info['casting']
-        anim_scene = shot_info['anim_scene']
-        
-        worker.set_progress(i+1, nb_steps, 'Split to %s' % (shot_name,))
-        assets_module.split_layout(
-            layout_scene, anim_scene, first, last, layout_casting, anim_casting, worker.message
-        )
-    
-class SplitJob(MayaLocalJob): #TODO: this job does not need maya, but I dont have a python worker yet so.... :p
-    
+
+class SplitJob(MayaLocalJob):
     _split_group = flow.Parent(2)
+    _layout = flow.Parent(3)
     split_only_shots = flow.Param(None).ui(editable=False)
 
-    def _build_script(self):
+    def run_job(self, worker):
         layout_scene = self.get_layout_scene()
         layout_casting = self.get_layout_casting()
         shot_infos = self.get_shot_infos()
-        
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            split_layout, 
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            layout_scene=layout_scene,
-            layout_casting=layout_casting,
-            shot_infos=shot_infos,
-        )
-        return def_script+'\n'+call_script
-    
+
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+        nb_steps = len(shot_infos) + 1
+        worker.set_progress(1, nb_steps, 'Split Layout.')
+        shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
+
+        layout_casting_namespaces = set()
+        for casting_info in layout_casting:
+            layout_casting_namespaces.add(casting_info[4])
+        worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+
+        for i, shot_info in enumerate(shot_infos):
+            shot_name = shot_info['name']
+            first = shot_info.get('first', 1)
+            last = shot_info.get('last', 100)
+            anim_casting = [info[4] for info in shot_info['casting']]
+            anim_scene = shot_info['anim_scene']
+
+            namespaces_to_unload = set()
+            for namespace in layout_casting_namespaces:
+                if namespace not in anim_casting:
+                    namespaces_to_unload.add(namespace)
+
+            worker.set_progress(i + 1, nb_steps, 'Split to %s' % (shot_name,))
+            assets_module.open_scene(layout_scene)
+            assets_module.split_layout(
+                layout_scene, anim_scene, shots_start_frame, first, last, namespaces_to_unload, worker.message
+            )
+
     def get_layout_scene(self):
         return self._split_group.layout.scene.get_valid_filename()
     

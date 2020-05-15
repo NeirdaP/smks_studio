@@ -23,48 +23,6 @@ from .blast import PlayBlastGroup, BlastSubmitJobs
 from .anim_bake import AnimBake, RumbaBake, RumbaInputs
 
 
-def init_anim(worker, log_filename, maya_settings, anim_scene, first, last, asset_infos, also_validate):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-    from smks_studio.flow.organ.organ_procs import utils
-
-    worker.set_log_filename(log_filename)
-
-    nb_steps = len(asset_infos) + 1 + 2
-    step = 1
-    worker.set_progress(step, nb_steps, 'Initializing Anim.')
-    maya_assets_module.open_new_scene(anim_scene, maya_settings, worker.message)
-
-    maya_assets_module.set_range(first, last, worker.message)
-    worker.message('Saving scene because zwib.')
-    maya_assets_module.save_scene(worker.message)
-
-    for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
-        step += 1
-        worker.set_progress(step, nb_steps, 'Adding Asset %r' % (asset_name,))
-
-        try:
-            assets_module.ensure_is_casted(
-                bank, asset_type, asset_name, ref_index,
-                ref_namespace, for_anim_scene,
-                worker.message
-            )
-        except Exception as err:
-            worker.message('Error adding %s %r: %s' % (asset_type, asset_name, err))
-
-    step += 1
-    worker.set_progress(step, nb_steps, 'Saving Scene')
-    maya_assets_module.save_scene(worker.message)
-
-    utils.publish_file(anim_scene, 'Initialized.', also_validate, worker.message)
-
-    if also_validate:
-        # This must be called to trigger next jobs in the pipeline:
-        step += 1
-        worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
-        worker.action.on_validated_anim()
-
-
 class InitRumbaSceneJob(OrganLocalJob):
     _anim = flow.Parent(2)
     validate = flow.Param(False).ui(editor="bool", editable=False)
@@ -245,30 +203,58 @@ class SubmitUpdateRumbaAction(SubmitInitializeRumbaAction):
 
 class InitAnimJob(MayaLocalJob):
     _anim = flow.Parent(2)
+
+    start_frame = flow.Param(None)
     validate = flow.Param(False).ui(editor="bool", editable=False)
 
     def get_environment_namespace(self):
         return "Maya", self._anim.scene.get_environment_namespace()
 
-    def _build_script(self):
+    def run_job(self, worker):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+        from smks_studio.flow.organ.organ_procs import utils
+
         anim_scene = self.get_anim_scene()
         first, last = self.get_anim_first_last()
         asset_infos = self.get_casting_asset_infos()
 
         maya_settings = self.get_maya_settings()
+        also_validate = self.validate.get()
 
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_anim,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            anim_scene=anim_scene,
-            first=first, last=last,
-            asset_infos=asset_infos,
-            also_validate=self.validate.get()
-        )
-        return def_script + '\n' + call_script
+        nb_steps = len(asset_infos) + 1 + 2
+        step = 1
+        worker.set_progress(step, nb_steps, 'Initializing Anim.')
+        maya_assets_module.open_new_scene(anim_scene, maya_settings, worker.message)
+
+        maya_assets_module.set_range(first, last, worker.message)
+        worker.message('Saving scene because zwib.')
+        maya_assets_module.save_scene(worker.message)
+
+        for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
+            step += 1
+            worker.set_progress(step, nb_steps, 'Adding Asset %r' % (asset_name,))
+
+            try:
+                assets_module.ensure_is_casted(
+                    bank, asset_type, asset_name, ref_index,
+                    ref_namespace, for_anim_scene,
+                    worker.message
+                )
+            except Exception as err:
+                worker.message('Error adding %s %r: %s' % (asset_type, asset_name, err))
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Saving Scene')
+        maya_assets_module.save_scene(worker.message)
+
+        utils.publish_file(anim_scene, 'Initialized.', also_validate, worker.message)
+
+        if also_validate:
+            # This must be called to trigger next jobs in the pipeline:
+            step += 1
+            worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
+            worker.action.on_validated_anim()
 
     def final(self):
         self._anim.scene.touch()
@@ -285,8 +271,12 @@ class InitAnimJob(MayaLocalJob):
 
     def get_anim_first_last(self):
         montage = self._anim.get_montage()
-        first = montage.first.get()
-        last = montage.last.get()
+        first = self._anim.get_settings().global_settings.shots_start_frame.get()
+        if first is None:
+            first = montage.first.get()
+            last = montage.last.get()
+        else:
+            last = first + montage.nb_frames.get()
         return first, last
 
     def get_casting_asset_infos(self):
@@ -303,6 +293,8 @@ class InitAnimJob(MayaLocalJob):
 
 
 class SubmitInitializeAction(RunJobAction):
+
+    start_frame = flow.Param('').ui(placeholder='If empty, Kabaret defined it')
     validate_after_init = flow.Param(False).ui(editor='bool')
 
     INIT_FROM_LAYOUT = 'Init From Layout (Split this shot)'
@@ -341,6 +333,11 @@ class SubmitInitializeAction(RunJobAction):
         return super(SubmitInitializeAction, self).run(button)
 
     def _configure_job(self, job, button):
+        if self.start_frame.get():
+            try:
+                job.start_frame.set(int(self.start_frame.get()))
+            except ValueError:
+                pass
         job.validate.set(self.validate_after_init.get())
 
     def submit_for_workcase(self):
