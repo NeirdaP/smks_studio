@@ -178,6 +178,8 @@ def open_scene(scene_path, maya_settings, messager):
     try:
         if maya.cmds.file(sn=True, q=True) != scene_path:
             maya.cmds.file(scene_path, open=True, force=True)
+        else:
+            messager('Current Scene is already %r' % scene_path)
     except Exception:
         import traceback
         messager(traceback.format_exc())
@@ -210,12 +212,22 @@ def rename_current_scene(scene_path, messager):
     except:
         pass
     maya.cmds.file(rename=scene_path)
-        
+
+
 def save_scene_as(scene_path, messager):
     messager('Saving scene as %r' % (scene_path,))
     
     import maya.cmds #@UnresolvedImport
     
+    maya.cmds.file(rename=scene_path)
+    save_scene(messager)
+
+
+def export_scene_into(scene_path, messager):
+    messager('Saving scene as %r' % (scene_path,))
+
+    import maya.cmds  # @UnresolvedImport
+
     maya.cmds.file(rename=scene_path)
     save_scene(messager)
 
@@ -365,6 +377,28 @@ def set_range(first, last, messager):
     import maya.cmds #@UnresolvedImport
     
     maya.cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
+
+
+def remove_keys(first, last, messager):
+    messager('Remove keys from %r to %r' % (first, last))
+
+    import maya.cmds  # @UnresolvedImport
+
+    maya.cmds.select(maya.cmds.ls("*"))
+    maya.cmds.currentTime(first-1)
+    maya.cmds.cutKey(time=(first, last), option='keys')
+
+
+def shift_keys(first, last, time_shift, messager):
+    messager('Shift keys from %r to %r by %r' % (first, last, time_shift))
+
+    import maya.cmds  # @UnresolvedImport
+
+    maya.cmds.select(maya.cmds.ls("*"))
+    maya.cmds.keyframe(edit=True, relative=True, timeChange=time_shift, time=(first, last))
+
+
+
     
 def create_additional_bksn(messager):
     messager('Ensuring the ADDITIONAL_BKSN set exists.')
@@ -434,6 +468,25 @@ def add_reference(scene_path, namespace, messager):
     )
     messager("Added: %s" % ', '.join(new_nodes))
     return new_nodes
+
+
+def unload_reference(ref, messager):
+    import maya.cmds  # @UnresolvedImport
+
+    messager('Unloading Reference %s' % ref)
+    if os.path.dirname(ref):  # is path
+        node = maya.cmds.referenceQuery(ref, referenceNode=True)
+        ref_scene_path = ref
+    else:  # is namespace
+        node = ref
+        if not node.endswith('RN'):
+            node += 'RN'
+        try:
+            ref_scene_path = maya.cmds.referenceQuery(node, filename=True)
+        except Exception as e:
+            messager("ERROR when unloading %r: %r" % (node, e))
+            return
+    maya.cmds.file(ref_scene_path, unloadReference=node)
 
 
 def ensure_reference(ref_scene_path, namespace, messager):
@@ -1320,6 +1373,23 @@ def activate_vray(messager):
         import traceback
         traceback.print_exc()
         messager('Error Loading VRay: %s' % (err,))
+
+
+@contextlib.contextmanager
+def tempory_context():
+    import maya.cmds
+    maya.cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    finally:
+        maya.cmds.undoInfo(closeChunk=True)
+        try:
+            maya.cmds.undo()
+        except RuntimeError:  # There are no more commands to undo.
+            pass
 
 
 @contextlib.contextmanager
