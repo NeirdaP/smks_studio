@@ -72,7 +72,6 @@ class InitLightingJob(MayaLocalJob):
 
         first, last = self.get_range()
         lighting_scene = self.get_lighting_scene()
-        cooked_path = self.get_cooked_path()
         inputs, replacements = self.get_inputs_and_replacements()
 
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()

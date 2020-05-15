@@ -6,6 +6,11 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 
+class GlobalSettings(SmksObject):
+    ICON = "settings"
+    shots_start_frame = flow.Param(None)
+
+
 class RenderingSpaceChoice(flow.values.ChoiceValue):
 
     _settings = flow.Parent()
@@ -212,6 +217,7 @@ class MayaSettings(SmksObject):
 
 class Settings(SmksObject):
     ICON = 'settings'
+    global_settings = flow.Child(GlobalSettings).ui(label="Global")
     image = flow.Child(ImageSettings)
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
