@@ -73,6 +73,7 @@ class InitLightingJob(MayaLocalJob):
         first, last = self.get_range()
         lighting_scene = self.get_lighting_scene()
         inputs, replacements = self.get_inputs_and_replacements()
+        shots_start_frame = self._lighting.get_settings().global_settings.shots_start_frame.get()
 
         do_scene_init, force_scene_init = self.init_scene.get_do_and_force()
         do_casting_init, force_casting_init = self.init_casting_stage.get_do_and_force()
@@ -100,6 +101,9 @@ class InitLightingJob(MayaLocalJob):
             if do_it:
                 step += 1
                 worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
+                if shots_start_frame:
+                    last = shots_start_frame + last - first
+                    first = shots_start_frame
                 assets_module.init_lighting_scene(
                     maya_settings, lighting_scene,
                     first, last, inputs, replacements,
