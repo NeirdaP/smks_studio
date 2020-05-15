@@ -55,6 +55,13 @@ def open_new_scene(scene_filename, maya_settings, messager=None):
     maya.open_new_scene(scene_filename, maya_settings, messager)
 
 
+def open_scene(scene_filename, maya_settings=None, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.open_scene(scene_filename, maya_settings, messager)
+
+
 def save_maya_scene(scene_filename='', messager=None):
     messager = messager or print_message
 
@@ -267,43 +274,38 @@ def str_change_in_file(src_path, replace_map, dst_path):
         w.write(content)
 
 
-def split_layout(layout_scene, anim_scene, first, last, layout_casting, anim_casting, messager):
-    
+def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
+                 namespaces_to_unload, messager):
+    from . import maya
+
     messager = messager or print_message
     
-    messager('Spliting %s for %r [%s->%s]' % (layout_scene, anim_scene, first, last))
+    messager('Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame))
+    messager(' namespaces to unload: %r' % namespaces_to_unload)
 
-    layout_namespaces = set()
-    for casting_info in layout_casting:
-        layout_namespaces.add(get_namespace(casting_info))
-    messager(' namespaces in layout: %r' % layout_namespaces)
-        
-    anim_namespaces = set()
-    for casting_info in anim_casting:
-        anim_namespaces.add(get_namespace(casting_info))
-    messager(' namespaces in anim: %r' % anim_namespaces)
-    
-    namespaces_to_uncheck = layout_namespaces - anim_namespaces
-    messager(' namespaces to unload: %r' % namespaces_to_uncheck)
+    maya.open_scene(layout_scene, None, messager)
+    original_first, original_last = maya.get_range(messager)
+    duration = last-first
+    with maya.tempory_context():
+        start_frame_to_keep = first - duration * 0.5
+        end_frame_to_keep = first - duration * 0.5
+        if shots_start_frame:
+            maya.remove_keys(0, start_frame_to_keep, messager)
+            maya.remove_keys(end_frame_to_keep + 1, original_last * 2, messager)
+            try:
+                maya.shift_keys(int(first-duration*0.5), int(last+duration*0.5), shots_start_frame-first, messager)
+            except RuntimeError as e:
+                messager("ERROR: %r" % e)
+            maya.set_range(shots_start_frame, shots_start_frame + last - first, messager)
+        else:
+            maya.set_range(first, last, messager)
 
-    # ---- Create Map
-    replace_map = [
-        (
-            r'playbackOptions -min \d+ -max \d+ -ast \d+ -aet \d+', 
-            'playbackOptions -min %i -max %i -ast %i -aet %i' % (first, last, first, last)
-        ),
-    ]
-    
-    # - Unload refs
-    for namespace in namespaces_to_uncheck:
-        replace_map += [
-            (
-                r'file -rdi 1 -ns "%s" -rfn ' % namespace,
-                r'file -rdi 1 -ns "%s" -deferReference 1 -rfn ' % namespace,
-            ),
-        ]
+        for namespace in namespaces_to_unload:
+            maya.unload_reference(namespace, messager)
+        maya.save_scene_as(anim_scene, messager)
+    maya.set_range(original_first, original_last, messager)
+    maya.rename_current_scene(layout_scene, messager)
         
-    str_change_in_file(layout_scene, replace_map, anim_scene)
     utils.publish_file(anim_scene, 'Initialized by Layout split', True, messager)
 
 
