@@ -93,6 +93,7 @@ class SubmitInitializeAction(RunJobAction):
 
     _layout = flow.Parent()
 
+    start_frame = flow.Param('1')
     validate_after_init = flow.Param(False).ui(editor='bool')
     CANCEL, OK, FORCE = 'Cancel', 'Initialize', 'Reset !'
 
@@ -116,6 +117,11 @@ class SubmitInitializeAction(RunJobAction):
         return [self.CANCEL, self.OK]
 
     def _configure_job(self, job, button):
+        if self.start_frame.get():
+            try:
+                job.start_frame.set(int(self.start_frame.get()))
+            except ValueError:
+                pass
         job.validate.set(self.validate_after_init.get())
         
     def run(self, button):
