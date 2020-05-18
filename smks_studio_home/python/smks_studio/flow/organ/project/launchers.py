@@ -300,9 +300,15 @@ class OpenZbrushAction(_NullableNoArgExecution):
     EDITOR_NAME = 'ZBrush'
 
 
-class OpenSubstanceAction(_NoArgExecution):
+class OpenSubstanceAction(EditAction):
     ICON = 'substance_painter'
     EDITOR_NAME = 'Substance'
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
 
     @classmethod
     def get_default_executable(cls, button):

@@ -29,108 +29,6 @@ from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 
-def init_comp_script(worker, log_filename, comp_script, reset, image_settings, read_file_patterns, first, last):
-    import nuke  # @UnresolvedImport
-    import os
-
-    from smks_studio.flow.organ.utils import color
-    from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
-
-    NB_STEPS = 2
-    default_width = 80  # cannot get real width due to batch mode
-    default_height = 80  # cannot get real height due to batch mode
-
-    worker.set_log_filename(log_filename)
-    worker.set_progress(0, NB_STEPS, 'Initializing Compo.')
-
-    if reset:
-        nuke.scriptClear()
-    elif os.path.exists(comp_script):
-        nuke.scriptOpen(comp_script.replace('\\', '/'))
-
-    color_config = image_settings.get("ocio_config_file")
-    if color_config and os.path.exists(color_config):
-        color_config = color_config.replace("\\", "/")
-        nuke.root()["colorManagement"].setValue("OCIO")
-        nuke.root()["OCIO_config"].setValue("custom")
-        nuke.root()["customOCIOConfigPath"].setValue(color_config)
-        nuke.root()["workingSpaceLUT"].setValue("ACES/" + image_settings.get("rendering_color_space"))
-        nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
-        nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
-        nuke.root()["floatLut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
-
-    project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
-    nuke.addFormat(project_format)
-    nuke.root()["format"].setValue("project_format")
-
-    nodes = dict()
-    all_nodes = nuke.allNodes("Read")
-
-    origin_x, origin_y = 0, 0
-    if all_nodes:
-        origin_x = min(node['xpos'].getValue() for node in all_nodes) + default_width
-        origin_y = max(node['ypos'].getValue() for node in all_nodes) + default_height * 2
-    if read_file_patterns:
-        for key, patterns in read_file_patterns.items():
-            created_nodes = []
-            for pattern in patterns:
-                worker.message("Add Read Node %r" % pattern)
-                r = nuke.nodes.Read(file=pattern)
-                r['first'].setValue(int(first))
-                r['last'].setValue(int(last))
-                created_nodes.append(r)
-            nodes[key] = created_nodes
-        x, y = origin_x, origin_y
-        margin_x = 10
-        margin_y = 20
-
-        font_size = 32
-        for i, item in enumerate(nodes.items()):
-            key, nodes_list = item
-            x = origin_x
-            key = key.replace('_', ' ')
-            backdrop = nuke.createNode('BackdropNode')
-            backdrop['label'].setValue(key)
-            backdrop['note_font_size'].setValue(font_size)
-            backdrop['xpos'].setValue(x - margin_x*2)
-            backdrop['ypos'].setValue(y)
-            r, g, b = 20, 30, 125
-            if len(key) > 3:
-                r, g, b = 30 + ord(key[-1]) * 2 % 150, 60 + ord(key[i-4]) * 3 % 150, 90 + ord(key[i-6]) * 4 % 150
-            backdrop['tile_color'].setValue(color.hex_from_rgb((r, g, b)))
-            width = margin_x*4
-            height = 0
-            y = y + margin_y + font_size
-            for node in nodes_list:
-                node['xpos'].setValue(x)
-                node['ypos'].setValue(y)
-                offset = (node.screenWidth() or default_width) + margin_x
-                x = x + offset
-                width = width + offset
-                height = max(height, (node.screenHeight() or default_height))
-            backdrop['bdwidth'].setValue(width)
-            backdrop['bdheight'].setValue(height + margin_y * 2 + font_size)
-            y = backdrop.ypos() + backdrop['bdheight'].getValue() + margin_y
-
-        if not nuke.toNode("Out"):
-            w = nuke.nodes.Write(name="Out")
-            configure_write_node(w)
-            v = nuke.nodes.Viewer(name="Viewer")
-            v.setInput(0, w)
-            w.setInput(0, list(nodes.values())[-1][-1])
-            w['ypos'].setValue(y + margin_y * 4)
-            v['ypos'].setValue(y + margin_y * 8)
-    else:
-        worker.message("No valid layer found")
-        if not nuke.toNode("Out"):
-            nuke.nodes.Write(name="Out")
-            nuke.nodes.Viewer(name="Viewer")
-    worker.set_progress(1, NB_STEPS, 'Save Compo %r' % comp_script)
-    nuke.scriptSave(comp_script.replace('\\', '/'))
-    worker.set_progress(2, NB_STEPS, 'Done.')
-    worker.action.handle_job_ended()
-
-
 class CompInputChoices(flow.values.MultiChoiceValue):
 
     _nuke_script = flow.Parent(2)
@@ -762,25 +660,137 @@ class InitCompJob(NukeLocalJob):
             comp_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
 
-    def _build_script(self):
+    def set_ocio_config(self, worker, nuke, image_settings):
+        color_config = image_settings.get("ocio_config_file")
+        if not color_config or not os.path.exists(color_config):
+            return
+        nuke.root()["colorManagement"].setValue("OCIO")
+        nuke.root()["OCIO_config"].setValue("custom")
+        nuke.root()["customOCIOConfigPath"].setValue(color_config)
+        nuke.root()["workingSpaceLUT"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+        nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
+        nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+        nuke.root()["floatLut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+
+    def create_read_nodes(self, worker, nuke, nodes, group_label, x, y, width, height, margins,
+                          group_color=None, font_size=None):
+        from smks_studio.flow.organ.utils import color
+
+        backdrop = nuke.createNode('BackdropNode')
+        backdrop['label'].setValue(group_label)
+        backdrop['xpos'].setValue(x - margins[0] * 2)
+        backdrop['ypos'].setValue(y)
+        if font_size:
+            backdrop['note_font_size'].setValue(font_size)
+        if group_color:
+            backdrop['tile_color'].setValue(color.hex_from_rgb(group_color))
+
+        w = margins[0] * 4
+        h = 0
+        y = y + margins[1] + font_size
+        for node in nodes:
+            node['xpos'].setValue(x)
+            node['ypos'].setValue(y)
+            offset = (node.screenWidth() or width) + margins[0]
+            x = x + offset
+            w = w + offset
+            h = max(height, (node.screenHeight() or height))
+        backdrop['bdwidth'].setValue(w)
+        backdrop['bdheight'].setValue(h + margins[1] * 2 + font_size)
+        y = backdrop.ypos() + backdrop['bdheight'].getValue() + margins[1]
+        return x, y
+
+    def run_job(self, worker):
         # do what you want to get the value of parameters:
+        import nuke  # @UnresolvedImport
+        import os
+
+        from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
+
         comp_script = self.get_comp_script()
         read_file_patterns = self.get_read_file_patterns()
         image_settings = self.get_image_settings()
+        reset = self.reset.get()
+        first = int(self._shot.montage.first.get())
+        last = int(self._shot.montage.last.get())
 
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_comp_script,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            comp_script=comp_script,
-            reset=self.reset.get(),
-            image_settings=image_settings,
-            read_file_patterns=read_file_patterns,
-            first=self._shot.montage.first.get(),
-            last=self._shot.montage.last.get(),
-        )
-        return def_script + '\n' + call_script
+        NB_STEPS = 2
+        default_width = 80  # cannot get real width due to batch mode
+        default_height = 80  # cannot get real height due to batch mode
+
+        worker.set_progress(0, NB_STEPS, 'Initializing Compo.')
+
+        if reset:
+            nuke.scriptClear()
+        elif os.path.exists(comp_script):
+            nuke.scriptOpen(comp_script.replace('\\', '/'))
+
+        self.set_ocio_config(worker, nuke, image_settings)
+
+        project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
+        nuke.addFormat(project_format)
+        nuke.root()["format"].setValue("project_format")
+
+        nodes = dict()
+        all_nodes = nuke.allNodes("Read")
+
+        origin_x, origin_y = 0, 0
+        shots_start_frame = self._comp.get_settings().global_settings.shots_start_frame.get()
+        if all_nodes:
+            origin_x = min(node['xpos'].getValue() for node in all_nodes) + default_width
+            origin_y = max(node['ypos'].getValue() for node in all_nodes) + default_height * 2
+
+        if shots_start_frame:
+            last = shots_start_frame + last - first
+            first = shots_start_frame
+
+        nuke.root()["first_frame"].setValue(first)
+        nuke.root()["last_frame"].setValue(last)
+        if read_file_patterns:
+            for key, patterns in read_file_patterns.items():
+                created_nodes = []
+                for pattern in patterns:
+                    worker.message("Add Read Node %r" % pattern)
+                    r = nuke.nodes.Read(file=pattern)
+                    r['first'].setValue(first)
+                    r['last'].setValue(last)
+                    created_nodes.append(r)
+                nodes[key] = created_nodes
+            x, y = origin_x, origin_y
+            margins = (10, 20)
+
+            font_size = 32
+            for i, item in enumerate(nodes.items()):
+                key, nodes_list = item
+                x = origin_x
+                key = key.replace('_', ' ')
+                r, g, b = 20, 30, 125
+                if len(key) > 3:
+                    r, g, b = 30 + ord(key[-1]) * 2 % 150, \
+                              60 + ord(key[i - 4]) * 3 % 150, \
+                              90 + ord(key[i - 6]) * 4 % 150
+
+                x, y = self.create_read_nodes(worker, nuke, nodes_list, key, x, y,
+                                               default_width, default_height, margins,
+                                               (r, g, b), font_size)
+
+            if not nuke.toNode("Out"):
+                w = nuke.nodes.Write(name="Out")
+                configure_write_node(w)
+                v = nuke.nodes.Viewer(name="Viewer")
+                v.setInput(0, w)
+                w.setInput(0, list(nodes.values())[-1][-1])
+                w['ypos'].setValue(y + margins[0] * 4)
+                v['ypos'].setValue(y + margins[1] * 8)
+        else:
+            worker.message("No valid layer found")
+            if not nuke.toNode("Out"):
+                nuke.nodes.Write(name="Out")
+                nuke.nodes.Viewer(name="Viewer")
+        worker.set_progress(1, NB_STEPS, 'Save Compo %r' % comp_script)
+        nuke.scriptSave(comp_script.replace('\\', '/'))
+        worker.set_progress(2, NB_STEPS, 'Done.')
+        worker.action.handle_job_ended()
 
     def handle_job_ended(self):
         self._comp.touch()

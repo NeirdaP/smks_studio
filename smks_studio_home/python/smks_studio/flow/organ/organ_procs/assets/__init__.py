@@ -286,22 +286,26 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     maya.open_scene(layout_scene, None, messager)
     original_first, original_last = maya.get_range(messager)
     duration = last-first
+    start_frame_to_keep = int(original_first - duration * 0.5)
+    end_frame_to_keep = int(original_last + duration * 0.5)
     with maya.tempory_context():
-        start_frame_to_keep = first - duration * 0.5
-        end_frame_to_keep = first - duration * 0.5
         if shots_start_frame:
-            maya.remove_keys(0, start_frame_to_keep, messager)
-            maya.remove_keys(end_frame_to_keep + 1, original_last * 2, messager)
+            if maya.has_keyframes(start_frame_to_keep, end_frame_to_keep):
+                pass
+                # maya.remove_keys(1, start_frame_to_keep, messager)
+                # maya.remove_keys(end_frame_to_keep + 1, original_last * 2, messager)
             try:
-                maya.shift_keys(int(first-duration*0.5), int(last+duration*0.5), shots_start_frame-first, messager)
+                maya.shift_keys(start_frame_to_keep, end_frame_to_keep, shots_start_frame-first,
+                                messager)
             except RuntimeError as e:
                 messager("ERROR: %r" % e)
-            maya.set_range(shots_start_frame, shots_start_frame + last - first, messager)
+            maya.set_range(shots_start_frame, shots_start_frame + duration, messager)
         else:
             maya.set_range(first, last, messager)
 
         for namespace in namespaces_to_unload:
             maya.unload_reference(namespace, messager)
+        utils.ensure_file_exists(anim_scene, add_to_reversion=True, messager=messager)
         maya.save_scene_as(anim_scene, messager)
     maya.set_range(original_first, original_last, messager)
     maya.rename_current_scene(layout_scene, messager)
@@ -325,7 +329,8 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     to_bake = maya.bake_sets_to_shape_transforms(attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager)
     start, end, step, nb_frames = maya.get_bake_range(messager)
     bksn_shapes = maya.get_selection_set_shapes(bksn_set_patterns, skip_layout=True, messager=messager)
-    maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager, with_cams=True, start=start, end=end)
+    maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager,
+                              start=start, end=end)
 
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 

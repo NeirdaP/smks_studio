@@ -189,6 +189,7 @@ def install_kabaret_client():
             self.show_view_action = None
             self.last_save = time.time()
             self.last_reminder_time = time.time()
+            self.kabaret_context = None
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -291,7 +292,10 @@ def install_kabaret_client():
             from qtpy import QtCore
 
             view = show_kabaret_context()
-
+            if self.kabaret_context:
+                print("CONTEXT LOADING %r" % self.kabaret_context.oid())
+                self.kabaret_context.on_maya_load()
+                print("-----------------------------------------------")
             timer = QtCore.QTimer(view)
             timer.timeout.connect(self.tick)
             timer.start(self.tick_every_ms)
@@ -303,6 +307,10 @@ def install_kabaret_client():
                 'cluster_connection',
                 cluter_name=self._cluster_actor.get_cluster_name()
             )
+            context_oid = os.environ.get('KABARET_CONTEXT_OID')
+            if context_oid:
+                self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
+
 
         def _create_actors(self):
             '''

@@ -135,6 +135,7 @@ FETCHED MAYA SETTINGS
 ---------------------
     '''
     import maya.cmds  # @UnresolvedImport outside maya
+    import maya.mel
 
     w = settings.get('width', -1)
     h = settings.get('height', -1)
@@ -149,6 +150,17 @@ FETCHED MAYA SETTINGS
     maya.cmds.setAttr('vraySettings.imageFormatStr', 'exr', type="string")
     if 'aces' in settings.get('rendering_color_space', '').lower():
         maya.cmds.setAttr("vraySettings.rgbColorSpace", 2)
+
+    ocio_config = ""
+    color_config = maya.cmds.colorManagementPrefs(q=True, configFilePath=True)
+    if color_config and os.path.exists(color_config):
+        ocio_config = "vray vfbControl -ocio 1;" \
+                      "vray vfbControl -loadocio \"%s\";" \
+                      "vray vfbControl -ocioinputcolorspace \"%s\";" \
+                      "vray vfbControl -ocioviewtransform \"Rec.709\";" % \
+                      (color_config, maya.cmds.colorManagementPrefs(q=True, renderingSpaceName=True))
+    vfb_command = "vray showVFB; vray vfbControl -history 1;" + ocio_config
+    maya.mel.eval(vfb_command)
             
 
 def open_new_scene(scene_path, maya_settings, messager):
@@ -377,6 +389,13 @@ def set_range(first, last, messager):
     import maya.cmds #@UnresolvedImport
     
     maya.cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
+
+
+def has_keyframes(first, last):
+    import maya.cmds  # @UnresolvedImport
+
+    maya.cmds.select(maya.cmds.ls('*'))
+    return bool(maya.cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
 def remove_keys(first, last, messager):
