@@ -31,6 +31,8 @@ from ...utils.flow_utils import SyncWithDiskAction
 
 class Montage(SmksObject):
 
+    _shot = flow.Parent()
+
     ICON = 'edit'
 
     index = flow.Param(0).ui(hidden=True)
@@ -52,6 +54,16 @@ class Montage(SmksObject):
             
     def get_nb_frames(self):
         return int(self.last.get() or 0)-int(self.first.get() or 0)+1
+
+    def get_scene_range(self):
+        first = self._shot.get_settings().global_settings.shots_start_frame.get()
+        if first is None:
+            first = self.first.get()
+            last = self.last.get()
+        else:
+            last = first + self.nb_frames.get()
+        return first, last
+
     
 class ExploreShotAction(ExploreEditAction):
 
