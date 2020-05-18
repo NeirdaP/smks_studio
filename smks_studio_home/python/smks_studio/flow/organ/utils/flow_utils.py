@@ -187,7 +187,7 @@ class PublishAll(flow.Action):
         if all((not file.is_reversionned.get()) for file in self._files_to_publish):
             self.message.set('<font color="#F05656">The file is not Reversioned, cannot publish it.</font>')
             return [PublishSceneAction._CANCEL_BUTTON]
-        elif all((not file.can_publish()) for file in self._files_to_publish):
+        elif all((not file.is_reversionned.get() or not file.can_publish()) for file in self._files_to_publish):
             self.message.set('<font color="#F05656">Sorry, you cannot publish this.</font>')
             return [PublishSceneAction._CANCEL_BUTTON]
         self.message.set("Publish:")
@@ -197,7 +197,7 @@ class PublishAll(flow.Action):
         result = {}
         messages = []
         for file in self._files_to_publish:
-            if file.publish.allow_context(''):
+            if file.publish.allow_context('') and len(file.publish.get_buttons()) > 1:
                 file.publish.publish_message.set(self.publish_message.get())
                 file.publish.validate.set(self.also_validate.get())
                 sub_result = file.publish.run(button)
