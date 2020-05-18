@@ -108,7 +108,7 @@ def ensure_file_exists(path, add_to_reversion, messager):
     dirname = os.path.dirname(path)
     if not os.path.exists(dirname):
         messager('Creating folder for %r' % (path,))
-        return os.makedirs(dirname)
+        os.makedirs(dirname)
     
     messager('Creating file %r' % (path,))
     with open(path, 'w') as fh:
