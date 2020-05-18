@@ -885,6 +885,12 @@ class MayaContext(flow.Object):
         """
         return True, "No Sanity Check"
 
+    def on_maya_load(self):
+        try:
+            self._parent.on_maya_load()
+        except AttributeError:
+            pass
+
 
 class AddToBKSNAction(flow.Action):
     ICON = 'selection_set_add'
