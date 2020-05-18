@@ -286,14 +286,16 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     maya.open_scene(layout_scene, None, messager)
     original_first, original_last = maya.get_range(messager)
     duration = last-first
-    start_frame_to_keep = first - duration * 0.5
-    end_frame_to_keep = last + duration * 0.5
+    start_frame_to_keep = int(original_first - duration * 0.5)
+    end_frame_to_keep = int(original_last + duration * 0.5)
     with maya.tempory_context():
         if shots_start_frame:
-            maya.remove_keys(1, start_frame_to_keep, messager)
-            maya.remove_keys(end_frame_to_keep + 1, original_last * 2, messager)
+            if maya.has_keyframes(start_frame_to_keep, end_frame_to_keep):
+                pass
+                # maya.remove_keys(1, start_frame_to_keep, messager)
+                # maya.remove_keys(end_frame_to_keep + 1, original_last * 2, messager)
             try:
-                maya.shift_keys(int(first-duration*0.5), int(last+duration*0.5), shots_start_frame-first, messager)
+                maya.shift_keys(start_frame_to_keep, end_frame_to_keep, shots_start_frame-first, messager)
             except RuntimeError as e:
                 messager("ERROR: %r" % e)
             maya.set_range(shots_start_frame, shots_start_frame + duration, messager)
@@ -302,6 +304,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
         for namespace in namespaces_to_unload:
             maya.unload_reference(namespace, messager)
+        utils.ensure_file_exists(anim_scene, add_to_reversion=True, messager=messager)
         maya.save_scene_as(anim_scene, messager)
     maya.set_range(original_first, original_last, messager)
     maya.rename_current_scene(layout_scene, messager)
