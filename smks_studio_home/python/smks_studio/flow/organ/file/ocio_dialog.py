@@ -42,7 +42,7 @@ class OCIOConvertUi(QtWidgets.QDialog):
         ("ACES 2", "ACES - ACES2065-1"),
         ("Rec.709", "Utility - Linear - Rec.709"),
         ("No Color Conversion", ''),
-        ("SKIP", '')
+        ("SKIP", None)
     ])
 
     output_spaces = OrderedDict([
