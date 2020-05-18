@@ -599,7 +599,7 @@ class PlayBlastExploreAction(ExploreEditAction):
 class ShowPlayBlastManager(MayaToolActionScript):
     _anim = flow.Parent(2)
 
-    montage_range = flow.Computed([-1, -1])
+    montage_range = flow.Computed()
 
     _play_blast_sequence = flow.Child(PlayBlastPlaySeqAction)
     _play_blast_movie = flow.Child(PlayBlastPlayMovAction)
@@ -608,10 +608,7 @@ class ShowPlayBlastManager(MayaToolActionScript):
 
     def compute_child_value(self, child_value):
         if child_value == self.montage_range:
-            montage = self._anim.get_montage()
-            first = montage.first.get()
-            last = montage.last.get()
-            self.montage_range.set([first, last])
+            self.montage_range.set(self._anim.get_montage().get_scene_range())
         else:
             super(ShowPlayBlastManager, self).compute_child_value(child_value)
 
