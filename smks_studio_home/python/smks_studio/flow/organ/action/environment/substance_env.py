@@ -92,10 +92,18 @@ class SubstanceEnvironment(Environment):
                 raise NotImplementedError("setup_editor_variable: Only implemented for Windows")
 
         super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
+
+        # Use this to run a startup script
+        # self._env["SUBSTANCE_PAINTER_PLUGINS_PATH"] = r"E:\system\profiles\firegreen\Desktop\tmp\substance_script"
+        self._env["PYTHONPATH"] = ''  # remove python path because substance does not like P: in PythonPath
+
         ShelfPath = self.shelf_path.get()
 
-        if not ShelfPath or not os.path.exists(ShelfPath):
+        if not ShelfPath:
             return
+
+        if not os.path.exists(ShelfPath):
+            os.makedirs(ShelfPath)
 
         shelf_key_name = "Software\\Allegorithmic\\Substance Painter\\Shelf"
         paths_key_name = os.path.join(shelf_key_name, "pathInfos")
@@ -151,7 +159,6 @@ class SubstanceEnvironment(Environment):
         supa_shelf_key.Close()
         paths_key.Close()
         shelf_key.Close()
-
 
     def empty_file_content(self, filename):
         import datetime

@@ -363,7 +363,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._shad_anim_parent.scene.maya_edit
+        self._mirrored = self._shad_anim_parent.for_anim_scene.maya_edit
 
 
 class OpenArchiveAction(ActionMirror):
