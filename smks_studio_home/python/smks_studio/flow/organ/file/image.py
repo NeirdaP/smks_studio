@@ -238,7 +238,7 @@ class MakeTXUIAction(SmksAction):
     ICON = 'maketx'
 
     EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
-    EXT = ('.jpg', '.png', '.bmp', '.raw', '.exr', '.tx', '.tiff')
+    EXT = ('.jpg', '.png', '.bmp', '.raw', '.exr')
     DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
 
     source = flow.Param('').ui(editor='path', mode='d', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
@@ -289,6 +289,8 @@ class MakeTXUIAction(SmksAction):
                 destination_file += '.tx'
             try:
                 colorspace = []
+                if input_space is None:
+                    return
                 if input_space and output_space:
                     colorspace += ["--colorconvert", input_space, output_space]
                 process = subprocess.Popen(["cmd", "/C", self.EXE, "-v", "-u", "--oiio", "--checknan", "--filter",

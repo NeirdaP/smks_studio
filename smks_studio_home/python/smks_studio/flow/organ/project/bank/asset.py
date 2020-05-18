@@ -643,7 +643,7 @@ class MakeCamJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs import assets as assets_module
-        from third_party.smks_core.utils.rigging import cam as cam_rigging
+        from third_party.smks_core.rigging import cam as cam_rigging
         from third_party.smks_core.utils.maya import cameras
 
         setup_scene = self._cam.setup.scene

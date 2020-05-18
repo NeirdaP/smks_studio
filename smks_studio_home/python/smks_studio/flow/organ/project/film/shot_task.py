@@ -102,6 +102,9 @@ class ShotTask(Task):
     def get_settings(self):
         return self.shot.get_settings()
 
+    def on_maya_load(self):
+        print("Nothing to do")
+
     def get_duration(self):
         return int(self.shot.montage.last.get() - self.shot.montage.first.get())
 

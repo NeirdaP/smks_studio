@@ -52,7 +52,7 @@ class SubstanceEnvironments(EditorEnvironments):
 
 class SubstanceEnvironment(Environment):
 
-    DEFAULT_VERSION = "2019.1.0.3020"
+    DEFAULT_VERSION = "6.1.1"
 
     shelf_name = flow.Param("SupaShelf")
     shelf_path = flow.Computed()
