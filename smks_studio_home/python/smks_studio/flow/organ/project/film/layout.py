@@ -93,7 +93,6 @@ class SubmitInitializeAction(RunJobAction):
 
     _layout = flow.Parent()
 
-    start_frame = flow.Param('1')
     validate_after_init = flow.Param(False).ui(editor='bool')
     CANCEL, OK, FORCE = 'Cancel', 'Initialize', 'Reset !'
 
@@ -134,11 +133,17 @@ class EmptyObject(SmksObject):
     pass
 
 
+class LayoutMontage(Montage):
+
+    def get_scene_range(self):
+        return self.first.get(), self.last.get()
+
+
 class Layout(Anim):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/layout"
 
     sequence = flow.Parent().ui(hidden=True)
-    montage = flow.Child(Montage)
+    montage = flow.Child(LayoutMontage)
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)
 
     scene = flow.Child(LayoutScene)
