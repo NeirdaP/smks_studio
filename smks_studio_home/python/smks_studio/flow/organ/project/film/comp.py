@@ -664,9 +664,14 @@ class InitCompJob(NukeLocalJob):
         color_config = image_settings.get("ocio_config_file")
         if not color_config or not os.path.exists(color_config):
             return
-        nuke.root()["colorManagement"].setValue("OCIO")
-        nuke.root()["OCIO_config"].setValue("custom")
-        nuke.root()["customOCIOConfigPath"].setValue(color_config)
+
+        if not os.getenv("OCIO"):
+            nuke.root()["colorManagement"].setValue("OCIO")
+            nuke.root()["OCIO_config"].setValue("custom")
+            nuke.root()["customOCIOConfigPath"].setValue(color_config.replace('\\', '/'))
+
+        worker.message("OCIO Config: %r %r" %
+                       (image_settings.get("rendering_color_space"), image_settings.get("monitor_color_space")))
         nuke.root()["workingSpaceLUT"].setValue("ACES/" + image_settings.get("rendering_color_space"))
         nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
         nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
@@ -785,7 +790,8 @@ class InitCompJob(NukeLocalJob):
         else:
             worker.message("No valid layer found")
             if not nuke.toNode("Out"):
-                nuke.nodes.Write(name="Out")
+                w = nuke.nodes.Write(name="Out")
+                configure_write_node(w)
                 nuke.nodes.Viewer(name="Viewer")
         worker.set_progress(1, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))
