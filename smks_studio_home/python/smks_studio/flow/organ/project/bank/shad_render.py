@@ -234,7 +234,7 @@ class InitShadingSceneJob(MayaLocalJob):
         worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
         assets_module.init_lighting_scene(
             maya_settings, scene_path,
-            0, 10,
+            0, 10, [], [],
             worker.message
         )
         assets_module.save_maya_scene(scene_path, worker.message)
