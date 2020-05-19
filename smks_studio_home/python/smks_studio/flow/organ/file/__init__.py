@@ -65,7 +65,7 @@ def copy_file(source, destination_folder, destination_name='', if_exists_behavio
         if if_exists_behavior == REPLACE_IF_EXISTS:
             do_it = True
         elif if_exists_behavior == UPDATE_IF_EXISTS:
-            if abs(file_modification_date(source) - file_modification_date(destination)) > 50:
+            if file_modification_date(source) - file_modification_date(destination) > 50:
                 do_it = True
         elif if_exists_behavior == RENAME_IF_EXISTS:
             destination_name = "%d_" + destination_name

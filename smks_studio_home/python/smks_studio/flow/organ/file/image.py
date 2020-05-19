@@ -103,6 +103,8 @@ class ColorSpaceConvertAction(SmksAction):
         return super(ColorSpaceConvertAction, self).get_buttons()
 
     def export(self, source, destination_path, environ):
+        from . import file_modification_date
+
         logger = logging.getLogger("kabaret.smks_studio.file")
         if os.path.isdir(source):
             files = [os.path.join(source, file) for file in os.listdir(source)]
@@ -127,6 +129,15 @@ class ColorSpaceConvertAction(SmksAction):
             else:
                 destination_file = os.path.join(destination_path, os.path.basename(file))
             try:
+                do_it = True
+                if os.path.isfile(destination_file):
+                    if file_modification_date(file) - file_modification_date(destination_file) > 50:
+                        do_it = True
+                    else:
+                        do_it = False
+                if not do_it:
+                    logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
+                    continue
                 process = subprocess.Popen(["cmd", "/C", self.EXE, file, self.input_space.get(),
                                             destination_file, self.output_space.get()],
                                            env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -139,7 +150,7 @@ class ColorSpaceConvertAction(SmksAction):
 
     def export_process(self):
         environ = os.environ.copy()
-        environ["OCIO"] = self.config.get()
+        environ["OCIO"] = self.config.get().replace('\\', '/')
 
         for source in self.source.get().split(';'):
             self.export(source, self.destination.get(), environ)
@@ -177,6 +188,8 @@ class MakeTXAction(SmksAction):
         return super(MakeTXAction, self).get_buttons()
 
     def export(self, source, destination_path, environ):
+        from . import file_modification_date
+
         logger = logging.getLogger("kabaret.smks_studio.file")
         if os.path.isdir(source):
             files = [os.path.join(source, file) for file in os.listdir(source)]
@@ -203,6 +216,15 @@ class MakeTXAction(SmksAction):
             if not destination_file.endswith('.tx'):
                 destination_file += '.tx'
             try:
+                do_it = True
+                if os.path.isfile(destination_file):
+                    if file_modification_date(file) - file_modification_date(destination_file) > 50:
+                        do_it = True
+                    else:
+                        do_it = False
+                if not do_it:
+                    logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
+                    continue
                 process = subprocess.Popen(["cmd", "/C", self.EXE, "-v", "-u", "--oiio", "--checknan", "--filter",
                                             "lanczos3", "--colorconvert", self.input_space.get(), self.output_space.get(),
                                             file, '-o', destination_file],
@@ -220,7 +242,7 @@ class MakeTXAction(SmksAction):
 
     def export_process(self):
         environ = os.environ.copy()
-        environ["OCIO"] = self.ocio_config.get()
+        environ["OCIO"] = self.ocio_config.get().replace('\\', '/')
 
         for source in self.source.get().split(';'):
             self.export(source, self.destination.get(), environ)
@@ -267,6 +289,7 @@ class MakeTXUIAction(SmksAction):
         return super(MakeTXUIAction, self).get_buttons()
 
     def export(self, source, destination_path, input_space, output_space, environ):
+        from . import file_modification_date
         logger = logging.getLogger("kabaret.smks_studio.file")
         errors = []
         if os.path.isdir(source):
@@ -288,6 +311,15 @@ class MakeTXUIAction(SmksAction):
             if not destination_file.endswith('.tx'):
                 destination_file += '.tx'
             try:
+                do_it = True
+                if os.path.isfile(destination_file):
+                    if file_modification_date(file) - file_modification_date(destination_file) > 50:
+                        do_it = True
+                    else:
+                        do_it = False
+                if not do_it:
+                    logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
+                    continue
                 colorspace = []
                 if input_space is None:
                     return
@@ -313,7 +345,7 @@ class MakeTXUIAction(SmksAction):
         textures = dialog.get_textures()
         output = dialog.get_output_space()
         environ = os.environ.copy()
-        environ["OCIO"] = self.ocio_config.get()
+        environ["OCIO"] = self.ocio_config.get().replace('\\', '/')
 
         logger.info("Export...\nprogress:1")
         for i, texture in enumerate(textures):
