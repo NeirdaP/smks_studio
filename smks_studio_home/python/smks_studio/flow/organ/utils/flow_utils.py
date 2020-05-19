@@ -197,7 +197,7 @@ class PublishAll(flow.Action):
         result = {}
         messages = []
         for file in self._files_to_publish:
-            if file.publish.allow_context('') and len(file.publish.get_buttons()) > 1:
+            if file.publish.allow_context('') and file.publish._PUBLISH_BUTTON in file.publish.get_buttons():
                 file.publish.publish_message.set(self.publish_message.get())
                 file.publish.validate.set(self.also_validate.get())
                 sub_result = file.publish.run(button)
