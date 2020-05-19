@@ -203,8 +203,6 @@ class SubmitUpdateRumbaAction(SubmitInitializeRumbaAction):
 
 class InitAnimJob(MayaLocalJob):
     _anim = flow.Parent(2)
-
-    start_frame = flow.Param(None)
     validate = flow.Param(False).ui(editor="bool", editable=False)
 
     def get_environment_namespace(self):
@@ -270,14 +268,7 @@ class InitAnimJob(MayaLocalJob):
         return scene_path
 
     def get_anim_first_last(self):
-        montage = self._anim.get_montage()
-        first = self._anim.get_settings().global_settings.shots_start_frame.get()
-        if first is None:
-            first = montage.first.get()
-            last = montage.last.get()
-        else:
-            last = first + montage.nb_frames.get()
-        return first, last
+        return self._anim.get_scene_range()
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
@@ -294,7 +285,6 @@ class InitAnimJob(MayaLocalJob):
 
 class SubmitInitializeAction(RunJobAction):
 
-    start_frame = flow.Param('').ui(placeholder='If empty, Kabaret defined it')
     validate_after_init = flow.Param(False).ui(editor='bool')
 
     INIT_FROM_LAYOUT = 'Init From Layout (Split this shot)'
@@ -333,11 +323,6 @@ class SubmitInitializeAction(RunJobAction):
         return super(SubmitInitializeAction, self).run(button)
 
     def _configure_job(self, job, button):
-        if self.start_frame.get():
-            try:
-                job.start_frame.set(int(self.start_frame.get()))
-            except ValueError:
-                pass
         job.validate.set(self.validate_after_init.get())
 
     def submit_for_workcase(self):

@@ -63,6 +63,9 @@ class _VraySettingEntity(Settings):
         settings_nodes = self.get_render_settings_nodes()
         for settings_node in settings_nodes:
             for attribute, current_value in self.iter_params():
+                if not str(current_value):
+                    continue
+
                 maya_attr, type = self.get_maya_attr(settings_node, attribute)
                 if not maya_attr:
                     continue
