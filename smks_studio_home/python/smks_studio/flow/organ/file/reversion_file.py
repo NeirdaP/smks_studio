@@ -78,8 +78,8 @@ class _AbstractPublishAction(flow.Action):
             self.message.set('Sorry, you cannot publish this.')
             return [self._CANCEL_BUTTON]
         else:
-            self.message.set('')
-            return [self._PUBLISH_BUTTON]
+            self.message.set("Make your work available:")
+            return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]
 
     def run(self, button):
         import string
