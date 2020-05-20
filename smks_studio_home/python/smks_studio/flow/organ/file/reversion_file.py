@@ -1270,8 +1270,12 @@ class _Reversion_MIXIN(object):
             rev = rvs.get_version_revision('HEAD')
         return rvs._get_revision_entry(rev)
 
-    def get_direct_read_path(self):
+    def get_direct_read_path(self, revision_path=False):
         # Return the VALID version in repository:
+        if revision_path:
+            rvs = self.get_client()
+            rev = rvs.get_version_revision('VALID')
+            return self.get_revision_path(revision=rev, in_repo=True)
         return self.get_version_path(version='VALID', in_repo=True)
 
     def get_direct_write_path(self):

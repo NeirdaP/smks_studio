@@ -45,13 +45,34 @@ class NukeEdit(EditAction):
 class NukeXEdit(NukeEdit):
     ICON = 'nukex'
 
-    EDITOR_NAME = 'Nuke'
-
     _script = flow.Parent()
 
     def _get_command_args(self, button):
         command = super(NukeXEdit, self)._get_command_args(button)
         command.insert(1, "--nukex")
+        return command
+
+
+class NukePlayer(NukeEdit):
+
+    _parent = flow.Parent()
+
+    def _get_edited_path(self, button):
+        """
+        :return: image path with frame pattern (C:/taxi.####.tif)
+        """
+        raise NotImplementedError()
+
+    def get_frames_range(self):
+        """
+        :return: frames range as tuple (start: int, end: int)
+        """
+        raise NotImplementedError()
+
+    def _get_command_args(self, button):
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+        command = [executable, "-v", filename.replace('\\', '/'), "%s-%s" % self.get_frames_range()]
         return command
 
 

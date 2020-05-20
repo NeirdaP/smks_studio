@@ -83,7 +83,8 @@ class ReviewableFolder(ReversionFolder):
                 sub_files = [os.path.join(file, sub_file) for sub_file in os.listdir(file)]
                 files += [sub_file for sub_file in sub_files if os.path.isfile(sub_file)]
             elif os.path.isfile(file):
-                files.append(file)
+                if os.stat(file).st_size > 10000:  # prevent empty file
+                    files.append(file)
 
         matcher = seq_matcher()
         for file in sorted(files):
@@ -130,10 +131,18 @@ class ReviewableFolder(ReversionFolder):
                 result[paths_corresponding[product[0]]] = product[1]
         return result
 
-    def products(self):
+    def products(self, direct_path=False):
         """
         :return: [layer_name, first_frame_path, start, end, oid]
         """
+        products = self._products_info.get()
         if not self._products_info.get():
             self.update_products_list()
-        return self._products_info.get()
+        if direct_path:
+            valid_root = self.get_direct_read_path()
+            revision_root = self.get_direct_read_path(revision_path=True)
+            for key in products:
+                product = products[key][1]
+                if valid_root in product:
+                    products[key][1] = product.replace(valid_root, revision_root)
+        return products
