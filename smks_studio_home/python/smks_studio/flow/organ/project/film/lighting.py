@@ -812,7 +812,7 @@ class EXRFolderChoice(flow.values.ChoiceValue):
     def choices(self):
         if not self.products:
             self.products = self.render_layer_folder.products()
-        return self.products.keys()
+        return list(self.products.keys())
 
     def refresh(self):
         self.products = dict()
@@ -907,6 +907,7 @@ class ExportCameraData(flow.Action):
             for default_layer in default_layers:
                 if default_layer in choices:
                     render_layer = default_layer
+                    break
             if not render_layer:
                 render_layer = choices[0]
         else:

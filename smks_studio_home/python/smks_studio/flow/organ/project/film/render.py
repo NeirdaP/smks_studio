@@ -141,9 +141,9 @@ class RenderLayerNukePlayer(NukePlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.organ.file import get_seq_pattern
+        from smks_studio.flow.organ.file import get_nuke_seq_pattern
         path = self._open_with.get_images()[1]
-        return get_seq_pattern(path)
+        return get_nuke_seq_pattern(path)
 
     def get_frames_range(self):
         images = self._open_with.get_images()

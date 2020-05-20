@@ -20,7 +20,7 @@ from ..action.nuke import NukeEdit, NukeXEdit
 from ..action.nuke_client_actions import NukeContextTools
 from ..action.natron import NatronEdit
 from ..muster import OpenMusterConsoleAction
-from ..file.browsing.browser import ConvertVideoAction, PDPlayer
+from ..file.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
 from ..file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
 
@@ -125,6 +125,20 @@ class OpenEmptyNatronAction(NatronEdit):
 
 
 class OpenEmpytPDPlayer(PDPlayer):
+
+    def _get_command_args(self, button):
+        '''Overridden to not use any filename'''
+        executable = self._get_executable(button)
+        return [executable]
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
+
+
+class OpenEmptyDJV(DJVPlayer):
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
@@ -451,6 +465,7 @@ class Launchers(SmksObject):
     text_pad = flow.Child(TextPadEditor).ui(group='Text')
 
     pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
+    djv_player = flow.Child(OpenEmptyDJV).ui(group='2D')
     photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
     krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
     open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
