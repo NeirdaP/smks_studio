@@ -151,16 +151,16 @@ FETCHED MAYA SETTINGS
     if 'aces' in settings.get('rendering_color_space', '').lower():
         maya.cmds.setAttr("vraySettings.rgbColorSpace", 2)
 
-    ocio_config = ""
-    color_config = maya.cmds.colorManagementPrefs(q=True, configFilePath=True)
-    if color_config and os.path.exists(color_config):
-        ocio_config = "vray vfbControl -ocio 1;" \
-                      "vray vfbControl -loadocio \"%s\";" \
-                      "vray vfbControl -ocioinputcolorspace \"%s\";" \
-                      "vray vfbControl -ocioviewtransform \"Rec.709\";" % \
-                      (color_config, maya.cmds.colorManagementPrefs(q=True, renderingSpaceName=True))
-    vfb_command = "vray showVFB; vray vfbControl -history 1;" + ocio_config
-    maya.mel.eval(vfb_command)
+    # ocio_config = ""
+    # color_config = maya.cmds.colorManagementPrefs(q=True, configFilePath=True)
+    # if color_config and os.path.exists(color_config):
+    #     ocio_config = "vray vfbControl -ocio 1;" \
+    #                   "vray vfbControl -loadocio \"%s\";" \
+    #                   "vray vfbControl -ocioinputcolorspace \"%s\";" \
+    #                   "vray vfbControl -ocioviewtransform \"Rec.709\";" % \
+    #                   (color_config, maya.cmds.colorManagementPrefs(q=True, renderingSpaceName=True))
+    # vfb_command = "vray showVFB; vray vfbControl -history 1;" + ocio_config
+    # maya.mel.eval(vfb_command)
             
 
 def open_new_scene(scene_path, maya_settings, messager):
@@ -681,21 +681,28 @@ def _add_asset_to_anim(
     if namespace.exists(ref_namespace):
         if skip_if_namespace_exists:
             messager('=> Skipped, (namespace %r already exists)' % (ref_namespace,))
-            return
-        raise ValueError('This asset is already referenced (The namespace %r exists): %s'
-            %(namespace, for_anim_scene)
-        )
-        
-    with namespace.context(':'):    
-        new_nodes = maya.cmds.file(
-            for_anim_scene,
-            reference=True,
-            type="mayaAscii",
-            namespace=ref_namespace,
-            returnNewNodes=True,
-        )
-    messager('=> Added.')
-    
+            new_nodes = list_objects_in_namespace(ref_namespace, messager)
+        else:
+            raise ValueError('This asset is already referenced (The namespace %r exists): %s'
+                % (namespace, for_anim_scene)
+            )
+    else:
+        with namespace.context(':'):
+            new_nodes = maya.cmds.file(
+                for_anim_scene,
+                reference=True,
+                type="mayaAscii",
+                namespace=ref_namespace,
+                returnNewNodes=True,
+            )
+        messager('=> Added.')
+
+    for node in new_nodes:
+        if not maya.cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
+            maya.cmds.addAttr(node, ln='smks_asset_namespace', dt="string")
+            maya.cmds.setAttr(node + '.smks_asset_namespace', e=True, channelBox=True)
+        maya.cmds.setAttr(node + '.smks_asset_namespace', ref_namespace, type="string")
+
     # find the root dag objectslib of the referenced scene:
     roots = set([ '|'+(p.split('|')[1]) for p in maya.cmds.ls(new_nodes, l=True) if '|' in p ])
     if not roots:
