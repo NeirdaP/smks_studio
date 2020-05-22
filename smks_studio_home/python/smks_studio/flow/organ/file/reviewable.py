@@ -264,8 +264,8 @@ class ReviewableFolder(ReversionFolder):
             product = products[render_layers[0]]
 
         if direct_path:
-            valid_root = self.get_direct_read_path()
-            revision_root = self.get_direct_read_path(revision_path=True)
+            valid_root = os.path.realpath(self.get_direct_read_path())
+            revision_root = os.path.realpath(self.get_direct_read_path(revision_path=True))
             if valid_root in product:
                 product[1] = product.replace(valid_root, revision_root)
         return product
