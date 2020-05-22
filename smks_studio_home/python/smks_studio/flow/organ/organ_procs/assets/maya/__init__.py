@@ -1243,7 +1243,10 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
             unmatches.append(tr)
             continue
         v = maya.cmds.getAttr(tr+'.'+filter_attr_name)
-        v = eval(v)
+        try:
+            v = eval(v)
+        except NameError:
+            v = str(v)
         match = False
         for f in filter_attr_values:
             if f in v:
