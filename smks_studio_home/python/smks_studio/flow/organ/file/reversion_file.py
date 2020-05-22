@@ -1186,7 +1186,7 @@ class _Reversion_MIXIN(object):
         path = self._get_at(version, revision)
         if in_repo and rvs.is_reversionned:
             repo_root, repo_path = self.root().project().get_repo_path(path)
-            return '%s/%s' % (repo_root, repo_path)
+            return os.path.join(repo_root, repo_path)
         return path
 
     def get_revision_path(self, revision, in_repo=False):
@@ -1198,7 +1198,7 @@ class _Reversion_MIXIN(object):
         path = self._get_at(None, revision)
         if in_repo:
             repo_root, repo_path = self.root().project().get_repo_path(path)
-            return '%s/%s' % (repo_root, repo_path)
+            return os.path.join(repo_root, repo_path)
         return path
 
     def create_new_revision(self, publish_msg=None, also_validate=True, version=None):

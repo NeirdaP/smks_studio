@@ -12,7 +12,7 @@ from smks_kabaret.flow import SmksAction
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
 from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import PDPlayer, DJVPlayer
+from ...file.browsing.browser import PDPlayer, DJVPlayer, MrViewer
 from ...action.blender import BABBlenderEdit, BABBlenderContext
 from ...action.nuke import NukePlayer
 from ...action.edit_action import ExploreEditAction
@@ -128,8 +128,8 @@ class RenderLayerBlenderEdit(BABBlenderEdit):
 
 class PlayerProgramChoice(flow.values.ChoiceValue):
 
-    BLENDER, DJV, NUKE = 'Blender', "DJV", "Nuke"
-    CHOICES = [BLENDER, DJV, NUKE]
+    BLENDER, DJV, NUKE, MR_VIEWER = 'Blender', "DJV", "Nuke", "MrViewer"
+    CHOICES = [BLENDER, DJV, NUKE, MR_VIEWER]
 
     @classmethod
     def default(cls):
@@ -158,12 +158,46 @@ class RenderLayerDJVPlayer(DJVPlayer):
         return self._open_with.get_images()[1]
 
 
+class RenderLayerMRViewer(MrViewer):
+
+    _open_with = flow.Parent()
+
+    def _get_edited_path(self, button):
+        from smks_studio.flow.organ.file import get_seq_pattern
+        path = self._open_with.get_images()[1]
+        return get_seq_pattern(path)
+
+    def get_environment_dict(self, button, for_rendering=False):
+        env_dict = super(RenderLayerMRViewer, self).get_environment_dict( button, for_rendering)
+
+        try:
+            image_settings = self._open_with.get_settings().image.as_dict()
+        except AttributeError:
+            return
+
+        color_config = image_settings.get("ocio_config_file")
+        if not color_config or not os.path.exists(color_config):
+            return
+        env_dict['MRV_OCIO_8bits_ICS'] = 'Utility - sRGB - Texture'
+        env_dict['MRV_OCIO_16bits_ICS'] = image_settings.get("rendering_color_space")
+        env_dict['MRV_OCIO_32bits_ICS'] = image_settings.get("rendering_color_space")
+        env_dict['MRV_OCIO_float_ICS'] = image_settings.get("rendering_color_space")
+        env_dict['MRV_ODT_CTL_DISPLAY_TRANSFORM'] = image_settings.get("monitor_color_space")
+
+        return env_dict
+
+    def get_frames_range(self):
+        images = self._open_with.get_images()
+        return images[2], images[3]
+
+
 class OpenRenderWith(SmksAction):
 
     _layer = flow.Parent()
     _shot_task = flow.Parent(3)
 
     _nuke_player = flow.Child(RenderLayerNukePlayer)
+    _mr_viewer = flow.Child(RenderLayerMRViewer)
     _djview = flow.Child(RenderLayerDJVPlayer)
     _blender = flow.Child(RenderLayerBlenderEdit)
 
@@ -176,6 +210,9 @@ class OpenRenderWith(SmksAction):
 
     def get_settings_dict(self):
         return self._shot_task.get_settings().as_dict()
+
+    def get_settings(self):
+        return self._shot_task.get_settings()
 
     def get_images(self):
         products = self._layer.products(direct_path=True)
@@ -205,6 +242,8 @@ class OpenRenderWith(SmksAction):
             return self._djview.run('')
         if self.player.get() == PlayerProgramChoice.BLENDER:
             return self._blender.run('')
+        if self.player.get() == PlayerProgramChoice.MR_VIEWER:
+            return self._mr_viewer.run('')
 
 
 class RenderLayer(ReviewableFolder):

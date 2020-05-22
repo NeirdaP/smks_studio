@@ -705,22 +705,29 @@ class MrViewer(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return 'I:/bin/mrViewer-v3.7.0-Windows-64/bin/mrViewer.exe'
+        return 'I:/bin/mrViewer/VALID/bin/mrViewer.exe'
 
     def _get_edited_object(self):
         return None
 
+    def get_frames_range(self):
+        return 0, 0
+
     def _get_edited_path(self, button):
-        return ''
+        return self._item.get_first_frame_full_path()
 
     def _get_to_open(self, button):
-        return [self._item.get_first_frame_full_path()]
+        return [self._get_edited_path(button)]
 
     def _get_command_args(self, button):
         fps = self.get_image_settings().frame_rate.get()
         to_open = self._get_to_open(button)
         executable = self._get_executable(button)
-        return [executable, '--fps', str(fps)]+to_open
+        cmd = [executable, '--fps', str(fps)]+to_open
+        range = self.get_frames_range()
+        if range[0] != range[1]:
+            cmd.append('%s-%s' % range)
+        return cmd
 
     def get_image_settings(self):
         parent = self._mng.parent

@@ -283,9 +283,17 @@ class NukeLibraryView(LibraryView):
 
 
 class NukeContextTools(flow.Object):
+    _parent = flow.Parent()
+
     library = flow.Child(NukeLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(SupaSaveAction)
 
     def get_library(self):
         return self.library
+
+    def on_nuke_load(self):
+        try:
+            self._parent.on_nuke_load()
+        except AttributeError as e:
+            print(e)

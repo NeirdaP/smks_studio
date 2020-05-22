@@ -665,8 +665,8 @@ class InitCompJob(NukeLocalJob):
         if not color_config or not os.path.exists(color_config):
             return
 
+        nuke.root()["colorManagement"].setValue("OCIO")
         if not os.getenv("OCIO"):
-            nuke.root()["colorManagement"].setValue("OCIO")
             nuke.root()["OCIO_config"].setValue("custom")
             nuke.root()["customOCIOConfigPath"].setValue(color_config.replace('\\', '/'))
 
@@ -674,6 +674,7 @@ class InitCompJob(NukeLocalJob):
                        (image_settings.get("rendering_color_space"), image_settings.get("monitor_color_space")))
         nuke.root()["workingSpaceLUT"].setValue("ACES/" + image_settings.get("rendering_color_space"))
         nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
+        nuke.root()["int8Lut"].setValue("Utility - sRGB - Texture")
         nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
         nuke.root()["floatLut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
 

@@ -8,14 +8,13 @@ import os
 
 import nuke
 
-import smks.named
-
 
 def install():
     nuke.addOnScriptLoad(on_script_load)
 
 
 def on_script_load():
+    import smks.named
     path = nuke.root()['name'].value()
     named = smks.named.Store.from_path(path)
 
@@ -24,6 +23,7 @@ def on_script_load():
 
 
 def get_settings(named):
+    import smks.named
     proj = smks.named.Project.from_env()
     
     if named is None:
@@ -68,3 +68,21 @@ def apply_settings(settings):
     user_away_path = settings.get('Nuke_User_Away')
     if user_away_path is not None:
         user_away_path.create()
+
+
+def set_ocio_config(image_settings):
+    color_config = image_settings.get("ocio_config_file")
+    if not color_config or not os.path.exists(color_config):
+        raise RuntimeError("OCIO Config is invalid (%r)" % color_config)
+    print("OCIO Config: %r %r" %
+          (image_settings.get("rendering_color_space"), image_settings.get("monitor_color_space")))
+    print(nuke)
+    nuke.root()["colorManagement"].setValue("OCIO")
+    if not os.getenv("OCIO"):
+        nuke.root()["OCIO_config"].setValue("custom")
+        nuke.root()["customOCIOConfigPath"].setValue(color_config.replace('\\', '/'))
+    nuke.root()["workingSpaceLUT"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+    nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
+    nuke.root()["int8Lut"].setValue("Utility - sRGB - Texture")
+    nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+    nuke.root()["floatLut"].setValue("ACES/" + image_settings.get("rendering_color_space"))

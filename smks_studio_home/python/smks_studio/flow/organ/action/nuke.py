@@ -7,6 +7,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
+from .nuke_client_actions import NukeContextTools
 
 
 class NukeEdit(EditAction):
@@ -53,9 +54,29 @@ class NukeXEdit(NukeEdit):
         return command
 
 
+class NukePlayerContext(NukeContextTools):
+    supa_save = flow.Child(flow.Object).ui(hidden=True)
+
+
 class NukePlayer(NukeEdit):
 
     _parent = flow.Parent()
+    _player_context = flow.Child(NukePlayerContext)
+
+    def on_nuke_load(self):
+        from smks_studio.flow.organ.organ_procs.nuke.settings import set_ocio_config
+        try:
+            image_settings = self._parent.get_settings().image.as_dict()
+        except AttributeError:
+            return
+
+        color_config = image_settings.get("ocio_config_file")
+        if not color_config or not os.path.exists(color_config):
+            return
+        set_ocio_config(image_settings)
+
+    def _get_context_node(self, button):
+        return self._player_context
 
     def _get_edited_path(self, button):
         """

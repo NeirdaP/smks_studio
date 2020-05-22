@@ -166,6 +166,7 @@ class SmksNukeSession(KabaretSession):
         self._view_types = [FlowContextPanel]
         self.main_window_manager = NukeWindowManager(self)
         self._timer = None
+        self.kabaret_context = None
 
     def _on_cluster_connected(self):
         '''
@@ -176,6 +177,9 @@ class SmksNukeSession(KabaretSession):
             'cluster_connection',
             cluter_name=self._cluster_actor.get_cluster_name()
         )
+        context_oid = os.environ.get('KABARET_CONTEXT_OID')
+        if context_oid:
+            self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
     def installFlowContextView(self):
 
@@ -194,6 +198,10 @@ class SmksNukeSession(KabaretSession):
         self._timer = QtCore.QTimer()
         self._timer.timeout.connect(_SESSION.tick)
         self._timer.start(100)
+        if self.kabaret_context:
+            print("CONTEXT LOADING %r" % self.kabaret_context.oid())
+            self.kabaret_context.on_nuke_load()
+            print("-----------------------------------------------")
 
 
 def get_session():
