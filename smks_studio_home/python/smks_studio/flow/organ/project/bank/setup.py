@@ -69,7 +69,6 @@ def init_setup_with_body_template(worker, log_filename, maya_settings, setup_sce
     worker.set_progress(2, 2, 'Done.')
 
 
-
 class GotoUseCaseAction(cases.GotoUseCaseAction):
     CASE_CATEGORY = 'GYM'
 
