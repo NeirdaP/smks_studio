@@ -113,7 +113,7 @@ class RvsItem(object):
                 pass
     
     def _get_revision_info(self, rev, info_name, default=None):
-        rev_path = '%s/%s' % (self.revisions_dir, rev)
+        rev_path = os.path.join(self.revisions_dir, rev)
         files = glob.glob1(rev_path, info_name+'==*')
         if not files:
             return default
@@ -141,12 +141,12 @@ class RvsItem(object):
             os.makedirs(rev_dir)
         
         rev = '%s_%s_%s' % (timestamp, rev_type, login)
-        rev_path = '%s/%s' % (rev_dir, rev)
+        rev_path = os.path.join(rev_dir, rev)
         tries = 1
         subformat = '.%03i'
         while os.path.exists(rev_path):
             rev = '%s%s_%s_%s' % (timestamp, subformat%tries, rev_type, login)
-            rev_path = '%s/%s' % (rev_dir, rev)
+            rev_path = os.path.join(rev_dir, rev)
             tries += 1
             if tries > 999:
                 raise self.RvsError('Unable to create revision %r for %r in %r' % (rev_type, login, rev_dir))
@@ -176,7 +176,7 @@ class RvsItem(object):
             raise self.RvsError("%r is not a valid revision name (revision %r not found)."%(revision, vers_to_rev_path))
 
         # unlink and re-link the version
-        version_path = '%s/%s' % (self.versions_dir, version)
+        version_path = os.path.join(self.versions_dir, version)
         if os.path.islink(version_path):
             os.unlink(version_path)
         elif os.path.exists(version_path):
@@ -200,7 +200,7 @@ class RvsItem(object):
         self._update_version(self.HEAD, revision)
 
     def _ensure_main_link(self):
-        main_file = '%s/%s' % (self.dir, self.base)
+        main_file = os.path.join(self.dir, self.base)
         if not os.path.exists(main_file):
             os.symlink('./%s=%s' % (self.HEAD, self.base), main_file) #@UndefinedVariable under win
         
@@ -248,8 +248,8 @@ class RvsItem(object):
         self._set_revision_data(rev_path, message="Initial revision created by %r.\n"%self.login)
                 
         # Move the file in the revision
-        main_file = '%s/%s' % (self.dir, self.base)
-        rev_file = '%s/%s' % (rev_path, self.base)
+        main_file = os.path.join(self.dir, self.base)
+        rev_file = os.path.join(rev_path, self.base)
         os.rename(main_file, rev_file)
         
         # now that the main file is moved, create a link to replace it
@@ -362,12 +362,12 @@ class RvsItem(object):
         self._set_revision_data(rev_path, message=message)
                 
         # add published_to info in the old work version
-        work_path = '%s/%s' % (self.versions_dir, self.USER_WORK)
+        work_path = os.path.join(self.versions_dir, self.USER_WORK)
         self._set_revision_infos(work_path, published_to=rev)
         
         # move the work file to the new revision
-        src =  '%s/%s' % (work_path, self.base)
-        dst = '%s/%s' % (rev_path, self.base)
+        src =  os.path.join(work_path, self.base)
+        dst = os.path.join(rev_path, self.base)
         shutil.move(src, dst)
         
         # Update the current version

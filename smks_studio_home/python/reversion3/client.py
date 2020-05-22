@@ -171,11 +171,14 @@ class Client(object):
     def _setup_item(self):
         self.rvs_base = '%s/.rvs/%s' % (self.dir, self.base)
         self.lock_path = '%s/locks'%self.rvs_base
-        self.lock_file = '%s/%s' % (self.lock_path, self.user)
+        self.lock_file = os.path.join(self.lock_path, self.user)
         self.revs_path = '%s/revisions'%self.rvs_base
         self.vers_path = '%s/versions'%self.rvs_base
         self.cmds_path = '%s/_CMDS_'%self.rvs_base
-        self.item_path = '%s/%s' % (self.dir, self.base)
+        if self.dir and self.base:
+            self.item_path = os.path.join(self.dir, self.base)
+        else:
+            self.item_path = 'ERROR'
         
         self._locker = None
         
@@ -202,13 +205,13 @@ class Client(object):
         self.is_reversionned = True
     
     def _get_revision_data(self, revision, data_name):
-        data_file = '%s/%s/%s.rvs' % (self.revs_path, revision, data_name)
+        data_file = os.path.join(self.revs_path, revision, data_name) + '.rvs'
         with open(data_file, 'r') as fh:
             data = fh.read()
         return data
     
     def _get_revision_infos(self, revision):
-        rev_path = '%s/%s' % (self.revs_path, revision)
+        rev_path = os.path.join(self.revs_path, revision)
         infos_files = glob.glob1(rev_path, '*==*')
         infos = {}
         for infos_file in infos_files:
@@ -222,8 +225,8 @@ class Client(object):
         return infos
     
     def get_revision_file(self, revision):
-        rev_path = '%s/%s' % (self.revs_path, revision)
-        return '%s/%s' % (rev_path, self.base)
+        rev_path = os.path.join(self.revs_path, revision)
+        return os.path.join(rev_path, self.base)
         
     def get_revision_file_exists(self, revision):
         return os.path.exists(self.get_revision_file(revision))
@@ -519,7 +522,7 @@ def cut_path(path):
     if rvs in path:
         dir, more = path.split(rvs)
         base, more = more.split('/',1)
-        if not os.path.exists('%s/%s' % (dir, base)):
+        if not os.path.exists(os.path.join(dir, base)):
             raise PathError('Path inside /.rvs/ but item does not exists: %r'%path)
         return dir, base, True
         
