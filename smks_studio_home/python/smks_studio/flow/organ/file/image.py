@@ -119,7 +119,7 @@ class ColorSpaceConvertAction(SmksAction):
         logger.info("Export %s\nprogress:1" % source)
         errors = []
         for i, file in enumerate(files):
-            logger.info("Export %s\nprogress:%d" % (source, 100.0 * i / len(files)))
+            logger.info("Export %s\nprogress:%d" % (source, (100.0 * i) / len(files)))
 
             if os.path.isdir(file):
                 cls.export(file, os.path.join(destination_path, os.path.basename(file)),
@@ -139,7 +139,7 @@ class ColorSpaceConvertAction(SmksAction):
                     else:
                         do_it = False
                 if not do_it:
-                    logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
+                    logger.info("Skip %s\nprogress:%d" % (file, (100.0 * i) / len(files)))
                     continue
                 subprocess.check_call(["cmd", "/C", cls.EXE, file, input_space,
                                         destination_file, output_space],
@@ -148,7 +148,7 @@ class ColorSpaceConvertAction(SmksAction):
             except subprocess.CalledProcessError as e:
                 errors.append(str(e))
             else:
-                logger.info("Export %s ended\nprogress:%d" % (destination_file, 100.0 * (i+0.75) / len(files)))
+                logger.info("Export %s ended\nprogress:%d" % (destination_file, (100.0 * (i+0.75)) / len(files)))
         if errors:
             logger.error("Export %s ended with %d error(s):\n\n%s" % (source, len(errors), errors[0]))
         else:

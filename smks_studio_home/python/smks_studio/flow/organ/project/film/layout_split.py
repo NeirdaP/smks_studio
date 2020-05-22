@@ -33,13 +33,15 @@ class SplitJob(MayaLocalJob):
             shot_name = shot_info['name']
             first = shot_info.get('first', 1)
             last = shot_info.get('last', 100)
-            anim_casting = [info[4] for info in shot_info['casting']]
+            anim_casting = dict((info[4], info) for info in shot_info['casting'])
             anim_scene = shot_info['anim_scene']
 
             namespaces_to_unload = set()
             for namespace in layout_casting_namespaces:
                 if namespace not in anim_casting:
                     namespaces_to_unload.add(namespace)
+                else:
+                    assets_module.ensure_is_casted(*anim_casting[namespace])
 
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % (shot_name,))
             assets_module.open_scene(layout_scene)
