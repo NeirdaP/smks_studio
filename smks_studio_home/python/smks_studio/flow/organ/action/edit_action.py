@@ -74,7 +74,7 @@ class EditAction(flow.Action):
             env_dict = os.environ.copy()
         settings = self.get_settings_dict()
         if settings.get("ocio_config_file"):
-            env_dict["OCIO"] = settings["ocio_config_file"]
+            env_dict["OCIO"] = settings["ocio_config_file"].replace('\\', '/')
         return dict([(str(key), str(value)) for key, value in env_dict.items()])
 
     def get_settings_dict(self):
