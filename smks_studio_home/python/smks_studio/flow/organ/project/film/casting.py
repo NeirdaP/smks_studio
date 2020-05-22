@@ -630,7 +630,14 @@ class Casting(SmksMap):
         self.remove(namespace)
 
     def add_casting(self, casting):
-        raise NotImplementedError()
+        errors = []
+        for casted in casting.mapped_items():
+            try:
+                self.add_asset(casted.asset.get(), casted.cast_id.get())
+            except Exception as e:
+                errors.append("%s: %s" % (casted.cast_id.get(), e))
+        if errors:
+            raise RuntimeError('\n'.join(errors))
     
     def clear(self):
         for namespace in self.mapped_names():
