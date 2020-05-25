@@ -19,6 +19,7 @@ from ..cloning import CloneAction
 from .mod import Mod
 from .facial import Facial
 from .setup import Setup
+from .cfx import CFXSetup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
@@ -343,6 +344,13 @@ class GrabAction(CloneAction):
         return super(GrabAction, self).run(button)
 
 
+class FXSetup(SmksObject, FolderMixin):
+    ICON = 'fx'
+
+    hair = flow.Child(Hair)
+    cfx_setup = flow.Child(CFXSetup)
+
+
 class Asset(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
@@ -358,7 +366,7 @@ class Asset(SmksObject, FolderMixin):
     mod = flow.Child(Mod)
     facial = flow.Child(Facial)
     setup = flow.Child(Setup)
-    hair = flow.Child(Hair)
+    fx_setup = flow.Child(FXSetup)
     shad_render = flow.Child(ShadRender)
     shad_anim = flow.Child(ShadAnim).ui(label='Actor')
 
