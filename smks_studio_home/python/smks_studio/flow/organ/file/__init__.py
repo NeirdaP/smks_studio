@@ -3,8 +3,6 @@ UPDATE_IF_EXISTS = 2
 RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
 
-SEQ_MATCHER = None
-
 none_progress_visitor = lambda progress, message: None
 
 
@@ -231,15 +229,6 @@ def find_frame_range(path):
     return base, path, first, last
 
 
-def seq_matcher():
-    import re
-
-    global SEQ_MATCHER
-    if not SEQ_MATCHER:
-        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%\dd|\d+)\.')
-    return SEQ_MATCHER
-
-
 def get_app_data_folder(subfolder=''):
     import platform
     import os
@@ -255,3 +244,34 @@ def get_app_data_folder(subfolder=''):
         if os.path.exists(folder):
             return folder
     return None
+
+
+SEQ_MATCHER = None
+
+
+def seq_matcher():
+    import re
+
+    global SEQ_MATCHER
+    if not SEQ_MATCHER:
+        SEQ_MATCHER = re.compile(r'(\_|\.)(#+|%\dd|\d+)\.')
+    return SEQ_MATCHER
+
+
+def get_nuke_seq_pattern(frame_path):
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        frame_str = match.group(2)
+        return matcher.sub(r'%s%s.' % (match.group(1), '#' * len(frame_str)), frame_path)
+    return frame_path
+
+
+def get_seq_pattern(frame_path):
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        frame_str = match.group(2)
+        return matcher.sub(r'%s%s.' % (match.group(1), '%%0%dd' % len(frame_str)), frame_path)
+    return frame_path
+

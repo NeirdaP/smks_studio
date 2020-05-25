@@ -254,7 +254,7 @@ class SubmitInitializeAction(RunJobAction):
         Mimics the run() method, but with a different job configuration...
         '''
         button = 'any button'
-        job = self._get_jobs(button).create_job()
+        job = self._get_jobs(button).create_job(force=True)
         job.show_console.set(self.show_console.get() and True or False)
         job.init_vrak.set(InitMode.INIT_IF_MISSING)
         job.init_casting_stage.set(InitMode.INIT_IF_MISSING)
@@ -807,33 +807,22 @@ class EXRFolderChoice(flow.values.ChoiceValue):
 
     def __init__(self, parent, name):
         super(EXRFolderChoice, self).__init__(parent, name)
-        self.folders = []
+        self.products = dict()
 
     def choices(self):
-        if not self.folders:
-            self.folders = self.render_layer_folder.products().keys()
-        return self.render_layer_folder.products().keys()
+        if not self.products:
+            self.products = self.render_layer_folder.products()
+        return list(self.products.keys())
 
     def refresh(self):
-        self.folders = []
+        self.products = dict()
 
-    @classmethod
-    def find_exr_folders(cls, path):
-        import os
-        import fnmatch
-
-        result = set()
-        for file in os.listdir(path):
-            if fnmatch.fnmatch(file, '*.exr'):
-                result.add('.')
-            else:
-                subfolder = os.path.join(path, file)
-                if os.path.isdir(subfolder):
-                    for subfile in os.listdir(os.path.join(path, file)):
-                        if fnmatch.fnmatch(subfile, '*.exr'):
-                            result.add(file)
-                            break
-        return list(result)
+    def get_render_layer_path(self, choice=None):
+        if not choice:
+            choice = self.get()
+        if self.products and choice in self.products:
+            return os.path.dirname(self.products[choice][1])
+        return ''
 
 
 class ExportCameraData(flow.Action):
@@ -909,19 +898,21 @@ class ExportCameraData(flow.Action):
         choices = self.exr_folder.choices()
         if button == self.CANCEL or not choices:
             return
-
         render_layer_folder = self.render_layer_folder
         folder_path = render_layer_folder.get_valid_dirname()
-        input_folder = os.path.join(folder_path, self.exr_folder.get())
 
-        if (not self.exr_folder.get() or not os.path.isdir(input_folder)) and button == self.AUTO:
-            default = ('rgb', 'rgba')
-            self.exr_folder.set(next(iter(choices)))
-            for default_choice in default:
-                if default_choice in choices:
-                    self.exr_folder.set(default_choice)
+        render_layer = ''
+        if not self.exr_folder.get() and button == self.AUTO:
+            default_layers = ('Render_RGB', 'rgb', 'rgba')
+            for default_layer in default_layers:
+                if default_layer in choices:
+                    render_layer = default_layer
                     break
-            input_folder = os.path.join(folder_path, self.exr_folder.get())
+            if not render_layer:
+                render_layer = choices[0]
+        else:
+            render_layer = self.exr_folder.get()
+        render_layer_path = self.exr_folder.get_render_layer_path(render_layer)
 
         environ = os.environ.copy()
         environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
@@ -934,12 +925,13 @@ class ExportCameraData(flow.Action):
         if os.path.exists(alembic_output):
             self.remove_file(alembic_output, os.path.dirname(folder_path))
 
-        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', input_folder, '-o', maya_output, '-tm'],
+        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', render_layer_path,
+                                    '-o', maya_output, '-tm'],
                                    env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
         threading.Thread(target=watch_process, args=(process, self.maya_conversion_end)).start()
-        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', input_folder, '-o',
-                                    alembic_output, '-ta'], env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   stdin=subprocess.PIPE)
+        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', render_layer_path,
+                                    '-o', alembic_output, '-ta'],
+                                   env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
         threading.Thread(target=watch_process, args=(process, self.alembic_conversion_end)).start()
 
 
@@ -986,11 +978,12 @@ class RenderGroupRenderLayers(RenderLayers):
         import time
 
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
+        threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
+        time.sleep(2)
         if render_layer_folder.on_validate_options.export_camera_data.get():
             render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
             time.sleep(1)
-        threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
-        time.sleep(2)
+
 
 
 class InitializeFromAnimAction(flow.Action):

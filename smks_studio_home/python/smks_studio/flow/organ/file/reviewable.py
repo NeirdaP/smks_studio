@@ -1,10 +1,12 @@
 import os
+import logging
 
 from kabaret import flow
 
 from ..file.file import Folder
 from ..file.browsing.browser import PDPlayer
-from .video import ConvertVideoAction
+from .image import InputSpaceChoice, DeliverySpaceChoice, ColorSpaceConvertAction
+from .video import ConvertVideoAction, ConvertVideo
 from .reversion_file import ReversionFolder
 from .krita import KritaDocument
 
@@ -40,12 +42,122 @@ class ReviewsFolder(Folder):
         return folder
 
 
+class ExportInputSpaceChoice(InputSpaceChoice):
+
+    def choices(self):
+        return [''] + super(ExportInputSpaceChoice, self).choices()
+
+    @classmethod
+    def default(cls):
+        return ''
+
+
+class ExportOutputSpaceChoice(DeliverySpaceChoice):
+
+    def choices(self):
+        return [''] + super(ExportOutputSpaceChoice, self).choices()
+
+    @classmethod
+    def default(cls):
+        return ''
+
+
+class ColorspaceConfig(flow.Object):
+    config = flow.Param(ColorSpaceConvertAction.DEFAULT_CONFIG).ui(editor='path', mode='r')
+    input_space = flow.Param(ExportInputSpaceChoice.default(), ExportInputSpaceChoice)
+    output_space = flow.Param(ExportOutputSpaceChoice.default(), ExportOutputSpaceChoice)
+
+
 class ExportSequenceAction(ConvertVideoAction):
 
     _folder = flow.Parent()
 
+    colorspace = flow.Child(ColorspaceConfig)
+
     def source_path(self):
         return self._folder.path()
+
+    def get_sequence_info(self):
+        product = self._folder.default_product()
+        path = self.source_path()
+        preset = self.conversion_preset.get_preset()
+        frame_rate = preset.frame_rate.get()
+        return ConvertVideo.get_sequence_info(path, frame_rate, product[2], product[3])
+
+    def _get_command_args(self, button):
+        from . import get_seq_pattern
+        from datetime import datetime
+
+        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
+                                   self.export_name.get())
+        preset = self.conversion_preset.get_preset()
+
+        product = self._folder.default_product()
+        source_path = get_seq_pattern(product[1])
+        start = product[2]
+        duration = product[3] - product[2]
+        args = ConvertVideo.build_sequence_conversion_command_args(source_path, start, export_path,
+                                                                   duration=duration, **preset.get_parameters())
+        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        return args
+
+    def color_spaced_run(self):
+        import subprocess
+        import shutil
+        from . import get_seq_pattern
+        from datetime import datetime
+        import tempfile
+
+        export_converted_path = tempfile.mkdtemp()
+        environ = os.environ.copy()
+        environ["OCIO"] = self.colorspace.config.get().replace('\\', '/')
+
+        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
+                                   self.export_name.get())
+        preset = self.conversion_preset.get_preset()
+
+        product = self._folder.default_product()
+        source_path = get_seq_pattern(product[1])
+        converted_source_path = os.path.join(export_converted_path, os.path.basename(source_path))
+        start = product[2]
+        duration = product[3] - product[2]
+
+        ColorSpaceConvertAction.export(os.path.dirname(source_path), export_converted_path,
+                                       self.colorspace.input_space.get(),
+                                       self.colorspace.output_space.get(), environ)
+
+        command_args = ConvertVideo.build_sequence_conversion_command_args(converted_source_path, start, export_path,
+                                                                   duration=duration, **preset.get_parameters())
+        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
+
+        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+
+        popen = subprocess.Popen(command_args, shell=True, env=environ)
+        popen.wait()
+        # shutil.rmtree(export_converted_path)
+
+    def run(self, button):
+        import subprocess
+        import threading
+
+        if button in [self.CANCEL, self.FAIL]:
+            return
+
+        if '<' in self.export_name.get() or '>' in self.export_name.get():
+            self.message.set("<font color='#F05656'>Please set a valid filename !</font>")
+            return self.get_result(close=False)
+
+        self.message.set('Running the %s.' % (self.EDITOR_NAME,))
+
+        if self.colorspace.input_space.get() and self.colorspace.output_space.get():
+            threading.Thread(target=self.color_spaced_run).start()
+            return
+        command_args = self._get_command_args(button)
+        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+
+        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
+        if self.TRACK_PROCESS:
+            self.popen = popen
 
 
 class ReviewableFolder(ReversionFolder):
@@ -83,7 +195,8 @@ class ReviewableFolder(ReversionFolder):
                 sub_files = [os.path.join(file, sub_file) for sub_file in os.listdir(file)]
                 files += [sub_file for sub_file in sub_files if os.path.isfile(sub_file)]
             elif os.path.isfile(file):
-                files.append(file)
+                if os.stat(file).st_size > 10000:  # prevent empty file
+                    files.append(file)
 
         matcher = seq_matcher()
         for file in sorted(files):
@@ -130,10 +243,46 @@ class ReviewableFolder(ReversionFolder):
                 result[paths_corresponding[product[0]]] = product[1]
         return result
 
-    def products(self):
+    def default_product(self, direct_path=False):
         """
         :return: [layer_name, first_frame_path, start, end, oid]
         """
         if not self._products_info.get():
             self.update_products_list()
-        return self._products_info.get()
+
+        products = self._products_info.get()
+        default_layers = ('Render_RGB', 'rgb', 'rgba')
+        render_layer = ''
+        render_layers = list(products.keys())
+        for default_layer in default_layers:
+            if default_layer in render_layers:
+                render_layer = default_layer
+                break
+        if render_layer:
+            product = products[render_layer]
+        else:
+            product = products[render_layers[0]]
+
+        if direct_path:
+            valid_root = os.path.abspath(self.get_direct_read_path())
+            revision_root = os.path.abspath(self.get_direct_read_path(revision_path=True))
+            if valid_root in product:
+                product[1] = product.replace(valid_root, revision_root)
+        return product
+
+    def products(self, direct_path=False):
+        """
+        :return: [layer_name, first_frame_path, start, end, oid]
+        """
+        if not self._products_info.get():
+            self.update_products_list()
+
+        products = self._products_info.get()
+        if direct_path:
+            valid_root = os.path.abspath(self.get_direct_read_path())
+            revision_root = os.path.abspath(self.get_direct_read_path(revision_path=True))
+            for key in products:
+                product = products[key][1]
+                if valid_root in product:
+                    products[key][1] = product.replace(valid_root, revision_root)
+        return products

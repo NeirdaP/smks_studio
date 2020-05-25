@@ -307,14 +307,20 @@ class ConvertVideo(object):
         return result
 
     @classmethod
-    def get_sequence_info(cls, source_path, frame_rate):
+    def get_sequence_info(cls, source_path, frame_rate, start=None, end=None):
         import subprocess
         import re
+
+        if start and end:
+            return cls.get_bounded_sequence_info(source_path, frame_rate, start, end)
 
         result = {}
         start_frame, pattern = cls.get_pattern_from_sequence_directory(source_path)
         if pattern:
             source_path = os.path.join(source_path, pattern)
+        result["pattern"] = source_path
+        result["start"] = start_frame
+        result["duration"] = None
         process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
@@ -333,8 +339,41 @@ class ConvertVideo(object):
         return result
 
     @classmethod
-    def build_command_args(cls, source_path, destination_path, output_video_format, frame_rate, resolution=(0, 0),
-                           sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+    def get_bounded_sequence_info(cls, source_path, frame_rate, start, end):
+        from . import get_seq_pattern
+        import subprocess
+        import re
+
+        result = {}
+        source_path = get_seq_pattern(source_path)
+        result["pattern"] = source_path
+        result["start"] = start
+        result["duration"] = end - start
+
+        process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate),
+                                    '-start_number', str(start), '-i', source_path,
+                                    '-vframes', str(end - start)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        output = process.communicate()
+        match = re.search(b"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        if match:
+            result["hours"] = match.group(1).decode('ascii')
+            result["minutes"] = match.group(2).decode('ascii')
+            result["seconds"] = match.group(3).decode('ascii')
+            result["mseconds"] = match.group(4).decode('ascii')
+        match = re.search(b"Video:(.| )+\n", output[1])
+        if match:
+            match = re.search(b"(\d+)x(\d+),", match.group())
+            if match:
+                result["width"] = match.group(1).decode('ascii')
+                result["height"] = match.group(2).decode('ascii')
+        return result
+
+    @classmethod
+    def build_command_args(cls, source_path, destination_path, output_video_format,
+                           frame_rate, resolution=(0, 0),
+                           sound_file="", input_decode_mode="", output_video_codec="",
+                           output_pixel_format="",
                            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
         import subprocess
@@ -370,6 +409,70 @@ class ConvertVideo(object):
                     if double_audio:
                         args += ['-filter_complex', '[0:a]channelsplit']
                     args += ['-metadata:s:a', 'language=fra']
+        args += ['-map', '0:v']
+        args += ['-f', output_video_format]
+        args += ['-r', str(frame_rate)]
+
+        if output_video_codec:
+            args += ['-c:v', output_video_codec]
+            if output_encode_mode:
+                args += ['-preset', output_encode_mode]
+
+        if output_audio_codec:
+            args += ['-c:a', output_audio_codec]
+        if resolution[0] and resolution[1]:
+            args += ['-s', '%dx%d' % resolution]
+        if output_pixel_format:
+            args += ['-pix_fmt', output_pixel_format]
+        if video_bits_rate:
+            args += ['-b:v', '%sk' % video_bits_rate, "-maxrate:v",
+                     '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75),
+                     "-bufsize", '%sk' % int(video_bits_rate * 2)]
+        if audio_bits_rate:
+            args += ['-b:a', '%sk' % audio_bits_rate]
+        if audio_sampling_frequency:
+            args += ['-ar:a', str(audio_sampling_frequency)]
+        if double_audio:
+            args += ['-ac', '2']
+
+        args += ['-threads', '0']
+        if not destination_path.endswith(output_video_format):
+            destination_path += '.' + output_video_format
+        args.append(destination_path)
+        try:
+            os.makedirs(os.path.dirname(destination_path))
+        except OSError:
+            pass
+        return args
+
+    @classmethod
+    def build_sequence_conversion_command_args(cls, pattern, start, destination_path,
+                                               output_video_format,
+                                               frame_rate, duration=0, resolution=(0, 0),
+                                               sound_file="", input_decode_mode="",
+                                               output_video_codec="",
+                                               output_pixel_format="",
+                                               output_encode_mode="", video_bits_rate=0,
+                                               output_audio_codec="",
+                                               audio_sampling_frequency=0, audio_bits_rate=0,
+                                               double_audio=True):
+        args = [cls.executable(), '-hide_banner']
+        args += ['-f', 'image2', '-r', str(frame_rate)]
+        if not sound_file:
+            sound_file = cls.find_audio_file(os.path.dirname(pattern))
+        args += ['-start_number', str(start)]
+
+        args += ['-i', pattern]
+        if duration:
+            args += ['-vframes', str(duration)]
+        if input_decode_mode:
+            args += ['-crf', '28']
+            args += ['-tune', input_decode_mode]
+        if sound_file:
+            args += ['-i', sound_file, '-map', '1:a']
+            if double_audio:
+                args += ['-filter_complex', '[1:a]channelsplit']
+            args += ['-metadata:s:a', 'language=fra']
         args += ['-map', '0:v']
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
@@ -549,6 +652,12 @@ class ConvertVideoAction(EditAction):
     def source_path(self):
         raise NotImplementedError()
 
+    def get_sequence_info(self):
+        path = self.source_path()
+        preset = self.conversion_preset.get_preset()
+        frame_rate = preset.frame_rate.get()
+        return ConvertVideo.get_sequence_info(path, frame_rate)
+
     def get_buttons(self):
         import os
 
@@ -569,8 +678,7 @@ class ConvertVideoAction(EditAction):
         else:
             basename = os.path.basename(path)
         if os.path.isdir(path):
-            frame_rate = preset.frame_rate.get()
-            info = ConvertVideo.get_sequence_info(path, frame_rate)
+            info = self.get_sequence_info()
             if info:
                 mins, seconds = info['minutes'], info['seconds']
                 if not width:
@@ -593,7 +701,8 @@ class ConvertVideoAction(EditAction):
         preset = self.conversion_preset.get_preset()
         self.export_name.set("%s[%sx%s_%smin%s].%s" % (
                                  basename, width, height,
-                                 mins, seconds, preset.output_video_format.get_format().lower()
+                                 str(mins), str(seconds),
+                                 preset.output_video_format.get_format().lower()
                              ))
         self.export_path.set(os.path.dirname(path))
         self.message.set("Convert %r to:" % path)
@@ -651,7 +760,7 @@ class ConvertVideoAction(EditAction):
         self.message.set('Running the %s.' % (self.EDITOR_NAME,))
 
         command_args = self._get_command_args(button)
-        command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
 
         popen = subprocess.Popen(command_args, shell=True, env=os.environ)
         if self.TRACK_PROCESS:

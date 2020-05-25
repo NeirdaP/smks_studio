@@ -7,6 +7,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
+from .nuke_client_actions import NukeContextTools
 
 
 class NukeEdit(EditAction):
@@ -45,13 +46,70 @@ class NukeEdit(EditAction):
 class NukeXEdit(NukeEdit):
     ICON = 'nukex'
 
-    EDITOR_NAME = 'Nuke'
-
     _script = flow.Parent()
 
     def _get_command_args(self, button):
         command = super(NukeXEdit, self)._get_command_args(button)
         command.insert(1, "--nukex")
+        return command
+
+
+class NukePlayerContext(NukeContextTools):
+    supa_save = flow.Child(flow.Object).ui(hidden=True)
+
+
+class NukePlayer(NukeEdit):
+
+    _parent = flow.Parent()
+    _player_context = flow.Child(NukePlayerContext)
+
+    def on_nuke_load(self):
+        from smks_studio.flow.organ.organ_procs.nuke.settings import set_ocio_config
+        from smks_studio.flow.organ.organ_procs.nuke import utils
+        try:
+            image_settings = self._parent.get_settings().image.as_dict()
+        except AttributeError:
+            return
+
+        color_config = image_settings.get("ocio_config_file")
+        if not color_config or not os.path.exists(color_config):
+            return
+
+        def init_read():
+            current_node = utils.all_nodes('Read')
+            if len(current_node) != 1:
+                return
+            utils.remove_on_create(init_read, node_type='Viewer')
+            current_node = current_node[0]
+            file = current_node['file'].getValue()
+            range = current_node['first'].getValue(), current_node['last'].getValue()
+            utils.clear_script()
+            set_ocio_config(image_settings)
+            utils.set_range(*range)
+            set_ocio_config(image_settings)
+            r = utils.create_read(file, range)
+            utils.create_viewer('NukeViewer', r)
+        utils.add_on_create(init_read, node_type='Viewer')
+
+    def _get_context_node(self, button):
+        return self._player_context
+
+    def _get_edited_path(self, button):
+        """
+        :return: image path with frame pattern (C:/taxi.####.tif)
+        """
+        raise NotImplementedError()
+
+    def get_frames_range(self):
+        """
+        :return: frames range as tuple (start: int, end: int)
+        """
+        raise NotImplementedError()
+
+    def _get_command_args(self, button):
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+        command = [executable, "-v", filename.replace('\\', '/'), "%s-%s" % self.get_frames_range()]
         return command
 
 

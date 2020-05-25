@@ -90,6 +90,15 @@ def update_setup(mod_filename, setup_filename, publish_message, messager=None):
         messager('Setup Scene Updated.')
 
 
+def update_cfx_setup(mod_filename, setup_filename, publish_message, messager=None):
+    messager = messager or print_message
+
+    messager('Updating Setup Scene...')
+    ok = utils.copy_file_and_publish(mod_filename, setup_filename, publish_message, also_validate=True, messager=messager)
+    if ok:
+        messager('Setup Scene Updated.')
+
+
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
     messager = messager or print_message
 
@@ -434,7 +443,8 @@ def bake_hair(asset_type, asset_name, asset_namespace, maya_settings,
     utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
     
 
-def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs, replacements_namespaces, messager):
+def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
+                        replacements_namespaces, messager):
     messager = messager or print_message
     
     from . import maya

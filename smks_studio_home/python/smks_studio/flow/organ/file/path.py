@@ -56,7 +56,7 @@ class PathMixin(object):
 
     def repo_path(self):
         repo_root, repo_path = self.root().project().get_repo_path(self.path())
-        return '%s/%s' % (repo_root, repo_path)
+        return os.path.join(repo_root, repo_path)
 
     def path_exists(self):
         return os.path.exists(self.path())
