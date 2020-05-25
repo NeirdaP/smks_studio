@@ -485,7 +485,10 @@ class Bank(SmksObject, FolderMixin):
 
     sources = flow.Child(Sources)
     settings = flow.Child(Settings)
-    for_anim_script = CustomizableParam('')
+
+    with flow.group('Hook'):
+        for_anim_script = CustomizableParam('').ui(editor='path', mode='r', filters='*.py;')
+        for_anim_script_override = CustomizableParam('')
 
     def get_asset_count(self):
         return len(self.assets)
@@ -510,6 +513,13 @@ class Bank(SmksObject, FolderMixin):
     def _sync_with_disk(self, logger, recursive):
         self.shared_vsl._sync_with_disk(logger, recursive)
         self.assets._sync_with_disk(logger, recursive)
+
+    def get_for_anim_script(self):
+        import os
+        override = self.for_anim_script_override.get()
+        if override and os.path.isfile(override):
+            return self.for_anim_script_override.get()
+        return self.for_anim_script.get()
 
 
 class FilmBank(Bank):
