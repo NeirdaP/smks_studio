@@ -52,6 +52,9 @@ class InitCFXSceneJob(MayaLocalJob):
         cfx_scene = self._group.cfx_task.cfx
         first, last = self.get_montage_range()
 
+        log_file = self.get_log_filename()
+        worker.set_log_filename(log_file)
+
         maya_settings = self.get_maya_settings()
         init_cfx_scene(worker, self.get_log_filename(), maya_settings, for_cfx_scene.path(), cfx_scene.path(),
                        first, last)
