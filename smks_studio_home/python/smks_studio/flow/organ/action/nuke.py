@@ -65,6 +65,7 @@ class NukePlayer(NukeEdit):
 
     def on_nuke_load(self):
         from smks_studio.flow.organ.organ_procs.nuke.settings import set_ocio_config
+        from smks_studio.flow.organ.organ_procs.nuke import utils
         try:
             image_settings = self._parent.get_settings().image.as_dict()
         except AttributeError:
@@ -73,7 +74,22 @@ class NukePlayer(NukeEdit):
         color_config = image_settings.get("ocio_config_file")
         if not color_config or not os.path.exists(color_config):
             return
-        set_ocio_config(image_settings)
+
+        def init_read():
+            current_node = utils.all_nodes('Read')
+            if len(current_node) != 1:
+                return
+            utils.remove_on_create(init_read, node_type='Viewer')
+            current_node = current_node[0]
+            file = current_node['file'].getValue()
+            range = current_node['first'].getValue(), current_node['last'].getValue()
+            utils.clear_script()
+            set_ocio_config(image_settings)
+            utils.set_range(*range)
+            set_ocio_config(image_settings)
+            r = utils.create_read(file, range)
+            utils.create_viewer('NukeViewer', r)
+        utils.add_on_create(init_read, node_type='Viewer')
 
     def _get_context_node(self, button):
         return self._player_context

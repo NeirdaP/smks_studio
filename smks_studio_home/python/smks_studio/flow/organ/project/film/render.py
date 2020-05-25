@@ -192,6 +192,7 @@ class RenderLayerMRViewer(MrViewer):
 
 
 class OpenRenderWith(SmksAction):
+    ICON = 'eye'
 
     _layer = flow.Parent()
     _shot_task = flow.Parent(3)
