@@ -121,6 +121,7 @@ class SmksDocumented(six.with_metaclass(flow.object.ObjectType, object)):
 
 
 class EditMonkeyPatch(flow.Action):
+    ICON = 'monkey_patch'
     object = flow.Parent()
 
     code = flow.Param("").ui(editor="textarea")

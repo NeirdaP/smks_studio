@@ -102,7 +102,8 @@ class ColorSpaceConvertAction(SmksAction):
         self.message.set("Utility for running maketx:")
         return super(ColorSpaceConvertAction, self).get_buttons()
 
-    def export(self, source, destination_path, environ):
+    @classmethod
+    def export(cls, source, destination_path, input_space, output_space, environ):
         from . import file_modification_date
 
         logger = logging.getLogger("kabaret.smks_studio.file")
@@ -116,11 +117,13 @@ class ColorSpaceConvertAction(SmksAction):
             files = [source]
 
         logger.info("Export %s\nprogress:1" % source)
+        errors = []
         for i, file in enumerate(files):
-            logger.info("Export %s\nprogress:%d" % (source, 100.0 * i / len(files)))
+            logger.info("Export %s\nprogress:%d" % (source, (100.0 * i) / len(files)))
 
             if os.path.isdir(file):
-                self.export(file, os.path.join(destination_path, os.path.basename(file)), environ)
+                cls.export(file, os.path.join(destination_path, os.path.basename(file)),
+                           input_space, output_space, environ)
                 continue
             if not os.path.exists(destination_path) or os.path.isfile(destination_path):
                 destination_file = destination_path
@@ -136,24 +139,28 @@ class ColorSpaceConvertAction(SmksAction):
                     else:
                         do_it = False
                 if not do_it:
-                    logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
+                    logger.info("Skip %s\nprogress:%d" % (file, (100.0 * i) / len(files)))
                     continue
-                process = subprocess.Popen(["cmd", "/C", self.EXE, file, self.input_space.get(),
-                                            destination_file, self.output_space.get()],
-                                           env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-                out, err = process.communicate()
-            except subprocess.CalledProcessError:
-                self.message.set("Running conversion failed !")
+                subprocess.check_call(["cmd", "/C", cls.EXE, file, input_space,
+                                        destination_file, output_space],
+                                        env=environ, shell=True, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT)
+            except subprocess.CalledProcessError as e:
+                errors.append(str(e))
             else:
-                self.message.set("Running conversion ended: \n%s" % out.decode("utf-8"))
-        logger.info("Export %s Ended\nprogress:100" % source)
+                logger.info("Export %s ended\nprogress:%d" % (destination_file, (100.0 * (i+0.75)) / len(files)))
+        if errors:
+            logger.error("Export %s ended with %d error(s):\n\n%s" % (source, len(errors), errors[0]))
+        else:
+            logger.info("Export %s ended\nprogress:100" % source)
 
     def export_process(self):
         environ = os.environ.copy()
         environ["OCIO"] = self.config.get().replace('\\', '/')
 
         for source in self.source.get().split(';'):
-            self.export(source, self.destination.get(), environ)
+            self.export(source, self.destination.get(), self.input_space.get(),
+                        self.output_space.get(), environ)
 
     def run(self, button):
         import threading

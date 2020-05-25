@@ -458,8 +458,7 @@ class UpdateRangeClientAction(MayaToolActionScript):
 
     def run(self, button):
         if button == 'Confirm':
-            montage = self._anim.get_montage()
-            _do_update_range(montage.first.get(), montage.last.get())
+            _do_update_range(*self._anim.get_scene_range())
             return self.get_result(close=True)
 
 

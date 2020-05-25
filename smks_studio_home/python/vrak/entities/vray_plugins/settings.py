@@ -321,6 +321,7 @@ class SettingsCamera(_VraySettingEntity):
     image_planes = Param(None)
     type = Param(0)
 
+
 @VrayPluginFactory.register
 class SettingsCameraDof(_VraySettingEntity):
     MAYA_TRANSLATE = {

@@ -462,7 +462,7 @@ class BlastInfos(object):
         if not self.exists:
             return   
         src = self.path
-        dst = '%s/%s' % (self.trash_path(), os.path.basename(self.path),)
+        dst = os.path.join(self.trash_path(), os.path.basename(self.path),)
         while os.path.exists(dst):
             dst += '_1'
         os.rename(src, dst)

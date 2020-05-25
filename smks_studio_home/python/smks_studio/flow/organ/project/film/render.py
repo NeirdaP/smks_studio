@@ -7,12 +7,14 @@ import json
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksAction
+
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
 from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import PDPlayer
+from ...file.browsing.browser import PDPlayer, DJVPlayer, MrViewer
 from ...action.blender import BABBlenderEdit, BABBlenderContext
-
+from ...action.nuke import NukePlayer
 from ...action.edit_action import ExploreEditAction
 
 from ...muster import submit as muster_submit
@@ -76,12 +78,32 @@ class RenderLayerPlayer(PDPlayer):
             path = path.replace('/', '\\')
             return path
         return super(RenderLayerPlayer, self)._get_edited_path(button)
-    
+
+
+class BlenderAction(flow.Action):
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ["Cancel", "OK"]
+
+    def run(self, button):
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        logger.info("Yolo")
+
+
+class RenderLayerBlenderContext(BABBlenderContext):
+    export = flow.Child(BlenderAction)
+    a_param = flow.Param("")
+
 
 class RenderLayerBlenderEdit(BABBlenderEdit):
 
-    _layer = flow.Parent()
-    _shot_task = flow.Parent(3)
+    _layer = flow.Parent(2)
+    _shot_task = flow.Parent(4)
+
+    _blender_context = flow.Child(RenderLayerBlenderContext)
 
     def get_settings_dict(self):
         return self._shot_task.get_settings().as_dict()
@@ -104,11 +126,132 @@ class RenderLayerBlenderEdit(BABBlenderEdit):
         return None
 
 
+class PlayerProgramChoice(flow.values.ChoiceValue):
+
+    BLENDER, DJV, NUKE, MR_VIEWER = 'Blender', "DJV", "Nuke", "MrViewer"
+    CHOICES = [BLENDER, DJV, NUKE, MR_VIEWER]
+
+    @classmethod
+    def default(cls):
+        return cls.CHOICES[0]
+
+
+class RenderLayerNukePlayer(NukePlayer):
+
+    _open_with = flow.Parent()
+
+    def _get_edited_path(self, button):
+        from smks_studio.flow.organ.file import get_nuke_seq_pattern
+        path = self._open_with.get_images()[1]
+        return get_nuke_seq_pattern(path)
+
+    def get_frames_range(self):
+        images = self._open_with.get_images()
+        return images[2], images[3]
+
+
+class RenderLayerDJVPlayer(DJVPlayer):
+
+    _open_with = flow.Parent()
+
+    def _get_edited_path(self, button):
+        return self._open_with.get_images()[1]
+
+
+class RenderLayerMRViewer(MrViewer):
+
+    _open_with = flow.Parent()
+
+    def _get_edited_path(self, button):
+        from smks_studio.flow.organ.file import get_seq_pattern
+        path = self._open_with.get_images()[1]
+        return get_seq_pattern(path)
+
+    def get_environment_dict(self, button, for_rendering=False):
+        env_dict = super(RenderLayerMRViewer, self).get_environment_dict( button, for_rendering)
+
+        try:
+            image_settings = self._open_with.get_settings().image.as_dict()
+        except AttributeError:
+            return
+
+        color_config = image_settings.get("ocio_config_file")
+        if not color_config or not os.path.exists(color_config):
+            return
+        env_dict['MRV_OCIO_8bits_ICS'] = 'Utility - sRGB - Texture'
+        env_dict['MRV_OCIO_16bits_ICS'] = image_settings.get("rendering_color_space")
+        env_dict['MRV_OCIO_32bits_ICS'] = image_settings.get("rendering_color_space")
+        env_dict['MRV_OCIO_float_ICS'] = image_settings.get("rendering_color_space")
+        env_dict['MRV_ODT_CTL_DISPLAY_TRANSFORM'] = image_settings.get("monitor_color_space")
+
+        return env_dict
+
+    def get_frames_range(self):
+        images = self._open_with.get_images()
+        return images[2], images[3]
+
+
+class OpenRenderWith(SmksAction):
+    ICON = 'eye'
+
+    _layer = flow.Parent()
+    _shot_task = flow.Parent(3)
+
+    _nuke_player = flow.Child(RenderLayerNukePlayer)
+    _mr_viewer = flow.Child(RenderLayerMRViewer)
+    _djview = flow.Child(RenderLayerDJVPlayer)
+    _blender = flow.Child(RenderLayerBlenderEdit)
+
+    player = flow.Param(PlayerProgramChoice.default(), PlayerProgramChoice)
+
+    OK = 'Open'
+
+    def needs_dialog(self):
+        return True
+
+    def get_settings_dict(self):
+        return self._shot_task.get_settings().as_dict()
+
+    def get_settings(self):
+        return self._shot_task.get_settings()
+
+    def get_images(self):
+        products = self._layer.products(direct_path=True)
+        if not products:
+            return ""
+        for product_name in products:
+            if ".rgb" in product_name.lower():
+                folder = products[product_name][1]
+                return folder
+        product_names = list(sorted(products.keys()))
+        product = products[product_names[0]]
+        settings = self.get_settings_dict()
+        return (product[0], product[1], product[2], product[3], 0,
+                {'color_space': settings.get('rendering_color_space')})
+
+    def get_buttons(self):
+        images = self.get_images()
+        self.message.set("Open %s - %s with:" % (images[0], images[1]))
+        return super(OpenRenderWith, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        if self.player.get() == PlayerProgramChoice.NUKE:
+            return self._nuke_player.run('')
+        if self.player.get() == PlayerProgramChoice.DJV:
+            return self._djview.run('')
+        if self.player.get() == PlayerProgramChoice.BLENDER:
+            return self._blender.run('')
+        if self.player.get() == PlayerProgramChoice.MR_VIEWER:
+            return self._mr_viewer.run('')
+
+
 class RenderLayer(ReviewableFolder):
 
     render = flow.Parent(2)
+    open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
     open = flow.Child(RenderLayerPlayer)
-    open_with_blender = flow.Child(RenderLayerBlenderEdit)
 
     DEFAULT_PASS = ('rgb', 'rgba')
     
@@ -383,13 +526,13 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
                     return result
         return None
 
-    def products(self):
+    def products(self, direct_path=False):
         """
         :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
         """
         products = dict()
         for layer in self.mapped_items():
-            for key, product in layer.products().items():
+            for key, product in layer.products(direct_path).items():
                 products[layer.name() + '.' + key] = product
         return products
 

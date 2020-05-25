@@ -39,4 +39,5 @@ class MonkeyOverrides(flow.Map):
 
 
 class MonkeyPatch(flow.Object):
+    ICON = 'monkey_patch'
     overrides = flow.Child(MonkeyOverrides)

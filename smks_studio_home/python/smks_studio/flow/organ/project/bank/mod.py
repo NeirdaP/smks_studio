@@ -164,7 +164,7 @@ class Mod(AssetTask):
             self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
             self.log.add_entry('Validate', 'Running Setup Initialization.')
-            setup.scene.initialize.do_init_from_mod()
+            setup.scene.initialize.run(setup.scene.initialize.OK)
 
     def summary(self):
         return self.scene.summary()

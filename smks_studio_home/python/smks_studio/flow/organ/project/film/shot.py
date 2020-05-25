@@ -208,8 +208,8 @@ class Shot(GenericShot):
     
     anim = flow.Child(Anim)
     bake = flow.Child(AnimBake)
-    lighting = flow.Child(Lighting)
     fx = flow.Child(Fxs)
+    lighting = flow.Child(Lighting)
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)
     casting = flow.Child(Casting).ui(sort_by="name")
@@ -287,6 +287,7 @@ class RumbaShot(GenericShot):
 
     anim = flow.Child(RumbaAnim)
     bake = flow.Child(RumbaBake)
+    fx = flow.Child(Fxs)
     lighting = flow.Child(Lighting)
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)

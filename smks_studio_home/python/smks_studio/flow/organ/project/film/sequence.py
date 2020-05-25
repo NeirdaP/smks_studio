@@ -607,7 +607,7 @@ class PrintSequence(Sequence):
 
 class RumbaSequence(Sequence):
     layout = indexed_relation(flow.Child(RumbaLayout), 2)
-    shots = indexed_relation(flow.Child(RumbaShots), 3)
+    shots = indexed_relation(flow.Child(RumbaShots), 3).ui(expanded=True)
 
 
 class CreateSequenceAction(flow.Action):
