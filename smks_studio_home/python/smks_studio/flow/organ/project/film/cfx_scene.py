@@ -1,0 +1,239 @@
+# lib imports
+
+import os
+
+from smks_kabaret.flow import SmksObject, SmksAction
+
+import kabaret.flow as flow
+from smks_studio.flow.organ.file.maya import MayaScene
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+
+
+class InitForCFXSceneJob(MayaLocalJob):
+    _group = flow.Parent(2)
+    _task = flow.Parent(3)
+
+    also_init_cfx = flow.Param(False)
+
+    def get_environment_namespace(self):
+        return "Maya", self._task.cfx.get_environment_namespace()
+
+    def get_log_filename(self):
+        for_cfx_scene_path = self.get_for_cfx_scene()
+        log_path = os.path.normpath(
+            for_cfx_scene_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        return log_path
+
+    def run_job(self, worker):
+        for_cfx_scene = self.get_for_cfx_scene()
+        anim_archive_read_path = self.get_anim_archive_read_path()
+        filter_attr_name = 'smks_asset_namespace'
+        filter_attr_values = self.get_anim_filter_values()
+
+        maya_settings = self.get_maya_settings()
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+        NB_STEPS = 3
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, NB_STEPS, 'Initializing For-CFX Scene.')
+        assets_module.init_for_cfx_scene(
+            maya_settings, for_cfx_scene, anim_archive_read_path,
+            filter_attr_name, filter_attr_values, worker.message
+        )
+
+        # This must be called to trigger next jobs in the pipeline:
+        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+        worker.action.on_validated_for_cfx_scene()
+
+        if self.also_init_cfx.get():
+            self._group.cfx_task.init_cfx.submit.run_after_for_cfx_validation()
+
+    def get_for_cfx_scene(self):
+        return self._group.cfx_task.for_cfx.filename.get()
+
+    def get_anim_archive_read_path(self):
+        return self._group.cfx_task.get_shot().bake.archive.get_direct_read_path()
+
+    def get_anim_filter_values(self):
+        filters = []
+        for item in self._group.cfx_task.casting.mapped_items():
+            filters.append(item.namespace.get())
+        return filters
+
+    def get_maya_settings(self):
+        return self._group.cfx_task.get_maya_settings_dict()
+
+    def on_validated_for_cfx_scene(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._group.cfx_task.for_cfx.trigger_on_validate()
+        self._group.cfx_task.for_cfx.touch()
+        self._group.cfx_task.touch()
+
+
+class SubmitInitForCFXSceneAction(RunJobAction):
+    also_init_cfx = flow.Param(False)
+
+    def get_buttons(self):
+        if self._parent.cfx_task.cfx.exists.get():
+            self.message.set('Overwrite For-Cfx Scene ?')
+        else:
+            self.message.set('Confirm For-Cfx Scene creation ?')
+        return super(SubmitInitForCFXSceneAction, self).get_buttons()
+
+    def _configure_job(self, job, button):
+        job.also_init_cfx.set(self.also_init_cfx.get())
+        self.also_init_cfx.set(False)
+
+    def run_without_confirm(self, also_init_cfx=False):
+        self.also_init_cfx.set(also_init_cfx)
+        self.run(self.OK)
+
+
+class InitForCFXSceneJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitForCFXSceneJob
+
+    def _update_stats(self, message):
+        message.set('No Statistic for For-CFX scene init :/')
+
+
+class InitForCFXSceneGroup(SmksObject):
+    ICON = 'job'
+
+    cfx_task = flow.Parent()
+
+    submit = flow.Child(SubmitInitForCFXSceneAction)
+    jobs = flow.Child(InitForCFXSceneJobs).ui(sort_by="Date", sort_order="desc")
+
+
+def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene, first, last,
+                   casting):
+
+    from smks_studio.flow.organ.organ_procs import assets as assets_module
+
+    nb_steps = 3
+    
+    worker.set_log_filename(log_filename)
+    worker.set_progress(1, nb_steps, 'Initializing CFX Scene.')
+    assets_module.init_cfx_scene(
+        maya_settings, for_cfx_scene, cfx_scene, first, last, worker.message
+    )
+    worker.set_progress(3, nb_steps, 'End.')
+
+
+class InitCFXSceneJob(MayaLocalJob):
+    _group = flow.Parent(2)
+    _task = flow.Parent(3)
+
+    def get_environment_namespace(self):
+        return "Maya", self._task.cfx.get_environment_namespace()
+    
+    def get_log_filename(self):
+        cfx_scene_path = self.get_cfx_scene()
+        # leading '.' avoid versioning
+        log_path = os.path.normpath(cfx_scene_path+'/../.log_files/.'+self.name()+'.log')
+        return log_path
+
+    def run_job(self, worker):
+
+        for_cfx_scene = self._group.cfx_task.for_cfx
+        cfx_scene = self._group.cfx_task.cfx
+        first, last = self.get_montage_range()
+
+        log_file = self.get_log_filename()
+        worker.set_log_filename(log_file)
+
+        maya_settings = self.get_maya_settings()
+        init_cfx_scene(worker, self.get_log_filename(), maya_settings, for_cfx_scene.path(), cfx_scene.path(),
+                       first, last, self._group.cfx_task.casting.mapped_items())
+        self._task.active.set(True)
+        self._task.touch()
+        cfx_scene.touch()
+
+    def get_cfx_scene(self):
+        return self._group.cfx_task.cfx.filename.get()
+    
+    def get_montage_range(self):
+        montage = self._group.cfx_task.get_shot().montage
+        
+        first = montage.first.get()
+        preroll = self._group.cfx_task.preroll.get()
+        try:
+            preroll = int(preroll)
+        except:
+            preroll = 0
+        first = first - preroll
+
+        last = montage.last.get()
+        
+        return first, last
+
+    def get_maya_settings(self):
+        return self._group.cfx_task.get_maya_settings_dict()
+
+    def on_validated_cfx_scene(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._group.cfx_task.cfx.trigger_on_validate()
+        self._group.cfx_task.cfx.touch()
+        self._group.cfx_task.touch()
+
+
+class SubmitInitCFXSceneAction(RunJobAction):
+    
+    def get_buttons(self):
+        if self._parent.cfx_task.cfx.exists.get():
+            self.message.set('WARNING: A Cfx Scene exists ! Overwrite ?')
+            return ['Yes, Throw my work away...', 'No']
+        else:
+            self.message.set('Confirm Cfx Scene creation ?')
+            return ['Yes', 'No']
+    
+    def _configure_job(self, job, button):
+        pass
+    
+    def run(self, button):
+        if not button.startswith('Yes'):
+            return
+        super(SubmitInitCFXSceneAction, self).run(button)
+            
+    def run_after_for_cfx_validation(self):
+        self.run('Yes')
+
+
+class InitCFXSceneJobs(Jobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitCFXSceneJob
+
+    def _update_stats(self, message):
+        message.set('No Statistic for cfx scene init :/')
+
+
+class InitCFXSCeneGroup(SmksObject):
+
+    ICON = 'job'
+
+    cfx_task = flow.Parent()
+    
+    submit = flow.Child(SubmitInitCFXSceneAction)
+    jobs = flow.Child(InitCFXSceneJobs).ui(sort_by="Date", sort_order="desc")
+
+
+class ForCFXScene(MayaScene):
+    _task = flow.Parent()
+
+    def get_environment_namespace(self):
+        return self._task.env_namespace()
+
+
+class CFXScene(MayaScene):
+
+    _task = flow.Parent()
+
+    def get_environment_namespace(self):
+        return self._task.env_namespace()

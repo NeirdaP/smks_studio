@@ -4,7 +4,7 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksMap
 
 # smks_studio.flow.organ imports
 from ...file.path import FolderMixin
@@ -14,6 +14,9 @@ from ...file.reversion_file import ReversionFile
 from ...utils.python import get_call_script
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ...action.edit_action import ExtensionBasedEditAction
+
+from .shot_task import ShotTask
+from .cloth_fx import ClothFXMap
 
 
 class FxFileChoice(flow.values.ChoiceValue):
@@ -450,9 +453,25 @@ class FxScenes(flow.Map, FolderMixin):
     
     def on_validate(self, file):
         pass
-    
-class Fxs(SmksObject, FolderMixin):
+
+
+class ExtraFxs(SmksObject, FolderMixin):
 
     in_files = flow.Child(FolderBrowser)
     scenes = flow.Child(FxScenes)
     out_files = flow.Child(FolderBrowser)
+
+
+class ClothFXGroup(SmksObject, FolderMixin):
+    ICON = 'cfx'
+
+    _shot = flow.Parent(2)
+    cloth_fx_map = flow.Child(ClothFXMap).ui(label=' ', expanded=True)
+
+
+class Fxs(ShotTask, FolderMixin):
+
+    ICON = 'fxs'
+
+    extra_fx = flow.Child(ExtraFxs)
+    cloth_fx = flow.Child(ClothFXGroup)
