@@ -175,7 +175,7 @@ class UpdateForAnimJob(MayaLocalJob):
             return None
 
     def get_after_reap_script(self):
-        script = self._task_group.shad_anim.asset.bank.for_anim_script.get()
+        script = self._task_group.shad_anim.asset.bank.get_for_anim_script()
         if script:
             try:
                 with open(script):
@@ -198,18 +198,24 @@ class UpdateForAnimJob(MayaLocalJob):
 
 class SubmitUpdateForAnimAction(RunJobAction):
 
-    _for_anim = flow.Parent(2)
+    _shad_anim = flow.Parent(2)
     
     def __init__(self, *args, **kwargs):
         super(SubmitUpdateForAnimAction, self).__init__(*args, **kwargs)
 
     def _configure_job(self, job, button):
-        pass
+        for_anim_script = self._shad_anim.asset.bank.get_for_anim_script()
+        if for_anim_script:
+            if not os.path.isfile(for_anim_script):
+                logging.getLogger('kabaret.smks_studio.for_anim')\
+                    .warning("%r is not a valid Hook.\n"
+                             "Please refer to your lead." % for_anim_script)
+
 
     def run(self, button):
         self._get_jobs(button).unlock(5)
         super(SubmitUpdateForAnimAction, self).run(button)
-        self._for_anim.touch()
+        self._shad_anim.touch()
 
     def submit_from_shad_anim(self):
         self.run('any button')
