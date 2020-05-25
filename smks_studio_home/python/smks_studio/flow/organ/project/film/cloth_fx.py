@@ -1,0 +1,293 @@
+import os
+
+from kabaret import flow
+
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+
+from .blast import PlayBlastGroup
+from ...action.edit_action import ExploreEditAction
+from ...action.maya_client_actions import MayaContext, SupaSaveClientAction
+from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
+
+from ...file.path import FolderMixin
+from .casting import Casting
+from .cfx_scene import ForCFXScene, CFXScene, InitCFXSCeneGroup, InitForCFXSceneGroup
+from .cfx_export import CFXExportCache, ExportCFXGroup
+from .anim import ShowPlayBlastManager
+from .shot_task import FXTask
+
+
+class OnValidateCfxSceneParams(SmksObject):
+
+    ICON = 'rvs_valid'
+    export_cfx = flow.Param(True).ui(editor='bool')
+    update_shot_cook = flow.Param(False).ui(editor='bool')
+
+
+class InitCFXAction(SmksAction):
+
+    ICON = 'init-file'
+
+    _cfx = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self._cfx.cfx.exists.get():
+            self.message.set("You're about to <font color='white'><b>reset</b></font> CFX scene")
+        else:
+            self.message.set("You're about to initialize CFX scene")
+        return super(InitCFXAction, self).get_buttons()
+
+    def run(self, button):
+        if button == 'Cancel':
+            return
+        self._cfx.init_for_cfx.submit.run_without_confirm(also_init_cfx=True)
+
+
+class UpdateCFXAction(SmksAction):
+    ICON = 'init-file'
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return self._cfx.for_cfx.exists.get()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You're about to update CFX scene")
+        return super(UpdateCFXAction, self).get_buttons()
+
+    def run(self, button):
+        if button == 'Cancel':
+            return
+        self._cfx.init_for_cfx.submit.run_without_confirm()
+
+
+class UpdateCFXCacheAction(SmksAction):
+    ICON = 'alembic'
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return self._cfx.cfx.exists.get()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("You're about to update CFX scene")
+        return super(UpdateCFXCacheAction, self).get_buttons()
+
+    def run(self, button):
+        if button == 'Cancel':
+            return
+        self._cfx.export_cfx.submit.run_without_confirm()
+
+
+class GoToLastInitJobAction(flow.Action):
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._cfx.init_for_cfx.jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._cfx.init_for_cfx.jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
+class GoToLastExportJobAction(flow.Action):
+
+    _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return len(self._cfx.export_cfx.jobs.mapped_names())
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        jobs = self._cfx.export_cfx.jobs
+        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+
+
+class CreateCFXExportSetAction(SmksAction):
+
+    def get_buttons(self):
+        self.message.set('This will create a CFX_EXPORT selection set if needed.')
+        return ['Go']
+
+    def run(self, button):
+        import sys
+        from smks_studio.flow.organ.organ_procs.assets.maya import create_cfx_export_set as maya_create_cfx_export_set
+
+        maya_create_cfx_export_set(lambda x: sys.stderr.write('%s\n' % (x,)))
+        return self.get_result(close=True)
+
+
+def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action, play_bab_action,
+                           explore_action, publish_blast_action, default_camera, local_path, scene_path):
+    from smks_studio.flow.organ.organ_procs.maya import playblast_gui as maya_playblast_gui
+
+    maya_playblast_gui.show_panel(montage_range_value, play_seq_action, play_movie_action,
+                                  play_bab_action, explore_action, publish_blast_action,
+                                  default_camera, local_path, scene_path)
+
+
+class PlayBlastPlaySeqAction(PDPlayer):
+
+    def _get_edited_path(self, button):
+        path = button.replace('/', '\\')
+        return path
+
+
+class PlayBlastPlayMovAction(VLC):
+
+    def _get_edited_path(self, button):
+        path = button.replace('/', '\\')
+        return path
+
+
+# copied from anim.py
+class PlayBABAction(MrViewerBABs):
+
+    def _get_bab_center_shot(self):
+        return self._item._anim.shot
+
+    def _get_shot_valid_blast_path(self, shot):
+        blast_folder = shot.anim.blast.folder.dirname.get()
+        d, b = os.path.split(blast_folder)
+        return os.path.normpath(
+            os.path.join(
+                d,
+                'VALID=' + b,
+                b.split('-', 1)[0] + '-anim_blasts.#.png'
+            )
+        )
+
+    def _get_shot_sound(self, shot):
+        return None
+
+    def _get_blast_seq_path(self, blast_path):
+        name = os.path.basename(
+            os.path.normpath(
+                os.path.join(
+                    blast_path, '..', '..'
+                )
+            )
+        )
+        return os.path.join(blast_path, name + '.#.png')
+
+    def _get_reel_folder(self, path):
+        if not os.path.isdir(path):
+            # when it's a movie....
+            path = os.path.dirname(path)
+        reels = os.path.join(os.path.dirname(path), 'REELS')
+        if not os.path.exists(reels):
+            os.makedirs(reels)
+        return reels
+
+
+class PlayBlastExploreAction(ExploreEditAction):
+
+    def _get_edited_path(self, button):
+        path = button.replace('/', '\\')
+        return path
+
+
+class ShowPlayBlastManager(ShowPlayBlastManager):
+    _task = flow.Parent(2)
+
+    def get_scene(self):
+        return self._task.cfx
+
+
+class CFXSceneTools(MayaContext):
+    playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
+    create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
+
+
+class CFXPlayBlastGroup(PlayBlastGroup):
+
+    def get_scene(self):
+        return self._task.cfx
+
+
+class ClothFX(FXTask):
+    ICON = 'cfx'
+    HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/cfx'
+
+    _cfx_group = flow.Parent(2)
+    active = flow.Param(False).ui(editor='bool')
+
+    casting = flow.Child(Casting)
+
+    with flow.group('config'):
+        preroll = flow.Param(50)
+
+    with flow.group("Pipe stuff"):
+        for_cfx = flow.Child(ForCFXScene)
+
+    init_cfx_action = flow.Child(InitCFXAction).ui(label="Init CFX")
+    update_cfx = flow.Child(UpdateCFXAction).ui(hidden=True)
+    update_cfx_cache = flow.Child(UpdateCFXAction).ui(hidden=True)
+
+    cfx = flow.Child(CFXScene)
+    blast = flow.Child(CFXPlayBlastGroup)
+    maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
+    cfx_export = flow.Child(CFXExportCache)
+    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
+
+    last_init_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
+    last_export_job = flow.Child(GoToLastExportJobAction).ui(hidden=True)
+
+    init_for_cfx = flow.Child(InitForCFXSceneGroup).ui(hidden=True)
+    init_cfx = flow.Child(InitCFXSCeneGroup).ui(hidden=True)
+    export_cfx = flow.Child(ExportCFXGroup).ui(hidden=True)
+
+    def __init__(self, parent, name):
+        super(ClothFX, self).__init__(parent, name)
+        if len(self.casting.mapped_names()) == 0:
+            self.casting.add_casting(self._cfx_group._shot.casting)
+
+    def env_namespace(self):
+        return 'CFX'
+
+    def get_shot(self):
+        return self._cfx_group._shot
+
+
+class AddCFXAction(SmksAction):
+    ICON = 'add'
+    _map = flow.Parent()
+    cfx_name = flow.SessionParam("")
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.cfx_name.set("%s%03d" % (self._map.mapped_type().__name__, len(self._map) + 1))
+        return super(AddCFXAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._map.add(self.cfx_name.get())
+        self._map.touch()
+
+
+class ClothFXMap(SmksMap, FolderMixin):
+    ICON = 'cfx'
+
+    add_cfx = flow.Child(AddCFXAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return ClothFX
