@@ -138,10 +138,8 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
-    if not os.path.exists(setup_filename):
-        init_maya_scene(setup_filename, 'Creation while importing Body Template', messager)
-
     maya.open_new_scene(setup_filename, maya_settings, messager)
+    utils.ensure_reversionned(setup_filename, messager)
     maya.import_file(body_template, '', messager, preserve_references=True)
     maya.save_scene(messager)
 
@@ -160,13 +158,8 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
-    # init a reversionned file if it does not exists yet:
-    ensure_file_exists(shad_anim_scene, True, default_maya_content(shad_anim_scene), messager)
-
-    maya.open_scene(shad_anim_scene, maya_settings, messager)
-    # test workaround for "cannot change file type" fucking message:
-    maya.save_scene(messager)
-    
+    maya.open_new_scene(shad_anim_scene, maya_settings, messager)
+    utils.ensure_reversionned(shad_anim_scene, messager)
     maya.add_reference(setup_scene, 'Setup', messager)
     
     try:
@@ -175,7 +168,6 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
         messager('[WARNING] while checking bksn selection set: %s' % (error,))
         
     maya.save_scene(messager)
-
     utils.publish_file(shad_anim_scene, 'Initialized from Setup', True, messager)
 
 
@@ -380,6 +372,7 @@ def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked
         raise Exception('You must be in maya to execute %s.cook_archive()' % (__name__,))
 
     maya.open_new_scene(cooked_scene, maya_settings, messager)
+    utils.ensure_reversionned(cooked_scene, messager)
 
     maya._ensure_alembic_loaded(messager)
     for input in inputs:
@@ -469,6 +462,7 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
         raise Exception('You must be in maya to execute %s.init_lightin_scene()' % (__name__,))
 
     maya.open_new_scene(lighting_scene, maya_settings, messager)
+    utils.ensure_reversionned(lighting_scene, messager)
 
     maya.activate_vray(messager)
     maya.create_global_render_layer('VRAK', messager)

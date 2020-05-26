@@ -504,7 +504,7 @@ class Setup(AssetTask):
                 self.log.add_entry('Validate', 'Shad Render Stage already exists, nothing to do')
 
         if self.on_validate_options.init_hair.get():
-            hair_task = self.asset.hair
+            hair_task = self.asset.fx_setup.hair
             self.log.add_entry('Validate', 'Submitting Hair Scene and Stage creation.')
             hair_task.scene.initialize.submit_from_setup_validation()
 
