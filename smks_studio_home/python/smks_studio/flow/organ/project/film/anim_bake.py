@@ -243,14 +243,15 @@ class CookJob(MayaLocalJob):
                 inputs.append(
                     {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
 
-        casting = self._cook_group.bake_task.shot.casting
-        for casted_item in casting.mapped_items():
-            if casted_item.has_cfx():
-                namespaced_cfx = casted_item.get_namespaced_cfx()
-                inputs.append(
-                    {'path': namespaced_cfx[1], 'position': (0, 0, 0), 'namespace': namespaced_cfx[0]}
-                )
-                replacements.append(('', namespaced_cfx[0]))
+        # casting = self._cook_group.bake_task.shot.casting
+        # for casted_item in casting.mapped_items():  # no more valid
+        #     if casted_item.has_cfx():
+        #         namespaced_cfx = casted_item.get_namespaced_cfx()
+        #         inputs.append(
+        #             {'path': namespaced_cfx[1], 'position': (0, 0, 0), 'namespace': namespaced_cfx[0]}
+        #         )
+        #         replacements.append(('', namespaced_cfx[0]))
+
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
