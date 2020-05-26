@@ -41,7 +41,7 @@ class WriteTee(object):
 class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid, name):
-        super(WorkerSession, self).__init__(name)
+        super(WorkerSession, self).__init__(name, debug=True)
         self.cmds.Cluster.connect_from_env()
 
         self._orig_stdout = None
@@ -70,7 +70,8 @@ class WorkerSession(KabaretSession):
     def execute_job(self):
         import sys
 
-        logging.debug('######### EXECUTING CLIENT ACTION OBJECT', self.job_oid)
+        logger = logging.getLogger('kabaret')
+        logger.debug('######### EXECUTING CLIENT ACTION OBJECT', self.job_oid)
         self.set_progress(0, 1, "Initialisation of Job")
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
@@ -88,12 +89,17 @@ class WorkerSession(KabaretSession):
         except Exception as err:
             import traceback
             import time
-            self.job.on_error(unicode(err) + '\n' + '*' * 10
-                              + '\n\nInternal:\n' + unicode(traceback.format_exc()))
-            logging.debug('----------- CLIENT ACTION ERROR TRACE --------------')
-            traceback.print_exc()
-            logging.debug('-------------------------------------------------')
-            logging.debug('logging error in client action: %s' % err)
+            error = traceback.format_exc()
+            error = error.decode('latin1')
+            logger.debug('----------- CLIENT ACTION ERROR TRACE --------------')
+            logger.debug(error)
+            logger.debug('-------------------------------------------------')
+            logger.debug('logging error in client action: %s' % err)
+            try:
+                error_msg = '%s\n\nInternal:\n%s' % (unicode(err).decode('latin1'), error)
+            except AttributeError:  # python 3
+                error_msg = '%s\n\nInternal:\n%s' % (unicode(err), error)
+            self.job.on_error(error_msg)
             for i in range(10):
                 sys.stderr.write('.')
                 time.sleep(1)
@@ -101,7 +107,6 @@ class WorkerSession(KabaretSession):
             self.job.finish()
         self.job.final()
         self.close_log()
-        logging.debug('######### JOB END')
 
     def set_log_filename(self, filename):
         import sys
@@ -128,7 +133,7 @@ class WorkerSession(KabaretSession):
         sys.stderr = self._stderr
 
         handler = logging.StreamHandler(self._log_fh)
-        handler.setLevel(logging.INFO)
+        handler.setLevel(logging.DEBUG)
         self.logger.addHandler(handler)
         sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
@@ -139,6 +144,7 @@ class WorkerSession(KabaretSession):
 
         if not self._log_fh:
             return
+        self.logger.debug("End LOGGING %r\n" % self._log_filename)
         sys.stdout.write("End LOGGING\n")
         sys.stdout = self._orig_stdout
         self._log_fh.flush()

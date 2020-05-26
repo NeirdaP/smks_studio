@@ -19,7 +19,7 @@ def watch_process(process, on_process_ended=None, timeout=-1):
             for stream in [process.stdout, process.stderr]:
                 line = stream.readline()
                 while line:
-                    line = line.decode("utf-8")
+                    line = line.decode("latin1")
                     if 'FATAL' in line.upper():
                         raise RuntimeError(line)
                     sys.stdout.write(line)
