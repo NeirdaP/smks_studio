@@ -235,7 +235,7 @@ class PublishAllAction(PublishScenesAction):
             self._asset.mod.scene,
             self._asset.facial.scene,
             self._asset.setup.scene,
-            self._asset.hair.scene,
+            self._asset.fx_setup.hair.scene,
             self._asset.shad_anim.for_anim_scene,
             self._asset.shad_anim.static_cache,
             self._asset.shad_render.stage,
@@ -255,7 +255,7 @@ class GrabAction(CloneAction):
             asset.mod.scene,
             asset.facial.scene,
             asset.setup.scene,
-            asset.hair.scene,
+            asset.fx_setup.hair.scene,
             asset.shad_render.stage,
             asset.shad_render.vsl,
             asset.shad_anim.for_anim_scene,
@@ -442,7 +442,7 @@ class Asset(SmksObject, FolderMixin):
         except AttributeError:
             pass
         else:
-            self.asset_cofig.has_hair.set(self.hair.scene.exists.get())
+            self.asset_cofig.has_hair.set(self.fx_setup.hair.scene.exists.get())
 
         logger(" Sync Settings of", self.oid(), "done")
 

@@ -59,7 +59,7 @@ class InitHairSceneJob(MayaLocalJob):
     def get_asset_hair_scene(self, assert_exists=False):
         asset = self._jobs.hair_task._casting_item.asset.get()
         #TODO: check asset ?
-        scene = asset.hair.scene
+        scene = asset.fx_setup.hair.scene
         filename = scene.get_valid_filename().replace('\\', '/')
         if assert_exists:
             if not os.path.exists(filename):
