@@ -14,7 +14,7 @@ def exec_instruction(instruction_string, locals):
     exec(instruction_string, globals(), locals)
 
 
-def install_kabaret_client():
+def install_kabaret_ui_client():
     import maya.utils
     from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
     try:
@@ -27,7 +27,7 @@ def install_kabaret_client():
     from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView as _FlowContextView, FlowView
 
-    from smks_studio.gui.app import SmksFlow, SmksHomeRoot  # ugly should have its own package
+    from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     global _SESSION
 
@@ -311,6 +311,34 @@ def install_kabaret_client():
             if context_oid:
                 self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
+        def _create_actors(self):
+            '''
+            Instanciate the session actors.
+            Subclasses can override this to install customs actors or
+            replace default ones.
+            '''
+            SmksFlow(self)
+
+        def log(self, context, *words):
+            if 'cluster' in context.lower():
+                return
+            super(SmksMayaSession, self).log(context, *words)
+
+    print('Installing Kabaret Embedded Session')
+    logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
+    _SESSION = SmksMayaSession(session_name="SmksMaya")
+    _SESSION.cmds.Cluster.connect_from_env()
+
+    maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
+
+
+def install_kabaret_batch_client():
+    from kabaret.app.session import KabaretSession
+    from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
+
+    global _SESSION
+
+    class SmksMayaSession(KabaretSession):
 
         def _create_actors(self):
             '''
@@ -318,18 +346,15 @@ def install_kabaret_client():
             Subclasses can override this to install customs actors or
             replace default ones.
             '''
-            SmksFlow(self, CustomHomeRootType=SmksHomeRoot)
+            SmksFlow(self)
 
         def log(self, context, *words):
-            if 'cluster' in context.lower():
-                return
-            super(SmksMayaSession, self).log(context, *words)
+            return
 
+    print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
-
-    maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
 
 
 def install_env():
@@ -347,19 +372,31 @@ def install_env():
 
 def generic_init():
     import sys
+    import time
     import maya.cmds  # @UnresolvedImport
     from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
 
     install_maya_python_environment()
 
-    for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
-        if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
-            maya.cmds.loadPlugin(plugin)
+    if not maya.cmds.about(batch=True):
+        for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
+            if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
+                maya.cmds.loadPlugin(plugin)
+
+    timestamp = time.time()
+    log_handler = logging.StreamHandler(
+        open(r'E:\system\profiles\firegreen\Desktop\tmp\log\%s.log' % timestamp, 'w')
+    )
+    log_handler.setLevel(logging.DEBUG)
+    logging.getLogger('kabaret').addHandler(log_handler)
 
     # prevent incremental save
     maya.cmds.optionVar(iv=("isIncrementalSaveEnabled", 0))
 
-    install_kabaret_client()
+    if not maya.cmds.about(batch=True):
+        install_kabaret_ui_client()
+    else:
+        install_kabaret_batch_client()
     install_env()
 
     for path in os.getenv("PYTHONPATH", "").split(';'):
@@ -374,7 +411,7 @@ def show_kabaret_context(*args):
 
     session = _SESSION
     if not _SESSION:
-        install_kabaret_client()
+        install_kabaret_ui_client()
         return
     if not session.main_window_manager:
         session.main_window_manager = session.MayaWindowManager(session)

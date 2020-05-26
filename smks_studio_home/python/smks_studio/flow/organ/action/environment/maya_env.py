@@ -688,21 +688,22 @@ class MayaEnvironment(Environment):
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
-        tools_root = os.environ.get('SUPA_TOOLS_ROOT')
-        if tools_root:
-            import sys
-            sys.path.append(tools_root)
-            if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
-                import supa_tools_install  # @UnresolvedImport
-                if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
-                    supa_tools_install.install_env(['render'])
+        if not maya.cmds.about(batch=True):
+            tools_root = os.environ.get('SUPA_TOOLS_ROOT')
+            if tools_root:
+                import sys
+                sys.path.append(tools_root)
+                if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
+                    import supa_tools_install  # @UnresolvedImport
+                    if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
+                        supa_tools_install.install_env(['render'])
+                    else:
+                        supa_tools_install.install_env()
+                        maya.utils.executeDeferred(self.install_supa_tools)
                 else:
-                    supa_tools_install.install_env()
-                    maya.utils.executeDeferred(self.install_supa_tools)
+                    logger.error('%r does not have supa_tools_install.py file' % tools_root)
             else:
-                logger.error('%r does not have supa_tools_install.py file' % tools_root)
-        else:
-            logger.warning('SUPA_TOOLS_ROOT not defined in environ')
+                logger.warning('SUPA_TOOLS_ROOT not defined in environ')
 
         for plugin in self.plugins.mapped_items():
             logger.info("Install plugin: %s" % plugin.name())

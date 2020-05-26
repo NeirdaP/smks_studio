@@ -526,6 +526,16 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
                     return result
         return None
 
+    def default_product(self, direct_path=False):
+        """
+        :return: [layer_name, first_frame_path, start, end, oid]
+        """
+        if 'Render_RGB' in self.has_mapped_name('Render_RGB'):
+            return self.get_mapped('Render_RGB').default_product(direct_path)
+        if 'Out' in self.has_mapped_name('Out'):
+            return self.get_mapped('Out').default_product(direct_path)
+        return self.mapped_items()[0].default_product(direct_path)
+
     def products(self, direct_path=False):
         """
         :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])

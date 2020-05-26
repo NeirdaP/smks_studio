@@ -305,7 +305,7 @@ class OpenKritaAction(_NullableNoArgExecution):
 class OpenBlenderAction(_NullableNoArgExecution):
     ICON = 'blender'
     EXES = (
-        r'I:\bin\Blender Foundation\Blender\blender.exe',
+        r'I:\bin\Blender Foundation\blender-latest\blender.exe',
     )
 
 
