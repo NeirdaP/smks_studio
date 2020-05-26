@@ -120,7 +120,7 @@ class InitializeGroup(SmksObject):
 
 class UpdateForAnimJob(MayaLocalJob):
 
-    validate = flow.Param(False)
+    validate = flow.Param(False).ui(editor='bool')
     _task_group = flow.Parent(2)
 
     def run_job(self, worker):
@@ -136,6 +136,7 @@ class UpdateForAnimJob(MayaLocalJob):
         project = self.root().project()
         maya_settings = self.get_maya_settings()
 
+        worker.set_log_filename(self.get_log_filename())
         self._task_group.shad_anim.make_for_anim(worker, maya_settings, setup_scene,
                                                    bksn_set_name, for_anim_scene,
                                                    rumba_node, bksn_static_set_name,
@@ -198,7 +199,7 @@ class UpdateForAnimJob(MayaLocalJob):
 class SubmitUpdateForAnimAction(RunJobAction):
 
     _shad_anim = flow.Parent(2)
-    validate = flow.Param(False)
+    validate = flow.Param(False).ui(editor='bool')
     
     def __init__(self, *args, **kwargs):
         super(SubmitUpdateForAnimAction, self).__init__(*args, **kwargs)
@@ -393,7 +394,7 @@ class SubmitShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitShortcut, self).__init__(parent, name)
-        self._mirrored = self._task.initialize.submit
+        self._mirrored = self._task.update_for_anim.submit
 
 
 class GoToLastJobAction(flow.Action):

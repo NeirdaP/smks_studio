@@ -383,13 +383,6 @@ def generic_init():
             if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
                 maya.cmds.loadPlugin(plugin)
 
-    timestamp = time.time()
-    log_handler = logging.StreamHandler(
-        open(r'E:\system\profiles\firegreen\Desktop\tmp\log\%s.log' % timestamp, 'w')
-    )
-    log_handler.setLevel(logging.DEBUG)
-    logging.getLogger('kabaret').addHandler(log_handler)
-
     # prevent incremental save
     maya.cmds.optionVar(iv=("isIncrementalSaveEnabled", 0))
 
