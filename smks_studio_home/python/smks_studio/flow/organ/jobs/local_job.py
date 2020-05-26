@@ -206,7 +206,7 @@ class LocalJob(flow.Action):
         return self.status.get() == self.WIP_STATUS
 
     def _build_script(self):
-        return "worker.set_log_filename(worker.job.get_log_filename()); worker.job.run_job(worker);"
+        return "worker.job.run_job(worker);"
 
     def run_job(self, worker):
         raise NotImplementedError()
@@ -389,14 +389,14 @@ class MayaLocalJob(LocalJob):
 
     def get_log_filename(self):
         anim_path = self._parent.path()
-        log_path = os.path.normpath(
+        log_path = os.path.abspath(
             anim_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         i = 0
         while os.path.isfile(log_path):
-            log_path = os.path.normpath(
+            log_path = os.path.abspath(
                 anim_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
             i = i + 1
-        self.log_filename.set(log_path)
+            print(log_path)
         return log_path
 
     def get_environment_namespace(self):

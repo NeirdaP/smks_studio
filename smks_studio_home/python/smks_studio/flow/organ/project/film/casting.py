@@ -280,13 +280,6 @@ class CastingItem(SmksObject):
         asset = self.asset.get()
         return asset.shad_render.stage.filename.get()
 
-    def get_shad_hair_stages(self):
-        asset = self.asset.get()
-        if not asset.asset_config.has_hair.get():
-            return []
-        hair_cache_stage = self.hair.hair_cache.get_VALID_vrak_filename()
-        return [hair_cache_stage]
-
     def get_render_cam_name(self):
         asset = self.asset.get()
         return asset.asset_config.get_render_camera_name()
@@ -311,18 +304,9 @@ class CastingItem(SmksObject):
             return '%s (%s)' % (item_comment, asset_comment)
 
         return item_comment+asset_comment
-    
-    def has_cfx(self):
-        if self.cfx.active.get():
-            path = self.cfx.cfx_export.get_direct_read_path()
-            return os.path.exists(path)
-        return False
 
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix
-
-    def get_namespaced_cfx(self):
-        return self.cfx.cfx_set_name.get(), self.cfx.cfx_export.get_direct_read_path()
 
     def get_namespaced_static_caches(self):
         try:
@@ -351,6 +335,22 @@ class SimulatedCastingItem(CastingItem):
     with flow.group('Simulation'):
         hair = flow.Child(CastedAssetHairTask)
         cfx = flow.Child(CastedAssetCFXTask).ui(expanded=True)
+
+    def get_shad_hair_stages(self):
+        asset = self.asset.get()
+        if not asset.asset_config.has_hair.get():
+            return []
+        hair_cache_stage = self.hair.hair_cache.get_VALID_vrak_filename()
+        return [hair_cache_stage]
+
+    def has_cfx(self):
+        if self.cfx.active.get():
+            path = self.cfx.cfx_export.get_direct_read_path()
+            return os.path.exists(path)
+        return False
+
+    def get_namespaced_cfx(self):
+        return self.cfx.cfx_set_name.get(), self.cfx.cfx_export.get_direct_read_path()
 
 
 class ClearCastingAction(flow.Action):
@@ -589,7 +589,7 @@ class BaseCasting(SmksMap):
         if cast_id is None:
             cast_id = self.get_next_id(asset_name)
         namespace = self.make_namespace(asset_name, cast_id)
-        casting_item = super(Casting, self).add(namespace)
+        casting_item = super(BaseCasting, self).add(namespace)
 
         casting_item.cast_id.set(cast_id)
         casting_item.namespace.set(namespace)

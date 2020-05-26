@@ -539,46 +539,28 @@ class BABImageType(flow.values.ChoiceValue):
         return any((filename.endswith(extension) for extension in IMG_EXTS))
 
     @staticmethod
-    def get_images_folder(folder):
-        files = os.listdir(folder)
-        if not any((BABImageType._is_image(filename) for filename in files)) and "rgba" in files:
-            return os.path.join(folder, "rgba")
-        return folder
-
-    @staticmethod
     def _blast_folder(shot):
         return shot.anim.blast.folder.get_valid_dirname(), dict()
 
     @staticmethod
     def _lighting_folder(shot):
-        layers = sorted(shot.lighting.layers.mapped_names())
-        if not layers:
-            return ""
-        if "Render_RGB" in layers:
-            products = shot.lighting.layers.get_mapped("Render_RGB").products()
-        else:
-            products = shot.lighting.layers.get_mapped(layers[0]).products()
-        if not products:
-            return ""
-        for product_name in products:
-            if ".rgb" in product_name:
-                folder = products[product_name][1]
-                return folder
-        product_names = list(sorted(products.keys()))
+        layers = shot.lighting.layers
+        if not layers.mapped_names():
+            return "", dict()
+        product = layers.default_product()
         settings = shot.get_settings().as_dict()
-        return products[product_names[0]][1], {'colorspace': settings.get('rendering_color_space')}
+        return os.path.dirname(product[1]),\
+               {'colorspace': settings.get('rendering_color_space')}
 
     @staticmethod
     def _compo_folder(shot):
-        layers = shot.comp.layers.mapped_names()
-        if not layers:
-            return ""
-        if "Out" in layers:
-            folder = shot.comp.layers.get_mapped("Out").get_valid_dirname()
-        else:
-            folder = shot.comp.layers.mapped_items()[0].get_valid_dirname()
+        layers = shot.lighting.layers
+        if not layers.mapped_names():
+            return "", dict()
+        product = layers.default_product()
         settings = shot.get_settings().as_dict()
-        return BABImageType.get_images_folder(folder), {'colorspace': settings.get('rendering_color_space')}
+        return os.path.dirname(product[1]),\
+               {'colorspace': settings.get('rendering_color_space')}
 
     @staticmethod
     def _polish_folder(shot):

@@ -17,7 +17,7 @@ class BlenderEnvironment(AbstractEnvironment):
 
     @classmethod
     def install_folder_name(cls):
-        return "Blender Foundation/Blender"
+        return "Blender Foundation/blender-latest"
 
     @classmethod
     def executable_name(cls):
