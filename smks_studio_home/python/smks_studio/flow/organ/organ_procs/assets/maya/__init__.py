@@ -250,7 +250,7 @@ def save_scene(messager):
 
     messager('Saving scene %r' % maya.cmds.file(q=True, sn=True))
 
-    maya.cmds.file(save=True, force=True, type="mayaAscii")
+    maya.cmds.file(save=True, force=True)
 
 
 def export(objects, destination_scene, messager, namespace=''):
@@ -606,7 +606,8 @@ def reap_references(messager):
         for path in ref_paths:
             namespace = maya.cmds.referenceQuery(path, namespace=True)
             maya.cmds.file(path, importReference=True)
-            maya.cmds.namespace(namespace, mergeNamespaceWithRoot=True, removeNamespace=True)
+            if namespace:
+                maya.cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
 
         ref_paths = maya.cmds.file(query=True, reference=True)
     messager('Reaping for Anim Done.')
