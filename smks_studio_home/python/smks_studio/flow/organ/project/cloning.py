@@ -111,7 +111,7 @@ class CloneAction(flow.Action):
                 time.sleep(0.2)
                 line = process.stdout.readline()
                 while line:
-                    line = line.decode("utf-8")
+                    line = line.decode("latin1")
                     if 'FATAL' in line.upper():
                         raise RuntimeError(line)
                     sys.stdout.write(line)

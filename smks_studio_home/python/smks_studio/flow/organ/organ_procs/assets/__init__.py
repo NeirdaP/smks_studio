@@ -115,6 +115,22 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=No
     maya.save_scene(messager)
 
 
+def reap_references(messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.reap_references(messager)
+
+
+def process_replacement(to_replace_namespace, replacer_namespace, delete_existing,
+                        visited, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.process_replacement(to_replace_namespace, replacer_namespace,
+                             delete_existing, visited, messager)
+
+
 def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
     messager = messager or print_message
 
@@ -181,7 +197,8 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
 def update_for_anim(maya_settings, setup_scene,
                     bksn_set_name, for_anim_scene, rumba_node,
                     bksn_static_set_name, static_cache,
-                    static_cache_write_path, after_reap_script, messager):
+                    static_cache_write_path, after_reap_script,
+                    also_validate, messager):
     messager = messager or print_message
     
     from . import maya
@@ -195,7 +212,7 @@ def update_for_anim(maya_settings, setup_scene,
 
     maya.open_scene(setup_scene, maya_settings, messager)
     maya.rename_current_scene(for_anim_scene, messager)
-    maya.reap_for_anim(messager)
+    maya.reap_references(messager)
 
     if after_reap_script:
         utils.exec_hook(after_reap_script)
@@ -233,10 +250,10 @@ def update_for_anim(maya_settings, setup_scene,
             import traceback
             messager("Error when creating Rumba node: \n%s" % traceback.format_exc())
         else:
-            utils.publish_file(rumba_node, 'Updated from Anim', True, messager)
+            utils.publish_file(rumba_node, 'Updated from Anim', also_validate, messager)
 
-    utils.publish_file(for_anim_scene, 'Updated from Anim', True, messager)
-    utils.publish_file(static_cache, '(Re)Baked', True, messager)
+    utils.publish_file(for_anim_scene, 'Updated from Anim', also_validate, messager)
+    utils.publish_file(static_cache, '(Re)Baked', also_validate, messager)
 
     return got_some_static_stuff
 
@@ -498,7 +515,7 @@ def import_file(reference_path, namespace='', messager=None):
     messager = messager or print_message
 
     from . import maya
-    maya.import_file(reference_path, namespace, messager)
+    return maya.import_file(reference_path, namespace, messager)
 
 
 def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
@@ -560,9 +577,9 @@ def init_for_cfx_scene(maya_settings, for_cfx_scene, anim_archive_read_path, fil
     utils.publish_file(for_cfx_scene, '(Re)Init from Anim Archive', True, messager)
 
 
-def init_cfx_scene(maya_settings, for_cfx_scene, cfx_scene, first, last, messager):
+def init_cfx_scene(for_cfx_scene, for_cfx_namespace, cfx_scene, first, last, messager):
     messager = messager or print_message
-    
+
     messager('Init CFX Scene %s' % (cfx_scene,))
     
     from . import maya
@@ -572,10 +589,7 @@ def init_cfx_scene(maya_settings, for_cfx_scene, cfx_scene, first, last, message
     if not os.path.exists(for_cfx_scene):
         raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
 
-    ensure_file_exists(cfx_scene, True, default_maya_content(cfx_scene), messager)
-        
-    maya.open_scene(cfx_scene, maya_settings, messager)
-    maya.add_reference(for_cfx_scene, 'For_Cfx', messager)
+    maya.add_reference(for_cfx_scene, for_cfx_namespace, messager)
     maya.set_range(first, last, messager)
     maya.save_scene(messager)
     also_validate = False  # WE DONT VALIDATE, THIS SCENE NEEDS TO BE WORKED !

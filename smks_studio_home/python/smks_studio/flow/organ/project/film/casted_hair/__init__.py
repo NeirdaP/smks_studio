@@ -42,7 +42,7 @@ class CastedAssetHairTask(CastedTask):
         ret = HtmlInfoLine()
         
         asset = self._casting_item.asset.get()
-        has_hair = asset.hair.scene.exists.get()
+        has_hair = asset.fx_setup.hair.scene.exists.get()
 
         if not has_hair:
             ret.add(no_hair_txt or 'No hair scene exists in this asset.')
@@ -60,8 +60,6 @@ class CastedAssetHairTask(CastedTask):
                 ret.add('Hair Cache too old').orange().bold()
             else:
                 ret.add('Ready to edit').italic()
-        
-        
         return ret
 
     def text_summary(self):

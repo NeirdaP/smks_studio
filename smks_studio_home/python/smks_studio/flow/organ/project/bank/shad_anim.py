@@ -93,9 +93,6 @@ class SubmitInitializeAction(RunJobAction):
     def _configure_job(self, job, button):
         pass
 
-    def get_buttons(self):
-        return ['Confirm']
-
     def do_init_from_setup(self):
         self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
         self.run('any button')
@@ -122,7 +119,8 @@ class InitializeGroup(SmksObject):
 
 
 class UpdateForAnimJob(MayaLocalJob):
-    
+
+    validate = flow.Param(False)
     _task_group = flow.Parent(2)
 
     def run_job(self, worker):
@@ -133,6 +131,7 @@ class UpdateForAnimJob(MayaLocalJob):
         static_cache, static_cache_write_path = self.get_static_cache_paths()
         bksn_static_set_name = self.get_bksn_static_set_name()
         after_reap_script = self.get_after_reap_script()
+        also_validate = self.validate.get()
 
         project = self.root().project()
         maya_settings = self.get_maya_settings()
@@ -141,7 +140,7 @@ class UpdateForAnimJob(MayaLocalJob):
                                                    bksn_set_name, for_anim_scene,
                                                    rumba_node, bksn_static_set_name,
                                                    static_cache, static_cache_write_path,
-                                                   after_reap_script)
+                                                   after_reap_script, also_validate)
 
     def get_shad_anim_scene(self):
         return self._task_group.shad_anim.scene.filename.get()
@@ -199,6 +198,7 @@ class UpdateForAnimJob(MayaLocalJob):
 class SubmitUpdateForAnimAction(RunJobAction):
 
     _shad_anim = flow.Parent(2)
+    validate = flow.Param(False)
     
     def __init__(self, *args, **kwargs):
         super(SubmitUpdateForAnimAction, self).__init__(*args, **kwargs)
@@ -210,7 +210,7 @@ class SubmitUpdateForAnimAction(RunJobAction):
                 logging.getLogger('kabaret.smks_studio.for_anim')\
                     .warning("%r is not a valid Hook.\n"
                              "Please refer to your lead." % for_anim_script)
-
+        job.validate.set(self.validate.get())
 
     def run(self, button):
         self._get_jobs(button).unlock(5)
@@ -441,7 +441,7 @@ class ShadAnim(AssetTask):
     def make_for_anim(self, worker, maya_settings, setup_scene,
                         bksn_set_name, for_anim_scene, rumba_node,
                         bksn_static_set_name,  static_cache, static_cache_write_path,
-                        after_reap_script):
+                        after_reap_script, also_validate):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
 
         NB_STEPS = 3
@@ -450,7 +450,7 @@ class ShadAnim(AssetTask):
         got_some_static_stuff = assets_module.update_for_anim(
             maya_settings, setup_scene, bksn_set_name, for_anim_scene, rumba_node,
             bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
-            worker.message
+            also_validate, worker.message
         )
 
         # This must be called to trigger next jobs in the pipeline:

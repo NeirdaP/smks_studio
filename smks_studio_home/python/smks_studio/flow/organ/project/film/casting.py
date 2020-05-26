@@ -242,10 +242,6 @@ class CastingItem(SmksObject):
         use_shading_scene = OverridableComputed().ui(editor='bool',
                                                tooltip='If checked the asset will import shading scene in lighting')
 
-    with flow.group('Simulation'):
-        hair = flow.Child(CastedAssetHairTask)
-        cfx = flow.Child(CastedAssetCFXTask).ui(expanded=True)
-
     def compute_child_value(self, child_value):
         from ..bank.asset import BakableAssetConfig
         asset = self.asset.get()
@@ -350,6 +346,13 @@ class CastingItem(SmksObject):
         return ret
 
 
+class SimulatedCastingItem(CastingItem):
+
+    with flow.group('Simulation'):
+        hair = flow.Child(CastedAssetHairTask)
+        cfx = flow.Child(CastedAssetCFXTask).ui(expanded=True)
+
+
 class ClearCastingAction(flow.Action):
 
     ICON = 'delete'
@@ -407,6 +410,7 @@ class InitializeAllHairAction(flow.Action):
             has_hair = asset.asset_config.has_hair.get()
             if has_hair:
                 casted_item.hair.initialize_scene.submit.run(None)
+
 
 class BakeAllHairAction(flow.Action):
 
@@ -513,7 +517,7 @@ class RemoveAssetsAction(flow.Action):
             return self.get_result()
 
 
-class Casting(SmksMap):
+class BaseCasting(SmksMap):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
@@ -539,7 +543,7 @@ class Casting(SmksMap):
         return CastingItem
 
     def __init__(self, *args, **kwargs):
-        super(Casting, self).__init__(*args, **kwargs)
+        super(BaseCasting, self).__init__(*args, **kwargs)
         self._extended_infos = False
         
     def do_toggle_more_infos(self):
@@ -765,3 +769,21 @@ class Casting(SmksMap):
                         else:
                             logger("Setting casting: ", namespace, " already exists, this asset has been skipped")
         logger(" Sync Casting of", self.oid(), "done")
+
+
+class Casting(BaseCasting):
+
+    @classmethod
+    def mapped_type(cls):
+        return SimulatedCastingItem
+
+
+class FXCastingItem(CastingItem):
+    pass
+
+
+class FXCasting(BaseCasting):
+
+    @classmethod
+    def mapped_type(cls):
+        return FXCastingItem

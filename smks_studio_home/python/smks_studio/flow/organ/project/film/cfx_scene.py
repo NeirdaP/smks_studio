@@ -8,6 +8,8 @@ import kabaret.flow as flow
 from smks_studio.flow.organ.file.maya import MayaScene
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
+FOR_CFX_NAMESPACE = 'ForCFX'
+
 
 class InitForCFXSceneJob(MayaLocalJob):
     _group = flow.Parent(2)
@@ -109,21 +111,6 @@ class InitForCFXSceneGroup(SmksObject):
     jobs = flow.Child(InitForCFXSceneJobs).ui(sort_by="Date", sort_order="desc")
 
 
-def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene, first, last,
-                   casting):
-
-    from smks_studio.flow.organ.organ_procs import assets as assets_module
-
-    nb_steps = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, nb_steps, 'Initializing CFX Scene.')
-    assets_module.init_cfx_scene(
-        maya_settings, for_cfx_scene, cfx_scene, first, last, worker.message
-    )
-    worker.set_progress(3, nb_steps, 'End.')
-
-
 class InitCFXSceneJob(MayaLocalJob):
     _group = flow.Parent(2)
     _task = flow.Parent(3)
@@ -138,6 +125,7 @@ class InitCFXSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
 
         for_cfx_scene = self._group.cfx_task.for_cfx
         cfx_scene = self._group.cfx_task.cfx
@@ -147,8 +135,27 @@ class InitCFXSceneJob(MayaLocalJob):
         worker.set_log_filename(log_file)
 
         maya_settings = self.get_maya_settings()
-        init_cfx_scene(worker, self.get_log_filename(), maya_settings, for_cfx_scene.path(), cfx_scene.path(),
-                       first, last, self._group.cfx_task.casting.mapped_items())
+        casting = self._group.cfx_task.casting.mapped_items()
+
+        nb_steps = 3
+
+        worker.set_progress(1, nb_steps, 'Initializing CFX Scene.')
+        assets_module.open_new_scene(cfx_scene.path(), maya_settings, worker.message)
+        assets_module.init_cfx_scene(
+            for_cfx_scene.path(), FOR_CFX_NAMESPACE, cfx_scene.path(), first, last, worker.message
+        )
+
+        for item in casting:
+            if item.enabled.get():
+                path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
+                if os.path.isfile(path):
+                    assets_module.add_reference(path, 'cfx_setup')
+
+        assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup', False, set())
+
+        assets_module.save_maya_scene()
+        worker.set_progress(3, nb_steps, 'End.')
+
         self._task.active.set(True)
         self._task.touch()
         cfx_scene.touch()
@@ -183,20 +190,22 @@ class InitCFXSceneJob(MayaLocalJob):
 
 
 class SubmitInitCFXSceneAction(RunJobAction):
+    OK = 'Submit'
+    FORCE = 'Yes, Throw my work away...'
     
     def get_buttons(self):
         if self._parent.cfx_task.cfx.exists.get():
             self.message.set('WARNING: A Cfx Scene exists ! Overwrite ?')
-            return ['Yes, Throw my work away...', 'No']
+            return [self.CANCEL, self.FORCE]
         else:
             self.message.set('Confirm Cfx Scene creation ?')
-            return ['Yes', 'No']
+            return [self.CANCEL, self.OK]
     
     def _configure_job(self, job, button):
         pass
     
     def run(self, button):
-        if not button.startswith('Yes'):
+        if button is self.CANCEL:
             return
         super(SubmitInitCFXSceneAction, self).run(button)
             

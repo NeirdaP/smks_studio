@@ -1247,7 +1247,7 @@ class File(SmksObject, FileMixin):
         if progress_visitor:
             progress_visitor(99, "Writing file %r" % self.filename.get())
         if result:
-            with codecs.open(self.filename.get(), "wb", "utf-8") as fp:
+            with codecs.open(self.filename.get(), "wb", "latin1") as fp:
                 for data in result:
                     fp.write(data)
 
