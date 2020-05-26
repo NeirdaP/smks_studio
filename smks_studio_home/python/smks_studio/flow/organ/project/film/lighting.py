@@ -617,7 +617,7 @@ class ExportHairToAssetAction(HairToolAction):
             return
         
         asset = self.get_asset()
-        asset_hair_scene = asset.hair.scene.filename.get()
+        asset_hair_scene = asset.fx_setup.hair.scene.filename.get()
         hair_set_name, _scalp_set_name = self._get_hair_set_names()
         ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
                                                      self._tools._lighting.oid())

@@ -230,8 +230,9 @@ def save_scene_as(scene_path, messager):
     messager('Saving scene as %r' % (scene_path,))
     
     import maya.cmds #@UnresolvedImport
-    
-    maya.cmds.file(rename=scene_path)
+
+    if os.path.abspath(scene_path) != os.path.abspath(maya.cmds.file(q=True, sn=True)):
+        maya.cmds.file(rename=scene_path)
     save_scene(messager)
 
 
@@ -594,7 +595,7 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
     return new_nodes
 
     
-def reap_for_anim(messager):
+def reap_references(messager):
     messager('Reaping scene for Anim')
     
     import maya.cmds  # @UnresolvedImport
@@ -603,7 +604,10 @@ def reap_for_anim(messager):
     ref_paths = maya.cmds.file(query=True, reference=True)
     while ref_paths:
         for path in ref_paths:
+            namespace = maya.cmds.referenceQuery(path, namespace=True)
             maya.cmds.file(path, importReference=True)
+            maya.cmds.namespace(namespace, mergeNamespaceWithRoot=True, removeNamespace=True)
+
         ref_paths = maya.cmds.file(query=True, reference=True)
     messager('Reaping for Anim Done.')
 
@@ -1115,6 +1119,15 @@ def copy_attrs(src, dst, messager):
         messager(str(e))
 
 
+def connect_shapes(src, dst, messager):
+    import maya.cmds as cmds
+
+    messager('Connect %r to %r' % (dst, src))
+
+    cmds.select(dst)
+    cmds.blendShape(src, dst, automatic=True, tc=0, origin='world')
+
+
 def add_vray_user_attrs(dag, messager, *attrs_values):
     
     import maya.cmds #@UnresolvedImport
@@ -1193,9 +1206,31 @@ def clean_unsed_transforms(dag_object):
         maya.cmds.delete(to_delete)
 
 
-def process_replacement(to_replace_namespace, replacer_namespace, delete_existing, visited, messager):
+def replace_object(original, new, delete_existing, messager):
     import maya.cmds # @UnresolvedImport
 
+    messager("Replace %r by %r" % (original, new))
+    copy_attrs(original, new, messager)
+    connect_shapes(original, new, messager)
+
+    original_parent = get_shape_parent(original)
+    if original_parent:
+        messager("Parenting %r to %r" % (new, original_parent))
+        new_parent = get_shape_parent(new)
+        try:
+            maya.cmds.parent(new, original_parent)
+        except:
+            replace_object(new_parent, original_parent, delete_existing, messager)
+        clean_unsed_transforms(new_parent)
+
+    if delete_existing:
+        maya.cmds.delete(original)
+    else:
+        maya.cmds.hide(original)
+
+
+def process_replacement(to_replace_namespace, replacer_namespace,
+                        delete_existing, visited, messager):
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
     replacer_list = get_shapes(replacer_list, messager)
     for replacer in replacer_list:
@@ -1209,25 +1244,10 @@ def process_replacement(to_replace_namespace, replacer_namespace, delete_existin
         if not to_replace:
             messager("Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
             continue
-
-        messager("Replace %r by %r" % (to_replace, replacer))
         visited.add(to_replace)
-        copy_attrs(to_replace, replacer, messager)
-        # add_vray_user_attrs(replacer, messager, namespace)
-        to_replace_parent = get_shape_parent(to_replace)
-        if to_replace_parent:
-            messager("Parenting %r to %r" % (replacer, to_replace_parent))
-            replacer_parent = get_shape_parent(replacer)
-            maya.cmds.parent(replacer, to_replace_parent)
+        replace_object(to_replace, replacer, delete_existing, messager)
 
-            clean_unsed_transforms(replacer_parent)
 
-        if delete_existing:
-            maya.cmds.delete(to_replace)
-        else:
-            maya.cmds.hide(to_replace)
-        
-    
 def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, messager):
     action = delete_others and 'Keeping only' or 'Looking for'
     messager('%s shape tranform if attr %s has one of %s)' % (action, filter_attr_name, filter_attr_values,))

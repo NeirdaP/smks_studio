@@ -236,8 +236,8 @@ class ClothFX(FXTask):
         for_cfx = flow.Child(ForCFXScene)
 
     init_cfx_action = flow.Child(InitCFXAction).ui(label="Init CFX")
-    update_cfx = flow.Child(UpdateCFXAction).ui(hidden=True)
-    update_cfx_cache = flow.Child(UpdateCFXAction).ui(hidden=True)
+    update_cfx = flow.Child(UpdateCFXAction)
+    update_cfx_cache = flow.Child(UpdateCFXAction)
 
     cfx = flow.Child(CFXScene)
     blast = flow.Child(CFXPlayBlastGroup)

@@ -249,7 +249,7 @@ class MakeMovFromBlenderBAB(BlenderEdit):
                 time.sleep(0.2)
                 line = process.stdout.readline()
                 while line:
-                    line = line.decode("utf-8")
+                    line = line.decode("latin1")
                     if "MakeMov: Exporting" in line:
                         match = range_matcher.search(line)
                         if match:

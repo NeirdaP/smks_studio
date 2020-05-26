@@ -19,6 +19,9 @@ from smks_studio.flow.organ.project.film import anim
 # smks_studio.flow.organ imports
 
 
+FOR_CFX_NAMESPACE = 'ForCFX'
+
+
 def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene, first, last):
 
     from smks_studio.flow.organ.organ_procs import assets as assets_module
@@ -27,8 +30,10 @@ def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene
     
     worker.set_log_filename(log_filename)
     worker.set_progress(1, nb_steps, 'Initializing CFX Scene.')
+    assets_module.open_new_scene(cfx_scene, maya_settings, worker.message)
+
     assets_module.init_cfx_scene(
-        maya_settings, for_cfx_scene, cfx_scene, first, last, worker.message
+        for_cfx_scene, FOR_CFX_NAMESPACE, cfx_scene, first, last, worker.message
     )
     worker.set_progress(3, nb_steps, 'End.')
 

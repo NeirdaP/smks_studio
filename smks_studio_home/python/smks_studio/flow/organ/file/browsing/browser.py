@@ -163,7 +163,7 @@ class BrowserMakeTXUIAction(MakeTXUIAction):
     def get_buttons(self):
         path = self._item.path.get()
         self.source.set(path)
-        self.destination.set(path)
+        self.destination.set(os.path.join(path, 'exported'))
         return super(BrowserMakeTXUIAction, self).get_buttons()
 
     def allow_context(self, context):
@@ -1003,7 +1003,7 @@ class BrowserItemMakeTXUIAction(MakeTXUIAction):
     def get_buttons(self):
         path = self._item.path.get()
         self.source.set(path)
-        self.destination.set(path)
+        self.destination.set(os.path.join(path, 'exported'))
         return super(BrowserItemMakeTXUIAction, self).get_buttons()
 
     def allow_context(self, context):

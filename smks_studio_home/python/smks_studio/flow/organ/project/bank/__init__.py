@@ -488,7 +488,7 @@ class Bank(SmksObject, FolderMixin):
 
     with flow.group('Hook'):
         for_anim_script = CustomizableParam('').ui(editor='path', mode='r', filters='*.py;')
-        for_anim_script_override = CustomizableParam('')
+        for_anim_script_override = CustomizableParam('').ui(editor='path', mode='r', filters='*.py;')
 
     def get_asset_count(self):
         return len(self.assets)
