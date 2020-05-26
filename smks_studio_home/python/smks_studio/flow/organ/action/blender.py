@@ -17,7 +17,10 @@ class BlenderContext(SmksObject):
         """
         function called when blender is kabaret session is loaded
         """
-        logging.getLogger('kabaret.smks_studio.blender').debug("No Context to Load")
+        pass
+        # if not self._blender_edit.is_batch_mode(''):
+        #     session = self.root().session()
+        #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
 
 
 class BlenderEdit(EditAction):
@@ -31,7 +34,7 @@ class BlenderEdit(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return r"I:\bin\Blender Foundation\Blender\blender.exe"
+        return r"I:\bin\Blender Foundation\blender-latest\blender.exe"
 
     def initialize_blender_template(self, button):
         """
@@ -96,36 +99,12 @@ class BlenderEditor(AbstractEditor):
         return extension in ("blend", )
 
     def get_default_executable(self):
-        return r"I:\bin\Blender Foundation\Blender\blender.exe"
-
-
-class ExportBABAction(flow.Action):
-
-    preset = flow.Param("Default")
-    output_path = flow.Param("")
-
-    CANCEL, OK = "Cancel", "Export !"
-
-    def allow_context(self, context):
-        return True
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return []
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-        print("You click on me ! Awesome ! %s" % self.output_path.get())
+        return r"I:\bin\Blender Foundation\blender-latest\blender.exe"
 
 
 class BABBlenderContext(BlenderContext):
 
     _bab_action = flow.Parent()
-
-    export = flow.Child(ExportBABAction)
 
     def load(self):
         import bpy
@@ -133,6 +112,7 @@ class BABBlenderContext(BlenderContext):
 
         from smks_studio.flow.organ.organ_procs.blender import utils
 
+        super(BABBlenderContext, self).load()
         argv = sys.argv
         argv = argv[argv.index("--") + 1:]
 
