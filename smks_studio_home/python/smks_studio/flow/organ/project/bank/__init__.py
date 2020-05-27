@@ -1,7 +1,7 @@
 # lib imports
 import kabaret.flow as flow
 
-from smks_kabaret.values.user_value import CustomizableParam
+from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
 from smks_kabaret.flow import SmksObject, SmksMap
 
 # smks_studio.flow.organ imports
@@ -470,6 +470,17 @@ class PackReport(InGridConfig):
         )
 
 
+class SupValue(CustomizableValue):
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
+
+
 class Bank(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/banks"
@@ -487,8 +498,8 @@ class Bank(SmksObject, FolderMixin):
     settings = flow.Child(Settings)
 
     with flow.group('Hook'):
-        for_anim_script = CustomizableParam('').ui(editor='path', mode='r', filters='*.py;')
-        for_anim_script_override = CustomizableParam('').ui(editor='path', mode='r', filters='*.py;')
+        for_anim_script = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
+        for_anim_script_override = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
 
     def get_asset_count(self):
         return len(self.assets)
