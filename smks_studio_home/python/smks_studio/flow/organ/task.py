@@ -16,6 +16,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.organ.action.maya_client_actions import MayaContext
 from smks_studio.flow.organ.file.path import FolderMixin
 
 
@@ -73,7 +74,8 @@ class InitMayaSettings(flow.Action):
         apply_maya_settings(self.root().project().get_default_maya_settings_dict(), logger.debug)
 
 
-class EmptyMayaContext(flow.Object):
+class EmptyMayaContext(MayaContext):
+    supa_save = flow.Child(flow.Action).ui(hidden=True)
     init_settings = flow.Child(InitMayaSettings)
 
 
