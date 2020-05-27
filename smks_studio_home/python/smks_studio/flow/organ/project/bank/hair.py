@@ -47,7 +47,7 @@ class InitializeHairAction(flow.Action):
     ICON = 'init-file'
 
     _scene = flow.Parent()
-    _hair = flow.Parent(2)
+    _hair = flow.Parent(3)
     
     def get_buttons(self):
         self.message.set('')

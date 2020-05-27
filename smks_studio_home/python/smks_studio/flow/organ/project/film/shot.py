@@ -269,6 +269,9 @@ class Shot(GenericShot):
             return result
         return super(Shot, self).object_from_path(path)
 
+    def get_scene_range(self):
+        return self.montage.get_scene_range()
+
 
 class PrintShot(GenericShot):
     montage = flow.Child(Montage)

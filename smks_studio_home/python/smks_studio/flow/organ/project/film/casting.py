@@ -787,3 +787,6 @@ class FXCasting(BaseCasting):
     @classmethod
     def mapped_type(cls):
         return FXCastingItem
+
+    def _get_mapped_item_type(self, mapped_name):
+        return FXCastingItem
