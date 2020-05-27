@@ -662,7 +662,6 @@ def _add_asset_to_anim(
     messager('Adding asset for anim: %r' % (for_anim_scene,))
     messager('Bank: %r' % (bank,))
     messager('Asset Type: %r' % (asset_type,))
-    #messager('Asset Family: %r' % (asset_family,))
     messager('Asset Name: %r' % (asset_name,))
     messager('Ref Index: %r' % (ref_index,))
     messager('Ref Namespace: %r' % (ref_namespace,))
@@ -684,13 +683,8 @@ def _add_asset_to_anim(
         raise ValueError("The For Anim scene does not exist on disk: %s"%(for_anim_scene,))
 
     if namespace.exists(ref_namespace):
-        if skip_if_namespace_exists:
-            messager('=> Skipped, (namespace %r already exists)' % (ref_namespace,))
-            new_nodes = list_objects_in_namespace(ref_namespace, messager)
-        else:
-            raise ValueError('This asset is already referenced (The namespace %r exists): %s'
-                % (namespace, for_anim_scene)
-            )
+        messager('=> Skipped, (namespace %r already exists)' % (ref_namespace,))
+        new_nodes = list_objects_in_namespace(ref_namespace, messager)
     else:
         with namespace.context(':'):
             new_nodes = maya.cmds.file(
@@ -702,28 +696,45 @@ def _add_asset_to_anim(
             )
         messager('=> Added.')
 
-    for node in new_nodes:
-        if not maya.cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
-            maya.cmds.addAttr(node, ln='smks_asset_namespace', dt="string")
-            maya.cmds.setAttr(node + '.smks_asset_namespace', e=True, channelBox=True)
-        maya.cmds.setAttr(node + '.smks_asset_namespace', ref_namespace, type="string")
-
     # find the root dag objectslib of the referenced scene:
-    roots = set([ '|'+(p.split('|')[1]) for p in maya.cmds.ls(new_nodes, l=True) if '|' in p ])
+    roots = set()
+    locks = dict()
+    for node in maya.cmds.ls(new_nodes, l=True):
+        locks[node] = maya.cmds.lockNode(node, q=True, lock=True)[0]
+        maya.cmds.lockNode(node, lock=False)
+        if group not in node and '|' in node:
+            root = node.split('|', 2)
+            if len(root) > 1:
+                roots.add(root[0] if root[0] else root[1])
+
     if not roots:
-        messager("[WARNING] No DAG Object found in this Asset scene: %r"%(for_anim_scene,))
+        messager("[WARNING] No DAG Object found in this Asset scene: %r" % (for_anim_scene,))
         return []
     if len(roots) > 1:
         messager(
-            "[WARNING] The Asset scene %r has more than one root DAG objectslib: %s"%(for_anim_scene, roots)
+            "[WARNING] The Asset scene %r has more "
+            "than one root DAG objectslib: %s" % (for_anim_scene, roots)
         )
     
     new_roots = []
     for root in roots:
-        new_roots.append(ent.Ent(maya.cmds.parent(root, group)[0]))
+        maya.cmds.lockNode(root, lock=False)
+        try:
+            new_roots.append(ent.Ent(maya.cmds.parent(root, group)[0]))
+        except Exception as e:
+            messager("[WARNING] Cannot reparent %r : %s" % (root, e))
     messager('=> Moved to group %s' % (group,))
+
+    for node in maya.cmds.ls(new_nodes, l=True):
+        if not maya.cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
+            maya.cmds.addAttr(node, ln='smks_asset_namespace', dt="string")
+            maya.cmds.setAttr(node + '.smks_asset_namespace', e=True, channelBox=True)
+        maya.cmds.setAttr(node + '.smks_asset_namespace', ref_namespace, type="string")
+        if node in locks:
+            maya.cmds.lockNode(node, lock=locks[node])
             
     return new_roots
+
 
 def ensure_is_casted(bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene, messager):
     '''
