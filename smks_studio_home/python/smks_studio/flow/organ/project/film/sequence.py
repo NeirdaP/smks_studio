@@ -86,7 +86,10 @@ class SetRangeFromSheetAction(flow.Action):
         lines = input.split('\n')
         errors = []
         for line in [l.split('\t') for l in lines]:
-            line.remove('')
+            try:
+                line.remove('')
+            except ValueError:
+                pass
             shot_name, start, end = line
             try:
                 shot = self._sequence.shots.get_mapped(shot_name)
