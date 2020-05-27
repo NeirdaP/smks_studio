@@ -10,7 +10,7 @@ from ...action.maya_client_actions import MayaContext, SupaSaveClientAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 
 from ...file.path import FolderMixin
-from .casting import Casting
+from .casting import FXCasting
 from .cfx_scene import ForCFXScene, CFXScene, InitCFXSCeneGroup, InitForCFXSceneGroup
 from .cfx_export import CFXExportCache, ExportCFXGroup
 from .anim import ShowPlayBlastManager
@@ -227,7 +227,7 @@ class ClothFX(FXTask):
     _cfx_group = flow.Parent(2)
     active = flow.Param(False).ui(editor='bool')
 
-    casting = flow.Child(Casting)
+    casting = flow.Child(FXCasting)
 
     with flow.group('config'):
         preroll = flow.Param(50)
@@ -256,6 +256,9 @@ class ClothFX(FXTask):
         super(ClothFX, self).__init__(parent, name)
         if len(self.casting.mapped_names()) == 0:
             self.casting.add_casting(self._cfx_group._shot.casting)
+
+    def get_maya_context(self):
+        return self.maya_tools
 
     def env_namespace(self):
         return 'CFX'

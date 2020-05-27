@@ -233,6 +233,7 @@ def update_for_anim(maya_settings, setup_scene,
         utils.trash_file(static_cache, messager)
         raise Exception("Errors:\n%s\n\n%s" % (str(bksn_error), str(bake_error)))
 
+    maya.unlock_all(messager)
     maya.save_scene_as(for_anim_scene, messager)
     try:
         import mtorba.exporter
@@ -253,6 +254,11 @@ def update_for_anim(maya_settings, setup_scene,
     utils.publish_file(static_cache, '(Re)Baked', also_validate, messager)
 
     return got_some_static_stuff
+
+
+def set_smks_attribute(nodes, ref_namespace):
+    from . import maya
+    maya.set_smks_attribute(nodes, ref_namespace)
 
 
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene, messager):
@@ -512,7 +518,7 @@ def add_reference(reference_path, namespace='', messager=None):
     messager = messager or print_message
 
     from . import maya
-    maya.add_reference(reference_path, namespace, messager)
+    return maya.add_reference(reference_path, namespace, messager)
 
 
 def import_file(reference_path, namespace='', messager=None):

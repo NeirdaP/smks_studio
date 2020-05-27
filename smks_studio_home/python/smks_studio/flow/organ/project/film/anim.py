@@ -222,6 +222,7 @@ class InitAnimJob(MayaLocalJob):
 
         nb_steps = len(asset_infos) + 1 + 2
         step = 1
+        worker.set_log_filename(self.get_log_filename())
         worker.set_progress(step, nb_steps, 'Initializing Anim.')
         maya_assets_module.open_new_scene(anim_scene, maya_settings, worker.message)
 
@@ -704,7 +705,7 @@ class ExportToAssetMod(flow.Action):
         destination = asset.mod.scene.path()
 
         cmds.file(rename=tmp_file)
-        cmds.file(save=True)
+        cmds.file(save=True, type="mayaAscii")
 
         parents = []
         bksn_content = []
@@ -766,7 +767,7 @@ class ExportToAssetMod(flow.Action):
                     cmds.delete(parent)
                 except (ValueError, RuntimeError):
                     pass
-        cmds.file(save=True)
+        cmds.file(save=True, type="mayaAscii")
         asset.mod.scene.maya_edit.run('')
 
         cmds.file(tmp_file, open=True, options="v=0;", force=True, type="mayaAscii")

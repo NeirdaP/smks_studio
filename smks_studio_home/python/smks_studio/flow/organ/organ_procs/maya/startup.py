@@ -222,7 +222,7 @@ def install_kabaret_ui_client():
                     return
                 self.last_reminder_time = time.time()
                 if not next_reminder or button == buttons[-1]:
-                    cmds.file(save=True)
+                    cmds.file(save=True, type="mayaAscii")
                     self.last_save = time.time()
                     self.call_save_reminder(0)
                 else:
