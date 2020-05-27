@@ -261,7 +261,8 @@ def set_smks_attribute(nodes, ref_namespace):
     maya.set_smks_attribute(nodes, ref_namespace)
 
 
-def ensure_is_casted(bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene, messager):
+def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
+                     ref_namespace, for_anim_scene, messager=None):
     messager = messager or print_message
     messager('Ensuring is casted: %r' % (asset_name,))
     from . import maya
