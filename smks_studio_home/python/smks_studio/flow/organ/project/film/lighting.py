@@ -81,6 +81,7 @@ class InitLightingJob(MayaLocalJob):
 
         maya_settings = self.get_maya_settings()
 
+        worker.set_log_filename(self.get_log_filename())
         worker.message('INIT LIGHTING:')
         worker.message('    do scene: %r' % (do_scene_init,))
         worker.message('    do stage: %r' % (do_stage_init,))

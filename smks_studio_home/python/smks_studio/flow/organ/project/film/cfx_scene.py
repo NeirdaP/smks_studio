@@ -125,6 +125,7 @@ class InitCFXSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import utils
         from smks_studio.flow.organ.organ_procs import assets as assets_module
 
         for_cfx_scene = self._group.cfx_task.for_cfx
@@ -145,15 +146,27 @@ class InitCFXSceneJob(MayaLocalJob):
             for_cfx_scene.path(), FOR_CFX_NAMESPACE, cfx_scene.path(), first, last, worker.message
         )
 
+        visited = set()
         for item in casting:
             if item.enabled.get():
                 path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
                 if os.path.isfile(path):
-                    assets_module.add_reference(path, 'cfx_setup')
+                    bank_name, asset_type, asset_name, \
+                        ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
 
-        assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup', False, set())
+                    new_nodes = assets_module.add_reference(path, 'cfx_setup_'+ref_namespace)
+                    assets_module.set_smks_attribute(
+                        new_nodes, ref_namespace
+                    )
 
-        assets_module.save_maya_scene()
+                    # assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace,
+                    #                                   False, visited)
+                    assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace+':mod',
+                                                      False, visited)
+
+        assets_module.save_maya_scene(messager=worker.message)
+        utils.publish_file(cfx_scene.path(), 'Initialize CFX', False, worker.message)
+
         worker.set_progress(3, nb_steps, 'End.')
 
         self._task.active.set(True)
@@ -164,18 +177,14 @@ class InitCFXSceneJob(MayaLocalJob):
         return self._group.cfx_task.cfx.filename.get()
     
     def get_montage_range(self):
-        montage = self._group.cfx_task.get_shot().montage
-        
-        first = montage.first.get()
+        first, last = self._group.cfx_task.get_shot().get_scene_range()
         preroll = self._group.cfx_task.preroll.get()
         try:
             preroll = int(preroll)
-        except:
-            preroll = 0
-        first = first - preroll
-
-        last = montage.last.get()
-        
+        except (TypeError, ValueError):
+            pass
+        else:
+            first = first - preroll
         return first, last
 
     def get_maya_settings(self):
