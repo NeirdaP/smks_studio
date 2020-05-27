@@ -390,6 +390,8 @@ def apply_casting(message, status, asset_infos):
                 log
             )
         except Exception as err:
+            import traceback
+            traceback.print_exc()
             errors.append('Error Checking Asset ref: %s' % (err,))
 
         if errors:
