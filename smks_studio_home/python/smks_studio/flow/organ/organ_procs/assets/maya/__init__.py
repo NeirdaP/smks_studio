@@ -1653,6 +1653,23 @@ def ls(filter, showNamespace=False, **kwargs):
         return result
 
 
+def select_all():
+    import maya.cmds as cmds
+    cmds.select(cmds.ls('*'))
+
+
+def select_roots(messager):
+    import maya.cmds as cmds
+    objects = cmds.ls('*', geometry=True, l=True)
+    roots = set()
+    for object in objects:
+        if '|' in object:
+            roots.add('|' + object.split('|', 2)[1])
+
+    messager("Select %r" % roots)
+    cmds.select(list(roots))
+
+
 def create_transform(name, parent=''):
     import maya.cmds as cmds
     return cmds.createNode("transform", n=name, p=parent)
