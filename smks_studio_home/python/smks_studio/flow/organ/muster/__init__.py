@@ -199,7 +199,7 @@ class Muster(SmksObject):
     MERR_ERR_FAILED = 2
     MERR_ERR_AUTHENTICATION_FAILED = 3
 
-    MAX_JOBS = 3
+    MAX_JOBS = 2
 
     open_console = flow.Child(OpenMusterConsoleAction)
     config = flow.Child(MusterConfig)
