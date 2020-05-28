@@ -619,6 +619,44 @@ class RenderChannelLights(UtilWithTargets):
 
 
 @VrayPluginFactory.register
+class RenderChannelLightsFull(UtilWithTargets):
+    available_modes = dict({
+        2: 'direct_diff',
+        3: 'direct_spec',
+        4: 'full',
+        6: 'indirect_diff',
+        7: 'indirect_spec'
+    })
+
+    targets = Param('*')
+
+    def _create_light_select(self, vray, for_light, i):
+        try:
+            for_light.get("channels_full")
+        except:  # cannot set channel on this light
+            return
+        light_selects = []
+
+        for value, mode in self.available_modes.items():
+            name = 'VRAK_lightSelect_%s_%s' % (for_light.name(), mode)
+            light_select = vray.utils.create('RenderChannelLightSelect',
+                                             name)  # Todo: should we check it does not already exists?
+            light_select.set('name', 'light_' + str(i) + '_' + mode)
+            light_select.set('light_select_mode', value)
+            light_selects.append(light_select)
+
+        for_light.set("channels", light_selects)
+
+    def post_cook(self, cook_context):
+        vray = cook_context.get_vray()
+
+        all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*')
+
+        for i, light in enumerate(all_lights):
+            self._create_light_select(vray, light, i)
+
+
+@VrayPluginFactory.register
 class EnsureRenderElements(_VraySettingEntity):
     
     specular = BoolParam(True)
