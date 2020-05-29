@@ -188,14 +188,15 @@ def open_scene(scene_path, maya_settings, messager):
     import maya.cmds  # @UnresolvedImport
 
     try:
-        if maya.cmds.file(sn=True, q=True) != scene_path:
+        messager('Current Scene: %r' % maya.cmds.file(sn=True, q=True))
+        if os.path.realpath(maya.cmds.file(sn=True, q=True)) != os.path.realpath(scene_path):
             maya.cmds.file(scene_path, open=True, force=True)
         else:
             messager('Current Scene is already %r' % scene_path)
     except Exception:
         import traceback
         messager(traceback.format_exc())
-
+    maya.cmds.file(rename=scene_path)
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
 
@@ -420,7 +421,8 @@ def shift_keys(first, last, time_shift, messager):
     import maya.cmds  # @UnresolvedImport
 
     maya.cmds.select(maya.cmds.ls("*"))
-    maya.cmds.keyframe(edit=True, relative=True, timeChange=time_shift, time=(first, last))
+    maya.cmds.keyframe(edit=True, relative=True, timeChange=int(time_shift),
+                       time=(int(first), int(last)))
 
 
 def create_additional_bksn(messager):
