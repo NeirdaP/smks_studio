@@ -316,8 +316,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     maya.open_scene(layout_scene, None, messager)
     original_first, original_last = maya.get_range(messager)
     duration = last-first
-    start_frame_to_keep = int(original_first - duration * 0.5)
-    end_frame_to_keep = int(original_last + duration * 0.5)
+    start_frame_to_keep = int(original_first - duration)
+    end_frame_to_keep = int(original_last + duration)
     with maya.tempory_context():
         if shots_start_frame:
             if maya.has_keyframes(start_frame_to_keep, end_frame_to_keep):
@@ -337,7 +337,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             maya.unload_reference(namespace, messager)
         utils.ensure_file_exists(anim_scene, add_to_reversion=True, messager=messager)
         maya.save_scene_as(anim_scene, messager)
-    maya.set_range(original_first, original_last, messager)
+        maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,
+                        messager)
+        maya.set_range(original_first, original_last, messager)
     maya.rename_current_scene(layout_scene, messager)
         
     utils.publish_file(anim_scene, 'Initialized by Layout split', True, messager)

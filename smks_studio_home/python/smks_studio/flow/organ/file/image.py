@@ -244,7 +244,7 @@ class MakeTXAction(SmksAction):
             except Exception as e:
                 self.message.set("<font color='#F05656'>Running conversion failed ! %s</font>" % str(e))
             else:
-                self.message.set("Running conversion ended: \n%s" % out.decode("utf-8"))
+                self.message.set("Running conversion ended: \n%s" % out.decode("latin1"))
         logger.info("Export %s Ended\nprogress:100" % source)
 
     def export_process(self):
