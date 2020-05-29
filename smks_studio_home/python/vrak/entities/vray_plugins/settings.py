@@ -637,11 +637,12 @@ class RenderChannelLightsFull(UtilWithTargets):
             return
         light_selects = []
 
+        light_name = for_light.name().rsplit('|', 1)[-1]
         for value, mode in self.available_modes.items():
-            name = 'VRAK_lightSelect_%s_%s' % (for_light.name(), mode)
+            name = 'VRAK_lightSelect_%s_%s' % (light_name, mode)
             light_select = vray.utils.create('RenderChannelLightSelect',
                                              name)  # Todo: should we check it does not already exists?
-            light_select.set('name', 'light_' + str(i) + '_' + mode)
+            light_select.set('name', 'light_%s_%s' % (light_name, mode))
             light_select.set('light_select_mode', value)
             light_selects.append(light_select)
 
