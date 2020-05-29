@@ -43,11 +43,14 @@ class DNDTree(QtWidgets.QTreeView):
         self.view = view
         self.setDragEnabled(False)
         self.setDragDropMode(self.NoDragDrop)
+        self.shift_modifier = False
+        self.expanded[QtCore.QModelIndex].connect(self.handle_expanded)
 
     def mousePressEvent(self, event):
         if event.button() == QtCore.Qt.MidButton:
             self.setDragEnabled(True)
             self.setDragDropMode(self.DragDrop)
+        self.shift_modifier = QtCore.Qt.ShiftModifier | event.modifiers()
         return super(DNDTree, self).mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
@@ -59,6 +62,7 @@ class DNDTree(QtWidgets.QTreeView):
                 index = self.indexAt(event.pos())
                 if index.isValid() and index.internalPointer():
                     self.itemClicked.emit(event, index)
+        self.shift_modifier = False
         return super(DNDTree, self).mouseReleaseEvent(event)
 
     def dropEvent(self, event):
@@ -67,6 +71,11 @@ class DNDTree(QtWidgets.QTreeView):
         self.setDragEnabled(False)
         self.setDragDropMode(self.NoDragDrop)
         return super(DNDTree, self).dropEvent(event)
+
+    def handle_expanded(self, index):
+        if self.shift_modifier:
+            if self.isExpanded(index):
+                self.expandRecursively(index)
 
 
 class TreeView(QtWidgets.QWidget, ViewMixin):

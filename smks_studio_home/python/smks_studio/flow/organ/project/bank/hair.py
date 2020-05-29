@@ -47,12 +47,13 @@ class InitializeHairAction(flow.Action):
     ICON = 'init-file'
 
     _scene = flow.Parent()
-    _hair = flow.Parent(3)
-    
+    _hair = flow.Parent(2)
+    _asset = flow.Parent(4)
+
     def get_buttons(self):
         self.message.set('')
         
-        config = self._hair.asset.asset_config
+        config = self._asset.asset_config
         if not config.has_hair.get():
             self.message.set('The asset is not configured to have Hair.\n')
             return ['Goto Asset Config']
@@ -65,7 +66,7 @@ class InitializeHairAction(flow.Action):
         return super(InitializeHairAction, self).get_buttons()
 
     def needs_dialog(self):
-        config = self._hair.asset.asset_config
+        config = self._asset.asset_config
         if not config.has_hair.get():
             return True
 
@@ -77,7 +78,7 @@ class InitializeHairAction(flow.Action):
 
     def run(self, button):
         if button == 'Goto Asset Config':
-            return self.get_result(goto=self._hair.asset.asset_config.oid())
+            return self.get_result(goto=self._asset.asset_config.oid())
         
         if button == 'Cancel':
             return self.get_result()
@@ -97,7 +98,7 @@ class InitializeHairAction(flow.Action):
         return self.get_result(goto=self._hair.oid())
     
     def submit_from_setup_validation(self):
-        config = self._hair.asset.asset_config
+        config = self._asset.asset_config
         if not config.has_hair.get():
             return
         self.run('Create Scene and Create Stage')
