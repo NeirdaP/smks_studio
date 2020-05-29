@@ -61,7 +61,7 @@ class Montage(SmksObject):
             first = self.first.get()
             last = self.last.get()
         else:
-            last = first + self.nb_frames.get()
+            last = first + self.nb_frames.get() - 1
         return first, last
 
     
@@ -344,6 +344,7 @@ class CreateManyShots(flow.Action):
 
     first = flow.Param(1).watched()
     last = flow.Param(1).watched()
+    first_frame = flow.Param(1).watched()
     duration = flow.Param(100).watched()
     step = flow.Param(1).watched()
     prefix = flow.Param('P').watched()
@@ -397,7 +398,7 @@ class CreateManyShots(flow.Action):
     def run(self, button):
         existing = set(self._shots.mapped_names())
         project = self.root().project()
-        first, last, duration = 1, 0, self.duration.get()
+        first, last, duration = self.first_frame.get(), 0, self.duration.get()
         try:
             cam = project.banks.get_default_cam()
         except RuntimeError as e:
