@@ -138,6 +138,10 @@ class LayoutMontage(Montage):
     def get_scene_range(self):
         return self.first.get(), self.last.get()
 
+    def set_scene_range(self, first, last):
+        self.first.set(first)
+        self.last.set(last)
+
 
 class Layout(Anim):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/layout"
