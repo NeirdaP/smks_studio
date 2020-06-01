@@ -57,8 +57,6 @@ class WorkerSession(KabaretSession):
         self.job = None
         self.action = None
 
-        self.log_handler = None
-
         self.job_oid = job_oid
 
         for sig in (signal.SIGABRT, signal.SIGTERM):
@@ -136,10 +134,6 @@ class WorkerSession(KabaretSession):
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
 
-        self.log_handler = logging.StreamHandler(self._log_fh)
-        self.log_handler.setLevel(logging.DEBUG)
-        self.logger.addHandler(self.log_handler)
-        sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
         if self.job:
             self.job.log_filename.set(self._log_filename)
@@ -150,7 +144,6 @@ class WorkerSession(KabaretSession):
         if not self._log_fh:
             return
         self.logger.debug("End LOGGING %r\n" % self._log_filename)
-        self.logger.removeHandler(self.log_handler)
         sys.stdout.write("End LOGGING\n")
         sys.stdout = self._orig_stdout
         self._log_fh.flush()
