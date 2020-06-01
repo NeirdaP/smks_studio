@@ -15,7 +15,7 @@ class InitForCFXSceneJob(MayaLocalJob):
     _group = flow.Parent(2)
     _task = flow.Parent(3)
 
-    also_init_cfx = flow.Param(False)
+    also_init_cfx = flow.Param(False).ui(editor='bool', editable=False)
 
     def get_environment_namespace(self):
         return "Maya", self._task.cfx.get_environment_namespace()
@@ -74,7 +74,7 @@ class InitForCFXSceneJob(MayaLocalJob):
 
 
 class SubmitInitForCFXSceneAction(RunJobAction):
-    also_init_cfx = flow.Param(False)
+    also_init_cfx = flow.Param(False).ui(editor='bool')
 
     def get_buttons(self):
         if self._parent.cfx_task.cfx.exists.get():
@@ -162,7 +162,7 @@ class InitCFXSceneJob(MayaLocalJob):
                     # assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace,
                     #                                   False, visited)
                     assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace+':mod',
-                                                      False, visited)
+                                                      False, visited, True)
 
         assets_module.save_maya_scene(messager=worker.message)
         utils.publish_file(cfx_scene.path(), 'Initialize CFX', False, worker.message)

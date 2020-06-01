@@ -123,12 +123,12 @@ def reap_references(messager=None):
 
 
 def process_replacement(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, messager=None):
+                        visited, blend_with_existing, messager=None):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, messager)
+                             delete_existing, visited, blend_with_existing, messager)
 
 
 def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
@@ -304,8 +304,15 @@ def str_change_in_file(src_path, replace_map, dst_path):
         w.write(content)
 
 
+def get_range(messager=None):
+    from . import maya
+
+    messager = messager or print_message
+    return maya.get_range(messager)
+
+
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
-                 namespaces_to_unload, messager):
+                 namespaces_to_unload, messager=None):
     from . import maya
 
     messager = messager or print_message
@@ -316,8 +323,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     maya.open_scene(layout_scene, None, messager)
     original_first, original_last = maya.get_range(messager)
     duration = last-first
-    start_frame_to_keep = int(original_first - duration * 0.5)
-    end_frame_to_keep = int(original_last + duration * 0.5)
+    start_frame_to_keep = int(original_first - duration)
+    end_frame_to_keep = int(original_last + duration)
     with maya.tempory_context():
         if shots_start_frame:
             if maya.has_keyframes(start_frame_to_keep, end_frame_to_keep):
@@ -337,14 +344,17 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             maya.unload_reference(namespace, messager)
         utils.ensure_file_exists(anim_scene, add_to_reversion=True, messager=messager)
         maya.save_scene_as(anim_scene, messager)
-    maya.set_range(original_first, original_last, messager)
+        maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,
+                        messager)
+        maya.set_range(original_first, original_last, messager)
     maya.rename_current_scene(layout_scene, messager)
         
     utils.publish_file(anim_scene, 'Initialized by Layout split', True, messager)
 
 
 def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
-              attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager):
+              attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager,
+              progress_visitor=None):
 
     messager = messager or print_message
     
@@ -360,17 +370,17 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     start, end, step, nb_frames = maya.get_bake_range(messager)
     bksn_shapes = maya.get_selection_set_shapes(bksn_set_patterns, skip_layout=True, messager=messager)
     maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager,
-                              start=start, end=end)
+                              progress_visitor=progress_visitor, start=start, end=end)
 
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
 
-def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked_scene, messager):
+def cook_archive(maya_settings, inputs,
+                 replacements_namespaces, cooked_scene, messager):
     """
     :param maya_settings:
     :param inputs: list of Maya inputs (dict with
      { path: Alembics or Maya scene, position: tuple xyz, namespace: string})
-    :param to_keep: should be removed ! Used for filtering scene after inputs importation
     :param replacements_namespaces: list of replacements of shapes (tuple of namespaces to_replace and replacer)
     :param cooked_scene:
     :param messager:
@@ -398,12 +408,10 @@ def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked
             new_nodes = maya.import_file(path, namespace, messager)
         maya.set_vray_selection_attributes(new_nodes, messager)
 
-    if to_keep:
-        maya.filter_scene(to_keep, messager)
-
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        maya.process_replacement(to_replace_namespace, replacer_namespace, False, visited, messager=messager)
+        maya.process_replacement(to_replace_namespace, replacer_namespace,
+                                 False, visited, False, messager=messager)
 
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
@@ -497,7 +505,8 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        maya.process_replacement(to_replace_namespace, replacer_namespace, False, visited, messager=messager)
+        maya.process_replacement(to_replace_namespace, replacer_namespace,
+                                 False, visited, False, messager=messager)
 
     maya.save_scene_as(lighting_scene, messager)
 
@@ -607,6 +616,12 @@ def init_cfx_scene(for_cfx_scene, for_cfx_namespace, cfx_scene, first, last, mes
     utils.publish_file(cfx_scene, '(Re)Init', also_validate, messager)
 
 
+def add_selection_to_set(name, messager=None):
+    messager = messager or print_message
+    from . import maya
+    maya.add_selection_to_set(name, messager)
+
+
 def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns, messager):
 
     messager = messager or print_message
@@ -621,6 +636,7 @@ def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patt
         raise ValueError('The folder for cfx archive does not exists: %r' % (cfx_archive_path,))
 
     maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
+    maya.reap_references(messager)
     maya.bake(cfx_archive_write_path, cfx_set_patterns, with_cams=False, messager=messager)
     
     utils.publish_file(cfx_archive_path, '(Re)Baked CFX', True, messager)

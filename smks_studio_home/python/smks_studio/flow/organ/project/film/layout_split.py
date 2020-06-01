@@ -21,6 +21,7 @@ class SplitJob(MayaLocalJob):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
 
         nb_steps = len(shot_infos) + 1
+        worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, nb_steps, 'Split Layout.')
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
 
