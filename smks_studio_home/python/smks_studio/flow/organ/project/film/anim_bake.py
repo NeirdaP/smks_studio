@@ -42,18 +42,21 @@ def bake_anim(
     ):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
-    NB_STEPS = 3
+    NB_STEPS = 100
     
     worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Baking Anim.')
+    worker.set_progress(10, NB_STEPS, 'Baking Anim.')
+
+    def progress_visitor(percent_progress):
+        worker.set_progress(1+percent_progress*0.8, NB_STEPS, 'Alembic Baking...')
     assets_module.bake_anim(
         maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
         attr_sets_to_bake, attr_values_to_store, attr_bake_name, 
-        worker.message
+        worker.message, progress_visitor
     )
     
     # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+    worker.set_progress(90, 100, 'Triggering Validation Pipeline.')
     worker.action.on_validated_alembic_cache()
 
 
@@ -230,11 +233,12 @@ class CookJob(MayaLocalJob):
         for cloth_fx in cloth_fxs.mapped_items():  # no more valid
             if cloth_fx.active.get():
                 namespaced_cfx = cloth_fx.name()
-                inputs.append(
-                    {'path': cloth_fx.cfx_export.get_direct_read_path(), 'position': (0, 0, 0),
-                     'namespace': namespaced_cfx}
-                )
-                replacements.append(('', namespaced_cfx))
+                if cloth_fx.cfx_export.get_direct_read_path():
+                    inputs.append(
+                        {'path': cloth_fx.cfx_export.get_direct_read_path(), 'position': (0, 0, 0),
+                         'namespace': namespaced_cfx}
+                    )
+                    replacements.append(('', namespaced_cfx))
 
         return inputs, replacements
     
@@ -360,7 +364,13 @@ class GoToLastJobAction(flow.Action):
 
     def run(self, button):
         jobs = self._parent.update_archive.jobs
-        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+        last_archive_job = jobs.get_mapped(jobs.mapped_names()[-1])
+        jobs = self._parent.update_scene.jobs
+        if jobs.mapped_names():
+            last_scene_job = jobs.get_mapped(jobs.mapped_names()[-1])
+            if last_scene_job.timestamp.get() > last_archive_job.timestamp.get():
+                return self.get_result(goto=last_scene_job.oid())
+        return self.get_result(goto=last_archive_job.oid())
 
 
 class OnValidateRumbaInputsParams(OnValidateOptions):

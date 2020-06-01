@@ -10,6 +10,13 @@ from .. import utils
 import logging
 
 
+def alembic_progress(percent_progress):
+    print(percent_progress)
+
+
+_ALEMBIC_PROGRESS = alembic_progress
+
+
 def is_mayapy(messager):
     try:
         import maya.cmds
@@ -533,6 +540,8 @@ def import_file(scene_path, namespace, messager, preserve_references=False):
         file_type = "Alembic"
 
     messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
+    if not os.path.isfile(scene_path):
+        raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
 
     if namespace:
         new_nodes = maya.cmds.file(
@@ -883,7 +892,7 @@ def _ensure_vray_loaded(messager):
         return
 
 
-def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
+def bake(alembic_path, to_bake_set_patterns, with_cams, messager, progress_visitor=None):
     messager('Baking Scene.')
 
     import maya.cmds  # @UnresolvedImport
@@ -895,7 +904,7 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
     shapes = get_selection_set_shapes(to_bake_set_patterns, skip_layout=True, messager=messager)
     if not shapes:
         raise RuntimeError("There is nothing to export ! Please populate %r" % to_bake_set_patterns)
-    export_alembic_cache(alembic_path, shapes, messager,
+    export_alembic_cache(alembic_path, shapes, messager, progress_visitor=progress_visitor,
                          with_cams=with_cams, start=start, end=end)
 
 
@@ -922,10 +931,12 @@ def set_vray_selection_attributes(nodes, messager):
             maya.cmds.setAttr(node + '.vrayUserAttributes', vray_attribute + "=sel", type='string')
 
 
-def export_alembic_cache(alembic_path, objects, messager, with_cams=False, start=-1, end=-1, selection_set=[]):
+def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
+                         with_cams=False, start=-1, end=-1, selection_set=[]):
     messager('Baking Scene.')
 
     import maya.cmds  # @UnresolvedImport
+    global _ALEMBIC_PROGRESS
 
     alembic_path = alembic_path.replace('\\', '/')
     alembic_path = alembic_path.replace('//', '/')
@@ -937,8 +948,12 @@ def export_alembic_cache(alembic_path, objects, messager, with_cams=False, start
     messager('Generating Cache %r' % (alembic_path,))
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
-    cb_script = "messager(str((#FRAME#-%d)*100)/%d*1.0))" % (start, nb_frames)
-
+    if progress_visitor:
+        _ALEMBIC_PROGRESS = progress_visitor
+    else:
+        _ALEMBIC_PROGRESS = alembic_progress
+    cb_script = "%s._ALEMBIC_PROGRESS((#FRAME#-%d)*100/%d*1.0)" % (__name__,
+                                                                        start, nb_frames)
     jobArgs = [
         '-file %s' % alembic_path,
         '-frameRange %i %i -step %f' % (start, end, step),
@@ -1291,8 +1306,12 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
     transforms = maya.cmds.listRelatives(geometries, p=True, path=True, f=True)
     for transform in transforms:
         tr = transform
-        while tr and not maya.cmds.attributeQuery(filter_attr_name, node=tr, exists=True):
-            tr = maya.cmds.listRelatives(tr, p=True)
+        while not maya.cmds.attributeQuery(filter_attr_name, node=tr, exists=True):
+            tr = maya.cmds.listRelatives(tr, p=True, f=True)
+            if tr:
+                tr = tr[0]
+            else:
+                break
         if not tr:
             unmatches.append(transform)
             continue
