@@ -159,8 +159,8 @@ class InitCFXSceneJob(MayaLocalJob):
                         new_nodes, ref_namespace
                     )
 
-                    # assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace,
-                    #                                   False, visited)
+                    assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace,
+                                                      False, visited, True)
                     assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace+':mod',
                                                       False, visited, True)
 
