@@ -123,12 +123,12 @@ def reap_references(messager=None):
 
 
 def process_replacement(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, messager=None):
+                        visited, blend_with_existing, messager=None):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, messager)
+                             delete_existing, visited, blend_with_existing, messager)
 
 
 def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
@@ -410,7 +410,8 @@ def cook_archive(maya_settings, inputs,
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        maya.process_replacement(to_replace_namespace, replacer_namespace, False, visited, messager=messager)
+        maya.process_replacement(to_replace_namespace, replacer_namespace,
+                                 False, visited, False, messager=messager)
 
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
@@ -504,7 +505,8 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        maya.process_replacement(to_replace_namespace, replacer_namespace, False, visited, messager=messager)
+        maya.process_replacement(to_replace_namespace, replacer_namespace,
+                                 False, visited, False, messager=messager)
 
     maya.save_scene_as(lighting_scene, messager)
 

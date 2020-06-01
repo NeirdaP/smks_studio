@@ -1245,12 +1245,14 @@ def clean_unsed_transforms(dag_object):
         maya.cmds.delete(to_delete)
 
 
-def replace_object(original, new, originals, messager):
+def replace_object(original, new, originals, blend_with_existing, messager):
     import maya.cmds  # @UnresolvedImport
 
     messager("Replace %r by %r" % (original, new))
     copy_attrs(original, new, messager)
-    connect_shapes(original, new, messager)
+
+    if blend_with_existing:
+        connect_shapes(original, new, messager)
 
     original_parent = get_shape_parent(original)
     if original_parent:
@@ -1260,14 +1262,15 @@ def replace_object(original, new, originals, messager):
             try:
                 maya.cmds.parent(new, original_parent)
             except:
-                replace_object(original_parent, new_parent, originals, messager)
+                replace_object(original_parent, new_parent, originals,
+                               blend_with_existing, messager)
             else:
                 clean_unsed_transforms(new_parent)
     originals.add(original)
 
 
 def process_replacement(to_replace_namespace, replacer_namespace,
-                        delete_existing, visited, messager):
+                        delete_existing, visited, blend_with_existing, messager):
     import maya.cmds as cmds  # @UnresolvedImport
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
@@ -1287,7 +1290,7 @@ def process_replacement(to_replace_namespace, replacer_namespace,
                 "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
             continue
         visited.add(to_replace)
-        replace_object(to_replace, replacer, originals, messager)
+        replace_object(to_replace, replacer, originals, blend_with_existing, messager)
         if delete_existing:
             cmds.delete(to_replace)
         else:
