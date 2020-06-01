@@ -1004,7 +1004,36 @@ class OverridePathAction(SmksAction):
             return self.get_result(close=False)
         self._file._overridden_path.set(new_path)
         return self.get_result(goto=self._file.oid())
-        
+
+
+class InjectFileAction(SmksAction):
+    SHOW_IN_PARENT_INLINE = False
+
+    _file = flow.Parent()
+
+    source_file = flow.Param('').ui(editor='path', mode='r')
+
+    OK = 'Inject !'
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        import shutil
+        if button == self.CANCEL:
+            return
+        src = self.source_file.get()
+        if not os.path.isfile(src):
+            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            return self.get_result(close=False)
+        shutil.copyfile(src, self._file.path())
+
+
 
 class File(SmksObject, FileMixin):
 
@@ -1018,6 +1047,7 @@ class File(SmksObject, FileMixin):
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
     _user_who_pulled = flow.OrderedStringSetParam()
     local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
+    inject_file = flow.Child(InjectFileAction)
 
     explore = flow.Child(ExploreEditAction)
 
