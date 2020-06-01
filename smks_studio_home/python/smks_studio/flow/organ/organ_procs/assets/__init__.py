@@ -304,8 +304,15 @@ def str_change_in_file(src_path, replace_map, dst_path):
         w.write(content)
 
 
+def get_range(messager=None):
+    from . import maya
+
+    messager = messager or print_message
+    return maya.get_range(messager)
+
+
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
-                 namespaces_to_unload, messager):
+                 namespaces_to_unload, messager=None):
     from . import maya
 
     messager = messager or print_message
@@ -346,7 +353,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
 
 def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
-              attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager):
+              attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager,
+              progress_visitor=None):
 
     messager = messager or print_message
     
@@ -362,7 +370,7 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     start, end, step, nb_frames = maya.get_bake_range(messager)
     bksn_shapes = maya.get_selection_set_shapes(bksn_set_patterns, skip_layout=True, messager=messager)
     maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager,
-                              start=start, end=end)
+                              progress_visitor=progress_visitor, start=start, end=end)
 
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
