@@ -216,4 +216,4 @@ class CastedAssetCFXTask(CastedTask):
         if rvs_file == self.cfx_export:
             if self.on_validate_cfx_options.update_shot_cook.get():
                 self.log.add_entry('Validate Cfx Archive', 'Update cook')
-                self._shot.bake.update_scene.submit.submit_from_archive_validation()
+                self.update_cook()

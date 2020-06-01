@@ -170,22 +170,6 @@ class OnValidateArchiveParams(OnValidateOptions):
     cook = flow.Param(True).ui(editor='bool')
 
 
-def cook_archive(worker, log_filename, maya_settings, inputs, to_keep, replacements_namespaces, cooked_scene):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-
-    NB_STEPS = 2
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Cooking Scene.')
-    assets_module.cook_archive(
-        maya_settings, inputs, to_keep, replacements_namespaces, cooked_scene, worker.message
-    )
-    
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_cooked()
-
-
 class CookJob(MayaLocalJob):
 
     _shot = flow.Parent(4)
@@ -200,29 +184,28 @@ class CookJob(MayaLocalJob):
         env_dict["OCIO"] = str(settings.get("ocio_config_file", '')).replace('\\', '/')
         return env_dict
 
-    def _build_script(self):
-        """
-        TODO: to_keep is a workaround for filtering Rumba export, should be removed
-        """
-        inputs, replacements = self.get_inputs_and_replacements()
+    def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        inputs, replacements_namespaces = self.get_inputs_and_replacements()
         cooked_scene = self.get_cooked_scene()
-        to_keep = None
 
         maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            cook_archive, 
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            inputs=inputs,
-            to_keep=to_keep,
-            replacements_namespaces=replacements,
-            cooked_scene=cooked_scene,
+
+        NB_STEPS = 2
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, NB_STEPS, 'Cooking Scene.')
+        assets_module.cook_archive(
+            maya_settings, inputs, replacements_namespaces,
+            cooked_scene, worker.message
         )
-        return def_script+'\n'+call_script
-    
+
+        # This must be called to trigger next jobs in the pipeline:
+        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+        worker.action.on_validated_cooked()
+
     def get_alembic_read_path(self):
         # We must ensure it exists and is reversionned first!
         archive = self._cook_group.bake_task.archive
@@ -243,14 +226,15 @@ class CookJob(MayaLocalJob):
                 inputs.append(
                     {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
 
-        # casting = self._cook_group.bake_task.shot.casting
-        # for casted_item in casting.mapped_items():  # no more valid
-        #     if casted_item.has_cfx():
-        #         namespaced_cfx = casted_item.get_namespaced_cfx()
-        #         inputs.append(
-        #             {'path': namespaced_cfx[1], 'position': (0, 0, 0), 'namespace': namespaced_cfx[0]}
-        #         )
-        #         replacements.append(('', namespaced_cfx[0]))
+        cloth_fxs = self._cook_group.bake_task.shot.fx.cloth_fx.cloth_fx_map
+        for cloth_fx in cloth_fxs.mapped_items():  # no more valid
+            if cloth_fx.active.get():
+                namespaced_cfx = cloth_fx.name()
+                inputs.append(
+                    {'path': cloth_fx.cfx_export.get_direct_read_path(), 'position': (0, 0, 0),
+                     'namespace': namespaced_cfx}
+                )
+                replacements.append(('', namespaced_cfx))
 
         return inputs, replacements
     
@@ -444,7 +428,7 @@ class AnimBake(ShotTask):
         if rvs_file == self.archive:
             if self.on_validate_archive_options.cook.get():
                 self.log.add_entry('Validate Archive', 'Submitting Cook job.')
-                self.update_scene.submit.submit_from_archive_validation()
+                self.update_cook()
             else:
                 self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
         if rvs_file == self.scene:
@@ -453,6 +437,9 @@ class AnimBake(ShotTask):
                 self.shot.lighting.initialize.submit_from_bake_scene_validation()
             else:
                 self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
+
+    def update_cook(self):
+        self.update_scene.submit.submit_from_archive_validation()
 
     def get_maya_context(self):
         return self

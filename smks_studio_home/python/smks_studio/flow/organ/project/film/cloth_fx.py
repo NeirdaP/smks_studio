@@ -12,7 +12,8 @@ from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 from ...file.path import FolderMixin
 from .casting import FXCasting
 from .cfx_scene import ForCFXScene, CFXScene, InitCFXSCeneGroup, InitForCFXSceneGroup
-from .cfx_export import CFXExportCache, ExportCFXGroup
+from .cfx_export import CFXExportCache, ExportCFXGroup, CFX_EXPORT_SET
+
 from .anim import ShowPlayBlastManager
 from .shot_task import FXTask
 
@@ -79,7 +80,7 @@ class UpdateCFXCacheAction(SmksAction):
         return True
 
     def get_buttons(self):
-        self.message.set("You're about to update CFX scene")
+        self.message.set("You're about to update Alembic cache from CFX")
         return super(UpdateCFXCacheAction, self).get_buttons()
 
     def run(self, button):
@@ -121,14 +122,13 @@ class GoToLastExportJobAction(flow.Action):
 class CreateCFXExportSetAction(SmksAction):
 
     def get_buttons(self):
-        self.message.set('This will create a CFX_EXPORT selection set if needed.')
+        self.message.set('This will create a %r selection set if needed.' % CFX_EXPORT_SET)
         return ['Go']
 
     def run(self, button):
-        import sys
-        from smks_studio.flow.organ.organ_procs.assets.maya import create_cfx_export_set as maya_create_cfx_export_set
+        import smks_studio.flow.organ.organ_procs.assets as maya_module
 
-        maya_create_cfx_export_set(lambda x: sys.stderr.write('%s\n' % (x,)))
+        maya_module.add_selection_to_set(CFX_EXPORT_SET)
         return self.get_result(close=True)
 
 
@@ -237,7 +237,7 @@ class ClothFX(FXTask):
 
     init_cfx_action = flow.Child(InitCFXAction).ui(label="Init CFX")
     update_cfx = flow.Child(UpdateCFXAction)
-    update_cfx_cache = flow.Child(UpdateCFXAction)
+    update_cfx_cache = flow.Child(UpdateCFXCacheAction)
 
     cfx = flow.Child(CFXScene)
     blast = flow.Child(CFXPlayBlastGroup)
@@ -265,6 +265,14 @@ class ClothFX(FXTask):
 
     def get_shot(self):
         return self._cfx_group._shot
+
+    def on_validate(self, rvs_file):
+        if rvs_file is self.cfx:
+            if self.on_validate_cfx_options.export_cfx.get():
+                self.export_cfx.submit.run_without_confirm()
+        elif rvs_file is self.cfx_export:
+            if self.on_validate_cfx_options.update_shot_cook.get():
+                self._cfx_group._shot.bake.update_cook()
 
 
 class AddCFXAction(SmksAction):

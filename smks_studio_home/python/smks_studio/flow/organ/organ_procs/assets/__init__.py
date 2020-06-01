@@ -367,12 +367,12 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
 
-def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked_scene, messager):
+def cook_archive(maya_settings, inputs,
+                 replacements_namespaces, cooked_scene, messager):
     """
     :param maya_settings:
     :param inputs: list of Maya inputs (dict with
      { path: Alembics or Maya scene, position: tuple xyz, namespace: string})
-    :param to_keep: should be removed ! Used for filtering scene after inputs importation
     :param replacements_namespaces: list of replacements of shapes (tuple of namespaces to_replace and replacer)
     :param cooked_scene:
     :param messager:
@@ -399,9 +399,6 @@ def cook_archive(maya_settings, inputs, to_keep, replacements_namespaces, cooked
         else:
             new_nodes = maya.import_file(path, namespace, messager)
         maya.set_vray_selection_attributes(new_nodes, messager)
-
-    if to_keep:
-        maya.filter_scene(to_keep, messager)
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
@@ -609,6 +606,12 @@ def init_cfx_scene(for_cfx_scene, for_cfx_namespace, cfx_scene, first, last, mes
     utils.publish_file(cfx_scene, '(Re)Init', also_validate, messager)
 
 
+def add_selection_to_set(name, messager=None):
+    messager = messager or print_message
+    from . import maya
+    maya.add_selection_to_set(name, messager)
+
+
 def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns, messager):
 
     messager = messager or print_message
@@ -623,6 +626,7 @@ def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patt
         raise ValueError('The folder for cfx archive does not exists: %r' % (cfx_archive_path,))
 
     maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
+    maya.reap_references(messager)
     maya.bake(cfx_archive_write_path, cfx_set_patterns, with_cams=False, messager=messager)
     
     utils.publish_file(cfx_archive_path, '(Re)Baked CFX', True, messager)

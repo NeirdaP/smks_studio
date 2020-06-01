@@ -12,6 +12,8 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobActi
 
 from ...file.alembic import AlembicArchive
 
+CFX_EXPORT_SET = "CFX_EXPORT"
+
 
 class ExportCFXJob(MayaLocalJob):
     
@@ -30,7 +32,8 @@ class ExportCFXJob(MayaLocalJob):
         cfx_set_patterns = self.get_cfx_set_patterns()
 
         NB_STEPS = 3
-
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, NB_STEPS, 'Export...')
         assets_module.export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path,
                                  cfx_set_patterns, worker.message)
 
@@ -51,29 +54,28 @@ class ExportCFXJob(MayaLocalJob):
         return archive.get_direct_write_path()
     
     def get_cfx_set_patterns(self):
-        return ['CFX_EXPORT',]
+        return [CFX_EXPORT_SET]
     
     def on_validated_cfx_archive(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._group.cfx_task.cfx_export.trigger_on_validate()
-        
+
+
 class SubmitExportCFXAction(RunJobAction):
+
+    OK = 'Submit'
     
     def get_buttons(self):
+        buttons = super(SubmitExportCFXAction, self).get_buttons()
         self.message.set('Confirm CFX Bake ?')
-        return ['Yes', 'No']
+        return buttons
     
     def _configure_job(self, job, button):
         pass
-    
-    def run(self, button):
-        if button != 'Yes':
-            return
-        super(SubmitExportCFXAction, self).run(button)
             
-    def submit_from_cfx_scene_validation(self):
-        self.run('Yes')
+    def run_without_confirm(self):
+        self.run(self.OK)
 
 
 class ExportCFXJobs(Jobs):

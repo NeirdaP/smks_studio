@@ -766,24 +766,6 @@ def ensure_is_casted(bank, asset_type, asset_name, ref_index, ref_namespace, for
     )
 
 
-def create_cfx_export_set(messager):
-    '''
-    Creates a set CFX_EXPORT for the CFX artist to put stuff he wants to export to lighting (i.e in CFX_Export.abc)
-    '''
-    set_name = 'CFX_EXPORT'
-    messager('Ensuring the %r set exists...' % (set_name,))
-
-    import maya.cmds  # @UnresolvedImport
-
-    try:
-        assert_selection_set_exists(set_name, messager)
-    except:
-        messager('Creating set %r' % (set_name,))
-        maya.cmds.sets(name=set_name)
-    else:
-        messager('Set %r already exists...' % (set_name,))
-
-
 def create_cfx_export_sets(asset_namespaces, messager):
     '''
     Creates a set CFX_EXPORT_* for each given namespace (<asset>_id<i>)
@@ -908,7 +890,11 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager):
 
     alembic_path = alembic_path.replace('//', '/')
     start, end, step, nb_frames = get_bake_range(messager)
+    assert_selection_set_exists(to_bake_set_patterns, messager)
+
     shapes = get_selection_set_shapes(to_bake_set_patterns, skip_layout=True, messager=messager)
+    if not shapes:
+        raise RuntimeError("There is nothing to export ! Please populate %r" % to_bake_set_patterns)
     export_alembic_cache(alembic_path, shapes, messager,
                          with_cams=with_cams, start=start, end=end)
 
@@ -951,7 +937,7 @@ def export_alembic_cache(alembic_path, objects, messager, with_cams=False, start
     messager('Generating Cache %r' % (alembic_path,))
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
-    cb_script = "sys.stdout.write('Bake-Proress:%%.2f%%%%\\n'%%(((#FRAME#-%d)*100)/%d*1.0,))" % (start, nb_frames)
+    cb_script = "messager(str((#FRAME#-%d)*100)/%d*1.0))" % (start, nb_frames)
 
     jobArgs = [
         '-file %s' % alembic_path,
@@ -1271,6 +1257,7 @@ def process_replacement(to_replace_namespace, replacer_namespace,
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
     replacer_list = get_shapes(replacer_list, messager)
+    replacer_list.update(set(cmds.listRelatives(list(replacer_list), parent=True, path=True)))
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     originals = set()
     for replacer in replacer_list:
@@ -1302,9 +1289,12 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
     unmatches = []
     geometries = maya.cmds.ls(geometry=True)
     transforms = maya.cmds.listRelatives(geometries, p=True, path=True, f=True)
-    for tr in transforms:
-        if not maya.cmds.attributeQuery(filter_attr_name, node=tr, exists=True):
-            unmatches.append(tr)
+    for transform in transforms:
+        tr = transform
+        while tr and not maya.cmds.attributeQuery(filter_attr_name, node=tr, exists=True):
+            tr = maya.cmds.listRelatives(tr, p=True)
+        if not tr:
+            unmatches.append(transform)
             continue
         v = maya.cmds.getAttr(tr + '.' + filter_attr_name)
         try:
@@ -1314,11 +1304,11 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
         match = False
         for f in filter_attr_values:
             if f in v:
-                matches.append(tr)
+                matches.append(transform)
                 match = True
                 break
         if not match:
-            unmatches.append(tr)
+            unmatches.append(transform)
 
     messager('%i transform matches.' % (len(matches),))
 

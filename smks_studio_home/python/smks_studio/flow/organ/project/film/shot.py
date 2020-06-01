@@ -106,7 +106,7 @@ class RemoveThisShotAction(flow.Action):
             return self.get_result(close=False)
         
         if button == 'Ok':
-            shots = self._shots # store it because the relation will no longer be valid after remove!
+            shots = self._shots  # store it because the relation will no longer be valid after remove!
             shots.remove(self._shot.name())
             shots.touch()
 
