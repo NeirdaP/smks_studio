@@ -528,11 +528,6 @@ class BaseCasting(SmksMap):
     _remove_asset = flow.Child(RemoveAssetFromCasting)
     _add_missing = flow.Child(AddMissingAssetToCasting)
     _add_casting = flow.Child(AddCastingToCasting)
-    
-    toggle_more_infos = flow.Child(ToggleMoreInfosAction).ui(group='ui')
-    initialize_all_hair = flow.Child(InitializeAllHairAction).ui(group='batch_action')
-    bake_all_hair = flow.Child(BakeAllHairAction).ui(group='batch_action')
-    initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
 
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
@@ -772,6 +767,10 @@ class BaseCasting(SmksMap):
 
 
 class Casting(BaseCasting):
+    toggle_more_infos = flow.Child(ToggleMoreInfosAction).ui(group='ui')
+    initialize_all_hair = flow.Child(InitializeAllHairAction).ui(group='batch_action')
+    bake_all_hair = flow.Child(BakeAllHairAction).ui(group='batch_action')
+    initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
 
     @classmethod
     def mapped_type(cls):
