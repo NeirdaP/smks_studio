@@ -50,7 +50,7 @@ class DNDTree(QtWidgets.QTreeView):
         if event.button() == QtCore.Qt.MidButton:
             self.setDragEnabled(True)
             self.setDragDropMode(self.DragDrop)
-        self.shift_modifier = QtCore.Qt.ShiftModifier | event.modifiers()
+        self.shift_modifier = QtCore.Qt.ShiftModifier & event.modifiers()
         return super(DNDTree, self).mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):

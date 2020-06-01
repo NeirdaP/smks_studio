@@ -6,7 +6,7 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
@@ -19,9 +19,7 @@ from ...utils.process import watch_process
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 
-from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset, SupaSaveClientAction, \
-    MayaToolActionScript
-
+from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoice, LayerChoice
 
 
@@ -293,7 +291,7 @@ def get_current_vrak_app():
     return None
 
 
-class OpenVrak(MayaToolActionScript):
+class OpenVrak(SmksAction):
 
     ICON = 'vrak'
     
@@ -317,7 +315,7 @@ def do_reboot_vrak():
     maya_vrak_embedded.reboot()
 
 
-class RebootVrak(MayaToolActionScript):
+class RebootVrak(SmksAction):
     ICON = 'vrak'
 
     def needs_dialog(self):
@@ -518,7 +516,7 @@ class ExportToShadRender(flow.Action):
         return self.get_result(close=True)
 
 
-class HairToolAction(MayaToolActionScript):
+class HairToolAction(SmksAction):
 
     _tools = flow.Parent()
 
