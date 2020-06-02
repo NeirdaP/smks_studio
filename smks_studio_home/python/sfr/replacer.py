@@ -25,14 +25,14 @@ def process_cloning(data):
         source_node = FileNode(source).leafs()[0]
         destination_node = FileNode(destination).leafs()[0]
         if source_node.is_file():
-            root.add_child(source_node)
             source_node.set_finder(replacement)
             file_nodes.append((source_node, destination_node))
     print("Files are:\n-%s\n" %
-          '\n-'.join((" %s -> %s" % (destination.path, source.path) for source, destination in file_nodes)))
+          '\n-'.join((" %s -> %s" % (source.path, destination.path) for source, destination in file_nodes)))
 
     i = 0
     last = len(file_nodes)
+    files_count = len(file_nodes)
     for source, destination in file_nodes:
         print("Compute file %d/%d: %s from %s" % (i+1, last, destination.path, source.path))
         if not source.skipped() and not destination.skipped() and source.finder:
@@ -42,14 +42,19 @@ def process_cloning(data):
                 pass
             with open(destination.path, 'w') as fs:
                 result = source.finder.result()
-                if result:
-                    fs.write(source.finder.result())
-                else:
-                    fs.close()
-                    shutil.copyfile(source.path, destination.path)
+                try:
+                    if result:
+                        fs.write(result)
+                    else:
+                        fs.close()
+                        shutil.copyfile(source.path, destination.path)
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
+                    files_count = files_count - 1
         time.sleep(0.3)  # let the time to abort if wanted
         i = i + 1
-    print("Compute %r files done." % len(file_nodes))
+    print("Compute %r files done." % files_count)
 
 
 def get_args_parser():
