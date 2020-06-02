@@ -444,6 +444,12 @@ class User(flow.Object):
             picture = self._profile_picture._default_value
         return picture
 
+    def add_project(self, project):
+        self.working_projects.add_project(project)
+
+    def is_assigned_to(self, project):
+        self.working_projects.has_project(project)
+
 
 class Users(flow.Map):
 
