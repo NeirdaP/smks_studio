@@ -174,6 +174,9 @@ class FinderView(QtWidgets.QPlainTextEdit):
     def load_text(self, text):
         if self.dyna_load:
             self.dyna_load.cancel()
-        self.setPlainText(text[0:FinderView.DynaLoad.STEP])
+        try:
+            self.setPlainText(text[0:FinderView.DynaLoad.STEP])
+        except ValueError:
+            self.setPlainText("Binary File")
         self.dyna_load = FinderView.DynaLoad(self, text, 1, self._load_ending)
         QtCore.QTimer.singleShot(30, self.dyna_load)
