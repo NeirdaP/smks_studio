@@ -33,6 +33,9 @@ if __name__ == '__main__':
     import logging
     import importlib
 
+    if 'QT_API' in os.environ:
+        del os.environ['QT_API']
+
     from qtpy import QtWidgets
 
     from .window import Window

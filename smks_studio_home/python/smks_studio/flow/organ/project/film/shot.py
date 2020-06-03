@@ -64,6 +64,14 @@ class Montage(SmksObject):
             last = first + self.nb_frames.get() - 1
         return first, last
 
+    def set_scene_range(self, first, last):
+        start_frame = self._shot.get_settings().global_settings.shots_start_frame.get()
+        if start_frame:
+            first = first - start_frame
+            last = last - start_frame
+        self.first.set(first)
+        self.last.set(last)
+
     
 class ExploreShotAction(ExploreEditAction):
 

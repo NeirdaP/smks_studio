@@ -39,10 +39,13 @@ class FileNode(object):
                 _current = self.current.sibling
                 self.current = self.current.parent
             if not _current:
-                return None
+                raise StopIteration()
 
             self.current = _current
             return self.current
+
+        def __next__(self):
+            return self.next()
 
     def __init__(self, filename, parent=None):
         """
@@ -88,6 +91,20 @@ class FileNode(object):
         if self.parent:
             return self.parent.skipped()
         return False
+
+    def is_processable(self):
+        if not self.is_file():
+            return False
+        basename = os.path.basename(self.path).lower()
+        if basename.startswith('.'):
+            return False
+        if '_autosave' in basename:
+            return False
+        if '.exr.tx' in basename:
+            return False
+        if basename.endswith('swatch'):
+            return False
+        return os.path.splitext(basename)[-1] not in ('.jpeg', '.png', '.exr', '.tx', '.spp')
 
     def remove_finder(self):
         self.finder = None
@@ -168,6 +185,9 @@ class FileNode(object):
         self.cache = ''
 
     def text(self):
+        import codecs
+        error_chars = []
+
         """
         :return: if the FileNode represent a file in the file system then return its content, else if it's a Folder
         return a list of contained files or folders. Return "No element" otherwise
@@ -175,10 +195,12 @@ class FileNode(object):
         if not self.cache:
             if self.is_file():
                 try:
-                    with open(self.path, 'r') as fs:
+                    with codecs.open(self.path, encoding='latin-1') as fs:
                         try:
-                            self.cache = unicode(fs.read())
+                            self.cache = fs.read()
+                            self.cache = unicode(self.cache)
                         except UnicodeError as e:
+                            logging.getLogger('sfr.io').error("Error while reading file %s" % self.path)
                             logging.getLogger('sfr.io').exception(str(e))
                             self.cache = ''
                 except (IOError, OSError) as e:
@@ -193,6 +215,11 @@ class FileNode(object):
         return self.parent is None
 
     def is_file(self):
+        basename = os.path.basename(self.path)
+        if basename.startswith('.'):
+            return False
+        if basename.endswith('.db'):
+            return False
         return os.path.isfile(self.path)
 
     def is_dir(self):
