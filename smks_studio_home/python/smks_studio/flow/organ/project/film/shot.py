@@ -195,7 +195,6 @@ class GrabAction(CloneAction):
                           self._shot.path_dirname().replace('\\', '/')),
                          ("(?<![a-zA-Z])" + self.from_shot.get().name() + "(?![a-zA-Z])", self._shot.name()),]
 
-
         if self.from_shot.get().root().project() != self._shot.root().project():
             replacements.append(("(?<![a-zA-Z])"+self.from_shot.get().root().project().name()+"(?![a-zA-Z])",
                                  self._shot.root().project().name()))
@@ -206,7 +205,16 @@ class GrabAction(CloneAction):
             if not self.from_shot.get():
                 self.status.set("Status:\n" + "<font color='orange'>Please set a shot from which we should grab</font>")
                 return self.get_result(close=False)
-        return super(GrabAction, self).run(button)
+        result = super(GrabAction, self).run(button)
+        if result.get('close', True):
+            source = self.from_shot.get()
+            destination = self._shot
+            destination.set_montage(source.montage)
+            try:
+                destination.set_casting(source.casting)
+            except:
+                pass
+        return result
 
 
 class Shot(GenericShot):
@@ -226,6 +234,13 @@ class Shot(GenericShot):
 
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
+
+    def set_montage(self, montage):
+        self.montage.first.set(montage.first.get())
+        self.montage.last.set(montage.last.get())
+
+    def set_casting(self, casting):
+        self.casting.add_casting(casting)
 
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())

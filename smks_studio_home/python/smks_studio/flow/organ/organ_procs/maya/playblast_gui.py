@@ -823,7 +823,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
         blast_type += blast.has_seq and playblast_manager.SEQ or '   '
         blast_type += ']:'
         warning = ''
-        if blast.seq_disk_range[0] != blast.start or blast.seq_disk_range[1] != blast.end:
+        if blast.has_seq and (blast.seq_disk_range[0] != blast.start or blast.seq_disk_range[1] != blast.end):
             warning = "(/!\\ Incomplete Frames)"
         display = '%s by %s %4s->%-4s %s (%sx%s)*%.2f on %s' % (
             blast_type, blast.user,

@@ -96,7 +96,8 @@ class CloneAction(flow.Action):
                     rvs.validate_version('HEAD')
 
     def _after_cloning(self, sources, destinations):
-        self._publish_all(destinations)
+        if self.publish_and_validate_after_clone.get():
+            self._publish_all(destinations)
 
     def _handle_process_end(self, process, sources, destinations):
         if process.returncode == 0:
@@ -105,13 +106,22 @@ class CloneAction(flow.Action):
     @classmethod
     def watch_process(cls, process, end_handler):
         import time
-        import sys
+        import re
+
+        progress_matcher = re.compile(r"Compute file (\d+)/(\d+):")
+        logger = logging.getLogger('kabaret.smks_studio.cloning')
 
         try:
             while process and process.returncode is None:
                 time.sleep(0.2)
                 line = process.stdout.readline()
                 while line:
+                    match = progress_matcher.search(line.decode('ascii'))
+                    if match:
+                        progress = float(match.group(1)) / float(match.group(2))
+                        logger.info('Cloning...\nprogress:%f' % (100 * progress))
+                        if progress >= 1.0:
+                            logger.info("Cloning Success")
                     line = line.decode("latin1")
                     if 'FATAL' in line.upper():
                         raise RuntimeError(line)
@@ -168,14 +178,13 @@ class CloneAction(flow.Action):
         replacements = self.replacements()
         descriptor_file = self.make_sync_descriptor(replacements)
         process = self.launch_sfr(descriptor_file)
-        if self.publish_and_validate_after_clone.get():
-            watcher = threading.Thread(target=self.watch_process,
-                                       args=(process,
-                                             lambda _process, _source=self.sources(), _destinations=self.destinations():
-                                                self._handle_process_end(_process, _source, _destinations)
-                                             )
-                                       )
-            watcher.start()
+        watcher = threading.Thread(target=self.watch_process,
+                                   args=(process,
+                                         lambda _process, _source=self.sources(), _destinations=self.destinations():
+                                            self._handle_process_end(_process, _source, _destinations)
+                                         )
+                                   )
+        watcher.start()
         self.status.set("Status:<br>\n"+"Launch SFR...")
         time.sleep(2)
         return self.get_result()

@@ -176,6 +176,8 @@ class CreateMultiAction(_CreateAssetAction):
 class CreateFromAction(_CreateAssetAction):
 
     from_asset = flow.Connection()
+    bash_mode = flow.Param(True).ui(editor='bool')
+    with_maps = flow.Param(True).ui(editor='bool')
     with_cases = flow.Param(True).ui(editor='bool')
 
     status = flow.Param('').ui(editor='textarea', editable=False, html=True)
@@ -190,6 +192,7 @@ class CreateFromAction(_CreateAssetAction):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
+        import time
         if button == self.CANCEL:
             return
         if not self.asset_name.get():
@@ -208,10 +211,13 @@ class CreateFromAction(_CreateAssetAction):
         asset = self._assets.get_mapped(asset_name)
         asset.grab_from_asset.from_asset.set(self.from_asset.get())
         asset.grab_from_asset.with_cases.set(self.with_cases.get())
+        asset.grab_from_asset.bash_mode.set(self.bash_mode.get())
+        asset.grab_from_asset.with_maps.set(self.with_maps.get())
         asset.grab_from_asset.warned = asset.grab_from_asset.sources() # bypass warning
         asset.grab_from_asset.run(asset.grab_from_asset.OK)
         self.status.set(asset.grab_from_asset.status.get())
-        return self.get_result(close=False)
+        time.sleep(1)
+        return self.get_result(close=True)
         
 
 CreateFromAction.from_asset.related_type = _CrossProjectAssetRef_
