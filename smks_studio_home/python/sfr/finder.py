@@ -154,6 +154,8 @@ class Finder(object):
         text = self.document.text()
         result = []
         i = 0
+        if not self.replace_items and not self.search_items:
+            self.search()
         if len(self.replace_items) != len(self.search_items):
             replace_items = list(self.search_items.values())
         else:

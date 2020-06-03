@@ -89,9 +89,37 @@ class AddAssetToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class AddPeopleConnectAction(flow.ConnectAction):
+    _team = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from smks_studio.flow.common import user
+        project = self._team.root().project()
+
+        dropable_objects = []
+        for o in objects:
+            if isinstance(o, user.User):
+                if not o.is_assigned_to(project):
+                    dropable_objects.append(o)
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), project.name())
+
+    def run(self, objects, urls):
+        from smks_studio.flow.common import user
+
+        for o in objects:
+            if isinstance(o, user.User):
+                o.add_project(self._team.root().project())
+        self._team.touch()
+
+
 class Team(flow.DynamicMap):
 
     ICON = ('icons.gui', 'group-profile-users')
+
+    _add_people_action = flow.Child(AddPeopleConnectAction)
 
     def __init__(self, parent, name):
         super(Team, self).__init__(parent, name)
@@ -222,6 +250,12 @@ class OrganProject(SmksObject, FolderMixin):
     def path_dirname(self):
         store_path = os.path.join(self.store.get(), self.name())
         if os.path.exists(store_path):
+            return store_path
+        try:
+            os.makedirs(store_path)
+        except:
+            pass
+        else:
             return store_path
         default_path = os.path.expanduser('~/Documents')
         logging.getLogger('kabaret.smks_studio.organ')\

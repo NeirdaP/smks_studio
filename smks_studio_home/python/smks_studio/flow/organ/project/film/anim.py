@@ -465,15 +465,6 @@ class UpdateRangeClientAction(MayaToolActionScript):
             return self.get_result(close=True)
 
 
-def _do_save_range(first, last):
-    import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-    first_value, last_value = maya_assets_module.get_range(lambda x: sys.stderr.write('%s\n' % (x,)))
-
-    first.set(first_value)
-    last.set(last_value)
-
-
 class SaveRangeClientAction(MayaToolActionScript):
     _OK_BUTT = 'Save Ranges to Montage'
 
@@ -486,8 +477,11 @@ class SaveRangeClientAction(MayaToolActionScript):
     def run(self, button):
         if button != self._OK_BUTT:
             return
+        from smks_studio.flow.organ.organ_procs import assets as maya_assets_module
+
         montage = self._anim.get_montage()
-        _do_save_range(montage.first, montage.last)
+        first, last = maya_assets_module.get_range()
+        montage.set_scene_range(first, last)
         return self.get_result(close=True)
 
 
@@ -847,7 +841,8 @@ class ExportMayaCamAction(SmksAction):
             return
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
         from smks_studio.flow.organ.organ_procs.assets import print_message
-        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.cam.filename.get(), [self.camera.get()], print_message)
+        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.cam.filename.get(),
+                                                   [self.camera.get()], print_message)
         self._anim.rumba_inputs.cam.do_publish("Exported from layout", True)
 
 

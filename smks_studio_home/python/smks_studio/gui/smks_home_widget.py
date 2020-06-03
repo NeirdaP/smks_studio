@@ -325,6 +325,7 @@ class SmksButtonHomePage(ButtonHomePage):
         if ui_config.get('editable', False):
             m = QtWidgets.QMenu()
             m.addAction('Admin...', self.on_goto_settings)
+            m.addAction('Show Users', self.show_users)
             m.exec_(QtGui.QCursor.pos())
 
     def change_current_status(self, label):

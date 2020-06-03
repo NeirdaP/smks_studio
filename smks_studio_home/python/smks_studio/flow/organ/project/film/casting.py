@@ -107,10 +107,11 @@ class AddCastingToCasting(flow.ConnectAction):
 
     def run(self, objects, urls):
         for o in objects:
-            if isinstance(object, Casting):
+            if isinstance(o, Casting):
                 self._casting.add_casting(o)
         self._casting.touch()
-        
+
+
 class DuplicateCastingItemAction(flow.Action):
 
     ICON = 'add'

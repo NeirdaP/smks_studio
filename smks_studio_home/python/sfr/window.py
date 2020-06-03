@@ -276,13 +276,19 @@ class Window(QtWidgets.QMainWindow):
                     os.makedirs(os.path.dirname(destination.path))
                 except OSError:
                     pass
-                with open(destination.path, 'w') as fs:
-                    result = source.finder.result()
-                    if result:
-                        fs.write(source.finder.result())
-                    else:
-                        fs.close()
+                result = ''
+                try:
+                    with open(destination.path, 'wb') as fs:
+                        result = source.finder.result()
+                        if result:
+                            fs.write(source.finder.result().encode('latin-1'))
+                    if not result:
                         shutil.copyfile(source.path, destination.path)
+                except Exception as e:
+                    QtWidgets.QMessageBox.information(self, "Error !", "Error with %s\n%s" % (destination.path, str(e)))
+                    self.set_progress(1)
+                    self.progress_bar.hide()
+                    return False
             time.sleep(0.3)  # let the time to abort if wanted
             i = i + 1
         self.progress_bar.setLabelText("Saving Files...")
@@ -447,7 +453,7 @@ class Window(QtWidgets.QMainWindow):
             iterator = iter(self.current_source_node)
         next_node = next(iterator)
         while next_node:
-            if not next_node.skipped() and next_node.is_file():
+            if not next_node.skipped() and next_node.is_processable():
                 self.source_tree.select_file(next_node.path)
                 return
             next_node = next(iterator)
@@ -517,10 +523,12 @@ class Window(QtWidgets.QMainWindow):
                 self.go_next_found(True, False)
                 
             while self.current_search_item:
+                print(self.current_search_item)
                 self.current_search_item.replace()
                 self.go_next_found(True, False)
             self.loop_back.setChecked(loop_value)
             self.message_box.hide()
+            self.message_box.close()
             QtWidgets.QMessageBox.information(self, "Success", "Success !")
             self.go_next_found()
 

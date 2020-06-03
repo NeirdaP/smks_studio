@@ -10,6 +10,7 @@ from sfr.descriptor import Descriptor
 
 class CloneAction(flow.Action):
 
+    bash_mode = flow.SessionParam(False).ui(editor='bool', hidden=True)
     status = flow.SessionParam('Status...').ui(label='', editor='textarea', editable=False, html=True)
     publish_and_validate_after_clone = flow.SessionParam(False).ui(editor='bool')
     CANCEL, OK = "Cancel", "Grab"
@@ -114,7 +115,7 @@ class CloneAction(flow.Action):
                     line = line.decode("latin1")
                     if 'FATAL' in line.upper():
                         raise RuntimeError(line)
-                    sys.stdout.write(line)
+                    print(line)
                     line = process.stdout.readline()
                 process.poll()
         except (OSError, IOError, RuntimeError):
@@ -124,15 +125,23 @@ class CloneAction(flow.Action):
     def launch_sfr(self, descriptor_file):
         import subprocess
         import sys
+        import sfr.replacer
+        import sfr.gui
 
         from kabaret.app.ui.gui.styles import StylesManager
+
         style = StylesManager.get().get_default_style()
         style = style.__module__ + "." + style.__class__.__name__
         env = os.environ.copy()
         env['PYTHONPATH'] = ';'.join(sys.path)
-        self.current_process = subprocess.Popen([sys.executable, '-m', 'sfr.gui', descriptor_file, '-s', style],
+        if self.bash_mode.get():
+            command = [sfr.replacer.__name__, descriptor_file]
+        else:
+            command = [sfr.gui.__name__, descriptor_file, '-s', style]
+        self.current_process = subprocess.Popen([sys.executable, '-m'] + command,
                                                 env=env, stdin=subprocess.PIPE,
-                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                                                stdout=subprocess.PIPE,
+                                                stderr=subprocess.STDOUT)
         return self.current_process
 
     def run(self, button):
