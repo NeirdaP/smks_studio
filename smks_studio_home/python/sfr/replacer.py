@@ -40,18 +40,18 @@ def process_cloning(data):
                 os.makedirs(os.path.dirname(destination.path))
             except OSError:
                 pass
-            with open(destination.path, 'w') as fs:
-                result = source.finder.result()
-                try:
+            try:
+                with open(destination.path, 'w') as fs:
+                    result = source.finder.result()
                     if result:
                         fs.write(result)
                     else:
                         fs.close()
                         shutil.copyfile(source.path, destination.path)
-                except Exception:
-                    import traceback
-                    traceback.print_exc()
-                    files_count = files_count - 1
+            except:
+                import traceback
+                traceback.print_exc()
+                files_count = files_count - 1
         time.sleep(0.3)  # let the time to abort if wanted
         i = i + 1
     print("Compute %r files done." % files_count)
@@ -94,7 +94,7 @@ if __name__ == '__main__':
 
     try:
         process_cloning(data)
-    except RuntimeError:
+    except:
         import traceback
         logging.error(traceback.format_exc())
         exit(1)

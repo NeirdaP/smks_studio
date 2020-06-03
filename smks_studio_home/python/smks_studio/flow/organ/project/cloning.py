@@ -119,7 +119,7 @@ class CloneAction(flow.Action):
                     match = progress_matcher.search(line.decode('ascii'))
                     if match:
                         progress = float(match.group(1)) / float(match.group(2))
-                        logger.info('Cloning...\nprogress:%f' % (100 * progress))
+                        logger.info('%s\nprogress:%f' % (line, 100 * progress))
                         if progress >= 1.0:
                             logger.info("Cloning Success")
                     line = line.decode("latin1")

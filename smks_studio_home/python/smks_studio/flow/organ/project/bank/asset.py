@@ -311,16 +311,30 @@ class GrabAction(CloneAction):
         return replacements
 
     def paths(self):
+        import re
         paths = super(GrabAction, self).paths()
+
         if self.with_maps.get():
             from_asset = self.from_asset.get()
             to_asset = self._asset
+
+            source_name = from_asset.name()
+            dst_name = to_asset.name()
+            replacer = re.compile(re.escape(source_name), re.IGNORECASE)
+
             src_maps_path = from_asset.shad_render.maps.path.get()
             dst_maps_path = to_asset.shad_render.maps.path.get()
             for root, dirs, files in os.walk(src_maps_path):
                 for file in files:
+                    basename = os.path.basename(file)
+                    if 'autosave' in basename:
+                        continue
+                    if basename.startswith('.'):
+                        continue
+                    if os.path.splitext(basename)[-1] in ('.db', ):
+                        continue
                     file_path = os.path.join(root, file)
-                    rel_path = os.path.relpath(file_path, src_maps_path)
+                    rel_path = replacer.sub(dst_name, os.path.relpath(file_path, src_maps_path))
                     paths.append((file_path, os.path.join(dst_maps_path, rel_path)))
         return paths
 
