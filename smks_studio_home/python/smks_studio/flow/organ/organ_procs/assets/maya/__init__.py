@@ -801,6 +801,18 @@ def create_cfx_export_sets(asset_namespaces, messager):
             messager('Set %r already exists, skipping...' % (set_name,))
 
 
+def store_namespaces_into_smks_attributes(messager):
+    import maya.cmds
+
+    messager('Register Namespaces:')
+    namespaces = maya.cmds.namespaceInfo(listOnlyNamespaces=True)
+    for namespace in namespaces:
+        objects = list_objects_in_namespace(namespace, messager)
+        messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
+        if objects:
+            set_smks_attribute(objects, namespace)
+
+
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
     messager('Baking set content to shape transforms: %r' % (set_names,))
 
@@ -1251,7 +1263,7 @@ def replace_object(original, new, originals, blend_with_existing, messager):
     messager("Replace %r by %r" % (original, new))
     copy_attrs(original, new, messager)
 
-    if blend_with_existing:
+    if blend_with_existing and maya.cmds.ls(new, shapes=True):
         connect_shapes(original, new, messager)
 
     original_parent = get_shape_parent(original)

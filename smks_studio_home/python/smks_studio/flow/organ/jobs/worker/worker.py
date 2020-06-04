@@ -18,6 +18,7 @@ class WriteTee(object):
         self._fh = fh
         self._orig = orig
         self._prefix = prefix
+        self._local_log = open(r"E:\system\profiles\firegreen\Desktop\tmp\maya_test.log", 'w')
 
     def fileno(self):
         return self._orig.fileno()
@@ -27,6 +28,7 @@ class WriteTee(object):
         if not self._fh.closed:
             self._fh.write(text)
         self._orig.write(text)
+        self._local_log.write("REDIRECT: %s" % text)
 
     def writelines(self, lines):
         for line in lines:
@@ -37,6 +39,7 @@ class WriteTee(object):
     def flush(self):
         self._fh.flush()
         self._orig.flush()
+        self._local_log.flush()
 
 
 class WorkerSession(KabaretSession):
@@ -134,6 +137,10 @@ class WorkerSession(KabaretSession):
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
 
+        handler = logging.StreamHandler(self._log_fh)
+        handler.setLevel(logging.INFO)
+        self.logger.addHandler(handler)
+        sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
         if self.job:
             self.job.log_filename.set(self._log_filename)

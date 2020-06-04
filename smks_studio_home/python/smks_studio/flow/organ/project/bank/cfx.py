@@ -221,8 +221,7 @@ class CFXSetup(AssetTask):
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    goto_work_case = flow.Child(GotoWorkCaseAction)
-    goto_use_case = flow.Child(GotoUseCaseAction).ui(hidden=True)
+    goto_use_case = flow.Child(GotoUseCaseAction)
 
     log = flow.Child(EventLog).ui(hidden=True)
 

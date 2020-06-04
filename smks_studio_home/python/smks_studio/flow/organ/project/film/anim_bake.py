@@ -35,31 +35,6 @@ class AnimCacheArchive(AlembicArchive):
         return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
 
 
-def bake_anim(
-        worker, log_filename, 
-        maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
-        attr_sets_to_bake, attr_values_to_store, attr_bake_name
-    ):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
-    NB_STEPS = 100
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(10, NB_STEPS, 'Baking Anim.')
-
-    def progress_visitor(percent_progress):
-        worker.set_progress(1+percent_progress*0.8, NB_STEPS, 'Alembic Baking...')
-    assets_module.bake_anim(
-        maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
-        attr_sets_to_bake, attr_values_to_store, attr_bake_name, 
-        worker.message, progress_visitor
-    )
-    
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(90, 100, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_alembic_cache()
-
-
 class BakeJob(MayaLocalJob):
 
     _anim_bake = flow.Parent(3)
@@ -68,7 +43,7 @@ class BakeJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._anim_bake.scene.get_environment_namespace()
 
-    def _build_script(self):
+    def run_job(self, worker):
         anim_scene = self.get_anim_scene()
         alembic_path = self.get_alembic_path()
         alembic_write_path = self.get_alembic_write_path()
@@ -76,23 +51,26 @@ class BakeJob(MayaLocalJob):
         attr_sets_to_bake, attr_values_to_store, attr_bake_name = self.get_cfx_sets_to_bake_to_shape()
 
         maya_settings = self.get_maya_settings()
-        
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            bake_anim, 
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            anim_scene=anim_scene,
-            alembic_path=alembic_path,
-            alembic_write_path=alembic_write_path,
-            # FIXME: shouldn't this be build from asset.asset_config.get_bksn_set_name()?
-            bksn_set_patterns=['*:*_BKSN', 'ADDITIONAL_BKSN'],
-            attr_sets_to_bake=attr_sets_to_bake,
-            attr_values_to_store=attr_values_to_store, 
-            attr_bake_name=attr_bake_name,
+
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+        NB_STEPS = 100
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(10, NB_STEPS, 'Baking Anim.')
+
+        def progress_visitor(percent_progress):
+            worker.set_progress(1 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
+
+        assets_module.bake_anim(
+            maya_settings, anim_scene, alembic_path, alembic_write_path,
+            ["*:*_BKSN", "ADDITIONAL_BKSN"], attr_sets_to_bake, attr_values_to_store, attr_bake_name,
+            worker.message, progress_visitor
         )
-        return def_script+'\n'+call_script
+
+        # This must be called to trigger next jobs in the pipeline:
+        worker.set_progress(90, 100, 'Triggering Validation Pipeline.')
+        worker.action.on_validated_alembic_cache()
     
     def get_anim_scene(self):
         return self._bake_group.bake_task.shot.anim.scene.get_valid_filename()
@@ -233,7 +211,7 @@ class CookJob(MayaLocalJob):
         for cloth_fx in cloth_fxs.mapped_items():  # no more valid
             if cloth_fx.active.get():
                 namespaced_cfx = cloth_fx.name()
-                if cloth_fx.cfx_export.get_direct_read_path():
+                if os.path.isfile(cloth_fx.cfx_export.get_direct_read_path()):
                     inputs.append(
                         {'path': cloth_fx.cfx_export.get_direct_read_path(), 'position': (0, 0, 0),
                          'namespace': namespaced_cfx}
