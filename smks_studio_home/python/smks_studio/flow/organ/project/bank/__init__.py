@@ -213,6 +213,7 @@ class CreateFromAction(_CreateAssetAction):
         asset.grab_from_asset.with_cases.set(self.with_cases.get())
         asset.grab_from_asset.bash_mode.set(self.bash_mode.get())
         asset.grab_from_asset.with_maps.set(self.with_maps.get())
+        asset.grab_from_asset.publish_and_validate_after_clone.set(True)
         asset.grab_from_asset.warned = asset.grab_from_asset.sources() # bypass warning
         asset.grab_from_asset.run(asset.grab_from_asset.OK)
         self.status.set(asset.grab_from_asset.status.get())
