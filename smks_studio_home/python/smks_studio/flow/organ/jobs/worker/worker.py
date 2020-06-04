@@ -18,7 +18,6 @@ class WriteTee(object):
         self._fh = fh
         self._orig = orig
         self._prefix = prefix
-        self._local_log = open(r"E:\system\profiles\firegreen\Desktop\tmp\maya_test.log", 'w')
 
     def fileno(self):
         return self._orig.fileno()
@@ -28,7 +27,6 @@ class WriteTee(object):
         if not self._fh.closed:
             self._fh.write(text)
         self._orig.write(text)
-        self._local_log.write("REDIRECT: %s" % text)
 
     def writelines(self, lines):
         for line in lines:
@@ -39,7 +37,6 @@ class WriteTee(object):
     def flush(self):
         self._fh.flush()
         self._orig.flush()
-        self._local_log.flush()
 
 
 class WorkerSession(KabaretSession):
