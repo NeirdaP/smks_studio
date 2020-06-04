@@ -90,6 +90,7 @@ class TexFloat(_VrayPluginWrapper): pass
 class TexFloatToColor(_VrayPluginWrapper): pass
 class TexFloatOp(_VrayPluginWrapper): pass
 class TexNoiseMaya(_VrayPluginWrapper): pass
+class TexSimplexNoise(_VrayPluginWrapper): pass
 class TexPlusMinusAverage(_VrayPluginWrapper): pass
 class TexInvert(_VrayPluginWrapper): pass
 class TexRemap(_VrayPluginWrapper): pass
