@@ -1290,8 +1290,9 @@ def process_replacement(to_replace_namespace, replacer_namespace,
     import maya.cmds as cmds  # @UnresolvedImport
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
-    replacer_list = get_shapes(replacer_list, messager)
-    replacer_list.update(set(cmds.listRelatives(list(replacer_list), parent=True, path=True)))
+    replacer_list = list(get_shapes(replacer_list, messager))
+    replacer_list = replacer_list + cmds.listRelatives(replacer_list, parent=True, path=True)
+
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     originals = set()
     for replacer in replacer_list:
