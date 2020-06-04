@@ -10,7 +10,7 @@ from sfr.descriptor import Descriptor
 
 class CloneAction(flow.Action):
 
-    bash_mode = flow.SessionParam(False).ui(editor='bool', hidden=True)
+    bash_mode = flow.SessionParam(True).ui(editor='bool')
     status = flow.SessionParam('Status...').ui(label='', editor='textarea', editable=False, html=True)
     publish_and_validate_after_clone = flow.SessionParam(False).ui(editor='bool')
     CANCEL, OK = "Cancel", "Grab"
@@ -119,7 +119,7 @@ class CloneAction(flow.Action):
                     match = progress_matcher.search(line.decode('ascii'))
                     if match:
                         progress = float(match.group(1)) / float(match.group(2))
-                        logger.info('Cloning...\nprogress:%f' % (100 * progress))
+                        logger.info('%s\nprogress:%f' % (line, 100 * progress))
                         if progress >= 1.0:
                             logger.info("Cloning Success")
                     line = line.decode("latin1")
