@@ -216,8 +216,84 @@ class ShowPlayBlastManager(ShowPlayBlastManager):
         return self._task.cfx
 
 
+class ApplyCastingAction(SmksAction):
+
+    ICON = 'casting'
+    _cfx_group = flow.Parent(2)
+
+    status = flow.Param('_').ui(editable=False)
+
+    def __init__(self, parent, name):
+        super(ApplyCastingAction, self).__init__(parent, name)
+        self._logs = []
+
+    def get_buttons(self):
+        self._logs = []
+        self.message.set('Will add the missing reference to assets in casting.')
+        return ['Run', 'Close']
+
+    def _log(self, txt):
+        self._logs.append(txt)
+
+    def step(self, txt):
+        self._logs.append('# ' + txt)
+        self.status.set('WIP: ' + txt)
+
+    def fail(self, txt):
+        self._logs.append('# ' + txt)
+        self.status.set('RTK: ' + txt)
+
+    def success(self):
+        self._logs.append('#> Success !')
+        self.status.set('DONE: Success')
+
+    def apply_casting(self):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from .cfx_scene import FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX
+
+        errors = []
+
+        visited = set()
+        for item in self._cfx_group.casting.mapped_items():
+            if item.enabled.get():
+                path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
+                if os.path.isfile(path):
+                    try:
+                        bank_name, asset_type, asset_name, \
+                            ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
+
+                        new_nodes = assets_module.ensure_reference(path, CFX_SETUP_PREFIX+ref_namespace)
+                        assets_module.set_smks_attribute(
+                            new_nodes, ref_namespace
+                        )
+                        assets_module.process_replacement(FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX+ref_namespace+':mod',
+                                                          False, visited, True, self._log, 'SmksCFX')
+                    except Exception as e:
+                        import traceback
+                        traceback.print_exc()
+                        errors.append('Error Checking Asset ref: %s' % e)
+
+            if errors:
+                self.fail('\n' + '\n'.join(errors))
+            else:
+                self.success()
+        self.message.set('\n'.join(self._logs))
+        self.touch()
+        self._logs = []
+
+    def run(self, button):
+        if button == 'Close':
+            return self.get_result(close=True)
+
+        if button == 'Run':
+            self.status.set('WIP')
+            self.apply_casting()
+            return self.get_result(close=False)
+
+
 class CFXSceneTools(MayaContext):
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
+    apply_casting = flow.Child(ApplyCastingAction)
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
 
 

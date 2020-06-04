@@ -9,6 +9,7 @@ from smks_studio.flow.organ.file.maya import MayaScene
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
 FOR_CFX_NAMESPACE = 'ForCFX'
+CFX_SETUP_PREFIX = 'cfx_setup_'
 
 
 class InitForCFXSceneJob(MayaLocalJob):
@@ -154,15 +155,14 @@ class InitCFXSceneJob(MayaLocalJob):
                     bank_name, asset_type, asset_name, \
                         ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
 
-                    new_nodes = assets_module.add_reference(path, 'cfx_setup_'+ref_namespace)
+                    new_nodes = assets_module.add_reference(path, CFX_SETUP_PREFIX+ref_namespace)
                     assets_module.set_smks_attribute(
                         new_nodes, ref_namespace
                     )
+                    assets_module.process_replacement(FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX+ref_namespace+':mod',
+                                                      False, visited, True, worker.message, 'SmksCFX')
 
-                    assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace,
-                                                      False, visited, True)
-                    assets_module.process_replacement(FOR_CFX_NAMESPACE, 'cfx_setup_'+ref_namespace+':mod',
-                                                      False, visited, True)
+        assets_module.init_nucleus_initial_states(first)
 
         assets_module.save_maya_scene(messager=worker.message)
         utils.publish_file(cfx_scene.path(), 'Initialize CFX', False, worker.message)

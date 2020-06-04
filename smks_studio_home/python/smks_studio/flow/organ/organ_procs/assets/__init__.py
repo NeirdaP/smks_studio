@@ -123,12 +123,19 @@ def reap_references(messager=None):
 
 
 def process_replacement(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, blend_with_existing, messager=None):
+                        visited, blend_with_existing, messager=None, connections_basename=''):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, blend_with_existing, messager)
+                             delete_existing, visited, blend_with_existing, messager, connections_basename)
+
+
+def init_nucleus_initial_states(start, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.init_nucleus_initial_states(start, messager)
 
 
 def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
@@ -511,6 +518,13 @@ def add_reference(reference_path, namespace='', messager=None):
 
     from . import maya
     return maya.add_reference(reference_path, namespace, messager)
+
+
+def ensure_reference(reference_path, namespace='', messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    return maya.ensure_reference(reference_path, namespace, messager)
 
 
 def import_file(reference_path, namespace='', messager=None):
