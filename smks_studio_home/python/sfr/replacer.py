@@ -48,10 +48,16 @@ def process_cloning(data):
                     else:
                         fs.close()
                         raise RuntimeError("Cannot process replacement in %r" % source.path)
+            except (UnicodeError, OSError) as e:
+                print(str(e))
+                try:
+                    print("Copy without replacement")
+                    shutil.copyfile(source.path, destination.path)
+                except Exception as e:
+                    print(str(e))
             except Exception as e:
                 print(str(e))
-                shutil.copyfile(source.path, destination.path)
-        time.sleep(0.3)  # let the time to abort if wanted
+        time.sleep(0.6)  # let the time to abort if wanted
         i = i + 1
     print("Compute %r files done." % files_count)
 
