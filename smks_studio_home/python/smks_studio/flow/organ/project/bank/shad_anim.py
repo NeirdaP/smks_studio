@@ -444,19 +444,39 @@ class ShadAnim(AssetTask):
                         bksn_static_set_name,  static_cache, static_cache_write_path,
                         after_reap_script, also_validate):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.organ.organ_procs import utils
 
-        NB_STEPS = 3
+        NB_STEPS = 5
 
-        worker.set_progress(1, NB_STEPS, 'Updating For Anim.')
+        worker.set_progress(1, NB_STEPS, 'Open Setup')
+        try:
+            os.makedirs(os.path.dirname(for_anim_scene))
+        except OSError:
+            pass
+
+        assets_module.open_scene(setup_scene, maya_settings, worker.message)
+        assets_module.save_maya_scene(for_anim_scene, worker.message)
+
+        worker.set_progress(2, NB_STEPS, 'Import References and Remove Namespaces')
+        assets_module.reap_references(worker.message)
+
+        if after_reap_script:
+            utils.exec_hook(after_reap_script, {'flow_shad_anim': self})
+
+        worker.set_progress(4, NB_STEPS, 'Update For Anim')
         got_some_static_stuff = assets_module.update_for_anim(
-            maya_settings, setup_scene, bksn_set_name, for_anim_scene, rumba_node,
-            bksn_static_set_name, static_cache, static_cache_write_path, after_reap_script,
-            also_validate, worker.message
+            bksn_set_name, for_anim_scene, rumba_node,
+            bksn_static_set_name, static_cache, static_cache_write_path,
+            worker.message
         )
 
         # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-        worker.action.set_use_static_cache(got_some_static_stuff)
+        worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
+        utils.publish_file(for_anim_scene, 'Updated from Anim', also_validate, worker.message)
+        if got_some_static_stuff:
+            utils.publish_file(static_cache, '(Re)Baked', also_validate, worker.message)
+            worker.action.set_use_static_cache(got_some_static_stuff)
+        utils.publish_file(rumba_node, 'Updated from Anim', also_validate, worker.message)
         worker.action.on_validated_for_anim()
     
     def get_maya_context(self):
