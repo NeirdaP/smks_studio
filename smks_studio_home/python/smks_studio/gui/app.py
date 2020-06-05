@@ -409,12 +409,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                         print(record.traceback)
                     except AttributeError:
                         pass
-
-            handler = logging.StreamHandler(
-                open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
-            handler.setLevel(logging.DEBUG)
-            handler.setFormatter(formatter)
-            k_logger.addHandler(handler)
+            #
+            # handler = logging.StreamHandler(
+            #     open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
+            # handler.setLevel(logging.DEBUG)
+            # handler.setFormatter(formatter)
+            # k_logger.addHandler(handler)
 
             formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
             handler = DebugStreamLog()
