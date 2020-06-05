@@ -77,12 +77,14 @@ def get_at_version(path, version, messager):
     d, b = os.path.split(path)
     return '/'.join((d, '%s=%s' % (version, b)))
 
+
 def get_in_repo(path, messager):
     '''
     Returns the given path in the repository
     '''
     messager('Converting path to repo path: %s' % (path,))
     return path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
+
 
 def ensure_dir_exists(path, add_to_reversion, messager):
     if os.path.exists(path):
@@ -366,9 +368,12 @@ def set_version_on_version(path, to_set, on_version, messager):
     return rvs.get_version_revision_path(to_set)
 
 
-def exec_hook(script_path):
+def exec_hook(script_path, locals_variable=None):
     _globals = globals().copy()
     _globals.update({"__file__": script_path})
     _globals.update({"__path__": dir(script_path)})
+    _locals = locals().copy()
+    if isinstance(locals_variable, dict):
+        _locals.update(locals_variable)
 
     exec(open(script_path).read(), locals(), _globals)

@@ -801,6 +801,18 @@ def create_cfx_export_sets(asset_namespaces, messager):
             messager('Set %r already exists, skipping...' % (set_name,))
 
 
+def store_namespaces_into_smks_attributes(messager):
+    import maya.cmds
+
+    messager('Register Namespaces:')
+    namespaces = maya.cmds.namespaceInfo(listOnlyNamespaces=True)
+    for namespace in namespaces:
+        objects = list_objects_in_namespace(namespace, messager)
+        messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
+        if objects:
+            set_smks_attribute(objects, namespace)
+
+
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
     messager('Baking set content to shape transforms: %r' % (set_names,))
 
@@ -1101,7 +1113,7 @@ def find_matching_objects(dag_path, original_namespace, target_namespace):
 
     target_path = replace_namespace(dag_path, original_namespace, target_namespace) + '*'
     target_wide_path = replace_namespace(dag_path, original_namespace, '*:' + target_namespace + ':*') + '*'
-    targets = maya.cmds.ls([target_path, target_wide_path])
+    targets = maya.cmds.ls([target_path, target_wide_path], visible=True)
     return [target for target in targets if target != dag_path]
 
 
@@ -1153,7 +1165,7 @@ def copy_attrs(src, dst, messager):
         messager(str(e))
 
 
-def connect_shapes(src, dst, messager):
+def connect_shapes(src, dst, messager, basename=''):
     import maya.cmds as cmds
 
     dst_shape = cmds.ls(dst, shapes=True) + (cmds.listRelatives(dst, shapes=True) or [])
@@ -1163,7 +1175,11 @@ def connect_shapes(src, dst, messager):
         if src_shape:
             src_shape = src_shape[0]
             messager('Connect %r to %r' % (dst, src))
-            blendshapes = cmds.blendShape(src_shape, dst_shape,
+            if basename:
+                name = "%s_%s" % (basename, src.rsplit(':', 1)[-1])
+            else:
+                name = src.rsplit(':', 1)[-1]
+            blendshapes = cmds.blendShape(src_shape, dst_shape, name=name,
                                           automatic=True, tc=0, origin='world', en=1)
             cmds.setAttr(blendshapes[0] + '.weight[0]', 1)
 
@@ -1245,14 +1261,14 @@ def clean_unsed_transforms(dag_object):
         maya.cmds.delete(to_delete)
 
 
-def replace_object(original, new, originals, blend_with_existing, messager):
+def replace_object(original, new, originals, blend_with_existing, messager, connections_basename=""):
     import maya.cmds  # @UnresolvedImport
 
     messager("Replace %r by %r" % (original, new))
     copy_attrs(original, new, messager)
 
-    if blend_with_existing:
-        connect_shapes(original, new, messager)
+    if blend_with_existing and maya.cmds.ls(new, shapes=True):
+        connect_shapes(original, new, messager, connections_basename)
 
     original_parent = get_shape_parent(original)
     if original_parent:
@@ -1270,12 +1286,13 @@ def replace_object(original, new, originals, blend_with_existing, messager):
 
 
 def process_replacement(to_replace_namespace, replacer_namespace,
-                        delete_existing, visited, blend_with_existing, messager):
+                        delete_existing, visited, blend_with_existing, messager, connections_basename=''):
     import maya.cmds as cmds  # @UnresolvedImport
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
-    replacer_list = get_shapes(replacer_list, messager)
-    replacer_list.update(set(cmds.listRelatives(list(replacer_list), parent=True, path=True)))
+    replacer_list = list(get_shapes(replacer_list, messager))
+    replacer_list = replacer_list + cmds.listRelatives(replacer_list, parent=True, path=True)
+
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     originals = set()
     for replacer in replacer_list:
@@ -1290,11 +1307,20 @@ def process_replacement(to_replace_namespace, replacer_namespace,
                 "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
             continue
         visited.add(to_replace)
-        replace_object(to_replace, replacer, originals, blend_with_existing, messager)
+        replace_object(to_replace, replacer, originals, blend_with_existing, messager, connections_basename)
         if delete_existing:
             cmds.delete(to_replace)
         else:
             cmds.hide(to_replace)
+
+
+def init_nucleus_initial_states(start, messager):
+    import maya.cmds  # @UnresolvedImport
+
+    messager("Init initial nucleus states")
+    nucleus = maya.cmds.ls(type='nucleus')
+    for n in nucleus:
+        maya.cmds.setAttr('%s.startFrame' % (n,), start)
 
 
 def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, messager):
