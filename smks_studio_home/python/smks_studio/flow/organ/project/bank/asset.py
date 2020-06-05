@@ -322,8 +322,8 @@ class GrabAction(CloneAction):
             dst_name = to_asset.name()
             replacer = re.compile(re.escape(source_name), re.IGNORECASE)
 
-            src_maps_path = from_asset.shad_render.maps.path.get()
-            dst_maps_path = to_asset.shad_render.maps.path.get()
+            src_maps_path = from_asset.shad_render.maps.rvs_path()
+            dst_maps_path = to_asset.shad_render.maps.rvs_path()
             for root, dirs, files in os.walk(src_maps_path):
                 for file in files:
                     basename = os.path.basename(file)

@@ -209,6 +209,9 @@ class Browser(smks_flow.SmksDynamicMap):
         '''
         raise NotImplementedError()
 
+    def rvs_path(self):
+        return self.path.get().replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
+
     def compute_child_value(self, child_value):
         if child_value == self.path:
             self.path.set(self.get_root_path())

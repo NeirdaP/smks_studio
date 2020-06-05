@@ -134,6 +134,10 @@ class WorkerSession(KabaretSession):
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
 
+        handler = logging.StreamHandler(self._log_fh)
+        handler.setLevel(logging.INFO)
+        self.logger.addHandler(handler)
+        sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
         if self.job:
             self.job.log_filename.set(self._log_filename)

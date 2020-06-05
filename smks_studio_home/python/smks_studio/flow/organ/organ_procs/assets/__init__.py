@@ -123,12 +123,19 @@ def reap_references(messager=None):
 
 
 def process_replacement(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, blend_with_existing, messager=None):
+                        visited, blend_with_existing, messager=None, connections_basename=''):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, blend_with_existing, messager)
+                             delete_existing, visited, blend_with_existing, messager, connections_basename)
+
+
+def init_nucleus_initial_states(start, messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    maya.init_nucleus_initial_states(start, messager)
 
 
 def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
@@ -191,28 +198,14 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
     maya.save_scene(messager)
 
 
-def update_for_anim(maya_settings, setup_scene,
-                    bksn_set_name, for_anim_scene, rumba_node,
+def update_for_anim(bksn_set_name, for_anim_scene, rumba_node,
                     bksn_static_set_name, static_cache,
-                    static_cache_write_path, after_reap_script,
-                    also_validate, messager):
+                    static_cache_write_path, messager):
     messager = messager or print_message
     
     from . import maya
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %s.update_for_anim' % (__name__,))
-
-    try:
-        os.makedirs(os.path.dirname(for_anim_scene))
-    except OSError:
-        pass
-
-    maya.open_scene(setup_scene, maya_settings, messager)
-    maya.rename_current_scene(for_anim_scene, messager)
-    maya.reap_references(messager)
-
-    if after_reap_script:
-        utils.exec_hook(after_reap_script)
 
     got_some_static_stuff = False
     bake_error = None
@@ -247,11 +240,6 @@ def update_for_anim(maya_settings, setup_scene,
         except Exception as e:
             import traceback
             messager("Error when creating Rumba node: \n%s" % traceback.format_exc())
-        else:
-            utils.publish_file(rumba_node, 'Updated from Anim', also_validate, messager)
-
-    utils.publish_file(for_anim_scene, 'Updated from Anim', also_validate, messager)
-    utils.publish_file(static_cache, '(Re)Baked', also_validate, messager)
 
     return got_some_static_stuff
 
@@ -366,6 +354,7 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
         raise ValueError('The folder for alembic archive does not exists: %r' % (alembic_path,))
 
     maya.open_scene(anim_scene, maya_settings, messager)
+    maya.store_namespaces_into_smks_attributes(messager)
     to_bake = maya.bake_sets_to_shape_transforms(attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager)
     start, end, step, nb_frames = maya.get_bake_range(messager)
     bksn_shapes = maya.get_selection_set_shapes(bksn_set_patterns, skip_layout=True, messager=messager)
@@ -529,6 +518,13 @@ def add_reference(reference_path, namespace='', messager=None):
 
     from . import maya
     return maya.add_reference(reference_path, namespace, messager)
+
+
+def ensure_reference(reference_path, namespace='', messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    return maya.ensure_reference(reference_path, namespace, messager)
 
 
 def import_file(reference_path, namespace='', messager=None):

@@ -3,10 +3,11 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from ...utils.flow_utils import ActionMirror
 
 from .blast import PlayBlastGroup
 from ...action.edit_action import ExploreEditAction
-from ...action.maya_client_actions import MayaContext, SupaSaveClientAction
+from ...action.maya_client_actions import MayaContext
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 
 from ...file.path import FolderMixin
@@ -94,14 +95,20 @@ class GoToLastInitJobAction(flow.Action):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return len(self._cfx.init_for_cfx.jobs.mapped_names())
+        return len(self._cfx.init_for_cfx.jobs.mapped_names()) >= 1
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
         jobs = self._cfx.init_for_cfx.jobs
-        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+        last_for_cfx_jobs = jobs.get_mapped(jobs.mapped_names()[-1])
+        jobs = self._cfx.init_cfx.jobs
+        if jobs.mapped_names():
+            last_scene_job = jobs.get_mapped(jobs.mapped_names()[-1])
+            if last_scene_job.timestamp.get() > last_for_cfx_jobs.timestamp.get():
+                return self.get_result(goto=last_scene_job.oid())
+        return self.get_result(goto=last_for_cfx_jobs.oid())
 
 
 class GoToLastExportJobAction(flow.Action):
@@ -209,8 +216,84 @@ class ShowPlayBlastManager(ShowPlayBlastManager):
         return self._task.cfx
 
 
+class ApplyCastingAction(SmksAction):
+
+    ICON = 'casting'
+    _cfx_group = flow.Parent(2)
+
+    status = flow.Param('_').ui(editable=False)
+
+    def __init__(self, parent, name):
+        super(ApplyCastingAction, self).__init__(parent, name)
+        self._logs = []
+
+    def get_buttons(self):
+        self._logs = []
+        self.message.set('Will add the missing reference to assets in casting.')
+        return ['Run', 'Close']
+
+    def _log(self, txt):
+        self._logs.append(txt)
+
+    def step(self, txt):
+        self._logs.append('# ' + txt)
+        self.status.set('WIP: ' + txt)
+
+    def fail(self, txt):
+        self._logs.append('# ' + txt)
+        self.status.set('RTK: ' + txt)
+
+    def success(self):
+        self._logs.append('#> Success !')
+        self.status.set('DONE: Success')
+
+    def apply_casting(self):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from .cfx_scene import FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX
+
+        errors = []
+
+        visited = set()
+        for item in self._cfx_group.casting.mapped_items():
+            if item.enabled.get():
+                path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
+                if os.path.isfile(path):
+                    try:
+                        bank_name, asset_type, asset_name, \
+                            ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
+
+                        new_nodes = assets_module.ensure_reference(path, CFX_SETUP_PREFIX+ref_namespace)
+                        assets_module.set_smks_attribute(
+                            new_nodes, ref_namespace
+                        )
+                        assets_module.process_replacement(FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX+ref_namespace+':mod',
+                                                          False, visited, True, self._log, 'SmksCFX')
+                    except Exception as e:
+                        import traceback
+                        traceback.print_exc()
+                        errors.append('Error Checking Asset ref: %s' % e)
+
+            if errors:
+                self.fail('\n' + '\n'.join(errors))
+            else:
+                self.success()
+        self.message.set('\n'.join(self._logs))
+        self.touch()
+        self._logs = []
+
+    def run(self, button):
+        if button == 'Close':
+            return self.get_result(close=True)
+
+        if button == 'Run':
+            self.status.set('WIP')
+            self.apply_casting()
+            return self.get_result(close=False)
+
+
 class CFXSceneTools(MayaContext):
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
+    apply_casting = flow.Child(ApplyCastingAction)
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
 
 
@@ -218,6 +301,17 @@ class CFXPlayBlastGroup(PlayBlastGroup):
 
     def get_scene(self):
         return self._task.cfx
+
+
+class OpenSceneAction(ActionMirror):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _cfx_parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._cfx_parent.cfx.maya_edit
 
 
 class ClothFX(FXTask):
@@ -236,8 +330,9 @@ class ClothFX(FXTask):
         for_cfx = flow.Child(ForCFXScene)
 
     init_cfx_action = flow.Child(InitCFXAction).ui(label="Init CFX")
-    update_cfx = flow.Child(UpdateCFXAction)
-    update_cfx_cache = flow.Child(UpdateCFXCacheAction)
+    open_cfx = flow.Child(OpenSceneAction).ui(hidden=True)
+    update_cfx = flow.Child(UpdateCFXAction).ui(hidden=True)
+    update_cfx_cache = flow.Child(UpdateCFXCacheAction).ui(hidden=True, label="Export CFX")
 
     cfx = flow.Child(CFXScene)
     blast = flow.Child(CFXPlayBlastGroup)
