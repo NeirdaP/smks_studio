@@ -330,6 +330,20 @@ class SubmitBakeActionMirror(RunJobAction):
         self.run('any button')
 
 
+class SubmitCookActionMirror(RunJobAction):
+
+    ICON = "maya"
+
+    def _get_jobs(self, button):
+        return self._parent.update_scene.jobs
+
+    def allow_context(self, context):
+        return True
+
+    def _configure_job(self, job, button):
+        pass
+
+
 class GoToLastJobAction(flow.Action):
 
     _parent = flow.Parent()
@@ -402,6 +416,8 @@ class AnimBake(ShotTask):
     open_archive = flow.Child(OpenCacheAction).ui(hidden=True)
 
     update_archive_action = flow.Child(SubmitBakeActionMirror).ui(hidden=True, label="Update Bake")
+    update_cook_action = flow.Child(SubmitCookActionMirror).ui(hidden=True, label="Cook")
+
     archive = flow.Child(AnimCacheArchive)
     update_archive = flow.Child(BakeGroup).ui(hidden=True)
     on_validate_archive_options = flow.Child(OnValidateArchiveParams).ui(hidden=True)
