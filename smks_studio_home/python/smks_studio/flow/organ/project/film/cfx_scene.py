@@ -162,7 +162,7 @@ class InitCFXSceneJob(MayaLocalJob):
                     assets_module.process_replacement(FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX+ref_namespace+':mod',
                                                       False, visited, True, worker.message, 'SmksCFX')
 
-        assets_module.init_nucleus_initial_states(first)
+        assets_module.init_nucleus_initial_states(first, worker.message)
 
         assets_module.save_maya_scene(messager=worker.message)
         utils.publish_file(cfx_scene.path(), 'Initialize CFX', False, worker.message)

@@ -7,7 +7,7 @@ from ...utils.flow_utils import ActionMirror
 
 from .blast import PlayBlastGroup
 from ...action.edit_action import ExploreEditAction
-from ...action.maya_client_actions import MayaContext
+from ...action.maya_client_actions import MayaContext, SupaSaveClientAction
 from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 
 from ...file.path import FolderMixin
@@ -209,7 +209,7 @@ class PlayBlastExploreAction(ExploreEditAction):
         return path
 
 
-class ShowPlayBlastManager(ShowPlayBlastManager):
+class ShowCFXPlayBlastManager(ShowPlayBlastManager):
     _task = flow.Parent(2)
 
     def get_scene(self):
@@ -291,10 +291,17 @@ class ApplyCastingAction(SmksAction):
             return self.get_result(close=False)
 
 
+class CFXSupaSaveClientAction(SupaSaveClientAction):
+
+    def _get_publish_action(self):
+        return self._task.cfx.publish
+
+
 class CFXSceneTools(MayaContext):
-    playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
+    playblast_manager = flow.Child(ShowCFXPlayBlastManager).ui(label='PlayBlast Manager')
     apply_casting = flow.Child(ApplyCastingAction)
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
+    supa_save = flow.Child(CFXSupaSaveClientAction)
 
 
 class CFXPlayBlastGroup(PlayBlastGroup):
@@ -368,6 +375,9 @@ class ClothFX(FXTask):
         elif rvs_file is self.cfx_export:
             if self.on_validate_cfx_options.update_shot_cook.get():
                 self._cfx_group._shot.bake.update_cook()
+
+    def get_casting(self):
+        return self.casting
 
 
 class AddCFXAction(SmksAction):
