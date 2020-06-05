@@ -630,7 +630,7 @@ class RenderChannelLightsFull(UtilWithTargets):
 
     targets = Param('*')
 
-    def _create_light_select(self, vray, for_light, i):
+    def _create_light_select(self, cook_context, vray, for_light, i):
         try:
             for_light.get("channels_full")
         except:  # cannot set channel on this light
@@ -642,9 +642,12 @@ class RenderChannelLightsFull(UtilWithTargets):
             name = 'VRAK_lightSelect_%s_%s' % (light_name, mode)
             light_select = vray.utils.create('RenderChannelLightSelect',
                                              name)  # Todo: should we check it does not already exists?
-            light_select.set('name', 'light_%s_%s' % (light_name, mode))
-            light_select.set('light_select_mode', value)
-            light_selects.append(light_select)
+            if light_select:
+                light_select.set('name', 'light_%s_%s' % (light_name, mode))
+                light_select.set('light_select_mode', value)
+                light_selects.append(light_select)
+            else:
+                cook_context.log("Cannot create RenderChannelLightSelect %s" % name)
 
         for_light.set("channels", light_selects)
 
@@ -654,7 +657,7 @@ class RenderChannelLightsFull(UtilWithTargets):
         all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*')
 
         for i, light in enumerate(all_lights):
-            self._create_light_select(vray, light, i)
+            self._create_light_select(cook_context, vray, light, i)
 
 
 @VrayPluginFactory.register
