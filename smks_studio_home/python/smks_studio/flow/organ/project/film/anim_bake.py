@@ -274,7 +274,7 @@ class CookJobs(SingleRunningJobs):
 
 class CookGroup(SmksObject):
     
-    ICON = 'job'
+    ICON = 'cook'
     
     bake_task = flow.Parent()
     
@@ -332,7 +332,7 @@ class SubmitBakeActionMirror(RunJobAction):
 
 class SubmitCookActionMirror(RunJobAction):
 
-    ICON = "maya"
+    ICON = "cook"
 
     def _get_jobs(self, button):
         return self._parent.update_scene.jobs
@@ -421,7 +421,7 @@ class AnimBake(ShotTask):
     archive = flow.Child(AnimCacheArchive)
     update_archive = flow.Child(BakeGroup).ui(hidden=True)
     on_validate_archive_options = flow.Child(OnValidateArchiveParams).ui(hidden=True)
-    scene = flow.Child(MayaShotTaskScene).ui(label='Cook')
+    scene = flow.Child(MayaShotTaskScene).ui(label='Cooked')
     update_scene = flow.Child(CookGroup).ui(hidden=True)
     on_validate_cook_options = flow.Child(OnValidateCookParams)
     

@@ -308,6 +308,10 @@ class OpenBlenderAction(_NullableNoArgExecution):
         r'I:\bin\Blender Foundation\blender-latest\blender.exe',
     )
 
+    def get_environment_dict(self, button, for_rendering=False):
+        env = os.environ.copy()
+        return env
+
 
 class OpenZbrushAction(_NullableNoArgExecution):
     ICON = 'zbrush'
