@@ -340,3 +340,6 @@ class ShadRender(AssetTask):
 
     def env_namespace(self):
         return "Lighting"
+
+    def summary(self):
+        return self.stage.summary()
