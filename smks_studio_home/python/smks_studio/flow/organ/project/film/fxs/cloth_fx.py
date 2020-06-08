@@ -3,20 +3,20 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
-from ...utils.flow_utils import ActionMirror
+from smks_studio.flow.organ.utils.flow_utils import ActionMirror
 
-from .blast import PlayBlastGroup
-from ...action.edit_action import ExploreEditAction
-from ...action.maya_client_actions import MayaContext, SupaSaveClientAction
-from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs
+from smks_studio.flow.organ.project.film.blast import PlayBlastGroup
+from smks_studio.flow.organ.action.edit_action import ExploreEditAction
+from smks_studio.flow.organ.action.maya_client_actions import MayaContext, SupaSaveClientAction
+from smks_studio.flow.organ.file.browsing.browser import PDPlayer, VLC, MrViewerBABs
 
-from ...file.path import FolderMixin
-from .casting import FXCasting
+from smks_studio.flow.organ.file.path import FolderMixin
+from smks_studio.flow.organ.project.film.casting import FXCasting
 from .cfx_scene import ForCFXScene, CFXScene, InitCFXSCeneGroup, InitForCFXSceneGroup
 from .cfx_export import CFXExportCache, ExportCFXGroup, CFX_EXPORT_SET
 
-from .anim import ShowPlayBlastManager
-from .shot_task import FXTask
+from smks_studio.flow.organ.project.film.anim import ShowPlayBlastManager
+from .fx_task import FXTask
 
 
 class OnValidateCfxSceneParams(SmksObject):
