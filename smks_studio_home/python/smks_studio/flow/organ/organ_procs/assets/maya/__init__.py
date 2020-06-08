@@ -532,6 +532,19 @@ def ensure_reference(ref_scene_path, namespace, messager):
         return maya.cmds.ls(sl=True)
 
 
+def reload_reference(ref_scene_path, namespace, messager):
+    messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
+
+    import maya.cmds  # @UnresolvedImport
+    try:
+        maya.cmds.file(ref_scene_path, selectAll=True)
+    except RuntimeError:
+        return add_reference(ref_scene_path, namespace, messager)
+    else:
+        node = maya.cmds.referenceQuery(ref_scene_path, referenceNode=True)
+        return maya.cmds.file(ref_scene_path, loadReference=node)
+
+
 def import_file(scene_path, namespace, messager, preserve_references=False):
     import maya.cmds  # @UnresolvedImport
 
@@ -615,14 +628,26 @@ def reap_references(messager):
 
     messager('Importing all references.')
     ref_paths = maya.cmds.file(query=True, reference=True)
+    visited = set()
     while ref_paths:
         for path in ref_paths:
-            namespace = maya.cmds.referenceQuery(path, namespace=True)
-            maya.cmds.file(path, importReference=True)
-            if namespace:
-                maya.cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
+            messager("Import file %s" % path)
+            visited.add(path)
+            try:
+                namespace = maya.cmds.referenceQuery(path, namespace=True)
+            except RuntimeError:
+                pass
+            else:
+                maya.cmds.file(path, importReference=True)
+                if namespace:
+                    maya.cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
 
-        ref_paths = maya.cmds.file(query=True, reference=True)
+        paths = maya.cmds.file(query=True, reference=True)
+        if paths:
+            ref_paths = [path for path in paths if path not in visited]
+        else:
+            break
+
     messager('Reaping for Anim Done.')
 
 
@@ -911,8 +936,6 @@ def bake(alembic_path, to_bake_set_patterns, with_cams, messager, progress_visit
 
     alembic_path = alembic_path.replace('//', '/')
     start, end, step, nb_frames = get_bake_range(messager)
-    assert_selection_set_exists(to_bake_set_patterns, messager)
-
     shapes = get_selection_set_shapes(to_bake_set_patterns, skip_layout=True, messager=messager)
     if not shapes:
         raise RuntimeError("There is nothing to export ! Please populate %r" % to_bake_set_patterns)
@@ -1108,12 +1131,19 @@ def replace_namespace(dag_path, original_namespace, new_namespace):
     return '|'.join(names)
 
 
-def find_matching_objects(dag_path, original_namespace, target_namespace):
+def find_matching_objects(dag_path, original_namespace, target_namespace, handle_lo_to_hi=False):
     import maya.cmds  # @UnresolvedImport
 
-    target_path = replace_namespace(dag_path, original_namespace, target_namespace) + '*'
-    target_wide_path = replace_namespace(dag_path, original_namespace, '*:' + target_namespace + ':*') + '*'
-    targets = maya.cmds.ls([target_path, target_wide_path], visible=True)
+    targets = []
+
+    if handle_lo_to_hi and '_hi_' in dag_path:
+        lo_dag_path = dag_path.replace('_hi_', '_lo_')
+        targets.append(replace_namespace(lo_dag_path, original_namespace, target_namespace) + '*')
+        targets.append(replace_namespace(lo_dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
+    targets.append(replace_namespace(dag_path, original_namespace, target_namespace) + '*')
+    targets.append(replace_namespace(dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
+
+    targets = maya.cmds.ls(targets, visible=True)
     return [target for target in targets if target != dag_path]
 
 
@@ -1254,7 +1284,10 @@ def clean_unsed_transforms(dag_object):
 
     parent = dag_object
     while parent:
-        if maya.cmds.listRelatives(parent, allDescendents=True):
+        try:
+            if maya.cmds.listRelatives(parent, allDescendents=True):
+                break
+        except ValueError:
             break
         to_delete = parent
         parent = get_shape_parent(parent)
@@ -1286,7 +1319,8 @@ def replace_object(original, new, originals, blend_with_existing, messager, conn
 
 
 def process_replacement(to_replace_namespace, replacer_namespace,
-                        delete_existing, visited, blend_with_existing, messager, connections_basename=''):
+                        delete_existing, visited, blend_with_existing, messager,
+                        connections_basename='', handle_lo_to_hi=False):
     import maya.cmds as cmds  # @UnresolvedImport
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
@@ -1296,7 +1330,7 @@ def process_replacement(to_replace_namespace, replacer_namespace,
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     originals = set()
     for replacer in replacer_list:
-        objects = find_matching_objects(replacer, replacer_namespace, to_replace_namespace)
+        objects = find_matching_objects(replacer, replacer_namespace, to_replace_namespace, handle_lo_to_hi)
         to_replace = None
         for object in objects:
             if object not in visited:

@@ -17,6 +17,11 @@ def print_message(text, *args):
     logger.info(text, *args)
 
 
+def ls(filter):
+    from . import maya
+    maya.ls(filter)
+
+
 def ensure_file_exists(filename, force, default_file_content=None, messager=None):
     messager = messager or print_message
 
@@ -400,7 +405,7 @@ def cook_archive(maya_settings, inputs,
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
         maya.process_replacement(to_replace_namespace, replacer_namespace,
-                                 False, visited, False, messager=messager)
+                                 False, visited, False, messager=messager, handle_lo_to_hi=True)
 
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
@@ -495,7 +500,7 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
         maya.process_replacement(to_replace_namespace, replacer_namespace,
-                                 False, visited, False, messager=messager)
+                                 False, visited, False, messager=messager, handle_lo_to_hi=True)
 
     maya.save_scene_as(lighting_scene, messager)
 
@@ -525,6 +530,13 @@ def ensure_reference(reference_path, namespace='', messager=None):
 
     from . import maya
     return maya.ensure_reference(reference_path, namespace, messager)
+
+
+def reload_reference(reference_path, namespace='', messager=None):
+    messager = messager or print_message
+
+    from . import maya
+    return maya.reload_reference(reference_path, namespace, messager)
 
 
 def import_file(reference_path, namespace='', messager=None):
