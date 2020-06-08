@@ -46,11 +46,11 @@ else:
 
 
 try:
-    from kabaret.ingrid import ingrid_view
+    from kabaret.ingrid.ingrid_view import InGridView
 except ImportError:
-    got_ingrid = False
+    ingrid_view = InGridView
 else:
-    got_ingrid = True
+    ingrid_view = InGridView
 
 
 class SmksMainWindow(MainWindow):
@@ -549,6 +549,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if browser_view:
             type_name = self.register_view_type(browser_view)
+            self.add_view(type_name, hidden=True)
+
+        if ingrid_view:
+            type_name = self.register_view_type(ingrid_view)
             self.add_view(type_name, hidden=True)
 
     def _create_actors(self):
