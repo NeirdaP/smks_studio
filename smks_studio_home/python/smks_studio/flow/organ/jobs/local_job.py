@@ -99,6 +99,7 @@ class LocalJobLogEditAction(TextEditorsAction):
             return
         return path.replace('/', '\\')
 
+
 class ReRunJobAction(flow.Action):
 
     _job = flow.Parent()
@@ -113,6 +114,19 @@ class ReRunJobAction(flow.Action):
         if button != 'Confirm':
             return
         self._job.submit()
+
+
+class StopJobAction(flow.Action):
+
+    _job = flow.Parent()
+
+    def get_buttons(self):
+        return ['Confirm']
+
+    def run(self, button):
+        if button != 'Confirm':
+            return
+        self._job.stop()
 
 
 class LocalJob(flow.Action):
@@ -155,6 +169,7 @@ class LocalJob(flow.Action):
     open_log = flow.Child(LocalJobLogEditAction)
 
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
+    stop_action = flow.Child(StopJobAction).ui(label="Stop")
 
     show_console = flow.Param(True).ui(editor='bool')
 
@@ -489,7 +504,7 @@ class Jobs(flow.Map):
         job = self.add(job_name)
         job.user.set(user)
         job.timestamp.set(timestamp)
-        #job.build_script()
+        # job.build_script()
         return job
 
     def columns(self):
@@ -518,6 +533,12 @@ class Jobs(flow.Map):
     
     def _update_stats(self, message):
         message.set('No Statistic for this job collection :/')
+
+    def last_job(self):
+        job_names = self.mapped_names()
+        if not job_names:
+            return None
+        return self.get_mapped(job_names[-1])
 
 
 class RunJobAction(SmksAction):

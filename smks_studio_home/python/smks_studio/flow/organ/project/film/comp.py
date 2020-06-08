@@ -943,6 +943,9 @@ class Comp(ShotTask):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.FX]
 
+    def get_work_file(self):
+        return self.script
+
     def products_names(self):
         return self.layers.products_names()
 

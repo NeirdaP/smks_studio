@@ -5,6 +5,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 import logging
 
+from smks_kabaret.flow import SmksAction
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
 from ...action.maya_client_actions import MayaContext
@@ -19,6 +20,9 @@ from .shad_render import VrakTaskStage
 # smks_studio.organ imports
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+
+CFX_EXPORT_SET = "CFX_EXPORT"
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
@@ -173,8 +177,21 @@ class InitializeCFXAction(RunJobAction):
         self._scene.trigger_on_validate()
 
 
+class CreateCFXExportSetAction(SmksAction):
+
+    def get_buttons(self):
+        self.message.set('This will create a %r selection set if needed.' % CFX_EXPORT_SET)
+        return ['Go']
+
+    def run(self, button):
+        import smks_studio.flow.organ.organ_procs.assets as maya_module
+
+        maya_module.add_selection_to_set(CFX_EXPORT_SET)
+        return self.get_result(close=True)
+
+
 class MayaContextTools(MayaContext):
-    pass
+    add_to_export = flow.Child(CreateCFXExportSetAction)
 
 
 class OpenSceneAction(ActionMirror):
@@ -239,4 +256,7 @@ class CFXSetup(AssetTask):
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
-        return [UserDepartments.SETUP, UserDepartments.MOD, UserDepartments.ANIM]
+        return [UserDepartments.SETUP, UserDepartments.SIMU]
+
+    def get_work_file(self):
+        return self.scene

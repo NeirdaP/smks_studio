@@ -5,6 +5,8 @@ from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
 from smks_kabaret.flow import SmksObject, SmksMap
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.user import UserDepartments
+
 from ...file.path import FolderMixin
 from ...file.browsing.browser import Browser
 
@@ -411,16 +413,15 @@ class Sources(SmksObject, FolderMixin):
     folder = flow.Child(BankSourcesFolder)
 
 
-class PackReport(InGridConfig):
+class BankReport(InGridConfig):
 
+    _bank = flow.Parent()
     _SEP = '----------'
 
-    _pack = flow.Parent()
-
-    COLUMNS = ["MOD", "SETUP", "SHAD_ANIM", "SHAD_RENDER"]
+    departments = flow.Param([], UserDepartments)
 
     def __init__(self, *args, **kwargs):
-        super(PackReport, self).__init__(*args, **kwargs)
+        super(BankReport, self).__init__(*args, **kwargs)
         self._row_cache = None
         self._col_cache = None
 
@@ -436,38 +437,43 @@ class PackReport(InGridConfig):
             return self._row_cache
 
         rows = []
-        for asset in self._pack.assets.mapped_items():
-            asset_name = asset.name()
-            rows.append(
-                dict(
-                    display=asset_name,
-                    oid=asset.oid(),
-                    bg=None,
-                    fg=None,
-                    icon=None
-                )
-            )
+        for asset in self._bank.assets.mapped_items():
+            rows.append(dict(
+                display=asset.name(),
+            ))
 
         self._row_cache = rows
         return rows
 
     def get_columns(self):
+        from .asset_task import AssetTask
         columns = []
-        for column in self.COLUMNS:
-            columns.append(dict(
-                display=column,
-            ))
+        assets_ = self._bank.assets.mapped_names()
+        if assets_:
+            template = self._bank.assets.get_mapped(assets_[0])
+            for child in template._relations:
+                if isinstance(child, flow.Child):
+                    if issubclass(child.related_type, AssetTask):
+                        task = getattr(template, child.name)
+                        ui = child.get_ui(task)
+                        for departement in self.departments.get():
+                            if departement in task.departments():
+                                columns.append(
+                                    dict(display=ui.get("label") or task.name().title(),
+                                         attribute=task.name())
+                                )
+                                break
         return columns
 
     def get_cell(self, row, column):
         asset = self.get_rows()[row]['display']
-        asset = self._pack.assets.get_mapped(asset)
-        column = self.get_columns()[column]['display']
+        asset = self._bank.assets.get_mapped(asset)
+        column = self.get_columns()[column]['attribute']
 
         bg = None
         fg = None
         oid = None
-        display = getattr(asset, column.lower()).summary()
+        display = getattr(asset, column.lower()).get_report()
 
         return dict(
             display=display,
@@ -488,6 +494,17 @@ class SupValue(CustomizableValue):
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
 
 
+class OpenBankReport(ShowInGridDialogAction):
+    _bank = flow.Parent()
+
+    new_inGrid = flow.Param(False).ui(editor='bool', hidden=True)
+    departments = flow.Param([], UserDepartments)
+
+    def run(self, button):
+        self._bank.report.departments.set(self.departments.get())
+        return super(OpenBankReport, self).run(button)
+
+
 class Bank(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/banks"
@@ -498,8 +515,8 @@ class Bank(SmksObject, FolderMixin):
     
     shared_vsl = flow.Child(SharedVSL)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name", expanded=True)
-    pack_report = flow.Child(PackReport).ui(hidden=True)
-    open_report = flow.Child(ShowInGridDialogAction)
+    report = flow.Child(BankReport).ui(hidden=True)
+    open_report = flow.Child(OpenBankReport)
 
     sources = flow.Child(Sources)
     settings = flow.Child(Settings)
@@ -513,7 +530,7 @@ class Bank(SmksObject, FolderMixin):
 
     def get_ingrid_config_oids(self):
         return [
-            self.pack_report.oid()
+            self.report.oid()
         ]
     
     def is_project_bank(self):

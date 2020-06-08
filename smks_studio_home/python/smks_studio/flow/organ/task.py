@@ -7,6 +7,8 @@
     a lead User and a User affected to it, and a Status.
 
 '''
+import os
+import datetime
 
 # lib imports
 import os
@@ -177,3 +179,16 @@ class Task(SmksObject, FolderMixin):
         :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
         """
         return dict()
+
+    def get_work_file(self):
+        raise NotImplementedError()
+
+    def get_report(self):
+        from smks_studio.flow.organ.file import file_modification_date
+        report = super(Task, self).get_report()
+        file = self.get_work_file().path()
+        if os.path.isfile(file):
+            modif_date = file_modification_date(file)
+            date = datetime.datetime.fromtimestamp(modif_date).strftime('%d/%m %Hh%M')
+            report = report + "<p>\t%s</p>" % date
+        return report

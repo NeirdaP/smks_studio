@@ -520,7 +520,7 @@ class MayaEnvironment(Environment):
 
     _environments = flow.Parent(2)
 
-    DEFAULT_VERSION = "2015"
+    DEFAULT_VERSION = "2018"
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
     smks_core_path = CustomizableParam(None)

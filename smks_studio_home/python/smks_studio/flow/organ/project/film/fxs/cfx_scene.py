@@ -91,6 +91,7 @@ class SubmitInitForCFXSceneAction(RunJobAction):
     def run_without_confirm(self, also_init_cfx=False):
         self.also_init_cfx.set(also_init_cfx)
         self.run(self.OK)
+        return self._parent.jobs.last_job()
 
 
 class InitForCFXSceneJobs(Jobs):

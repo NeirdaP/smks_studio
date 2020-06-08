@@ -164,6 +164,9 @@ class Hair(AssetTask):
     def summary(self):
         return self.scene.summary()
 
+    def get_work_file(self):
+        return self.scene
+
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments

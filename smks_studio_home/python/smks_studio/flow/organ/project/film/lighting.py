@@ -1315,6 +1315,9 @@ class Lighting(ShotTask):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.LIGHTING, UserDepartments.SHADING]
 
+    def get_work_file(self):
+        return self.scene
+
     def unit_test(self):
         import logging
         import time
