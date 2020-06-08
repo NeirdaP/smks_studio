@@ -417,7 +417,7 @@ class PackReport(InGridConfig):
 
     _pack = flow.Parent()
 
-    COLUMNS = ["MOD", "FACIAL", "SETUP", "HAIR", "SHAD_ANIM", "SHAD_RENDER"]
+    COLUMNS = ["MOD", "SETUP", "SHAD_ANIM", "SHAD_RENDER"]
 
     def __init__(self, *args, **kwargs):
         super(PackReport, self).__init__(*args, **kwargs)
