@@ -320,6 +320,9 @@ class SmksButtonHomePage(ButtonHomePage):
         main_layout.addWidget(menu, 25)
         main_layout.addLayout(vlo, 70)
 
+    def show_users(self):
+        self.page.goto('/Home/users')
+
     def on_context_menu(self):
         ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
         if ui_config.get('editable', False):
