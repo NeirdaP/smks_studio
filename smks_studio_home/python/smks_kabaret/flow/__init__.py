@@ -209,6 +209,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         import types
         setattr(self, name, types.MethodType(function, self))
 
+    def get_report(self):
+        return self.summary()
+
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
 
