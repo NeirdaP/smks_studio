@@ -392,6 +392,9 @@ class BodyTemplateTask(AssetTask):
     def get_maya_context(self):
         return self.tools
 
+    def get_work_file(self):
+        return self.scene
+
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
@@ -531,3 +534,6 @@ class Setup(AssetTask):
 
         logger.debug("Building")
         self._unit_test.submit().wait()
+
+    def get_work_file(self):
+        return self.scene

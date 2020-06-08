@@ -302,3 +302,6 @@ class Polish(ShotTask):
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.FX]
+
+    def get_work_file(self):
+        return self.script
