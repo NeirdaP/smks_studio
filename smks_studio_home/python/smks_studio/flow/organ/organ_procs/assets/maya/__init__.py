@@ -1622,8 +1622,10 @@ def assign_shader(shader, objects, messager):
 
     for object in objects:
         messager("Assign %r to %r" % (object, shader))
-        object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
-                                     noSurfaceShader=True)
+        object_shd_group = cmds.listConnections(object, type='shadingEngine')
+        if not object_shd_group:
+            object_shd_group = cmds.sets(name='%sSG' % shader, empty=True, renderable=True,
+                                         noSurfaceShader=True)
         try:
             shapes = cmds.listRelatives(object, shapes=True, fullPath=True)
             if shapes:
