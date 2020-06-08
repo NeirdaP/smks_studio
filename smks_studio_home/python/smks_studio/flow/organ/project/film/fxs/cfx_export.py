@@ -10,7 +10,7 @@ from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
-from ...file.alembic import AlembicArchive
+from smks_studio.flow.organ.file.alembic import AlembicArchive
 
 CFX_EXPORT_SET = "CFX_EXPORT"
 
