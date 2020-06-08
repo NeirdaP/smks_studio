@@ -333,13 +333,14 @@ class UserDepartments(flow.values.MultiChoiceValue):
     STRICT_CHOICES = False
     _user = flow.Parent()
 
-    MOD, SETUP, SHADING, ANIM, LIGHTING, FX = 'Mod', 'Setup', 'Shading/Texturing', \
-                                              'Anim', 'Lighting', 'FX'
+    MOD, SETUP, SHADING, ANIM, SIMU, LIGHTING, FX = 'Mod', 'Setup', 'Shading/Texturing',\
+                                                   'Anim', 'Simulation', 'Lighting', 'FX'
     CHOICES = [
         MOD,
         SETUP,
         SHADING,
         ANIM,
+        SIMU,
         LIGHTING,
         FX
     ]
