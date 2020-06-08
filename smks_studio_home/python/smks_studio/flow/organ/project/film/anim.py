@@ -1180,6 +1180,9 @@ class RumbaAnim(Anim):
                 self.log.add_entry('Validate Scene', 'Submitting bake job.')
                 self.shot.bake.update_archive_from_rumba.submit.submit_from_anim_validation()
 
+    def get_work_file(self):
+        return self.scene
+
     @classmethod
     def departments(cls):
         return [Anim.__name__.title()]

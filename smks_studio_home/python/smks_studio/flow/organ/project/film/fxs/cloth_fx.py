@@ -255,13 +255,18 @@ class ApplyCastingAction(SmksAction):
 
         visited = set()
         for item in self._cfx_group.casting.mapped_items():
+            bank_name, asset_type, asset_name, \
+            ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
+            for_cfx_corresponding = assets_module.ls(asset_name)
+            if not for_cfx_corresponding:
+                job = self._cfx_group.init_for_cfx.submit.run_without_confirm(also_init_cfx=False)
+                assets_module.reload_reference(self._cfx_group.for_cfx.get_direct_read_path())
+                if job:
+                    job.wait()
             if item.enabled.get():
                 path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
                 if os.path.isfile(path):
                     try:
-                        bank_name, asset_type, asset_name, \
-                            ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
-
                         new_nodes = assets_module.ensure_reference(path, CFX_SETUP_PREFIX+ref_namespace)
                         assets_module.set_smks_attribute(
                             new_nodes, ref_namespace
@@ -278,6 +283,7 @@ class ApplyCastingAction(SmksAction):
             else:
                 self.success()
         self.message.set('\n'.join(self._logs))
+        print('\n'.join(self._logs))
         self.touch()
         self._logs = []
 

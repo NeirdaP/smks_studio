@@ -179,3 +179,6 @@ class Mod(AssetTask):
 
         logger.debug("Building")
         self._unit_test.submit().wait()
+
+    def get_work_file(self):
+        return self.scene

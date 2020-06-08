@@ -500,6 +500,9 @@ class ShadAnim(AssetTask):
             summary += "<br/>\n\t" + jobs_summary
         return summary
 
+    def get_work_file(self):
+        return self.for_anim_scene
+
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments

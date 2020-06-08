@@ -361,6 +361,7 @@ class GrabAction(CloneAction):
 class FXSetup(SmksObject, FolderMixin):
     ICON = 'fx'
 
+    facial = flow.Child(Facial)
     hair = flow.Child(Hair)
     cfx_setup = flow.Child(CFXSetup)
 
@@ -378,7 +379,6 @@ class Asset(SmksObject, FolderMixin):
     comment = flow.Param('')
 
     mod = flow.Child(Mod)
-    facial = flow.Child(Facial)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
     shad_render = flow.Child(ShadRender)
