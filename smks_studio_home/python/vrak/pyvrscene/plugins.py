@@ -82,6 +82,7 @@ class TexSky(_VrayPluginWrapper): pass
 class BRDFLayered(_VrayPluginWrapper): pass
 class TexOCIO(_VrayPluginWrapper): pass
 class TexLayered(_VrayPluginWrapper): pass
+class TexLayeredMax(_VrayPluginWrapper): pass
 class TexVectorToColor(_VrayPluginWrapper): pass
 class TexBlend(_VrayPluginWrapper): pass
 class TexSampler(_VrayPluginWrapper): pass
