@@ -338,9 +338,9 @@ class MakeTXUIAction(SmksAction):
                                            env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 out, err = process.communicate()
                 if err:
-                    raise RuntimeError(err.decode('UTF-8'))
+                    raise RuntimeError(err.decode('latin1'))
                 if b"ERROR" in out:
-                    raise RuntimeError(out.decode('UTF-8'))
+                    raise RuntimeError(out.decode('latin1'))
             except Exception as e:
                 errors.append(str(e))
         if errors:
