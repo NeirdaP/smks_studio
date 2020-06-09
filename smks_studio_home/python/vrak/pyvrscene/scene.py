@@ -50,28 +50,47 @@ class Scene(object):
         script += ['Connection.resolve_scene(scene)']
         return '\n'.join(script)
 
+
 class SceneCollection(object):
 
     @classmethod
     def from_script(cls, script, vray):
+        import re
         from . import plugins
         from . import values
+        from .vrscene_loader import _create_plugin_class
+
+
         context = {
             cls.__name__:cls, 
             'vray':vray,
             'Scene':Scene, 
         }
+        class_name_re = re.compile(r"name (\'|\")(\w+)(\'|\")")
+
         for name in dir(plugins):
             context[name] = getattr(plugins, name)
         for name in dir(values):
             context[name] = getattr(values, name)
-        
-        try:
-            exec(script, context, context)
-        except:
-            import traceback
-            traceback.print_exc()
-            raise
+
+        while 1:
+            try:
+                exec(script, context, context)
+            except NameError as e:
+                print(e)
+                name = class_name_re.search(e.args[0])
+                if name:
+                    name = name.group(2)
+                    plugin_class = _create_plugin_class(name)
+                    context[name] = plugin_class
+                else:
+                    raise
+            except:
+                import traceback
+                traceback.print_exc()
+                raise
+            else:
+                break
         try:
             scene = context['scene_collection']
         except:
