@@ -136,6 +136,15 @@ def process_replacement(to_replace_namespace, replacer_namespace, delete_existin
                              delete_existing, visited, blend_with_existing, messager, connections_basename)
 
 
+def process_replacement_by_attr(to_replace_namespace, replacer_namespace, delete_existing,
+                        visited, blend_with_existing, messager=None, connections_basename=''):
+    messager = messager or print_message
+
+    from . import maya
+    maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+                             delete_existing, visited, blend_with_existing, messager, connections_basename)
+
+
 def init_nucleus_initial_states(start, messager=None):
     messager = messager or print_message
 
@@ -255,16 +264,16 @@ def set_smks_attribute(nodes, ref_namespace):
 
 
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
-                     ref_namespace, for_anim_scene, messager=None):
+                     ref_namespace, for_anim_scene, messager=None, namespaced_group=False):
     messager = messager or print_message
     messager('Ensuring is casted: %r' % (asset_name,))
     from . import maya
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %.update_anim_casting' % (__name__,))
     
-    maya.ensure_is_casted(
+    return maya.ensure_is_casted(
         bank_name, asset_type, asset_name, ref_index, 
-        ref_namespace, for_anim_scene, messager
+        ref_namespace, for_anim_scene, messager, namespaced_group
     )
 
 
