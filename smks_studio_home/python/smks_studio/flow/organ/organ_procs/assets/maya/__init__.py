@@ -360,7 +360,7 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
 
 
 def ensure_group_exists(group_path, messager):
-    messager('Ensuring Group exists: %r' % (group_path,))
+    messager('Ensuring Group exists: %r' % group_path)
 
     import maya.cmds  # @UnresolvedImport
     from . import ent
@@ -369,21 +369,20 @@ def ensure_group_exists(group_path, messager):
     group = ent.Ent(group_path)
 
     if not group.exists():
-        with namespace.context(':'):
-            root = group[1]  # first one is '' (the world)
-            if not root.exists():
-                maya.cmds.group(name=root, world=True, empty=True)
-            parent = root
-            path = parent
-            for name in group[2:]:
-                path = parent | name
-                if not path.exists():
-                    maya.cmds.group(name=path[-1], parent=parent, empty=True)
-                parent = path
-            while path:
-                for attr in ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'):
-                    maya.cmds.setAttr(path + '.' + attr, lock=True)
-                path = path.parent()
+        root = group[1]  # first one is '' (the world)
+        if not root.exists():
+            maya.cmds.group(name=root, world=True, empty=True)
+        parent = root
+        path = parent
+        for name in group[2:]:
+            path = parent | name
+            if not path.exists():
+                maya.cmds.group(name=path[-1], parent=parent, empty=True)
+            parent = path
+        while path:
+            for attr in ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'):
+                maya.cmds.setAttr(path + '.' + attr, lock=True)
+            path = path.parent()
 
 
 def get_range(messager):
@@ -712,7 +711,7 @@ def set_smks_attribute(nodes, ref_namespace):
 
 def _add_asset_to_anim(
         bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene,
-        skip_if_namespace_exists, messager
+        skip_if_namespace_exists, messager, namespaced_group=False
 ):
     messager('Adding asset for anim: %r' % (for_anim_scene,))
     messager('Bank: %r' % (bank,))
@@ -732,7 +731,10 @@ def _add_asset_to_anim(
 
     ROOT = ent.Ent.WORLD | '_ASSETS_'
     group = ROOT | bank | asset_type | asset_name | 'id' + str(ref_index)
-    ensure_group_exists(group, messager)
+    if namespaced_group:
+        namespaced_group = ref_namespace
+    else:
+        namespaced_group = ':'
 
     if not os.path.exists(for_anim_scene):
         raise ValueError("The For Anim scene does not exist on disk: %s" % (for_anim_scene,))
@@ -754,6 +756,8 @@ def _add_asset_to_anim(
     # find the root dag objectslib of the referenced scene:
     roots = set()
     locks = dict()
+    group = group.set_namespace(namespaced_group)
+    ensure_group_exists(group, messager)
     for node in maya.cmds.ls(new_nodes, l=True):
         locks[node] = maya.cmds.lockNode(node, q=True, lock=True)[0]
         maya.cmds.lockNode(node, lock=False)
@@ -787,16 +791,17 @@ def _add_asset_to_anim(
     return new_roots
 
 
-def ensure_is_casted(bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene, messager):
+def ensure_is_casted(bank, asset_type, asset_name, ref_index,
+                     ref_namespace, for_anim_scene, messager, namespaced_group=False):
     '''
     ref_index must be an integer
     ref_namespace must be the complete namespace "<asset_name>_id<ref_index>"
     '''
-    _add_asset_to_anim(
+    return _add_asset_to_anim(
         bank, asset_type, asset_name, ref_index,
         ref_namespace, for_anim_scene,
         skip_if_namespace_exists=True,
-        messager=messager
+        messager=messager, namespaced_group=namespaced_group
     )
 
 
@@ -1142,8 +1147,7 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
         targets.append(replace_namespace(lo_dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
     targets.append(replace_namespace(dag_path, original_namespace, target_namespace) + '*')
     targets.append(replace_namespace(dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
-
-    targets = maya.cmds.ls(targets, visible=True)
+    targets = maya.cmds.ls(targets)
     return [target for target in targets if target != dag_path]
 
 
@@ -1209,9 +1213,14 @@ def connect_shapes(src, dst, messager, basename=''):
                 name = "%s_%s" % (basename, src.rsplit(':', 1)[-1])
             else:
                 name = src.rsplit(':', 1)[-1]
-            blendshapes = cmds.blendShape(src_shape, dst_shape, name=name,
-                                          automatic=True, tc=0, origin='world', en=1)
-            cmds.setAttr(blendshapes[0] + '.weight[0]', 1)
+            try:
+                blendshapes = cmds.blendShape(src_shape, dst_shape, name=name,
+                                              automatic=True, tc=0, origin='world', en=1)
+                cmds.setAttr(blendshapes[0] + '.weight[0]', 1)
+            except RuntimeError:
+                import traceback
+                messager("Cannot Connect %r to %r" % (dst, src))
+                traceback.print_exc()
 
 
 def add_vray_user_attrs(dag, messager, *attrs_values):
@@ -1298,10 +1307,12 @@ def replace_object(original, new, originals, blend_with_existing, messager, conn
     import maya.cmds  # @UnresolvedImport
 
     messager("Replace %r by %r" % (original, new))
-    copy_attrs(original, new, messager)
 
-    if blend_with_existing and maya.cmds.ls(new, shapes=True):
-        connect_shapes(original, new, messager, connections_basename)
+    if maya.cmds.ls(new, shapes=True):
+        if blend_with_existing:
+            connect_shapes(original, new, messager, connections_basename)
+    else:
+        copy_attrs(original, new, messager)
 
     original_parent = get_shape_parent(original)
     if original_parent:
@@ -1325,12 +1336,13 @@ def process_replacement(to_replace_namespace, replacer_namespace,
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
     replacer_list = list(get_shapes(replacer_list, messager))
-    replacer_list = replacer_list + cmds.listRelatives(replacer_list, parent=True, path=True)
+    replacer_list = replacer_list + (cmds.listRelatives(replacer_list, parent=True, path=True) or [])
 
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     originals = set()
     for replacer in replacer_list:
-        objects = find_matching_objects(replacer, replacer_namespace, to_replace_namespace, handle_lo_to_hi)
+        objects = find_matching_objects(replacer,
+                                        replacer_namespace, to_replace_namespace, handle_lo_to_hi)
         to_replace = None
         for object in objects:
             if object not in visited:
@@ -1339,6 +1351,58 @@ def process_replacement(to_replace_namespace, replacer_namespace,
         if not to_replace:
             messager(
                 "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
+            continue
+        visited.add(to_replace)
+        replace_object(to_replace, replacer, originals, blend_with_existing, messager, connections_basename)
+        if delete_existing:
+            cmds.delete(to_replace)
+        else:
+            cmds.hide(to_replace)
+
+
+def check_smks_attribute(object, value):
+    import maya.cmds as cmds  # @UnresolvedImport
+    i = 0
+    parent = object
+    smks_namespace = None
+    while parent and i < 3:
+        try:
+            smks_namespace = cmds.getAttr(parent + '.smks_asset_namespace')
+        except:
+            smks_namespace = None
+            parent = cmds.listRelatives(parent, p=True, fullPath=True)
+            if parent:
+                parent = parent[0]
+        else:
+            break
+        i = i + 1
+    return smks_namespace == value
+
+
+def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+                                delete_existing, visited, blend_with_existing, messager,
+                                connections_basename='', handle_lo_to_hi=False):
+    import maya.cmds as cmds  # @UnresolvedImport
+
+    replacer_list = list_objects_in_namespace(replacer_namespace, messager)
+    replacer_list = list(get_shapes(replacer_list, messager))
+    replacer_list = replacer_list + (cmds.listRelatives(replacer_list, parent=True, path=True) or [])
+
+    messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
+    originals = set()
+    for replacer in replacer_list:
+        objects = find_matching_objects(replacer, replacer_namespace, '*', handle_lo_to_hi)
+        to_replace = None
+        for object in objects:
+            if object not in visited and object != replacer:
+                if check_smks_attribute(object, to_replace_namespace):
+                    to_replace = object
+                    break
+        if not to_replace:
+            print(objects)
+            messager(
+                "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
+            cmds.hide(to_replace)
             continue
         visited.add(to_replace)
         replace_object(to_replace, replacer, originals, blend_with_existing, messager, connections_basename)
