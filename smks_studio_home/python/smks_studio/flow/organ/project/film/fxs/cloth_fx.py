@@ -254,24 +254,27 @@ class ApplyCastingAction(SmksAction):
         errors = []
 
         visited = set()
+        job = None
         for item in self._cfx_group.casting.mapped_items():
             bank_name, asset_type, asset_name, \
             ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
             for_cfx_corresponding = assets_module.ls(asset_name)
-            if not for_cfx_corresponding:
+            if not for_cfx_corresponding and not job:
                 job = self._cfx_group.init_for_cfx.submit.run_without_confirm(also_init_cfx=False)
-                assets_module.reload_reference(self._cfx_group.for_cfx.get_direct_read_path())
+                assets_module.reload_reference(self._cfx_group.for_cfx.get_direct_read_path(), FOR_CFX_NAMESPACE)
                 if job:
                     job.wait()
             if item.enabled.get():
                 path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
                 if os.path.isfile(path):
                     try:
-                        new_nodes = assets_module.ensure_reference(path, CFX_SETUP_PREFIX+ref_namespace)
-                        assets_module.set_smks_attribute(
-                            new_nodes, ref_namespace
+                        namespace = CFX_SETUP_PREFIX+ref_namespace
+                        new_nodes = assets_module.ensure_is_casted(
+                            bank_name, asset_type, asset_name, ref_index,
+                            namespace, path, namespaced_group=True
                         )
-                        assets_module.process_replacement(FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX+ref_namespace+':mod',
+                        assets_module.set_smks_attribute(new_nodes, ref_namespace)
+                        assets_module.process_replacement_by_attr(ref_namespace, namespace,
                                                           False, visited, True, self._log, 'SmksCFX')
                     except Exception as e:
                         import traceback

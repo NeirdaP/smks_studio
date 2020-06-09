@@ -155,12 +155,14 @@ class InitCFXSceneJob(MayaLocalJob):
                 if os.path.isfile(path):
                     bank_name, asset_type, asset_name, \
                         ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
+                    namespace = CFX_SETUP_PREFIX + ref_namespace
 
-                    new_nodes = assets_module.add_reference(path, CFX_SETUP_PREFIX+ref_namespace)
-                    assets_module.set_smks_attribute(
-                        new_nodes, ref_namespace
+                    new_nodes = assets_module.ensure_is_casted(
+                        bank_name, asset_type, asset_name, ref_index,
+                        namespace, path, namespaced_group=True
                     )
-                    assets_module.process_replacement(FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX+ref_namespace+':mod',
+                    assets_module.set_smks_attribute(new_nodes, ref_namespace)
+                    assets_module.process_replacement_by_attr(ref_namespace, namespace,
                                                       False, visited, True, worker.message, 'SmksCFX')
 
         assets_module.init_nucleus_initial_states(first, worker.message)
