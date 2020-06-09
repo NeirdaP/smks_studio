@@ -55,6 +55,7 @@ def _plugin_convert(vrscene_text, collected_plugin_names):
     vrscene_text = plugin_def_re.sub(plugin_def_replace, vrscene_text)
     return vrscene_text
 
+
 def load_vrscene(scene_path):
     '''
     Returns a scene with the content of the given vrscene file.
@@ -107,18 +108,21 @@ def load_vrscene(scene_path):
     _do_exec(vrscene_text, exec_context, True)
     return scene
 
+
 def _create_plugin_class(plugin_class_name):
     from ._plugin_wrapper import _VrayPluginWrapper
-    code = 'class %s(_VrayPluginWrapper): pass'%(plugin_class_name,)
-    ctx = {'_VrayPluginWrapper':_VrayPluginWrapper}
+    code = 'class %s(_VrayPluginWrapper): pass' % plugin_class_name
+    ctx = {'_VrayPluginWrapper': _VrayPluginWrapper}
     exec(code, ctx)
     return ctx[plugin_class_name]
-    
+
+
 def _do_exec(vrscene_text, exec_context, allow_missing_plugin_type=False):
 
     try:
         exec(vrscene_text, exec_context)
     except NameError as err:
+        print(err)
         if allow_missing_plugin_type:
             name = str(err)[6:].split("'")[0]
             plugin_class = _create_plugin_class(name)
