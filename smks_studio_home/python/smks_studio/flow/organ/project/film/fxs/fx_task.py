@@ -54,3 +54,9 @@ class FXTask(Task):
                 self.get_shot().sequence.name() == 'SHD' or
                 'Cases' in self.get_shot().sequence.film.name()
         )
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+
+        return [UserDepartments.SIMU, UserDepartments.FX]

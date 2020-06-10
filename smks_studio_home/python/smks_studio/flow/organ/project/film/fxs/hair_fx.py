@@ -26,8 +26,31 @@ class OnValidateCacheParams(SmksObject):
     cook = flow.Param(False).ui(editor='bool')
 
 
+class InitializeHairAction(SmksAction):
+
+    _hair = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        path = self._hair.scene.path()
+        if not os.path.isfile(path):
+            self.message.set("Initialize hair (%s):" % path)
+        else:
+            self.message.set("<font color='orange'><b>Warning the hair scene already exists<b/><font/>,"
+                             " you are going to reset %s:" % path)
+        return super(InitializeHairAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        return self._hair.initialize_hair.submit.run('')
+
+
 class HairFX(FXTask):
-    initialize_scene = flow.Child(InitHairSceneGroup)
+    initialize_hair = flow.Child(InitializeHairAction).ui(label="Init Hair")
+    initialize_scene = flow.Child(InitHairSceneGroup).ui(hidden=True)
     scene = flow.Child(HairScene)
     maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
     on_validate_options = flow.Child(OnValidateParams)
