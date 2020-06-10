@@ -470,4 +470,11 @@ class Fxs(ShotTask, FolderMixin):
     cloth_fx = flow.Child(ClothFXGroup)
     hair_fx = flow.Child(HairFXGroup)
 
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+
+        return [UserDepartments.SIMU, UserDepartments.FX]
+
+
 
