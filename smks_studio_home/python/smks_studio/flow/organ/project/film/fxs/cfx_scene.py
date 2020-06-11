@@ -165,7 +165,8 @@ class InitCFXSceneJob(MayaLocalJob):
                     )
                     assets_module.set_smks_attribute(new_nodes, ref_namespace)
                     assets_module.process_replacement_by_attr(ref_namespace, namespace,
-                                                      False, visited, True, worker.message, 'SmksCFX')
+                                                            False, visited, True, False,
+                                                              worker.message, 'SmksCFX')
 
         assets_module.init_nucleus_initial_states(first, worker.message)
 

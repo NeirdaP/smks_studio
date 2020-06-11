@@ -86,7 +86,8 @@ class InitHairSceneJob(MayaLocalJob):
                     )
                     assets_module.set_smks_attribute(new_nodes, ref_namespace)
                     assets_module.process_replacement_by_attr(ref_namespace, namespace,
-                                                      False, visited, True, worker.message, 'SmksHair')
+                                                              False, visited, True, True,
+                                                              worker.message, 'SmksHair')
 
         worker.set_progress(8, NB_STEPS, 'Saving.')
         maya_module.save_scene(messager)

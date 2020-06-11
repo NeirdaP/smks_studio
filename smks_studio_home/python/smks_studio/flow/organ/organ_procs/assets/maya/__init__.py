@@ -538,6 +538,7 @@ def reload_reference(ref_scene_path, namespace, messager):
     try:
         maya.cmds.file(ref_scene_path, selectAll=True)
     except RuntimeError:
+        messager("Cannot find %s, going to add it !" % ref_scene_path)
         return add_reference(ref_scene_path, namespace, messager)
     else:
         node = maya.cmds.referenceQuery(ref_scene_path, referenceNode=True)
@@ -1142,12 +1143,11 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
 
     targets = []
 
-    if handle_lo_to_hi and '_hi_' in dag_path:
-        lo_dag_path = dag_path.replace('_hi_', '_lo_')
-        targets.append(replace_namespace(lo_dag_path, original_namespace, target_namespace) + '*')
-        targets.append(replace_namespace(lo_dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
-    targets.append(replace_namespace(dag_path, original_namespace, target_namespace) + '*')
-    targets.append(replace_namespace(dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
+    for prefix in ('', ':', '*:'):
+        if handle_lo_to_hi and '_hi_' in dag_path:
+            targets.append(replace_namespace(dag_path.replace('_hi_', '_lo_'), original_namespace,
+                                             prefix + target_namespace) + '*')
+        targets.append(replace_namespace(dag_path, original_namespace, prefix + target_namespace + ':*') + '*')
     print(targets)
     _targets = maya.cmds.ls(targets)
     targets = []
@@ -1310,7 +1310,8 @@ def clean_unsed_transforms(dag_object):
         maya.cmds.delete(to_delete)
 
 
-def replace_object(original, new, originals, blend_with_existing, messager, connections_basename=""):
+def replace_object(original, new, originals, blend_with_existing, merge_hierarchy,
+                   messager, connections_basename=""):
     import maya.cmds  # @UnresolvedImport
 
     messager("Replace %r by %r" % (original, new))
@@ -1324,20 +1325,28 @@ def replace_object(original, new, originals, blend_with_existing, messager, conn
     original_parent = get_shape_parent(original)
     if original_parent:
         new_parent = get_shape_parent(new)
-        if new_parent and new_parent.rsplit(':', 1)[-1] == original_parent.rsplit(':', 1)[-1]:
-            messager("Parenting %r to %r" % (new, original_parent))
-            try:
-                maya.cmds.parent(new, original_parent)
-            except:
-                replace_object(original_parent, new_parent, originals,
-                               blend_with_existing, messager)
-            else:
-                clean_unsed_transforms(new_parent)
+        if new_parent:
+            new_basename = new_parent.rsplit(':', 1)[-1].rsplit('|', 1)[-1]
+            original_basename = original_parent.rsplit(':', 1)[-1].rsplit('|', 1)[-1]
+            if new_basename == original_basename:
+                if merge_hierarchy:
+                    try:
+                        messager("Parenting %r to %r" % (new, original_parent))
+                        maya.cmds.parent(new, original_parent)
+                    except:
+                        replace_object(original_parent, new_parent, originals,
+                                       blend_with_existing, merge_hierarchy, messager, connections_basename)
+                    else:
+                        clean_unsed_transforms(new_parent)
+                else:
+                    replace_object(original_parent, new_parent, originals,
+                                   blend_with_existing, merge_hierarchy, messager, connections_basename)
+
     originals.add(maya.cmds.ls(original)[0])
 
 
 def process_replacement(to_replace_namespace, replacer_namespace,
-                        delete_existing, visited, blend_with_existing, messager,
+                        delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
                         connections_basename='', handle_lo_to_hi=False):
     import maya.cmds as cmds  # @UnresolvedImport
 
@@ -1360,19 +1369,21 @@ def process_replacement(to_replace_namespace, replacer_namespace,
                 "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
             continue
         visited.add(to_replace)
-        replace_object(to_replace, replacer, originals, blend_with_existing, messager, connections_basename)
+        replace_object(to_replace, replacer, originals, blend_with_existing, merge_hierarchy,
+                       messager, connections_basename)
         if delete_existing:
             cmds.delete(to_replace)
         else:
             cmds.hide(to_replace)
 
 
-def check_smks_attribute(object, value):
+def get_smks_attribute(object, max_level=3):
     import maya.cmds as cmds  # @UnresolvedImport
+
     i = 0
     parent = object
     smks_namespace = None
-    while parent and i < 3:
+    while parent and i < max_level:
         try:
             smks_namespace = cmds.getAttr(parent + '.smks_asset_namespace')
         except:
@@ -1383,11 +1394,20 @@ def check_smks_attribute(object, value):
         else:
             break
         i = i + 1
-    return smks_namespace == value
+    return smks_namespace
+
+
+def check_smks_attribute(object, value):
+    print(object, get_smks_attribute(object), value)
+    return get_smks_attribute(object) == value
+
+
+def smks_attribute_match(object1, object2):
+    return get_smks_attribute(object1) == get_smks_attribute(object2)
 
 
 def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
-                                delete_existing, visited, blend_with_existing, messager,
+                                delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
                                 connections_basename='', handle_lo_to_hi=False):
     import maya.cmds as cmds  # @UnresolvedImport
 
@@ -1397,11 +1417,14 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
 
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     for replacer in replacer_list:
-        objects = find_matching_objects(replacer, replacer_namespace, '*', handle_lo_to_hi)
+        objects = find_matching_objects(replacer, replacer_namespace, '', handle_lo_to_hi)
         to_replace = None
+        smks_attribute = to_replace_namespace
+        if not smks_attribute:
+            smks_attribute = get_smks_attribute(replacer)
         for object in objects:
             if object not in visited and object != replacer:
-                if check_smks_attribute(object, to_replace_namespace):
+                if check_smks_attribute(object, smks_attribute):
                     to_replace = object
                     break
         if not to_replace:
@@ -1409,7 +1432,8 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                 "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
             continue
         visited.add(to_replace)
-        replace_object(to_replace, replacer, visited, blend_with_existing, messager, connections_basename)
+        replace_object(to_replace, replacer, visited, blend_with_existing, merge_hierarchy,
+                       messager, connections_basename)
         if delete_existing:
             cmds.delete(to_replace)
         else:
@@ -1562,7 +1586,7 @@ def bake_hair(namespace, first, last, export_path, messager):
             messager('    (%s)' % (cmd,))
             maya.mel.eval(cmd)
         except Exception as e:
-            messager('  !!! WARNING !!! Error baking yeti node %s: %s' % (yeti_node, e))
+            messager('  !!! WARNING !!! Error baking yeti node %s: %s' % (yeti_node, str(e)))
 
     messager('Hair Cache export done.')
     return exported
