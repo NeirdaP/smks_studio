@@ -5,27 +5,12 @@ import os
 from smks_kabaret.flow import SmksObject, SmksAction
 
 import kabaret.flow as flow
-from smks_studio.flow.organ.file.maya import MayaScene
+from .fx_task import MayaFXScene
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from ....action.maya_client_actions import MayaContext, SupaSaveClientAction
 
 
-def init_hair_scene(worker, log_filename, maya_settings, hair_scene, anim_scene, asset_hair_scene, scalp_set_name,
-                    asset_name, asset_id, playback_range):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-
-    NB_STEPS = 3
-
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Initializing Hair Scene.')
-    assets_module.cook_hair_scene(
-        maya_settings, hair_scene, anim_scene, asset_hair_scene, scalp_set_name, asset_name, asset_id, playback_range,
-        worker.message
-    )
-
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_hair_scene()
+HAIR_SETUP_PREFIX = 'hair_setup_'
 
 
 class InitHairSceneJob(MayaLocalJob):
@@ -50,58 +35,64 @@ class InitHairSceneJob(MayaLocalJob):
                 raise Exception('The VALID for Anim Scene does not exists! (%s)' % (filename,))
         return filename
 
-    def get_asset_hair_scene(self, assert_exists=False):
-        asset = self._jobs.hair_task._casting_item.asset.get()
-        # TODO: check asset ?
-        scene = asset.fx_setup.hair.scene
-        filename = scene.get_valid_filename().replace('\\', '/')
-        if assert_exists:
-            if not os.path.exists(filename):
-                raise Exception('The VALID for Asset Hair Scene does not exists! (%s)' % (filename,))
-        return filename
-
-    def get_scalp_set_name(self):
-        asset = self._jobs.hair_task._casting_item.asset.get()
-        return asset.asset_config.scalp_set_name.get()
-
-    def get_asset_name_and_id(self):
-        ci = self._jobs.hair_task._casting_item
-        return ci.asset.get().name(), ci.cast_id.get()
-
-    def get_playback_range(self):
-        montage = self._jobs.hair_task.shot.montage
-        return montage.first.get(), montage.last.get()
-
     def get_log_filename(self):
         scene_filename = self.get_hair_scene_filename()
         log_path = os.path.normpath(
             scene_filename + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
 
-    def _build_script(self):
-        asset_name, asset_id = self.get_asset_name_and_id()
+    def run_job(self, worker):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
+        from smks_studio.flow.organ.organ_procs import utils
+
         hair_scene = self.get_hair_scene_filename()
         anim_scene = self.get_anim_scene_filename(assert_exists=True)
-        asset_hair_scene = self.get_asset_hair_scene(assert_exists=True)
-        scalp_set_name = self.get_scalp_set_name()
 
-        maya_settings = self.get_maya_settings()
-        playback_range = self.get_playback_range()
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_hair_scene,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            hair_scene=hair_scene,
-            anim_scene=anim_scene,
-            asset_hair_scene=asset_hair_scene,
-            scalp_set_name=scalp_set_name,
-            asset_name=asset_name,
-            asset_id=asset_id,
-            playback_range=playback_range,
-        )
-        return def_script + '\n' + call_script
+        maya_settings = self._hair.get_maya_settings()
+        casting = self._hair.casting.mapped_items()
+
+        NB_STEPS = 10
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, NB_STEPS, 'Initializing Hair Scene.')
+
+        messager = worker.message
+        messager('====> cook_hair_scene %r' % hair_scene)
+
+        asset_hair_ns = 'Hair'
+
+        maya_module.open_new_scene(hair_scene, maya_settings.as_dict(), messager)
+        first, last = self._hair.get_shot().get_range_with_preroll()
+
+        maya_module.set_range(first, last, messager)
+        worker.set_progress(2, NB_STEPS, 'Adding Anim Bake.')
+        maya_module.add_reference(anim_scene, 'AnimBake', messager)
+
+        worker.set_progress(4, NB_STEPS, 'Cooking.')
+
+        visited = set()
+        for item in casting:
+            if item.enabled.get():
+                path = item.asset.get().fx_setup.hair.scene.get_valid_filename()
+                if os.path.isfile(path):
+                    bank_name, asset_type, asset_name, \
+                        ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
+                    namespace = HAIR_SETUP_PREFIX + ref_namespace
+
+                    new_nodes = assets_module.ensure_is_casted(
+                        bank_name, asset_type, asset_name, ref_index,
+                        namespace, path, namespaced_group=True
+                    )
+                    assets_module.set_smks_attribute(new_nodes, ref_namespace)
+                    assets_module.process_replacement_by_attr(ref_namespace, namespace,
+                                                      False, visited, True, worker.message, 'SmksHair')
+
+        worker.set_progress(8, NB_STEPS, 'Saving.')
+        maya_module.save_scene(messager)
+        utils.publish_file(hair_scene, message='Initialized.', also_validate=False, messager=messager)
+        self._hair.scene.touch()
+        self._hair.touch()
 
     def get_maya_settings(self):
         return self._jobs.hair_task.get_settings().get_maya_settings_dict()
@@ -162,7 +153,7 @@ class InitHairSceneGroup(SmksObject):
     jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc")
 
 
-class HairScene(MayaScene):
+class HairScene(MayaFXScene):
     pass
 
 

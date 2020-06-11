@@ -17,13 +17,8 @@ from .hair_export import HairCacheFolder, BakeHairGroup
 class OnValidateParams(SmksObject):
     ICON = 'rvs_valid'
 
-    bake_hair = flow.Param(False).ui(editor='bool')
-
-
-class OnValidateCacheParams(SmksObject):
-    ICON = 'rvs_valid'
-
-    cook = flow.Param(False).ui(editor='bool')
+    auto_bake = flow.Param(False).ui(editor='bool')
+    reinit_casting_stage = flow.Param(False).ui(editor='bool')
 
 
 class InitializeHairAction(SmksAction):
@@ -39,32 +34,60 @@ class InitializeHairAction(SmksAction):
             self.message.set("Initialize hair (%s):" % path)
         else:
             self.message.set("<font color='orange'><b>Warning the hair scene already exists<b/><font/>,"
-                             " you are going to reset %s:" % path)
+                             " you are going to reset %s:" % os.path.basename(path))
         return super(InitializeHairAction, self).get_buttons()
 
     def run(self, button):
         if button == self.CANCEL:
             return
-        return self._hair.initialize_hair.submit.run('')
+        return self._hair.initialize_scene.submit.run('')
+
+
+class BakeHairAction(SmksAction):
+
+    _hair = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        path = self._hair.hair_cache.path()
+        self.message.set("Bake hair into (%s):" % path)
+        return super(BakeHairAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        return self._hair.bake_hair.submit.run('')
 
 
 class HairFX(FXTask):
-    initialize_hair = flow.Child(InitializeHairAction).ui(label="Init Hair")
+    initialize_hair_action = flow.Child(InitializeHairAction).ui(label="Init Hair")
     initialize_scene = flow.Child(InitHairSceneGroup).ui(hidden=True)
     scene = flow.Child(HairScene)
     maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
-    on_validate_options = flow.Child(OnValidateParams)
 
-    bake_hair = flow.Child(BakeHairGroup)
+    bake_action = flow.Child(BakeHairAction).ui(label="Bake Hair")
+    bake_hair = flow.Child(BakeHairGroup).ui(hidden=True)
     hair_cache = flow.Child(HairCacheFolder)
-    on_validate_cache_options = flow.Child(OnValidateCacheParams)
+    on_validate_options = flow.Child(OnValidateParams)
 
     def get_maya_context(self):
         return self.maya_tools
 
     def on_validate(self, rvs_file):
-        if rvs_file == self.scene:
+        if rvs_file == self.scene and self.on_validate_options.auto_bake.get():
             self.bake_hair.submit.run_after_hair_scene_validation()
+        if rvs_file == self.hair_cache:
+            self.active.set(True)
+            if self.on_validate_options.reinit_casting_stage.get():
+                self.shot.lighting.reinit_casting_stage()
+
+    def get_shad_hair_stages(self):
+        if not self.active.get():
+            return []
+        hair_cache_stage = self.hair_cache.get_VALID_vrak_filename()
+        return [hair_cache_stage]
 
 
 class AddHairAction(SmksAction):

@@ -689,10 +689,14 @@ class BaseCasting(SmksMap):
                 stage = casting_item.get_shad_render_stage()
                 if stage not in ret:
                     ret.append(stage)
-                hair_stages = casting_item.get_shad_hair_stages()
-                for stage in hair_stages:
-                    if stage not in ret:
-                        ret.append(stage)
+                try:
+                    hair_stages = casting_item.get_shad_hair_stages()
+                except AttributeError as e:
+                    print(e)
+                else:
+                    for stage in hair_stages:
+                        if stage not in ret:
+                            ret.append(stage)
         return ret
 
     def get_blast_camera_names(self):

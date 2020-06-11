@@ -532,10 +532,12 @@ class HairToolAction(SmksAction):
             if asset.name() == shot.name():
                 return asset
         raise Exception('Could not find asset of Work Case :/')
-    
-    def _get_hair_set_names(self):
-        shot = self._tools._lighting.shot
-        return '%s_HAIR' % (shot.name(),), '%s_SCALP' % (shot.name(),)
+
+    def get_asset_hair_sets(self):
+        asset = self.get_asset()
+        hair_set_name = asset.asset_config.hair_set_name.get()
+        scalp_set_name = asset.asset_config.scalp_set_name.get()
+        return hair_set_name, scalp_set_name
 
 
 class CreateHairSetsAction(HairToolAction):
@@ -543,48 +545,45 @@ class CreateHairSetsAction(HairToolAction):
     def needs_dialog(self):
         return True
 
+    def get_buttons(self):
+        hair_set_name, scalp_set_name = self.get_asset_hair_sets()
+        self.message.set("You are going to create %s and %s sets" % (hair_set_name, scalp_set_name))
+        return super(CreateHairSetsAction, self).get_buttons()
+
     @classmethod
     def create_hair_sets(cls, name, hair_set_name, scalp_set_name):
-        try:
-            import maya.cmds
-        except ImportError:
-            raise
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils._ensure_vray_loaded(print_message)
+        import maya.cmds
+
         scalp_set = scalp_set_name
+        groupe_name = 'HAIR'
         if not maya.cmds.objExists(scalp_set):
             maya.cmds.sets(n=scalp_set)
-        if not maya.cmds.objExists('HAIR'):
-            maya.cmds.group(n='HAIR', empty=True)
-            maya.cmds.vray("addAttributesFromGroup", 'HAIR', "vray_user_attributes", 1)
-            maya.cmds.setAttr('HAIR.vrayUserAttributes', name, type='string')
-        hair_set = hair_set_name
-        if not maya.cmds.objExists(hair_set):
-            maya.cmds.sets('HAIR', scalp_set, n=hair_set)
+        if not maya.cmds.objExists(groupe_name):
+            maya.cmds.group(n=groupe_name, empty=True)
+            try:
+                maya.cmds.vray('addAttributesFromGroup', groupe_name, "vray_user_attributes", 1)
+            except AttributeError:
+                if not maya.cmds.attributeQuery('vrayUserAttributes', node=groupe_name, exists=True):
+                    maya.cmds.addAttr(groupe_name, ln='vrayUserAttributes', dt="string")
+            maya.cmds.setAttr(groupe_name+'.vrayUserAttributes', name, type='string')
+        if not maya.cmds.objExists(hair_set_name):
+            maya.cmds.sets('HAIR', scalp_set, n=hair_set_name)
 
     def run(self, button):
-        hair_set_name, scalp_set_name = self._get_hair_set_names()
-        try:
-            CreateHairSetsAction.create_hair_sets(self._tools._lighting.shot.name(), hair_set_name, scalp_set_name)
-        except ImportError:
-            self.message.set("Please run it in Maya")
-            return self.get_result(close=False)
+        if button == self.CANCEL:
+            return
+        hair_set_name, scalp_set_name = self.get_asset_hair_sets()
+        self.create_hair_sets(self.get_asset().name(), hair_set_name, scalp_set_name)
+
         return self.get_result(close=True)
 
-    def summary(self):
-        return 'Creates the _HAIR, _SCALP sets and the HAIR root group.'
-    
-    def _get_hair_set_names(self):
-        asset = self.get_asset()
-        hair_set_name = asset.asset_config.hair_set_name.get()
-        scalp_set_name = asset.asset_config.scalp_set_name.get()
-        return hair_set_name, scalp_set_name
 
 class ExportHairToAssetAction(HairToolAction):
+
+    _tools = flow.Parent()
         
     def get_buttons(self):
-        self.message.set('Confirm export Hair to asset?')
+        self.message.set('Confirm export Hair to asset?<br/>It will publish this scene.')
         return ['Confirm']
 
     def needs_dialog(self):
@@ -592,11 +591,9 @@ class ExportHairToAssetAction(HairToolAction):
 
     @classmethod
     def export_hair_to_asset(cls, hair_set_name, scene, wcase_name):
-        try:
-            import maya.cmds
-        except ImportError:
-            raise
-        import os, sys
+        import maya.cmds
+
+        import os
         from smks_studio.flow.organ.organ_procs import utils as utils
 
         if not os.path.exists(os.path.dirname(scene)):
@@ -606,7 +603,7 @@ class ExportHairToAssetAction(HairToolAction):
         maya.cmds.file(scene, force=True, options="v=0;", typ="mayaAscii", es=True)
 
         def messager(x):
-            sys.stderr.write(str(x) + '\\n')
+            print(x)
 
         publish_msg = "Validated after export from work case %s" % wcase_name
         utils.publish_file(scene, publish_msg, True, messager)
@@ -617,14 +614,14 @@ class ExportHairToAssetAction(HairToolAction):
         
         asset = self.get_asset()
         asset_hair_scene = asset.fx_setup.hair.scene.filename.get()
-        hair_set_name, _scalp_set_name = self._get_hair_set_names()
+        hair_set_name, _scalp_set_name = self.get_asset_hair_sets()
+        self._tools.supa_save.publish_message.set("Export Version")
+        self._tools.supa_save.run(self._tools.supa_save.OK)
+        print(self._tools.supa_save.message.get())
         ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
                                                      self._tools._lighting.oid())
         asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
-
-    def summary(self):
-        return 'Export the Hair to the asset.'
 
         
 class MayaContextTools(MayaContext):
@@ -690,14 +687,13 @@ class CastingVrakStage(VrakStage):
         for stage in casting.get_casted_vrak_stages():
             add_stage(stage)
 
+        for hair in self._lighting.shot.fx.hair_fx.hair_fx_map.mapped_items():
+            for stage in hair.get_shad_hair_stages():
+                add_stage(stage)
+
         content.append('\n# - Film override Stages')
         shared_vrak = film.shared_vrak
-        if 0:
-            # those stage are to be added manually by users when needed...
-            for stage in shared_vrak.get_all_stage_paths():
-                add_stage(stage)
-        else:
-            add_stage(shared_vrak.film_vrak.filename.get())
+        add_stage(shared_vrak.film_vrak.filename.get())
             
         content.append('\n# - Seq override Stages')
         seq_vrak = self._lighting.shot.sequence.override_stage
@@ -714,6 +710,7 @@ class CastingVrakStage(VrakStage):
 
         messager('Publish done.')
         self.trigger_on_validate()
+
 
 class InitVrakStageAction(flow.Action):
     
@@ -1317,6 +1314,15 @@ class Lighting(ShotTask):
 
     def get_work_file(self):
         return self.scene
+
+    def reinit_casting_stage(self):
+        self.initialize.init_vrak.set(InitMode.SKIP)
+        self.initialize.init_casting_stage.set(InitMode.FORCE_INIT)
+        self.initialize.init_scene.set(InitMode.SKIP)
+        job = self.init_jobs.create_job()
+        job.show_console.set(False)
+        self.initialize._configure_job(job, '')
+        job.submit().wait()
 
     def unit_test(self):
         import logging
