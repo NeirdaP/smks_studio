@@ -268,6 +268,7 @@ class TDToolsGuiPlugin(GuiPlugin):
         self.app.cmds.item.execute(vsl_export, [], exec_name='render')
         self.app.cmds.item.current.set(vsl_import)
         self.app.cmds.item.execute(vsl_import, [], exec_name='load_material')
+        self.app.cmds.item.current.set(vsl_import)
         self.app.cmds.item.execute(vsl_import, [], exec_name='init_all_vsl_shading')
 
     def export_partitions(self):
