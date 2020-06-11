@@ -593,7 +593,6 @@ class MayaEnvironment(Environment):
 
         python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
 
-        logging.getLogger('kabaret.smks_studio.maya').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
             if python_dir not in os.path.realpath(path).lower()
@@ -653,7 +652,7 @@ class MayaEnvironment(Environment):
 
         # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.get_value(self.script_root_path)
-        self.log_env()
+        # self.log_env()
         super(MayaEnvironment, self).setup(context, for_rendering)
 
     def install_supa_tools(self, tools=None):

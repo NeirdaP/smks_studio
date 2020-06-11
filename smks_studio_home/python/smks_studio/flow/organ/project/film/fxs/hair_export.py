@@ -18,26 +18,6 @@ CFX_EXPORT_SET = "CFX_EXPORT"
 # smks_studio.flow.organ imports
 
 
-def bake_hair(worker, log_filename, asset_type, asset_name, asset_namespace, maya_settings,
-              hair_scene, export_path, vrak_basename, also_validate):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-
-    NB_STEPS = 3
-
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Baking Hair.')
-    assets_module.bake_hair(
-        asset_type, asset_name, asset_namespace, maya_settings,
-        hair_scene, export_path, vrak_basename,
-        also_validate, worker.message
-    )
-
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    if also_validate:
-        worker.action.do_validated_hair_cache()
-
-
 class BakeHairJob(MayaLocalJob):
     _jobs = flow.Parent()
 
@@ -77,37 +57,62 @@ class BakeHairJob(MayaLocalJob):
         hair_cache = self._jobs.hair_task.hair_cache
         utils.ensure_folder_version_exists(hair_cache.dirname.get(), version, messager)
 
-    def _build_script(self):
-        casting_item = self._jobs.hair_task._casting_item
-        asset_namespace = casting_item.namespace.get()
-        asset = casting_item.asset.get()
-        asset_type = asset.asset_type_name()
-        asset_name = asset.name()
+    def run_job(self, worker):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
+        import smks_studio.flow.organ.organ_procs.utils as utils
+
+        from .hair_scene import HAIR_SETUP_PREFIX
+
         hair_scene = self.get_scene_filename(assert_exists=True)
         vrak_basename = self.get_vrak_basename()
 
         export_path = self.get_export_path()
         also_validate = self.validate_after_bake.get()
+        first, last = self._jobs.hair_task.get_scene_range()
 
         maya_settings = self.get_maya_settings()
 
         self._prepare_versions_stuff()
 
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            bake_hair,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            asset_type=asset_type,
-            asset_name=asset_name,
-            asset_namespace=asset_namespace,
-            maya_settings=maya_settings,
-            hair_scene=hair_scene,
-            export_path=export_path,
-            also_validate=also_validate,
-            vrak_basename=vrak_basename,
-        )
-        return def_script + '\n' + call_script
+        NB_STEPS = 3
+
+        messager = worker.message
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, NB_STEPS, 'Baking Hair.')
+
+        messager('====> bake_hair' + repr((hair_scene, export_path)))
+        maya_module.open_scene(hair_scene, maya_settings, messager)
+        vrak_path = os.path.join(export_path, vrak_basename)
+
+        vrak_content = ['# Vrak Fur Loading\n\n']
+        for casting_item in self._jobs.hair_task.casting.mapped_items():
+            if not casting_item.get_usable():
+                continue
+            asset_namespace = casting_item.namespace.get()
+            asset = casting_item.asset.get()
+            asset_type = asset.asset_type_name()
+            asset_name = asset.name()
+            namespace = HAIR_SETUP_PREFIX + asset_namespace
+
+            exported = maya_module.bake_hair(namespace, first, last, export_path, messager)
+            for cache_path, yeti_node_name in exported:
+                epath = 'ASSETS/%s/%s/%s/FUR_CACHE/%s' % (asset_type, asset_name, asset_namespace, yeti_node_name)
+                vrak_content.extend([
+                    "set_kind(%r, 'YetiFurCache')" % (epath,),
+                    "set(%r, cache_path=%r)" % (epath, cache_path),
+                    "set(%r, user_attribute=%r)" % (epath, asset_name),
+                ])
+        with open(vrak_path, 'w') as fh:
+            fh.write('\n'.join(vrak_content) + '\n')
+
+        utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
+
+        # This must be called to trigger next jobs in the pipeline:
+        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+        if also_validate:
+            worker.action.do_validated_hair_cache()
 
     def get_maya_settings(self):
         return self._jobs.hair_task.get_settings().get_maya_settings_dict()
@@ -115,6 +120,8 @@ class BakeHairJob(MayaLocalJob):
     def do_validated_hair_cache(self):
         # if everything when Ok, we validate the exported version.
         hair_cache = self._jobs.hair_task.hair_cache
+        hair_cache.touch()
+        self._jobs.hair_task.touch()
         hair_cache.do_validate_version(self.version.get())
 
 

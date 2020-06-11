@@ -460,7 +460,7 @@ class HairFXGroup(SmksObject, FolderMixin):
     ICON = 'hair'
 
     _shot = flow.Parent(2)
-    cloth_fx_map = flow.Child(HairFXMap).ui(label=' ', expanded=True)
+    hair_fx_map = flow.Child(HairFXMap).ui(label=' ', expanded=True)
 
 
 class Fxs(ShotTask, FolderMixin):
