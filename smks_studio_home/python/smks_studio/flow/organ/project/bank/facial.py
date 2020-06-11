@@ -43,14 +43,16 @@ class InitializeFacialAction(flow.Action):
         return True
 
     def run(self, button):
+        import time
         if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):
             self.do_empty(button==self.RESET_EMPTY_TXT)
         elif button in (self.INIT_FROM_MOD_TXT, self.RESET_FROM_MOD_TXT):
             self.do_init_from_mod(button==self.RESET_FROM_MOD_TXT)
         else:
             self.message.set('Where the hell does that button comes from?!? %r' % (button,))
+        time.sleep(1)
         self._facial.touch()
-        self._facial._asset_task.asset.touch()
+        self._facial._asset_task.touch()
     
     def do_empty(self, force=False):
         import smks_studio.flow.organ.organ_procs.utils as utils
@@ -131,6 +133,7 @@ class Facial(AssetTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/modeling"
     ICON = 'facial'
 
+    asset = flow.Parent(2).ui(hidden=True)
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_facial = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 

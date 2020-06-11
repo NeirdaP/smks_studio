@@ -30,6 +30,7 @@ class GotoWorkCaseAction(cases.GotoWorkCaseAction):
     def _get_log(self):
         return self._hair.log
 
+
 class GotoUseCaseAction(cases.GotoUseCaseAction):
     
     CASE_CATEGORY = 'HAIR'
@@ -141,6 +142,8 @@ class InitializeShortcut(ActionMirror):
 class Hair(AssetTask):
 
     ICON = 'hair'
+
+    asset = flow.Parent(2).ui(hidden=True)
 
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_hair = flow.Child(OpenSceneAction).ui(default=True, hidden=True)

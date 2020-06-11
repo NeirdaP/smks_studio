@@ -22,37 +22,6 @@ def _do_remove_selection_from_set(name):
     maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
-
-def supa_save(publish_action, publish_message_value, also_validate):
-    from qtpy import QtWidgets
-
-    try:
-        import maya.cmds  # @UnresolvedImport
-    except ImportError:
-        QtWidgets.QMessageBox.critical(
-            None, 'Supa Save',
-            'Please run this in Maya\nError:\n' +
-            traceback.format_exc()
-        )
-        return
-
-    try:
-        maya.cmds.file(save=True, type="mayaAscii")
-    except Exception as err:
-        QtWidgets.QMessageBox.critical(
-            None, 'Supa Save',
-            'Something went wrong while saving:\n   %s\n\nPublish aborted. ' %err
-        )
-        return
-
-    publish_message = publish_action.publish_message
-    validate = publish_action.validate
-    publish_message.set(publish_message_value)
-    validate.set(also_validate)
-
-    return publish_action.run('Publish')
-
-
 class MayaToolActionScript(flow.Action):
     """
     WARNING: OBSOLETE CLASS
@@ -826,7 +795,11 @@ class SupaSaveClientAction(flow.Action):
     def allow_context(self, context):
         try:
             self._get_publish_action()
-        except:
+        except AttributeError:
+            return False
+        try:
+            import maya.cmds
+        except ImportError:
             return False
         return True
 
@@ -848,13 +821,41 @@ class SupaSaveClientAction(flow.Action):
         return self._task.scene.publish
 
     def run(self, button):
+        from qtpy import QtWidgets
+
         if button == self.CANCEL:
             return self.get_result(close=True)
 
         if button == self.OK:
             publish_action = self._get_publish_action()
-            user_message = self.publish_message.get()
-            return supa_save(publish_action, user_message, self.validate.get())
+
+            try:
+                import maya.cmds  # @UnresolvedImport
+            except ImportError:
+                QtWidgets.QMessageBox.critical(
+                    None, 'Supa Save',
+                    'Please run this in Maya\nError:\n' +
+                    traceback.format_exc()
+                )
+                return
+
+            try:
+                maya.cmds.file(save=True, type="mayaAscii")
+            except Exception as err:
+                QtWidgets.QMessageBox.critical(
+                    None, 'Supa Save',
+                    'Something went wrong while saving:\n   %s\n\nPublish aborted. ' % err
+                )
+                return
+
+            publish_message = publish_action.publish_message
+            validate = publish_action.validate
+            publish_message.set(self.publish_message.get())
+            validate.set(self.validate.get())
+
+            result = publish_action.run(publish_action._PUBLISH_BUTTON)
+            self.message.set(publish_action.message.get())
+            return result
 
 
 class MayaContext(flow.Object):

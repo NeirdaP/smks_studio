@@ -1147,8 +1147,14 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
         targets.append(replace_namespace(lo_dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
     targets.append(replace_namespace(dag_path, original_namespace, target_namespace) + '*')
     targets.append(replace_namespace(dag_path, original_namespace, '*:' + target_namespace + ':*') + '*')
-    targets = maya.cmds.ls(targets)
-    return [target for target in targets if target != dag_path]
+    print(targets)
+    _targets = maya.cmds.ls(targets)
+    targets = []
+    dag_namespace = dag_path.rsplit(':', 1)[0]
+    for target in _targets:
+        if target.rsplit(':', 1)[0] != dag_namespace:
+            targets.append(target)
+    return targets
 
 
 def find_matching_shape(shape_path, namespace, messager):
@@ -1326,7 +1332,7 @@ def replace_object(original, new, originals, blend_with_existing, messager, conn
                                blend_with_existing, messager)
             else:
                 clean_unsed_transforms(new_parent)
-    originals.add(original)
+    originals.add(maya.cmds.ls(original)[0])
 
 
 def process_replacement(to_replace_namespace, replacer_namespace,
@@ -1389,7 +1395,6 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
     replacer_list = replacer_list + (cmds.listRelatives(replacer_list, parent=True, path=True) or [])
 
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
-    originals = set()
     for replacer in replacer_list:
         objects = find_matching_objects(replacer, replacer_namespace, '*', handle_lo_to_hi)
         to_replace = None
@@ -1403,7 +1408,7 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                 "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
             continue
         visited.add(to_replace)
-        replace_object(to_replace, replacer, originals, blend_with_existing, messager, connections_basename)
+        replace_object(to_replace, replacer, visited, blend_with_existing, messager, connections_basename)
         if delete_existing:
             cmds.delete(to_replace)
         else:
@@ -1530,10 +1535,13 @@ def bake_hair(namespace, first, last, export_path, messager):
     samples = 3
     exported = []
 
-    nodes = maya.cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
+    try:
+        nodes = maya.cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
+    except RuntimeError:
+        return exported
     yeti_nodes = maya.cmds.ls(nodes, type='pgYetiMaya')
     for yeti_node in yeti_nodes:
-        messager('  Baking Yeti Node %r' % (yeti_node,))
+        messager('  Baking Yeti Node %r' % yeti_node)
         try:
             yeti_node_tr = yeti_node.split('Shape')[0]  # Ugly shit !!!!
             if maya.cmds.getAttr(yeti_node_tr + '.visibility') is not True:
