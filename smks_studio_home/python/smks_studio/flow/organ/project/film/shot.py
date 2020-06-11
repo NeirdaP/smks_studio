@@ -41,6 +41,8 @@ class Montage(SmksObject):
     last = flow.Param(100)
     fade_out = flow.Param(0).ui(hidden=True)
     nb_frames = flow.Computed()
+    with flow.group("simulation"):
+        simulation_preroll = flow.Param(None)
     
     def child_value_changed(self, child_value):
         if child_value in (self.first, self.last):
@@ -63,6 +65,13 @@ class Montage(SmksObject):
         else:
             last = first + self.nb_frames.get() - 1
         return first, last
+
+    def get_range_with_preroll(self):
+        first, last = self.get_scene_range()
+        preroll = self.simulation_preroll.get()
+        if not preroll:
+            preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
+        return first-preroll, last
 
     def set_scene_range(self, first, last):
         start_frame = self._shot.get_settings().global_settings.shots_start_frame.get()
@@ -294,6 +303,9 @@ class Shot(GenericShot):
 
     def get_scene_range(self):
         return self.montage.get_scene_range()
+
+    def get_range_with_preroll(self):
+        return self.montage.get_range_with_preroll()
 
 
 class PrintShot(GenericShot):

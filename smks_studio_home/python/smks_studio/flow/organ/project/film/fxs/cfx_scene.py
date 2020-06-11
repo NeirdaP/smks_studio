@@ -127,12 +127,13 @@ class InitCFXSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
+        import maya.cmds as cmds
         from smks_studio.flow.organ.organ_procs import utils
         from smks_studio.flow.organ.organ_procs import assets as assets_module
 
         for_cfx_scene = self._group.cfx_task.for_cfx
         cfx_scene = self._group.cfx_task.cfx
-        first, last = self.get_montage_range()
+        first, last = self._group.cfx_task.get_shot().get_range_with_preroll()
 
         log_file = self.get_log_filename()
         worker.set_log_filename(log_file)
@@ -181,13 +182,6 @@ class InitCFXSceneJob(MayaLocalJob):
     
     def get_montage_range(self):
         first, last = self._group.cfx_task.get_shot().get_scene_range()
-        preroll = self._group.cfx_task.preroll.get()
-        try:
-            preroll = int(preroll)
-        except (TypeError, ValueError):
-            pass
-        else:
-            first = first - preroll
         return first, last
 
     def get_maya_settings(self):

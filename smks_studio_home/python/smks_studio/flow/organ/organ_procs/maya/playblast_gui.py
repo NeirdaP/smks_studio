@@ -477,15 +477,15 @@ class PlayBlastParams(CtrlWidget):
         )
         self.connect(
             self.range_tools._actions['Load Playback Range'], QtCore.SIGNAL('triggered(bool)'),
-            self.on_set_size_from_playback
+            self.on_set_range_from_playback
         )
         self.connect(
             self.range_tools._actions['Load Montage Range'], QtCore.SIGNAL('triggered(bool)'),
-            self.on_set_size_from_montage_range
+            self.on_set_range_from_montage_range
         )
         self.connect(
             self.size_tools._actions['Load Render Settings'], QtCore.SIGNAL('triggered(bool)'),
-            self.on_set_size_from_render_setting
+            self.on_set_range_from_render_setting
         )
         
         self.scale_combo.addItems([ n for n, v in self.scale_options ])
@@ -525,11 +525,11 @@ class PlayBlastParams(CtrlWidget):
         self.hud_options.set_defaults()
 
     def set_default_range(self):
-        if not self.on_set_range_from_selection():
+        if not self.on_set_range_from_montage_range():
             self.set_range(1, 100)
         
     def set_default_size(self):
-        if not self.on_set_size_from_render_setting():
+        if not self.on_set_range_from_render_setting():
             self.set_size(320, 240)
     
     def set_default_bg_color(self):
@@ -547,7 +547,7 @@ class PlayBlastParams(CtrlWidget):
         try:
             s, e = self.playblast_panel.manager.get_selected_frame_range()
         except playblast_manager.PlayblastError:
-            return self.on_set_size_from_playback()
+            return self.on_set_range_from_playback()
         self.set_range(s, e)
         return True
     
@@ -566,7 +566,7 @@ class PlayBlastParams(CtrlWidget):
         self.set_range(s, e)
         return True
     
-    def on_set_size_from_playback(self):
+    def on_set_range_from_playback(self):
         ''''
         Tries to set the start and end params to maya's playback 
         range.
@@ -580,7 +580,7 @@ class PlayBlastParams(CtrlWidget):
         self.set_range(s, e)
         return True
     
-    def on_set_size_from_montage_range(self):
+    def on_set_range_from_montage_range(self):
         try:
             first, last = self.playblast_panel.manager.get_montage_range()
         except Exception as err:
@@ -589,7 +589,7 @@ class PlayBlastParams(CtrlWidget):
         self.set_range(first, last)
         return True
     
-    def on_set_size_from_render_setting(self):
+    def on_set_range_from_render_setting(self):
         try:
             w, h = self.playblast_panel.manager.get_render_size()
         except Exception as err:
