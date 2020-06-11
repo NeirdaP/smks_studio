@@ -1,10 +1,18 @@
+from kabaret import flow
 from smks_studio.flow.organ.task import Task
+from smks_studio.flow.organ.project.film.casting import FXCasting
+
+from ..shot_task import MayaShotTaskScene
 
 
 class FXTask(Task):
+    shot = flow.Parent(4).ui(hidden=True)
+
+    active = flow.Param(False).ui(editor='bool')
+    casting = flow.Child(FXCasting)
 
     def get_shot(self):
-        raise NotImplementedError()
+        return self.shot
 
     def get_film_seq_shot_dept(self):
         shot = self.get_shot()
@@ -29,6 +37,9 @@ class FXTask(Task):
     def get_scene_range(self):
         montage = self.get_montage()
         return montage.get_scene_range()
+
+    def get_range_with_preroll(self):
+        return self.get_montage().get_range_with_preroll()
 
     def get_maya_settings(self):
         return self.get_settings().maya
@@ -58,5 +69,25 @@ class FXTask(Task):
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
-
         return [UserDepartments.SIMU, UserDepartments.FX]
+
+
+class MayaFXScene(MayaShotTaskScene):
+
+    _fx = flow.Parent()
+
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        task_name = self._fx.name()
+
+        shot = self._fx.get_shot()
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-' + task_name + ext
