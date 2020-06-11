@@ -1399,10 +1399,8 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                     to_replace = object
                     break
         if not to_replace:
-            print(objects)
             messager(
                 "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
-            cmds.hide(to_replace)
             continue
         visited.add(to_replace)
         replace_object(to_replace, replacer, originals, blend_with_existing, messager, connections_basename)
