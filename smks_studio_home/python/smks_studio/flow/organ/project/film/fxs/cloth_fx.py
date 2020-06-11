@@ -335,9 +335,6 @@ class ClothFX(FXTask):
     HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/cfx'
 
     _cfx_group = flow.Parent(2)
-    active = flow.Param(False).ui(editor='bool')
-
-    casting = flow.Child(FXCasting)
 
     with flow.group('config'):
         preroll = flow.Param(50)

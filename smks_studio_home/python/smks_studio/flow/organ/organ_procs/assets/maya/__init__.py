@@ -1188,7 +1188,7 @@ def copy_missing_attrs(src, dst, messager):
 
 
 def copy_attrs(src, dst, messager):
-    messager('Copying attributes from %r to %r' % (src, dst))
+    messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
 
     import maya.cmds  # @UnresolvedImport
 
@@ -1208,7 +1208,7 @@ def connect_shapes(src, dst, messager, basename=''):
         src_shape = cmds.ls(src, shapes=True) + (cmds.listRelatives(src, shapes=True) or [])
         if src_shape:
             src_shape = src_shape[0]
-            messager('Connect %r to %r' % (dst, src))
+            messager('Connect %r to %r' % (dst.rsplit('|', 1)[-1], src.rsplit('|', 1)[-1]))
             if basename:
                 name = "%s_%s" % (basename, src.rsplit(':', 1)[-1])
             else:
@@ -1317,7 +1317,7 @@ def replace_object(original, new, originals, blend_with_existing, messager, conn
     original_parent = get_shape_parent(original)
     if original_parent:
         new_parent = get_shape_parent(new)
-        if new_parent:
+        if new_parent and new_parent.rsplit(':', 1)[-1] == original_parent.rsplit(':', 1)[-1]:
             messager("Parenting %r to %r" % (new, original_parent))
             try:
                 maya.cmds.parent(new, original_parent)
@@ -1345,7 +1345,7 @@ def process_replacement(to_replace_namespace, replacer_namespace,
                                         replacer_namespace, to_replace_namespace, handle_lo_to_hi)
         to_replace = None
         for object in objects:
-            if object not in visited:
+            if object not in visited and object != replacer:
                 to_replace = object
                 break
         if not to_replace:
@@ -1524,19 +1524,16 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
         messager("\t- %s Connection succeed: %s" % (scalp, message))
 
 
-def bake_hair(export_path, messager):
+def bake_hair(namespace, first, last, export_path, messager):
+    import maya.mel  # @UnresolvedImport
+    import maya.cmds  # @UnresolvedImport
     messager('Exporting Hair Cache to %r' % (export_path,))
 
     samples = 3
-    first, last = get_range(messager)
-
-    import os
-
-    import maya.mel  # @UnresolvedImport
-    import maya.cmds  # @UnresolvedImport
-
     exported = []
-    yeti_nodes = maya.cmds.ls(type='pgYetiMaya')
+
+    nodes = maya.cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
+    yeti_nodes = maya.cmds.ls(nodes, type='pgYetiMaya')
     for yeti_node in yeti_nodes:
         messager('  Baking Yeti Node %r' % (yeti_node,))
         try:

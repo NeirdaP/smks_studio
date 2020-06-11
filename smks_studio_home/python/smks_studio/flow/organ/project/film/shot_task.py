@@ -111,6 +111,9 @@ class ShotTask(Task):
         montage = self.get_montage()
         return montage.get_scene_range()
 
+    def get_range_with_preroll(self):
+        return self.get_montage().get_range_with_preroll()
+
     def get_maya_settings(self):
         return self.get_settings().maya
 

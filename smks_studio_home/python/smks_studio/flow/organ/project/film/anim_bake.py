@@ -51,6 +51,7 @@ class BakeJob(MayaLocalJob):
         attr_sets_to_bake, attr_values_to_store, attr_bake_name = self.get_cfx_sets_to_bake_to_shape()
 
         maya_settings = self.get_maya_settings()
+        first, last = self.get_bake_range()
 
         import smks_studio.flow.organ.organ_procs.assets as assets_module
 
@@ -60,11 +61,12 @@ class BakeJob(MayaLocalJob):
         worker.set_progress(10, NB_STEPS, 'Baking Anim.')
 
         def progress_visitor(percent_progress):
-            worker.set_progress(1 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
+            worker.set_progress(10 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
 
         assets_module.bake_anim(
             maya_settings, anim_scene, alembic_path, alembic_write_path,
             ["*:*_BKSN", "ADDITIONAL_BKSN"], attr_sets_to_bake, attr_values_to_store, attr_bake_name,
+            first, last,
             worker.message, progress_visitor
         )
 
@@ -107,6 +109,9 @@ class BakeJob(MayaLocalJob):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._bake_group.bake_task.archive.trigger_on_validate()
+
+    def get_bake_range(self):
+        return self._bake_group.bake_task.get_range_with_preroll()
 
 
 class SubmitBakeAction(RunJobAction):
