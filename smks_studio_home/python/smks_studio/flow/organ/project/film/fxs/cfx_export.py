@@ -30,12 +30,13 @@ class ExportCFXJob(MayaLocalJob):
         cfx_archive_path = self.get_cfx_archive()
         cfx_archive_write_path = self.get_cfx_archive_write_path()
         cfx_set_patterns = self.get_cfx_set_patterns()
+        start, end = self._group.cfx_task.get_range_with_preroll()
 
         NB_STEPS = 3
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Export...')
         assets_module.export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path,
-                                 cfx_set_patterns, worker.message)
+                                 cfx_set_patterns, start, end, worker.message)
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
