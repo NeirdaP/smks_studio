@@ -17,7 +17,7 @@ from .hair_export import HairCacheFolder, BakeHairGroup
 class OnValidateParams(SmksObject):
     ICON = 'rvs_valid'
 
-    auto_bake = flow.Param(False).ui(editor='bool')
+    auto_bake = flow.Param(True).ui(editor='bool')
     reinit_casting_stage = flow.Param(False).ui(editor='bool')
 
 

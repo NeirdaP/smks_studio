@@ -120,6 +120,8 @@ class BakeHairJob(MayaLocalJob):
     def do_validated_hair_cache(self):
         # if everything when Ok, we validate the exported version.
         hair_cache = self._jobs.hair_task.hair_cache
+        hair_cache.touch()
+        self._jobs.hair_task.touch()
         hair_cache.do_validate_version(self.version.get())
 
 
