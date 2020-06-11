@@ -60,7 +60,8 @@ class InitForCFXSceneJob(MayaLocalJob):
     def get_anim_filter_values(self):
         filters = []
         for item in self._group.cfx_task.casting.mapped_items():
-            filters.append(item.namespace.get())
+            if item.get_usable():
+                filters.append(item.namespace.get())
         return filters
 
     def get_maya_settings(self):

@@ -11,6 +11,11 @@ class FXTask(Task):
     active = flow.Param(False).ui(editor='bool')
     casting = flow.Child(FXCasting)
 
+    def __init__(self, parent, name):
+        super(FXTask, self).__init__(parent, name)
+        if len(self.casting.mapped_names()) == 0:
+            self.casting.add_casting(self.shot.casting)
+
     def get_shot(self):
         return self.shot
 

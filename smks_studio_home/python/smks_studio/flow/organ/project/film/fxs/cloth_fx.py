@@ -256,6 +256,8 @@ class ApplyCastingAction(SmksAction):
         visited = set()
         job = None
         for item in self._cfx_group.casting.mapped_items():
+            if not item.get_usable():
+                continue
             bank_name, asset_type, asset_name, \
             ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
             for_cfx_corresponding = assets_module.ls(asset_name)
@@ -264,22 +266,21 @@ class ApplyCastingAction(SmksAction):
                 assets_module.reload_reference(self._cfx_group.for_cfx.get_direct_read_path(), FOR_CFX_NAMESPACE)
                 if job:
                     job.wait()
-            if item.enabled.get():
-                path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
-                if os.path.isfile(path):
-                    try:
-                        namespace = CFX_SETUP_PREFIX+ref_namespace
-                        new_nodes = assets_module.ensure_is_casted(
-                            bank_name, asset_type, asset_name, ref_index,
-                            namespace, path, namespaced_group=True
-                        )
-                        assets_module.set_smks_attribute(new_nodes, ref_namespace)
-                        assets_module.process_replacement_by_attr(ref_namespace, namespace,
-                                                          False, visited, True, self._log, 'SmksCFX')
-                    except Exception as e:
-                        import traceback
-                        traceback.print_exc()
-                        errors.append('Error Checking Asset ref: %s' % e)
+            path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
+            if os.path.isfile(path):
+                try:
+                    namespace = CFX_SETUP_PREFIX+ref_namespace
+                    new_nodes = assets_module.ensure_is_casted(
+                        bank_name, asset_type, asset_name, ref_index,
+                        namespace, path, namespaced_group=True
+                    )
+                    assets_module.set_smks_attribute(new_nodes, ref_namespace)
+                    assets_module.process_replacement_by_attr(ref_namespace, namespace,
+                                                      False, visited, True, self._log, 'SmksCFX')
+                except Exception as e:
+                    import traceback
+                    traceback.print_exc()
+                    errors.append('Error Checking Asset ref: %s' % e)
 
             if errors:
                 self.fail('\n' + '\n'.join(errors))
@@ -359,11 +360,6 @@ class ClothFX(FXTask):
     init_for_cfx = flow.Child(InitForCFXSceneGroup).ui(hidden=True)
     init_cfx = flow.Child(InitCFXSCeneGroup).ui(hidden=True)
     export_cfx = flow.Child(ExportCFXGroup).ui(hidden=True)
-
-    def __init__(self, parent, name):
-        super(ClothFX, self).__init__(parent, name)
-        if len(self.casting.mapped_names()) == 0:
-            self.casting.add_casting(self._cfx_group._shot.casting)
 
     def get_maya_context(self):
         return self.maya_tools
