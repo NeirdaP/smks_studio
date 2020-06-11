@@ -9,6 +9,26 @@ from smks_kabaret.flow import SmksObject
 class GlobalSettings(SmksObject):
     ICON = "settings"
     shots_start_frame = flow.Param(None)
+    bake_start_frame = flow.Param(None)
+    simulation_preroll = flow.Param(101)
+
+    def reset(self):
+        self.shots_start_frame.set(None)
+        self.bake_start_frame.set(None)
+        self.simulation_preroll.set(101)
+
+    def as_dict(self):
+        ret = dict(
+            shots_start_frame=self.shots_start_frame.get(),
+            bake_start_frame=self.bake_start_frame.get(),
+            simulation_preroll=self.simulation_preroll.get(),
+        )
+        return ret
+
+    def set_settings(self, image_settings):
+        self.shots_start_frame.set(image_settings.shots_start_frame.get())
+        self.bake_start_frame.set(image_settings.bake_start_frame.get())
+        self.simulation_preroll.set(image_settings.simulation_preroll.get())
 
 
 class RenderingSpaceChoice(flow.values.ChoiceValue):

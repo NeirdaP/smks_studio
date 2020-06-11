@@ -355,7 +355,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
 
 def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
-              attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager,
+              attr_sets_to_bake, attr_values_to_store, attr_bake_name, first, last, messager,
               progress_visitor=None):
 
     messager = messager or print_message
@@ -370,10 +370,11 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     maya.open_scene(anim_scene, maya_settings, messager)
     maya.store_namespaces_into_smks_attributes(messager)
     to_bake = maya.bake_sets_to_shape_transforms(attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager)
-    start, end, step, nb_frames = maya.get_bake_range(messager)
+    if first <= 0 and last <= 0:
+        first, last, step, nb_frames = maya.get_bake_range(messager)
     bksn_shapes = maya.get_selection_set_shapes(bksn_set_patterns, skip_layout=True, messager=messager)
     maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager,
-                              progress_visitor=progress_visitor, start=start, end=end)
+                              progress_visitor=progress_visitor, start=first, end=last)
 
     utils.publish_file(alembic_path, '(Re)Baked', True, messager)
 
@@ -418,64 +419,6 @@ def cook_archive(maya_settings, inputs,
 
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
-
-
-def cook_hair_scene(maya_settings, hair_scene, anim_scene, asset_hair_scene, scalp_set_name, asset_name, asset_id, playback_range, messager):
-    messager = messager or print_message
-    
-    from . import maya
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.cook_hair_scene()' % (__name__,))
-
-    messager('====> cook_hair_scene'+repr((maya_settings, hair_scene, anim_scene, asset_hair_scene, scalp_set_name, asset_name, asset_id, playback_range)))
-
-    anim_ns = 'AnimBake'
-    asset_hair_ns = 'Hair'
-
-    ensure_file_exists(hair_scene, True, default_maya_content(hair_scene), messager)
-
-    maya.open_scene(hair_scene, maya_settings, messager)
-    first, last = playback_range
-    maya.set_range(first, last, messager)
-    maya.add_reference(anim_scene, anim_ns, messager)
-    maya.add_reference(asset_hair_scene, asset_hair_ns, messager)
-
-    try:
-        maya.cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, messager)
-    except RuntimeError:
-        maya.save_scene(messager)
-        raise
-
-    maya.save_scene(messager)
-    utils.publish_file(hair_scene, message='Initialized.', also_validate=True, messager=messager)
-
-
-def bake_hair(asset_type, asset_name, asset_namespace, maya_settings,
-              hair_scene, export_path, vrak_basename, also_validate, messager):
-    messager = messager or print_message
-
-    from . import maya
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.bake_hair()' % (__name__,))
-    
-    messager('====> bake_hair'+repr((hair_scene, export_path)))
-    maya.open_scene(hair_scene, maya_settings, messager)
-    exported = maya.bake_hair(export_path, messager)
-
-    vrak_path = os.path.join(export_path, vrak_basename)
-    
-    vrak_content = ['# Vrak Fur Loading\n\n']
-    for cache_path, yeti_node_name in exported:
-        epath = 'ASSETS/%s/%s/%s/FUR_CACHE/%s' % (asset_type, asset_name, asset_namespace, yeti_node_name)
-        vrak_content.extend([
-            "set_kind(%r, 'YetiFurCache')"%(epath,),
-            "set(%r, cache_path=%r)"%(epath, cache_path),
-            "set(%r, user_attribute=%r)"%(epath, asset_name),
-        ])
-    with open(vrak_path, 'w') as fh:
-        fh.write('\n'.join(vrak_content)+'\n')
-    
-    utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
     
 
 def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
