@@ -934,13 +934,14 @@ def _ensure_vray_loaded(messager):
         return
 
 
-def bake(alembic_path, to_bake_set_patterns, with_cams, messager, progress_visitor=None):
+def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, progress_visitor=None):
     messager('Baking Scene.')
 
     import maya.cmds  # @UnresolvedImport
 
     alembic_path = alembic_path.replace('//', '/')
-    start, end, step, nb_frames = get_bake_range(messager)
+    if (end-start) <= 0:
+        start, end, step, nb_frames = get_bake_range(messager)
     shapes = get_selection_set_shapes(to_bake_set_patterns, skip_layout=True, messager=messager)
     if not shapes:
         raise RuntimeError("There is nothing to export ! Please populate %r" % to_bake_set_patterns)

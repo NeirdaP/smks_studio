@@ -582,7 +582,7 @@ def add_selection_to_set(name, messager=None):
     maya.add_selection_to_set(name, messager)
 
 
-def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns, messager):
+def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns, start, end, messager):
 
     messager = messager or print_message
     
@@ -597,6 +597,6 @@ def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patt
 
     maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
     maya.reap_references(messager)
-    maya.bake(cfx_archive_write_path, cfx_set_patterns, with_cams=False, messager=messager)
+    maya.bake(cfx_archive_write_path, cfx_set_patterns, start, end, with_cams=False, messager=messager)
     
     utils.publish_file(cfx_archive_path, '(Re)Baked CFX', True, messager)
