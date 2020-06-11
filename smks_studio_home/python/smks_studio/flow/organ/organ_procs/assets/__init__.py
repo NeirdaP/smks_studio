@@ -128,21 +128,25 @@ def reap_references(messager=None):
 
 
 def process_replacement(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, blend_with_existing, messager=None, connections_basename=''):
+                        visited, blend_with_existing, merge_hierarchy, messager=None,
+                        connections_basename=''):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, blend_with_existing, messager, connections_basename)
+                             delete_existing, visited, blend_with_existing, merge_hierarchy,
+                             messager, connections_basename)
 
 
 def process_replacement_by_attr(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, blend_with_existing, messager=None, connections_basename=''):
+                        visited, blend_with_existing, merge_hierarchy,
+                                messager=None, connections_basename=''):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, blend_with_existing, messager, connections_basename)
+                             delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
+                             connections_basename)
 
 
 def init_nucleus_initial_states(start, messager=None):
@@ -414,8 +418,9 @@ def cook_archive(maya_settings, inputs,
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        maya.process_replacement(to_replace_namespace, replacer_namespace,
-                                 False, visited, False, messager=messager, handle_lo_to_hi=True)
+        maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+                                         False, visited, False, True,
+                                         messager=messager, handle_lo_to_hi=True)
 
     maya.save_scene(messager)
     utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
@@ -451,8 +456,9 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        maya.process_replacement(to_replace_namespace, replacer_namespace,
-                                 False, visited, False, messager=messager, handle_lo_to_hi=True)
+        maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+                                        False, visited, False, True,
+                                         messager=messager, handle_lo_to_hi=True)
 
     maya.save_scene_as(lighting_scene, messager)
 

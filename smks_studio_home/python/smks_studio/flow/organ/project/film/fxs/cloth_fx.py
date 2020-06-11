@@ -276,7 +276,8 @@ class ApplyCastingAction(SmksAction):
                     )
                     assets_module.set_smks_attribute(new_nodes, ref_namespace)
                     assets_module.process_replacement_by_attr(ref_namespace, namespace,
-                                                      False, visited, True, self._log, 'SmksCFX')
+                                                            False, visited, True, False,
+                                                              self._log, 'SmksCFX')
                 except Exception as e:
                     import traceback
                     traceback.print_exc()
