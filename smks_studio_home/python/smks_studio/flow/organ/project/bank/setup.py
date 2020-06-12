@@ -421,9 +421,11 @@ class InitializeShortcut(ActionMirror):
 
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice).watched(True)
 
+    CANCEL, OK = 'Cancel', 'Ok'
+
     def __init__(self, parent, name):
         super(InitializeShortcut, self).__init__(parent, name)
-        self._mirrored = self._task.scene.initialize
+        self._mirrored = self._task.scene.initialize    
 
     def child_value_changed(self, child_value):
         if child_value is self.source:
