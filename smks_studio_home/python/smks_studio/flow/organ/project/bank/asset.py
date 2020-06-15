@@ -466,6 +466,9 @@ class Asset(SmksObject, FolderMixin):
             result=[extra for extra in result if department in extra.departments.get()]
         return [extra.path() for extra in result]
 
+    def is_renderable(self):
+        return isinstance(self, Char) or isinstance(self, Set) or isinstance(self, Prop)
+
 
 class _CrossProjectAssetRef_(Asset.ref_type()):
 

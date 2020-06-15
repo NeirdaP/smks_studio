@@ -121,14 +121,16 @@ class InitializeShadRenderAction(flow.Action):
         publish_message = 'Shad Render Init to default Vrak Stage.'
         filename = self._shad_render.stage.filename.get()
         content = self.get_default_vrak_content()
-        content += '\n' + """
+
+        if self._shad_render.asset.is_renderable():
+            content += '\n' + """
 set_kind(' %(vsl_load_eid)s', 'VSL_Load')
 set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
-""" % dict(
-            vsl_path=vsl_path,
-            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset_type, asset_name),
-            asset_name=asset_name,
-        )
+    """ % dict(
+                vsl_path=vsl_path,
+                vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset_type, asset_name),
+                asset_name=asset_name,
+            )
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
         utils.ensure_reversionned(filename, messager)
