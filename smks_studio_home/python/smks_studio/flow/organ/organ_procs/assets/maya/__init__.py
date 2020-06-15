@@ -5,6 +5,8 @@ from __future__ import absolute_import  # this modules name "maya" clashes w/ "m
 import contextlib
 import os
 
+from six import text_type
+
 from .. import utils
 
 import logging
@@ -925,14 +927,11 @@ def _ensure_vray_loaded(messager):
 
     import maya.cmds  # @UnresolvedImport
 
-    if (
-            not maya.cmds.pluginInfo('vrayformaya', loaded=True, q=True)
-    ):
+    if not maya.cmds.pluginInfo('vrayformaya', loaded=True, q=True):
         messager('  -> Loading VRAY...')
         maya.cmds.loadPlugin('vrayformaya')
     else:
         messager('  -> Already loaded.')
-        return
 
 
 def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, progress_visitor=None):
@@ -1145,9 +1144,9 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
 
     for prefix in ('', ':', '*:'):
         if handle_lo_to_hi and '_hi_' in dag_path:
-            targets.append(replace_namespace(dag_path.replace('_hi_', '_lo_'), original_namespace,
-                                             prefix + target_namespace) + '*')
-        targets.append(replace_namespace(dag_path, original_namespace, prefix + target_namespace + ':*') + '*')
+            targets.append(prefix + replace_namespace(dag_path.replace('_hi_', '_lo_'), original_namespace,
+                                             target_namespace) + '*')
+        targets.append(prefix + replace_namespace(dag_path, original_namespace, target_namespace) + '*')
     print(targets)
     _targets = maya.cmds.ls(targets)
     targets = []
@@ -1586,7 +1585,8 @@ def bake_hair(namespace, first, last, export_path, messager):
             messager('    (%s)' % (cmd,))
             maya.mel.eval(cmd)
         except Exception as e:
-            messager('  !!! WARNING !!! Error baking yeti node %s: %s' % (yeti_node, str(e)))
+            messager('  !!! WARNING !!! Error baking yeti node %s: %s' %
+                     (yeti_node, text_type(e)))
 
     messager('Hair Cache export done.')
     return exported

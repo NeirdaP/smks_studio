@@ -7,7 +7,7 @@ def main(title='SLOP', argv=[]):
     from slop.gui.qt import QtWidgets
     from slop.gui import resources
 
-    qt_app = QtWidgets.QApplication(argv)
+    qt_app = QtWidgets.QApplication(sys.argv)
     slop_app = App(resources, title=title, argv=argv)
 
     w = MainWindow(slop_app, parent=None, title=title)

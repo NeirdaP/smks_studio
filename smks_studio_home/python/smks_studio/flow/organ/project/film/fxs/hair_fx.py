@@ -3,6 +3,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
+from smks_studio.flow.organ.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.project.film.casting import FXCasting
@@ -61,9 +62,22 @@ class BakeHairAction(SmksAction):
         return self._hair.bake_hair.submit.run('')
 
 
+class OpenSceneAction(ActionMirror):
+    ICON = "maya"
+    SHOW_IN_PARENT_INLINE = True
+
+    _hair = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self._mirrored = self._hair.scene.maya_edit
+
+
 class HairFX(FXTask):
     initialize_hair_action = flow.Child(InitializeHairAction).ui(label="Init Hair")
     initialize_scene = flow.Child(InitHairSceneGroup).ui(hidden=True)
+    open_hair = flow.Child(OpenSceneAction).ui(hidden=True)
+
     scene = flow.Child(HairScene)
     maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
 

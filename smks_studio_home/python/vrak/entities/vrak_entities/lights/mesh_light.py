@@ -43,6 +43,7 @@ class NodeToLightMesh(Light, EntityWithTargets):
             name = 'VRAK_MeshLight_' + node.name()
             light_plugin = vray.utils.create('LightMesh', name)
             self.configure_plugin(cook_context, light_plugin)
+            light_plugin.set('enabled', True)
 
             for param in node.params(onlyExisting=True):
                 if param in available_params:

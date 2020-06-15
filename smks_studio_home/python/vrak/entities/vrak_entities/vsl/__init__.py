@@ -268,7 +268,6 @@ class VSL_Load(Util):
 #                exec_context.log('Loaded scene %r'%(name,))
             return scenes
 
-    
     def pre_cook(self, cook_context):
         self._scenes_cache = None
     
