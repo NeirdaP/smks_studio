@@ -792,12 +792,8 @@ set('WCase/VSL_Export', material_shape_pattern='@./sel', settings_pattern='_NONE
 
 set_kind(' %(vsl_export_eid)s/sel', 'Selector_V2')
 set(' %(vsl_export_eid)s/sel', patterns='$%(asset_name)s*')
-
-set_kind(' %(vsl_load_eid)s', 'VSL_Load')
-set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)
 ''' % dict(
             vsl_path=vsl_path,
-            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset_type, asset_name),
             vsl_export_eid='WCase/VSL_Export',
             asset_name=asset_name,
         )]

@@ -113,12 +113,50 @@ class TrashFolder(flow.Action):
         if button is self.CANCEL or not self.confirm.get():
             return
         trash_folder = os.path.join(os.path.dirname(self._folder.path()), ".trash")
+        rvs_trash = os.path.join(os.path.dirname(self._folder.rvs_path()), ".trash")
         try:
-            os.makedirs(trash_folder)
+            os.makedirs(rvs_trash)
         except OSError:
             pass
+        finally:
+            os.chmod(rvs_trash, 0o666)
+
         dst = os.path.join(trash_folder, os.path.basename(self._folder.path()))
-        os.rename(self._folder.path(), dst)
+        if os.path.isdir(dst):
+            i = 2
+            while os.path.isdir('%s_%d' % (dst, i)):
+                i = i + 1
+            dst = '%s_%d' % (dst, i)
+
+        os.makedirs(dst)
+
+        src = self._folder.path()
+
+        for root, dirs, files in os.walk(src):
+            if any(part.startswith('.') or '=' in part for part in root.split(os.sep)):
+                continue
+            dst_root = os.path.join(dst, os.path.relpath(root, src))
+            try:
+                os.makedirs(dst_root)
+            except OSError:
+                pass
+            for element in files:
+                if not element.startswith('.') and '=' not in element:
+                    shutil.copyfile(os.path.join(root, element), os.path.join(dst_root, element))
+        try:
+            shutil.rmtree(src)
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            i = 1
+            src_dir = os.path.dirname(src)
+            src_basename = os.path.basename(src)
+            while os.path.exists(os.path.join(src_dir, '.%s.bck_%d' % (src_basename, i))):
+                i = i + 1
+            bck = os.path.join(src_dir, '.%s.bck_%d' % (src_basename, i))
+            shutil.move(src, bck)
+            shutil.rmtree(bck)
+
         self._folder.touch()
 
         def zip_trash(to_zip=dst):
