@@ -396,8 +396,7 @@ class SaveDefaultChoicesAction(flow.Action):
         self._value.touch()
 
 
-
-def get_render_eids_from_vrak(vrak_path, result_flag):
+def get_render_eids_from_vrak(vrak_path, result_flag=None):
     """
     print Render items id of the vrak stage between result_flag
     :param result_flag:
@@ -406,18 +405,31 @@ def get_render_eids_from_vrak(vrak_path, result_flag):
     import json
 
     from slop.app.script_app import ScriptApp
+    from vrak import scene as vrak_scene
 
     title = 'Get Render Eids'
 
     eids = []
-    slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
-    scene = slop_app.session().stage().scene(refreshed=True)
+    do_reset = False
+    if not vrak_scene.Scene._THE_SCENE:
+        slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
+        scene = slop_app.session().stage().scene(refreshed=True)
+        do_reset = True
+    else:
+        scene = vrak_scene.Scene._THE_SCENE
+
     for item_id, item in scene.items():
         if item.is_active() and item.is_branch_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
             eids.append(item_id)
-    sys.stdout.write(result_flag)
-    sys.stdout.write(json.dumps(eids))
-    sys.stdout.write(result_flag)
+    if result_flag:
+        sys.stdout.write(result_flag)
+        sys.stdout.write(json.dumps(eids))
+        sys.stdout.write(result_flag)
+
+    if do_reset:
+        vrak_scene.reset()
+        del slop_app
+    return eids
 
 
 class UpdateEidsFromVrakAction(flow.Action):
@@ -453,16 +465,22 @@ class UpdateEidsFromVrakAction(flow.Action):
         eids = []
         stage_path = stage.get_valid_filename()
         if os.path.isfile(stage_path):
-            env = stage.vrak_edit.get_environment_dict('')
-            def_script, call_script = get_call_script(get_render_eids_from_vrak, vrak_path=stage_path, result_flag=RESULT_FLAG)
             try:
-                result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
-                                              stderr=subprocess.STDOUT)
-                result = str(result).split(RESULT_FLAG)[-2]
-            except subprocess.CalledProcessError:
-                sys.stderr.write("Get render eids failed !\n")
+                import maya.cmds
+            except:
+                env = stage.vrak_edit.get_environment_dict('')
+                def_script, call_script = get_call_script(get_render_eids_from_vrak, vrak_path=stage_path, result_flag=RESULT_FLAG)
+                try:
+                    result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
+                                                  stderr=subprocess.STDOUT)
+                    result = str(result).split(RESULT_FLAG)[-2]
+                except subprocess.CalledProcessError:
+                    sys.stderr.write("Get render eids failed !\n")
+                else:
+                    eids = json.loads(result)
             else:
-                eids = json.loads(result)
+                os.environ.update(stage.vrak_edit.get_environment_dict(''))
+                eids = get_render_eids_from_vrak(stage_path)
         if eids:
             eids_value.defaults.set(' '.join(set(eids_value.get_default() + eids)))
             eids_value.touch()

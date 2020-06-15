@@ -78,23 +78,43 @@ class AmbiantOcclusionSurfaceShader(VrayShadingNetwork):
         'matte_color': 'TexAColorOp',
         'matte_transp': 'TexAColorOp',
     }
-    _QUALITY_NAMES = ['Fast&Dirty', 'Fast', 'Ok', 'Good', 'Clean&Slow']
-    _QUALITY_VALUES = [4, 8, 16, 32, 64]
-    
-    _RADIUS_NAMES = ['Tiny', 'Small', 'Normal', 'Wide', 'Your Sister']
-    _RADIUS_VALUES = [2, 10, 20, 80, 180]
-    
-    quality = ChoiceParam(_QUALITY_NAMES, _QUALITY_NAMES[3])
-    radius = ChoiceParam(_RADIUS_NAMES, _RADIUS_NAMES[2])
+    QUALITIES = {
+        'Fast&Dirty': 4,
+        'Fast': 8,
+        'Ok': 16,
+        'Good': 32,
+        'Clean&Slow': 64
+    }
+
+    RADIUS = {
+        'Tiny': 2,
+        'Small': 10,
+        'Normal': 20,
+        'Wide': 80,
+        'Your Sister': 180
+    }
+
+    quality = Param(list(QUALITIES.keys())[3])
+    radius = Param(list(RADIUS.keys())[2])
     
     def _get_quality(self):
         q_name = self.quality
-        return dict(zip(self._QUALITY_NAMES, self._QUALITY_VALUES))[q_name]
-        
+        if q_name in self.QUALITIES:
+            return self.QUALITIES[q_name]
+        try:
+            return float(q_name)
+        except (ValueError, TypeError):
+            return list(self.QUALITIES.values())[3]
+
     def _get_radius(self):
         r_name = self.radius
-        return dict(zip(self._RADIUS_NAMES, self._RADIUS_VALUES))[r_name]
-    
+        if r_name in self.RADIUS:
+            return self.RADIUS[r_name]
+        try:
+            return float(r_name)
+        except (ValueError, TypeError):
+            return list(self.RADIUS.values())[2]
+
     def _create_texture(self, cook_context):
         vray = cook_context.get_vray()
         
