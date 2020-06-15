@@ -5,7 +5,7 @@ from __future__ import absolute_import  # this modules name "maya" clashes w/ "m
 import contextlib
 import os
 
-from six import text_type
+from six import text_type as unicode
 
 from .. import utils
 
@@ -1571,10 +1571,10 @@ def bake_hair(namespace, first, last, export_path, messager):
             if maya.cmds.getAttr(yeti_node_tr + '.visibility') is not True:
                 continue
             short_name = yeti_node.split(':', 1)[-1]
-            ppath = export_path + '/' + short_name
+            ppath = os.path.join(export_path, short_name)
             if not os.path.exists(ppath):
                 os.makedirs(ppath)
-            cache_name = ppath + '/' + short_name + '.%04d.fur'
+            cache_name = os.path.join(ppath, short_name + '.%04d.fur')
             cache_name = cache_name.replace('\\', '/')
             exported.append((cache_name, short_name))
             maya.cmds.setAttr(yeti_node + '.fileMode', 0)
@@ -1584,9 +1584,15 @@ def bake_hair(namespace, first, last, export_path, messager):
             )
             messager('    (%s)' % (cmd,))
             maya.mel.eval(cmd)
-        except Exception as e:
-            messager('  !!! WARNING !!! Error baking yeti node %s: %s' %
-                     (yeti_node, text_type(e)))
+        except Exception as err:
+            import traceback
+            traceback.print_exc()
+            try:
+                error_msg = unicode(err.message, 'latin-1')
+            except AttributeError:
+                error_msg = unicode(err)
+            messager(u'  !!! WARNING !!! Error baking yeti node %s: %s' %
+                     (yeti_node, error_msg))
 
     messager('Hair Cache export done.')
     return exported
