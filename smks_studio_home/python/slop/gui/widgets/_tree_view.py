@@ -74,6 +74,7 @@ class DNDTree(QtWidgets.QTreeView):
 
     def handle_expanded(self, index):
         if self.shift_modifier:
+            self.shift_modifier = False
             if self.isExpanded(index):
                 self.expandRecursively(index)
 
