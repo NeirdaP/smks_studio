@@ -139,81 +139,17 @@ class CreateCFXExportSetAction(SmksAction):
         return self.get_result(close=True)
 
 
-def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action, play_bab_action,
-                           explore_action, publish_blast_action, default_camera, local_path, scene_path):
-    from smks_studio.flow.organ.organ_procs.maya import playblast_gui as maya_playblast_gui
-
-    maya_playblast_gui.show_panel(montage_range_value, play_seq_action, play_movie_action,
-                                  play_bab_action, explore_action, publish_blast_action,
-                                  default_camera, local_path, scene_path)
-
-
-class PlayBlastPlaySeqAction(PDPlayer):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-class PlayBlastPlayMovAction(VLC):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-# copied from anim.py
-class PlayBABAction(MrViewerBABs):
-
-    def _get_bab_center_shot(self):
-        return self._item._anim.shot
-
-    def _get_shot_valid_blast_path(self, shot):
-        blast_folder = shot.anim.blast.folder.dirname.get()
-        d, b = os.path.split(blast_folder)
-        return os.path.normpath(
-            os.path.join(
-                d,
-                'VALID=' + b,
-                b.split('-', 1)[0] + '-anim_blasts.#.png'
-            )
-        )
-
-    def _get_shot_sound(self, shot):
-        return None
-
-    def _get_blast_seq_path(self, blast_path):
-        name = os.path.basename(
-            os.path.normpath(
-                os.path.join(
-                    blast_path, '..', '..'
-                )
-            )
-        )
-        return os.path.join(blast_path, name + '.#.png')
-
-    def _get_reel_folder(self, path):
-        if not os.path.isdir(path):
-            # when it's a movie....
-            path = os.path.dirname(path)
-        reels = os.path.join(os.path.dirname(path), 'REELS')
-        if not os.path.exists(reels):
-            os.makedirs(reels)
-        return reels
-
-
-class PlayBlastExploreAction(ExploreEditAction):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
 class ShowCFXPlayBlastManager(ShowPlayBlastManager):
     _task = flow.Parent(2)
 
     def get_scene(self):
         return self._task.cfx
+
+    def compute_child_value(self, child_value):
+        if child_value == self.montage_range:
+            self.montage_range.set(self._anim.get_montage().get_range_with_preroll())
+        else:
+            super(ShowPlayBlastManager, self).compute_child_value(child_value)
 
 
 class ApplyCastingAction(SmksAction):
