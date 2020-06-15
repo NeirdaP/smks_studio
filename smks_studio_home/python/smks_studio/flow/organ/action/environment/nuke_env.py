@@ -99,7 +99,6 @@ class NukeEnvironment(Environment):
         import socket  # socket is imported from native Lib
 
         python_dir = os.path.dirname(os.path.dirname(socket.__file__))
-        logging.getLogger('kabaret.smks_studio.nuke').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
             if python_dir not in path
@@ -171,7 +170,6 @@ class MariEnvironment(Environment):
         import socket  # socket is imported from native Lib
 
         python_dir = os.path.dirname(os.path.dirname(socket.__file__))
-        logging.getLogger('kabaret.smks_studio.nuke').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
             if python_dir not in path
