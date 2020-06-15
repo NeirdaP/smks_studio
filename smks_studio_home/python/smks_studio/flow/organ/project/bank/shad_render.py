@@ -59,39 +59,35 @@ class InitializeShadRenderAction(flow.Action):
     ICON = 'init-file'
     _shad_render = flow.Parent()
 
+    init_vsl = flow.BoolParam(True)
+
     INIT_EMTPY_TXT = 'Initialize empty Stage'
     RESET_EMPTY_TXT = 'Reset to empty Stage'
+    CANCEL = 'Cancel'
 
     def get_buttons(self):
         self.message.set('')
         stage = self._shad_render.stage
         if stage.exists.get():
             self.message.set('Vrak Stage exists.\nConfirm re-initialization?')
-            return [self.RESET_EMPTY_TXT]
+            return [self.CANCEL, self.RESET_EMPTY_TXT]
         else:
             self.message.set('Vrak Stage does not exists.')
-            return [self.INIT_EMTPY_TXT]
+            return [self.CANCEL, self.INIT_EMTPY_TXT]
 
     def needs_dialog(self):
         return True
 
     def run(self, button):
-        if button == self.RESET_EMPTY_TXT:
-            try:
-                self.init_stage(force=True)
-            except Exception as err:
-                self.message.set('Error: %s' % (err,))
-                return self.get_result(close=False)
-        elif button == self.INIT_EMTPY_TXT:
-            try:
-                self.init_stage(force=False)
-            except Exception as err:
-                self.message.set('Error: %s' % (err,))
-                return self.get_result(close=False)
-        else:
-            self.message.set('Unknown button')
+        if button == self.CANCEL:
+            return
+        if self.init_vsl:
+            self.do_init_vsl(button == self.RESET_EMPTY_TXT)
+        try:
+            self.init_stage(force=button == self.RESET_EMPTY_TXT)
+        except Exception as err:
+            self.message.set('Error: %s' % (err,))
             return self.get_result(close=False)
-        self._shad_render.touch()
         return self.get_result(goto=self._shad_render.oid())
     
     def get_default_vrak_content(self):
@@ -113,15 +109,26 @@ class InitializeShadRenderAction(flow.Action):
     
     def init_stage(self, force):
         from smks_studio.flow.organ.organ_procs import utils as utils
-        self.init_vsl(force)
         if not force:
             if self._shad_render.stage.exists.get():
                 self._shad_render.log.add_entry('Initialize', 'Stage Init Aborted: vrak stage exists!')
                 return
-        
+
+        vsl_path = self._shad_render.vsl.filename.get()
+        asset_type = self._shad_render.asset.asset_type_name()
+        asset_name = self._shad_render.asset.name()
+
         publish_message = 'Shad Render Init to default Vrak Stage.'
         filename = self._shad_render.stage.filename.get()
         content = self.get_default_vrak_content()
+        content += '\n' + """
+set_kind(' %(vsl_load_eid)s', 'VSL_Load')
+set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
+""" % dict(
+            vsl_path=vsl_path,
+            vsl_load_eid='ASSETS/%s/%s/SHADING/VSL_Load' % (asset_type, asset_name),
+            asset_name=asset_name,
+        )
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
         utils.ensure_reversionned(filename, messager)
@@ -130,7 +137,7 @@ class InitializeShadRenderAction(flow.Action):
         # This must be called because smks_studio.organ has validated the scene outside the flow:
         self._shad_render.stage.trigger_on_validate()
 
-    def init_vsl(self, force):
+    def do_init_vsl(self, force):
         from smks_studio.flow.organ.organ_procs import utils as utils
         if not force:
             if self._shad_render.vsl.exists.get():
