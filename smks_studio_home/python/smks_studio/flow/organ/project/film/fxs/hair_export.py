@@ -108,11 +108,8 @@ class BakeHairJob(MayaLocalJob):
             fh.write('\n'.join(vrak_content) + '\n')
 
         utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
-
-        # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-        if also_validate:
-            worker.action.do_validated_hair_cache()
+        self._jobs.hair_task.hair_cache.touch()
+        self._jobs.hair_task.touch()
 
     def get_maya_settings(self):
         return self._jobs.hair_task.get_settings().get_maya_settings_dict()
