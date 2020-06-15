@@ -34,6 +34,14 @@ class TreeViewEventFilter(QtCore.QObject):
     def set_command(self, key, callback):
         self._keys[key] = callback
 
+
+def expand_recursively(tree, node_index, expand=True):
+    for row in range(tree.model().rowCount(node_index)):
+        child = node_index.child(row, 0)
+        tree.setExpanded(child, expand)
+        expand_recursively(tree, child, expand)
+
+
 class DNDTree(QtWidgets.QTreeView):
 
     itemClicked = QtCore.Signal(QtGui.QMouseEvent, QtCore.QModelIndex)
@@ -75,8 +83,7 @@ class DNDTree(QtWidgets.QTreeView):
     def handle_expanded(self, index):
         if self.shift_modifier:
             self.shift_modifier = False
-            if self.isExpanded(index):
-                self.expandRecursively(index)
+            expand_recursively(self, index, self.isExpanded(index))
 
 
 class TreeView(QtWidgets.QWidget, ViewMixin):
