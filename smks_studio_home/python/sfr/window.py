@@ -168,7 +168,6 @@ class Window(QtWidgets.QMainWindow):
         self.centralWidget().layout().addWidget(self.replacement_widget, stretch=15)
         self.centralWidget().layout().addWidget(buttons, stretch=10)
 
-
     def make_named_box(self, parent_widget, widget, name):
         box = QtWidgets.QWidget(parent_widget)
         box.setLayout(QtWidgets.QVBoxLayout())
@@ -276,19 +275,23 @@ class Window(QtWidgets.QMainWindow):
                     os.makedirs(os.path.dirname(destination.path))
                 except OSError:
                     pass
-                result = ''
                 try:
-                    with open(destination.path, 'wb') as fs:
+                    with open(destination.path, 'w') as fs:
                         result = source.finder.result()
                         if result:
-                            fs.write(source.finder.result().encode('latin-1'))
-                    if not result:
+                            fs.write(result)
+                        else:
+                            fs.close()
+                            raise RuntimeError("Cannot process replacement in %r" % source.path)
+                except (UnicodeError, OSError) as e:
+                    print(str(e))
+                    try:
+                        print("Copy without replacement")
                         shutil.copyfile(source.path, destination.path)
+                    except Exception as e:
+                        print(str(e))
                 except Exception as e:
-                    QtWidgets.QMessageBox.information(self, "Error !", "Error with %s\n%s" % (destination.path, str(e)))
-                    self.set_progress(1)
-                    self.progress_bar.hide()
-                    return False
+                    print(str(e))
             time.sleep(0.3)  # let the time to abort if wanted
             i = i + 1
         self.progress_bar.setLabelText("Saving Files...")
