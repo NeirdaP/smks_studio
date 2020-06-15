@@ -564,6 +564,16 @@ class RenderChannelZDepth(_VraySettingEntity):
 
 
 @VrayPluginFactory.register
+class RenderChannelDenoiser(_VraySettingEntity):
+    name = Param("denoiser")
+    enableDeepOutput = BoolParam(True)
+    strength = Param(1)
+    radius = Param(10)
+    use_gpu = BoolParam(1)
+    generate_render_elements = BoolParam(True)
+
+
+@VrayPluginFactory.register
 class RenderChannelVelocity(_VraySettingEntity):
     name = Param("velocity")
     clamp_velocity = Param(0)
@@ -628,36 +638,33 @@ class RenderChannelLightsFull(UtilWithTargets):
         7: 'indirect_spec'
     })
 
+    name = Param('Lights_Full')
     targets = Param('*')
-
-    def _create_light_select(self, cook_context, vray, for_light, i):
-        try:
-            for_light.get("channels_full")
-        except:  # cannot set channel on this light
-            return
-        light_selects = []
-
-        light_name = for_light.name().rsplit('|', 1)[-1]
-        for value, mode in self.available_modes.items():
-            name = 'VRAK_lightSelect_%s_%s' % (light_name, mode)
-            light_select = vray.utils.create('RenderChannelLightSelect',
-                                             name)  # Todo: should we check it does not already exists?
-            if light_select:
-                light_select.set('name', 'light_%s_%s' % (light_name, mode))
-                light_select.set('light_select_mode', value)
-                light_selects.append(light_select)
-            else:
-                cook_context.log("Cannot create RenderChannelLightSelect %s" % name)
-
-        for_light.set("channels", light_selects)
 
     def post_cook(self, cook_context):
         vray = cook_context.get_vray()
 
         all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*')
 
+        light_selects = []
+
+        for value, mode in self.available_modes.items():
+            name = 'VRAK_LightSelect_%s_%s' % (self.name, mode)
+            light_select = vray.utils.create('RenderChannelLightSelect',
+                                             name)  # Todo: should we check it does not already exists?
+            if light_select:
+                light_select.set('name', '%s_%s' % (self.name, mode))
+                light_select.set('light_select_mode', value)
+                light_selects.append(light_select)
+            else:
+                cook_context.log("Cannot create RenderChannelLightSelect %s" % name)
+
         for i, light in enumerate(all_lights):
-            self._create_light_select(cook_context, vray, light, i)
+            try:
+                light.get("channels")
+            except:  # cannot set channel on this light
+                continue
+            light.set("channels", light_selects)
 
 
 @VrayPluginFactory.register
