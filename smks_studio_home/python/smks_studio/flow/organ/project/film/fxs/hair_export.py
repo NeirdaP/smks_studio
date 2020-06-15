@@ -34,6 +34,12 @@ class BakeHairJob(MayaLocalJob):
 
     def get_export_path(self, ):
         hair_cache = self._jobs.hair_task.hair_cache
+        try:
+            os.makedirs(hair_cache.path())
+        except:
+            pass
+        else:
+            hair_cache.do_add_to_reversion()
         version = self.version.get()
         return hair_cache.get_version_path(version=version, in_repo=True)
 
