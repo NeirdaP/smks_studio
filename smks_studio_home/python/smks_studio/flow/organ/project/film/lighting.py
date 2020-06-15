@@ -565,7 +565,7 @@ class CreateHairSetsAction(HairToolAction):
             except AttributeError:
                 if not maya.cmds.attributeQuery('vrayUserAttributes', node=groupe_name, exists=True):
                     maya.cmds.addAttr(groupe_name, ln='vrayUserAttributes', dt="string")
-            maya.cmds.setAttr(groupe_name+'.vrayUserAttributes', name, type='string')
+            maya.cmds.setAttr(groupe_name+'.vrayUserAttributes', name+'_hair=sel', type='string')
         if not maya.cmds.objExists(hair_set_name):
             maya.cmds.sets('HAIR', scalp_set, n=hair_set_name)
 
@@ -687,9 +687,14 @@ class CastingVrakStage(VrakStage):
         for stage in casting.get_casted_vrak_stages():
             add_stage(stage)
 
-        for hair in self._lighting.shot.fx.hair_fx.hair_fx_map.mapped_items():
-            for stage in hair.get_shad_hair_stages():
-                add_stage(stage)
+        try:
+            self._lighting.shot.fx.hair_fx
+        except AttributeError:
+            pass
+        else:
+            for hair in self._lighting.shot.fx.hair_fx.hair_fx_map.mapped_items():
+                for stage in hair.get_shad_hair_stages():
+                    add_stage(stage)
 
         content.append('\n# - Film override Stages')
         shared_vrak = film.shared_vrak

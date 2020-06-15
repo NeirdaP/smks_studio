@@ -1,11 +1,5 @@
-'''
-
-
-'''
-
-
-
 from .abstract_app import AbstractApp
+
 
 class ScriptApp(AbstractApp):
     

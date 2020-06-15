@@ -212,16 +212,20 @@ class CookJob(MayaLocalJob):
                 inputs.append(
                     {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
 
-        cloth_fxs = self._cook_group.bake_task.shot.fx.cloth_fx.cloth_fx_map
-        for cloth_fx in cloth_fxs.mapped_items():  # no more valid
-            if cloth_fx.active.get():
-                namespaced_cfx = cloth_fx.name()
-                if os.path.isfile(cloth_fx.cfx_export.get_direct_read_path()):
-                    inputs.append(
-                        {'path': cloth_fx.cfx_export.get_direct_read_path(), 'position': (0, 0, 0),
-                         'namespace': namespaced_cfx}
-                    )
-                    replacements.append(('', namespaced_cfx))
+        try:
+            cloth_fxs = self._cook_group.bake_task.shot.fx.cloth_fx.cloth_fx_map
+        except AttributeError:
+            pass
+        else:
+            for cloth_fx in cloth_fxs.mapped_items():  # no more valid
+                if cloth_fx.active.get():
+                    namespaced_cfx = cloth_fx.name()
+                    if os.path.isfile(cloth_fx.cfx_export.get_direct_read_path()):
+                        inputs.append(
+                            {'path': cloth_fx.cfx_export.get_direct_read_path(), 'position': (0, 0, 0),
+                             'namespace': namespaced_cfx}
+                        )
+                        replacements.append(('', namespaced_cfx))
 
         return inputs, replacements
     

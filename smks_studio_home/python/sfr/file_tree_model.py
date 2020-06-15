@@ -195,7 +195,7 @@ class FileNode(object):
         if not self.cache:
             if self.is_file():
                 try:
-                    with codecs.open(self.path, encoding='latin-1') as fs:
+                    with codecs.open(self.path, encoding='utf-8') as fs:
                         try:
                             self.cache = fs.read()
                             self.cache = unicode(self.cache)
