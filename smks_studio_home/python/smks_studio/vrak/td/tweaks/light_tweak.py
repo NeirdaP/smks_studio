@@ -81,6 +81,7 @@ class Sun_Light_Tweak(Light_Tweak):
 
     targets = Param()
 
+    color = Param()
     intensity_multiplier = Param()
     size_multiplier = Param()
     invisible = Param()
