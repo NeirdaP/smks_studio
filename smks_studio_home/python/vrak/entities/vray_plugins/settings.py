@@ -648,12 +648,12 @@ class RenderChannelLightsFull(UtilWithTargets):
 
         light_selects = []
 
+        pass_name = str(self.name)
         for value, mode in self.available_modes.items():
-            name = 'VRAK_LightSelect_%s_%s' % (self.name, mode)
-            light_select = vray.utils.create('RenderChannelLightSelect',
-                                             name)  # Todo: should we check it does not already exists?
+            name = 'VRAK_LightSelect_%s_%s' % (pass_name, mode)
+            light_select = vray.utils.create('RenderChannelLightSelect', name)
             if light_select:
-                light_select.set('name', '%s_%s' % (self.name, mode))
+                light_select.set('name', '%s_%s' % (pass_name, mode))
                 light_select.set('light_select_mode', value)
                 light_selects.append(light_select)
             else:
@@ -661,10 +661,10 @@ class RenderChannelLightsFull(UtilWithTargets):
 
         for i, light in enumerate(all_lights):
             try:
-                light.get("channels")
+                current_lights_selects = light.get("channels") or []
             except:  # cannot set channel on this light
                 continue
-            light.set("channels", light_selects)
+            light.set("channels", current_lights_selects+light_selects)
 
 
 @VrayPluginFactory.register
