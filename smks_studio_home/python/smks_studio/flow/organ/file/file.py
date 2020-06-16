@@ -1031,8 +1031,10 @@ class InjectFileAction(SmksAction):
         if not os.path.isfile(src):
             self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
+        if not self._file.is_reversionned.get():
+            self._file.do_add_to_reversion()
         shutil.copyfile(src, self._file.path())
-
+        self._file.touch()
 
 
 class File(SmksObject, FileMixin):
