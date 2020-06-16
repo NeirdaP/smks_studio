@@ -706,7 +706,7 @@ def bake_static_cache(bksn_static_set_name, static_cache, messager):
 def set_smks_attribute(nodes, ref_namespace):
     import maya.cmds  # @UnresolvedImport
 
-    for node in maya.cmds.ls(nodes, transforms=True):
+    for node in (maya.cmds.ls(nodes, transforms=True, geometry=True)):
         if not maya.cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
             maya.cmds.addAttr(node, ln='smks_asset_namespace', dt="string")
             maya.cmds.setAttr(node + '.smks_asset_namespace', e=True, channelBox=True)
@@ -1208,10 +1208,10 @@ def copy_attrs(src, dst, messager):
 def connect_shapes(src, dst, messager, basename=''):
     import maya.cmds as cmds
 
-    dst_shape = cmds.ls(dst, shapes=True) + (cmds.listRelatives(dst, shapes=True) or [])
+    dst_shape = cmds.ls([dst]+cmds.listRelatives(dst, parent=True), transforms=True)
     if dst_shape:
         dst_shape = dst_shape[0]
-        src_shape = cmds.ls(src, shapes=True) + (cmds.listRelatives(src, shapes=True) or [])
+        src_shape = cmds.ls([src]+cmds.listRelatives(src, parent=True), transforms=True)
         if src_shape:
             src_shape = src_shape[0]
             messager('Connect %r to %r' % (dst.rsplit('|', 1)[-1], src.rsplit('|', 1)[-1]))
@@ -1220,8 +1220,9 @@ def connect_shapes(src, dst, messager, basename=''):
             else:
                 name = src.rsplit(':', 1)[-1]
             try:
-                blendshapes = cmds.blendShape(src_shape, dst_shape, name=name,
-                                              automatic=True, tc=0, origin='world', en=1)
+                cmds.select(src_shape)
+                cmds.select(dst_shape, add=True)
+                blendshapes = cmds.blendShape(name=name, automatic=True, tc=0, origin='world', en=1)
                 cmds.setAttr(blendshapes[0] + '.weight[0]', 1)
             except RuntimeError:
                 import traceback
@@ -1315,7 +1316,7 @@ def replace_object(original, new, originals, blend_with_existing, merge_hierarch
 
     messager("Replace %r by %r" % (original, new))
 
-    if maya.cmds.ls(new, shapes=True):
+    if maya.cmds.ls(new, geometry=True):
         if blend_with_existing:
             connect_shapes(original, new, messager, connections_basename)
     else:
@@ -1355,6 +1356,7 @@ def process_replacement(to_replace_namespace, replacer_namespace,
 
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     originals = set()
+    unmatch = []
     for replacer in replacer_list:
         objects = find_matching_objects(replacer,
                                         replacer_namespace, to_replace_namespace, handle_lo_to_hi)
@@ -1364,8 +1366,7 @@ def process_replacement(to_replace_namespace, replacer_namespace,
                 to_replace = object
                 break
         if not to_replace:
-            messager(
-                "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
+            unmatch.append((replacer, to_replace_namespace))
             continue
         visited.add(to_replace)
         replace_object(to_replace, replacer, originals, blend_with_existing, merge_hierarchy,
@@ -1374,6 +1375,10 @@ def process_replacement(to_replace_namespace, replacer_namespace,
             cmds.delete(to_replace)
         else:
             cmds.hide(to_replace)
+    if unmatch:
+        messager("Warning: Cannot find corresponding object:\n-%s" %
+                 "\n-".join("%r in namespace %r" % (replacer, to_replace_namespace)
+                            for (replacer, to_replace_namespace) in unmatch))
 
 
 def get_smks_attribute(object, max_level=3):
@@ -1412,22 +1417,26 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
     replacer_list = list(get_shapes(replacer_list, messager))
     replacer_list = replacer_list + (cmds.listRelatives(replacer_list, parent=True, path=True) or [])
+    unmatch = list()
 
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
     for replacer in replacer_list:
         objects = find_matching_objects(replacer, replacer_namespace, '', handle_lo_to_hi)
+        if not objects:
+            continue
+
         to_replace = None
         smks_attribute = to_replace_namespace
         if not smks_attribute:
             smks_attribute = get_smks_attribute(replacer)
+
         for object in objects:
             if object not in visited and object != replacer:
                 if check_smks_attribute(object, smks_attribute):
                     to_replace = object
                     break
         if not to_replace:
-            messager(
-                "Warning: Cannot find corresponding object for %r in namespace %r" % (replacer, to_replace_namespace))
+            unmatch.append((replacer, to_replace_namespace))
             continue
         visited.add(to_replace)
         replace_object(to_replace, replacer, visited, blend_with_existing, merge_hierarchy,
@@ -1436,6 +1445,10 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
             cmds.delete(to_replace)
         else:
             cmds.hide(to_replace)
+    if unmatch:
+        messager("Warning: Cannot find corresponding object:\n-%s" %
+                 "\n-".join("%s in namespace %s" % (replacer, to_replace_namespace)
+                            for (replacer, to_replace_namespace) in unmatch))
 
 
 def init_nucleus_initial_states(start, messager):

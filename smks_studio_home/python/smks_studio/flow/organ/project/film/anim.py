@@ -203,6 +203,8 @@ class SubmitUpdateRumbaAction(SubmitInitializeRumbaAction):
 
 class InitAnimJob(MayaLocalJob):
     _anim = flow.Parent(2)
+
+    start_frame = flow.Param('')
     validate = flow.Param(False).ui(editor="bool", editable=False)
 
     def get_environment_namespace(self):
@@ -215,6 +217,10 @@ class InitAnimJob(MayaLocalJob):
 
         anim_scene = self.get_anim_scene()
         first, last = self.get_anim_first_last()
+        if self.start_frame.get():
+            start = int(self.start_frame.get())
+            last = start + last - first
+            first = start
         asset_infos = self.get_casting_asset_infos()
 
         maya_settings = self.get_maya_settings()
