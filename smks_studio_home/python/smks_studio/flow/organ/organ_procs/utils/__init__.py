@@ -318,7 +318,7 @@ def ensure_folder_version_exists(path, version, messager):
                                 None, True, path, err_msg
                             )
                             )
-        time.sleep(1.5)
+        time.sleep(0.5)
         err_msg, ok = client.publish(rev_message)
         if not ok:
             raise Exception(err_msg)
@@ -328,7 +328,11 @@ def ensure_folder_version_exists(path, version, messager):
         version_path = get_at_version(path, version, messager)
         ensure_folder_usable(version_path)
 
-    return get_at_version(path, versions[0], messager)
+    versionned_path = get_at_version(path, versions[0], messager)
+
+    while not os.path.exists(versionned_path):
+        time.sleep(1)
+    return versionned_path
 
 
 def get_version_message(path, version, messager):
