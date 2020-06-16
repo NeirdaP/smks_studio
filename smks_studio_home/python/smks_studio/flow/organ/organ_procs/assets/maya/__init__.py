@@ -544,7 +544,9 @@ def reload_reference(ref_scene_path, namespace, messager):
         return add_reference(ref_scene_path, namespace, messager)
     else:
         node = maya.cmds.referenceQuery(ref_scene_path, referenceNode=True)
-        return maya.cmds.file(ref_scene_path, loadReference=node)
+        maya.cmds.file(ref_scene_path, unloadReference=node)
+        maya.cmds.file(ref_scene_path, loadReference=node)
+        return maya.cmds.file(ref_scene_path, selectAll=True)
 
 
 def import_file(scene_path, namespace, messager, preserve_references=False):
@@ -589,7 +591,6 @@ def filter_scene(to_keep, messager):
             pass
         else:
             if not matching_objects:
-                print("Cannot find %r" % object)
                 continue
             for match in maya.cmds.ls(matching_objects, long=True):
                 object_path = ''
@@ -1147,7 +1148,6 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
             targets.append(prefix + replace_namespace(dag_path.replace('_hi_', '_lo_'), original_namespace,
                                              target_namespace) + '*')
         targets.append(prefix + replace_namespace(dag_path, original_namespace, target_namespace) + '*')
-    print(targets)
     _targets = maya.cmds.ls(targets)
     targets = []
     dag_namespace = dag_path.rsplit(':', 1)[0]
@@ -1397,7 +1397,6 @@ def get_smks_attribute(object, max_level=3):
 
 
 def check_smks_attribute(object, value):
-    print(object, get_smks_attribute(object), value)
     return get_smks_attribute(object) == value
 
 
@@ -1487,7 +1486,11 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
 
     if delete_others:
         messager('Deleting %i other shape(s)...' % (len(unmatches),))
+
+        parents = set(maya.cmds.listRelatives(unmatches, parent=True, f=True))
         maya.cmds.delete(unmatches)
+        for parent in parents:
+            clean_unsed_transforms(parent)
 
     return matches
 

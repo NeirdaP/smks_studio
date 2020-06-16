@@ -199,7 +199,7 @@ class ApplyCastingAction(SmksAction):
             for_cfx_corresponding = assets_module.ls(asset_name)
             if not for_cfx_corresponding and not job:
                 job = self._cfx_group.init_for_cfx.submit.run_without_confirm(also_init_cfx=False)
-                assets_module.reload_reference(self._cfx_group.for_cfx.get_direct_read_path(), FOR_CFX_NAMESPACE)
+                assets_module.reload_reference(self._cfx_group.for_cfx.path(), FOR_CFX_NAMESPACE)
                 if job:
                     job.wait()
             path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()

@@ -91,8 +91,7 @@ class VrakEdit(EditAction):
         args = [
             '-c', (
                 'import sys, os; '
-                'sys.path = [ p for p in sys.path if "Maya" not in p ]; ' # ugly workaround for Flak to work after maya launched
-                'print(sys.path);'
+                'sys.path = [ p for p in sys.path if "Maya" not in p ]; '
                 'import slop.gui.standalone as GUI; '
                 'GUI.main("Vrak", %r)' % (
                     [self._get_edited_path(button)]
