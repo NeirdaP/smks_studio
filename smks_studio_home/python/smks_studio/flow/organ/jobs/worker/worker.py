@@ -150,7 +150,6 @@ class WorkerSession(KabaretSession):
         self.logger.debug("End LOGGING %r\n" % self._log_filename)
         sys.stdout.write("End LOGGING\n")
         sys.stdout = self._orig_stdout
-        self._log_fh.flush()
         self._log_fh.close()
         self._log_fh = None
         self._stdout = None

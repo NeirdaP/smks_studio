@@ -26,6 +26,8 @@ class ExportCFXJob(MayaLocalJob):
 
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
+        import smks_studio.flow.organ.organ_procs.utils as utils
+
         cfx_scene = self.get_cfx_scene()
         cfx_archive_path = self.get_cfx_archive()
         cfx_archive_write_path = self.get_cfx_archive_write_path()
@@ -37,10 +39,8 @@ class ExportCFXJob(MayaLocalJob):
         worker.set_progress(1, NB_STEPS, 'Export...')
         assets_module.export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path,
                                  cfx_set_patterns, start, end, worker.message)
+        utils.publish_file(cfx_archive_path, '(Re)Baked CFX', False, worker.message)
 
-        # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-        worker.action.on_validated_cfx_archive()
 
     def get_cfx_scene(self):
         return self._group.cfx_task.cfx.get_valid_filename()
