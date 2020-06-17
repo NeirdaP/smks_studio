@@ -1,7 +1,9 @@
 from ..._base_entities import UtilWithTargets, Param
+from ..factory import VRAKToolsFactory
 
 
-class LightIgnore(UtilWithTargets):
+@VRAKToolsFactory.register
+class TD_LightIgnore(UtilWithTargets):
     
     lights = Param()
     targets = Param()
@@ -16,7 +18,7 @@ class LightIgnore(UtilWithTargets):
         if not targets:
             cook_context.log('No shape set. Aborting...')
             return
-        plugins = self.get_nodes_from_pattern(cook_context, targets, '*Light|Light*')
+        plugins = self.get_nodes_from_pattern(cook_context, targets, '*Light|Light*|MayaLight*')
         return plugins
 
     def _resolve_nodes(self, cook_context):
@@ -42,22 +44,32 @@ class LightIgnore(UtilWithTargets):
             else:
                 light_linker = self._create_light_linker(cook_context)
 
-            ignored_lights = light_linker.get('ignored_lights') or []
-            ignored_shadow_lights = light_linker.get('ignored_shadow_lights') or []
-        
+            ignored_lights = dict()
+            for ignore_list in (light_linker.get('ignored_lights') or []):
+                if ignore_list[0].name() in ignored_lights:
+                    ignored_lights[ignore_list[0]][1] += ignore_list[1:]
+                else:
+                    ignored_lights[ignore_list[0].name()] = (0, ignore_list[1:])
+
             for light in lights:
+                if light.name() not in ignored_lights:
+                    ignored_lights[light.name()] = (light, [])
                 for node in nodes:
                     cook_context.debug_log('Add Ignore: %s -> %s', light.name(), node.name())
-                    ignored_lights.append([light, node])
-                    if self.ignore_shadows:
-                        ignored_shadow_lights.append([light, node])
-                        
-            #TODO: avoid duplicate like:
-            # ignored_lights = sorted(set([ tuple(i) for i in ignored_lights ]))
-            #which does not work because Plugin is not hashable
-            
-            cook_context.debug_log('Applying ignore: %r', ignored_lights)
-            light_linker.set('ignored_lights', ignored_lights)
+                    ignored_lights[light.name()][1].append(node)
+
+            ignored_lights_list = []
+            for light, ignored in ignored_lights.items():
+                ignored_lights_list.append([ignored[0]] + ignored[1])
+
+            ignored_shadow_list = light_linker.get('ignored_shadow_lights') or []
             if self.ignore_shadows:
-                cook_context.debug_log('Applying ignore shadow: %r', ignored_shadow_lights)
-                light_linker.set('ignored_shadow_lights', ignored_shadow_lights)
+                for light, ignored in ignored_lights.items():
+                    ignored_shadow_list.append([ignored[0]] + ignored[1])
+
+            cook_context.debug_log('Applying ignore: %r', ignored_lights_list)
+            light_linker.set('ignored_lights', ignored_lights_list)
+
+            if self.ignore_shadows:
+                cook_context.debug_log('Applying ignore shadow: %r', ignored_shadow_list)
+                light_linker.set('ignored_shadow_lights', ignored_shadow_list)

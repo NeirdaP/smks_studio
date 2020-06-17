@@ -15,7 +15,7 @@ class LightMeshTweak(UtilWithTargets):
     def post_cook(self, cook_context):
 
         targets = self.targets
-        nodes = self.get_nodes_from_pattern(cook_context, targets, '*Light|Light*')
+        nodes = self.get_nodes_from_pattern(cook_context, targets, '*Light|Light*|MayaLight*')
 
         if nodes:
             for node in nodes:

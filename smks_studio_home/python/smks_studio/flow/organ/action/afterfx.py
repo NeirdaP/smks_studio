@@ -51,7 +51,7 @@ class AfterFXEdit(EditAction):
         for file in glob.glob(os.path.join(self.PLUGINS_PATH, "*.aex")):
             destination = os.path.join(ae_extension_folder, os.path.basename(file))
             if not os.path.exists(destination):
-                shutil.copy(os.path.join(self.PLUGINS_PATH, file), destination)
+                shutil.copyfile(os.path.join(self.PLUGINS_PATH, file), destination)
         return env_dict
 
 

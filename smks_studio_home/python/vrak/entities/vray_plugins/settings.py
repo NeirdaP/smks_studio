@@ -611,7 +611,7 @@ class RenderChannelLights(UtilWithTargets):
     def post_cook(self, cook_context):
         vray = cook_context.get_vray()
         
-        all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*')
+        all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*|MayaLight*')
                 
         for i, light in enumerate(all_lights):
             try:
@@ -644,7 +644,7 @@ class RenderChannelLightsFull(UtilWithTargets):
     def post_cook(self, cook_context):
         vray = cook_context.get_vray()
 
-        all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*')
+        all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*|MayaLight*')
 
         light_selects = []
 

@@ -8,7 +8,7 @@ class Delete_Light(GeomWithTargets):
     def pre_cook(self, cook_context):
 
         targets = self.targets
-        plugins = self.get_nodes_from_pattern(cook_context, targets, 'Light*|*Light')
+        plugins = self.get_nodes_from_pattern(cook_context, targets, '*Light|Light*|MayaLight*')
 
         if plugins:
             with cook_context.log_section('Deleting %d nodes.', len(plugins)):
