@@ -462,7 +462,11 @@ class AnimBake(ShotTask):
         return self
         
     def summary(self):
-        summary = self.scene.summary()
+        from smks_studio.flow.organ.file import file_modification_date
+        if file_modification_date(self.scene.path()) > file_modification_date(self.archive.path()):
+            summary = self.scene.summary()
+        else:
+            summary = self.archive.summary()
         jobs_summary = self.update_archive.jobs.summary()
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
