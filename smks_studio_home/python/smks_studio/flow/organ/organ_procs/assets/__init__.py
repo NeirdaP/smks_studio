@@ -380,8 +380,6 @@ def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_
     maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager,
                               progress_visitor=progress_visitor, start=first, end=last)
 
-    utils.publish_file(alembic_path, '(Re)Baked', True, messager)
-
 
 def cook_archive(maya_settings, inputs,
                  replacements_namespaces, cooked_scene, messager):
@@ -604,5 +602,3 @@ def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patt
     maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
     maya.reap_references(messager)
     maya.bake(cfx_archive_write_path, cfx_set_patterns, start, end, with_cams=False, messager=messager)
-    
-    utils.publish_file(cfx_archive_path, '(Re)Baked CFX', True, messager)
