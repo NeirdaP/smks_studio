@@ -36,14 +36,18 @@ class AnimCacheArchive(AlembicArchive):
 
 
 class BakeJob(MayaLocalJob):
-
     _anim_bake = flow.Parent(3)
     _bake_group = flow.Parent(2)
+
+    also_validate = flow.BoolParam(False)
 
     def get_environment_namespace(self):
         return "Maya", self._anim_bake.scene.get_environment_namespace()
 
     def run_job(self, worker):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        import smks_studio.flow.organ.organ_procs.utils as utils
+
         anim_scene = self.get_anim_scene()
         alembic_path = self.get_alembic_path()
         alembic_write_path = self.get_alembic_write_path()
@@ -53,7 +57,7 @@ class BakeJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
         first, last = self.get_bake_range()
 
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        do_validate = self.also_validate.get() or not os.path.exists(alembic_path)
 
         NB_STEPS = 100
 
@@ -70,9 +74,14 @@ class BakeJob(MayaLocalJob):
             worker.message, progress_visitor
         )
 
-        # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(90, 100, 'Triggering Validation Pipeline.')
-        worker.action.on_validated_alembic_cache()
+        utils.publish_file(alembic_path, '(Re)Baked', do_validate, worker.message)
+        self._bake_group.bake_task.archive.touch()
+        self._bake_group.bake_task.touch()
+
+        if do_validate:
+            # This must be called to trigger next jobs in the pipeline:
+            worker.set_progress(90, 100, 'Triggering Validation Pipeline.')
+            worker.action.on_validated_alembic_cache()
     
     def get_anim_scene(self):
         return self._bake_group.bake_task.shot.anim.scene.get_valid_filename()
@@ -116,6 +125,8 @@ class BakeJob(MayaLocalJob):
 
 class SubmitBakeAction(RunJobAction):
 
+    also_validate = flow.BoolParam(False)
+
     def __init__(self, *args, **kwargs):
         super(SubmitBakeAction, self).__init__(*args, **kwargs)
 
@@ -123,7 +134,7 @@ class SubmitBakeAction(RunJobAction):
         return True
 
     def _configure_job(self, job, button):
-        pass
+        job.also_validate.set(self.also_validate.get())
 
     def submit_from_anim_validation(self):
         self.run('any button')
@@ -322,21 +333,14 @@ class OpenCacheAction(ActionMirror):
         self._mirrored = self._anim_bake_parent.archive.alembitch
 
 
-class SubmitBakeActionMirror(RunJobAction):
+class SubmitBakeActionMirror(SubmitBakeAction):
 
     ICON = "alembic"
 
+    also_validate = flow.BoolParam(False)
+
     def _get_jobs(self, button):
         return self._parent.update_archive.jobs
-
-    def allow_context(self, context):
-        return True
-
-    def _configure_job(self, job, button):
-        pass
-
-    def submit_from_anim_validation(self):
-        self.run('any button')
 
 
 class SubmitCookActionMirror(RunJobAction):
