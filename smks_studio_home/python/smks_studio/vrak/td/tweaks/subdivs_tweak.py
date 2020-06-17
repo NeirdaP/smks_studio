@@ -36,7 +36,7 @@ class Subdivs_Tweak(Geom):
                         if i == 'subdivs':
                             node.set('subdivs', self.subdivs_value)
 
-            lights = cook_context.get_vray().utils.findByType('*Light*')
+            lights = cook_context.get_vray().utils.findByType('*Light|Light*|MayaLight*')
             light_mode = self.light_mode
             if light_mode is True:
                 if lights:

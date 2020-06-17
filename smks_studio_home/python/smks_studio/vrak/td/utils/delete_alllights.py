@@ -18,7 +18,7 @@ class AllLightsDelete(Util):
     def post_cook(self, cook_context):
 
         with cook_context.log_section('Finding target lights.'):
-            lights = cook_context.get_vray().utils.findByType('Light*')
+            lights = cook_context.get_vray().utils.findByType('*Light|Light*|MayaLight*')
             sun = cook_context.get_vray().utils.findByType('SunLight')
             direct = cook_context.get_vray().utils.findByType('MayaLightDirect')
             nodes = sun+lights+direct
