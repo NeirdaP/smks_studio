@@ -1,9 +1,3 @@
-'''
-
-
-
-'''
-
 from ..._base_entities import Light, Param
 from ...value_types import AColor, Color, Transform, Matrix, Vector
 from ..factory import VRAKLightsFactory

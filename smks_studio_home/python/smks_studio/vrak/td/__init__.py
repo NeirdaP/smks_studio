@@ -67,7 +67,6 @@ def install_utils_factory(factory):
     factory.register(utils.add_vrscene.AddVRScene)
     factory.register(utils.delete_alllights.AllLightsDelete)
     factory.register(utils.grabber.Grabber)
-    factory.register(utils.light_linker.TD_LightIgnore)
     factory.register(utils.localize.Localize)
     factory.register(utils.maketx.MakeTx)
     factory.register(utils.object_select.ObjectSelect)
