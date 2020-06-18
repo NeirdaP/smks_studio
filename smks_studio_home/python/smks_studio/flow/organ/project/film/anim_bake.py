@@ -57,7 +57,8 @@ class BakeJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
         first, last = self.get_bake_range()
 
-        do_validate = self.also_validate.get() or not os.path.exists(alembic_path)
+        do_validate = self._anim_bake.is_workcase() or \
+                      self.also_validate.get() or not os.path.exists(alembic_path)
 
         NB_STEPS = 100
 

@@ -20,7 +20,7 @@ class SubdivisionTweak(Geom):
                 except Exception as e:   # the attribute does not exist
                     pass
 
-        lights = cook_context.get_vray().utils.findByType('*Light*')
+        lights = cook_context.get_vray().utils.findByType('*Light|Light*|MayaLight*')
         if lights and self.light_mode:
             if lights:
                 for light in lights:

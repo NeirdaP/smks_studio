@@ -3,7 +3,7 @@ from vrak.entities._base_entities import UtilWithTargets, Param
 
 class Light_Tweak(UtilWithTargets):
 
-    TYPE_PATTERN = "*Light*"
+    TYPE_PATTERN = "*Light|Light*|MayaLight*"
 
     targets = Param()
 
