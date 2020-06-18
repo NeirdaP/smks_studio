@@ -307,8 +307,8 @@ class LocalJob(flow.Action):
         )))
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
-            content="The job %s from %s ended with status %s" % (self.name(), self._parent.oid(),
-                                                                 self.status.get())
+            content="The job %s from %s ended with status %s\n\nMessage: %s" % (self.name(), self._parent.oid(),
+                                                                 self.status.get(), self.message.get())
         )))
         if isinstance(self._jobs, SingleRunningJobs):
             self._jobs.unlock()

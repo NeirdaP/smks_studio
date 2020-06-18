@@ -211,7 +211,7 @@ class ApplyCastingAction(SmksAction):
                         namespace, path, namespaced_group=True
                     )
                     assets_module.set_smks_attribute(new_nodes, ref_namespace)
-                    assets_module.process_replacement_by_attr(ref_namespace, namespace,
+                    assets_module.process_replacement_by_attr(ref_namespace, namespace+':mod',
                                                             False, visited, True, False,
                                                               self._log, 'SmksCFX')
                 except Exception as e:
