@@ -1500,7 +1500,7 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
     if delete_others:
         messager('Deleting %i other shape(s)...' % (len(unmatches),))
 
-        parents = set(maya.cmds.listRelatives(unmatches, parent=True, f=True))
+        parents = set(maya.cmds.listRelatives(unmatches, parent=True, f=True) or [])
         maya.cmds.delete(unmatches)
         for parent in parents:
             clean_unsed_transforms(parent)
