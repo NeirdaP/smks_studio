@@ -10,6 +10,7 @@ from ..model import session
 from ..edk.cmd_collection import CmdCollection
 from .event import Event
 
+
 class AbstractApp(object):
     '''
     Manages the Models associated to the various controls
