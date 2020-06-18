@@ -268,7 +268,7 @@ class Entity(with_metaclass(EntityType, object)):
 
     def __init__(self, eid, **param_values):
         super(Entity, self).__init__()
-        self._eid = eid
+        self._eid = str(eid)
         
         # init entity params
         self._param_values = {}
