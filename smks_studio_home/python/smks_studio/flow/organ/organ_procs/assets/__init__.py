@@ -19,7 +19,7 @@ def print_message(text, *args):
 
 def ls(filter):
     from . import maya
-    maya.ls(filter)
+    return maya.ls(filter)
 
 
 def ensure_file_exists(filename, force, default_file_content=None, messager=None):
@@ -262,9 +262,16 @@ def update_for_anim(bksn_set_name, for_anim_scene, rumba_node,
     return got_some_static_stuff
 
 
-def set_smks_attribute(nodes, ref_namespace):
+def list_set_content(set_name):
     from . import maya
-    maya.set_smks_attribute(nodes, ref_namespace)
+    return maya.list_set_content(set_name)
+
+
+def set_smks_attribute(nodes, ref_namespace, messager=None):
+    from . import maya
+    messager = messager or print_message
+
+    maya.set_smks_attribute(nodes, ref_namespace, messager)
 
 
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,

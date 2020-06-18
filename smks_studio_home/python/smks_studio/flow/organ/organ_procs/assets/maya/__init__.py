@@ -361,6 +361,15 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
     return list(all_export)
 
 
+def list_set_content(set_name):
+    import maya.cmds  # @UnresolvedImport
+
+    content = maya.cmds.sets(set_name, q=True)
+    if content:
+        return content + maya.cmds.listRelatives(content, allDescendents=True)
+    return []
+
+
 def ensure_group_exists(group_path, messager):
     messager('Ensuring Group exists: %r' % group_path)
 
@@ -703,8 +712,9 @@ def bake_static_cache(bksn_static_set_name, static_cache, messager):
     return True
 
 
-def set_smks_attribute(nodes, ref_namespace):
+def set_smks_attribute(nodes, ref_namespace, messager):
     import maya.cmds  # @UnresolvedImport
+    messager("Set attribute smks_asset_namespace: %r on %d nodes" % (ref_namespace, len(nodes)))
 
     for node in (maya.cmds.ls(nodes, transforms=True, geometry=True)):
         if not maya.cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
@@ -786,12 +796,8 @@ def _add_asset_to_anim(
                 new_roots.append(ent.Ent(maya.cmds.parent(root, group)[0]))
             except Exception as e:
                 messager("[WARNING] Cannot reparent %r : %s" % (root, e))
+                new_roots.append(root)
         messager('=> Moved to group %s' % (group,))
-
-    messager('=> Add SMKS Attribute %r' % ref_namespace)
-    set_smks_attribute(new_nodes, ref_namespace)
-    # maya.cmds.lockNode(node, lock=locks[node])  # do not relock it cancel reparenting
-
     return new_roots
 
 
@@ -844,7 +850,7 @@ def store_namespaces_into_smks_attributes(messager):
         objects = list_objects_in_namespace(namespace, messager)
         messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
         if objects:
-            set_smks_attribute(objects, namespace)
+            set_smks_attribute(objects, namespace, messager)
 
 
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
@@ -1208,10 +1214,10 @@ def copy_attrs(src, dst, messager):
 def connect_shapes(src, dst, messager, basename=''):
     import maya.cmds as cmds
 
-    dst_shape = cmds.ls(dst, shapes=True) + (cmds.listRelatives(dst, shapes=True) or [])
+    dst_shape = cmds.ls(dst, shapes=True) + (cmds.listRelatives(dst, shapes=True, f=True) or [])
     if dst_shape:
         dst_shape = dst_shape[0]
-        src_shapes = cmds.ls(src, shapes=True) + (cmds.listRelatives(src, shapes=True) or [])
+        src_shapes = cmds.ls(src, shapes=True) + (cmds.listRelatives(src, shapes=True, f=True) or [])
         src_shape = ''
         for shape in src_shapes:
             if shape.rsplit(':', 1)[-1] == dst_shape.rsplit(':', 1)[-1]:
@@ -1235,19 +1241,18 @@ def connect_shapes(src, dst, messager, basename=''):
                 name = src.rsplit(':', 1)[-1]
             blendshapes = []
             try:
-                print(src_shape, dst_shape)
                 blendshapes = cmds.blendShape(src_shape, dst_shape, name=name,
                                               automatic=True, tc=0, origin='world', en=1)
             except RuntimeError:
                 try:
-                    print(src_msh, dst_msh)
                     cmds.select(src_msh)
                     cmds.select(dst_msh, add=True)
                     blendshapes = cmds.blendShape(name=name, automatic=True, tc=0, origin='world', en=1)
                 except RuntimeError:
                     import traceback
                     messager("Cannot Connect %r to %r" % (dst, src))
-                    traceback.print_exc()
+                    messager("Error: %s" % traceback.format_exc())
+
             if blendshapes:
                 cmds.setAttr(blendshapes[0] + '.weight[0]', 1)
                 messager("Shape Connected: %s" % blendshapes[0])
@@ -1449,8 +1454,10 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
 
         to_replace = None
         smks_attribute = to_replace_namespace
+        messager(smks_attribute)
         if not smks_attribute:
             smks_attribute = get_smks_attribute(replacer)
+            messager(smks_attribute)
 
         for object in objects:
             if object not in visited and object != replacer:
@@ -1464,6 +1471,7 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
         replace_object(to_replace, replacer, visited, blend_with_existing, merge_hierarchy,
                        messager, connections_basename)
         to_remove.append(to_replace)
+
     if delete_existing:
         cmds.delete(to_remove)
     else:

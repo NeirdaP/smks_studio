@@ -183,7 +183,7 @@ def install_kabaret_ui_client():
         def __init__(self, session_name='Kabaret', tick_every_ms=100):
             import time
 
-            super(SmksMayaSession, self).__init__(session_name)
+            super(SmksMayaSession, self).__init__(session_name, debug=True)
             self.main_window_manager = None
             self.tick_every_ms = tick_every_ms
             self.show_view_action = None
