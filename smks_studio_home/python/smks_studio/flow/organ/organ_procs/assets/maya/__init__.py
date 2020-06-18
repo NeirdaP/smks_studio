@@ -1222,10 +1222,10 @@ def connect_shapes(src, dst, messager, basename=''):
     else:
         return
 
-    dst_msh = cmds.ls([dst]+cmds.listRelatives(dst, parent=True), transforms=True)
+    dst_msh = cmds.ls([dst]+cmds.listRelatives(dst, parent=True), transforms=True, l=True)
     if dst_msh:
         dst_msh = dst_msh[0]
-        src_msh = cmds.ls([src]+cmds.listRelatives(src, parent=True), transforms=True)
+        src_msh = cmds.ls([src]+cmds.listRelatives(src, parent=True), transforms=True, l=True)
         if src_msh:
             src_msh = src_msh[0]
             messager('Connect %r to %r' % (dst.rsplit('|', 1)[-1], src.rsplit('|', 1)[-1]))
@@ -1342,28 +1342,28 @@ def replace_object(original, new, originals, blend_with_existing, merge_hierarch
     if maya.cmds.listRelatives(new, shapes=True):
         if blend_with_existing:
             connect_shapes(original, new, messager, connections_basename)
-    # else:
-    #     copy_attrs(original, new, messager)
+    else:
+        copy_attrs(original, new, messager)
 
-    # original_parent = get_shape_parent(original)
-    # if original_parent:
-    #     new_parent = get_shape_parent(new)
-    #     if new_parent:
-    #         new_basename = new_parent.rsplit(':', 1)[-1].rsplit('|', 1)[-1]
-    #         original_basename = original_parent.rsplit(':', 1)[-1].rsplit('|', 1)[-1]
-    #         if new_basename == original_basename:
-    #             if merge_hierarchy:
-    #                 try:
-    #                     messager("Parenting %r to %r" % (new, original_parent))
-    #                     maya.cmds.parent(new, original_parent)
-    #                 except:
-    #                     replace_object(original_parent, new_parent, originals,
-    #                                    blend_with_existing, merge_hierarchy, messager, connections_basename)
-    #                 else:
-    #                     clean_unsed_transforms(new_parent)
-    #             else:
-    #                 replace_object(original_parent, new_parent, originals,
-    #                                blend_with_existing, merge_hierarchy, messager, connections_basename)
+    original_parent = get_shape_parent(original)
+    if original_parent:
+        new_parent = get_shape_parent(new)
+        if new_parent:
+            new_basename = new_parent.rsplit(':', 1)[-1].rsplit('|', 1)[-1]
+            original_basename = original_parent.rsplit(':', 1)[-1].rsplit('|', 1)[-1]
+            if new_basename == original_basename:
+                if merge_hierarchy:
+                    try:
+                        messager("Parenting %r to %r" % (new, original_parent))
+                        maya.cmds.parent(new, original_parent)
+                    except:
+                        replace_object(original_parent, new_parent, originals,
+                                       blend_with_existing, merge_hierarchy, messager, connections_basename)
+                    else:
+                        clean_unsed_transforms(new_parent)
+                else:
+                    replace_object(original_parent, new_parent, originals,
+                                   blend_with_existing, merge_hierarchy, messager, connections_basename)
 
     originals.add(maya.cmds.ls(original)[0])
 
@@ -1464,10 +1464,10 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
         replace_object(to_replace, replacer, visited, blend_with_existing, merge_hierarchy,
                        messager, connections_basename)
         to_remove.append(to_replace)
-    # if delete_existing:
-    #     cmds.delete(to_remove)
-    # else:
-    #     cmds.hide(to_remove)
+    if delete_existing:
+        cmds.delete(to_remove)
+    else:
+        cmds.hide(to_remove)
     if unmatch:
         messager("Warning: Cannot find corresponding object:\n-%s" %
                  "\n-".join("%s in namespace %s" % (replacer, to_replace_namespace)
