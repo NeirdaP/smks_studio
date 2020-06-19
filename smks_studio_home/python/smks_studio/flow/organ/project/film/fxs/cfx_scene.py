@@ -131,6 +131,7 @@ class InitCFXSceneJob(MayaLocalJob):
         import maya.cmds as cmds
         from smks_studio.flow.organ.organ_procs import utils
         from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from .cfx_export import CFX_EXPORT_SET
 
         for_cfx_scene = self._group.cfx_task.for_cfx
         cfx_scene = self._group.cfx_task.cfx
@@ -158,15 +159,18 @@ class InitCFXSceneJob(MayaLocalJob):
                     bank_name, asset_type, asset_name, \
                         ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
                     namespace = CFX_SETUP_PREFIX + ref_namespace
-
-                    new_nodes = assets_module.ensure_is_casted(
+                    new_nodes = cmds.listRelatives(assets_module.ensure_is_casted(
                         bank_name, asset_type, asset_name, ref_index,
-                        namespace, path, namespaced_group=True
-                    )
-                    assets_module.set_smks_attribute(new_nodes, ref_namespace)
-                    assets_module.process_replacement_by_attr(ref_namespace, namespace,
-                                                            False, visited, True, False,
+                        namespace, path, messager=worker.message, namespaced_group=True
+                    ), allDescendents=True) or []
+                    # assets_module.reload_reference(path)
+                    nodes_to_export = set(assets_module.list_set_content(namespace + ':' + CFX_EXPORT_SET) or [])
+                    assets_module.set_smks_attribute(new_nodes, '', worker.message)
+                    assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace, worker.message)
+                    assets_module.process_replacement_by_attr('', namespace + ':mod',
+                                                              False, visited, True, False,
                                                               worker.message, 'SmksCFX')
+                    assets_module.set_smks_attribute(list(nodes_to_export), ref_namespace, worker.message)
 
         assets_module.init_nucleus_initial_states(first, worker.message)
 

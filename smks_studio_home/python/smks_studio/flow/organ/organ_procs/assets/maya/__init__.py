@@ -361,6 +361,15 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
     return list(all_export)
 
 
+def list_set_content(set_name):
+    import maya.cmds  # @UnresolvedImport
+
+    content = maya.cmds.sets(set_name, q=True)
+    if content:
+        return content + maya.cmds.listRelatives(content, allDescendents=True)
+    return []
+
+
 def ensure_group_exists(group_path, messager):
     messager('Ensuring Group exists: %r' % group_path)
 
@@ -703,8 +712,9 @@ def bake_static_cache(bksn_static_set_name, static_cache, messager):
     return True
 
 
-def set_smks_attribute(nodes, ref_namespace):
+def set_smks_attribute(nodes, ref_namespace, messager):
     import maya.cmds  # @UnresolvedImport
+    messager("Set attribute smks_asset_namespace: %r on %d nodes" % (ref_namespace, len(nodes)))
 
     for node in (maya.cmds.ls(nodes, transforms=True, geometry=True)):
         if not maya.cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
@@ -786,12 +796,8 @@ def _add_asset_to_anim(
                 new_roots.append(ent.Ent(maya.cmds.parent(root, group)[0]))
             except Exception as e:
                 messager("[WARNING] Cannot reparent %r : %s" % (root, e))
+                new_roots.append(root)
         messager('=> Moved to group %s' % (group,))
-
-    messager('=> Add SMKS Attribute %r' % ref_namespace)
-    set_smks_attribute(new_nodes, ref_namespace)
-    # maya.cmds.lockNode(node, lock=locks[node])  # do not relock it cancel reparenting
-
     return new_roots
 
 
@@ -844,7 +850,7 @@ def store_namespaces_into_smks_attributes(messager):
         objects = list_objects_in_namespace(namespace, messager)
         messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
         if objects:
-            set_smks_attribute(objects, namespace)
+            set_smks_attribute(objects, namespace, messager)
 
 
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
@@ -1146,8 +1152,8 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
     for prefix in ('', ':', '*:'):
         if handle_lo_to_hi and '_hi_' in dag_path:
             targets.append(prefix + replace_namespace(dag_path.replace('_hi_', '_lo_'), original_namespace,
-                                             target_namespace) + '*')
-        targets.append(prefix + replace_namespace(dag_path, original_namespace, target_namespace) + '*')
+                                             target_namespace))
+        targets.append(prefix + replace_namespace(dag_path, original_namespace, target_namespace))
     _targets = maya.cmds.ls(targets)
     targets = []
     dag_namespace = dag_path.rsplit(':', 1)[0]
@@ -1193,12 +1199,15 @@ def copy_missing_attrs(src, dst, messager):
     maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(missing))
 
 
-def copy_attrs(src, dst, messager):
+def copy_attrs(src, dst, messager, to_skip=None):
     messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
 
     import maya.cmds  # @UnresolvedImport
 
-    src_attrs = maya.cmds.listAttr(src, write=True)
+    if not to_skip:
+        to_skip = {'visibility'}
+
+    src_attrs = [attr for attr in maya.cmds.listAttr(src, write=True) if attr not in to_skip]
     try:
         maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(src_attrs))
     except RuntimeError as e:
@@ -1208,26 +1217,48 @@ def copy_attrs(src, dst, messager):
 def connect_shapes(src, dst, messager, basename=''):
     import maya.cmds as cmds
 
-    dst_shape = cmds.ls([dst]+cmds.listRelatives(dst, parent=True), transforms=True)
+    dst_shape = cmds.ls(dst, shapes=True) + (cmds.listRelatives(dst, shapes=True, f=True) or [])
     if dst_shape:
         dst_shape = dst_shape[0]
-        src_shape = cmds.ls([src]+cmds.listRelatives(src, parent=True), transforms=True)
-        if src_shape:
-            src_shape = src_shape[0]
+        src_shapes = cmds.ls(src, shapes=True) + (cmds.listRelatives(src, shapes=True, f=True) or [])
+        src_shape = ''
+        for shape in src_shapes:
+            if shape.rsplit(':', 1)[-1] == dst_shape.rsplit(':', 1)[-1]:
+                src_shape = shape
+                break
+        if not src_shape:
+            src_shape = src_shapes[0]
+    else:
+        return
+
+    dst_msh = cmds.ls([dst]+cmds.listRelatives(dst, parent=True), transforms=True, l=True)
+    if dst_msh:
+        dst_msh = dst_msh[0]
+        src_msh = cmds.ls([src]+cmds.listRelatives(src, parent=True), transforms=True, l=True)
+        if src_msh:
+            src_msh = src_msh[0]
             messager('Connect %r to %r' % (dst.rsplit('|', 1)[-1], src.rsplit('|', 1)[-1]))
             if basename:
                 name = "%s_%s" % (basename, src.rsplit(':', 1)[-1])
             else:
                 name = src.rsplit(':', 1)[-1]
+            blendshapes = []
             try:
-                cmds.select(src_shape)
-                cmds.select(dst_shape, add=True)
-                blendshapes = cmds.blendShape(name=name, automatic=True, tc=0, origin='world', en=1)
-                cmds.setAttr(blendshapes[0] + '.weight[0]', 1)
+                blendshapes = cmds.blendShape(src_shape, dst_shape, name=name,
+                                              automatic=True, tc=0, origin='world', en=1)
             except RuntimeError:
-                import traceback
-                messager("Cannot Connect %r to %r" % (dst, src))
-                traceback.print_exc()
+                try:
+                    cmds.select(src_msh)
+                    cmds.select(dst_msh, add=True)
+                    blendshapes = cmds.blendShape(name=name, automatic=True, tc=0, origin='world', en=1)
+                except RuntimeError:
+                    import traceback
+                    messager("Cannot Connect %r to %r" % (dst, src))
+                    messager("Error: %s" % traceback.format_exc())
+
+            if blendshapes:
+                cmds.setAttr(blendshapes[0] + '.weight[0]', 1)
+                messager("Shape Connected: %s" % blendshapes[0])
 
 
 def add_vray_user_attrs(dag, messager, *attrs_values):
@@ -1316,7 +1347,7 @@ def replace_object(original, new, originals, blend_with_existing, merge_hierarch
 
     messager("Replace %r by %r" % (original, new))
 
-    if maya.cmds.ls(new, geometry=True):
+    if maya.cmds.listRelatives(new, shapes=True):
         if blend_with_existing:
             connect_shapes(original, new, messager, connections_basename)
     else:
@@ -1414,12 +1445,11 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                                 connections_basename='', handle_lo_to_hi=False):
     import maya.cmds as cmds  # @UnresolvedImport
 
-    replacer_list = list_objects_in_namespace(replacer_namespace, messager)
-    replacer_list = list(get_shapes(replacer_list, messager))
-    replacer_list = replacer_list + (cmds.listRelatives(replacer_list, parent=True, path=True) or [])
+    replacer_list = cmds.ls(list_objects_in_namespace(replacer_namespace, messager), transforms=True)
     unmatch = list()
 
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
+    to_remove = []
     for replacer in replacer_list:
         objects = find_matching_objects(replacer, replacer_namespace, '', handle_lo_to_hi)
         if not objects:
@@ -1441,10 +1471,12 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
         visited.add(to_replace)
         replace_object(to_replace, replacer, visited, blend_with_existing, merge_hierarchy,
                        messager, connections_basename)
-        if delete_existing:
-            cmds.delete(to_replace)
-        else:
-            cmds.hide(to_replace)
+        to_remove.append(to_replace)
+
+    if delete_existing:
+        cmds.delete(to_remove)
+    else:
+        cmds.hide(to_remove)
     if unmatch:
         messager("Warning: Cannot find corresponding object:\n-%s" %
                  "\n-".join("%s in namespace %s" % (replacer, to_replace_namespace)

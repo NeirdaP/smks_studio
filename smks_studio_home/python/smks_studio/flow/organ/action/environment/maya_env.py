@@ -509,6 +509,9 @@ class MayaEnvironments(EditorEnvironments):
         env.add_plugin("Yeti", YetiEnvironment)
         env.add_plugin("Vray", VrayEnvironment)
 
+        env = self.add("Anim")
+        env.add_plugin("BCS", BCSEnvironment)
+
         env = self.add("Lighting")
         env.add_plugin("Yeti", YetiEnvironment)
         plug = env.add_plugin("Vray", VrayEnvironment)
