@@ -139,14 +139,15 @@ def process_replacement(to_replace_namespace, replacer_namespace, delete_existin
 
 
 def process_replacement_by_attr(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, blend_with_existing, merge_hierarchy,
+                                visited, blend_with_existing, merge_hierarchy,
                                 messager=None, connections_basename=''):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
-                             connections_basename)
+                                    delete_existing, visited, blend_with_existing,
+                                    merge_hierarchy, messager,
+                                    connections_basename)
 
 
 def init_nucleus_initial_states(start, messager=None):

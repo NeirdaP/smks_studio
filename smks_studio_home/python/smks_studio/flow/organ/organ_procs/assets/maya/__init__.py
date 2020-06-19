@@ -1199,12 +1199,15 @@ def copy_missing_attrs(src, dst, messager):
     maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(missing))
 
 
-def copy_attrs(src, dst, messager):
+def copy_attrs(src, dst, messager, to_skip=None):
     messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
 
     import maya.cmds  # @UnresolvedImport
 
-    src_attrs = maya.cmds.listAttr(src, write=True)
+    if not to_skip:
+        to_skip = {'visibility'}
+
+    src_attrs = [attr for attr in maya.cmds.listAttr(src, write=True) if attr not in to_skip]
     try:
         maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(src_attrs))
     except RuntimeError as e:
@@ -1454,10 +1457,8 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
 
         to_replace = None
         smks_attribute = to_replace_namespace
-        messager(smks_attribute)
         if not smks_attribute:
             smks_attribute = get_smks_attribute(replacer)
-            messager(smks_attribute)
 
         for object in objects:
             if object not in visited and object != replacer:
