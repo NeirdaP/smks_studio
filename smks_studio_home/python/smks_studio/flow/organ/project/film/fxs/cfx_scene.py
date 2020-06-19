@@ -10,6 +10,7 @@ from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobActi
 
 FOR_CFX_NAMESPACE = 'ForCFX'
 CFX_SETUP_PREFIX = 'cfx_setup_'
+SKIP_AUTO_BS_SET = 'SKIP_AUTO_BS'
 
 
 class InitForCFXSceneJob(MayaLocalJob):
@@ -164,10 +165,12 @@ class InitCFXSceneJob(MayaLocalJob):
                         namespace, path, messager=worker.message, namespaced_group=True
                     ), allDescendents=True) or []
                     # assets_module.reload_reference(path)
-                    nodes_to_export = set(assets_module.list_set_content(namespace + ':' + CFX_EXPORT_SET) or [])
+
+                    nodes_to_export = set(assets_module.list_set_content(namespace+':'+SKIP_AUTO_BS_SET) or [])
                     assets_module.set_smks_attribute(new_nodes, '', worker.message)
-                    assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace, worker.message)
-                    assets_module.process_replacement_by_attr('', namespace + ':mod',
+                    assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace,
+                                                     worker.message)
+                    assets_module.process_replacement_by_attr('', namespace+':mod',
                                                               False, visited, True, False,
                                                               worker.message, 'SmksCFX')
                     assets_module.set_smks_attribute(list(nodes_to_export), ref_namespace, worker.message)
