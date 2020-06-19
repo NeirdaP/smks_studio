@@ -364,7 +364,10 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
 def list_set_content(set_name):
     import maya.cmds  # @UnresolvedImport
 
-    content = maya.cmds.sets(set_name, q=True)
+    try:
+        content = maya.cmds.sets(set_name, q=True)
+    except ValueError:
+        return []
     if content:
         return content + maya.cmds.listRelatives(content, allDescendents=True)
     return []
