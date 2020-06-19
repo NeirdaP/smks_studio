@@ -22,9 +22,6 @@ from .shad_render import VrakTaskStage
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
-CFX_EXPORT_SET = "CFX_EXPORT"
-
-
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
     CASE_CATEGORY = 'CFX'
 
@@ -180,18 +177,36 @@ class InitializeCFXAction(RunJobAction):
 class CreateCFXExportSetAction(SmksAction):
 
     def get_buttons(self):
+        from smks_studio.flow.organ.project.film.fxs.cfx_export import CFX_EXPORT_SET
         self.message.set('This will create a %r selection set if needed.' % CFX_EXPORT_SET)
         return ['Go']
 
     def run(self, button):
+        from smks_studio.flow.organ.project.film.fxs.cfx_export import CFX_EXPORT_SET
         import smks_studio.flow.organ.organ_procs.assets as maya_module
 
         maya_module.add_selection_to_set(CFX_EXPORT_SET)
         return self.get_result(close=True)
 
 
+class CreateSkipAutoBSSetAction(SmksAction):
+
+    def get_buttons(self):
+        from smks_studio.flow.organ.project.film.fxs.cfx_scene import SKIP_AUTO_BS_SET
+        self.message.set('This will create a %r selection set if needed.' % SKIP_AUTO_BS_SET)
+        return ['Go']
+
+    def run(self, button):
+        from smks_studio.flow.organ.project.film.fxs.cfx_scene import SKIP_AUTO_BS_SET
+        import smks_studio.flow.organ.organ_procs.assets as maya_module
+
+        maya_module.add_selection_to_set(SKIP_AUTO_BS_SET)
+        return self.get_result(close=True)
+
+
 class MayaContextTools(MayaContext):
     add_to_export = flow.Child(CreateCFXExportSetAction)
+    add_to_skip_auto_bs = flow.Child(CreateSkipAutoBSSetAction)
 
 
 class OpenSceneAction(ActionMirror):

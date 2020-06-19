@@ -186,8 +186,7 @@ class ApplyCastingAction(SmksAction):
     def apply_casting(self):
         import maya.cmds as cmds
         import smks_studio.flow.organ.organ_procs.assets as assets_module
-        from .cfx_scene import FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX
-        from .cfx_export import CFX_EXPORT_SET
+        from .cfx_scene import FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX, SKIP_AUTO_BS_SET
 
         errors = []
 
@@ -215,8 +214,8 @@ class ApplyCastingAction(SmksAction):
                         bank_name, asset_type, asset_name, ref_index,
                         namespace, path, messager=self._log, namespaced_group=True
                     ), allDescendents=True) or []
-                    # assets_module.reload_reference(path)
-                    nodes_to_export = set(assets_module.list_set_content(namespace+':'+CFX_EXPORT_SET) or [])
+
+                    nodes_to_export = set(assets_module.list_set_content(namespace+':'+SKIP_AUTO_BS_SET) or [])
                     assets_module.set_smks_attribute(new_nodes, '', self._log)
                     assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace, self._log)
                     assets_module.process_replacement_by_attr('', namespace+':mod',
