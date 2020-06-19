@@ -19,7 +19,7 @@ def print_message(text, *args):
 
 def ls(filter):
     from . import maya
-    maya.ls(filter)
+    return maya.ls(filter)
 
 
 def ensure_file_exists(filename, force, default_file_content=None, messager=None):
@@ -139,14 +139,15 @@ def process_replacement(to_replace_namespace, replacer_namespace, delete_existin
 
 
 def process_replacement_by_attr(to_replace_namespace, replacer_namespace, delete_existing,
-                        visited, blend_with_existing, merge_hierarchy,
+                                visited, blend_with_existing, merge_hierarchy,
                                 messager=None, connections_basename=''):
     messager = messager or print_message
 
     from . import maya
     maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
-                             delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
-                             connections_basename)
+                                    delete_existing, visited, blend_with_existing,
+                                    merge_hierarchy, messager,
+                                    connections_basename)
 
 
 def init_nucleus_initial_states(start, messager=None):
@@ -262,9 +263,16 @@ def update_for_anim(bksn_set_name, for_anim_scene, rumba_node,
     return got_some_static_stuff
 
 
-def set_smks_attribute(nodes, ref_namespace):
+def list_set_content(set_name):
     from . import maya
-    maya.set_smks_attribute(nodes, ref_namespace)
+    return maya.list_set_content(set_name)
+
+
+def set_smks_attribute(nodes, ref_namespace, messager=None):
+    from . import maya
+    messager = messager or print_message
+
+    maya.set_smks_attribute(nodes, ref_namespace, messager)
 
 
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,

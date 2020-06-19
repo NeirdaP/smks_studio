@@ -135,6 +135,7 @@ class Run_Action(Cmd):
                                                            (self.oid, e.__class__.__name__,
                                                             unicode(' '.join(exception_content))),
                                                            extra=d)
+            traceback.print_exc()
 
 
 class UsersRoot(Root):

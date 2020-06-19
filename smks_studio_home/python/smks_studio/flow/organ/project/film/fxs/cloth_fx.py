@@ -184,19 +184,24 @@ class ApplyCastingAction(SmksAction):
         self.status.set('DONE: Success')
 
     def apply_casting(self):
+        import maya.cmds as cmds
         import smks_studio.flow.organ.organ_procs.assets as assets_module
         from .cfx_scene import FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX
+        from .cfx_export import CFX_EXPORT_SET
 
         errors = []
 
         visited = set()
         job = None
+
+        cmds.delete(cmds.ls("SmksCFX_*", type='blendShape'))
         for item in self._cfx_group.casting.mapped_items():
             if not item.get_usable():
                 continue
             bank_name, asset_type, asset_name, \
             ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
-            for_cfx_corresponding = assets_module.ls(asset_name)
+            for_cfx_corresponding = assets_module.ls(FOR_CFX_NAMESPACE + ':*%s*' % asset_name)
+
             if not for_cfx_corresponding and not job:
                 job = self._cfx_group.init_for_cfx.submit.run_without_confirm(also_init_cfx=False)
                 assets_module.reload_reference(self._cfx_group.for_cfx.path(), FOR_CFX_NAMESPACE)
@@ -206,14 +211,18 @@ class ApplyCastingAction(SmksAction):
             if os.path.isfile(path):
                 try:
                     namespace = CFX_SETUP_PREFIX+ref_namespace
-                    new_nodes = assets_module.ensure_is_casted(
+                    new_nodes = cmds.listRelatives(assets_module.ensure_is_casted(
                         bank_name, asset_type, asset_name, ref_index,
-                        namespace, path, namespaced_group=True
-                    )
-                    assets_module.set_smks_attribute(new_nodes, ref_namespace)
-                    assets_module.process_replacement_by_attr(ref_namespace, namespace,
-                                                            False, visited, True, False,
+                        namespace, path, messager=self._log, namespaced_group=True
+                    ), allDescendents=True) or []
+                    # assets_module.reload_reference(path)
+                    nodes_to_export = set(assets_module.list_set_content(namespace+':'+CFX_EXPORT_SET) or [])
+                    assets_module.set_smks_attribute(new_nodes, '', self._log)
+                    assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace, self._log)
+                    assets_module.process_replacement_by_attr('', namespace+':mod',
+                                                              False, visited, True, False,
                                                               self._log, 'SmksCFX')
+                    assets_module.set_smks_attribute(list(nodes_to_export), ref_namespace, self._log)
                 except Exception as e:
                     import traceback
                     traceback.print_exc()
@@ -223,8 +232,10 @@ class ApplyCastingAction(SmksAction):
                 self.fail('\n' + '\n'.join(errors))
             else:
                 self.success()
-        self.message.set('\n'.join(self._logs))
-        print('\n'.join(self._logs))
+
+        log = '\n'.join([str(log) for log in self._logs])
+        self.message.set(log)
+        print(log)
         self.touch()
         self._logs = []
 

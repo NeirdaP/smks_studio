@@ -233,9 +233,10 @@ class PublishAllAction(PublishScenesAction):
     def scenes(self):
         return [
             self._asset.mod.scene,
-            self._asset.facial.scene,
             self._asset.setup.scene,
             self._asset.fx_setup.hair.scene,
+            self._asset.fx_setup.cfx_setup.scene,
+            self._asset.fx_setup.facial.scene,
             self._asset.shad_anim.for_anim_scene,
             self._asset.shad_anim.static_cache,
             self._asset.shad_render.stage,
@@ -253,9 +254,10 @@ class GrabAction(CloneAction):
     def files(self, asset):
         sources = [
             asset.mod.scene,
-            asset.facial.scene,
             asset.setup.scene,
             asset.fx_setup.hair.scene,
+            asset.fx_setup.facial.scene,
+            asset.fx_setup.cfx_setup.scene,
             asset.shad_render.stage,
             asset.shad_render.vsl,
             asset.shad_anim.for_anim_scene,
