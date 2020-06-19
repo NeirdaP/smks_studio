@@ -496,6 +496,7 @@ class RumbaBakeJob(OrganLocalJob):
     _shot = flow.Parent(4)
 
     block = flow.Param(False)  # Step Mode
+    also_validate = flow.BoolParam(False)
 
     def get_environment_namespace(self):
         return "Maya", self._shot.anim.scene.get_environment_namespace()
@@ -530,7 +531,7 @@ class RumbaBakeJob(OrganLocalJob):
                    '--', anim_scene]
         worker.message("Execute %s" % ' '.join(command))
         subprocess.check_call(command, env=env, stdout=worker._stdout, stderr=worker._stdout)
-        self._bake.archive.do_publish('Export Rumba', True)
+        self._bake.archive.do_publish('Export Rumba', self.also_validate.get())
 
     def get_anim_scene(self):
         return self._shot.anim.rumba_scene.get_valid_filename()
