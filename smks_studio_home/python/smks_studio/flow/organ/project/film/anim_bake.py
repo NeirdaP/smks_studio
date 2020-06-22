@@ -112,6 +112,8 @@ class BakeJob(MayaLocalJob):
 
 class SubmitBakeAction(RunJobAction):
 
+    _anim_bake = flow.Parent(2)
+
     also_validate = flow.BoolParam(False)
 
     def __init__(self, *args, **kwargs):
@@ -125,6 +127,12 @@ class SubmitBakeAction(RunJobAction):
 
     def submit_from_anim_validation(self):
         self.run('any button')
+
+    def get_buttons(self):
+        if not self._anim_bake.archive.is_editable():
+            self.message.set("<font color='#F05656'>You cannot bake, someone else is already baking !</font>")
+            return [self.CANCEL]
+        return super(SubmitBakeAction, self).get_buttons()
 
 
 class BakeJobs(SingleRunningJobs):
@@ -328,6 +336,7 @@ class OpenCacheAction(ActionMirror):
 
 
 class SubmitBakeActionMirror(SubmitBakeAction):
+    _anim_bake = flow.Parent()
 
     ICON = "alembic"
 
