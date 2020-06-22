@@ -968,8 +968,8 @@ def set_vray_selection_attributes(nodes, namespace, messager):
     setted = 0
 
     for node in nodes:
-        if maya.cmds.listRelatives(node, parent=True):
-            continue  # set on roots only
+        if not maya.cmds.listRelatives(node, parent=True):
+            continue
         if len(maya.cmds.listRelatives(node, children=True) or []) == 1:
             continue  # set on container
 
