@@ -1008,10 +1008,12 @@ class OverridePathAction(SmksAction):
 
 class InjectFileAction(SmksAction):
     SHOW_IN_PARENT_INLINE = False
+    ICON = 'inject'
 
     _file = flow.Parent()
 
     source_file = flow.Param('').ui(editor='path', mode='r')
+    publish = flow.SessionParam(False).ui(editor='bool')
 
     OK = 'Inject !'
 
@@ -1034,6 +1036,8 @@ class InjectFileAction(SmksAction):
         if not self._file.is_reversionned.get():
             self._file.do_add_to_reversion()
         shutil.copyfile(src, self._file.path())
+        if self.publish.get():
+            self._file.do_publish("Copy from %s" % os.path.basename(src), True)
         self._file.touch()
 
 
