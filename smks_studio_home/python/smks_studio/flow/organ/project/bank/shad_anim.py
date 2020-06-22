@@ -140,7 +140,7 @@ class UpdateForAnimJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
-        self._task_group.shad_anim.make_for_anim(worker, maya_settings, setup_scene,
+        self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene,
                                                    bksn_set_name, for_anim_scene,
                                                    rumba_node, bksn_static_set_name,
                                                    static_cache, static_cache_write_path,
@@ -420,7 +420,7 @@ class ShadAnim(AssetTask):
     ICON = 'actor'
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
 
-    build_actor = flow.Child(SubmitShortcut).ui(hidden=True)
+    build_actor_action = flow.Child(SubmitShortcut).ui(hidden=True, label="Build Actor")
     open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
     open_cache = flow.Child(OpenArchiveAction)
 
@@ -442,7 +442,7 @@ class ShadAnim(AssetTask):
     def env_namespace(self):
         return "Anim"
 
-    def build_for_anim_scene(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
+    def make_for_anim(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
         from smks_studio.flow.organ.organ_procs.assets import maya
         import smks_studio.flow.organ.organ_procs.assets as assets_module
         import smks_studio.flow.organ.organ_procs.utils as utils
@@ -492,7 +492,7 @@ class ShadAnim(AssetTask):
                 import traceback
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
-    def make_for_anim(self, worker, maya_settings, setup_scene,
+    def build_actor(self, worker, maya_settings, setup_scene,
                         bksn_set_name, for_anim_scene, rumba_node,
                         bksn_static_set_name,  static_cache, static_cache_write_path,
                         after_reap_script, also_validate):
@@ -507,7 +507,7 @@ class ShadAnim(AssetTask):
         assets_module.save_maya_scene(for_anim_scene, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Update For Anim')
-        has_bake_stuff = self.build_for_anim_scene(worker, bksn_set_name, for_anim_scene, after_reap_script)
+        has_bake_stuff = self.make_for_anim(worker, bksn_set_name, for_anim_scene, after_reap_script)
         worker.set_progress(5, NB_STEPS, 'Update Static Bake')
         has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
