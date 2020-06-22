@@ -71,6 +71,11 @@ def save_maya_scene(scene_filename='', messager=None):
     messager = messager or print_message
 
     from . import maya
+
+    try:
+        os.makedirs(os.path.dirname(scene_filename))
+    except OSError:
+        pass
     if scene_filename:
         maya.save_scene_as(scene_filename, messager)
     else:
@@ -217,52 +222,6 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
     maya.save_scene(messager)
 
 
-def update_for_anim(bksn_set_name, for_anim_scene, rumba_node,
-                    bksn_static_set_name, static_cache,
-                    static_cache_write_path, messager):
-    messager = messager or print_message
-    
-    from . import maya
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.update_for_anim' % (__name__,))
-
-    got_some_static_stuff = False
-    bake_error = None
-    bksn_error = None
-
-    try:
-        maya.assert_selection_set_exists(bksn_set_name, messager)
-    except Exception as e:
-        bksn_error = e
-
-    if bksn_static_set_name is not None:
-        try:
-            got_some_static_stuff = maya.bake_static_cache(bksn_static_set_name, static_cache_write_path, messager)
-        except Exception as e:
-            bake_error = e
-            messager(str(e))
-    if bksn_error and bake_error:
-        utils.trash_file(static_cache, messager)
-        raise Exception("Errors:\n%s\n\n%s" % (str(bksn_error), str(bake_error)))
-
-    maya.unlock_all(messager)
-    maya.save_scene_as(for_anim_scene, messager)
-    try:
-        import mtorba.exporter
-    except ImportError as e:
-        messager("Cannot Update Rumba node, Skipped ! " + str(e))
-    else:
-        messager("Update Rumba node")
-        ensure_file_exists(rumba_node, False, '', messager)
-        try:
-            mtorba.exporter.export(rumba_node)
-        except Exception as e:
-            import traceback
-            messager("Error when creating Rumba node: \n%s" % traceback.format_exc())
-
-    return got_some_static_stuff
-
-
 def list_set_content(set_name):
     from . import maya
     return maya.list_set_content(set_name)
@@ -366,26 +325,26 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     utils.publish_file(anim_scene, 'Initialized by Layout split', True, messager)
 
 
-def bake_anim(maya_settings, anim_scene, alembic_path, alembic_write_path, bksn_set_patterns,
-              attr_sets_to_bake, attr_values_to_store, attr_bake_name, first, last, messager,
+def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first, last, messager,
               progress_visitor=None):
+    from . import maya
 
     messager = messager or print_message
-    
-    from . import maya
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.bake_anim()' % (__name__,))
 
-    if not os.path.isdir(os.path.dirname(alembic_write_path)):
-        raise ValueError('The folder for alembic archive does not exists: %r' % (alembic_path,))
-
-    maya.open_scene(anim_scene, maya_settings, messager)
-    maya.store_namespaces_into_smks_attributes(messager)
-    to_bake = maya.bake_sets_to_shape_transforms(attr_sets_to_bake, attr_values_to_store, attr_bake_name, messager)
-    if first <= 0 and last <= 0:
+    if last - first <= 0:
         first, last, step, nb_frames = maya.get_bake_range(messager)
-    bksn_shapes = maya.get_selection_set_shapes(bksn_set_patterns, skip_layout=True, messager=messager)
-    maya.export_alembic_cache(alembic_path, to_bake + bksn_shapes, messager,
+
+    bksn_shapes = set()
+    for pattern in bksn_set_patterns:
+        messager("Search shapes for set pattern %r" % pattern)
+        bksn_shapes.update(maya.get_shapes(maya.list_set_content(pattern), messager))
+
+    # shapes_to_skip = set()
+    # for pattern in to_skip_set_patterns:
+    #     messager("Search shapes to skip for set pattern %r" % pattern)
+    #     shapes_to_skip.update(maya.get_shapes(maya.list_set_content(pattern), messager))
+
+    maya.export_alembic_cache(alembic_write_path, list(bksn_shapes), messager,
                               progress_visitor=progress_visitor, start=first, end=last)
 
 
@@ -420,7 +379,8 @@ def cook_archive(maya_settings, inputs,
             new_nodes = maya.add_reference(path, namespace, messager)
         else:
             new_nodes = maya.import_file(path, namespace, messager)
-        maya.set_vray_selection_attributes(new_nodes, messager)
+        if namespace:
+            maya.set_vray_selection_attributes(new_nodes, namespace.split('_id')[0], messager)
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:

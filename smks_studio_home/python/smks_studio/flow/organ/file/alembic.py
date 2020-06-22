@@ -31,10 +31,11 @@ class LoadAlembicAction(flow.Action):
         return False
     
     def run(self, button):
-        path = self._archive.get_direct_read_path()
+        path = self._archive.path()
         LoadAlembicAction.load_alembic(path)
         return self.get_result()
-    
+
+
 class MayaContext(flow.Object):
     
     load_alembic = flow.Child(LoadAlembicAction)

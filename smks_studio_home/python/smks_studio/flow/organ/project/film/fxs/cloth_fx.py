@@ -217,6 +217,7 @@ class ApplyCastingAction(SmksAction):
 
                     nodes_to_export = set(assets_module.list_set_content(namespace+':'+SKIP_AUTO_BS_SET) or [])
                     assets_module.set_smks_attribute(new_nodes, '', self._log)
+                    print(new_nodes, nodes_to_export, list(set(new_nodes) - nodes_to_export))
                     assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace, self._log)
                     assets_module.process_replacement_by_attr('', namespace+':mod',
                                                               False, visited, True, False,

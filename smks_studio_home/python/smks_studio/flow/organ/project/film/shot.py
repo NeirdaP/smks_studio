@@ -258,6 +258,17 @@ class Shot(GenericShot):
         self._sync_montage_from_anim(logger)
         self._sync_film_settings(logger)
 
+    def get_casting(self):
+        casting = self.casting
+        force_usable = casting.force_usable.get()
+
+        result = []
+        for casting_item in casting.mapped_items():
+            if not force_usable and not casting_item.get_usable():
+                continue
+            result.append(casting_item)
+        return result
+
     def _sync_montage_from_anim(self, logger):
         import re
         montage_pattern = re.compile("playbackOptions -min (\d+) -max (\d+)")

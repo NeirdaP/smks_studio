@@ -14,7 +14,8 @@ from ..casted_task import CastedTaskMayaScene
 
 
 
-def init_for_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, anim_archive_read_path, filter_attr_name, filter_attr_values):
+def init_for_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene,
+                       anim_archive_read_path, filter_attr_name, filter_attr_values):
     import smks_studio.flow.organ.organ_procs.assets as assets_module
     
     NB_STEPS = 3
