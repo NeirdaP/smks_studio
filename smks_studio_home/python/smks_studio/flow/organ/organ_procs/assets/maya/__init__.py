@@ -690,8 +690,7 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
     static_shapes = get_shapes(list_set_content(bksn_static_set_name), messager)
     bake_shapes = get_shapes(list_set_content(bksn_set_name), messager)
 
-    shapes = static_shapes - bake_shapes
-    print(static_shapes, bake_shapes, shapes)
+    shapes = list(static_shapes - bake_shapes)
 
     if shapes:
         messager('Using %i shapes' % len(shapes))
