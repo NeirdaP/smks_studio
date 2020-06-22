@@ -17,3 +17,13 @@ QToolBar QAbstractButton
 {
     margin: 2px;
 }
+
+QDialog
+{
+    background: palette(window);
+}
+
+QDialog QAbstractButton
+{
+    background: palette(window);
+}

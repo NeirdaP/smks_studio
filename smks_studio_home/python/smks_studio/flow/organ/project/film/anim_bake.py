@@ -46,13 +46,12 @@ class BakeJob(MayaLocalJob):
 
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya
         import smks_studio.flow.organ.organ_procs.utils as utils
 
         anim_scene = self.get_anim_scene()
         alembic_path = self.get_alembic_path()
         alembic_write_path = self.get_alembic_write_path()
-        
-        attr_sets_to_bake, attr_values_to_store, attr_bake_name = self.get_cfx_sets_to_bake_to_shape()
 
         maya_settings = self.get_maya_settings()
         first, last = self.get_bake_range()
@@ -68,9 +67,12 @@ class BakeJob(MayaLocalJob):
         def progress_visitor(percent_progress):
             worker.set_progress(10 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
 
+        assets_module.open_scene(anim_scene, maya_settings, worker.message)
+        maya.store_namespaces_into_smks_attributes(worker.message)
         assets_module.bake_anim(
-            maya_settings, anim_scene, alembic_path, alembic_write_path,
-            ["*:*_BKSN", "ADDITIONAL_BKSN"], attr_sets_to_bake, attr_values_to_store, attr_bake_name,
+            alembic_write_path,
+            ["*:*_BKSN", "ADDITIONAL_BKSN"],
+            ["*:*_BKSN_STATIC", "REMOVAL_BKSN"],
             first, last,
             worker.message, progress_visitor
         )
@@ -86,22 +88,6 @@ class BakeJob(MayaLocalJob):
     
     def get_anim_scene(self):
         return self._bake_group.bake_task.shot.anim.scene.get_valid_filename()
-    
-    def get_cfx_sets_to_bake_to_shape(self):
-        '''
-        Before baking, we had some an attr to shape transforms that depicts in which selection set those shapes are.
-        It is later used (has a way to have selection set in the archive) by the For-CFX scene init.
-        '''
-        set_names = []
-        values_to_store = []
-        attr_bake_name = 'smks_cfx_contexts'
-        
-        casting = self._bake_group.bake_task.shot.casting
-        for namespace in casting.get_asset_namespaces():
-            set_names.append('CFX_EXPORT_'+namespace)
-            values_to_store.append(namespace)
-            
-        return set_names, values_to_store, attr_bake_name
         
     def get_alembic_path(self):
         return self._bake_group.bake_task.archive.filename.get()
@@ -223,6 +209,13 @@ class CookJob(MayaLocalJob):
             if os.path.isfile(anim.rumba_inputs.decors.get_direct_read_path()):
                 inputs.append(
                     {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
+
+        for item in self._shot.get_casting():
+            asset = item.asset.get()
+            if asset.shad_anim.use_static_cache.get():
+                inputs.append(
+                    {'path': asset.shad_anim.static_cache.get_direct_read_path(),
+                     'position': (0, 0, 0), 'namespace': item.namespace.get() + '_STATIC'})
 
         try:
             cloth_fxs = self._cook_group.bake_task.shot.fx.cloth_fx.cloth_fx_map

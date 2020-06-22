@@ -123,6 +123,9 @@ class UpdateForAnimJob(MayaLocalJob):
     validate = flow.Param(False).ui(editor='bool')
     _task_group = flow.Parent(2)
 
+    def get_environment_namespace(self):
+        return "Maya", self._task_group.shad_anim.asset.setup.scene.get_environment_namespace()
+
     def run_job(self, worker):
         setup_scene = self.get_setup_scene()
         for_anim_scene = self.get_for_anim_scene()
@@ -180,9 +183,9 @@ class UpdateForAnimJob(MayaLocalJob):
             try:
                 with open(script):
                     return script
-            except RuntimeError as e:
+            except Exception as e:
                 logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (str(e), script))
-        return None
+        return ''
     
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
@@ -421,11 +424,8 @@ class ShadAnim(AssetTask):
     open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
     open_cache = flow.Child(OpenArchiveAction)
 
-    scene = flow.Child(MayaTaskScene).ui(hidden=True)
-
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    initialize = flow.Child(InitializeGroup).ui(hidden=True)
     on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     
     for_anim_scene = flow.Child(ForAnimScene)
@@ -439,6 +439,59 @@ class ShadAnim(AssetTask):
 
     log = flow.Child(EventLog).ui(hidden=True)
 
+    def env_namespace(self):
+        return "Anim"
+
+    def build_for_anim_scene(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
+        from smks_studio.flow.organ.organ_procs.assets import maya
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        import smks_studio.flow.organ.organ_procs.utils as utils
+
+        got_bake_stuff = True
+
+        assets_module.reap_references(worker.message)
+        if after_reap_script:
+            utils.exec_hook(after_reap_script, {'flow_shad_anim': self})
+        else:
+            worker.message("/!\\ No HOOK /!\\ ")
+
+        try:
+            maya.assert_selection_set_exists(bksn_set_name, worker.message)
+        except Exception as e:
+            worker.message(str(e))
+            got_bake_stuff = False
+
+        maya.unlock_all(worker.message)
+        maya.save_scene_as(for_anim_scene, worker.message)
+        return got_bake_stuff
+
+    def make_static_bake(self, worker, bksn_set_name, bksn_static_set_name, static_cache_write_path):
+        from smks_studio.flow.organ.organ_procs.assets import maya
+
+        try:
+            maya.bake_static_cache(bksn_static_set_name, bksn_set_name,
+                                   static_cache_write_path, worker.message)
+        except Exception as e:
+            worker.message(str(e))
+            return False
+        return True
+
+    def make_rumba_node(self, worker, rumba_node_file):
+        from smks_studio.flow.organ.organ_procs import assets
+
+        try:
+            import mtorba.exporter
+        except ImportError as e:
+            worker.message("Cannot Update Rumba node, Skipped ! " + str(e))
+        else:
+            worker.message("Update Rumba node")
+            assets.ensure_file_exists(rumba_node_file, False, '', worker.message)
+            try:
+                mtorba.exporter.export(rumba_node_file)
+            except Exception as e:
+                import traceback
+                worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
+
     def make_for_anim(self, worker, maya_settings, setup_scene,
                         bksn_set_name, for_anim_scene, rumba_node,
                         bksn_static_set_name,  static_cache, static_cache_write_path,
@@ -446,36 +499,34 @@ class ShadAnim(AssetTask):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
         from smks_studio.flow.organ.organ_procs import utils
 
-        NB_STEPS = 5
+        NB_STEPS = 10
 
         worker.set_progress(1, NB_STEPS, 'Open Setup')
-        try:
-            os.makedirs(os.path.dirname(for_anim_scene))
-        except OSError:
-            pass
 
         assets_module.open_scene(setup_scene, maya_settings, worker.message)
         assets_module.save_maya_scene(for_anim_scene, worker.message)
 
-        worker.set_progress(2, NB_STEPS, 'Import References and Remove Namespaces')
-        assets_module.reap_references(worker.message)
+        worker.set_progress(3, NB_STEPS, 'Update For Anim')
+        has_bake_stuff = self.build_for_anim_scene(worker, bksn_set_name, for_anim_scene, after_reap_script)
+        worker.set_progress(5, NB_STEPS, 'Update Static Bake')
+        has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
-        if after_reap_script:
-            utils.exec_hook(after_reap_script, {'flow_shad_anim': self})
+        if not has_bake_stuff and not has_static_stuff:
+            utils.trash_file(for_anim_scene, worker.message)
+            utils.trash_file(static_cache, worker.message)
+            raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
 
-        worker.set_progress(4, NB_STEPS, 'Update For Anim')
-        got_some_static_stuff = assets_module.update_for_anim(
-            bksn_set_name, for_anim_scene, rumba_node,
-            bksn_static_set_name, static_cache, static_cache_write_path,
-            worker.message
-        )
+        worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
+        self.make_rumba_node(worker, rumba_node)
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
         utils.publish_file(for_anim_scene, 'Updated from Anim', also_validate, worker.message)
-        if got_some_static_stuff:
+        if has_static_stuff:
             utils.publish_file(static_cache, '(Re)Baked', also_validate, worker.message)
-            worker.action.set_use_static_cache(got_some_static_stuff)
+            worker.action.set_use_static_cache(True)
+        else:
+            utils.trash_file(static_cache, worker.message)
         utils.publish_file(rumba_node, 'Updated from Anim', also_validate, worker.message)
         worker.action.on_validated_for_anim()
     

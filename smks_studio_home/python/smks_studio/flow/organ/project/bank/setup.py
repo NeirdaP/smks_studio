@@ -489,6 +489,9 @@ class Setup(AssetTask):
     def get_maya_context(self):
         return self.tools
 
+    def env_namespace(self):
+        return "Anim"
+
     def on_validate(self, rvs_file):
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
