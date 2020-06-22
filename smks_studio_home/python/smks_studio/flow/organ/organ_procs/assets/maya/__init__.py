@@ -364,8 +364,11 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
 def list_set_content(set_name):
     import maya.cmds  # @UnresolvedImport
 
+    sets = maya.cmds.ls(set_name, sets=True)
+    if not sets:
+        return []
     try:
-        content = maya.cmds.sets(set_name, q=True)
+        content = maya.cmds.sets(sets, q=True)
     except ValueError:
         return []
     if content:
@@ -673,46 +676,44 @@ def unlock_all(messager):
     maya.cmds.lockNode(maya.cmds.ls('*'), lock=False)
 
 
-def bake_static_cache(bksn_static_set_name, static_cache, messager):
+def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, messager):
     '''
     This bakes the static part of an asset to lighten up the shot bake.
     /!\ Returns True if there some shapes were found to bake.
     '''
-    messager('Baking Scene.')
-
     import maya.cmds  # @UnresolvedImport
-
-    alembic_path = static_cache.replace('//', '/')
 
     _ensure_alembic_loaded(messager)
 
     start, end, step = 1, 1, 1
 
-    messager('Generating Static Cache %r (@ Frame 1)' % (alembic_path,))
-    shapes = get_selection_set_shapes([bksn_static_set_name], skip_layout=True, messager=messager)
+    static_shapes = get_shapes(list_set_content(bksn_static_set_name), messager)
+    bake_shapes = get_shapes(list_set_content(bksn_set_name), messager)
+
+    shapes = static_shapes - bake_shapes
+    print(static_shapes, bake_shapes, shapes)
+
     if shapes:
         messager('Using %i shapes' % len(shapes))
     else:
         raise RuntimeError('No shape candidat for static bake. Cancel...')
 
+    messager('Generating Static Cache %r (@ Frame 1)' % (static_cache,))
     jobArgs = [
-        '-file %s' % alembic_path,
+        '-file %s' % static_cache,
         '-frameRange %i %i -step %f' % (start, end, step),
         '-selection',
         '-writeVisibility',
         '-uv',
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
-        # '-wfs',
     ]
 
     maya.cmds.select(shapes, replace=True)
 
-    maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
+    maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
 
-    messager('Static Bake done in %s' % (alembic_path,))
-
-    return True
+    messager('Static Bake done in %s' % (static_cache,))
 
 
 def set_smks_attribute(nodes, ref_namespace, messager):
@@ -854,6 +855,7 @@ def store_namespaces_into_smks_attributes(messager):
         messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
         if objects:
             set_smks_attribute(objects, namespace, messager)
+            set_vray_selection_attributes(objects, namespace.split('_id')[0], messager)
 
 
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
@@ -959,7 +961,7 @@ def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, pr
                          with_cams=with_cams, start=start, end=end)
 
 
-def set_vray_selection_attributes(nodes, messager):
+def set_vray_selection_attributes(nodes, namespace, messager):
     messager('Setting Vray Selection Attributes for %d nodes' % len(nodes))
 
     import maya.cmds  # @UnresolvedImport
@@ -969,17 +971,14 @@ def set_vray_selection_attributes(nodes, messager):
             continue  # set on roots only
         if len(maya.cmds.listRelatives(node, children=True) or []) == 1:
             continue  # set on container
-        vray_attribute = maya.cmds.ls(node, shortNames=True)[0].rsplit(':', 1)[-1].split('_', 1)[0].rsplit('|', 1)[-1]
-        if not vray_attribute:
-            continue
 
         if not maya.cmds.attributeQuery('vrayUserAttributes', node=node, exists=True):
             try:
                 maya.cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
             except AttributeError:
                 maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
-            messager("Set vray attribute on %s: %s" % (node, vray_attribute))
-            maya.cmds.setAttr(node + '.vrayUserAttributes', vray_attribute + "=sel", type='string')
+            messager("Set vray attribute on %s: %s" % (node, namespace))
+            maya.cmds.setAttr(node + '.vrayUserAttributes', namespace + "=sel", type='string')
 
 
 def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
@@ -1159,9 +1158,9 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
         targets.append(prefix + replace_namespace(dag_path, original_namespace, target_namespace))
     _targets = maya.cmds.ls(targets)
     targets = []
-    dag_namespace = dag_path.rsplit(':', 1)[0]
+    dag_namespace = dag_path.split(':', 1)[0]
     for target in _targets:
-        if target.rsplit(':', 1)[0] != dag_namespace:
+        if target.split(':', 1)[0] != dag_namespace:
             targets.append(target)
     return targets
 
@@ -1462,6 +1461,8 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
         smks_attribute = to_replace_namespace
         if not smks_attribute:
             smks_attribute = get_smks_attribute(replacer)
+            if not smks_attribute:
+                continue
 
         for object in objects:
             if object not in visited and object != replacer:
