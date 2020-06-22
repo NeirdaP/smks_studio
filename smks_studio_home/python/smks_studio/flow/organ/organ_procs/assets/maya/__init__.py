@@ -372,7 +372,7 @@ def list_set_content(set_name):
     except ValueError:
         return []
     if content:
-        return content + maya.cmds.listRelatives(content, allDescendents=True)
+        return content + maya.cmds.listRelatives(content, allDescendents=True, f=True)
     return []
 
 
@@ -962,11 +962,13 @@ def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, pr
 
 
 def set_vray_selection_attributes(nodes, namespace, messager):
-    messager('Setting Vray Selection Attributes for %d nodes' % len(nodes))
 
     import maya.cmds  # @UnresolvedImport
+    nodes = maya.cmds.ls(nodes, transforms=True)
+    messager('Setting Vray Selection Attributes %r' % namespace)
+    setted = 0
 
-    for node in maya.cmds.ls(nodes, transforms=True):
+    for node in nodes:
         if maya.cmds.listRelatives(node, parent=True):
             continue  # set on roots only
         if len(maya.cmds.listRelatives(node, children=True) or []) == 1:
@@ -979,6 +981,8 @@ def set_vray_selection_attributes(nodes, namespace, messager):
                 maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
             messager("Set vray attribute on %s: %s" % (node, namespace))
             maya.cmds.setAttr(node + '.vrayUserAttributes', namespace + "=sel", type='string')
+            setted = setted + 1
+    messager('\t%d nodes set' % setted)
 
 
 def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
