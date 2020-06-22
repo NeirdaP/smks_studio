@@ -534,14 +534,7 @@ class ShadAnim(AssetTask):
         return self.tools
             
     def on_validate(self, rvs_file):
-        if rvs_file == self.scene:
-            if self.on_validate_options.update_for_anim.get():
-                self.log.add_entry('Validate Scene', 'Updating For Anim scene.')
-                self.update_for_anim.submit.submit_from_shad_anim()
-            else:
-                self.log.add_entry('Validate Scene', 'Configured to not update For Anim scene...')
-        
-        elif rvs_file == self.for_anim_scene:
+        if rvs_file == self.for_anim_scene:
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
 
     def summary(self):
