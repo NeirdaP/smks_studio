@@ -173,7 +173,8 @@ class LocalJob(flow.Action):
 
     show_console = flow.Param(True).ui(editor='bool')
 
-    _should_stop = flow.Param(False).ui(editor='bool')
+    # if not empty, the job will be cancelled, should contains the name of the canceller
+    _should_stop = flow.Param('').ui(editable=False)
     _kill = flow.Param(False).ui(editable=False)
 
     def __init__(self, parent, name):
@@ -291,7 +292,7 @@ class LocalJob(flow.Action):
         This will be called by the worker if the job has been cancelled
         '''
         self.status.set(self.CANCELLED_STATUS)
-        self.message.set('Job has been cancelled.')
+        self.message.set('Job has been cancelled by %r.' % self._should_stop.get())
 
     def final(self):
         '''
@@ -315,7 +316,8 @@ class LocalJob(flow.Action):
         self._parent.touch()
 
     def stop(self):
-        self._should_stop.set(True)
+        import getpass
+        self._should_stop.set(getpass.getuser())
 
     def _create_process(self, command_args):
         shell = False
@@ -551,6 +553,10 @@ class RunJobAction(SmksAction):
     show_console = flow.Param(True).ui(editor='bool', hidden=True)
     force = flow.Param(False).ui(editor="bool", hidden=True)
 
+    def __init__(self, parent, name):
+        super(RunJobAction, self).__init__(parent, name)
+        self._confirmed = False
+
     def _configure_job(self, job, button):
         '''
         Must be implemented by subclasses to set the values of
@@ -567,6 +573,7 @@ class RunJobAction(SmksAction):
         return self._parent.jobs
 
     def get_buttons(self):
+        self._confirmed = False
         self.message.set('Job submission')
         return super(RunJobAction, self).get_buttons()
 
@@ -579,10 +586,17 @@ class RunJobAction(SmksAction):
 
         jobs = self._get_jobs(button)
         if isinstance(jobs, SingleRunningJobs):
-            if self.force.get():
-                self._get_jobs(button).unlock(1)
-            else:
-                self._get_jobs(button).unlock(5)
+            if jobs.locked():
+                if self.force.get():
+                    self._get_jobs(button).unlock(1)
+                else:
+                    if not self._confirmed:
+                        self._confirmed = True
+                        self.message.set("<font color='orange'><b>WARNING:</b> a job is already running</font>"
+                                         "<br/> if you know what you are doing, confirm submission:")
+                        return self.get_result(close=False)
+                    else:
+                        self._get_jobs(button).unlock(6)
         job = self._get_jobs(button).create_job()
         job.show_console.set(bool(self.show_console.get()))
         self._configure_job(job, button)
@@ -629,17 +643,17 @@ class SingleRunningJobs(Jobs):
     def unlock(self, wait=-1):
         import time
         current_job = self.running_job.get()
-        if current_job:
+        if self.locked():
             i = 0
+            current_job.stop()
             while current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
                                                    OrganLocalJob.CANCELLED_STATUS):
-                current_job.stop()
                 time.sleep(1)
                 if wait > 0:
                     i = i + 1
                     if i > wait:
                         break
-            time.sleep(0.5)
+            time.sleep(1.0)
             self.running_job.set(None)
 
     def wait_current_job(self):
@@ -650,7 +664,11 @@ class SingleRunningJobs(Jobs):
         self.running_job.set(job)
 
     def locked(self):
-        return self.running_job.get() is not None
+        current_job = self.running_job.get()
+        if current_job:
+            return current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
+                                                   OrganLocalJob.CANCELLED_STATUS)
+        return False
 
     def summary(self):
         if self.running_job.get():

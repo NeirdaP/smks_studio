@@ -913,6 +913,10 @@ class _Reversion_MIXIN(object):
     def get_valid_filename(self):
         return self.get_version_path("VALID")
 
+    def is_editable(self):
+        locker, is_you = self.get_lock_infos()
+        return not locker or is_you
+
     def get_lock_infos(self):
         '''
         Returns the login of the locker or None, and True if the current user has the lock.
