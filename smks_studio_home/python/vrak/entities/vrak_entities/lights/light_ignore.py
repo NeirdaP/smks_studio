@@ -47,9 +47,9 @@ class TD_LightIgnore(UtilWithTargets):
             ignored_lights = dict()
             for ignore_list in (light_linker.get('ignored_lights') or []):
                 if ignore_list[0].name() in ignored_lights:
-                    ignored_lights[ignore_list[0]][1] += ignore_list[1:]
+                    ignored_lights[ignore_list[0].name()][1] += ignore_list[1:]
                 else:
-                    ignored_lights[ignore_list[0].name()] = (0, ignore_list[1:])
+                    ignored_lights[ignore_list[0].name()] = (ignore_list[0], ignore_list[1:])
 
             for light in lights:
                 if light.name() not in ignored_lights:
@@ -59,12 +59,12 @@ class TD_LightIgnore(UtilWithTargets):
                     ignored_lights[light.name()][1].append(node)
 
             ignored_lights_list = []
-            for light, ignored in ignored_lights.items():
+            for light_name, ignored in ignored_lights.items():
                 ignored_lights_list.append([ignored[0]] + ignored[1])
 
             ignored_shadow_list = light_linker.get('ignored_shadow_lights') or []
             if self.ignore_shadows:
-                for light, ignored in ignored_lights.items():
+                for light_name, ignored in ignored_lights.items():
                     ignored_shadow_list.append([ignored[0]] + ignored[1])
 
             cook_context.debug_log('Applying ignore: %r', ignored_lights_list)
