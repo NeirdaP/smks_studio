@@ -348,50 +348,6 @@ def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first
                               progress_visitor=progress_visitor, start=first, end=last)
 
 
-def cook_archive(maya_settings, inputs,
-                 replacements_namespaces, cooked_scene, messager):
-    """
-    :param maya_settings:
-    :param inputs: list of Maya inputs (dict with
-     { path: Alembics or Maya scene, position: tuple xyz, namespace: string})
-    :param replacements_namespaces: list of replacements of shapes (tuple of namespaces to_replace and replacer)
-    :param cooked_scene:
-    :param messager:
-    :return:
-    """
-    messager = messager or print_message
-    
-    from . import maya
-
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.cook_archive()' % (__name__,))
-    maya.open_new_scene(cooked_scene, maya_settings, messager)
-
-    if not os.path.isfile(cooked_scene):
-        maya.save_scene(messager)
-        utils.ensure_reversionned(cooked_scene, messager)
-
-    maya._ensure_alembic_loaded(messager)
-    for input in inputs:
-        path = input["path"]
-        namespace = input.get('namespace')
-        if input.get('as_reference', False):
-            new_nodes = maya.add_reference(path, namespace, messager)
-        else:
-            new_nodes = maya.import_file(path, namespace, messager)
-        if namespace:
-            maya.set_vray_selection_attributes(new_nodes, namespace.split('_id')[0], messager)
-
-    visited = set()
-    for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
-                                         False, visited, False, True,
-                                         messager=messager, handle_lo_to_hi=True)
-
-    maya.save_scene(messager)
-    utils.publish_file(cooked_scene, '(Re)Cooked', True, messager)
-    
-
 def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
                         replacements_namespaces, messager):
     messager = messager or print_message
