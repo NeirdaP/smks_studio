@@ -525,4 +525,6 @@ def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patt
 
     maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
     maya.reap_references(messager)
+    to_export = maya.list_set_content(cfx_set_patterns)
+    maya.show(to_export)
     maya.bake(cfx_archive_write_path, cfx_set_patterns, start, end, with_cams=False, messager=messager)
