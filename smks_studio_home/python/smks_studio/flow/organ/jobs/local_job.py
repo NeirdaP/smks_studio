@@ -302,17 +302,18 @@ class LocalJob(flow.Action):
         import getpass
         import json
 
+        if isinstance(self._jobs, SingleRunningJobs):
+            if self._jobs.running_job.get() == self:
+                self._jobs.unlock()
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             content="progress:100"
         )))
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
-            content="The job %s from %s ended with status %s\n\nMessage: %s" % (self.name(), self._parent.oid(),
+            content="The job %s from %s ended with status %s<br/><br/>Message: %s" % (self.name(), self._parent.oid(),
                                                                  self.status.get(), self.message.get())
         )))
-        if isinstance(self._jobs, SingleRunningJobs):
-            self._jobs.unlock()
         self._parent.touch()
 
     def stop(self):
@@ -671,7 +672,7 @@ class SingleRunningJobs(Jobs):
         return False
 
     def summary(self):
-        if self.running_job.get():
+        if self.locked():
             return self.running_job.get().summary()
         elif len(self):
             last = self.mapped_items()[-1]
