@@ -4,6 +4,8 @@ def rreload(module, loaded=None):
     from importlib import import_module
     from types import ModuleType
 
+    print("/!\\ Reload of %r /!\\" % module)
+
     if loaded is None:
         loaded = set()
 

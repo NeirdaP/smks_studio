@@ -272,7 +272,7 @@ def install_kabaret_ui_client():
                 gMainWindow = mel.eval('$_=$gMainWindow')
                 kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
                 cmds.menuItem("ShowKabaretAction", parent=kMenu,
-                              label="Show Kabaret Context", command=show_kabaret_context)
+                              label="Show Kabaret Context", command=restart_and_show_kabaret)
             except RuntimeError:
                 logging.getLogger('kabaret.organ.maya').error("Error occured when installing Kabaret Menu")
                 raise
@@ -412,5 +412,13 @@ def show_kabaret_context(*args):
     view = session.find_view(FlowView.view_type_name(), create=True)
     view.show()
     view.parentWidget().show()
-    view.reload_projects()
     return view
+
+
+def restart_and_show_kabaret(*args):
+    global _SESSION
+
+    if not _SESSION:
+        install_kabaret_ui_client()
+    _SESSION.cmds.Flow.reload_project(os.environ['KABARET_ENVIRONMENT_OID'])
+    return show_kabaret_context()
