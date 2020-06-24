@@ -7,6 +7,7 @@ import kabaret.flow as flow
 from .reversion_file import ReversionFile
 from ..action.alembic import AlembitchEdit
 from ..action.maya import MayaEdit
+from ..action.maya_client_actions import MayaContext
 
 
 class MayaAlembicEdit(MayaEdit):
@@ -36,9 +37,16 @@ class LoadAlembicAction(flow.Action):
         return self.get_result()
 
 
-class MayaContext(flow.Object):
-    
+class AlembicMayaContext(MayaContext):
+
+    _archive = flow.Parent()
+
     load_alembic = flow.Child(LoadAlembicAction)
+
+    def on_maya_load(self):
+        path = self._archive.path()
+        LoadAlembicAction.load_alembic(path)
+
     
 class AlembicArchive(ReversionFile):
 
@@ -47,7 +55,7 @@ class AlembicArchive(ReversionFile):
     alembitch = flow.Child(AlembitchEdit).ui(label='Play in Alembitch', hidden=True)
     
     maya = flow.Child(MayaAlembicEdit).ui(label='Open with Maya')
-    _maya_context = flow.Child(MayaContext)
+    _maya_context = flow.Child(AlembicMayaContext)
     
     def get_maya_context(self):
         return self._maya_context
