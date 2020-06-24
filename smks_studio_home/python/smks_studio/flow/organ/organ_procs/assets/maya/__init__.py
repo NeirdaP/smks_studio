@@ -1423,7 +1423,7 @@ def get_smks_attribute(object, max_level=3):
     i = 0
     parent = object
     smks_namespace = None
-    while parent and i < max_level:
+    while cmds.ls(parent) and i < max_level:
         try:
             smks_namespace = cmds.getAttr(parent + '.smks_asset_namespace')
         except:

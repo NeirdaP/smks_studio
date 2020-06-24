@@ -178,6 +178,9 @@ class CookJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya
+        from smks_studio.flow.organ.organ_procs import utils
+
         inputs, replacements_namespaces = self.get_inputs_and_replacements()
         cooked_scene = self.get_cooked_scene()
 
@@ -185,17 +188,41 @@ class CookJob(MayaLocalJob):
         
         # turn the function to execute to python code
 
-        NB_STEPS = 2
+        NB_STEPS = 10
 
         worker.set_log_filename(self.get_log_filename())
-        worker.set_progress(1, NB_STEPS, 'Cooking Scene.')
-        assets_module.cook_archive(
-            maya_settings, inputs, replacements_namespaces,
-            cooked_scene, worker.message
-        )
+        worker.set_progress(1, NB_STEPS, 'Init Scene.')
+        maya.open_new_scene(cooked_scene, maya_settings, worker.message)
+
+        if not os.path.isfile(cooked_scene):
+            maya.save_scene(worker.message)
+            utils.ensure_reversionned(cooked_scene, worker.message)
+
+        worker.set_progress(2, NB_STEPS, 'Loading alembic archives.')
+        maya._ensure_alembic_loaded(worker.message)
+        for input in inputs:
+            path = input["path"]
+            namespace = input.get('namespace')
+            if input.get('as_reference', False):
+                new_nodes = maya.add_reference(path, namespace, worker.message)
+            else:
+                new_nodes = maya.import_file(path, namespace, worker.message)
+            if namespace:
+                maya.set_vray_selection_attributes(new_nodes, namespace.split('_id')[0], worker.message)
+
+        visited = set()
+        worker.set_progress(4, NB_STEPS, 'Process replacement.')
+        for to_replace_namespace, replacer_namespace in replacements_namespaces:
+            maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+                                             False, visited, False, True,
+                                             messager=worker.message, handle_lo_to_hi=True)
+
+        worker.set_progress(6, NB_STEPS, 'Saving.')
+        maya.save_scene(worker.message)
+        utils.publish_file(cooked_scene, '(Re)Cooked', True, worker.message)
 
         # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+        worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
         worker.action.on_validated_cooked()
 
     def get_alembic_read_path(self):
@@ -232,7 +259,7 @@ class CookJob(MayaLocalJob):
         else:
             for cloth_fx in cloth_fxs.mapped_items():  # no more valid
                 if cloth_fx.active.get():
-                    namespaced_cfx = cloth_fx.name()
+                    namespaced_cfx = 'CFX_' + cloth_fx.name()
                     if os.path.isfile(cloth_fx.cfx_export.get_direct_read_path()):
                         inputs.append(
                             {'path': cloth_fx.cfx_export.get_direct_read_path(), 'position': (0, 0, 0),
