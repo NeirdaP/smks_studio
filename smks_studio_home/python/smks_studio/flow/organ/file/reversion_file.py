@@ -46,7 +46,7 @@ class _AbstractPublishAction(flow.Action):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
-    on_validate_options = flow.Mirror(OnValidateOptions).ui(expanded=False)
+    on_validate_options = flow.Connection(OnValidateOptions).ui(expanded=False)
 
     def _file_object(self):
         raise NotImplementedError
@@ -180,7 +180,7 @@ class PublishEntryAction(_AbstractPublishAction):
 
 
 class ValidateAction(flow.Action):
-    ICON = 'rvs_valid'
+    ICON = 'validate'
 
     _entry = flow.Parent()
     _history = flow.Parent(2)
@@ -225,7 +225,7 @@ class ValidateLastVersion(flow.Action):
 
     _reversionned_object = flow.Parent()
 
-    ICON = 'rvs_valid'
+    ICON = 'validate'
 
     def allow_context(self, context):
         return self._reversionned_object.is_reversionned.get() and not self._reversionned_object.locked_by.get()
@@ -369,6 +369,38 @@ class EntryBrowser(Browser):
         )
 
 
+class UseThisVersionAsWorkAction(flow.Action):
+    ICON = 'reset'
+
+    _entry = flow.Parent()
+    _file = flow.Parent(4)
+
+    publish = flow.SessionParam(False).ui(editor='bool')
+
+    CANCEL, OK = 'Cancel', 'Overwrite gro !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        timestamp = self._entry.time.get()
+        self.message.set("<font color='orange'><b>You are going to overwrite the current"
+                         "version with this one (from %s)</b></font>" %
+                         time.strftime("%a, %d %b %Y %H:%M:%S", time.localtime(timestamp)))
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        import shutil
+        shutil.copyfile(self._entry.get_filename(), self._file.path())
+        if self.publish.get():
+            self._file.do_publish("Reset to %s" % self._entry._revision.get())
+        self._file.touch()
+        return self.get_result(goto=self._file.oid())
+
+
+
 class ReVersionHistoryEntry(flow.Object):
     # TODO: use a memory value store here !
 
@@ -387,6 +419,7 @@ class ReVersionHistoryEntry(flow.Object):
 
     add_version = flow.Child(AddVersionAction).ui(group='rvs_action')
     remove_version = flow.Child(RemoveVersionAction).ui(group='rvs_action')
+    use_this_as_work = flow.Child(UseThisVersionAsWorkAction).ui(group='rvs_action')
 
     open = flow.Child(EditEntryAction)
     text_edit = flow.Child(TextEditEntryAction)
@@ -1461,26 +1494,27 @@ class ReversionFile(_Reversion_MIXIN, File):
 
     explore = File.explore.ui(hidden=True)
 
-    _push_and_publish = flow.Child(PushAndPublishAction)
-
-    with flow.group("ReVersion"):
-        is_reversionned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
+    with flow.group('Reversion'):
         add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
-        locked_by = flow.Computed(cached=False).ui(hidden=True)
         steal_work = flow.Child(StealWorkAction)
         trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
         history = flow.Child(HistoryGroup).ui(hidden=True)
         open_history = flow.Child(OpenHistoryAction)
 
         publish = flow.Child(PublishSceneAction)
-        fake_publish = flow.Child(FakePublishAction)
         validate_last_version = flow.Child(ValidateLastVersion)
+        fake_publish = flow.Child(FakePublishAction)
+
+        is_reversionned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
+        locked_by = flow.Computed(cached=False).ui(hidden=True)
 
     with flow.group("Local Mode"):
         push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
 
     with flow.group('utils'):
         dependencies = flow.Child(File.dependencies.related_type)
+
+    _push_and_publish = flow.Child(PushAndPublishAction)
 
     def object_from_path(self, path):
         basename = os.path.basename(path)

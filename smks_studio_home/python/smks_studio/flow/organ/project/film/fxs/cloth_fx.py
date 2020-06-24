@@ -147,7 +147,7 @@ class ShowCFXPlayBlastManager(ShowPlayBlastManager):
 
     def compute_child_value(self, child_value):
         if child_value == self.montage_range:
-            self.montage_range.set(self._anim.get_montage().get_range_with_preroll())
+            self.montage_range.set(self._anim.get_montage().get_scene_range())
         else:
             super(ShowPlayBlastManager, self).compute_child_value(child_value)
 
