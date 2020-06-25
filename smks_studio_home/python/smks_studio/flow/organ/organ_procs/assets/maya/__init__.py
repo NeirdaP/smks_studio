@@ -448,6 +448,12 @@ def shift_keys(first, last, time_shift, messager):
                        time=(int(first), int(last)))
 
 
+def show(objects):
+    import maya.cmds  # @UnresolvedImport
+
+    maya.cmds.showHidden(objects)
+
+
 def create_additional_bksn(messager):
     messager('Ensuring the ADDITIONAL_BKSN set exists.')
 
