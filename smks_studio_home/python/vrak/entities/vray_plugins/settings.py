@@ -6,6 +6,7 @@ from .factory import VrayPluginFactory
 from ..value_types import AColor, Color, Matrix, Vector
 
 from six import iteritems
+from six import string_types
 
 
 class _VraySettingEntity(Settings):
@@ -115,6 +116,8 @@ class _VraySettingEntity(Settings):
         with exec_context.log_section('Apply Settings %r', plugin_type_name):
             plugin = self._get_plugin_of_type(exec_context, plugin_type_name)
             for k, v in self.get_params().items():
+                if v is None or (isinstance(v, string_types) and not v):
+                    continue
                 plugin.set(k, v)
         return plugin
 
