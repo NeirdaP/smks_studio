@@ -215,7 +215,7 @@ class GrabAction(CloneAction):
                 self.status.set("Status:\n" + "<font color='orange'>Please set a shot from which we should grab</font>")
                 return self.get_result(close=False)
         result = super(GrabAction, self).run(button)
-        if result.get('close', True):
+        if not result or result.get('close', True):
             source = self.from_shot.get()
             destination = self._shot
             destination.set_montage(source.montage)
