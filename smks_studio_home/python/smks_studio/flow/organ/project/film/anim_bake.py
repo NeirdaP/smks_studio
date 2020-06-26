@@ -165,6 +165,7 @@ class OnValidateArchiveParams(OnValidateOptions):
 class CookJob(MayaLocalJob):
 
     _shot = flow.Parent(4)
+    _anim_bake = flow.Parent(3)
     _cook_group = flow.Parent(2)
 
     def get_environment_namespace(self):
@@ -209,6 +210,7 @@ class CookJob(MayaLocalJob):
                 new_nodes = maya.import_file(path, namespace, worker.message)
             if namespace:
                 maya.set_vray_selection_attributes(new_nodes, namespace.split('_id')[0], worker.message)
+            self._anim_bake.on_cook_input_added(path, namespace)
 
         visited = set()
         worker.set_progress(4, NB_STEPS, 'Process replacement.')
@@ -484,6 +486,9 @@ class AnimBake(ShotTask):
                 self.shot.lighting.initialize.submit_from_bake_scene_validation()
             else:
                 self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
+
+    def on_cook_input_added(self, path, namespace):
+        """Called during cooked when an input (alembic or other) is added"""
 
     def update_cook(self):
         self.update_scene.submit.submit_from_archive_validation()
