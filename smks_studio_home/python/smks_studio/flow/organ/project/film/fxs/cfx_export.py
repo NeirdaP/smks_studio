@@ -55,7 +55,7 @@ class ExportCFXJob(MayaLocalJob):
         return archive.get_direct_write_path()
     
     def get_cfx_set_patterns(self):
-        return [CFX_EXPORT_SET, '*:'+CFX_EXPORT_SET]
+        return [CFX_EXPORT_SET+'*', '*:'+CFX_EXPORT_SET]
     
     def on_validated_cfx_archive(self):
         # When a file is published/validated outside the flow, the on_validate is not

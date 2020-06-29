@@ -22,6 +22,7 @@ from smks_studio.vrak.entities.asset_selector import Selector_V2
 class VSL_Export(Render, EntityWithTargets):
     
     vsl_path = Param()
+    use_yeti = Param(False)
     material_shape_pattern = Param('*')
     settings_pattern = Param('')
 
@@ -132,6 +133,7 @@ class VSL_Export(Render, EntityWithTargets):
                 if material is None:
                     exec_context.log('Skipping node w/o material %r'%(node.name(),)) 
                     continue
+                exec_context.log('Check material %r' % material.name())
 
                 displacement_name = None
                 smooth_geom = node.get('geometry')

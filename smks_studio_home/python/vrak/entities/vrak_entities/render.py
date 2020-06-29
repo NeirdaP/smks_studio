@@ -195,7 +195,6 @@ class Render(_Render):
                         delete(up)
                     delete(plugin)
 
-
     def _collect_upstream_plugins(self, vray, plugin, collection, param_name=None):
         if param_name is None:
             # follow all:
@@ -224,6 +223,7 @@ class Render(_Render):
         collection.extend(connected_plugins)
         for connected_plugin in connected_plugins:
             self._collect_upstream_plugins(vray, connected_plugin, collection)
+
 
 @VRAKRenderFactory.register
 class VRSceneInspect(_Render):
