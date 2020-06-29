@@ -210,6 +210,15 @@ class Muster(SmksObject):
     def __init__(self, *args, **kwargs):
         super(Muster, self).__init__(*args, **kwargs)
 
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) <= UserType.get_level_of(UserType.LEAD_ARTIST)
+
+
     def _log(self, event_name, details):
         self.log.add_entry(event_name, details)
 
