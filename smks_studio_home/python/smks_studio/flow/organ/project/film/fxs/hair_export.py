@@ -102,7 +102,9 @@ class BakeHairJob(MayaLocalJob):
             asset_name = asset.name()
             namespace = HAIR_SETUP_PREFIX + asset_namespace
 
-            exported = maya_module.bake_hair(namespace, first, last, export_path, messager)
+            messager("Checking hairs of %s" % namespace)
+            exported = maya_module.bake_hair(namespace, first, last, export_path, asset_namespace, messager)
+            messager("\t%d nodes found" % len(export_path))
             for cache_path, yeti_node_name in exported:
                 epath = 'ASSETS/%s/%s/%s/FUR_CACHE/%s' % (asset_type, asset_name, asset_namespace, yeti_node_name)
                 vrak_content.extend([
