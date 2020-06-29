@@ -671,6 +671,7 @@ class CastingVrakStage(VrakStage):
     initialize = flow.Child(InitCastingVrakStageAction)
 
     def do_initialize(self, messager):
+        self.do_add_to_reversion()
         content = ['#\n# Lighting Stage Casting\n#\n\n']
         def add_stage(path):
             content.append("include(%r, under='')"%(path,))
