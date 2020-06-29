@@ -155,7 +155,7 @@ class TrashFolder(flow.Action):
                 i = i + 1
             bck = os.path.join(src_dir, '.%s.bck_%d' % (src_basename, i))
             shutil.move(src, bck)
-            shutil.rmtree(bck)
+            shutil.rmtree(bck, ignore_errors=True)
 
         self._folder.touch()
 

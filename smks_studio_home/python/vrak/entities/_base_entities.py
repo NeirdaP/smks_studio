@@ -670,11 +670,17 @@ class Render(Executable):
                 except Exception as e:
                     exec_context.debug_log(e)
                 try:
-                    clean_value = maya.cmds.getAttr("defaultRenderGlobals.preMel")
-                    clean_value = clean_value.replace("pgYetiVRayPreRender", "print \""
-                                                                             "Initialization of YetiVRay by VRAK\"")
-                    clean_value = clean_value.replace("pgYetiPreRender", "print \"Initialization of Yeti by VRAK\"")
-                    maya.cmds.setAttr("defaultRenderGlobals.preMel", clean_value, type="string")
+                    current_value = maya.cmds.getAttr("defaultRenderGlobals.preMel").split(';')
+                    clean_value = []
+                    for value in current_value:
+                        if 'print' in value:
+                            continue
+                        if 'pgYeti' in value:
+                            clean_value.append("print \"Yeti initialized by VRAK\"")
+                            continue
+                        clean_value.append(value)
+
+                    maya.cmds.setAttr("defaultRenderGlobals.preMel", '; '.join(clean_value), type="string")
                     maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
                 except Exception as e:
                     exec_context.debug_log(e)

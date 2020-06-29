@@ -984,7 +984,7 @@ def set_vray_selection_attributes(nodes, namespace, messager):
                 maya.cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
             except AttributeError:
                 maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
-            messager("Set vray attribute on %s: %s" % (node, namespace))
+            # messager("Set vray attribute on %s: %s" % (node, namespace))
             maya.cmds.setAttr(node + '.vrayUserAttributes', namespace + "=sel", type='string')
             setted = setted + 1
     messager('\t%d nodes set' % setted)
@@ -1612,7 +1612,7 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
         messager("\t- %s Connection succeed: %s" % (scalp, message))
 
 
-def bake_hair(namespace, first, last, export_path, messager):
+def bake_hair(namespace, first, last, export_path, name, messager):
     import maya.mel  # @UnresolvedImport
     import maya.cmds  # @UnresolvedImport
     messager('Exporting Hair Cache to %r' % (export_path,))
@@ -1631,13 +1631,12 @@ def bake_hair(namespace, first, last, export_path, messager):
             yeti_node_tr = yeti_node.split('Shape')[0]  # Ugly shit !!!!
             if maya.cmds.getAttr(yeti_node_tr + '.visibility') is not True:
                 continue
-            short_name = yeti_node.split(':', 1)[-1]
+            short_name = name + '_' + yeti_node.split(':', 1)[-1]
             ppath = os.path.join(export_path, short_name)
             if not os.path.exists(ppath):
                 os.makedirs(ppath)
             cache_name = os.path.join(ppath, short_name + '.%04d.fur')
             cache_name = cache_name.replace('\\', '/')
-            exported.append((cache_name, short_name))
             maya.cmds.setAttr(yeti_node + '.fileMode', 0)
             messager('  Baking to cache: %r' % cache_name)
             cmd = 'pgYetiCommand -writeCache "%s" -range %i %i -samples %i -sampleTimes "-1 0 1" %s ' % (
@@ -1654,6 +1653,8 @@ def bake_hair(namespace, first, last, export_path, messager):
                 error_msg = unicode(err)
             messager(u'  !!! WARNING !!! Error baking yeti node %s: %s' %
                      (yeti_node, error_msg))
+        else:
+            exported.append((cache_name, short_name))
 
     messager('Hair Cache export done.')
     return exported
