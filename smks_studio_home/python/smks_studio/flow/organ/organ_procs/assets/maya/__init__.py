@@ -646,7 +646,7 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
 
 
 def reap_references(messager):
-    messager('Reaping scene for Anim')
+    messager('Reaping scene')
 
     import maya.cmds  # @UnresolvedImport
 
@@ -1160,6 +1160,11 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
 
     targets = []
 
+    try:
+        if maya.cmds.listRelatives(dag_path, shapes=True):
+            dag_path = dag_path.rsplit('|', 1)[-1]
+    except ValueError:
+        return
     for prefix in ('', ':', '*:'):
         if handle_lo_to_hi and '_hi_' in dag_path:
             targets.append(prefix + replace_namespace(dag_path.replace('_hi_', '_lo_'), original_namespace,
@@ -1456,7 +1461,9 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                                 connections_basename='', handle_lo_to_hi=False):
     import maya.cmds as cmds  # @UnresolvedImport
 
-    replacer_list = cmds.ls(list_objects_in_namespace(replacer_namespace, messager), transforms=True)
+    replacer_list = list_objects_in_namespace(replacer_namespace, messager)
+    shapes = list(get_shapes(replacer_list, messager))
+    replacer_list = (cmds.listRelatives(shapes, parent=True, path=True) or [])
     unmatch = list()
 
     messager("Replacing objets:\n-%s" % '\n-'.join(replacer_list))
