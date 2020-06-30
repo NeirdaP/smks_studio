@@ -152,50 +152,83 @@ class BakeHairJobs(Jobs):
 
 
 class SubmitVersion(flow.values.ChoiceValue):
+    STRICT_CHOICES = False
+
     DEFAULT = '<New Version>'
 
     _owner = flow.Parent()
 
     def __init__(self, parent, name):
         super(SubmitVersion, self).__init__(parent, name)
-        self.versions = []
+        self._versions = []
+        self._last_update = 0
+        self.reset()
+        self._dirty = False
+
+    def reset(self):
+        self.set_default_value(self.DEFAULT)
+        self.set(self.DEFAULT)
 
     def choices(self):
+        """
+        get work file versions and return it with an additional option for sending a new version.
+        It store the choices in a cache (because getting versions is slow), but if the work file has changed
+        between the last cache and now, it will refresh the choices.
+        """
+        from smks_studio.flow.organ.file import file_modification_date
         scene = self._owner.get_scene()
+        file_date = file_modification_date(scene.path())
+        if file_date <= self._last_update:
+            return [self.DEFAULT] + self._versions
+        if not scene.exists.get():
+            return ['V0']
         versions = scene.get_incremental_versions()
-        next = scene.get_next_version(versions) + ' (Will be created)'
-        self.versions = [next] + versions
-        return self.versions
+        self._dirty = True
+        self._versions = versions
+        self._last_update = file_date
+        return [self.DEFAULT] + self._versions
 
     def _get_versions(self):
-        if not self.versions:
+        if not self._versions:
             return self.choices()
-        return self.versions
+        return self._versions
 
     def set_new_version(self):
-        self.set(self._get_versions()[0])
-
-    def get(self):
-        v = super(SubmitVersion, self).get()
-        choices = self._get_versions()
-        if v not in choices:
-            v = choices[0]
-        return v
+        self._dirty = True
 
     def set(self, value):
-        choices = self._get_versions()
-        if value not in choices:
-            value = choices[0]
-        super(SubmitVersion, self).set(value)
+        choices = self._versions
+        if not choices or value not in choices:
+            self._dirty = True
+        else:
+            self._dirty = False
+            super(SubmitVersion, self).set(value)
 
-    def resolve_version(self):
+    def get(self):
+        if self._dirty:
+            return self.DEFAULT
+        return super(SubmitVersion, self).get()
+
+    def resolved(self):
+        import re
+
+        if not self._versions:
+            self._get_versions()
         value = self.get()
-        if value == self.DEFAULT:
-            value = self._get_versions()[0]
+
+        if value not in self._versions:
+            if not self._versions:
+                scene = self._owner.get_scene()
+                value = scene.get_next_version([])
+            else:
+                matcher = re.compile(r'(\d+)')
+                version_number = int(matcher.findall(self._versions[0])[0])
+                value = matcher.sub(str(version_number + 1), self._versions[0])
+            self._versions.insert(0, value)
+            self.set(value)
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
-
         return value
 
 
@@ -207,7 +240,7 @@ class SubmitBakeHairAction(RunJobAction):
         return self._parent.hair_task.scene
 
     def _configure_job(self, job, button):
-        job.version.set(self.version.resolve_version())
+        job.version.set(self.version.resolved())
         job.validate_after_bake.set(self.validate_after_bake.get())
 
     def _get_jobs(self, button):
