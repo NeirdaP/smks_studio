@@ -45,6 +45,10 @@ if (app.project.numItems > 0)
 {
     app.exitAfterLaunchAndEval = false;
 }
+else
+{
+    app.exitAfterLaunchAndEval = true;
+}
 
 var project_file = new File(args[0]);
 function open_project() {

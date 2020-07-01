@@ -1,5 +1,5 @@
 
-def watch_process(process, on_process_ended=None, timeout=-1):
+def watch_process(process, on_process_ended=None, timeout=-1, check_io=False):
     """
     Watch a process created by subprocess module and call a function at the end of the process
     :param process:
@@ -16,20 +16,22 @@ def watch_process(process, on_process_ended=None, timeout=-1):
         start = time.time()
         while process and process.poll() is None:
             time.sleep(0.5)
-            for stream in [process.stdout, process.stderr]:
-                line = stream.readline()
-                while line:
-                    line = line.decode("latin1")
-                    if 'FATAL' in line.upper():
-                        raise RuntimeError(line)
-                    sys.stdout.write(line)
+            if check_io:
+                for stream in [process.stdout, process.stderr]:
                     line = stream.readline()
-            if process.poll() is not None:
-                try:
-                    process.stdin.write(endline)  # check if process is yet available
-                except IOError as e:
-                    if e.errno != 22:
-                        raise
+                    while line:
+                        line = line.decode("latin1")
+                        if 'FATAL' in line.upper():
+                            raise RuntimeError(line)
+                        sys.stdout.write(line)
+                        line = stream.readline()
+            if process.poll() is None:
+                if check_io:
+                    try:
+                        process.stdin.write(endline)  # check if process is yet available
+                    except IOError as e:
+                        if e.errno != 22:
+                            raise
                 if (time.time() - start) > timeout > 0:
                     raise RuntimeError('Timeout reached: process aborted')
     except (OSError, IOError, RuntimeError):
@@ -43,6 +45,14 @@ def watch_process(process, on_process_ended=None, timeout=-1):
             except OSError:
                 pass
         raise
+    for stream in [process.stdout, process.stderr]:
+        line = stream.readline()
+        while line:
+            line = line.decode("latin1")
+            if 'FATAL' in line.upper():
+                raise RuntimeError(line)
+            sys.stdout.write(line)
+            line = stream.readline()
     if on_process_ended:
         on_process_ended(process, True)
     return process.returncode
