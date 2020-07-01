@@ -88,7 +88,10 @@ class AfterFXScript(ReversionFile):
             if return_code > 1:
                 raise RuntimeError("\tJS ERROR\n%s\n\n\tJS Return Code\n%d" % (''.join(error_chars), return_code))
 
-    def call_afterfx_worker(self, js_script_path, timeout=-1, *args):
+    def call_afterfx_worker(self, js_script_path, *args):
+        return self.call_afterfx_worker_with_timeout(js_script_path, -1, *args)
+
+    def call_afterfx_worker_with_timeout(self, js_script_path, timeout, *args):
         import subprocess
         import tempfile
         import json
@@ -115,7 +118,8 @@ class AfterFXScript(ReversionFile):
 
         try:
             return_code = watch_process(subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                                         stdin=subprocess.PIPE, env=env), timeout=timeout)
+                                                         stdin=subprocess.PIPE, env=env),
+                                        timeout=timeout)
         except:
             return_code = -1
 
@@ -181,9 +185,8 @@ class AfterFXScript(ReversionFile):
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
         timeout = 10+len(inputs)*3
-        self.call_afterfx_worker(js_script_path,
-                                 self.main_comp_name(), json.dumps(settings), json.dumps(inputs),
-                                 timeout=timeout)
+        self.call_afterfx_worker_with_timeout(js_script_path, timeout,
+                                              self.main_comp_name(), json.dumps(settings), json.dumps(inputs))
         self.edit.run('')
 
     def add_inputs(self, inputs):
