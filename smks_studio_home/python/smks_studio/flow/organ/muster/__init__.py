@@ -369,8 +369,11 @@ class Muster(SmksObject):
             '--kwargs', '%s' % json.dumps(kwargs).replace('"', muster_worker.double_quote_token),
             '%s' % script_path,
         ]
+        logging.getLogger("kabaret.smks_studio.muster").debug("Running Muster Python: %s" %
+                                                              ' '.join(args))
         process = subprocess.Popen(args, env=muster_env,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True)
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, shell=True)
         try:
             out = self.watch_process(process)
         except RuntimeError:

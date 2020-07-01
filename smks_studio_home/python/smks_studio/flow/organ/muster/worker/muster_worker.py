@@ -1,7 +1,7 @@
 from __future__ import print_function
 
 
-double_quote_token = "__double_quote__"
+double_quote_token = "_dbl_qte_"
 
 
 def load_source_as_module(source, module_name, import_it=True):
