@@ -634,6 +634,7 @@ class RenderChannelLights(UtilWithTargets):
 @VrayPluginFactory.register
 class RenderChannelLightsFull(UtilWithTargets):
     available_modes = dict({
+        1: 'direct_raw',
         2: 'direct_diff',
         3: 'direct_spec',
         4: 'full',
