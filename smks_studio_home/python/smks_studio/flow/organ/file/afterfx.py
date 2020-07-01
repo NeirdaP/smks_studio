@@ -88,7 +88,7 @@ class AfterFXScript(ReversionFile):
             if return_code > 1:
                 raise RuntimeError("\tJS ERROR\n%s\n\n\tJS Return Code\n%d" % (''.join(error_chars), return_code))
 
-    def call_afterfx_worker(self, js_script_path, *args, timeout=-1):
+    def call_afterfx_worker(self, js_script_path, timeout=-1, *args):
         import subprocess
         import tempfile
         import json
