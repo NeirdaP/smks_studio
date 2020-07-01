@@ -19,6 +19,7 @@ class Delete_Light(GeomWithTargets):
                     except Exception as err:
                         cook_context.log('Warning: could not delete %r: %s', node_plugin.name(), err)
                     try:
+                        cook_context.debug_log("Deleting %s" % node_plugin.name)
                         cook_context.get_vray().utils.delete(node_plugin.name())
                     except Exception as err:
                         cook_context.log('Warning: could not delete %r: %s', node_plugin.name(), err)
