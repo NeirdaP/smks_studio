@@ -951,6 +951,19 @@ def _ensure_vray_loaded(messager):
         messager('  -> Already loaded.')
 
 
+def ensure_yeti_loaded(messager):
+    messager('Ensuring Yeti plugins is loaded.')
+
+    import maya.cmds  # @UnresolvedImport
+
+    if not maya.cmds.pluginInfo('pgYetiMaya', loaded=True, q=True):
+        messager('  -> Loading Yeti...')
+        maya.cmds.loadPlugin('pgYetiMaya')
+        maya.cmds.pluginInfo("pgYetiMaya", edit=True, autoload=True)
+    else:
+        messager('  -> Already loaded.')
+
+
 def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, progress_visitor=None):
     messager('Baking Scene.')
 
