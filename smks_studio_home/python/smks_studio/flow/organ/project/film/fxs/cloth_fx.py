@@ -12,6 +12,8 @@ from smks_studio.flow.organ.file.browsing.browser import PDPlayer, VLC, MrViewer
 
 from smks_studio.flow.organ.file.path import FolderMixin
 from smks_studio.flow.organ.project.film.casting import FXCasting
+from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
+
 from .cfx_scene import ForCFXScene, CFXScene, InitCFXSCeneGroup, InitForCFXSceneGroup
 from .cfx_export import CFXExportCache, ExportCFXGroup, CFX_EXPORT_SET
 
@@ -90,40 +92,20 @@ class UpdateCFXCacheAction(SmksAction):
         self._cfx.export_cfx.submit.run_without_confirm()
 
 
-class GoToLastInitJobAction(flow.Action):
+class GoToLastInitJobAction(GoToLastJobAction):
 
     _cfx = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._cfx.init_for_cfx.jobs.mapped_names()) >= 1
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        jobs = self._cfx.init_for_cfx.jobs
-        last_for_cfx_jobs = jobs.get_mapped(jobs.mapped_names()[-1])
-        jobs = self._cfx.init_cfx.jobs
-        if jobs.mapped_names():
-            last_scene_job = jobs.get_mapped(jobs.mapped_names()[-1])
-            if last_scene_job.timestamp.get() > last_for_cfx_jobs.timestamp.get():
-                return self.get_result(goto=last_scene_job.oid())
-        return self.get_result(goto=last_for_cfx_jobs.oid())
+    def jobs_list(self):
+        return [self._cfx.init_for_cfx.jobs, self._cfx.init_cfx.jobs]
 
 
-class GoToLastExportJobAction(flow.Action):
+class GoToLastExportJobAction(GoToLastJobAction):
 
     _cfx = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._cfx.export_cfx.jobs.mapped_names())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        jobs = self._cfx.export_cfx.jobs
-        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+    def jobs_list(self):
+        return [self._cfx.export_cfx.jobs]
 
 
 class CreateCFXExportSetAction(SmksAction):

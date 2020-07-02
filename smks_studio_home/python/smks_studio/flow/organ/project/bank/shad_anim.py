@@ -22,9 +22,10 @@ from .asset_task import AssetTask, MayaTaskScene
 from ...file.alembic import AlembicArchive
 from ...file.rumba import RumbaNode
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from ...utils.python import get_call_script
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
+                                                    SingleRunningJobs, RunJobAction
 
 
 def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_name, shad_anim_scene):
@@ -122,7 +123,7 @@ class InitializeGroup(SmksObject):
     jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
 
 
-class UpdateForAnimJob(MayaLocalJob):
+class BuildActorJob(MayaLocalJob):
 
     validate = flow.Param(False).ui(editor='bool')
     _task_group = flow.Parent(2)
@@ -203,13 +204,13 @@ class UpdateForAnimJob(MayaLocalJob):
         return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
 
 
-class SubmitUpdateForAnimAction(RunJobAction):
+class SubmitBuildActorAction(RunJobAction):
 
     _shad_anim = flow.Parent(2)
     validate = flow.Param(False).ui(editor='bool')
     
-    def __init__(self, *args, **kwargs):
-        super(SubmitUpdateForAnimAction, self).__init__(*args, **kwargs)
+    def action_brief(self):
+        return "Build all files necessary for the animation, especially the forAnim maya scene"
 
     def _configure_job(self, job, button):
         for_anim_script = self._shad_anim.asset.bank.get_for_anim_script()
@@ -222,7 +223,7 @@ class SubmitUpdateForAnimAction(RunJobAction):
 
     def run(self, button):
         self._get_jobs(button).unlock(5)
-        super(SubmitUpdateForAnimAction, self).run(button)
+        super(SubmitBuildActorAction, self).run(button)
         self._shad_anim.touch()
 
     def submit_from_shad_anim(self):
@@ -232,31 +233,28 @@ class SubmitUpdateForAnimAction(RunJobAction):
         self.run('any button')
 
 
-class UpdateForAnimJobs(SingleRunningJobs):
+class BuildActorJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return UpdateForAnimJob
-    
-    def _update_stats(self, message):
-        message.set('No Statistics for UpdateForAnim :/')
+        return BuildActorJob
 
 
-class UpdateForAnimGroup(SmksObject):
+class BuildActorGroup(SmksObject):
 
     ICON = 'job'
 
     shad_anim = flow.Parent()
 
-    submit = flow.Child(SubmitUpdateForAnimAction)
-    jobs = flow.Child(UpdateForAnimJobs).ui(sort_by="Date", sort_order="desc")
+    submit = flow.Child(SubmitBuildActorAction)
+    jobs = flow.Child(BuildActorJobs).ui(sort_by="Date", sort_order="desc")
 
 
 class OnValidateParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
-    update_for_anim = flow.Param(True).ui(editable=False)
+    build_actor = flow.Param(True).ui(editable=False)
 
 
 class ForAnimScene(MayaTaskScene):
@@ -371,7 +369,6 @@ class ActorStaticCache(AlembicArchive):
 
 class OpenSceneAction(ActionMirror):
     ICON = "maya"
-    SHOW_IN_PARENT_INLINE = True
 
     _shad_anim_parent = flow.Parent()
 
@@ -401,22 +398,15 @@ class SubmitShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitShortcut, self).__init__(parent, name)
-        self._mirrored = self._task.update_for_anim.submit
+        self._mirrored = self._task.build_actor_group.submit
 
 
-class GoToLastJobAction(flow.Action):
+class GoToLastUpdateJobAction(GoToLastJobAction):
 
     _shad_anim = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._shad_anim.update_for_anim.jobs.mapped_names())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        jobs = self._shad_anim.update_for_anim.jobs
-        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+    def jobs_list(self):
+        return [self._shad_anim.build_actor_group.jobs]
 
 
 class ShadAnim(AssetTask):
@@ -429,19 +419,19 @@ class ShadAnim(AssetTask):
     open_cache = flow.Child(OpenArchiveAction)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-
-    on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     
     for_anim_scene = flow.Child(ForAnimScene)
     rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
     static_cache = flow.Child(ActorStaticCache)
-    use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
-    update_for_anim = flow.Child(UpdateForAnimGroup)
-    last_job = flow.Child(GoToLastJobAction).ui(hidden=True)
+    with flow.group("Pipe Stuff"):
+        on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
+        use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
+        build_actor_group = flow.Child(BuildActorGroup)
+        log = flow.Child(EventLog).ui(hidden=True)
+        last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
 
-    log = flow.Child(EventLog).ui(hidden=True)
 
     def env_namespace(self):
         return "Anim"
@@ -543,7 +533,7 @@ class ShadAnim(AssetTask):
 
     def summary(self):
         summary = self.for_anim_scene.summary()
-        jobs_summary = self.update_for_anim.jobs.summary()
+        jobs_summary = self.build_actor_group.jobs.summary()
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary

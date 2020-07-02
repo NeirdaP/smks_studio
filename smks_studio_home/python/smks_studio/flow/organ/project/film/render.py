@@ -409,6 +409,13 @@ class OpenRenderLayer(PDPlayer):
 
     CANCEL_BTN = 'Cancel'
 
+    def action_brief(self):
+        content = self.folder.choices()
+        if content:
+            return "No Folder available"
+        else:
+            return "Read layer image sequence"
+
     def allow_context(self, context):
         return True
 

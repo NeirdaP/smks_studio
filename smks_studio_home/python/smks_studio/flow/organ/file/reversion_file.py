@@ -12,6 +12,8 @@ from collections import OrderedDict
 import kabaret.flow as flow
 from kabaret.app import resources
 
+from smks_kabaret.flow import SmksAction
+
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.utils.flow_utils import OnValidateOptions
 
@@ -36,7 +38,10 @@ class ToggleHistoryShowRevisionsAction(flow.Action):
         self._history.touch()
 
 
-class _AbstractPublishAction(flow.Action):
+class _AbstractPublishAction(SmksAction):
+    """
+    Release the lock and Make your work available for everyone
+    """
     ICON = 'rvs_publish'
 
     _PUBLISH_BUTTON = 'Publish'
@@ -50,9 +55,6 @@ class _AbstractPublishAction(flow.Action):
 
     def _file_object(self):
         raise NotImplementedError
-
-    def allow_context(self, context):
-        return True
 
     def needs_dialog(self):
         return True
@@ -122,7 +124,7 @@ class FakePublishAction(flow.Action):
     _file = flow.Parent()
 
     validate = flow.Param(True).ui(editor='bool')
-    on_validate_options = flow.Mirror(OnValidateOptions).ui(expanded=False)
+    on_validate_options = flow.Connection(OnValidateOptions).ui(expanded=False)
 
     def _file_object(self):
         return self._file
@@ -179,7 +181,7 @@ class PublishEntryAction(_AbstractPublishAction):
         return self._file
 
 
-class ValidateAction(flow.Action):
+class ValidateAction(SmksAction):
     ICON = 'validate'
 
     _entry = flow.Parent()
@@ -221,13 +223,17 @@ class ValidateAction(flow.Action):
             return self._history._file.trigger_on_validate()
 
 
-class ValidateLastVersion(flow.Action):
-
+class ValidateLastVersion(SmksAction):
+    """
+    Flag the current version for using it for the next steps
+    """
     _reversionned_object = flow.Parent()
 
     ICON = 'validate'
 
     def allow_context(self, context):
+        if not super(ValidateLastVersion, self).allow_context(context):
+            return False
         return self._reversionned_object.is_reversionned.get() and not self._reversionned_object.locked_by.get()
 
     def needs_dialog(self):
@@ -246,7 +252,7 @@ class ValidateLastVersion(flow.Action):
             self._reversionned_object.open_history.history.touch()
 
 
-class AddVersionAction(flow.Action):
+class AddVersionAction(SmksAction):
     ICON = 'add'
 
     _entry = flow.Parent()
@@ -297,7 +303,7 @@ class AddVersionAction(flow.Action):
         self._history._file.history.touch()
 
 
-class RemoveVersionAction(flow.Action):
+class RemoveVersionAction(SmksAction):
     ICON = 'delete'
 
     _entry = flow.Parent()
@@ -369,7 +375,7 @@ class EntryBrowser(Browser):
         )
 
 
-class UseThisVersionAsWorkAction(flow.Action):
+class UseThisVersionAsWorkAction(SmksAction):
     ICON = 'reset'
 
     _entry = flow.Parent()
@@ -395,7 +401,7 @@ class UseThisVersionAsWorkAction(flow.Action):
         import shutil
         shutil.copyfile(self._entry.get_filename(), self._file.path())
         if self.publish.get():
-            self._file.do_publish("Reset to %s" % self._entry._revision.get())
+            self._file.do_publish("Reset to %s" % self._entry._revision.get(), False)
         self._file.touch()
         return self.get_result(goto=self._file.oid())
 
@@ -601,54 +607,6 @@ class ReversionFileHistory(flow.DynamicMap):  # ported from Map to DirtyMap, mig
                 style['icon'] = ReVersionHistoryEntry_REV.ICON
 
 
-# class PublishAction(flow.Action):
-#
-#    ICON = 'rvs_publish'
-#
-#    _MESSAGE_PRESETS_BUTTONS = ['WIP', 'To Review']
-#    _PUBLISH_BUTTON = 'Publish'
-#
-#    _file = flow.Parent()
-#
-#    publish_message = flow.Param('')
-#    validate = flow.Param(True)
-#
-#    def get_buttons(self):
-#        if not self._file.can_publish():
-#            self.message.set('Sorry, you cannot publish this.')
-#            return ['Ok...']
-#        else:
-#            self.message.set('')
-#            if not self.publish_message.get():
-#                self._buttons = list(self._MESSAGE_PRESETS_BUTTONS)
-#            else:
-#                return [self._PUBLISH_BUTTON]
-#
-#    def run(self, button):
-#        if button in self._MESSAGE_PRESETS_BUTTONS:
-#            self.publish_message.set(button)
-#            return
-#
-#        if button != self._PUBLISH_BUTTON:
-#            return
-#
-#        publish_message = self.publish_message.get()
-#        if not publish_message:
-#            self.message.set('Please Enter a Publish Message!')
-#            return
-#
-#        also_validate = self.validate.get() and True or False
-#
-#        self.message.set('Publishing')
-#        message, succeed = self._file.do_publish(publish_message, also_validate)
-#        if succeed:
-#            self.message.set('Publish done, refreshing history...')
-#            self._file.history.refresh_history.run(None)
-#            self.message.set('Done.')
-#        else:
-#            self.message.set('ERROR: '+message)
-
-
 class PublishSceneAction(_AbstractPublishAction):
     _file = flow.Parent()
 
@@ -767,15 +725,20 @@ class AddToReVersionAction(flow.Action):
         self._file.touch()
 
 
-class StealWorkAction(flow.Action):
+class StealWorkAction(SmksAction):
+    """
+    Get the lock and the work done since the last published version
+    """
     ICON = 'steal'
-    SHOW_IN_PARENT_INLINE = False
 
     _file = flow.Parent()
 
     _NOTHING_BUTTON = 'Ok :/'
 
     def allow_context(self, context):
+        if not super(StealWorkAction, self).allow_context(context):
+            return False
+
         if not self._file.is_reversionned.get():
             return False
 
@@ -823,8 +786,11 @@ class StealWorkAction(flow.Action):
         self._file.touch()
 
 
-class TrashWorkAction(flow.Action):
-    ICON = 'delete'
+class TrashWorkAction(SmksAction):
+    """
+    Trash the work done since the last published version
+    """
+    ICON = ('icons.gui', 'opened_garbage')
 
     SHOW_IN_PARENT_INLINE = False
 
@@ -1445,7 +1411,7 @@ class HistoryGroup(flow.Object):
         return self.versions.mapped_items()
 
 
-class OpenHistoryAction(flow.Action):
+class OpenHistoryAction(SmksAction):
     ICON = 'time'
 
     _file = flow.Parent()
@@ -1454,6 +1420,8 @@ class OpenHistoryAction(flow.Action):
     OK = 'Close'
 
     def allow_context(self, context):
+        if not super(OpenHistoryAction, self).allow_context(context):
+            return False
         return self._file.is_reversionned.get()
 
     def columns(self):

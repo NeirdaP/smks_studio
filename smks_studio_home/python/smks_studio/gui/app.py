@@ -8,23 +8,17 @@ import getpass
 import logging
 from logging.handlers import SMTPHandler
 
-from qtpy import QtWidgets, QtCore, QtGui
+from qtpy import QtCore
 
-from kabaret import flow
-
-from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 from kabaret.app.actors.flow.actor import Actor
-from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
 
-from kabaret.app.ui.gui.widgets.editors import editor_factory
 
-from smks_kabaret.editors.path_editor import PathEditor
+from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 from smks_kabaret.flow.actors import SmksFlow
 
 from .style import SmksStyle
-from .subtitlebar import CustomTitleBar
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
 
@@ -55,117 +49,6 @@ except ImportError:
     ingrid_view = InGridView
 else:
     ingrid_view = InGridView
-
-
-class SmksMainWindow(MainWindow):
-
-    def __init__(self, parent=None):
-        super(MainWindow, self).__init__(parent)
-        self._middle_space = QtWidgets.QWidget()
-        self._middle_space.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
-        self._middle_space.setMaximumWidth(1)
-
-        self.setCentralWidget(self._middle_space)
-        # self._middle_space.setVisible(False)
-
-    def resizeEvent(self, event):
-        super(MainWindow, self).resizeEvent(event)
-
-        for child in self.children():
-            if isinstance(child, QtWidgets.QDockWidget):
-                self.resizeDocks([child], [child.maximumWidth()], QtCore.Qt.Horizontal)
-                if child.maximumSize().height() <= child.height():
-                    self.resizeDocks([child], [child.maximumHeight()], QtCore.Qt.Vertical)
-
-
-class CustomWindowManager(MainWindowManager):
-
-    @classmethod
-    def create_window(cls, session, parent=None):
-        main_window = SmksMainWindow(parent)
-        manager = cls(session, main_window, False)
-        return manager
-
-    def __init__(self, session, main_window, embed_mode=False):
-        super(CustomWindowManager, self).__init__(session, main_window, embed_mode)
-        self._tbs = []
-
-        self.level_to_icon = {
-            logging.NOTSET: QtWidgets.QMessageBox.NoIcon,
-            logging.DEBUG: QtWidgets.QMessageBox.Information,
-            logging.INFO: QtWidgets.QMessageBox.Information,
-            logging.WARN: QtWidgets.QMessageBox.Warning,
-            logging.ERROR: QtWidgets.QMessageBox.Critical,
-            logging.CRITICAL: QtWidgets.QMessageBox.Critical,
-        }
-
-        self.dialogs = dict()
-        self.progress_dialogs = dict()
-        self._messages = []
-
-    def create_docked_view_dock(self, view, hidden=False, area=None):
-        dock = super(CustomWindowManager, self).create_docked_view_dock(view, hidden, area)
-        self._tbs.append(CustomTitleBar(self, dock, view))
-        view.setAttribute(QtCore.Qt.WA_StyledBackground, True)
-        dock.setAttribute(QtCore.Qt.WA_StyledBackground, True)
-        dock.setFeatures(dock.features() | dock.DockWidgetFloatable)
-        return dock
-
-    def make_message_box(self):
-        dialog = QtWidgets.QMessageBox(self.main_window)
-        dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
-        StylesManager.get().apply_default_style(dialog)
-        return dialog
-
-    def make_progress_dialog(self):
-        progress_dialog = QtWidgets.QProgressDialog(self.main_window)
-        StylesManager.get().apply_default_style(progress_dialog)
-        return progress_dialog
-
-    def message_box(self, msg, progress=None, info_level=None, id="0"):
-        self._messages.append((msg, progress, info_level, id))
-
-    def _message_box(self, msg, progress=None, info_level=None, id="0"):
-        from qtpy import QtWidgets
-
-        icon = self.level_to_icon[info_level]
-
-        if progress is not None:
-            if id in self.progress_dialogs:
-                dialog = self.progress_dialogs[id]
-            else:
-                dialog = self.make_progress_dialog()
-                self.progress_dialogs[id] = dialog
-            dialog.setValue(int(progress))
-            dialog.setLabelText(msg)
-            dialog.setCancelButton(None)
-            dialog.update()
-            QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
-            if progress >= 100:
-                dialog.close()
-                return None
-        else:
-            if id in self.dialogs and self.dialogs[id].isVisible():
-                dialog = self.dialogs[id]
-                msg = dialog.text() + "<br/>\n" + msg
-            else:
-                dialog = self.make_message_box()
-                self.dialogs[id] = dialog
-            dialog.setText(msg)
-            if icon:
-                dialog.setIcon(icon)
-
-        dialog.adjustSize()
-        dialog.show()
-        dialog.raise_()
-        if self.main_window:
-            self.main_window.raise_()
-        return dialog
-
-    def show_messages(self):
-        for message_args in self._messages:
-            self._message_box(*message_args)
-        self._messages = []
 
 
 class MessageBoxLogger(logging.Handler):
@@ -233,9 +116,6 @@ class StreamRedirection(object):
         except OSError:
             pass
 
-    def __del__(self):
-        self.flush(True)
-
     def write(self, data):
         # self._orig.write(data)
         self._cache.append(data)
@@ -246,6 +126,8 @@ class StreamRedirection(object):
         self.write('\n'.join([str(arg) for arg in sequence_of_strings]))
 
     def flush(self, force=False):
+        if not self.log_file:
+            return
         if force or len(self._cache) > self.cache_limit[0]:
             with open(self.log_file, 'a') as fp:
                 fp.write(' '.join([str(arg) for arg in self._cache]))
@@ -416,12 +298,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                         print(record.traceback)
                     except AttributeError:
                         pass
-            #
-            # handler = logging.StreamHandler(
-            #     open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
-            # handler.setLevel(logging.DEBUG)
-            # handler.setFormatter(formatter)
-            # k_logger.addHandler(handler)
 
             formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
             handler = DebugStreamLog()
@@ -436,9 +312,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         sys.stderr.close()
         sys.stdout = self._orig_stdout
         sys.stderr = self._orig_stderr
-        
+
     def create_window_manager(self):
-        return CustomWindowManager.create_window(self)
+        return SmksWindowManager.create_window(self)
 
     def start(self):
         import logging
@@ -475,8 +351,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
-
-        editor_factory().register_editor_type(PathEditor)
 
         while 1:
             try:
@@ -541,12 +415,13 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             pass
 
     def register_view_types(self):
-        from .flow_view import SmksFlowView
+        from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView
         type_name = self.register_view_type(SmksFlowView)
         self.add_view(type_name)
 
         type_name = self.register_view_type(SmksSessionToolBar)
         self.add_view(type_name)
+
         type_name = self.register_view_type(SmksNewsFeed)
         self.add_view(type_name)
 

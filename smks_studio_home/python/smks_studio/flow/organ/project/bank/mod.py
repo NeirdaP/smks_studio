@@ -146,9 +146,9 @@ class Mod(AssetTask):
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    on_validate_options = flow.Child(OnValidateParams)
-    
-    log = flow.Child(EventLog).ui(hidden=True)
+    with flow.group("Pipe Stuff"):
+        on_validate_options = flow.Child(OnValidateParams)
+        log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(ModUnitTest)
 
     def get_maya_context(self):

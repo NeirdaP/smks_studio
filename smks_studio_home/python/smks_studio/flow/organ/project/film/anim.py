@@ -20,6 +20,7 @@ from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
 from ...file.rumba import RumbaScene
 from ...action.maya_client_actions import MayaContext, MayaToolActionScript
 from ...action.rumba import RumbaEdit
+from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 from .anim_bake import AnimBake, RumbaBake, RumbaInputs
@@ -1016,44 +1017,42 @@ class ShotBABPDPlayer(BABPDPlayer):
         return [x[1] for x in sorted(bab_shots, key=lambda x: x[0])]
 
 
-class GoToLastJobAction(flow.Action):
+class GoToLastInitJobAction(GoToLastJobAction):
 
     _anim = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._anim.init_jobs.mapped_names())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        return self.get_result(goto=self._anim.init_jobs.get_mapped(self._anim.init_jobs.mapped_names()[-1]).oid())
+    def jobs_list(self):
+        return [self._anim.init_jobs]
 
 
 class Anim(ShotTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/anim"
     ICON = 'anim'
 
-    initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)
-    init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
+    initialize = flow.Child(SubmitInitializeAction)
 
-    open_anim = flow.Child(OpenSceneAction).ui(hidden=True)
-    open_blast = flow.Child(OpenBlastAction).ui(hidden=True)
+    open_anim = flow.Child(OpenSceneAction)
+    open_blast = flow.Child(OpenBlastAction)
 
     scene = flow.Child(AnimMayaShotTaskScene)
 
-    submit_blast = flow.Child(BlastSubmitJobs).ui(hidden=True)
     blast = flow.Child(PlayBlastGroup)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-
-    on_validate_options = flow.Child(OnValidateParams)
     publish = flow.Child(PublishAll).ui(hidden=True)
 
     bab = flow.Child(ShotBABPDPlayer)
 
-    last_job = flow.Child(GoToLastJobAction).ui(hidden=True)
+    with flow.group("Pipe Stuff"):
+        init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
+        on_validate_options = flow.Child(OnValidateParams)
+        last_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
+        submit_blast = flow.Child(BlastSubmitJobs).ui(hidden=True)
+
     log = flow.Child(EventLog).ui(hidden=True)
+
+    def get_work_file(self):
+        return self.scene
 
     def get_casting(self):
         return self.shot.casting

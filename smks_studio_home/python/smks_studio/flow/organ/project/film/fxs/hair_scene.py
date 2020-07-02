@@ -63,6 +63,8 @@ class InitHairSceneJob(MayaLocalJob):
         asset_hair_ns = 'Hair'
 
         maya_module.open_new_scene(hair_scene, maya_settings.as_dict(), messager)
+        maya_module.ensure_yeti_loaded(worker.message)
+
         first, last = self._hair.get_shot().get_range_with_preroll()
 
         maya_module.set_range(first, last, messager)

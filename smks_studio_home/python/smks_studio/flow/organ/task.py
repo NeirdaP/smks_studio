@@ -15,7 +15,7 @@ import os
 import shutil
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.action.maya_client_actions import MayaContext
@@ -82,9 +82,12 @@ class EmptyMayaContext(MayaContext):
     init_settings = flow.Child(InitMayaSettings)
 
 
-class TrashFolder(flow.Action):
+class TrashFolder(SmksAction):
+    """
+    Trash the folder containing the reversionned files (Please use it carefully).
+    """
 
-    ICON = ('icons.gui', 'opened_garbage')
+    ICON = 'delete'
 
     _folder = flow.Parent()
     confirm = flow.SessionParam(False).ui(editor="bool")
@@ -173,7 +176,8 @@ class Task(SmksObject, FolderMixin):
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
     publish = flow.Child(PublishAll).ui(hidden=True)
 
-    trash = flow.Child(TrashFolder).ui(hidden=True)
+    with flow.group("Tech"):
+        trash = flow.Child(TrashFolder).ui(hidden=True)
 
     @classmethod
     def departments(cls):
@@ -226,9 +230,11 @@ class Task(SmksObject, FolderMixin):
     def get_report(self):
         from smks_studio.flow.organ.file import file_modification_date
         report = super(Task, self).get_report()
-        file = self.get_work_file().path()
-        if os.path.isfile(file):
-            modif_date = file_modification_date(file)
-            date = datetime.datetime.fromtimestamp(modif_date).strftime('%d/%m %Hh%M')
-            report = report + "<p>\t%s</p>" % date
+        file = self.get_work_file()
+        if file:
+            file = file.path()
+            if os.path.isfile(file):
+                modif_date = file_modification_date(file)
+                date = datetime.datetime.fromtimestamp(modif_date).strftime('%d/%m %Hh%M')
+                report = report + "<p>\t%s</p>" % date
         return report

@@ -6,14 +6,15 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from ...file.alembic import AlembicArchive
 
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, \
+    RunJobAction, OrganLocalJob, GoToLastJobAction
 
 from ...utils.flow_utils import ActionMirror, OnValidateOptions
 
@@ -305,8 +306,10 @@ class CookJob(MayaLocalJob):
 
 class SubmitCookAction(RunJobAction):
 
-    def __init__(self, *args, **kwargs):
-        super(SubmitCookAction, self).__init__(*args, **kwargs)
+    ICON = 'cook'
+
+    def action_brief(self):
+        return "Collect all lighting input (Anim, CFX, Shading...) for cooking one maya scene"
 
     def _configure_job(self, job, button):
         return
@@ -379,39 +382,23 @@ class SubmitBakeActionMirror(SubmitBakeAction):
         return self._parent.update_archive.jobs
 
 
-class SubmitCookActionMirror(RunJobAction):
+class SubmitCookActionMirror(ActionMirror):
 
-    ICON = "cook"
+    ICON = 'cook'
 
-    def _get_jobs(self, button):
-        return self._parent.update_scene.jobs
+    _anim_bake = flow.Parent()
 
-    def allow_context(self, context):
-        return True
-
-    def _configure_job(self, job, button):
-        pass
+    def __init__(self, parent, name):
+        super(SubmitCookActionMirror, self).__init__(parent, name)
+        self._mirrored = self._anim_bake.update_scene.submit
 
 
-class GoToLastJobAction(flow.Action):
+class GoToLastAnimBakeJobAction(GoToLastJobAction):
 
-    _parent = flow.Parent()
+    _anim_bake = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._parent.update_archive.jobs.mapped_names())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        jobs = self._parent.update_archive.jobs
-        last_archive_job = jobs.get_mapped(jobs.mapped_names()[-1])
-        jobs = self._parent.update_scene.jobs
-        if jobs.mapped_names():
-            last_scene_job = jobs.get_mapped(jobs.mapped_names()[-1])
-            if last_scene_job.timestamp.get() > last_archive_job.timestamp.get():
-                return self.get_result(goto=last_scene_job.oid())
-        return self.get_result(goto=last_archive_job.oid())
+    def jobs_list(self):
+        return [self._anim_bake.update_archive.jobs, self._anim_bake.update_scene.jobs]
 
 
 class OnValidateRumbaInputsParams(OnValidateOptions):
@@ -432,7 +419,9 @@ class RumbaInputs(ShotTask):
     cam = flow.Child(RumbaInput)
     actors = flow.Child(RumbaInput)
     decors = flow.Child(RumbaInput)
-    on_validate_options = flow.Child(OnValidateRumbaInputsParams)
+
+    with flow.group("Pipe Stuff"):
+        on_validate_options = flow.Child(OnValidateRumbaInputsParams)
 
     def on_validate(self, rvs_file):
         if rvs_file == self.actors:
@@ -460,22 +449,23 @@ class AnimBake(ShotTask):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"
     ICON = 'alembic'
-    root_namespace = flow.Param("_ASSETS_")
 
-    open_archive = flow.Child(OpenCacheAction).ui(hidden=True)
+    open_archive = flow.Child(OpenCacheAction)
 
-    update_archive_action = flow.Child(SubmitBakeActionMirror).ui(hidden=True, label="Update Bake")
-    update_cook_action = flow.Child(SubmitCookActionMirror).ui(hidden=True, label="Cook")
+    update_archive_action = flow.Child(SubmitBakeActionMirror).ui(label="Update Bake")
+    update_cook_action = flow.Child(SubmitCookActionMirror).ui(label="Cook")
 
     archive = flow.Child(AnimCacheArchive)
-    update_archive = flow.Child(BakeGroup).ui(hidden=True)
-    on_validate_archive_options = flow.Child(OnValidateArchiveParams).ui(hidden=True)
+    update_archive = flow.Child(BakeGroup)
     scene = flow.Child(MayaShotTaskScene).ui(label='Cooked')
-    update_scene = flow.Child(CookGroup).ui(hidden=True)
-    on_validate_cook_options = flow.Child(OnValidateCookParams)
-    
-    log = flow.Child(EventLog).ui(hidden=True)
-    last_job = flow.Child(GoToLastJobAction)
+    update_scene = flow.Child(CookGroup)
+
+    with flow.group("Pipe Stuff"):
+        root_namespace = flow.Param("_ASSETS_")
+        on_validate_archive_options = flow.Child(OnValidateArchiveParams).ui(hidden=True)
+        on_validate_cook_options = flow.Child(OnValidateCookParams)
+        log = flow.Child(EventLog).ui(hidden=True)
+        last_job = flow.Child(GoToLastAnimBakeJobAction)
 
     def on_validate(self, rvs_file):
         if rvs_file == self.archive:

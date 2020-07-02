@@ -794,6 +794,8 @@ class UpdateLocalDependencies(RunJobAction):
     CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
     def allow_context(self, context):
+        if not super(UpdateLocalDependencies, self).allow_context(context):
+            return False
         return self._file.local_mode.get()
 
     def needs_dialog(self):
@@ -980,6 +982,9 @@ class OverridePathAction(SmksAction):
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
+
+        if not super(OverridePathAction, self).allow_context(context):
+            return False
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -1007,7 +1012,9 @@ class OverridePathAction(SmksAction):
 
 
 class InjectFileAction(SmksAction):
-    SHOW_IN_PARENT_INLINE = False
+    """
+    Choose an external file and replace the current content by this new one
+    """
     ICON = 'inject'
 
     _file = flow.Parent()
@@ -1019,6 +1026,9 @@ class InjectFileAction(SmksAction):
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
+
+        if not super(InjectFileAction, self).allow_context(context):
+            return False
         current_user = self.root().session().cmds.Flow.current_user()
         return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
 
@@ -1053,9 +1063,12 @@ class File(SmksObject, FileMixin):
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
     _user_who_pulled = flow.OrderedStringSetParam()
     local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
-    inject_file = flow.Child(InjectFileAction)
 
-    explore = flow.Child(ExploreEditAction)
+    with flow.group("File"):
+        explore = flow.Child(ExploreEditAction)
+        inject_file = flow.Child(InjectFileAction)
+        override_path = flow.Child(OverridePathAction).ui(hidden=True)
+        dependencies = flow.Child(Dependencies)
 
     with flow.group('Local Mode'):
         pull_action = flow.Child(PullAction).ui(label="Pull to Local").ui(hidden=True)
@@ -1064,10 +1077,6 @@ class File(SmksObject, FileMixin):
         pull_jobs = flow.Child(PullJobs).ui(hidden=True)
         update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
         push_jobs = flow.Child(PushJobs).ui(hidden=True)
-
-    with flow.group('utils'):
-        override_path = flow.Child(OverridePathAction).ui(hidden=True)
-        dependencies = flow.Child(Dependencies)
 
     def __init__(self, parent, name):
         super(File, self).__init__(parent, name)

@@ -87,6 +87,8 @@ class CreateLightsetAction(_CreateAssetAction):
 
 class CreateCamAction(_CreateAssetAction):
 
+    ICON = 'camera'
+
     ASSET_TYPE = Cam
 
     def run(self, button):
@@ -121,6 +123,8 @@ class AssetTypeChoice(flow.values.ChoiceValue):
 
 class CreateOneAssetAction(_CreateAssetAction):
 
+    ICON = 'actor'
+
     type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
 
     def get_buttons(self):
@@ -153,6 +157,8 @@ class CreateOneAssetAction(_CreateAssetAction):
 
 class CreateMultiAction(_CreateAssetAction):
 
+    ICON = 'actors'
+
     type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
 
     def get_buttons(self):
@@ -180,6 +186,8 @@ class CreateMultiAction(_CreateAssetAction):
 
 
 class CreateFromAction(_CreateAssetAction):
+
+    ICON = 'duplicate_actor'
 
     from_asset = flow.Connection()
     bash_mode = flow.Param(True).ui(editor='bool')
@@ -499,10 +507,19 @@ class SupValue(CustomizableValue):
 
 
 class OpenBankReport(ShowInGridDialogAction):
+    """
+    Open a grid displaying the status of all assets (It may be slow to display)
+    """
+    ICON = 'report'
+
     _bank = flow.Parent()
 
     new_inGrid = flow.Param(False).ui(editor='bool', hidden=True)
     departments = flow.Param([], UserDepartments)
+
+    def _fill_ui(self, ui):
+        if not ui.get('tooltip'):
+            ui['tooltip'] = self.__doc__
 
     def run(self, button):
         self._bank.report.departments.set(self.departments.get())
@@ -584,6 +601,8 @@ class FilmBank(Bank):
     
 
 class CreateBankAction(flow.Action):
+
+    ICON = 'add_bank'
     
     _banks = flow.Parent()
     bank_name = flow.Param('Bank')
@@ -651,6 +670,9 @@ class ConfirmAction(flow.Action):
 
 
 class RemoveBankAction(flow.Action):
+
+    ICON = 'remove_bank'
+
     _banks = flow.Parent()
 
     bank_name = flow.Param('Bank', ExistingBanksName)

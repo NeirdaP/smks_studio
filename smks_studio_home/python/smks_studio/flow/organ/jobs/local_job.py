@@ -529,6 +529,9 @@ class Jobs(flow.Map):
 
 
 class RunJobAction(SmksAction):
+    """
+    Submit an external watched job
+    """
 
     ICON = 'action'
     OK = 'Submit'
@@ -541,6 +544,9 @@ class RunJobAction(SmksAction):
     def __init__(self, parent, name):
         super(RunJobAction, self).__init__(parent, name)
         self._confirmed = False
+
+    def action_brief(self):
+        return "Submit and run a new %r instance" % self._get_jobs('').mapped_type().__name__
 
     def _configure_job(self, job, button):
         '''
@@ -668,3 +674,28 @@ class SingleRunningJobs(Jobs):
     def clear(self):
         self.running_job.set(None)
         super(Jobs, self).clear()
+
+
+class GoToLastJobAction(SmksAction):
+    ICON = 'job'
+
+    def jobs_list(self):
+        """return all Jobs of the task"""
+        raise NotImplementedError()
+
+    def allow_context(self, context):
+        return any(len(jobs.mapped_names()) > 0 for jobs in self.jobs_list())
+
+    def needs_dialog(self):
+        return False
+
+    def action_brief(self):
+        return "Go to the last job page"
+
+    def run(self, button):
+        last_job = None
+        for jobs in self.jobs_list():
+            job = jobs.get_mapped(jobs.mapped_names()[-1])
+            if last_job is None or job.timestamp.get() > last_job.timestamp.get():
+                last_job = job
+        return self.get_result(goto=last_job.oid())

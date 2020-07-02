@@ -476,5 +476,8 @@ class Fxs(ShotTask, FolderMixin):
 
         return [UserDepartments.SIMU, UserDepartments.FX]
 
+    def get_work_file(self):
+        return None
+
 
 
