@@ -41,8 +41,8 @@ class SplitJob(MayaLocalJob):
             for namespace in layout_casting_namespaces:
                 if namespace not in anim_casting:
                     namespaces_to_unload.add(namespace)
-                else:
-                    assets_module.ensure_is_casted(*anim_casting[namespace])
+                # else:
+                #     assets_module.ensure_is_casted(*anim_casting[namespace])
 
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % (shot_name,))
             assets_module.open_scene(layout_scene)
