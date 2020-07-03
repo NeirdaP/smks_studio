@@ -27,12 +27,12 @@ before_script:
   - source venv/bin/activate
   - pip install PySide2
   - pip install kabaret
+  - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
 
 test:
+  services:
+    - redis:latest
   script:
-    - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
-    - echo $PYTHONPATH
-    - echo `ls $CI_PROJECT_DIR/smks_studio_home/python`
     - python -c "import sys;print(sys.path)"
     - python -m smks_studio.flow.organ.project
 
