@@ -7,7 +7,7 @@ image: python:latest
 # only cache local items.
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  PYTHON_PATH: "smks_studio_home/python"
+  PYTHONPATH: "smks_studio_home/python"
 
 # Pip's cache doesn't store the python packages
 # https://pip.pypa.io/en/stable/reference/pip_install/#caching
@@ -29,6 +29,7 @@ before_script:
 
 test:
   script:
+    - echo $PYTHONPATH
     - python -m smks_studio.flow.organ.project
 
 pages:
