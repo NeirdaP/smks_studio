@@ -21,7 +21,7 @@ class SmksStyle(Style):
     def __init__(self):
         super(SmksStyle, self).__init__(SmksStyle.STYLE_NAME)
         self.targets = set()
-        # self.set_property('alternate_child_color', True)
+        self.set_property('alternate_child_color', True)
 
     def apply(self, widget=None):
         widget = widget or QtWidgets.QApplication.instance()

@@ -164,6 +164,7 @@ class SmksSpaceField(FlowField):
     def build(self):
         self.setFlags(QtCore.Qt.NoItemFlags)
         self.setText(0, "")
+        self.setFirstColumnSpanned(True)
         # w = QtWidgets.QWidget()
         # w.setMinimumHeight(self._height)
         # self.setItemWidget(1, w)
