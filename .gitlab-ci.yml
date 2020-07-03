@@ -7,7 +7,7 @@ image: python:latest
 # only cache local items.
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  SMKS_KABARET_DIR: "CI_PROJECT_DIR/_third_party/kabaret"  
+  SMKS_KABARET_DIR: "$CI_PROJECT_DIR/_third_party/kabaret"  
   PYTHONPATH: ":$SMKS_KABARET_DIR/python:$CI_PROJECT_DIR/smks_studio_home/python"
 
 # Pip's cache doesn't store the python packages
