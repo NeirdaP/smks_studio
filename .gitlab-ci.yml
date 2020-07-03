@@ -7,7 +7,9 @@ image: python:latest
 # only cache local items.
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  PYTHONPATH: "smks_studio_home/python"
+  THIRD_PARTY_DIR: "third_party"
+  SMKS_KABARET_DIR: "$THIRD_PARTY_DIR/kabaret"  
+  PYTHON_PATH: "smks_studio_home/python;$SMKS_KABARET_DIR/python"
 
 # Pip's cache doesn't store the python packages
 # https://pip.pypa.io/en/stable/reference/pip_install/#caching
@@ -24,12 +26,12 @@ before_script:
   - pip install virtualenv
   - virtualenv venv
   - source venv/bin/activate
+  - git clone $https://gitlab.com/smks/kabaret $SMKS_KABARET_DIR
   - pip install PySide2
   - pip install kabaret
 
 test:
   script:
-    - echo $PYTHONPATH
     - python -m smks_studio.flow.organ.project
 
 pages:
