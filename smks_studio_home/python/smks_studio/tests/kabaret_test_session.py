@@ -22,7 +22,7 @@ class KabaretTestSession(KabaretSession):
 def run_test_session(args):
     from importlib import import_module
 
-    host = "localhost"
+    host = "redis"
     port = "6379"
     cluster = "SMKS"
     password = None

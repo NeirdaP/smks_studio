@@ -33,6 +33,7 @@ test:
   services:
     - redis:latest
   script:
+    - redis-cli -h redis PING
     - python -c "import sys;print(sys.path)"
     - python -m smks_studio.tests.kabaret_test_session smks_studio.tests.organ_test
 
