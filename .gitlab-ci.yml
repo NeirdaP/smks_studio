@@ -29,12 +29,17 @@ before_script:
   - pip install kabaret
   - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
 
-test:
+redis_check:
   services:
     - redis:latest
   image: redis
   script:
     - redis-cli -h redis PING
+
+test:
+  services:
+    - redis:latest
+  script:
     - python -c "import sys;print(sys.path)"
     - python -m smks_studio.tests.kabaret_test_session smks_studio.tests.organ_test
 
