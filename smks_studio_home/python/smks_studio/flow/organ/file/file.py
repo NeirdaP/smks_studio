@@ -1067,7 +1067,7 @@ class File(SmksObject, FileMixin):
     with flow.group("File"):
         explore = flow.Child(ExploreEditAction)
         inject_file = flow.Child(InjectFileAction)
-        override_path = flow.Child(OverridePathAction).ui(hidden=True)
+        override_path = flow.Child(OverridePathAction)
         dependencies = flow.Child(Dependencies)
 
     with flow.group('Local Mode'):

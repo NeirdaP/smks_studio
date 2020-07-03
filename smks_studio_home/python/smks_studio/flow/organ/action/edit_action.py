@@ -413,6 +413,9 @@ class ExploreEditAction(EditAction):
     EDITOR_NAME = 'Explorer'
 
     _file = flow.Parent()
+    
+    def __init__(self, parent, name):
+        super(ExploreEditAction, self).__init__(parent, name)
 
     @classmethod
     def get_default_executable(cls, button):

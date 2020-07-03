@@ -1460,8 +1460,6 @@ class ReversionFile(_Reversion_MIXIN, File):
     local_mode = flow.Param(File.local_mode.get_default_value(), File.local_mode.related_type) \
         .ui(editable=False, editor="bool", hidden=True)
 
-    explore = File.explore.ui(hidden=True)
-
     with flow.group('Reversion'):
         add_to_reversion = flow.Child(AddToReVersionAction).ui(hidden=True)
         steal_work = flow.Child(StealWorkAction)
