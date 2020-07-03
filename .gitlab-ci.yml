@@ -32,6 +32,7 @@ before_script:
 test:
   services:
     - redis:latest
+  image: redis
   script:
     - redis-cli -h redis PING
     - python -c "import sys;print(sys.path)"
