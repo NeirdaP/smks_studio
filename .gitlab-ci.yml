@@ -29,13 +29,6 @@ before_script:
   - pip install kabaret
   - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
 
-redis_check:
-  services:
-    - redis:latest
-  image: redis
-  script:
-    - redis-cli -h redis PING
-
 test:
   services:
     - redis:latest
