@@ -32,7 +32,7 @@ test:
   script:
     - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
     - echo $PYTHONPATH
-    - echo `ls smks_studio_home/python`
+    - echo `ls $CI_PROJECT_DIR/smks_studio_home/python`
     - python -c "import sys;print(sys.path)"
     - python -m smks_studio.flow.organ.project
 
