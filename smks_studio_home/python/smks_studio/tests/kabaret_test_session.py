@@ -22,13 +22,11 @@ class KabaretTestSession(KabaretSession):
 def run_test_session(args):
     from importlib import import_module
 
-    host = "192.168.1.215"
+    host = "localhost"
     port = "6379"
     cluster = "SMKS"
-    session = "Supamonks"
     password = None
     database = '0'
-    debug = False
 
     session = KabaretTestSession()
     session.cmds.Cluster.connect(host, port, cluster, database, password)
