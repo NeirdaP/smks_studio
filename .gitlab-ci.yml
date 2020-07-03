@@ -26,12 +26,12 @@ before_script:
   - pip install virtualenv
   - virtualenv venv
   - source venv/bin/activate
-  - git clone https://gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
   - pip install PySide2
   - pip install kabaret
 
 test:
   script:
+    - git clone git clone https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.instance/smks/kabaret.git $SMKS_KABARET_DIR
     - python -m smks_studio.flow.organ.project
 
 pages:
