@@ -8,7 +8,7 @@ image: python:latest
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   THIRD_PARTY_DIR: "third_party"
-  SMKS_KABARET_DIR: "$THIRD_PARTY_DIR/kabaret"  
+  SMKS_KABARET_DIR: "${THIRD_PARTY_DIR}/kabaret"  
   PYTHONPATH: "smks_studio_home/python;${SMKS_KABARET_DIR}/python"
 
 # Pip's cache doesn't store the python packages
@@ -33,7 +33,7 @@ test:
   script:
     - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
     - echo $PYTHONPATH
-    - echo `ls`
+    - echo `ls smks_studio_home`
     - python -m smks_studio.flow.organ.project
 
 pages:
