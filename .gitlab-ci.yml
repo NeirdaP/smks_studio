@@ -31,7 +31,7 @@ before_script:
 
 test:
   script:
-    - git clone https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.instance/smks/kabaret.git $SMKS_KABARET_DIR
+    - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
     - python -m smks_studio.flow.organ.project
 
 pages:
