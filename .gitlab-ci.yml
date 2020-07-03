@@ -34,7 +34,7 @@ test:
     - redis:latest
   script:
     - python -c "import sys;print(sys.path)"
-    - python -m smks_studio.flow.organ.project
+    - python -m smks_studio.tests.kabaret_test_session smks_studio.tests.organ_test
 
 pages:
   script:
