@@ -9,7 +9,7 @@ variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   THIRD_PARTY_DIR: "third_party"
   SMKS_KABARET_DIR: "$THIRD_PARTY_DIR/kabaret"  
-  PYTHON_PATH: "smks_studio_home/python;$SMKS_KABARET_DIR/python"
+  PYTHONPATH: "smks_studio_home/python;$SMKS_KABARET_DIR/python"
 
 # Pip's cache doesn't store the python packages
 # https://pip.pypa.io/en/stable/reference/pip_install/#caching
