@@ -33,8 +33,8 @@ def make_header(module_name, manual_path=""):
     try:
         module = importlib.import_module(module_name)
     except Exception as e:
-        print "WARNING: cannot import %r" % module_name
-        print "\t %r" % e
+        print("WARNING: cannot import %r" % module_name)
+        print("\t %r" % e)
         return ""
     doc = ""
     if manual_path:
@@ -139,8 +139,8 @@ class ModuleDoc(object):
 
 
 def print_help():
-    print "smks_autodoc <python_project>"
-    print "Generate rst files for all python script found in the given directory"
+    print ("smks_autodoc <python_project>")
+    print ("Generate rst files for all python script found in the given directory")
 
 
 def main(argv):
