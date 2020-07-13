@@ -3,7 +3,7 @@
 
 # You can set these variables from the command line.
 SPHINXOPTS    =
-SPHINXBUILD   = python sphinx.cmd.build
+SPHINXBUILD   = python -m sphinx.cmd.build
 SOURCEDIR     = source
 BUILDDIR      = build
 
