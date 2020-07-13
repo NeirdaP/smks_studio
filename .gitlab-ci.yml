@@ -38,9 +38,11 @@ test:
 
 pages:
   script:
-    - pip install sphinx sphinx-rtd-theme
+    - pip install -U sphinx
+    - pip install -U sphinx-rtd-theme
     - cd $CI_PROJECT_DIR/smks_studio_home/docs ; python -m smks_autodoc smks_studio
-    - mv build/html/ ../public/
+    - make html
+    - mv $CI_PROJECT_DIR/smks_studio_home/docs/build/html/ $CI_PROJECT_DIR/public/
   artifacts:
     paths:
-      - public
+      - $CI_PROJECT_DIR/public/
