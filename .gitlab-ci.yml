@@ -40,6 +40,7 @@ pages:
   script:
     - pip install -U sphinx
     - pip install -U sphinx-rtd-theme
+    - pip install sphinx_hand_theme
     - cd $CI_PROJECT_DIR/smks_studio_home/docs
     - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_studio
     - make html
