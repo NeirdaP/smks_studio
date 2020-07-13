@@ -82,7 +82,6 @@ todo_include_todos = False
 #
 #html_theme = 'alabaster'
 extensions = [
-    ...
     "sphinx_rtd_theme",
 ]
 
