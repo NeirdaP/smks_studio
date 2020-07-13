@@ -42,7 +42,8 @@ release = u''
 extensions = ['sphinx.ext.todo',
               'sphinx.ext.autodoc',
               'sphinx.ext.coverage',
-              'sphinx.ext.viewcode']
+              'sphinx.ext.viewcode',
+              "sphinx_rtd_theme",]
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']
@@ -81,10 +82,6 @@ todo_include_todos = False
 # a list of builtin themes.
 #
 #html_theme = 'alabaster'
-extensions = [
-    "sphinx_rtd_theme",
-]
-
 html_theme = "sphinx_rtd_theme"
 
 # Theme options are theme-specific and customize the look and feel of a theme
