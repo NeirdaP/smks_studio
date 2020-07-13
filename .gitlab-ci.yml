@@ -40,9 +40,12 @@ pages:
   script:
     - pip install -U sphinx
     - pip install -U sphinx-rtd-theme
-    - cd $CI_PROJECT_DIR/smks_studio_home/docs ; python -m smks_autodoc smks_studio
+    - cd $CI_PROJECT_DIR/smks_studio_home/docs
+    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_studio
     - make html
     - mv $CI_PROJECT_DIR/smks_studio_home/docs/build/html/ $CI_PROJECT_DIR/public/
   artifacts:
     paths:
       - $CI_PROJECT_DIR/public/
+#  only:
+#    - master
