@@ -68,6 +68,7 @@ class ScriptDoc(object):
 """
 %s
 .. automodule:: %s
+   :members:
    :no-undoc-members:\n
 """ % (header, self.name)
             )
@@ -116,7 +117,8 @@ class ModuleDoc(object):
 """
 %s
 .. automodule:: %s
-   ::no-undoc-members:\n
+   :members:
+   :no-undoc-members:\n
 """ % (header, self.name)
             )
             if members:
