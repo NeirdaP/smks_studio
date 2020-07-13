@@ -116,7 +116,7 @@ class ModuleDoc(object):
 """
 %s
 .. automodule:: %s
-   :members:\n
+   ::no-undoc-members:\n
 """ % (header, self.name)
             )
             if members:
