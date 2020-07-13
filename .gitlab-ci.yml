@@ -39,7 +39,7 @@ test:
 pages:
   script:
     - pip install sphinx sphinx-rtd-theme
-    - cd docs ; make html
+    - cd $CI_PROJECT_DIR/smks_studio_home/docs ; make html
     - mv build/html/ ../public/
   artifacts:
     paths:
