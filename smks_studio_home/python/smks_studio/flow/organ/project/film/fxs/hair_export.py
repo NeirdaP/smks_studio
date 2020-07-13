@@ -8,7 +8,7 @@ from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from smks_studio.flow.organ.file.alembic import AlembicArchive
 from smks_studio.flow.organ.file.reversion_file import ReversionFolder
@@ -74,6 +74,7 @@ class BakeHairJob(MayaLocalJob):
         vrak_basename = self.get_vrak_basename()
 
         export_path = self.get_export_path()
+        version = self.version.get()
         also_validate = self.validate_after_bake.get()
         first, last = self._jobs.hair_task.get_scene_range()
 
@@ -115,7 +116,9 @@ class BakeHairJob(MayaLocalJob):
         with open(vrak_path, 'w') as fh:
             fh.write('\n'.join(vrak_content) + '\n')
 
-        utils.publish_file(export_path, '(Re)Bake Hair', also_validate, messager)
+        if also_validate:
+            utils.set_version_on_version(export_path, to_set='VALID', on_version=version, messager=messager)
+
         self._jobs.hair_task.hair_cache.touch()
         self._jobs.hair_task.touch()
 
@@ -130,7 +133,7 @@ class BakeHairJob(MayaLocalJob):
         hair_cache.do_validate_version(self.version.get())
 
 
-class BakeHairJobs(Jobs):
+class BakeHairJobs(SingleRunningJobs):
     hair_task = flow.Parent(2)
 
     @classmethod

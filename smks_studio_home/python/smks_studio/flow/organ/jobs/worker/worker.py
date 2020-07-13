@@ -92,7 +92,6 @@ class WorkerSession(KabaretSession):
             import time
             traceback.print_exc()
             error = traceback.format_exc()
-            error = error.decode('latin1')
             logger.debug('----------- CLIENT ACTION ERROR TRACE --------------')
             logger.debug(error)
             logger.debug('-------------------------------------------------')
