@@ -11,6 +11,7 @@ Technique
 
 .. automodule:: smks_studio
    :members:
+   :no-undoc-members:
 
 
 .. toctree::
