@@ -197,9 +197,9 @@ def open_scene(scene_path, maya_settings, messager):
     import maya.cmds  # @UnresolvedImport
 
     try:
-        messager('Current Scene: %r' % maya.cmds.file(sn=True, q=True))
         if os.path.realpath(maya.cmds.file(sn=True, q=True)) != os.path.realpath(scene_path):
             maya.cmds.file(scene_path, open=True, force=True)
+            messager('Current Scene: %r' % maya.cmds.file(sn=True, q=True))
         else:
             messager('Current Scene is already %r' % scene_path)
     except Exception:

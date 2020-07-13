@@ -110,7 +110,7 @@ class BakeHairJob(MayaLocalJob):
                 vrak_content.extend([
                     "set_kind(%r, 'YetiFurCache')" % (epath,),
                     "set(%r, cache_path=%r)" % (epath, cache_path),
-                    "set(%r, user_attribute=%r)" % (epath, asset_name),
+                    "set(%r, user_attribute=\"%s=sel\")" % (epath, asset_name),
                 ])
         with open(vrak_path, 'w') as fh:
             fh.write('\n'.join(vrak_content) + '\n')
