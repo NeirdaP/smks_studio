@@ -3,7 +3,7 @@
 pushd %~dp0
 
 REM Command file for Sphinx documentation
-if '%PYTHON%'=='' (set PYTHON="I:\bin\Python27.15\python")
+if '%PYTHON%'=='' (set PYTHON=python)
 set SPHINXBUILD=%PYTHON% -m sphinx.cmd.build
 
 set SOURCEDIR=source
