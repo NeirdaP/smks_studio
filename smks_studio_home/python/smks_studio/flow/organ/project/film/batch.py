@@ -79,7 +79,7 @@ class BatchJob(OrganLocalJob):
 
         items = self.get_batch_items()
 
-        NB_STEPS = len(items)
+        NB_STEPS = len(items)+1
 
         worker.set_log_filename(self.get_log_filename())
         destination = self.destination.get()
@@ -90,16 +90,31 @@ class BatchJob(OrganLocalJob):
         except OSError:
             pass
 
+        errors = []
         for i, item in enumerate(items, start=1):
             worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.flow_object.get().name())
             output = []
-            exec(script, globals(), {'item': item, 'flow_object': item.flow_object.get(), 'output': output})
+            try:
+                exec(script, globals(), {'item': item, 'flow_object': item.flow_object.get(), 'output': output})
+            except Exception as e:
+                import traceback
+                item.status.set("ERR")
+                item.message.set(traceback.format_exc())
+                errors.append(e)
+                continue
+            else:
+                item.status.set("DONE")
+                item.message.set("Success")
+
             for path in output:
                 if os.path.exists(path):
                     destination_path = os.path.join(destination, os.path.basename(path))
                     worker.message('Copy %s to %s' % (path, destination_path))
                     shutil.copyfile(path, destination_path)
             item.touch()
+        if errors:
+            raise RuntimeError("Error occured !")
+        worker.set_progress(NB_STEPS, NB_STEPS, 'All item have been executed without error')
 
     def _build_script(self):
         return "worker.job.run_job(worker)"

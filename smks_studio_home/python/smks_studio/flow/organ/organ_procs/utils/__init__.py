@@ -45,6 +45,7 @@ def get_locked(path, messager):
     locker = rvs.get_locker(force_read=True)
     return locker is not None, locker, True
 
+
 def ensure_reversionned(path, messager):
     '''
     Add path to reversion if not yet done.

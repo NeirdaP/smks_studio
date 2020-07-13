@@ -347,10 +347,9 @@ class LocalJob(flow.Action):
         if self._process:
             if self._process.poll() is None:
                 self._process.wait()
-        else:
-            while self.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
-                                            OrganLocalJob.CANCELLED_STATUS):
-                time.sleep(1)
+        while self.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
+                                        OrganLocalJob.CANCELLED_STATUS):
+            time.sleep(1)
 
     def summary(self):
         status = self.status.get()
@@ -639,6 +638,7 @@ class SingleRunningJobs(Jobs):
         if not force and self.running_job.get() and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
         job = super(SingleRunningJobs, self).create_job()
+        self.lock(job)
         return job
 
     def unlock(self, wait=-1):
