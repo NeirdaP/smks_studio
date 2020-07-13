@@ -17,5 +17,5 @@ Technique
    :caption: Contents
    :maxdepth: 2
 
-   gui.rst
+   flow/index.rst
    vrak/index.rst

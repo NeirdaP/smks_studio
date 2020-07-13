@@ -95,6 +95,7 @@ class ModuleDoc(object):
         return member
 
     def make(self):
+        print("Generating RST for %s (%s)" % (self.name, self.path))
         path = self.rst_path()
         base, ext = os.path.splitext(path)
         manual_path = base + "_manual" + ext
@@ -149,7 +150,7 @@ def main(argv):
         exit(0)
 
     if not os.path.exists(argv[1]):
-        print "%r is not a valid directory" % argv[1]
+        print("%r is not a valid directory" % argv[1])
         print_help()
         exit(0)
 
