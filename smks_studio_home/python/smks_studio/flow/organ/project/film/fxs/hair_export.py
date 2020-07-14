@@ -105,7 +105,7 @@ class BakeHairJob(MayaLocalJob):
 
             messager("Checking hairs of %s" % namespace)
             exported = maya_module.bake_hair(namespace, first, last, export_path, asset_namespace, messager)
-            messager("\t%d nodes found" % len(export_path))
+            messager("\t%d nodes found" % len(exported))
             for cache_path, yeti_node_name in exported:
                 epath = 'ASSETS/%s/%s/%s/FUR_CACHE/%s' % (asset_type, asset_name, asset_namespace, yeti_node_name)
                 vrak_content.extend([
@@ -117,7 +117,8 @@ class BakeHairJob(MayaLocalJob):
             fh.write('\n'.join(vrak_content) + '\n')
 
         if also_validate:
-            utils.set_version_on_version(export_path, to_set='VALID', on_version=version, messager=messager)
+            hair_cache = self._jobs.hair_task.hair_cache
+            utils.set_version_on_version(hair_cache.dirname.get(), to_set='VALID', on_version=version, messager=messager)
 
         self._jobs.hair_task.hair_cache.touch()
         self._jobs.hair_task.touch()
