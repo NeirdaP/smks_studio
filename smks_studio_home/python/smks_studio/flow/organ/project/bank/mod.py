@@ -1,3 +1,7 @@
+"""
+Mod (Modelisation) Module
+"""
+
 # lib imports
 
 import kabaret.flow as flow

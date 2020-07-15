@@ -1,3 +1,7 @@
+"""
+Main GUI Application
+"""
+
 import sys
 import os
 import getpass
@@ -338,6 +342,9 @@ class MessageHandlerActor(Actor):
 
 
 class SmksGuiSession(gui.KabaretStandaloneGUISession):
+    """
+    Kabaret Session for Supamonks
+    """
     LOG_PATH = './.errors'
 
     def __init__(self, session_name='Standalone', tick_every_ms=10, debug=False):

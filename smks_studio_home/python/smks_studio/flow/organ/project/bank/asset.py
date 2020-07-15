@@ -1,4 +1,7 @@
-# lib imports
+"""
+The Asset Module list all steps for asset creation
+"""
+
 
 import os
 
@@ -369,6 +372,9 @@ class FXSetup(SmksObject, FolderMixin):
 
 
 class Asset(SmksObject, FolderMixin):
+    """
+    Asset Object
+    """
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
     

@@ -1,3 +1,7 @@
+"""
+Hair Module
+"""
+
 # lib imports
 
 import kabaret.flow as flow

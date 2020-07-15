@@ -1,3 +1,7 @@
+"""
+Actor Module (Historically Shad Anim)
+"""
+
 # lib imports
 
 import os

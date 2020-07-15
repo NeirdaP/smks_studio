@@ -1,3 +1,7 @@
+"""
+The Bank Module
+"""
+
 # lib imports
 import kabaret.flow as flow
 
@@ -506,6 +510,9 @@ class OpenBankReport(ShowInGridDialogAction):
 
 
 class Bank(SmksObject, FolderMixin):
+    """
+    List of Assets
+    """
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/banks"
 
