@@ -213,6 +213,10 @@ class GrabAction(CloneAction):
             shot.comp.script,
             shot.polish.script,
         ]
+        for cfx in shot.fx.cloth_fx.cloth_fx_map.mapped_items():
+            sources.append(cfx.for_cfx)
+            sources.append(cfx.cfx)
+            sources.append(cfx.cfx_export)
         return sources
 
     def sources(self):
@@ -226,13 +230,17 @@ class GrabAction(CloneAction):
         :return: list of tuple (original_text, replacing_text) which define which replacements should be processed
         """
         # \\\\\\\\ = \\\\ as regex string then = \\ when interpreted in regex
-        replacements =  [(self.from_shot.get().path_dirname().replace('\\','(\\\\\\\\|/)'),
-                          self._shot.path_dirname().replace('\\', '/')),
-                         ("(?<![a-zA-Z])" + self.from_shot.get().name() + "(?![a-zA-Z])", self._shot.name()),]
+        source = self.from_shot.get()
+        destination = self._shot
 
-        if self.from_shot.get().root().project() != self._shot.root().project():
-            replacements.append(("(?<![a-zA-Z])"+self.from_shot.get().root().project().name()+"(?![a-zA-Z])",
-                                 self._shot.root().project().name()))
+        replacements =  [
+            (source.path_dirname().replace('\\', '(\\\\\\\\|/)'), destination.path_dirname().replace('\\', '/')),
+            ("(?<![a-zA-Z])%s(?![a-zA-Z])" % source.anim.scene.shot_basename(), destination.anim.scene.shot_basename()),
+            ("(?<![a-zA-Z])" + source.name() + "(?![a-zA-Z])", destination.name())
+        ]
+        if source.root().project() != destination.root().project():
+            replacements.append(("(?<![a-zA-Z])"+source.root().project().name()+"(?![a-zA-Z])",
+                                 destination.root().project().name()))
         return replacements
 
     def run(self, button):
@@ -240,10 +248,19 @@ class GrabAction(CloneAction):
             if not self.from_shot.get():
                 self.status.set("Status:\n" + "<font color='orange'>Please set a shot from which we should grab</font>")
                 return self.get_result(close=False)
+
+        source = self.from_shot.get()
+        destination = self._shot
+
+        source_cfxs = source.fx.cloth_fx.cloth_fx_map.mapped_items()
+        destination_cfxs = destination.fx.cloth_fx.cloth_fx_map
+        for cfx in source_cfxs:
+            if not destination_cfxs.has_mapped_name(cfx.name()):
+                destination_cfxs.add(cfx.name())
+
         result = super(GrabAction, self).run(button)
         if not result or result.get('close', True):
-            source = self.from_shot.get()
-            destination = self._shot
+
             destination.set_montage(source.montage)
             try:
                 destination.set_casting(source.casting)
