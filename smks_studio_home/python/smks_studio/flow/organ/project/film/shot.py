@@ -325,6 +325,7 @@ class PrintShot(GenericShot):
 
     anim = flow.Child(Anim)
     bake = flow.Child(AnimBake)
+    fx = flow.Child(Fxs)
     lighting = flow.Child(Lighting)
     comp = flow.Child(PrintComp)
     casting = flow.Child(Casting).ui(sort_by="name")
