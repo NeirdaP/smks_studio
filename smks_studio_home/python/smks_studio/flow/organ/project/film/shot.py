@@ -132,10 +132,12 @@ class GenericShot(SmksObject, FolderMixin):
     ICON = 'shot'
 
     sequence = flow.Parent(2).ui(hidden=True)
+    montage = flow.Child(Montage)
 
     # status = flow.Child(Status)
     explore = flow.Child(ExploreShotAction)
     remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
+    casting = flow.Child(Casting).ui(sort_by="name")
 
     def get_settings(self):
         return self.sequence.film.settings
@@ -155,6 +157,30 @@ class GenericShot(SmksObject, FolderMixin):
             if department == DepartmentsChoices.LIGHTING and shading_scene.exists.get():
                 extra_files[casting_item.namespace.get() + '_SHADING'] = [shading_scene.filename.get()]
         return extra_files
+
+    def get_casting(self):
+        casting = self.casting
+        force_usable = casting.force_usable.get()
+
+        result = []
+        for casting_item in casting.mapped_items():
+            if not force_usable and not casting_item.get_usable():
+                continue
+            result.append(casting_item)
+        return result
+
+    def set_casting(self, casting):
+        self.casting.add_casting(casting)
+
+    def set_montage(self, montage):
+        self.montage.first.set(montage.first.get())
+        self.montage.last.set(montage.last.get())
+
+    def get_scene_range(self):
+        return self.montage.get_scene_range()
+
+    def get_range_with_preroll(self):
+        return self.montage.get_range_with_preroll()
 
 
 class PublishAllAction(PublishScenesAction):
@@ -228,7 +254,6 @@ class GrabAction(CloneAction):
 
 class Shot(GenericShot):
 
-    montage = flow.Child(Montage)
     summaries = flow.Child(Summaries)
     
     anim = flow.Child(Anim)
@@ -238,18 +263,11 @@ class Shot(GenericShot):
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)
     casting = flow.Child(Casting).ui(sort_by="name")
-    
+
     src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
 
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
-
-    def set_montage(self, montage):
-        self.montage.first.set(montage.first.get())
-        self.montage.last.set(montage.last.get())
-
-    def set_casting(self, casting):
-        self.casting.add_casting(casting)
 
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())
@@ -257,17 +275,6 @@ class Shot(GenericShot):
         self.comp._sync_with_disk(logger, recursive)
         self._sync_montage_from_anim(logger)
         self._sync_film_settings(logger)
-
-    def get_casting(self):
-        casting = self.casting
-        force_usable = casting.force_usable.get()
-
-        result = []
-        for casting_item in casting.mapped_items():
-            if not force_usable and not casting_item.get_usable():
-                continue
-            result.append(casting_item)
-        return result
 
     def _sync_montage_from_anim(self, logger):
         import re
@@ -311,12 +318,6 @@ class Shot(GenericShot):
         if result:
             return result
         return super(Shot, self).object_from_path(path)
-
-    def get_scene_range(self):
-        return self.montage.get_scene_range()
-
-    def get_range_with_preroll(self):
-        return self.montage.get_range_with_preroll()
 
 
 class PrintShot(GenericShot):

@@ -27,7 +27,7 @@ class InitHairSceneJob(MayaLocalJob):
         filename = scene.filename.get()
         return filename
 
-    def get_anim_scene_filename(self, assert_exists=False):
+    def get_cooked_scene(self, assert_exists=False):
         scene = self._jobs.hair_task.shot.bake.scene
         filename = scene.get_valid_filename().replace('\\', '/')
         if assert_exists:
@@ -47,7 +47,7 @@ class InitHairSceneJob(MayaLocalJob):
         from smks_studio.flow.organ.organ_procs import utils
 
         hair_scene = self.get_hair_scene_filename()
-        anim_scene = self.get_anim_scene_filename(assert_exists=True)
+        cooked_scene = self.get_cooked_scene(assert_exists=True)
 
         maya_settings = self._hair.get_maya_settings()
         casting = self._hair.casting.mapped_items()
@@ -67,7 +67,7 @@ class InitHairSceneJob(MayaLocalJob):
 
         maya_module.set_range(first, last, messager)
         worker.set_progress(2, NB_STEPS, 'Adding Anim Bake.')
-        maya_module.add_reference(anim_scene, 'AnimBake', messager)
+        maya_module.add_reference(cooked_scene, 'AnimBake', messager)
 
         worker.set_progress(4, NB_STEPS, 'Cooking.')
 
