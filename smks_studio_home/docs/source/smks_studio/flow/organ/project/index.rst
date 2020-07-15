@@ -12,4 +12,5 @@ Project
    :maxdepth: 2
 
    monkey_patch.rst
+   bank/index.rst
    film/index.rst

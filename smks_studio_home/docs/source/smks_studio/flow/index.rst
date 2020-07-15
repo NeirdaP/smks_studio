@@ -11,5 +11,7 @@ Flow
    :caption: Contents
    :maxdepth: 2
 
+   entorgan/index.rst
    organ/index.rst
    supagile/index.rst
+   supalib/index.rst

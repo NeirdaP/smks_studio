@@ -19,5 +19,6 @@ Python
    :maxdepth: 2
 
    flow/index.rst
+   gui/index.rst
    utils/index.rst
    vrak/index.rst
