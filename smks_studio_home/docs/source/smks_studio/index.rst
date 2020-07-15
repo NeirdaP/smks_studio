@@ -11,6 +11,7 @@ Python
 
 .. automodule:: smks_studio
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

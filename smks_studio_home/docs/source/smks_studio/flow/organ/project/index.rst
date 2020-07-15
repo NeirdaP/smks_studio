@@ -4,6 +4,7 @@ Project
 
 .. automodule:: smks_studio.flow.organ.project
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

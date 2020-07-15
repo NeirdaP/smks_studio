@@ -69,6 +69,7 @@ class ScriptDoc(object):
 %s
 .. automodule:: %s
    :members:
+   :show-inheritance:
    :no-undoc-members:\n
 """ % (header, self.name)
             )
@@ -118,6 +119,7 @@ class ModuleDoc(object):
 %s
 .. automodule:: %s
    :members:
+   :show-inheritance:
    :no-undoc-members:\n
 """ % (header, self.name)
             )

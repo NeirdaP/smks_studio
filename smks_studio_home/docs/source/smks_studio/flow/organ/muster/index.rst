@@ -4,6 +4,7 @@ Muster
 
 .. automodule:: smks_studio.flow.organ.muster
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

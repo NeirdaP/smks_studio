@@ -20,6 +20,7 @@ from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 from smks_studio.flow.organ.action.maya_client_actions import MayaContext
 from smks_studio.flow.organ.file.path import FolderMixin
+from .utils.flow_utils import PublishAll
 
 
 class Status(flow.values.ChoiceValue):
@@ -170,6 +171,7 @@ class Task(SmksObject, FolderMixin):
     status = flow.Param(None, TaskStatus).ui(hidden=True)
     environment_namespace = flow.Computed().ui(hidden=True)
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
+    publish = flow.Child(PublishAll).ui(hidden=True)
 
     trash = flow.Child(TrashFolder).ui(hidden=True)
 

@@ -4,6 +4,7 @@ Flow
 
 .. automodule:: smks_studio.flow
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

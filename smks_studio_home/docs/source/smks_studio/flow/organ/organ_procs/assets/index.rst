@@ -4,6 +4,7 @@ Assets
 
 .. automodule:: smks_studio.flow.organ.organ_procs.assets
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

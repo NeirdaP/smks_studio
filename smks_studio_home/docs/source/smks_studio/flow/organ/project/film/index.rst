@@ -4,6 +4,7 @@ Film
 
 .. automodule:: smks_studio.flow.organ.project.film
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

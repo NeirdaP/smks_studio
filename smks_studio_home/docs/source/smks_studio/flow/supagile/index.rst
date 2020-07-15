@@ -4,6 +4,7 @@ Supagile
 
 .. automodule:: smks_studio.flow.supagile
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

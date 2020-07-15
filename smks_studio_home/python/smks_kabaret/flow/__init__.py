@@ -99,12 +99,34 @@ class SmksObjectType(flow.object.ObjectType):
                 relations.extend(base_relations)
 
         relation_index = len(relations)
+        relations_doc = ['\n:Relation:']
+        relations_by_type = dict()
 
-        for o in class_dict.values():
+        for name, o in class_dict.items():
             if isinstance(o, flow.relations._Relation):
                 if not o.index:
                     o.index = relation_index
                 relation_index += 1
+
+                if name.startswith('_'):
+                    continue
+
+                type = o.__class__.__name__
+                if type not in relations_by_type:
+                    relations_by_type[type] = []
+                o.name = name
+                relations_by_type[type].append(o)
+
+        for type, rels in relations_by_type.items():
+            relations_doc.append("\n- %s" % type)
+            for rel in rels:
+                try:
+                    relations_doc.append("\t- %s: :py:class:`%s.%s`" %
+                                         (rel.name, rel.related_type.__module__, rel.related_type.__name__))
+                except AttributeError:
+                    relations_doc.append("\t- %s" % rel.name)
+
+        class_dict["__doc__"] = class_dict.get("__doc__", '') + "\n".join(relations_doc) + '\n'
 
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
         return instance

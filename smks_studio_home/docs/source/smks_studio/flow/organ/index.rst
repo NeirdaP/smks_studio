@@ -4,6 +4,7 @@ Organ
 
 .. automodule:: smks_studio.flow.organ
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 

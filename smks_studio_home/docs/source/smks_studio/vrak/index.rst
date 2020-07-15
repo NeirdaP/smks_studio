@@ -4,6 +4,7 @@ Vrak
 
 .. automodule:: smks_studio.vrak
    :members:
+   :show-inheritance:
    :no-undoc-members:
 
 
