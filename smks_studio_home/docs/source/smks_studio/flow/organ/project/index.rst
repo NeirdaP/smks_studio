@@ -11,4 +11,5 @@ Project
    :caption: Contents
    :maxdepth: 2
 
+   monkey_patch.rst
    film/index.rst

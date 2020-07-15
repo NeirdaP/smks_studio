@@ -38,7 +38,7 @@ def make_header(module_name, manual_path=""):
         return ""
     doc = ""
     if manual_path:
-        doc = '\nUser Manual\n-----------\n.. include:: ' + manual_path + '\n\nTechnique\n--------\n'
+        doc = '\nUser Manual\n-----------\n.. include:: ' + manual_path + '\n\nPython\n--------\n'
     else:
         if not module.__doc__:
             return ""

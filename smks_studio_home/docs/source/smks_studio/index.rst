@@ -6,7 +6,7 @@ User Manual
 -----------
 .. include:: index_manual.rst
 
-Technique
+Python
 --------
 
 .. automodule:: smks_studio
@@ -19,4 +19,5 @@ Technique
    :maxdepth: 2
 
    flow/index.rst
+   utils/index.rst
    vrak/index.rst

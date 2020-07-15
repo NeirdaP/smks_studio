@@ -1,3 +1,6 @@
+"""
+Shot Module
+"""
 # lib imports
 
 import kabaret.flow as flow
@@ -129,6 +132,9 @@ class RemoveThisShotAction(flow.Action):
 
 
 class GenericShot(SmksObject, FolderMixin):
+    """
+    Base class for Shot object
+    """
     ICON = 'shot'
 
     sequence = flow.Parent(2).ui(hidden=True)
@@ -270,6 +276,9 @@ class GrabAction(CloneAction):
 
 
 class Shot(GenericShot):
+    """
+    Default Shot Object for Organ Project
+    """
 
     summaries = flow.Child(Summaries)
     

@@ -91,7 +91,6 @@ class NatronEnv(object):
             # conflicts with maya's internal python (which is a
             # damn old version)
             python_dir = os.path.dirname(sys.executable)
-            logging.getLogger('kabaret.smks_studio.natron').debug("  Removing System Python Path:" + python_dir)
             PYTHONPATH = PYTHONPATH.split(';')
             PYTHONPATH = [
                 path for path in PYTHONPATH

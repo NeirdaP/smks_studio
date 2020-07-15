@@ -1,3 +1,7 @@
+"""
+Anim Bake Module: Alembic + Cook
+"""
+
 import os
 
 import kabaret.flow as flow
@@ -8,7 +12,7 @@ from smks_kabaret.flow import SmksObject
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from ...file.alembic import AlembicArchive
-from ...utils.python import get_call_script
+
 from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
 
 from ...utils.flow_utils import ActionMirror, OnValidateOptions

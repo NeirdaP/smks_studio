@@ -1,3 +1,7 @@
+"""
+Sequence Module
+"""
+
 import os
 
 # lib import

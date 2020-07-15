@@ -11,5 +11,10 @@ Film
    :caption: Contents
    :maxdepth: 2
 
+   anim.rst
+   anim_bake.rst
+   batch.rst
    comp.rst
    print_compo.rst
+   sequence.rst
+   shot.rst

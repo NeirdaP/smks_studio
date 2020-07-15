@@ -1,4 +1,6 @@
-# lib imports
+"""
+Anim Module
+"""
 
 import os
 

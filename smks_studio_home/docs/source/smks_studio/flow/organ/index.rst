@@ -13,6 +13,7 @@ Organ
 
    event_log.rst
    task.rst
+   jobs/index.rst
    muster/index.rst
    objectslib/index.rst
    organ_procs/index.rst
