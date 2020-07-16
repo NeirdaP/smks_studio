@@ -1,5 +1,14 @@
+"""
+Smks Python Utils
+"""
+
 
 def rreload(module, loaded=None):
+    """
+    Reload recursively the given module
+    :param module: module to reload, can be a string or a ModuleType
+    :param loaded: set of modules already loaded, prevent reload twice the same module
+    """
     import sys
     from importlib import import_module
     from types import ModuleType

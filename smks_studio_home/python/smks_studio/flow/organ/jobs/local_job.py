@@ -1,81 +1,57 @@
-'''
+"""
 
-    This is used to run scripts in a (spawned) Kabaret client until we have a working job dispatcher
+HOW TO
+======
+.. code-block:: python
 
-####################
-# synopsis
-####################
+    class MyJob(LocalJob):
+        param1 = flow.Param('Default Value')
+        param2 = flow.Param(True)
 
-from smks_sudio.flow.organ.utils.python import get_call_script
+        def get_log_filename(self):
+            return '/tmp/log.tmp'
 
-def a_function_doing_it(worker, log_filename, param1, param2):
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, 3, 'Phase 01')
-    worker.set_progress(2, 3, 'Phase 02')
-    worker.action.do_something_on_the_job_object(param1=param1)
-    worker.set_progress(3, 3, 'Phase 03')
+        def run_job(self, worker):
+            worker.set_log_filename(log_filename)
+            worker.set_progress(1, 3, 'Phase 01')
+            worker.set_progress(2, 3, 'Phase 02')
+            worker.action.do_something_on_the_job_object(param1=param1)
+            worker.set_progress(3, 3, 'Phase 03')
 
-class MyJob(LocalJob):
-    'This is the Job. it will open a worker client and run its script'
-    
-    param1 = flow.Param('Default Value')
-    param2 = flow.Param(True)
-    
-    def get_log_filename(self):
-        # do what you want to get it from the flow or elsewhere
-        # make it unic for the job
-        return '/tmp/log.tmp'
+        def clean():
+            pass
 
-    def _build_script(self):
-        # do what you want to get the value of parameters:
-        param1 = 'param1'
-        param2 = False
-        
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            a_function_doing_it, 
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            param1=param1,
-            param2=param2,
-        )
-        return def_script+'\n'+call_script
+        def final(self):
+            super(MyJob, self).final()
+            print("My job is done")
+            self.clean()
 
-    def do_something_on_the_job_object(self, param1):
-        # do what you want in the flow. like trigger more jobs or store results...
-        pass
-        
-class RunMyJobAction(RunJobAction):
-    
-    param1 = flow.Param('Some Value')
-    param2 = flow.Param(False)
-    
-    def __init__(self, *args, **kwargs):
-        super(RunMyJobAction, self).__init__(*args, **kwargs)
-        return ['Confirm']
 
-    def _configure_job(self, job, button):
-        # copy action params to the job so that it can use them:
-        job.param1.set(self.param1.get())
-        job.param2.set(self.param2.get())
-        # you can also decide the configuration from the button the user clicked.
-        
-class MyJobs(Jobs):
-    
-    @classmethod
-    def mapped_type(cls):
-        return MyJob
+    class RunMyJobAction(RunJobAction):
 
-class MyGroup(flow.Object):
+        _group = flow.Parent()
 
-    my_parent = flow.Parent()
+        param1 = flow.Param('Some Value')
+        param2 = flow.Param(False)
 
-    run = flow.Child(RunMyJobAction)
-    jobs = flow.Child(MyJobs).ui(sort_by="Date", sort_order="desc")
+        def _configure_job(self, job, button):
+            job.param1.set(self.param1.get())
+            job.param2.set(self.param2.get())
 
-'''
+        def _get_jobs(self, button):
+            return self._group.my_jobs
 
-# lib imports
+    class MyJobs(Jobs):
+
+        @classmethod
+        def mapped_type(cls):
+            return MyJob
+
+    class MyGroup(flow.Object):
+        run = flow.Child(RunMyJobAction)
+        my_jobs = flow.Child(MyJobs).ui(sort_by="Date", sort_order="desc")
+
+"""
 
 import logging
 import subprocess
@@ -225,6 +201,11 @@ class LocalJob(flow.Action):
         return "worker.job.run_job(worker);"
 
     def run_job(self, worker):
+        """
+        Method called in the process.
+        :param worker: Kabaret Session which is running for this job
+        :type worker: smks_studio.flow.organ.jobs.worker.worker.WorkerSession
+        """
         raise NotImplementedError()
 
     def start(self):
@@ -548,6 +529,9 @@ class Jobs(flow.Map):
 
 
 class RunJobAction(SmksAction):
+    """
+    Submit an external watched job
+    """
 
     ICON = 'action'
     OK = 'Submit'
@@ -560,6 +544,9 @@ class RunJobAction(SmksAction):
     def __init__(self, parent, name):
         super(RunJobAction, self).__init__(parent, name)
         self._confirmed = False
+
+    def action_brief(self):
+        return "Submit and run a new %r instance" % self._get_jobs('').mapped_type().__name__
 
     def _configure_job(self, job, button):
         '''
@@ -687,3 +674,28 @@ class SingleRunningJobs(Jobs):
     def clear(self):
         self.running_job.set(None)
         super(Jobs, self).clear()
+
+
+class GoToLastJobAction(SmksAction):
+    ICON = 'job'
+
+    def jobs_list(self):
+        """return all Jobs of the task"""
+        raise NotImplementedError()
+
+    def allow_context(self, context):
+        return any(len(jobs.mapped_names()) > 0 for jobs in self.jobs_list())
+
+    def needs_dialog(self):
+        return False
+
+    def action_brief(self):
+        return "Go to the last job page"
+
+    def run(self, button):
+        last_job = None
+        for jobs in self.jobs_list():
+            job = jobs.get_mapped(jobs.mapped_names()[-1])
+            if last_job is None or job.timestamp.get() > last_job.timestamp.get():
+                last_job = job
+        return self.get_result(goto=last_job.oid())

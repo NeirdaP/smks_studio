@@ -1,3 +1,7 @@
+"""
+Sequence Module
+"""
+
 import os
 
 # lib import
@@ -5,6 +9,8 @@ import os
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, indexed_relation
+
+from smks_studio.flow.common.user import UserDepartments
 
 # smks_studio.flow.organ imports
 from ...file.vrak import VrakStage
@@ -139,15 +145,14 @@ class ExportCastingInfoAction(flow.Action):
         self._sequence.export_castings_to_csv(path)
 
 
-class PackReport(InGridConfig):
+class SequenceReport(InGridConfig):
     _SEP = '----------'
 
-    _pack = flow.Parent()
-
-    COLUMNS = ["ANIM", "BAKE", "LIGHTING", "COMP", "POLISH"]
+    _sequence = flow.Parent()
+    departments = flow.Param([], UserDepartments)
 
     def __init__(self, *args, **kwargs):
-        super(PackReport, self).__init__(*args, **kwargs)
+        super(SequenceReport, self).__init__(*args, **kwargs)
         self._row_cache = None
         self._col_cache = None
 
@@ -163,7 +168,7 @@ class PackReport(InGridConfig):
             return self._row_cache
 
         rows = []
-        for shots in self._pack.shots.mapped_items():
+        for shots in self._sequence.shots.mapped_items():
             shots_name = shots.name()
             rows.append(
                 dict(
@@ -179,22 +184,34 @@ class PackReport(InGridConfig):
         return rows
 
     def get_columns(self):
+        from .shot_task import ShotTask
         columns = []
-        for column in self.COLUMNS:
-            columns.append(dict(
-                display=column,
-            ))
+        shots_ = self._sequence.shots.mapped_names()
+        if shots_:
+            template = self._sequence.shots.get_mapped(shots_[0])
+            for child in template._relations:
+                if isinstance(child, flow.Child):
+                    if issubclass(child.related_type, ShotTask):
+                        task = getattr(template, child.name)
+                        ui = child.get_ui(task)
+                        for departement in self.departments.get():
+                            if departement in task.departments():
+                                columns.append(
+                                    dict(display=ui.get("label") or task.name().title(),
+                                         attribute=task.name())
+                                )
+                                break
         return columns
 
     def get_cell(self, row, column):
-        shots = self.get_rows()[row]['display']
-        shots = self._pack.shots.get_mapped(shots)
-        column = self.get_columns()[column]['display']
+        shot = self.get_rows()[row]['display']
+        asset = self._sequence.shots.get_mapped(shot)
+        column = self.get_columns()[column]['attribute']
 
         bg = None
         fg = None
         oid = None
-        display = getattr(shots, column.lower()).summary()
+        display = getattr(asset, column.lower()).get_report()
 
         return dict(
             display=display,
@@ -202,6 +219,26 @@ class PackReport(InGridConfig):
             bg=bg,
             fg=fg,
         )
+
+
+class OpenSequenceReport(ShowInGridDialogAction):
+    """
+    Open a grid displaying the status of all shots (It may be slow to display)
+    """
+    ICON = 'report'
+
+    _sequence = flow.Parent()
+
+    new_inGrid = flow.Param(False).ui(editor='bool', hidden=True)
+    departments = flow.Param([], UserDepartments)
+
+    def _fill_ui(self, ui):
+        if not ui.get('tooltip'):
+            ui['tooltip'] = self.__doc__
+
+    def run(self, button):
+        self._sequence.report.departments.set(self.departments.get())
+        return super(OpenSequenceReport, self).run(button)
 
 
 class MakeMovContext(BABBlenderContext):
@@ -552,8 +589,8 @@ class Sequence(SmksObject, FolderMixin):
     set_range = flow.Child(SetRangeFromSheetAction)
     shots = flow.Child(Shots).ui(expanded=True)
 
-    pack_report = flow.Child(PackReport).ui(hidden=True)
-    open_report = flow.Child(ShowInGridDialogAction)
+    report = flow.Child(SequenceReport).ui(hidden=True)
+    open_report = flow.Child(OpenSequenceReport)
     export_casting_info = flow.Child(ExportCastingInfoAction)
 
     index = flow.Param(0).ui(hidden=True)
@@ -563,7 +600,7 @@ class Sequence(SmksObject, FolderMixin):
 
     def get_ingrid_config_oids(self):
         return [
-            self.pack_report.oid()
+            self.report.oid()
         ]
 
     def _sync_with_disk(self, logger, recursive=False):

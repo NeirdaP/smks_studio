@@ -238,13 +238,13 @@ class MakeTXAction(SmksAction):
                                            env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 out, err = process.communicate()
                 if err:
-                    raise RuntimeError(err.decode('UTF-8'))
+                    raise RuntimeError(err.decode('latin-1'))
                 if b"ERROR" in out:
-                    raise RuntimeError(out.decode('UTF-8'))
+                    raise RuntimeError(out.decode('latin-1'))
             except Exception as e:
                 self.message.set("<font color='#F05656'>Running conversion failed ! %s</font>" % str(e))
             else:
-                self.message.set("Running conversion ended: \n%s" % out.decode("latin1"))
+                self.message.set("Running conversion ended: \n%s" % out.decode("latin-1"))
         logger.info("Export %s Ended\nprogress:100" % source)
 
     def export_process(self):

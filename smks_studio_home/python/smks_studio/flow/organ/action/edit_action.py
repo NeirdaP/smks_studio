@@ -6,8 +6,10 @@ import subprocess
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksAction
 
-class EditAction(flow.Action):
+
+class EditAction(SmksAction):
     TRACK_PROCESS = True
     EDITOR_NAME = 'Editor'
 
@@ -18,10 +20,15 @@ class EditAction(flow.Action):
         self.popen = None
         self._ask_wait = False
 
+    def action_brief(self):
+        return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
+
     def allow_context(self, context):
         '''
         Subclasses may return None here to cancel the command.
         '''
+        if not super(EditAction, self).allow_context(context):
+            return False
         filename = self._get_edited_path('')
         if not filename:
             return True
@@ -406,10 +413,16 @@ class ExploreEditAction(EditAction):
     EDITOR_NAME = 'Explorer'
 
     _file = flow.Parent()
+    
+    def __init__(self, parent, name):
+        super(ExploreEditAction, self).__init__(parent, name)
 
     @classmethod
     def get_default_executable(cls, button):
         return 'explorer.exe'
+
+    def action_brief(self):
+        return "Open %s in system file browser" % self._get_edited_path('')
 
     def _get_edited_object(self):
         return self._file

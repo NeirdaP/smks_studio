@@ -188,7 +188,6 @@ class OrganProject(SmksObject, FolderMixin):
     prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False)
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False, expanded=True)
-
     films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
 
     edith = flow.Child(Edith)
@@ -213,14 +212,14 @@ class OrganProject(SmksObject, FolderMixin):
 
         # For project access restriction, we use the filesystem permissions:
         # If the user can't read the project folder, we raise an exception...
-        if os.path.isdir(self.path_dirname()):
-            try:
-                os.listdir(self.path_dirname())
-            except:
-                raise RuntimeError('Access not allowed to project %r' % self.name())
-        if not self.local_store.get() and self.local_store.get() is not None:
-            self.local_store.set(None)
-        self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
+        # if os.path.isdir(self.path_dirname()):
+        #     try:
+        #         os.listdir(self.path_dirname())
+        #     except:
+        #         raise RuntimeError('Access not allowed to project %r' % self.name())
+        # if not self.local_store.get() and self.local_store.get() is not None:
+        #     self.local_store.set(None)
+        # self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
 
     def compute_child_value(self, child_value):
         if child_value is self.thumbnail:

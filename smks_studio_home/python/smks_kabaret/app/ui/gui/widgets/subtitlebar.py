@@ -4,7 +4,7 @@ from kabaret.app import resources
 from kabaret.app.ui.gui.widgets.main_window import DockTitleBar
 
 
-class CustomTitleBar(DockTitleBar):
+class SmksTitleBar(DockTitleBar):
 
     def __init__(self, main_window_manager, dock, view):
         self.title_lbl = None
@@ -15,7 +15,7 @@ class CustomTitleBar(DockTitleBar):
         self.last_window = None
         self.main_widget = QtWidgets.QWidget()
         self.main_widget.setAttribute(QtCore.Qt.WA_StyledBackground, True)
-        super(CustomTitleBar, self).__init__(main_window_manager, dock, view)
+        super(SmksTitleBar, self).__init__(main_window_manager, dock, view)
 
         self.setLayout(QtWidgets.QVBoxLayout())
         self.layout().addWidget(self.main_widget)
@@ -80,7 +80,7 @@ class CustomTitleBar(DockTitleBar):
         return QtCore.QSize(self.width(), 10+desktop_geometry.height()*0.02)
 
     def resizeEvent(self, event):
-        super(CustomTitleBar, self).resizeEvent(event)
+        super(SmksTitleBar, self).resizeEvent(event)
         size = self.size()*0.4
         size.setWidth(size.height())
         self.duplicate_btn.setIconSize(size)

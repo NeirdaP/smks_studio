@@ -1,4 +1,8 @@
-# lib imports
+"""
+Supalib flow
+List of Assets divided by categories (MODEL, ACTOR, IMAGE, SHADER...)
+"""
+
 import os
 import getpass
 
@@ -37,6 +41,10 @@ class ChangeLibraryPath(flow.Action):
 
 
 class SupalibProject(flow.Object):
+    """
+    Supalib Project
+    .. seealso:: :py:class:`smks_studio.flow.supalib.browser.Libraries`
+    """
 
     path = flow.Param('UNDEFINED').ui(editable=False).ui(watched=True)
     change_library_path = flow.Child(ChangeLibraryPath)

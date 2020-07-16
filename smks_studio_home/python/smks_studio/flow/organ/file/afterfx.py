@@ -15,9 +15,6 @@ class InitializeScriptAction(flow.Action):
     _file = flow.Parent()
     _task = flow.Parent(2)
 
-    def allow_context(self, context):
-        return True
-
     def needs_dialog(self):
         return True
 

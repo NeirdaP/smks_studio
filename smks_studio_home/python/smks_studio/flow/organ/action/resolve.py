@@ -40,6 +40,7 @@ class ResolveEdit(EditAction):
         paths = [
             r'D:\Blackmagic Design\DaVinci Resolve\Resolve.exe',
             r'C:\Program Files (x86)\Blackmagic Design\DaVinci Resolve\Resolve.exe',
+            r'C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe',
         ]
         for path in paths:
             if os.path.exists(path):

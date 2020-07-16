@@ -41,9 +41,6 @@ class KritaEdit(EditAction):
             return True
         return False
 
-    def allow_context(self, context):
-        return True
-
     def get_buttons(self):
         if self._get_executable('') is None:
             self.message.set("Sorry this application is not available")

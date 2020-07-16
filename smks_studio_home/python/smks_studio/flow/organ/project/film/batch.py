@@ -1,3 +1,11 @@
+"""
+Batch Module
+A Batch can run a script for each item it contains
+Each script is launched in an OrganLocalJob process
+
+.. seealso:: smks_studio.flow.organ.jobs.local_job.OrganLocalJob
+"""
+
 import time
 import os
 
@@ -206,7 +214,6 @@ class SetDoneAction(SetStatusAction):
 class SetCancelledAction(SetStatusAction):
     ICON = ('icons.status', 'OOP')
     VALUE_TO_SET = 'OOP'
-
 
 
 class BatchStatus(flow.values.ChoiceValue):

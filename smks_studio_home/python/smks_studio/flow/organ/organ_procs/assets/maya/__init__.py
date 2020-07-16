@@ -394,6 +394,7 @@ def ensure_group_exists(group_path, messager):
         for name in group[2:]:
             path = parent | name
             if not path.exists():
+                print(path, parent)
                 maya.cmds.group(name=path[-1], parent=parent, empty=True)
             parent = path
         while path:
@@ -757,7 +758,7 @@ def _add_asset_to_anim(
     if namespaced_group:
         namespaced_group = ref_namespace
     else:
-        namespaced_group = ':'
+        namespaced_group = ''
 
     if not os.path.exists(for_anim_scene):
         raise ValueError("The For Anim scene does not exist on disk: %s" % (for_anim_scene,))
@@ -779,7 +780,8 @@ def _add_asset_to_anim(
     # find the root dag objectslib of the referenced scene:
     roots = set()
     locks = dict()
-    group = group.set_namespace(namespaced_group)
+    if namespaced_group:
+        group = group.set_namespace(namespaced_group)
     ensure_group_exists(group, messager)
     for node in maya.cmds.ls(new_nodes, l=True):
         locks[node] = maya.cmds.lockNode(node, q=True, lock=True)[0]
@@ -787,7 +789,10 @@ def _add_asset_to_anim(
         if group not in node and '|' in node:
             root = node.split('|', 2)
             if len(root) > 1:
-                roots.add(root[0] if root[0] else root[1])
+                if root[0]:
+                    roots.add(root[0])
+                else:
+                    roots.add('|'.join(root[:2]))
 
     new_roots = []
     if not roots:

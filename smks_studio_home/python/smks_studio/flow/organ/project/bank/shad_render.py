@@ -1,3 +1,7 @@
+"""
+Shad Render (Surfacing/Texturing) Module
+"""
+
 # lib imports
 import os
 
