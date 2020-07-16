@@ -48,5 +48,5 @@ pages:
   artifacts:
     paths:
       - $CI_PROJECT_DIR/public/
-    only:
-      - master
+  only:
+    - master
