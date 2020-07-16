@@ -979,8 +979,9 @@ class RenderGroupRenderLayers(RenderLayers):
         threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
         time.sleep(2)
         if render_layer_folder.on_validate_options.export_camera_data.get():
-            render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
-            time.sleep(1)
+            if os.path.isdir(render_layer_folder.path()) and os.listdir(render_layer_folder.path()):
+                render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
+                time.sleep(1)
 
 
 
