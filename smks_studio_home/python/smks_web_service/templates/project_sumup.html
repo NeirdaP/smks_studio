@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="block">
+    <div class="project_sumup">
+        <h3>{{ project.name }}</h3>
+        <div class="thumbnail">
+            <p class="thumbnail_content"><img src='{{ project.thumbnail }}'/> .</p>
+        </div>
+        <h4>{{ project.status }}</h4>
+    </div>
+</div>
+{% endblock %}

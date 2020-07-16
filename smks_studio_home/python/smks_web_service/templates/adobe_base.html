@@ -1,0 +1,28 @@
+<!doctype html>
+
+<html>
+    <head>
+        <meta charset="utf-8">
+
+        <link rel="stylesheet" href="/resource/css/bootstrap.min.css">
+        <link rel="stylesheet" href="/resource/css/font-awesome.min.css">
+        <link rel="stylesheet" href="/resource/css/main.css">
+
+        <script src="/resource/js/lib/ext.js"></script>
+        <link id="ppstyle" rel="stylesheet" type="text/css" href="/resource/css/adobe/style.css"/>
+        {% if title %}
+        <title>Supamonks - {{ title }}</title>
+        {% else %}
+        <title>Supamonks Kabaret Web</title>
+        {% endif %}
+    </head>
+    <script>
+    service = {
+        directory: "{{ os.path.dirname(_global_.__file__).replace('\\', '/') }}"
+    };
+    </script>
+    <body onload="onLoad()">
+        {% block content %}
+        {% endblock %}
+    </body>
+</html>

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block on_load_script %}
+    images = document.querySelectorAll(".thumbnail_content img");
+    for (image of images)
+    {
+        if (image.parentElement)
+        {
+            image.style.marginTop = image.parentElement.clientHeight /2 - image.clientHeight / 2;
+            image.style.marginLeft = Math.min(image.parentElement.clientWidth /2 - image.clientWidth / 2, 0);
+        }
+    }
+{% endblock %}
+
+{% block content %}
+<div id="projects" class="block">
+    {% for project in projects %}
+        <div class="project_sumup">
+            <div class="thumbnail">
+                <div class="thumbnail_content">
+                    <img src='{{ project.thumbnail }}' alt="{{ project.name }}"/>
+                </div>
+            </div>
+            <hr/>
+            <h4>{{ project.name }}</h4>
+            <h5>{{ project.status }}</h5>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

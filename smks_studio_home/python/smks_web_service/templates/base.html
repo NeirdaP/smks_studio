@@ -1,0 +1,26 @@
+<html>
+    <head>
+        {% if title %}
+        <title>Supamonks - {{ title }}</title>
+        {% else %}
+        <title>Supamonks Kabaret Web</title>
+        {% endif %}
+        <link rel="stylesheet" href="/resource/css/bootstrap.min.css">
+        <link rel="stylesheet" href="/resource/css/font-awesome.min.css">
+        <link rel="stylesheet" href="/resource/css/main.css">
+        {% block extra_header %}
+        {% endblock %}
+    </head>
+    <script>
+    function onLoad()
+    {
+        {% block on_load_script %}
+        {% endblock %}
+    }
+    </script>
+    <body onload="onLoad()">
+        {% block content %}
+        {% endblock %}
+    </body>
+</html>
+

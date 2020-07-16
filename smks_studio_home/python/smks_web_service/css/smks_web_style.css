@@ -1,0 +1,139 @@
+.kabaret_field
+{
+    margin: 5px;
+}
+.smks_form {
+    max-width: 85%;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.smks_form > div {
+    display: inline-block;
+    max-width: 45%;
+    vertical-align: middle;
+    float: left;
+}
+
+.data {
+    min-width: 40%;
+}
+
+.data > div {
+   width: 100%;
+}
+
+.header {
+    text-align:center;
+}
+
+.header > .thumbnail{
+    max-width: 40%;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+    background: none;
+    border: 0;
+}
+
+.smks_form .fields {
+    margin-top: 15px;
+}
+
+.smks_form .fields span {
+    flex: 1;
+    float: left;
+}
+
+.smks_form .fields input {
+    flex: 2;
+    float: right;
+}
+
+.smks_form .actions {
+    float: right;
+}
+
+.smks_form button {
+    margin-top: 15px;
+    margin-bottom: 15px;
+    min-width: 200px;
+    min-height: 120px;
+        padding-top: 5%;
+    padding-bottom: 5%;
+    position: relative;
+    vertical-align: middle;
+}
+
+.smks_form button img {
+    max-width: 70%;
+    display: block;
+    margin: 5px auto;
+    height: 50px;
+}
+
+label {
+	width: 100%;
+	display: flex;
+	margin-bottom: 10px;
+}
+
+fieldset {
+	border-radius: 10px;
+	-webkit-border-radius: 10px;
+	-moz-border-radius: 10px;
+	margin: 0px 0px 10px 0px;
+	border: 1px solid #FFD2D2;
+	padding: 20px;
+	background: #FFF4F4;
+	box-shadow: inset 0px 0px 15px #FFE5E5;
+	-moz-box-shadow: inset 0px 0px 15px #FFE5E5;
+	-webkit-box-shadow: inset 0px 0px 15px #FFE5E5;
+}
+
+fieldset legend{
+	color: #FFA0C9;
+	border-top: 1px solid #FFD2D2;
+	border-left: 1px solid #FFD2D2;
+	border-right: 1px solid #FFD2D2;
+	border-radius: 5px 5px 0px 0px;
+	-webkit-border-radius: 5px 5px 0px 0px;
+	-moz-border-radius: 5px 5px 0px 0px;
+	background: #FFF4F4;
+	padding: 0px 8px 3px 8px;
+	box-shadow: -0px -1px 2px #F1F1F1;
+	-moz-box-shadow:-0px -1px 2px #F1F1F1;
+	-webkit-box-shadow:-0px -1px 2px #F1F1F1;
+	font-weight: normal;
+	font-size: 12px;
+}
+
+textarea{
+	width:250px;
+	height:100px;
+}
+input,
+input[type=text],
+input[type=date],
+input[type=datetime],
+input[type=number],
+input[type=search],
+input[type=time],
+input[type=url],
+input[type=email],
+select,
+textarea {
+    letter-spacing: 0.04em;
+    font-weight: normal;
+	outline: none;
+	background: rgb(35,35,35);
+    border: 1px solid white;
+    padding: 2px 5px;
+    border-radius: 5px;
+}
+
+.required{
+	color:red;
+	font-weight:normal;
+}

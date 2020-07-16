@@ -1,0 +1,20 @@
+{% extends "adobe_base.html" %}
+
+{% set title = "Adoube" %}
+{% block on_load_script %}
+    images = document.querySelectorAll(".thumbnail_content img");
+    for (image of images)
+    {
+        if (image.parentElement)
+            image.style.marginTop = image.parentElement.clientHeight /2 - image.clientHeight / 2;
+    }
+{% endblock %}
+
+{% block content %}
+<ul>
+    <li><button class="default" id="btn_refresh" onClick="location.reload();">Refresh</button></li>
+    <li><button id="btn_PPRO" onClick="run_in_adobe('run')">Test</button></li>
+    <li><button id="import_btn" onClick="run_in_adobe('import_files(\"/UbiCol/films/UBICOL/sequences/S001\")')">Build Sequence</button></li>
+    <li><button id="go_to_extern" onClick="window.location.href = 'http://127.0.0.1:5000/projects';">Go To Smks Adobe</button></li>
+</ul>
+{% endblock %}

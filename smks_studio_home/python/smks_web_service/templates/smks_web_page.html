@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block extra_header %}
+<link rel="stylesheet" href="/resource/css/smks_web_style.css">
+{% endblock %}
+
+{% block content %}
+<div id="smks_page" class="block">
+    <div class="smks_form">
+        <div class="data">
+            <div class="header">
+                <img class="thumbnail" src="{{ header.thumbnail }}"/>
+                <h3>{{ header.title }}</h3>
+            </div>
+            <div class="fields">
+                {% for field in fields %}
+                    {{ field.html() }}
+                {% endfor %}
+            </div>
+        </div>
+        <div class="actions">
+            {% for action in actions %}
+                {{ action.html() }}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
