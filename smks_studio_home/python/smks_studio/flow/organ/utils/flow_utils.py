@@ -1,9 +1,11 @@
 import traceback
 import getpass
 import time
+import os
 import logging
 
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
 
 
 class ParentLoggedFuncAction(flow.Action):
@@ -121,18 +123,24 @@ class OnValidateOptions(flow.Object):
 
 class ActionMirror(flow.Action):
 
-    def __init__(self, parent, name):
-        super(ActionMirror, self).__init__(parent, name)
-        self._mirrored = None
-
-    def set_mirrored_action(self, action):
-        self._mirrored = action
-
     def allow_context(self, context):
+        if 'sub' in context.rsplit('.', 1)[-1]:
+            return False
         if not self._mirrored:
             logging.getLogger('kabaret').debug("No mirrored action set for %r!" % self.oid())
             return False
         return self._mirrored.allow_context(context)
+
+    def __init__(self, parent, name):
+        super(ActionMirror, self).__init__(parent, name)
+        self._mirrored = None
+
+    def _fill_ui(self, ui):
+        if self._mirrored:
+            self._mirrored._fill_ui(ui)
+
+    def set_mirrored_action(self, action):
+        self._mirrored = action
 
     def needs_dialog(self):
         return self._mirrored.needs_dialog()
@@ -156,8 +164,7 @@ class ActionMirror(flow.Action):
                 ui[key] = value
 
 
-class PublishAll(flow.Action):
-
+class PublishAll(SmksAction):
     ICON = 'rvs_publish'
 
     _parent = flow.Parent()
@@ -168,6 +175,12 @@ class PublishAll(flow.Action):
     def __init__(self, parent, name):
         super(PublishAll, self).__init__(parent, name)
         self._files_to_publish = []
+
+    def action_brief(self):
+        if self._files_to_publish:
+            return "Publish %s and make it/them available" % \
+                            ', '.join((os.path.basename(file.path()) for file in self._files_to_publish))
+        return "Not available !"
 
     def allow_context(self, context):
         from smks_studio.flow.organ.file.reversion_file import _Reversion_MIXIN

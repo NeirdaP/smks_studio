@@ -1,4 +1,6 @@
-# lib imports
+"""
+CFX (Cloth FX) Module
+"""
 
 import kabaret.flow as flow
 

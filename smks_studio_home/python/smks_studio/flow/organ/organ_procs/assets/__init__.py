@@ -311,14 +311,16 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 messager("ERROR: %r" % e)
             maya.set_range(shots_start_frame, shots_start_frame + duration, messager)
         else:
+            shots_start_frame = first
             maya.set_range(first, last, messager)
 
         for namespace in namespaces_to_unload:
             maya.unload_reference(namespace, messager)
         utils.ensure_file_exists(anim_scene, add_to_reversion=True, messager=messager)
         maya.save_scene_as(anim_scene, messager)
-        maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,
-                        messager)
+        if shots_start_frame != first:
+            maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,
+                            messager)
         maya.set_range(original_first, original_last, messager)
     maya.rename_current_scene(layout_scene, messager)
         

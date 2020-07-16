@@ -20,40 +20,8 @@ QWindow {
 }
 /********** Button **************/
 
-QAbstractButton {
-    border-style: solid;
-    border-color: palette(dark);
-}
-
-QPushButton {
-    border-width: 1px;
-    padding: 4px;
-    margin: 2px;
-    border-radius: 2px;
-    background-color: palette(button);
-    color: palette(button-text);
-}
-
-QToolButton {
-    padding: 1px;
-    border-width: 0px;
-    color: palette(button-text);
-}
-
-QToolButton::menu-button {
-    padding: 2px;
-    border: solid palette(button-text) 1px;
-    color: palette(button-text);
-}
-
 ThumbnailWidget {
     height: none;
-}
-
-QPushButton:hover, QPushButton:selected, QToolButton:hover {
-    border-width: 1px;
-    border-color: palette(highlight);
-    color: palette(highlighted);
 }
 
 QPushButton:pressed, QToolButton:pressed {
@@ -69,38 +37,7 @@ QToolButton QMenu {
     padding: 2px;
 }
 
-
-/********** Menu **************/
-
-QMenu:item, QMenuBar::item {
-    padding: 2px 20px 2px 20px;
-    margin: 2px;
-    border-left: 5px solid transparent; /* reserve space for selection border */
-}
-
-QMenu:item:hover, QMenuBar:item:hover {
-    background: palette(highlight);
-    color: palette(highlighted-text)
-}
-
-QMenu:item:selected, QMenuBar:item:selected { /* when selected using mouse or keyboard */
-    background: palette(highlight);
-    color: palette(highlighted-text)
-}
-
-QMenu:item:pressed, QMenuBar:item:pressed {
-    background: palette(dark);
-    color: palette(text);
-}
-
 /********** Inputs **************/
-
-QTextEdit, QLineEdit, QWidget QDateTimeEdit {
-    background-color: palette(base);
-    border-width: 1px;
-    border-radius: 2px;
-    padding: 4px;
-}
 
 QComboBox {
     border: 1px solid gray;
@@ -160,43 +97,6 @@ QLineEdit:read-only{
     background-color: palette(window);
 }
 
-QCheckBox {
-    border-color: palette(dark);
-}
-
-QCheckBox::indicator {
-    width: 18px;
-    height: 18px;
-    border-radius: 0;
-    border-width: 1px;
-    border-style: solid;
-    border-color: palette(dark);
-}
-
-QCheckBox::indicator:unchecked {
-    background-color: palette(base);
-}
-
-QCheckBox::indicator:unchecked:hover {
-    border-color: palette(dark);
-    background-color: palette(midlight);
-}
-
-QCheckBox::indicator:checked {
-    background-color: palette(highlight);
-    image: url({icons.gui.checked-white});
-}
-
-QCheckBox::indicator:checked:hover {
-    border-color: palette(dark);
-    background-color: palette(midlight);
-}
-
-QCheckBox::indicator:indeterminate {
-    background-color: palette(highlight);
-    padding: 1px 5px;
-}
-
 /********** List/Table **************/
 
 QTreeView[table="true"] {
@@ -204,7 +104,7 @@ QTreeView[table="true"] {
 	background-color: palette(base);
     border-radius: 2px;
 	padding: 0;
-	margin: 0;
+	margin: 5px;
 	border-width: 1px;
     border-color: palette(mid);
     border-radius: 2px;
@@ -239,24 +139,6 @@ QListWidget {
 	border-width: 1px;
     border-color: palette(text);
     border-radius: 2px;
-}
-
-
-QHeaderView {
-    border-radius: 2px;
-}
-
-QHeaderView::section {
-     background-color: palette(mid);
-     padding: 4px;
-     border: none;
-     border-right: 1px solid palette(mid);
-     border-bottom: none;
-}
-
-MapFieldFilterLineEdit {
-    padding: 4px;
-    font-size: 11pt;
 }
 
 /*
@@ -332,86 +214,6 @@ QTabBar::tab:!selected:hover
     background-color: palette(mid);
 }
 
-/************ Progress Bar ***********/
-
-QProgressBar {
-    border-width: 1px;
-    border-color: palette(text);
-    border-radius: 2px;
-    text-align: center;
-    background-color: palette(base);
-}
-
-QProgressBar::chunk {
-    background-color: palette(highlight);
-    width: 20px;
-    color: palette(mid);
-}
-
-/************* Others ***************/
-
-QScrollArea {
-margin-right: 15px;
-}
-QScrollBar{
-  background:palette(base);
-}
-QScrollBar:vertical{
-  background:palette(base);
-  width:16px;
-}
-QScrollBar::handle:vertical{
-  min-height:20px;
-  border: 1px solid black;
-  background: palette(button);
-}
-QScrollBar::add-line:vertical{
-  height:0px;
-  background:palette(base);
-  subcontrol-position:right;
-  subcontrol-origin:padding ;
-}
-QScrollBar::sub-line:vertical{
-  height:0px;
-  background:palette(base);
-  subcontrol-position:left;
-  subcontrol-origin:margin;
-}
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
-    background: none;
-}
-QScrollBar:horizontal{
-  background:palette(base);
-  height:16px;
-  margin:0px;
-}
-QScrollBar::handle:horizontal{
-  min-width:20px;
-  border: 1px solid black;
-  background: palette(button);
-}
-QScrollBar::add-line:horizontal{
-  width:0px;
-  subcontrol-position:bottom;
-  subcontrol-origin:margin;
-}
-QScrollBar::sub-line:horizontal{
-  width:0px;
-  subcontrol-position:top;
-  subcontrol-origin:margin;
-}
-QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
-    background: none;
-}
-
-QSlider::handle:horizontal{
-  border:0;
-  min-height:20px;
-  margin:0 -4px;
-}
-QSlider::handle:horizontal:hover{
-  background:palette(highlight);
-}
 
 QCalendarWidget QToolButton {
     padding: 5px;
@@ -460,4 +262,9 @@ QTreeView::branch:open:has-children:has-siblings  {
 
 QTreeView::branch:has-siblings:!adjoins-item {
     border-image: url({icons.flow.branch});
+}
+
+QTreeView QLabel[title="true"] {
+    background: transparent;
+    border-bottom: 2px solid palette(mid);
 }

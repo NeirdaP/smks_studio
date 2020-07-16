@@ -226,9 +226,6 @@ class CreatePrintAction(flow.Action):
 
     CANCEL, OK_FILM, OK_PRINT = 'Cancel', 'No, Create Film', 'Yes, Create Print'
 
-    def allow_context(self, context):
-        return True
-
     def get_buttons(self):
         self.message.set('Do you want to create a Film for making <b>prints</b> ?')
         return [self.CANCEL, self.OK_FILM, self.OK_PRINT]
@@ -261,9 +258,6 @@ class CreateFilmAction(flow.Action):
     _create_print = flow.Child(CreatePrintAction)
 
     CANCEL, OK = 'Cancel', 'Create'
-
-    def allow_context(self, context):
-        return True
 
     def get_buttons(self):
         from smks_studio.flow.common.user import UserType
@@ -303,9 +297,6 @@ class ChangeFilmTypeAction(flow.Action):
     film = flow.Param(None, FilmChoice)
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
     CANCEL, OK = 'Cancel', 'Change'
-
-    def allow_context(self, context):
-        return True
 
     def get_buttons(self):
         self.message.set('Change type of:')

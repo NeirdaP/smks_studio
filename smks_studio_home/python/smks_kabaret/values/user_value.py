@@ -31,6 +31,11 @@ class OverrideUserValueAction(flow.Action):
 
     CANCEL, OK = 'Cancel', 'Override'
 
+    def allow_context(self, context):
+        if context and 'menu' in context:
+            return False
+        return True
+
     def needs_dialog(self):
         return True
 

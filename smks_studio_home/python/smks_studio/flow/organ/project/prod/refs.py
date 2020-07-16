@@ -43,7 +43,7 @@ class Ref(SmksObject, FolderMixin):
     full_path = flow.Computed()
 
     create_folders = flow.Child(CreateFoldersAction).ui(hidden=True)
-    explore = flow.Child(FolderExploreAction).ui(hidden=True)
+    explore = flow.Child(FolderExploreAction)
 
     film = flow.Child(FilmFolder)
     actors = flow.Child(WorkFolders)

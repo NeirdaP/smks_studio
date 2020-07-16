@@ -1,3 +1,7 @@
+"""
+Admin module
+"""
+
 # lib imports
 import os
 import getpass

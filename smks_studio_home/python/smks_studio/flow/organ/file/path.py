@@ -58,6 +58,9 @@ class PathMixin(object):
         repo_root, repo_path = self.root().project().get_repo_path(self.path())
         return os.path.join(repo_root, repo_path)
 
+    def rvs_path(self):
+        return self.path().replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
+
     def path_exists(self):
         return os.path.exists(self.path())
         

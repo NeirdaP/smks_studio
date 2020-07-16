@@ -2,10 +2,10 @@
 
 import kabaret.flow as flow
 
-# kabaret.flow.objects imports
+from smks_kabaret.flow import SmksAction
 
 
-class GotoCaseAction(flow.Action):
+class GotoCaseAction(SmksAction):
     '''
     Subclass this Action to provide case access to your assets.
         - Configure the class attributes:
@@ -27,6 +27,11 @@ class GotoCaseAction(flow.Action):
     
     def _get_asset(self):
         raise NotImplementedError(self)
+
+    def action_brief(self):
+        return "Go to the corresponding Case Shot to work this asset in the animation context\n" \
+               "(If it does not exist yet, it will create %s/%s/%s)" \
+               % (self.CASE_TYPE, self.CASE_CATEGORY, self._get_asset().name())
     
     def _get_log(self):
         return None

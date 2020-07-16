@@ -15,6 +15,8 @@ from ..casted_task import CastedTask
 from ....event_log import EventLog
 from ....utils.html import HtmlInfoLine
 
+from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
+
 
 class OnValidateCfxSceneParams(SmksObject):
 
@@ -87,34 +89,20 @@ class UpdateCFXCacheAction(SmksAction):
         self._cfx.export_cfx.submit.run_without_confirm()
 
 
-class GoToLastInitJobAction(flow.Action):
+class GoToLastInitJobAction(GoToLastJobAction):
 
     _cfx = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._cfx.init_for_cfx.jobs.mapped_names())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        jobs = self._cfx.init_for_cfx.jobs
-        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+    def jobs_list(self):
+        return [self._cfx.init_for_cfx.jobs]
 
 
-class GoToLastExportJobAction(flow.Action):
+class GoToLastExportJobAction(GoToLastJobAction):
 
     _cfx = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._cfx.export_cfx.jobs.mapped_names())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        jobs = self._cfx.export_cfx.jobs
-        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+    def jobs_list(self):
+        return [self._cfx.export_cfx.jobs]
 
 
 class CastedAssetCFXTask(CastedTask):

@@ -79,7 +79,7 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
     i = 0
     for path, start, end, name, position, metadata in images:
         notify_progress("Importing images %s" % path, 5 + 95 * i / len(images))
-        clip = load_images_clip(seqs, path, start, end, name, start, metadata)
+        clip = load_images_clip(seqs, path, start, end, name, position, metadata)
         if clip:
             clip.use_proxy = True
             clip.proxy.build_25 = 25 in proxy_res

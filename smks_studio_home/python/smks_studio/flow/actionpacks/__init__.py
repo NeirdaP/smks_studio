@@ -1,3 +1,6 @@
+"""
+Flow derived from Organ for Houf Action Packs
+"""
 
 import os
 
@@ -11,6 +14,9 @@ from .actions_pack import ActionsPacks
 
 
 class ActionPacksProject(flow.Object, FolderMixin):
+    """
+    Action Packs Project
+    """
 
     open = OrganProject.open
 

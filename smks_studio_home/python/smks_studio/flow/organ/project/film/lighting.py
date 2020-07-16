@@ -13,11 +13,11 @@ from .shot_task import ShotTask, MayaShotTaskScene
 from ...file.vrak import VrakStage
 from ...file.browsing.browser import PDPlayer
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction, SingleRunningJobs
+from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
+                                                    Jobs, RunJobAction, SingleRunningJobs
 from ...utils.python import get_call_script
 from ...utils.process import watch_process
 from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
-
 
 from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoice, LayerChoice
@@ -979,8 +979,9 @@ class RenderGroupRenderLayers(RenderLayers):
         threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
         time.sleep(2)
         if render_layer_folder.on_validate_options.export_camera_data.get():
-            render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
-            time.sleep(1)
+            if os.path.isdir(render_layer_folder.path()) and os.listdir(render_layer_folder.path()):
+                render_layer_folder.export_camera_action.run(ExportCameraData.AUTO)
+                time.sleep(1)
 
 
 
@@ -1206,19 +1207,12 @@ class LightingUnitTest(MayaLocalJob):
         return "worker.job.run_job(worker)"
 
 
-class GoToLastJobAction(flow.Action):
+class GoToLastInitJobAction(GoToLastJobAction):
 
     _parent = flow.Parent()
 
-    def allow_context(self, context):
-        return len(self._parent.init_jobs.mapped_names())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        jobs = self._parent.init_jobs
-        return self.get_result(goto=jobs.get_mapped(jobs.mapped_names()[-1]).oid())
+    def jobs_list(self):
+        return [self._parent.init_jobs]
 
 
 class Lighting(ShotTask):
@@ -1249,7 +1243,7 @@ class Lighting(ShotTask):
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     render = flow.Child(LightingMusterSubmit)
 
-    last_job = flow.Child(GoToLastJobAction).ui(hidden=True)
+    last_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(LightingUnitTest)

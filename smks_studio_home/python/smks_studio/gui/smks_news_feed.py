@@ -7,11 +7,11 @@ try:
 except ImportError:
     from imp import reload
 
-from qtpy import QtWidgets, QtGui, QtCore
+from qtpy import PythonQtError, QtWidgets, QtGui, QtCore
 
 try:
     from qtpy import QtMultimediaWidgets, QtMultimedia
-except ImportError:
+except (ImportError, PythonQtError):
     QtMultimediaWidgets, QtMultimedia = None, None
 
 from kabaret.app.actors.flow.value_store import RedisValueStore
@@ -577,6 +577,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self.update_current_news()
 
     def update_current_news(self):
+        if not self._media_player:
+            return
         self._animation_timer.stop()
         self._information_item.hide()
         if not self._news:
@@ -690,6 +692,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self.adjust_media_size()
 
     def _player_looping(self):
+        if not self._media_player:
+            return
         if self._media_player.state() == self._media_player.PlayingState\
                 and self._media_player.position() >= self._media_player.duration()-180:
             self._media_player.pause()

@@ -37,6 +37,7 @@ def file_creation_date(path):
 def file_modification_date(path):
     """
     http://stackoverflow.com/a/39501288/1709587
+    return time in seconds
     """
 
     import os

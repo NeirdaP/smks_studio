@@ -71,9 +71,6 @@ class MakeDefaultAction(flow.Action):
     def needs_dialog(self):
         return True
 
-    def allow_context(self, context):
-        return True
-
     def get_buttons(self):
         self.message.set('Set this environment (%s) as default for %s ?' %
                          (self._env.name(), self._editor_environments.name()))
@@ -336,7 +333,6 @@ class Environment(flow.Object):
         for key, value in self._env.items():
             new_env[str(key)] = str(value)
         if for_rendering:
-
             for key, value in list(new_env.items()):
                 if ';' in value:
                     new_env[key] = ';'.join(path for path in value.split(';') if 'D:' not in path and 'C:' not in path)
