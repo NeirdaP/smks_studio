@@ -9,7 +9,7 @@ these flows, we find especially some **Organ** projects.
 mainly used at Supamonks, it's based on Maya and it
 bring an Asset from Modelisation to Rendering.
 
-.. image:: /images/smks_studio.png
+.. image:: /images/smks_studio_example.png
 
 To run Smks Studio: `python -m smks_studio.gui.app`
 
