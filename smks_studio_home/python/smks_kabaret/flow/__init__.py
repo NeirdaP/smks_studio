@@ -75,15 +75,23 @@ class HelpAction(flow.Action):
 
     def allow_context(self, context):
         try:
-            return self._parent.HELP_LINK is not None
+            if self._parent.HELP_LINK is not None:
+                return True
         except AttributeError:
             return False
+        else:
+            return bool(self._parent.__doc__)
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        os.startfile(self._parent.HELP_LINK)
+        if self._parent.HELP_LINK is not None:
+            os.startfile(self._parent.HELP_LINK)
+        elif self._parent.__doc__:
+            class_ = self._parent.__class__
+            os.startfile("https://smks.gitlab.io/smks_studio/%s/%s" %
+                         (class_.__module__.replace('.', '/'), class_.__name__))
 
 
 class SmksObjectType(flow.object.ObjectType):
