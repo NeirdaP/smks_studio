@@ -76,15 +76,25 @@ class SmksWebService(KabaretSession):
 
     @staticmethod
     def make_request_from_function(func):
+        """
+        make a wrapper which call the function and return a json response with its result
+        """
         def wrapped(*args, **kwargs):
-            response = func(*args, **kwargs)
-            if response is None:
-                response = dict()
-            return jsonify(response)
+            try:
+                response = func(*args, **kwargs)
+                if response is None:
+                    response = dict()
+                return jsonify(response), 200
+            except Exception as e:
+                return jsonify(str(e)), 500
         return wrapped
 
     @staticmethod
     def handle_post_request(func, *args, **kwargs):
+        """
+        make a wrapper which handle POST data,
+        call the function with the given data and return a json response with its result
+        """
         from flask import request
         if request.form:
             data = request.form
@@ -101,9 +111,7 @@ class SmksWebService(KabaretSession):
                 response = dict()
             return jsonify(response), 200
         except Exception as e:
-            return str(e), 500
-
-
+            return jsonify(str(e)), 500
 
     def _create_actors(self):
         SmksFlow(self)
@@ -139,15 +147,63 @@ class SmksWebService(KabaretSession):
                                                    partial(self.handle_post_request, func=function),
                                                    methods=['POST'])
 
+    def requests_list(self):
+        return list((rule.__repr__() for rule in self.flask_server.url_map.iter_rules()))
+
+    def projects_info(self):
+        flow_actor = self.get_actor('Flow')
+        projects_info = flow_actor.get_projects_info()
+        projects = []
+
+        default_thumbnail = self.get_default_thumbnail()
+
+        for name, infos in projects_info:
+            info = self.cmds.Flow.get_project(name)
+            project = {
+                "name": name,
+                "thumbnail": "/server_resource/%s" % info['settings'].get("thumbnail", default_thumbnail),
+                "status": info['status']
+            }
+            projects.append(project)
+        return projects
+
+    def projects_list(self):
+        rows = []
+        flow_actor = self.get_actor('Flow')
+        projects_info = flow_actor.get_projects_info()
+        for name, infos in projects_info:
+            type_name = infos['type']
+            status = infos['status']
+            if not self._show_archived and status == 'Archived':
+                continue
+            style = dict(
+                icon=('icons.gui', 'team'),
+                Status_icon=('icons.status', status),
+            )
+            rows.append((
+                '/' + name,
+                dict(
+                    Name=name,
+                    Status=status,
+                    Type=type_name,
+                    _style=style,
+                )
+            ))
+        return rows
+
     def page(self, page):
+        """
+        Build a page from the given template name
+        .. seealso:: :py:function:`flask.templating.render_template`
+        """
         if not page.endswith(".html"):
             page += ".html"
         return render_template(page, service=self, _local_=locals(), _global_=globals(), os=os, sys=sys)
 
-    def requests_list(self):
-        return list((rule.__repr__() for rule in self.flask_server.url_map.iter_rules()))
-
     def smks_page(self, oid):
+        """
+        Build a HTML page which display the Kabaret ``flow.Object`` corresponding to `oid`
+        """
         fields = []
         actions = []
 
@@ -191,23 +247,6 @@ class SmksWebService(KabaretSession):
         return render_template("smks_web_page.html", service=self, _local_=locals(), _global_=globals(),
                                fields=fields, actions=actions, header=header, os=os, sys=sys)
 
-    def projects_info(self):
-        flow_actor = self.get_actor('Flow')
-        projects_info = flow_actor.get_projects_info()
-        projects = []
-
-        default_thumbnail = self.get_default_thumbnail()
-
-        for name, infos in projects_info:
-            info = self.cmds.Flow.get_project(name)
-            project = {
-                "name": name,
-                "thumbnail": "/server_resource/%s" % info['settings'].get("thumbnail", default_thumbnail),
-                "status": info['status']
-            }
-            projects.append(project)
-        return projects
-
     def project_page(self, name):
         info = self.cmds.Flow.get_project(name)
         project = {
@@ -234,6 +273,9 @@ class SmksWebService(KabaretSession):
         raise
 
     def start(self):
+        """
+        Start the service synchronously
+        """
         self._register_cmds()
         self.flask_server.add_url_rule('/requests_list', "requests_list",
                                        self.make_request_from_function(self.requests_list))
@@ -251,26 +293,3 @@ class SmksWebService(KabaretSession):
         print(self.flask_server.url_map)
         self.flask_server.run('0.0.0.0')
 
-    def projects_list(self):
-        rows = []
-        flow_actor = self.get_actor('Flow')
-        projects_info = flow_actor.get_projects_info()
-        for name, infos in projects_info:
-            type_name = infos['type']
-            status = infos['status']
-            if not self._show_archived and status == 'Archived':
-                continue
-            style = dict(
-                icon=('icons.gui', 'team'),
-                Status_icon=('icons.status', status),
-            )
-            rows.append((
-                '/' + name,
-                dict(
-                    Name=name,
-                    Status=status,
-                    Type=type_name,
-                    _style=style,
-                )
-            ))
-        return rows
