@@ -1,3 +1,9 @@
+"""
+Kabaret Flow override
+
+This module contains some Relations, basic Action/Object, and an override of flow.Object
+"""
+
 import logging
 import six
 import os
@@ -6,6 +12,9 @@ from kabaret import flow
 
 
 class VirtualChild(flow.Child):
+    """
+    Child of which related_type can be overridden anytime
+    """
 
     @classmethod
     def type_relation_name(cls, name):
@@ -13,6 +22,10 @@ class VirtualChild(flow.Child):
 
     @classmethod
     def override_child_type(cls, child, new_type):
+        """
+        This function change the related_type of a VirtualChild
+        Example usage:: `VirtualChild.override_child_type(self.my_virtual_child, CustomObject)`
+        """
         child_name = child.name()
         parent = child._mng.parent
         type_relation_name = VirtualChild.type_relation_name(child_name)
@@ -280,6 +293,9 @@ class EditMonkeyPatch(flow.Action):
 
 
 class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)):
+    """
+    Override of flow.Object which contain Help and Monkey patch actions
+    """
 
     with flow.group("Tech"):
         monkey_patch = flow.Child(EditMonkeyPatch)
@@ -301,9 +317,15 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
                     traceback.print_exc()
 
     def unit_test(self):
+        """
+        Should be implemented in subclasses to check the efficiency of the object
+        """
         raise NotImplementedError()
 
     def add_relation(self, name, relation):
+        """
+        Add a new relation
+        """
         relation = relation
         relation.name = name
         self._relations = self._relations.copy()
@@ -311,6 +333,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         setattr(self, name, relation._create_object(self))
 
     def set_relation(self, name, new_relation):
+        """
+        Override an existing relation
+        """
         new_relation.name = name
         try:
             del self._mng.children[name]
@@ -330,10 +355,16 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         setattr(self, name, new_relation._create_object(self))
 
     def set_method(self, name, function):
+        """
+        Override an existing method
+        """
         import types
         setattr(self, name, types.MethodType(function, self))
 
     def get_report(self):
+        """
+        Function used for InGrid formatting
+        """
         return self.summary()
 
 

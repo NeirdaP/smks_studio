@@ -19,6 +19,7 @@ Python
    :caption: Contents
    :maxdepth: 2
 
+   news_feed.rst
    flow/index.rst
    gui/index.rst
    utils/index.rst
