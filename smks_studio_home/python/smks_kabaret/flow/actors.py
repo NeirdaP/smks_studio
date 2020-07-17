@@ -139,6 +139,38 @@ class Run_Action(Cmd):
 
 
 @SmksFlowCmds.cmd
+class Run_Action_With_Parameters(Cmd):
+    '''
+    Runs the action 'oid' with button 'button'.
+    '''
+
+    def _decode(self, oid, button, **kwargs):
+        self.oid = oid
+        self.button = button
+        self.kwargs = kwargs
+
+    def _execute(self):
+        o = self.actor().get_object(self.oid)
+        try:
+            for key, value in self.kwargs.items():
+                getattr(o, key).set(value)
+            return o.run(self.button)
+        except Exception as e:
+            import traceback
+            import logging
+            import sys
+
+            exc_type, exc_value, exc_traceback = sys.exc_info()
+            d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
+            exception_content = [str(arg) for arg in e.args]
+            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
+                                                           (self.oid, e.__class__.__name__,
+                                                            unicode(' '.join(exception_content))),
+                                                           extra=d)
+            traceback.print_exc()
+
+
+@SmksFlowCmds.cmd
 class Get_Object_Info(Cmd):
     '''
     Returns infos about the actions in the given oid.
