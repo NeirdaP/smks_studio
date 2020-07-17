@@ -2,7 +2,7 @@
 Monkey Patch Module
 A MonkeyPatch allow to tweak any page of Kabaret. A page is an kabaret.flow.Object
 (https://kabaret.readthedocs.io/en/latest/flow_reference_guide.html#object), if you monkey patch
-a page, you will manipulate the corresponding object with `self`. Once you validate the monkey patch,
+a page, you will manipulate the corresponding object with ``self``. Once you validate the monkey patch,
 the script will be executed each time you go in the page of the same type.
 
 :Example:
