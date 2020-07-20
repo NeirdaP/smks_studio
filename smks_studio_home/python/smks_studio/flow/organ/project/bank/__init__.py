@@ -72,13 +72,16 @@ class CreateCharAction(_CreateAssetAction):
 
     ASSET_TYPE = Char
 
+
 class CreatePropAction(_CreateAssetAction):
 
     ASSET_TYPE = Prop
 
+
 class CreateSetAction(_CreateAssetAction):
 
     ASSET_TYPE = Set
+
 
 class CreateLightsetAction(_CreateAssetAction):
 

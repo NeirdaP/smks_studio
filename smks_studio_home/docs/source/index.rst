@@ -10,8 +10,12 @@ Welcome to SMKS_Studio's documentation!
    :caption: Contents
    :maxdepth: 2
 
-   smks_autodoc/index
    smks_studio/index
+   smks_kabaret/index
+   smks_web_service/index
+   slop/index
+   sfr/index
+   smks_autodoc/index
 
 Indices and tables
 ==================

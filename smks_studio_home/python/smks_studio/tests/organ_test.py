@@ -11,3 +11,4 @@ def run_test(session, *args):
 
     project = flow.get_project_root(project_name).project()
     print(project)
+    project.unit_test()
