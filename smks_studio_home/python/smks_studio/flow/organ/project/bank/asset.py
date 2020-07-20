@@ -477,6 +477,10 @@ class Asset(SmksObject, FolderMixin):
     def is_renderable(self):
         return isinstance(self, Char) or isinstance(self, Set) or isinstance(self, Prop)
 
+    def unit_test(self):
+        # self.mod.unit_test()
+        print(self.name())
+
 
 class _CrossProjectAssetRef_(Asset.ref_type()):
 

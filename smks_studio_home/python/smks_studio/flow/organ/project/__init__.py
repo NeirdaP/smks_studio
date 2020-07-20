@@ -208,18 +208,6 @@ class OrganProject(SmksObject, FolderMixin):
 
     def __init__(self, *args, **kwargs):
         super(OrganProject, self).__init__(*args, **kwargs)
-        # self.admin.project_monkey_patch.apply()
-
-        # For project access restriction, we use the filesystem permissions:
-        # If the user can't read the project folder, we raise an exception...
-        # if os.path.isdir(self.path_dirname()):
-        #     try:
-        #         os.listdir(self.path_dirname())
-        #     except:
-        #         raise RuntimeError('Access not allowed to project %r' % self.name())
-        # if not self.local_store.get() and self.local_store.get() is not None:
-        #     self.local_store.set(None)
-        # self.local_store.set_default_value(os.path.join(os.path.expanduser("~"), "K", self.name() + "Work"))
 
     def compute_child_value(self, child_value):
         if child_value is self.thumbnail:
@@ -337,3 +325,15 @@ class OrganProject(SmksObject, FolderMixin):
             basename = basename.split('=', 1)[-1]
             path = os.path.join(os.path.dirname(path), basename)
         return super(OrganProject, self).object_from_path(path)
+
+    def unit_test(self):
+        from smks_studio.flow.organ.project.bank import CreatePropAction
+
+        self.banks.create_bank.bank_name.set("BankTest")
+        self.banks.create_bank.run('')
+        bank = self.banks.get_mapped("BankTest")
+        bank.assets.create_asset.type.set(CreatePropAction.ASSET_TYPE.__name__)
+        bank.assets.create_asset.asset_name.set("AssetTest")
+        bank.assets.create_asset.run('')
+        asset = bank.assets.get_mapped("AssetTest")
+        asset.unit_test()
