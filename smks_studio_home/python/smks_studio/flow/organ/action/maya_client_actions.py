@@ -818,7 +818,10 @@ class SupaSaveClientAction(flow.Action):
         return [self.CANCEL, self.OK]
 
     def _get_publish_action(self):
-        return self._task.scene.publish
+        try:
+            return self._task.publish
+        except AttributeError:
+            return self._task.scene.publish
 
     def run(self, button):
         from qtpy import QtWidgets
