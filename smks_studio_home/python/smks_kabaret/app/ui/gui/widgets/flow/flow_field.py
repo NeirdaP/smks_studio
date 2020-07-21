@@ -14,9 +14,11 @@ class ActionsMenu(QtWidgets.QMenu):
     NO_GROUP = "_None_"
 
     def event(self, event):
-        tooltip = self.activeAction().toolTip() if self.activeAction() else ''
-        if event.type() == QtCore.QEvent.ToolTip and tooltip:
-            QtWidgets.QToolTip.showText(event.globalPos(), tooltip)
+        if event.type() == QtCore.QEvent.ToolTip:
+            tooltip = self.activeAction().toolTip() if self.activeAction() else ''
+            if tooltip:
+                QtWidgets.QToolTip.showText(event.globalPos(), tooltip)
+            return True
         else:
             QtWidgets.QToolTip.hideText()
         return super(ActionsMenu, self).event(event)
