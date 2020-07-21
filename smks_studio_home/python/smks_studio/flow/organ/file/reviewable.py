@@ -177,26 +177,51 @@ class ReviewableFolder(ReversionFolder):
             key = key[1:]
         return key
 
+    @classmethod
+    def list_folder(cls, folder):
+        items = sorted(os.listdir(folder))
+        if len(items) > 25:
+            items = items[:10] + items[-10:]
+        sub_files = (os.path.join(folder, sub_file) for sub_file in items if not sub_file.startswith('.'))
+        return [sub_file for sub_file in sub_files if os.path.isfile(sub_file) and os.stat(sub_file).st_size > 10000]
+
+    @classmethod
+    def list_folders(cls, root):
+        items = sorted(os.listdir(root))
+        sub_folders = (os.path.join(root, sub_file) for sub_file in items if not sub_file.startswith('.'))
+        files = []
+        for folder in sub_folders:
+            if os.path.isdir(folder):
+                files += cls.list_folder(folder)
+        return files
+
     def update_products_list(self):
         from smks_studio.flow.organ.file import seq_matcher
         from collections import OrderedDict
 
         products = OrderedDict()
         files = []
-        if not self._products_info.get():
+
+        root = self.get_direct_read_path()
+        items = []
+
+        try:
+            items = os.listdir(root)
+            if not items:
+                raise Exception()
+        except:
             root = self.path()
-        else:
-            root = self.get_direct_read_path()
-        if not os.path.isdir(root):
-            return
-        for item in os.listdir(root):
+            items = os.listdir(root)
+
+        for item in items:
+            if item.startswith('.'):
+                continue
             file = os.path.join(root, item)
             if os.path.isdir(file):
-                sub_files = [os.path.join(file, sub_file) for sub_file in os.listdir(file)]
-                files += [sub_file for sub_file in sub_files if os.path.isfile(sub_file)]
+                files = self.list_folders(root)
             elif os.path.isfile(file):
-                if os.stat(file).st_size > 10000:  # prevent empty file
-                    files.append(file)
+                files = self.list_folder(root)
+            break
 
         matcher = seq_matcher()
         for file in sorted(files):
@@ -238,7 +263,7 @@ class ReviewableFolder(ReversionFolder):
                 paths_corresponding[basename] = path
 
         result = dict([(path, '') for path in paths])
-        for product in self.products():
+        for product in self.products(update=True):
             if product[0] in paths_corresponding:
                 result[paths_corresponding[product[0]]] = product[1]
         return result
@@ -270,11 +295,11 @@ class ReviewableFolder(ReversionFolder):
                 product[1] = product.replace(valid_root, revision_root)
         return product
 
-    def products(self, direct_path=False):
+    def products(self, direct_path=False, update=False):
         """
         :return: [layer_name, first_frame_path, start, end, oid]
         """
-        if not self._products_info.get():
+        if not self._products_info.get() and update:
             self.update_products_list()
 
         products = self._products_info.get()

@@ -302,9 +302,9 @@ class LayerChoices(flow.values.MultiChoiceValue):
         self.set([])
         self._choices = {}
 
-    def choices(self):
+    def choices(self, update=False):
         if not self._choices:
-            self._choices.update(self._casting_item.shot_task.get().products())
+            self._choices.update(self._casting_item.shot_task.get().products(update=update))
         filter = self._filter.get()
         return sorted(key for key in self._choices.keys() if filter in key)
 
@@ -322,7 +322,7 @@ class LayerChoices(flow.values.MultiChoiceValue):
 
     def get_inputs(self):
         if not self._choices:
-            self.choices()
+            self.choices(update=True)
         return [self._choices[key] for key in self.get()]
 
 
@@ -342,11 +342,11 @@ class CastingLayerChoices(flow.values.MultiChoiceValue):
         self.set([])
         self._choices = {}
 
-    def choices(self):
+    def choices(self, update=False):
         names = self._casting.mapped_names()
         if not self._choices and len(names):
             for name in names:
-                self._choices.update(self._casting.get_mapped(name).shot_task.get().products())
+                self._choices.update(self._casting.get_mapped(name).shot_task.get().products(update))
         filter = self._filter.get()
         return sorted(key for key in self._choices.keys() if filter in key)
 
@@ -365,7 +365,7 @@ class CastingLayerChoices(flow.values.MultiChoiceValue):
 
     def get_inputs(self):
         if not self._choices:
-            self.choices()
+            self.choices(update=True)
         return [self._choices[key] for key in self.get()]
 
 
@@ -382,7 +382,7 @@ class SetLayersAction(flow.Action):
         return True
 
     def get_buttons(self):
-        if not self.layers.choices():
+        if not self.layers.get_inputs():
             self.message.set("<font color='#F05656'>Cannot find layers !</font>")
             return [self.CANCEL]
         self.layers.set(self._casting_item.layers.get())
@@ -556,7 +556,7 @@ class LayerCasting(flow.Map):
         for item in self.mapped_items():
             if item.disabled.get():
                 continue
-            products = item.shot_task.get().products()
+            products = item.shot_task.get().products(update=True)
             inputs += [products[layer] for layer in item.layers.get()]
         return inputs
 

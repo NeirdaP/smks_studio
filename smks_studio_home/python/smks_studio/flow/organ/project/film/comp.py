@@ -596,7 +596,7 @@ class NukeShotTaskScript(NukeScript):
 
     def available_inputs(self):
         shot = self._shot_task.shot
-        return shot.lighting.layers.products()
+        return shot.lighting.layers.products(update=True)
 
 
 def update_range(first, last):
@@ -949,5 +949,5 @@ class Comp(ShotTask):
     def products_names(self):
         return self.layers.products_names()
 
-    def products(self):
-        return self.layers.products()
+    def products(self, update=False):
+        return self.layers.products(update=update)

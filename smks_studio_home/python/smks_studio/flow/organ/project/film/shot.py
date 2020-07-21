@@ -138,12 +138,15 @@ class GenericShot(SmksObject, FolderMixin):
     ICON = 'shot'
 
     sequence = flow.Parent(2).ui(hidden=True)
+
+    explore = flow.Child(ExploreShotAction).ui(hidden=True)
     montage = flow.Child(Montage)
 
     # status = flow.Child(Status)
-    explore = flow.Child(ExploreShotAction)
-    remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
     casting = flow.Child(Casting).ui(sort_by="name")
+
+    with flow.group("Tech"):
+        remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
 
     def get_settings(self):
         return self.sequence.film.settings
@@ -216,6 +219,8 @@ class GrabAction(CloneAction):
             shot.bake.archive,
             shot.bake.scene,
             shot.lighting.scene,
+            shot.lighting.casting_stage,
+            shot.lighting.stage,
             shot.comp.script,
             shot.polish.script,
         ]
