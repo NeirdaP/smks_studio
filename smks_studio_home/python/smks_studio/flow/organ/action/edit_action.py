@@ -191,7 +191,10 @@ class EditAction(SmksAction):
         except (AttributeError, NameError):
             popen = subprocess.Popen(command_args, env=env)  # Not windows
         else:
-            popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+            try:
+                popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+            except OSError as e:
+                raise RuntimeError("The command '%s' failed: %s" % (' '.join(command_args), str(e)))
 
         if self.TRACK_PROCESS:
             self.popen = popen
