@@ -386,6 +386,9 @@ class OpenMush3DAction(_NullableNoArgExecution):
         r'I:\bin\Mush3d\Mush3d.exe',
     )
 
+    def get_environment_dict(self, button, for_rendering=False):
+        return os.environ.copy()
+
 
 class OpenKabaretAction(EditAction):
     ICON = ('icons.gui', 'kabaret_icon')
