@@ -4,6 +4,7 @@
 
 import os
 import logging
+import getpass
 
 
 _MWW = None
@@ -132,6 +133,11 @@ def install_kabaret_ui_client():
         REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km", "https://gph.is/2vR69Fx",
                          "https://gph.is/2Lt89IS", "https://gph.is/1LFQFVn", "https://gph.is/1HXfnij",
                          "https://gph.is/1K3j1tM", "https://gph.is/17a18SE"]
+
+        REMINDER_BLACK_LIST = (
+            'llt',
+            'max'
+        )
 
         class MayaWindowManager(MainWindowManager):
 
@@ -299,7 +305,10 @@ def install_kabaret_ui_client():
             timer = QtCore.QTimer(view)
             timer.timeout.connect(self.tick)
             timer.start(self.tick_every_ms)
-            self.call_save_reminder(0)
+
+            current_user = getpass.getuser()
+            if current_user not in self.REMINDER_BLACK_LIST:
+                self.call_save_reminder(0)
 
         def _on_cluster_connected(self):
             super(SmksMayaSession, self)._on_cluster_connected()
