@@ -3,7 +3,7 @@ View
 ====
 
 .. automodule:: slop.app.view
-   :members:
-   :show-inheritance:
-   :no-undoc-members:
+:members:
+:show-inheritance:
+:no-undoc-members:
 
