@@ -73,7 +73,7 @@ class MessageBoxLogger(logging.Handler):
             progress = float(match.group(1))
         else:
             progress = None
-        self.window_parent.message_box(msg, progress, info_level)
+        self.window_parent.message_box(msg, None, progress, info_level)
 
     def emit(self, record):
         import threading
@@ -210,13 +210,17 @@ class MessageHandlerActor(Actor):
         except AttributeError:
             current_user = None
 
+        log = self.logger.info
+        if data.get('type', 'info').lower() == 'error':
+            log = self.logger.critical
+
         for dst in user.split(';'):
             if current_user and ':' in dst:
                 key, value = dst.split(':', 1)
                 if current_user.get(key) == value:
-                    self.logger.info(data['content'])
+                    log(data['content'])
             elif dst == '*' or getpass.getuser() == dst:
-                self.logger.info(data['content'])
+                log(data['content'])
 
     def on_session_connected(self):
         self.log('Subcribing to flow_touched messages.')

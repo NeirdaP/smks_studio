@@ -290,10 +290,28 @@ class LocalJob(flow.Action):
             user=getpass.getuser(),
             content="progress:100"
         )))
+
+        if self.status.get() == self.ERROR_STATUS:
+            type = 'error'
+            status = '<b><font color="#F05656">ERROR</font></b>'
+        elif self.status.get() == self.DONE_STATUS:
+            type = 'info'
+            status = '<b><font color="#5F8">DONE</font></b>'
+        else:
+            type = 'info'
+            status = '<b>%s</b>' % self.status.get()
+
+        message = self.message.get().split('\nInternal', 1)
+        message[0] = '<b>%s</b>' % message[0]
+        message = ('\nInternal'.join(message)).replace('\n', '<br/>')
+
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
-            content="The job %s from %s ended with status %s<br/><br/>Message: %s" % (self.name(), self._parent.oid(),
-                                                                 self.status.get(), self.message.get())
+            type=type,
+            content="The job %s from %s ended with status %s<br/><br/>Message: %s" % (
+                self.name(), self._parent.oid(),
+                status, message
+            )
         )))
         self._parent.touch()
 
