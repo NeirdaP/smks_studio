@@ -67,12 +67,15 @@ class MessageBoxLogger(logging.Handler):
         self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
 
     def message_box(self, msg, info_level):
+        import datetime
         match = self.progress_finder.search(msg)
         if match:
             msg = msg.replace(match.group(), '')
             progress = float(match.group(1))
         else:
             progress = None
+
+        msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
         self.window_parent.message_box(msg, None, progress, info_level)
 
     def emit(self, record):
