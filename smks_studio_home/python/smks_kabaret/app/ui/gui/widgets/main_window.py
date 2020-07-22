@@ -82,7 +82,9 @@ class SmksWindowManager(MainWindowManager):
         return dock
 
     def make_message_box(self):
-        dialog = QtWidgets.QMessageBox(self.main_window)
+        from qt_utils.message_box import MessageBox
+
+        dialog = MessageBox(self.main_window)
         dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
         StylesManager.get().apply_default_style(dialog)
         return dialog
@@ -92,10 +94,10 @@ class SmksWindowManager(MainWindowManager):
         StylesManager.get().apply_default_style(progress_dialog)
         return progress_dialog
 
-    def message_box(self, msg, progress=None, info_level=None, id="0"):
-        self._messages.append((msg, progress, info_level, id))
+    def message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
+        self._messages.append((msg, detail, progress, info_level, id))
 
-    def _message_box(self, msg, progress=None, info_level=None, id="0"):
+    def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
         from qtpy import QtWidgets
 
         icon = self.level_to_icon[info_level]
@@ -117,19 +119,19 @@ class SmksWindowManager(MainWindowManager):
         else:
             if id in self.dialogs and self.dialogs[id].isVisible():
                 dialog = self.dialogs[id]
-                msg = dialog.text() + "<br/>\n" + msg
             else:
                 dialog = self.make_message_box()
                 self.dialogs[id] = dialog
-            dialog.setText(msg)
+            if detail:
+                dialog.addDetailedText(detail)
+            dialog.addText(msg)
             if icon:
                 dialog.setIcon(icon)
 
-        dialog.adjustSize()
         dialog.show()
-        dialog.raise_()
         if self.main_window:
             self.main_window.raise_()
+        dialog.raise_()
         return dialog
 
     def show_messages(self):
