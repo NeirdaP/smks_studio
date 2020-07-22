@@ -333,7 +333,7 @@ def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first
 
     messager = messager or print_message
 
-    if last - first <= 0:
+    if last - first == 0:
         first, last, step, nb_frames = maya.get_bake_range(messager)
 
     bksn_shapes = set()
@@ -467,66 +467,7 @@ def handle_baked_assignations(messager):
     maya.assign_from_baked_assignations(None, messager)
 
 
-def init_for_cfx_scene(maya_settings, for_cfx_scene, anim_archive_read_path, filter_attr_name, filter_attr_values, messager):
-    messager = messager or print_message
-    
-    messager('Init For-CFX Scene %s' % (for_cfx_scene,))
-    
-    from . import maya
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.init_for_cfx_scene()' % (__name__,))
-    
-    ok, why = utils.can_write(for_cfx_scene, True, messager)
-    if not ok:
-        raise Exception('Cannot save cooked scene: %s' % (why,))
-    
-    maya.open_new_scene(for_cfx_scene, maya_settings, messager)
-    maya.import_alembic_cache(anim_archive_read_path, None, "_ASSETS_", messager)
-    maya.filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others=True, messager=messager)
-    maya.save_scene(messager)
-    utils.publish_file(for_cfx_scene, '(Re)Init from Anim Archive', True, messager)
-
-
-def init_cfx_scene(for_cfx_scene, for_cfx_namespace, cfx_scene, first, last, messager):
-    messager = messager or print_message
-
-    messager('Init CFX Scene %s' % (cfx_scene,))
-    
-    from . import maya
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.init_cfx_scene()' % (__name__,))
-    
-    if not os.path.exists(for_cfx_scene):
-        raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
-
-    maya.add_reference(for_cfx_scene, for_cfx_namespace, messager)
-    maya.set_range(first, last, messager)
-    maya.save_scene(messager)
-    also_validate = False  # WE DONT VALIDATE, THIS SCENE NEEDS TO BE WORKED !
-    utils.publish_file(cfx_scene, '(Re)Init', also_validate, messager)
-
-
 def add_selection_to_set(name, messager=None):
     messager = messager or print_message
     from . import maya
     maya.add_selection_to_set(name, messager)
-
-
-def export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns, start, end, messager):
-
-    messager = messager or print_message
-    
-    messager('Export CFX to alembic archive %s' % (cfx_archive_write_path,))
-    
-    from . import maya
-    if not maya.is_mayapy(messager):
-        raise Exception('You must be in maya to execute %s.export_cfx()' % (__name__,))
-
-    if not os.path.isdir(os.path.dirname(cfx_archive_write_path)):
-        raise ValueError('The folder for cfx archive does not exists: %r' % (cfx_archive_path,))
-
-    maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
-    maya.reap_references(messager)
-    to_export = maya.list_set_content(cfx_set_patterns)
-    maya.show(to_export)
-    maya.bake(cfx_archive_write_path, cfx_set_patterns, start, end, with_cams=False, messager=messager)

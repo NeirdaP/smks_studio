@@ -26,6 +26,7 @@ class ExportCFXJob(MayaLocalJob):
 
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
+        import smks_studio.flow.organ.organ_procs.assets.maya as maya
         import smks_studio.flow.organ.organ_procs.utils as utils
 
         cfx_scene = self.get_cfx_scene()
@@ -34,13 +35,34 @@ class ExportCFXJob(MayaLocalJob):
         cfx_set_patterns = self.get_cfx_set_patterns()
         start, end = self._group.cfx_task.get_range_with_preroll()
 
-        NB_STEPS = 3
+        NB_STEPS = 100
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Export...')
-        assets_module.export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path,
-                                 cfx_set_patterns, start, end, worker.message)
-        utils.publish_file(cfx_archive_path, '(Re)Baked CFX', False, worker.message)
 
+        messager = worker.message
+
+        def progress_visitor(percent_progress):
+            worker.set_progress(10 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
+
+        messager('Export CFX to alembic archive %s' % (cfx_archive_write_path,))
+
+        if not os.path.isdir(os.path.dirname(cfx_archive_write_path)):
+            raise ValueError('The folder for cfx archive does not exists: %r' % (cfx_archive_path,))
+
+        worker.set_progress(5, NB_STEPS, 'Opening CFX')
+        maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
+
+        worker.set_progress(8, NB_STEPS, 'Clean Reference')
+        maya.reap_references(messager)
+
+        worker.set_progress(10, NB_STEPS, 'Bake')
+        to_export = maya.list_set_content(cfx_set_patterns)
+        maya.show(to_export)
+        maya.bake(cfx_archive_write_path, cfx_set_patterns, start, end,
+                  with_cams=False, messager=messager, progress_visitor=progress_visitor)
+
+        worker.set_progress(95, NB_STEPS, 'Publishing')
+        utils.publish_file(cfx_archive_path, '(Re)Baked CFX', False, worker.message)
 
     def get_cfx_scene(self):
         return self._group.cfx_task.cfx.get_valid_filename()
