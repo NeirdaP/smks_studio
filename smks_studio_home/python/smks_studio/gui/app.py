@@ -76,7 +76,7 @@ class MessageBoxLogger(logging.Handler):
             progress = None
 
         msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        self.window_parent.message_box(msg, None, progress, info_level)
+        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level)
 
     def emit(self, record):
         import threading
@@ -158,12 +158,14 @@ class MailLogger(SMTPHandler):
 
     def send_mail(self, msg):
         import smtplib
+
         try:
             smtp = smtplib.SMTP_SSL(self.mailhost, self.mailport, timeout=self._timeout)
 
             if self.username:
                 smtp.ehlo()
                 smtp.login(self.username, self.password)
+
             smtp.sendmail(self.fromaddr, self.toaddrs, msg)
             smtp.quit()
         except (KeyboardInterrupt, SystemExit, smtplib.SMTPException) as e:
@@ -172,6 +174,8 @@ class MailLogger(SMTPHandler):
 
     def emit(self, record):
         from email.utils import formatdate
+        from email.mime.text import MIMEText
+
         import smtplib
         import threading
 
@@ -179,14 +183,20 @@ class MailLogger(SMTPHandler):
             self.mailport = smtplib.SMTP_PORT
 
         msg = self.format(record)
+
         traceback = ""
         try:
             traceback = record.traceback
         except AttributeError:
             pass
-        msg = "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n\r\n%s\r\n\r\n%s" % (
-            self.fromaddr, ", ".join(self.toaddrs), self.getSubject(record), formatdate(), msg, traceback)
-        threading.Thread(target=self.send_mail, args=[msg]).start()
+
+        msg = MIMEText("%s\n\n%s" % (msg,  traceback), 'html')
+        msg['Subject'] = self.getSubject(record)
+        msg['From'] = self.fromaddr
+        msg['To'] = ",".join(self.toaddrs)
+        msg['Date'] = formatdate()
+
+        threading.Thread(target=self.send_mail, args=[msg.as_string()]).start()
 
 
 class MessageHandlerActor(Actor):

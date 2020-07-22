@@ -231,8 +231,10 @@ class OrganProject(SmksObject, FolderMixin):
     def get_library(self):
         return self.supalib.library.get_library()
 
-    def get_launcher_oid(self):
-        return self.open.oid()
+    def get_launcher_actions_oid(self):
+        oid = self.open.oid()
+        return ["%s/%s" % (oid, child[0]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
+                if child and child[2]]
 
     def path_dirname(self):
         store_path = os.path.join(self.store.get(), self.name())

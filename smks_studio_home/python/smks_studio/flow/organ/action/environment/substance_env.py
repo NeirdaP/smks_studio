@@ -65,7 +65,10 @@ class SubstanceEnvironment(Environment):
 
     def compute_child_value(self, child_value):
         if child_value is self.shelf_path:
-            default_bank = self.root().project().banks.get_default_bank()
+            try:
+                default_bank = self.root().project().banks.get_default_bank()
+            except AttributeError:
+                default_bank = None
             if default_bank:
                 self.shelf_path.set(default_bank.sources.path())
             else:
