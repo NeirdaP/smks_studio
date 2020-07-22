@@ -1,4 +1,6 @@
-from qtpy import QtCore, QtWidgets
+import os
+
+from qtpy import QtCore, QtWidgets, QtGui
 
 
 class FlowLayout(QtWidgets.QLayout):
@@ -130,15 +132,24 @@ class LauncherDialog(QtWidgets.QDialog):
         if len(root_oid) < 2:
             raise RuntimeError("Cannot find Launcher ! Please open a valid project before.")
         root_oid = root_oid[1]
-        launcher_oid = ''
+        actions = []
         try:
-            launcher_oid = self.session.cmds.Flow.call('/'+root_oid, 'get_launcher_oid', [], {})
+            actions = self.session.cmds.Flow.call('/'+root_oid, 'get_launcher_actions_oid', [], {})
         except AttributeError:
-            launcher_oid = self.session.cmds.Flow.call('/SupaLab', 'get_launcher_oid', [], {})
-        if launcher_oid:
-            actions = self.session.cmds.Flow.get_object_actions(launcher_oid)
+            try:
+                self.session.cmds.Flow.ls('/Appz')
+            except:
+                root_oid = 'Supalab'
+                actions = self.session.cmds.Flow.call('/SupaLab', 'get_launcher_actions_oid', [], {})
+            else:
+                root_oid = 'Appz'
+                actions = self.session.cmds.Flow.call('/Appz', 'get_launcher_actions_oid', [], {})
+
+        if actions:
             groups = dict()
-            for id, group, name, info in actions:
+            for action_oid in actions:
+                id, group, name, info = self.session.cmds.Flow.get_object_info(action_oid)
+
                 if group not in groups:
                     groups[group] = []
                 groups[group].append(info)
@@ -155,9 +166,15 @@ class LauncherDialog(QtWidgets.QDialog):
                     enabled = action_info.get('ui', {}).get('enabled', True)
                     icon_name = action_info.get('action_icon') or 'action'
                     if isinstance(icon_name, six.string_types):
-                        icon_ref = ('icons.flow', icon_name)
+                        if os.path.isfile(icon_name):
+                            icon_path = icon_name
+                        else:
+                            icon_path = resources.get('icons.flow', icon_name)
                     else:
-                        icon_ref = icon_name
+                        try:
+                            icon_path = resources.get(*icon_name)
+                        except:
+                            icon_path = resources.get(('icons.flow', 'action'))
                     oid = action_info['oid']
                     label = action_info.get('ui', {}).get('label')
                     if not label:
@@ -168,7 +185,7 @@ class LauncherDialog(QtWidgets.QDialog):
                     button.setText(label)
                     button.setToolTip(label)
                     button.setEnabled(enabled)
-                    button.setIcon(resources.get_icon(icon_ref, for_widget=button))
+                    button.setIcon(QtGui.QIcon(icon_path))
                     button.setIconSize(button.minimumSize()*0.75)
 
                     button.clicked.connect(lambda _oid=oid, _self=self: _self.run_action(_oid))
@@ -180,10 +197,10 @@ class LauncherDialog(QtWidgets.QDialog):
                 group_box.setMaximumSize(max(60 * len(actions), 200), 1000)
         self.resize(350, 150)
         self.adjustSize()
-        self.setObjectName("App Launcher (%s)" % launcher_oid)
+        self.setObjectName("App Launcher (%s)" % root_oid)
         self.setWindowTitle(self.objectName())
 
-        QtCore.QTimer.singleShot(100, lambda dialog=self:dialog.setFixedSize(dialog.size()))
+        QtCore.QTimer.singleShot(100, lambda dialog=self: dialog.setFixedSize(dialog.size()))
 
     def flow_view(self):
         return self.session.current_view()
