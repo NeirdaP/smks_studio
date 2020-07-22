@@ -383,7 +383,7 @@ class OpenHoudiniCoreAction(_NullableNoArgExecution):
 class OpenMush3DAction(_NullableNoArgExecution):
     ICON = 'mush3d'
     EXES = (
-        'I:/Bin/Mush3D/Mush3d.exe',
+        r'I:\bin\Mush3d\Mush3d.exe',
     )
 
 
