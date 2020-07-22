@@ -29,28 +29,49 @@ class InitForCFXSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya
+        from smks_studio.flow.organ.organ_procs import utils
+
         for_cfx_scene = self.get_for_cfx_scene()
         anim_archive_read_path = self.get_anim_archive_read_path()
         filter_attr_name = 'smks_asset_namespace'
         filter_attr_values = self.get_anim_filter_values()
 
         maya_settings = self.get_maya_settings()
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
 
-        NB_STEPS = 3
+
+        NB_STEPS = 10
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing For-CFX Scene.')
-        assets_module.init_for_cfx_scene(
-            maya_settings, for_cfx_scene, anim_archive_read_path,
-            filter_attr_name, filter_attr_values, worker.message
-        )
+
+        worker.message('Init For-CFX Scene %s' % (for_cfx_scene,))
+
+        ok, why = utils.can_write(for_cfx_scene, True, worker.message)
+        if not ok:
+            raise Exception('Cannot save cooked scene: %s' % (why,))
+
+        worker.set_progress(2, NB_STEPS, 'Opening New Scene.')
+        maya.open_new_scene(for_cfx_scene, maya_settings, worker.message)
+
+        worker.set_progress(3, NB_STEPS, 'Import Anim Bake.')
+        maya.import_alembic_cache(anim_archive_read_path, None, "_ASSETS_", worker.message)
+
+        worker.set_progress(5, NB_STEPS, 'Filtering Assets.')
+        maya.filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others=True,
+                                  messager=worker.message)
+
+        worker.set_progress(8, NB_STEPS, 'Save.')
+        maya.save_scene(worker.message)
+        utils.publish_file(for_cfx_scene, '(Re)Init from Anim Archive', True, worker.message)
 
         # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
+        worker.set_progress(NB_STEPS, NB_STEPS, 'Triggering Validation Pipeline.')
         worker.action.on_validated_for_cfx_scene()
 
         if self.also_init_cfx.get():
-            self._group.cfx_task.init_cfx.submit.run_after_for_cfx_validation()
+            job = self._group.cfx_task.init_cfx.jobs.create_job()
+            job.run_job(worker)
 
     def get_for_cfx_scene(self):
         return self._group.cfx_task.for_cfx.filename.get()
@@ -132,6 +153,7 @@ class InitCFXSceneJob(MayaLocalJob):
         import maya.cmds as cmds
         from smks_studio.flow.organ.organ_procs import utils
         from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
         from .cfx_export import CFX_EXPORT_SET
 
         for_cfx_scene = self._group.cfx_task.for_cfx
@@ -144,17 +166,29 @@ class InitCFXSceneJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
         casting = self._group.cfx_task.casting.mapped_items()
 
-        nb_steps = 3
+        nb_steps = 10 + len(casting)
 
         worker.set_progress(1, nb_steps, 'Initializing CFX Scene.')
+        worker.set_progress(2, nb_steps, 'Init New Scene.')
         assets_module.open_new_scene(cfx_scene.path(), maya_settings, worker.message)
-        assets_module.init_cfx_scene(
-            for_cfx_scene.path(), FOR_CFX_NAMESPACE, cfx_scene.path(), first, last, worker.message
-        )
+        worker.set_progress(2, nb_steps, 'Init New Scene.')
+
+        worker.message('Init CFX Scene %s' % (cfx_scene,))
+
+        if not os.path.exists(for_cfx_scene.get_direct_read_path()):
+            raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
+
+        worker.set_progress(5, nb_steps, 'Open For CFX.')
+        maya_module.add_reference(for_cfx_scene.get_direct_read_path(), FOR_CFX_NAMESPACE, worker.message)
+        maya_module.set_range(first, last, worker.message)
 
         visited = set()
+        step = 7
+        worker.set_progress(7, nb_steps, 'Populate CFX Setup.')
         for item in casting:
+            step = step + 1
             if item.enabled.get():
+                worker.set_progress(step, nb_steps, 'Add %s CFX Setup.' % item.name())
                 path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
                 if os.path.isfile(path):
                     bank_name, asset_type, asset_name, \
@@ -177,10 +211,11 @@ class InitCFXSceneJob(MayaLocalJob):
 
         assets_module.init_nucleus_initial_states(first, worker.message)
 
+        worker.set_progress(nb_steps-1, nb_steps, 'Saving CFX.')
         assets_module.save_maya_scene(messager=worker.message)
         utils.publish_file(cfx_scene.path(), 'Initialize CFX', False, worker.message)
 
-        worker.set_progress(3, nb_steps, 'End.')
+        worker.set_progress(nb_steps, nb_steps, 'End.')
 
         self._task.active.set(True)
         self._task.touch()
