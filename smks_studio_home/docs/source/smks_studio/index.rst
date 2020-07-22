@@ -6,8 +6,9 @@ User Manual
 -----------
 .. include:: index_manual.rst
 
+
 Python
---------
+-------
 
 .. automodule:: smks_studio
    :members:

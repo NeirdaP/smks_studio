@@ -38,7 +38,9 @@ def make_header(module_name, manual_path=""):
         return ""
     doc = ""
     if manual_path:
-        doc = '\nUser Manual\n-----------\n.. include:: ' + manual_path + '\n\nPython\n--------\n'
+        doc = '\nUser Manual\n-----------' \
+              '\n.. include:: ' + manual_path + \
+              '\n\n\nPython\n-------\n'
     else:
         if not module.__doc__:
             return ""
@@ -68,9 +70,9 @@ class ScriptDoc(object):
 """
 %s
 .. automodule:: %s
-   :members:
-   :show-inheritance:
-   :no-undoc-members:\n
+:members:
+:show-inheritance:
+:no-undoc-members:\n
 """ % (header, self.name)
             )
 

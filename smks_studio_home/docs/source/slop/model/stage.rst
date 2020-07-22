@@ -3,7 +3,7 @@ Stage
 =====
 
 .. automodule:: slop.model.stage
-   :members:
-   :show-inheritance:
-   :no-undoc-members:
+:members:
+:show-inheritance:
+:no-undoc-members:
 

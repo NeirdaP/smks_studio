@@ -3,7 +3,7 @@ Visitors
 ========
 
 .. automodule:: slop.model.visitors
-   :members:
-   :show-inheritance:
-   :no-undoc-members:
+:members:
+:show-inheritance:
+:no-undoc-members:
 
