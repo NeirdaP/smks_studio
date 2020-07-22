@@ -219,8 +219,8 @@ class PolishTaskScript(AfterFXScript):
         shot = self.task.shot
 
         products = dict()
-        products.update(shot.lighting.layers.products())
-        products.update(shot.comp.layers.products())
+        products.update(shot.lighting.layers.products(update=True))
+        products.update(shot.comp.layers.products(update=True))
         return products
 
 

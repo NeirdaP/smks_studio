@@ -1084,10 +1084,10 @@ class Anim(ShotTask):
         return summary
 
     def products_names(self):
-        return self.blast.folder.products().keys()
+        return self.blast.folder.products(update=True).keys()
 
     def products(self):
-        return self.blast.folder.products()
+        return self.blast.folder.products(update=True)
 
 
 class RumbaSubmitInitializeAction(SubmitInitializeAction):

@@ -1,0 +1,146 @@
+"""
+ .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+"""
+from qtpy import QtWidgets, QtCore
+
+
+class MessageBox(QtWidgets.QDialog):
+
+    def __init__(self, *args, **kwargs):
+        parent = None
+
+        if len(args) == 5:
+            icon, title, text, buttons, parent = args
+        elif len(args) == 4:
+            icon, title, text, buttons = args
+        else:
+            if len(args) == 1:
+                parent = args[0]
+            icon = kwargs.get('icon', QtWidgets.QMessageBox.Information)
+            title = kwargs.get('title', 'Information')
+            text = kwargs.get('text', '')
+            buttons = kwargs.get('buttons', QtWidgets.QMessageBox.Ok)
+        parent = kwargs.get('parent', parent)
+
+        super(MessageBox, self).__init__(parent)
+        self.setWindowTitle(title)
+        self._message_box = QtWidgets.QMessageBox(icon, title, text, buttons, None)
+        self._message_box.setVisible(False)
+        self.main_layout = QtWidgets.QVBoxLayout(self)
+        self.setLayout(self.main_layout)
+
+        self._scroll_area = QtWidgets.QScrollArea(self)
+        self._scroll_area.setStyleSheet("QScrollArea { background: palette(window) }")
+
+        self._detail_scroll_area = QtWidgets.QScrollArea(self)
+        self._detail_scroll_area.setStyleSheet("QScrollArea { background: palette(window) }")
+
+        self.content_layout = QtWidgets.QHBoxLayout(self)
+        self.icon_lbl = QtWidgets.QLabel()
+        self.icon_lbl.setMaximumSize(50, 50)
+
+        self.message_lbl = QtWidgets.QLabel(self._scroll_area)
+        self.message_lbl.setTextFormat(QtCore.Qt.RichText)
+        self.message_lbl.setMargin(5)
+        self.message_lbl.setWordWrap(True)
+        self.message_lbl.setTextInteractionFlags(QtCore.Qt.TextEditorInteraction)
+
+        self._scroll_area.setWidget(self.message_lbl)
+        self.content_layout.addWidget(self.icon_lbl, stretch=20)
+        self.content_layout.addWidget(self._scroll_area, stretch=80)
+
+        self.detail = QtWidgets.QLabel(self)
+        self.detail.setTextFormat(QtCore.Qt.RichText)
+        self.detail.setMargin(15)
+        self.detail.setWordWrap(True)
+        self.detail.setTextInteractionFlags(QtCore.Qt.TextEditorInteraction)
+
+        self.buttons_layout = QtWidgets.QHBoxLayout(self)
+
+        self._detail_scroll_area.setWidget(self.detail)
+        self.main_layout.addLayout(self.content_layout, stretch=20)
+        self.main_layout.addWidget(self._detail_scroll_area, stretch=60)
+        self.main_layout.addStretch(1)
+        self.main_layout.addLayout(self.buttons_layout, stretch=5)
+
+        self.detail.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        self._detail_scroll_area.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Preferred)
+        self._detail_scroll_area.hide()
+
+        self.setStandardButtons(buttons)
+        self.setText(text)
+
+        self._message_box.accepted.connect(self.accept)
+        self._message_box.rejected.connect(self.reject)
+
+        self.setMinimumSize(200, 150)
+        self.setMaximumSize(700, 700)
+
+    def setIcon(self, message_box_icon):
+        self._message_box.setIcon(message_box_icon)
+        self.icon_lbl.setPixmap(self._message_box.iconPixmap())
+
+    def auto_size(self):
+        detail_size = self.detail.sizeHint()
+        text_size = self.message_lbl.sizeHint()
+
+        size = QtCore.QSize()
+        size.setHeight(25 + (detail_size.height()+text_size.height()) * 1.1)
+        size.setWidth(25 + max(detail_size.width(), text_size.width()) * 1.3)
+        self.resize(size)
+        self.message_lbl.setWordWrap(True)
+        self.detail.setWordWrap(True)
+
+    def setText(self, message):
+        self.message_lbl.setText(message)
+        self.message_lbl.adjustSize()
+        self.auto_size()
+
+    def addText(self, message):
+        if self.message_lbl.text():
+            self.setText("%s<br/><br/>----------<br/><br/>%s"
+                                     % (self.message_lbl.text(), message))
+        else:
+            self.setText(message)
+
+    def setDetailedText(self, text):
+        self.detail.setText(text)
+        self.detail.adjustSize()
+        self._detail_scroll_area.setVisible(len(text) > 0)
+        self.auto_size()
+
+    def addDetailedText(self, message):
+        if self.detail.text():
+            self.setDetailedText("%s<br/><br/>----------<br/><br/>%s"
+                                     % (self.detail.text(), message))
+        else:
+            self.setDetailedText(message)
+
+    def text(self):
+        return self.message_lbl.text()
+
+    def showEvent(self, event):
+        super(MessageBox, self).showEvent(event)
+        self.auto_size()
+
+    def exec_(self):
+        self.setResult(self.Rejected)
+        return super(MessageBox, self).exec_()
+
+    def setStandardButtons(self, buttons):
+        self._message_box.setStandardButtons(buttons)
+
+        while self.buttons_layout.count():
+            item = self.buttons_layout.takeAt(0)
+            widget = item.widget()
+            widget.setParent(None)
+            widget.deleteLater()
+
+        for _btn in self._message_box.buttons():
+            btn = QtWidgets.QPushButton(_btn.text(), self)
+            self.buttons_layout.addWidget(btn)
+            role = self._message_box.buttonRole(_btn)
+            if role == self._message_box.AcceptRole:
+                btn.clicked.connect(self.accept)
+            if role == self._message_box.RejectRole:
+                btn.clicked.connect(self.reject)

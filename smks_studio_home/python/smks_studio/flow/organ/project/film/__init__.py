@@ -7,10 +7,11 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 # smks_studio.flow.organ imports
-from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
+from ..settings import ImageSettings, MayaSettings, \
+    LightingRenderSettings, CompoRenderSettings, Settings
 
 from ..bank import FilmBank
 from ...file.path import FolderMixin
@@ -244,7 +245,8 @@ class CreatePrintAction(flow.Action):
             return self._create_film.run(button)
 
 
-class CreateFilmAction(flow.Action):
+class CreateFilmAction(SmksAction):
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
 
     _films = flow.Parent()
 

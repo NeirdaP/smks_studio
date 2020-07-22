@@ -92,14 +92,14 @@ class WorkerSession(KabaretSession):
             import time
             traceback.print_exc()
             error = traceback.format_exc()
-            logger.debug('----------- CLIENT ACTION ERROR TRACE --------------')
-            logger.debug(error)
-            logger.debug('-------------------------------------------------')
-            logger.debug('logging error in client action: %s' % err)
+            print('----------- CLIENT ACTION ERROR TRACE --------------')
+            print(error)
+            print('-------------------------------------------------')
+            print('logging error in client action: %s' % err)
             try:
-                error_msg = '%s\n\nInternal:\n%s' % (unicode(err).decode('latin1'), error)
+                error_msg = '%s\n' % unicode(err).decode('latin1')
             except AttributeError:  # python 3
-                error_msg = '%s\n\nInternal:\n%s' % (unicode(err), error)
+                error_msg = '%s\n' % unicode(err)
             self.job.on_error(error_msg)
             for i in range(10):
                 sys.stderr.write('.')
