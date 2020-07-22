@@ -138,6 +138,56 @@ class Run_Action(Cmd):
             traceback.print_exc()
 
 
+@SmksFlowCmds.cmd
+class Get_Object_Info(Cmd):
+    '''
+    Returns infos about the actions in the given oid.
+    '''
+
+    def _decode(self, oid, context=None):
+        self.oid = oid
+        self.context = context
+
+    def _execute(self):
+        parent, relation_name = self.oid.rsplit('/', 1)
+        parent = self.actor().get_object(parent)
+
+        if not isinstance(parent, flow.MAP_TYPES):
+            for relation in parent._mng.relations():
+                if relation.name != relation_name:
+                    continue
+
+                ui_config = relation.get_ui(parent)
+                group = ui_config.get('group')
+                return (
+                    relation.index,
+                    group,
+                    (relation.name,),
+                    {
+                        'action_icon': relation.related_type.ICON,
+                        'ui': ui_config,
+                        'oid': self.oid,
+                        'path': (),
+                    }
+                )
+        else:
+            o = parent.get_mapped(relation_name)
+            row = parent.row(o)[1]
+            ui_config = row.get('_style', {})
+            group = ui_config.get('group')
+            return (
+                0,
+                group,
+                (relation_name,),
+                {
+                    'action_icon': ui_config.get('icon'),
+                    'ui': ui_config,
+                    'oid': self.oid,
+                    'path': (),
+                }
+            )
+
+
 class UsersRoot(Root):
     users = flow.Child(Users)
 
