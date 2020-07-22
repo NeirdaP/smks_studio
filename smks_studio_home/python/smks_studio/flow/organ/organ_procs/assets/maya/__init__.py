@@ -910,9 +910,8 @@ def get_bake_range(messager, start=-1, end=-1):
 
     import maya.cmds  # @UnresolvedImport
 
-    if start < 0:
+    if start - end == 0:
         start = maya.cmds.playbackOptions(q=True, min=True)
-    if end < 0:
         end = maya.cmds.playbackOptions(q=True, max=True)
     end = max(start + 1, end)
     step = 1
@@ -1063,7 +1062,7 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     return objects
 
 
-def import_alembic_cache(cache_path, cache_namespace, root_namespace, messager):
+def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
     cache_path = cache_path.replace('//', '/')
     messager('Importing Alembic Cache: %s' % (cache_path,))
     messager('Using namespace %r' % (cache_namespace,))
@@ -1091,24 +1090,25 @@ def import_alembic_cache(cache_path, cache_namespace, root_namespace, messager):
     else:
         display_layer_name = cache_namespace + '_layer'  # YOU CAN HAVE A LAYER W/ SAME NAME AS A NAMESPACE :/ we need a suffix :'(
         context_generator = namespace.context
-        root_namespace = cache_namespace + (':%s' if root_namespace else '')
+        root_path = cache_namespace + (':%s' if root_path else '')
 
     with context_generator(cache_namespace):
-        if not root_namespace:
-            root_namespace = maya.cmds.group(n=os.path.basename(cache_path).split('.', 1)[0], em=True)
+        if not root_path:
+            root_path = maya.cmds.group(n=os.path.basename(cache_path).split('.', 1)[0], em=True)
             maya.cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import',
-                                reparent=root_namespace)
+                                reparent=root_path)
         else:
-            maya.cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import')
+            alembic_node = maya.cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import')
+            root_path = '|' + maya.cmds.ls(maya.cmds.listConnections(alembic_node), transforms=True,
+                                           l=True)[0][1:].split('|', 1)[0]
     maya.cmds.createDisplayLayer(
         name=display_layer_name, makeCurrent=False
     )
-    if root_namespace:
-        maya.cmds.editDisplayLayerMembers(
-            display_layer_name, root_namespace, noRecurse=False
-        )
+    maya.cmds.editDisplayLayerMembers(
+        display_layer_name, root_path, noRecurse=False
+    )
     messager("Archive loaded.")
-    return root_namespace
+    return root_path
 
 
 def list_shapes_in_namespace(namespace, messager):

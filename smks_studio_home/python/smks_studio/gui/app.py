@@ -5,8 +5,14 @@ Main GUI Application
 import sys
 import os
 import getpass
+import time
 import logging
 from logging.handlers import SMTPHandler
+
+import cProfile
+import pstats
+import io
+from pstats import SortKey
 
 from qtpy import QtCore
 
@@ -61,13 +67,16 @@ class MessageBoxLogger(logging.Handler):
         self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
 
     def message_box(self, msg, info_level):
+        import datetime
         match = self.progress_finder.search(msg)
         if match:
             msg = msg.replace(match.group(), '')
             progress = float(match.group(1))
         else:
             progress = None
-        self.window_parent.message_box(msg, progress, info_level)
+
+        msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
+        self.window_parent.message_box(msg, None, progress, info_level)
 
     def emit(self, record):
         import threading
@@ -204,13 +213,17 @@ class MessageHandlerActor(Actor):
         except AttributeError:
             current_user = None
 
+        log = self.logger.info
+        if data.get('type', 'info').lower() == 'error':
+            log = self.logger.critical
+
         for dst in user.split(';'):
             if current_user and ':' in dst:
                 key, value = dst.split(':', 1)
                 if current_user.get(key) == value:
-                    self.logger.info(data['content'])
+                    log(data['content'])
             elif dst == '*' or getpass.getuser() == dst:
-                self.logger.info(data['content'])
+                log(data['content'])
 
     def on_session_connected(self):
         self.log('Subcribing to flow_touched messages.')
@@ -352,6 +365,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
 
+        pr = None
+        if self.debug_mode:
+            pr = cProfile.Profile()
+            pr.enable()
         while 1:
             try:
                 app.exec_()
@@ -359,6 +376,19 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                 logging.getLogger('kabaret.smks_studio').critical(repr(e))
             else:
                 break
+        if self.debug_mode:
+            pr.disable()
+            try:
+                os.makedirs("./.profiling")
+            except OSError:
+                pass
+            s = io.StringIO()
+            sortby = SortKey.CUMULATIVE
+            ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
+            ps.print_stats()
+            profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+            with open(profile_file, 'w') as fd:
+                fd.write(s.getvalue())
         self.close()
 
     def tick(self):

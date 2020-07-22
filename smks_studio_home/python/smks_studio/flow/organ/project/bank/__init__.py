@@ -6,7 +6,7 @@ The Bank Module
 import kabaret.flow as flow
 
 from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.user import UserDepartments
@@ -603,7 +603,9 @@ class FilmBank(Bank):
         return self._banks
     
 
-class CreateBankAction(flow.Action):
+class CreateBankAction(SmksAction):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/banks"
 
     ICON = 'add_bank'
     

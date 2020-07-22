@@ -807,13 +807,13 @@ class EXRFolderChoice(flow.values.ChoiceValue):
         super(EXRFolderChoice, self).__init__(parent, name)
         self.products = dict()
 
-    def choices(self):
+    def choices(self, update=False):
         if not self.products:
-            self.products = self.render_layer_folder.products()
+            self.products = self.render_layer_folder.products(update=update)
         return list(self.products.keys())
 
     def refresh(self):
-        self.products = dict()
+        self.products = self.render_layer_folder.products(update=True)
 
     def get_render_layer_path(self, choice=None):
         if not choice:
@@ -856,7 +856,7 @@ class ExportCameraData(flow.Action):
         return False
 
     def get_buttons(self):
-        choices = self.exr_folder.choices()
+        choices = self.exr_folder.choices(update=True)
         if choices:
             default = ('rgb', 'rgba')
             self.exr_folder.set(next(iter(choices)))
@@ -976,7 +976,8 @@ class RenderGroupRenderLayers(RenderLayers):
         import time
 
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
-        threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
+        self.update_products(render_layer_folder)
+        # threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
         time.sleep(2)
         if render_layer_folder.on_validate_options.export_camera_data.get():
             if os.path.isdir(render_layer_folder.path()) and os.listdir(render_layer_folder.path()):
@@ -1223,7 +1224,7 @@ class Lighting(ShotTask):
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True, label="Initialize All")
     init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
-    open_lighting = flow.Child(OpenSceneAction).ui(hidden=True)
+    open_lighting = flow.Child(OpenSceneAction)
 
     scene = flow.Child(LightingMayaShotTaskScene)
     casting_stage = flow.Child(CastingVrakStage).ui(hidden=True)
@@ -1233,20 +1234,21 @@ class Lighting(ShotTask):
     work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
     
     on_validate_options = flow.Child(OnValidateParams)
-    publish_all = flow.Child(PublishAll).ui(hidden=True)
 
-    open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
-    layers = flow.Child(RenderGroupRenderLayers).ui(expanded=False)
+    with flow.group("Rendering"):
+        submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
+        render = flow.Child(LightingMusterSubmit)
 
-    _sep = flow.Separator()
+        _sep = flow.Separator()
 
-    submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
-    render = flow.Child(LightingMusterSubmit)
+        open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
+        layers = flow.Child(RenderGroupRenderLayers).ui(expanded=False)
 
     last_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
 
-    log = flow.Child(EventLog).ui(hidden=True)
-    _unit_test = flow.Child(LightingUnitTest)
+    with flow.group("Tech"):
+        log = flow.Child(EventLog).ui(hidden=True)
+        _unit_test = flow.Child(LightingUnitTest)
 
     def get_maya_context(self):
         if self.is_workcase():
@@ -1297,8 +1299,8 @@ class Lighting(ShotTask):
     def products_names(self):
         return self.layers.products_names()
 
-    def products(self):
-        return self.layers.products()
+    def products(self, update=False):
+        return self.layers.products(update=update)
 
     def hook_init_lighting(self):
         print("No Hook")

@@ -32,9 +32,9 @@ class FolderChoice(flow.values.ChoiceValue):
         self.set(None)
         self.set_default_value(None)
     
-    def choices(self):
+    def choices(self, update=False):
         if not self._folders_cache:
-            self._folders_cache = self._layer.products()
+            self._folders_cache = self._layer.products(update=update)
             if not self._folders_cache:
                 logging.getLogger('kabaret.smks_studio').debug("No available sequence")
                 return dict()
@@ -58,14 +58,14 @@ class RenderLayerPlayer(PDPlayer):
     layer = flow.Param('', FolderChoice)
 
     def allow_context(self, context):
-        return self._render_layer.has_products()
+        return os.path.dirname(self._render_layer.path())
     
     def needs_dialog(self):
         return len(self.layer.choices()) > 1
 
     def get_buttons(self):
         buttons = super(RenderLayerPlayer, self).get_buttons()
-        if not len(self.layer.choices()):
+        if not len(self.layer.choices(update=True)):
             self.message.set("Cannot find any sequence to open :'(")
             return [self.CANCEL]
         if buttons:
@@ -109,7 +109,7 @@ class RenderLayerBlenderEdit(BABBlenderEdit):
         return self._shot_task.get_settings().as_dict()
 
     def get_images(self, argv):
-        products = self._layer.products()
+        products = self._layer.products(update=True)
         if not products:
             return ""
         for product_name in products:
@@ -216,7 +216,7 @@ class OpenRenderWith(SmksAction):
         return self._shot_task.get_settings()
 
     def get_images(self):
-        products = self._layer.products(direct_path=True)
+        products = self._layer.products(direct_path=True, update=True)
         if not products:
             return ""
         for product_name in products:
@@ -343,14 +343,14 @@ class RenderChoice(flow.values.ChoiceValue):
         self.set(None)
         self.set_default_value(None)
 
-    def choices(self):
+    def choices(self, update=False):
         if not self.layers:
             layers = self._open_render.get_layers()
             renders = layers.mapped_names()
             if renders:
                 for render_name in renders:
                     layer = layers.get_mapped(render_name)
-                    products = layer.products()
+                    products = layer.products(update=update)
                     if products:
                         self.layers.append(layer.name())
         return self.layers
@@ -370,16 +370,16 @@ class LayerChoice(flow.values.ChoiceValue):
     def refresh(self):
         self._folders_cache = dict()
         self.set(None)
-        self.choices()
+        self.choices(update=True)
 
-    def choices(self):
+    def choices(self, update=False):
         if not self._folders_cache:
             layer_name = self._open_render.folder.get()
 
             if not self._open_render.get_layers().has_mapped_name(layer_name):
                 return dict()
             layer = self._open_render.get_layers().get_mapped(layer_name)
-            self._folders_cache = layer.products()
+            self._folders_cache = layer.products(update=update)
             if not self._folders_cache:
                 logging.getLogger('kabaret.smks_studio').debug("No available sequence")
                 return dict()
@@ -394,10 +394,12 @@ class LayerChoice(flow.values.ChoiceValue):
 
     def get_folder(self):
         if not self._folders_cache:
-            self.choices()
             if not self._folders_cache:
                 raise RuntimeError("Cannot find any folders")
-        return self._folders_cache[self.get()][1]
+        folder = self._folders_cache[self.get()][1]
+        if os.path.isfile(folder):
+            folder = os.path.dirname(folder)
+        return folder.replace('\\', '/')
 
 
 class OpenRenderLayer(PDPlayer):
@@ -423,7 +425,7 @@ class OpenRenderLayer(PDPlayer):
         return True
 
     def get_buttons(self):
-        content = self.folder.choices()
+        content = self.folder.choices(update=True)
         if content:
             self.message.set("Choose a folder:")
             return [self.CANCEL_BTN, 'PDPlayer']
@@ -543,13 +545,13 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
             return self.get_mapped('Out').default_product(direct_path)
         return self.mapped_items()[0].default_product(direct_path)
 
-    def products(self, direct_path=False):
+    def products(self, direct_path=False, update=False):
         """
         :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
         """
         products = dict()
         for layer in self.mapped_items():
-            for key, product in layer.products(direct_path).items():
+            for key, product in layer.products(direct_path, update).items():
                 products[layer.name() + '.' + key] = product
         return products
 

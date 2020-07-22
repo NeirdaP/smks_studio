@@ -333,7 +333,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
 
     def available_inputs(self):
         shot = self._shot_task.shot
-        return shot.lighting.layers.products()
+        return shot.lighting.layers.products(update=True)
 
 
 class PrintComp(ShotTask):

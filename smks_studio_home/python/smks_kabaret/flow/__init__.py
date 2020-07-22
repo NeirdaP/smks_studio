@@ -95,6 +95,16 @@ class HelpAction(flow.Action):
         else:
             return bool(self._parent.__doc__)
 
+    def _fill_ui(self, ui):
+        super(HelpAction, self)._fill_ui(ui)
+        if ui.get("tooltip") is None:
+            if self._parent.HELP_LINK is not None:
+                ui["tooltip"] = self._parent.HELP_LINK
+            elif self._parent.__doc__:
+                class_ = self._parent.__class__
+                ui["tooltip"] = "https://smks.gitlab.io/smks_studio/%s/%s" % \
+                                (class_.__module__.replace('.', '/'), class_.__name__)
+
     def needs_dialog(self):
         return False
 
@@ -169,8 +179,11 @@ class EditMonkeyPatch(flow.Action):
 
     ICON = 'monkey_patch'
     SEPARATOR = '\n\n\n# Code Start\n'
+    HELP_LINK = "https://smks.gitlab.io/smks_studio/smks_studio/flow/organ/project/monkey_patch.html"
 
-    object = flow.Parent()
+    _object = flow.Parent()
+
+    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help")
 
     code = flow.Param("").ui(editor="textarea")
 
@@ -248,7 +261,7 @@ class EditMonkeyPatch(flow.Action):
     def get_buttons(self):
         import tempfile
 
-        patch = self.root().project().get_object_monkey_patch(self.object)
+        patch = self.root().project().get_object_monkey_patch(self._object)
         self.code.set(patch)
 
         if not self._process:
@@ -278,14 +291,14 @@ class EditMonkeyPatch(flow.Action):
 
         try:
             _locals = locals()
-            _locals["self"] = self.object
+            _locals["self"] = self._object
             six.exec_(code, globals(), _locals)
         except Exception as e:
             import traceback
             logging.getLogger("kabaret.smks_kabaret").error(traceback.format_exc())
             return self.get_result(close=False)
         else:
-            self.root().project().set_object_monkey_patch(self.object, code)
+            self.root().project().set_object_monkey_patch(self._object, code)
             if self._watch_thread:
                 self.stop_process()
             os.remove(self._temp_script)
@@ -369,6 +382,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
+    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help")
 
     CANCEL, OK = 'Cancel', 'Run'
 

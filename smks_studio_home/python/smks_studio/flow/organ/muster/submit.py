@@ -581,6 +581,8 @@ class VrakRenderLayerValue(flow.values.Value):
 #
 class SettingsGroup(flow.Object):
 
+    ICON = 'settings'
+
     _parent = flow.Parent()
 
     def __init__(self, parent, name):
@@ -676,6 +678,8 @@ class ExtensionValue(SettingValue, flow.values.ChoiceValue):
 
 class SequenceSettingsGroup(SettingsGroup):
 
+    ICON = 'sequence'
+
     first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
     last = flow.Param('', LastFrameValue).ui(placeholder='Montage settings by default')
     step = flow.Param('', StepFrameValue)
@@ -732,6 +736,8 @@ class VrakRenderSettingsGroup(VrakSettingsGroup):
 
 
 class JobSettingsGroup(SettingsGroup):
+
+    ICON = 'muster'
 
     pool = flow.Param(PoolValue.get_default(), PoolValue)
     priority = flow.Param(1, PriorityValue)
