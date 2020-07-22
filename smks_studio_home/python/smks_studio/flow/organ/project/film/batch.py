@@ -72,6 +72,7 @@ class BatchJob(OrganLocalJob):
     batches = flow.Parent(5)
 
     show_console = flow.Child(OrganLocalJob.show_console.related_type).ui(hidden=True)
+    current_item = flow.Connection(flow.Object)
 
     script = flow.Param('').ui(editable=False)
     destination = flow.Param('').ui(editable=False)
@@ -102,6 +103,7 @@ class BatchJob(OrganLocalJob):
         for i, item in enumerate(items, start=1):
             worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.flow_object.get().name())
             output = []
+            self.current_item.set(item)
             try:
                 exec(script, globals(), {'item': item, 'flow_object': item.flow_object.get(), 'output': output})
             except Exception as e:
@@ -113,6 +115,7 @@ class BatchJob(OrganLocalJob):
             else:
                 item.status.set("DONE")
                 item.message.set("Success")
+            self.current_item.set(None)
 
             for path in output:
                 if os.path.exists(path):
