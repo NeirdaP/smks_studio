@@ -67,12 +67,15 @@ class BakeJob(MayaLocalJob):
         NB_STEPS = 100
 
         worker.set_log_filename(self.get_log_filename())
-        worker.set_progress(10, NB_STEPS, 'Baking Anim.')
+        worker.set_progress(5, NB_STEPS, 'Baking Anim.')
 
         def progress_visitor(percent_progress):
             worker.set_progress(10 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
 
+        worker.set_progress(5, NB_STEPS, 'Opening Anim.')
         assets_module.open_scene(anim_scene, maya_settings, worker.message)
+
+        worker.set_progress(10, NB_STEPS, 'Storing Namespace.')
         maya.store_namespaces_into_smks_attributes(worker.message)
         assets_module.bake_anim(
             alembic_write_path,
