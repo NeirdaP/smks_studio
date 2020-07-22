@@ -305,7 +305,7 @@ class OpenKritaAction(_NullableNoArgExecution):
 class OpenBlenderAction(_NullableNoArgExecution):
     ICON = 'blender'
     EXES = (
-        r'I:\bin\Blender Foundation\blender-latest\blender.exe',
+        r'I:\bin\blender\VALID\blender.exe',
     )
 
     def get_environment_dict(self, button, for_rendering=False):
@@ -377,6 +377,13 @@ class OpenHoudiniCoreAction(_NullableNoArgExecution):
     EXES = (
         r"C:\Program Files\Side Effects Software\Houdini 17.5.173\bin\houdinicore.exe",
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
+    )
+
+
+class OpenMush3DAction(_NullableNoArgExecution):
+    ICON = 'mush3d'
+    EXES = (
+        'I:/Bin/Mush3D/Mush3d.exe',
     )
 
 
@@ -454,6 +461,7 @@ class OpenVideoConverter(ConvertVideoAction):
 
 class Launchers(SmksObject):
     monkey_patch = flow.Child(SmksObject).ui(hidden=True)
+
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     rumba = flow.Child(OpenEmptyRumbaAction).ui(group='3D')
     max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
@@ -462,6 +470,8 @@ class Launchers(SmksObject):
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
     mari = flow.Child(OpenMariAction).ui(group='3D')
+    mush3d = flow.Child(OpenMush3DAction).ui(group='3D')
+
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
 
