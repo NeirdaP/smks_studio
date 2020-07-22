@@ -3,7 +3,7 @@ Descriptor
 ==========
 
 .. automodule:: sfr.descriptor
-   :members:
-   :show-inheritance:
-   :no-undoc-members:
+:members:
+:show-inheritance:
+:no-undoc-members:
 

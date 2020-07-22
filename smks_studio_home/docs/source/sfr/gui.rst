@@ -3,7 +3,7 @@ Gui
 ===
 
 .. automodule:: sfr.gui
-   :members:
-   :show-inheritance:
-   :no-undoc-members:
+:members:
+:show-inheritance:
+:no-undoc-members:
 

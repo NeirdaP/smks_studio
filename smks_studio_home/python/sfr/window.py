@@ -1,7 +1,8 @@
-import os, time
+import os
 
 from qtpy import QtWidgets, QtGui, QtCore
 
+from qt_utils.message_box import MessageBox
 from .file_tree_view import FileTreeWidget
 from .replacement_table_view import ReplacementTableView
 from .descriptor import Descriptor
@@ -21,72 +22,6 @@ class _SearchItemsData(QtGui.QTextBlockUserData):
 
     def append(self, search_item):
         self.search_items.append(search_item)
-
-
-class MessageBox(QtWidgets.QDialog):
-
-    def __init__(self, icon, title, text, buttons, parent):
-        super(MessageBox, self).__init__(parent)
-        self.setWindowTitle(title)
-        self._message_box = QtWidgets.QMessageBox(icon, title, text, buttons, None)
-        self.main_layout = QtWidgets.QVBoxLayout(self)
-        self.setLayout(self.main_layout)
-
-        self.content_layout = QtWidgets.QHBoxLayout(self)
-        self.icon_lbl = QtWidgets.QLabel()
-        self.message_lbl = QtWidgets.QLabel()
-        self.content_layout.addWidget(self.icon_lbl, stretch=20)
-        self.content_layout.addWidget(self.message_lbl, stretch=80)
-
-        self.detail = QtWidgets.QTextEdit(self)
-        self.detail.setReadOnly(True)
-        self.detail.hide()
-
-        self.buttons_layout = QtWidgets.QHBoxLayout(self)
-
-        self.main_layout.addLayout(self.content_layout)
-        self.main_layout.addWidget(self.detail)
-        self.main_layout.addStretch()
-        self.main_layout.addLayout(self.buttons_layout)
-
-        self.setStandardButtons(buttons)
-        self.setText(text)
-
-        self._message_box.accepted.connect(self.accept)
-        self._message_box.rejected.connect(self.reject)
-
-    def setIcon(self, message_box_icon):
-        self._message_box.setIcon(message_box_icon)
-        self.icon_lbl.setPixmap(self._message_box.iconPixmap())
-
-    def setText(self, message):
-        self.message_lbl.setText(message)
-
-    def setDetailedText(self, text):
-        self.detail.setText(text)
-        self.detail.setVisible(len(text) > 0)
-
-    def showEvent(self, event):
-        super(MessageBox, self).showEvent(event)
-        self.raise_()
-
-    def exec_(self):
-        self.setResult(self.Rejected)
-        return super(MessageBox, self).exec_()
-
-    def setStandardButtons(self, buttons):
-        self._message_box.setStandardButtons(buttons)
-        while self.buttons_layout.takeAt(0):
-            pass
-
-        for _btn in self._message_box.buttons():
-            btn = QtWidgets.QPushButton(_btn.text())
-            self.buttons_layout.addWidget(btn)
-            role = self._message_box.buttonRole(_btn)
-            if role == self._message_box.AcceptRole:
-                btn.clicked.connect(self.accept)
-            if role == self._message_box.RejectRole:
-                btn.clicked.connect(self.reject)
 
 
 class Window(QtWidgets.QMainWindow):
