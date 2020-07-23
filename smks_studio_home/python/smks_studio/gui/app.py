@@ -339,7 +339,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def create_window_manager(self):
         return SmksWindowManager.create_window(self)
 
-    def start(self):
+    def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
         import logging
         from qtpy import QtWidgets
 
@@ -357,7 +357,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         desktop_geometry = app.desktop().availableGeometry()
 
-        mw.resize(desktop_geometry.width()*0.7, desktop_geometry.height()*0.75)
+        mw.resize(desktop_geometry.width()*window_width_ratio, desktop_geometry.height()*window_height_ratio)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
@@ -512,10 +512,11 @@ def configuration_from_preset(preset_name):
     return session, host, port, cluster, database, password, debug
 
 
-def run_session(session_name, host, port, cluster_name, db, password, debug):
+def run_session(session_name, host, port, cluster_name, db, password, debug,
+                window_width_ratio=0.7, window_height_ratio=0.75):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
-    session.start()
+    session.start(window_width_ratio, window_height_ratio)
 
 
 if __name__ == '__main__':
