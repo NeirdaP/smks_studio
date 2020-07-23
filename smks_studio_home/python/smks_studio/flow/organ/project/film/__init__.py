@@ -52,10 +52,9 @@ class CreateEditCutAction(flow.Action):
 class FilmBABBlenderEdit(BABBlenderEdit):
 
     _film = flow.Parent(2)
-    images = flow.Param(BABImageType.default(), BABImageType)
+    _bab_group = flow.Parent()
 
-    def allow_context(self, context):
-        return False
+    images = flow.Param(BABImageType.default(), BABImageType)
 
     def _get_shots_images(self, sequence, shot_folder_getter):
         import os
@@ -88,7 +87,7 @@ class FilmBABBlenderEdit(BABBlenderEdit):
                     yield path, start, end, "%s %s" % (bab_type, name), start
 
     def _get_edited_object(self):
-        return self._film
+        return self._bab_group.blender_bab
 
     def _get_blender_arguments(self, button):
         return [self.images.get()]
@@ -165,7 +164,7 @@ class QuickTimeVideo(ReversionFile):
 
 class BABBlenderGroup(SmksObject, FolderMixin):
 
-    make_bab = flow.Child(FilmBABBlenderEdit).ui(hidden=True)
+    make_bab = flow.Child(FilmBABBlenderEdit)
     blender_bab = flow.Child(BlenderScene)
     make_mov = flow.Child(MakeMovFromBlenderBAB).ui(hidden=True)
     bab_movie = flow.Child(QuickTimeVideo)
