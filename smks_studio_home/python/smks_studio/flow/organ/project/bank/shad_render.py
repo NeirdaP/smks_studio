@@ -325,8 +325,7 @@ class ShadRender(AssetTask):
     stage = flow.Child(VrakTaskStage)
     vsl = flow.Child(VSLFile)
     shading_scene = flow.Child(ShadingMayaTaskScene)
-    # publish_surfacing = flow.Child(PublishSurfacing).ui(label="Publish Stage+VSL")
-    
+
     maps = flow.Child(ShadMapsFolder)
     log = flow.Child(EventLog).ui(hidden=True)
 
