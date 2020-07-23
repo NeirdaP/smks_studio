@@ -320,6 +320,9 @@ class LocalJob(flow.Action):
         self._should_stop.set(getpass.getuser())
 
     def _create_process(self, command_args):
+        import time
+
+        logger = logging.getLogger('kabaret.smks_studio.job')
         shell = False
         if self.show_console.get():
             command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
@@ -327,11 +330,15 @@ class LocalJob(flow.Action):
 
         env_dict = self.get_environment_dict()
 
-        logging.getLogger('kabaret.smks_studio.job').debug('### LocalJob Command Line ###\n' +
+        logger.debug('### LocalJob Command Line ###\n' +
                                                            subprocess.list2cmdline(command_args))
-        logging.getLogger('kabaret.smks_studio.job').info("Running Process %s\nprogress:0" % command_args[0])
+        logger.info("Running Process %s\nprogress:0" % command_args[0])
         self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
-
+        time.sleep(1.5)
+        if self._process.poll() is not None:
+            logger.info("Process %s ended\nprogress:100" % command_args[0])
+            if self._process.returncode < 0 or self.status.get() == self.WAIT_STATUS:
+                logger.error("Process \"%s\" failed" % ' '.join(command_args))
         return self
 
     def kill(self):
@@ -551,7 +558,7 @@ class RunJobAction(SmksAction):
     Submit an external watched job
     """
 
-    ICON = 'action'
+    ICON = 'job'
     OK = 'Submit'
 
     _parent = flow.Parent()
