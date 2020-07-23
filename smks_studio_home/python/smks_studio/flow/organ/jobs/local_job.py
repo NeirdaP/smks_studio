@@ -325,7 +325,7 @@ class LocalJob(flow.Action):
         logger = logging.getLogger('kabaret.smks_studio.job')
         shell = False
         if self.show_console.get():
-            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            command_args = ['start', '/W', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         env_dict = self.get_environment_dict()

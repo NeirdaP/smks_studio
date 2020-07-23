@@ -1291,7 +1291,7 @@ class Lighting(ShotTask):
             except Exception:
                 pass
             else:
-                return flow.Action.get_result(next_action=asset.shad_render.publish_surfacing.oid())
+                return flow.Action.get_result(next_action=asset.shad_render.publish.oid())
 
     def _sync_with_disk(self, logger, recursive=False):
         self.render._sync_from_last_job(logger)
