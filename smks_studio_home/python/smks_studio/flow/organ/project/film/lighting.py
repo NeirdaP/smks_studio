@@ -976,8 +976,8 @@ class RenderGroupRenderLayers(RenderLayers):
         import time
 
         self.render.log.add_entry('Validated Layer', render_layer_folder.name())
-        self.update_products(render_layer_folder)
-        # threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
+        # self.update_products(render_layer_folder)
+        threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
         time.sleep(2)
         if render_layer_folder.on_validate_options.export_camera_data.get():
             if os.path.isdir(render_layer_folder.path()) and os.listdir(render_layer_folder.path()):
