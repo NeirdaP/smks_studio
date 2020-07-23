@@ -479,12 +479,14 @@ class MakeBABJobs(SingleRunningJobs):
     def mapped_type(cls):
         return MakeBABJob
     
-    def create_job(self):
+    def create_job(self, force=False):
         self.unlock(3)
-        return super(MakeBABJobs, self).create_job()
+        return super(MakeBABJobs, self).create_job(force)
 
 
 class SubmitMakeBABJobs(RunJobAction):
+
+    ICON = 'blender'
 
     _bab_group = flow.Parent()
     images = flow.Param(BABImageType.default(), BABImageType)
@@ -500,8 +502,8 @@ class BABBlenderGroup(SmksObject, FolderMixin):
 
     _sequence = flow.Parent()
 
-    make_bab = flow.Child(SubmitMakeBABJobs).ui(hidden=True)
-    open_bab = flow.Child(OpenBlenderBAB).ui(hidden=True)
+    make_bab = flow.Child(SubmitMakeBABJobs)
+    open_bab = flow.Child(OpenBlenderBAB)
     blender_bab = flow.Child(BlenderScene)
     make_mov = flow.Child(MakeMovFromBlenderBAB).ui(hidden=True)
     bab_movie = flow.Child(QuickTimeVideo)
