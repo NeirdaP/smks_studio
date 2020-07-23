@@ -655,8 +655,10 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         
         if camera:
-            maya_cameras = (maya.cmds.ls(camera + '*', type='camera') or []) \
-                           + (maya.cmds.listRelatives(camera, children=True, type='camera') or [])
+            maya_cameras = (maya.cmds.ls(camera + '*', type='camera') or [])
+            if not maya_cameras:
+                for cam in maya.cmds.ls(camera):
+                    maya_cameras += maya.cmds.listRelatives(cam, children=True, type='camera') or []
             if maya_cameras:
                 camera = maya_cameras[0]
             else:
