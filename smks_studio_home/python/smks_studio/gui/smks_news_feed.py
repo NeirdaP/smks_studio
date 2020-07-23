@@ -528,6 +528,9 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             return
 
         media_url = QtCore.QUrl(media_path)
+        if not os.path.exists(media_url.toLocalFile()):
+            return
+
         if ext in ('.png', '.jpg', '.jpeg'):
             pixmap = QtGui.QPixmap(media_url.toLocalFile())
             self._background_lbl.setFixedSize(pixmap.size())

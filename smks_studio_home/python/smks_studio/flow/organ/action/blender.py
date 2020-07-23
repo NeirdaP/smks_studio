@@ -34,7 +34,7 @@ class BlenderEdit(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return r"I:\bin\Blender Foundation\blender-latest\blender.exe"
+        return r"I:\bin\blender\VALID\blender.exe"
 
     def initialize_blender_template(self, button):
         """
@@ -99,7 +99,7 @@ class BlenderEditor(AbstractEditor):
         return extension in ("blend", )
 
     def get_default_executable(self):
-        return r"I:\bin\Blender Foundation\blender-latest\blender.exe"
+        return BlenderEdit.get_default_executable('')
 
 
 class BABBlenderContext(BlenderContext):
