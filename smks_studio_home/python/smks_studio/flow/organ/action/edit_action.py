@@ -93,7 +93,12 @@ class EditAction(SmksAction):
                 parent = parent._mng.parent
         logging.getLogger('kabaret.organ.maya').debug(
             "There is no settings defined. Default settings will be used...")
-        return self.root().project().get_default_settings().as_dict()
+        try:
+            return self.root().project().get_default_settings().as_dict()
+        except AttributeError:
+            logging.getLogger('kabaret.organ.maya').debug(
+                "There is no default settings defined in project...")
+            return dict()
 
     def _get_executable(self, button):
         env = self.get_environment()

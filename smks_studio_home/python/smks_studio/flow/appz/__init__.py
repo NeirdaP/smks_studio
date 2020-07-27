@@ -150,5 +150,20 @@ class Appz(flow.Object):
     def get_environment(self, env_name):
         return self.environments.get_environment(env_name)
 
+    def path_dirname(self):
+        return r"L:\__TEMP__"
+
     def get_away_path(self):
-        return os.path.join(r"L:\__TEMP__", 'AWAY')
+        return os.path.join(self.path_dirname(), 'AWAY')
+
+    def get_maya_project_path(self):
+        return os.path.join(self.path_dirname(), 'MAYA_PROJECT')
+
+    def get_system_path(self):
+        return os.path.join(self.path_dirname(), 'SYSTEM')
+
+    def get_tools_path(self):
+        return os.path.join(self.get_system_path(), 'TOOLS')
+
+    def get_default_maya_settings_dict(self):
+        return dict()

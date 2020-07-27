@@ -279,6 +279,10 @@ class ReviewableFolder(ReversionFolder):
         default_layers = ('Render_RGB', 'rgb', 'rgba')
         render_layer = ''
         render_layers = list(products.keys())
+
+        if not render_layers:
+            return None
+
         for default_layer in default_layers:
             if default_layer in render_layers:
                 render_layer = default_layer
@@ -286,13 +290,16 @@ class ReviewableFolder(ReversionFolder):
         if render_layer:
             product = products[render_layer]
         else:
-            product = products[render_layers[0]]
+            if render_layers:
+                product = products[render_layers[0]]
+            else:
+                product = []
 
         if direct_path:
             valid_root = os.path.abspath(self.get_direct_read_path())
             revision_root = os.path.abspath(self.get_direct_read_path(revision_path=True))
-            if valid_root in product:
-                product[1] = product.replace(valid_root, revision_root)
+            if valid_root in product[1]:
+                product[1] = product[1].replace(valid_root, revision_root)
         return product
 
     def products(self, direct_path=False, update=False):

@@ -54,7 +54,7 @@ try:
 except ImportError:
     ingrid_view = InGridView
 else:
-    ingrid_view = InGridView
+    ingrid_view = None
 
 
 class MessageBoxLogger(logging.Handler):
