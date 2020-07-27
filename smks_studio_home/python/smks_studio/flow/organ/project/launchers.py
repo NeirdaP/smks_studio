@@ -13,6 +13,7 @@ from ..action.maya_client_actions import MayaContext
 from ..action.max import MaxEdit
 from ..action.rumba import RumbaEdit
 from ..action.krita import KritaEdit
+from ..action.blender import BlenderEdit
 from ..action.resolve import ResolveEdit
 from ..action.afterfx import AfterFXEdit
 from ..action.vrak import VrakEdit
@@ -302,15 +303,10 @@ class OpenKritaAction(_NullableNoArgExecution):
         return env
 
 
-class OpenBlenderAction(_NullableNoArgExecution):
-    ICON = 'blender'
-    EXES = (
-        r'I:\bin\blender\VALID\blender.exe',
-    )
+class OpenBlenderAction(BlenderEdit):
 
-    def get_environment_dict(self, button, for_rendering=False):
-        env = os.environ.copy()
-        return env
+    def _get_edited_path(self, button):
+        return ''
 
 
 class OpenZbrushAction(_NullableNoArgExecution):

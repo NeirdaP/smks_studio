@@ -107,6 +107,7 @@ class AddCustomEnvironment(flow.Action):
 
     environment_name = flow.Param('')
     executable_folder = flow.Param('')
+    version = flow.Param('')
     executable = flow.Param('')
 
     CANCEL, OK = "Cancel", "Ok"
@@ -132,6 +133,7 @@ class AddCustomEnvironment(flow.Action):
             return self.get_result(close=False)
         custom_env = self._environments.environments.add_custom(self.environment_name.get())
         custom_env.executable_folder.set(self.executable_folder.get())
+        custom_env.version.set(self.version.get())
         custom_env.executable.set(self.executable.get())
         return self.get_result(goto=custom_env.oid())
 

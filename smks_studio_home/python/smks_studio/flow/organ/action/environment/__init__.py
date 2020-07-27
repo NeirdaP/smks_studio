@@ -416,10 +416,31 @@ class Environment(flow.Object):
 
 class CustomEnvironment(Environment):
 
-    executable_folder = flow.Param('').ui(editable=False)
-    executable = flow.Param('').ui(editable=False)
+    _envs = flow.Parent(2)
+    _envs_map = flow.Parent()
+
+    executable_folder = flow.Computed()
+    version = flow.Computed()
+    executable = flow.Computed()
 
     environment_variables = flow.HashParam()
+
+    def compute_child_value(self, child_value):
+        try:
+            self._envs.version
+        except AttributeError:
+            envs = self._envs_map
+        else:
+            envs = self._envs
+
+        if child_value is self.executable_folder:
+            self.executable_folder.set(envs.executable_folder.get())
+        elif child_value is self.executable:
+            self.executable.set(envs.executable.get())
+        elif child_value is self.version:
+            self.version.set(envs.version.get())
+        else:
+            super(CustomEnvironment, self).compute_child_value(child_value)
 
     def install_folder_name(self):
         return self.executable_folder.get()
@@ -582,7 +603,7 @@ class EditorEnvironments(flow.Object):
 
     NAMESPACE = ''
 
-    environments = flow.Child(Environments)
+    environments = flow.Child(Environments).ui(expanded=True)
     common_environment = VirtualChild(Environments.mapped_type()).ui(label='Common (not yet available)')
     _remove_env = flow.Child(RemoveEnvironmentsAction)
 
@@ -624,7 +645,7 @@ class CustomEnvironments(EditorEnvironments):
 
     executable_folder = flow.Param(None)
     executable = flow.Param(None)
-    default_version = flow.Param(None)
+    version = flow.Param(None)
     environments = flow.Child(EditorEnvironments.environments.related_type)
 
     def __init__(self, parent, name):
@@ -633,15 +654,8 @@ class CustomEnvironments(EditorEnvironments):
             self.executable_folder.set(self.EXECUTABLE_FOLDER)
         if self.executable.get() is None:
             self.executable.set(self.EXECUTABLE)
-        if self.default_version.get() is None:
-            self.default_version.set(self.DEFAULT_VERSION)
+        if self.version.get() is None:
+            self.version.set(self.DEFAULT_VERSION)
 
     def environment_type(self):
         return CustomEnvironment
-
-    def add(self, environment_name, environment_type=None):
-        env = super(CustomEnvironments, self).add(environment_name, environment_type)
-        env.executable_folder.set(self.executable_folder.get())
-        env.executable.set(self.executable.get())
-        env.version.set(self.default_version.get())
-        return env
