@@ -1,6 +1,7 @@
 # lib imports
 
 import os
+import sys
 import shutil
 import logging
 
@@ -824,6 +825,8 @@ class EXRFolderChoice(flow.values.ChoiceValue):
 
 
 class ExportCameraData(flow.Action):
+    CAFE_PATH = r"I:\bin\SMKS_BIN\cafe"
+
     render_layer_folder = flow.Parent()
     exr_folder = flow.Param('', EXRFolderChoice)
 
@@ -831,14 +834,14 @@ class ExportCameraData(flow.Action):
 
     @classmethod
     def maya_conversion_end(cls, process, succeed):
-        if succeed:
+        if succeed and process.returncode == 0:
             logging.getLogger("kabaret.smks_studio.lighting").info("Export of camera into Maya scene succeed !")
         else:
             logging.getLogger("kabaret.smks_studio.lighting").error("Export of camera into Maya scene failed !")
 
     @classmethod
     def alembic_conversion_end(cls, process, succeed):
-        if succeed:
+        if succeed and process.returncode == 0:
             logging.getLogger("kabaret.smks_studio.lighting").info("Export of camera into Alembic scene succeed !")
         else:
             logging.getLogger("kabaret.smks_studio.lighting").error("Export of camera into Alembic scene failed !")
@@ -912,8 +915,11 @@ class ExportCameraData(flow.Action):
             render_layer = self.exr_folder.get()
         render_layer_path = self.exr_folder.get_render_layer_path(render_layer)
 
+        env = self.root().project().get_environment('Maya')
         environ = os.environ.copy()
-        environ['PYTHONPATH'] = r"I:\bin\SMKS_BIN\cafe"
+        if env:
+            environ = env.get_env(self, base_environment=environ)
+        environ['PYTHONPATH'] = "%s;%s" % (self.CAFE_PATH, environ.get("PYTHONPATH", ""))
 
         maya_output = os.path.join(folder_path, '%s_Camera.ma' % render_layer_folder.path_basename())
         if os.path.exists(maya_output):
@@ -923,13 +929,23 @@ class ExportCameraData(flow.Action):
         if os.path.exists(alembic_output):
             self.remove_file(alembic_output, os.path.dirname(folder_path))
 
-        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', render_layer_path,
-                                    '-o', maya_output, '-tm'],
-                                   env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
+        python = os.environ.get("PYTHON2DIR", "")
+        if python:
+            python = os.path.join(python, "python")
+        else:
+            python = "I:/bin/PythonKBR/python"
+
+        args = [python, "-m", "cafe.converter", '-i', render_layer_path, '-o', maya_output, '-tm']
+        logging.getLogger('kabaret.smks_studio.lighting').debug('Running %s' % ' '.join(args))
+        process = subprocess.Popen(args, env=environ,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
         threading.Thread(target=watch_process, args=(process, self.maya_conversion_end)).start()
-        process = subprocess.Popen([r"I:\bin\PythonKBR\python", "-m", "cafe.converter", '-i', render_layer_path,
-                                    '-o', alembic_output, '-ta'],
-                                   env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
+
+        args = [python, "-m", "cafe.converter", '-i', render_layer_path,
+                '-o', alembic_output, '-ta']
+        logging.getLogger('kabaret.smks_studio.lighting').debug('Running %s' % ' '.join(args))
+        process = subprocess.Popen(args, env=environ,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
         threading.Thread(target=watch_process, args=(process, self.alembic_conversion_end)).start()
 
 
