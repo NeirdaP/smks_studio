@@ -551,6 +551,8 @@ class BABImageType(flow.values.ChoiceValue):
         if not layers.mapped_names():
             return "", dict()
         product = layers.default_product()
+        if not product:
+            return "", dict()
         settings = shot.get_settings().as_dict()
         return os.path.dirname(product[1]),\
                {'colorspace': settings.get('rendering_color_space')}
@@ -561,6 +563,8 @@ class BABImageType(flow.values.ChoiceValue):
         if not layers.mapped_names():
             return "", dict()
         product = layers.default_product()
+        if not product:
+            return "", dict()
         settings = shot.get_settings().as_dict()
         return os.path.dirname(product[1]),\
                {'colorspace': settings.get('rendering_color_space')}

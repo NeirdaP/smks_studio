@@ -3,6 +3,7 @@ Sequence Module
 """
 
 import os
+import logging
 
 # lib import
 
@@ -387,6 +388,8 @@ class MakeBABJob(BlenderJob):
                 bab_shots.append((shot_index, shot.montage.first.get(),
                                   shot.montage.last.get(), images_path,
                                   shot.name(), metadata))
+            else:
+                logging.getLogger("smks_studio.sequence.bab").debug("Cannot find images for %s" % shot)
         return [x[1:] for x in sorted(bab_shots, key=lambda x: x[0])]
 
     def get_images(self):
@@ -449,9 +452,12 @@ class MakeBABJob(BlenderJob):
     def initialize_blender_template(self):
         import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
         import shutil
-        blender_dir = os.path.dirname(BlenderEdit.get_default_executable(''))
+        blender_dir = os.path.dirname(self._bab_group.open_bab._get_executable(''))
 
-        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
+        version_dir = [dir for dir in os.listdir(blender_dir) if dir.startswith('2')][0]
+
+        template_directory = os.path.join(blender_dir, version_dir, "scripts", "startup",
+                                          "bl_app_templates_system", "SMKS_BAB")
         if os.path.isdir(template_directory):
             shutil.rmtree(template_directory)
         try:
