@@ -83,8 +83,7 @@ class BlenderEdit(EditAction):
         else:
             args += ["--python", run_startup.__file__.replace(".pyc", ".py")]
 
-        if blender_object and blender_object.exists.get():
-            args.append(blender_object.filename.get())
+        args.append(self._get_edited_path(button))
 
         return args + ["--"] + self._get_blender_arguments(button)
 
