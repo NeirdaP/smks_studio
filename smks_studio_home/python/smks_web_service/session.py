@@ -19,6 +19,8 @@ from flask import (
     Flask, json, send_file, render_template,
     make_response, Markup, escape, jsonify
 )
+from flask_cors import CORS
+
 from werkzeug.exceptions import HTTPException
 
 from kabaret.app.actors.flow.actor import Cmd
@@ -68,7 +70,12 @@ class SmksWebService(KabaretSession):
         self.cmds.Cluster.connect(host, port, cluster_name, db, password)
         self.directory = os.path.dirname(__file__)
         self.flask_server = Flask(session_name, template_folder=os.path.join(self.directory, "templates"))
+        self.cors = CORS(self.flask_server, resources={r"/*": {"origins": "http://192.168.1.127"}},
+                         supports_credentials=True)
         self._show_archived = False
+
+    def dispatch_event(self, event_type, **data):
+        pass
 
     @classmethod
     def get_default_thumbnail(cls):
@@ -79,9 +86,9 @@ class SmksWebService(KabaretSession):
         """
         make a wrapper which call the function and return a json response with its result
         """
-        def wrapped(*args, **kwargs):
+        def wrapped():
             try:
-                response = func(*args, **kwargs)
+                response = func()
                 if response is None:
                     response = dict()
                 return jsonify(response), 200
@@ -278,7 +285,8 @@ class SmksWebService(KabaretSession):
         """
         self._register_cmds()
         self.flask_server.add_url_rule('/requests_list', "requests_list",
-                                       self.make_request_from_function(self.requests_list))
+                                       self.make_request_from_function(self.requests_list),
+                                       methods=['GET', 'POST'])
         self.flask_server.add_url_rule('/project/<name>', "project", self.project_page)
         self.flask_server.add_url_rule('/projects', "projects", self.projects_page)
         self.flask_server.add_url_rule('/server_resource/<path:path>', "server_resource", self.server_resource)
