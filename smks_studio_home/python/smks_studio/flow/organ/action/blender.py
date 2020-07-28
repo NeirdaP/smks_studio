@@ -73,7 +73,6 @@ class BlenderEdit(EditAction):
         template = self.initialize_blender_template(button)
 
         args = [executable]
-        blender_object = self._get_edited_object()
 
         if template:
             args += ["--app-template", template]
@@ -83,9 +82,15 @@ class BlenderEdit(EditAction):
         else:
             args += ["--python", run_startup.__file__.replace(".pyc", ".py")]
 
-        args.append(self._get_edited_path(button))
+        edited_path = self._get_edited_path(button)
+        if edited_path:
+            args.append(edited_path)
 
-        return args + ["--"] + self._get_blender_arguments(button)
+        additional_args = self._get_blender_arguments(button)
+        if additional_args:
+            additional_args = ["--"] + additional_args
+
+        return args + additional_args
 
 
 @ExtensionBasedEditAction.add_editor
@@ -108,12 +113,14 @@ class BABBlenderContext(BlenderContext):
     def load(self):
         import bpy
         import sys
+        import threading
 
         from smks_studio.flow.organ.organ_procs.blender import utils
 
         super(BABBlenderContext, self).load()
         argv = sys.argv
         argv = argv[argv.index("--") + 1:]
+        images = list(self._bab_action.get_images(argv))
 
         settings = self._bab_action.get_settings_dict()
         utils.apply_settings(settings)
@@ -129,15 +136,18 @@ class BABBlenderContext(BlenderContext):
             pass
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
         bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
-        images = list(self._bab_action.get_images(argv))
-        utils.import_media(images)
+
+        if images:
+            utils.import_media(images)
+
         if not self._bab_action.is_batch_mode(''):
             if "Default" in bpy.data.screens:
                 for area in bpy.data.screens["Default"].areas:
                     for space in area.spaces:
                         if isinstance(space, bpy.types.SpaceSequenceEditor):
                             space.proxy_render_size = "PROXY_50"
-            bpy.ops.sequencer.rebuild_proxy()
+
+            threading.Thread(target=bpy.ops.sequencer.rebuild_proxy).start()
 
 
 class BABBlenderEdit(BlenderEdit):
@@ -146,18 +156,15 @@ class BABBlenderEdit(BlenderEdit):
     _blender_context = flow.Child(BABBlenderContext)
 
     def allow_context(self, context):
-        try:
-            next(iter(self.get_images([])))
-            return True
-        except StopIteration:
-            return False
+        return os.path.isfile(self._get_edited_path(''))
 
     def get_images(self, argv):
         """
+        List of images used to create the BAB, if no image is returned, the existing BAB is not modified
         :param argv: arguments passed to Blender
         :return: list of tuples describing images sequences to load ( path, start, end, name, position, metadata dict )
         """
-        raise NotImplementedError()
+        return []
 
     def needs_dialog(self):
         return False
@@ -168,15 +175,13 @@ class BABBlenderEdit(BlenderEdit):
     def initialize_blender_template(self, button):
         import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
         import shutil
-        executable, blender_dir = self.get_blender(button)
 
-        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
+        blender, blender_dir = self.get_blender(button)
+
+        template_directory = os.path.join(blender_dir, "scripts", "startup",
+                                          "bl_app_templates_system", "SMKS_BAB")
         if os.path.isdir(template_directory):
             shutil.rmtree(template_directory)
-        try:
-            os.makedirs(os.path.dirname(template_directory))
-        except OSError:
-            pass
 
         shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
         return "SMKS_BAB"
