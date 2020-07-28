@@ -62,7 +62,7 @@ import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 from smks_studio.flow.organ.action.edit_action import TextEditorsAction
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksObject
 
 
 class LocalJobLogEditAction(TextEditorsAction):
@@ -105,7 +105,7 @@ class StopJobAction(flow.Action):
         self._job.stop()
 
 
-class LocalJob(flow.Action):
+class LocalJob(SmksObject):
     '''
 
     Subclass this and implement the get_log_filename() and _build_script() methods.
@@ -139,6 +139,8 @@ class LocalJob(flow.Action):
     status = flow.Param(WAIT_STATUS).ui(editable=False)
     progress = flow.Param(0).ui(editor='percent').ui(editable=False)
     message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
+    host = flow.Param('').ui(editable=False)
+    pid = flow.Param(0).ui(editable=False)
 
     log_filename = flow.Computed()
 
@@ -197,6 +199,11 @@ class LocalJob(flow.Action):
     def is_running(self):
         return self.status.get() == self.WIP_STATUS
 
+    def is_ended(self):
+        return self.status.get() in (
+            self.DONE_STATUS, self.ERROR_STATUS, self.CANCELLED_STATUS
+        )
+
     def _build_script(self):
         return "worker.job.run_job(worker);"
 
@@ -212,11 +219,15 @@ class LocalJob(flow.Action):
         '''
         This will be called by the worker before excecuting the job script.
         '''
+        import socket
+
+        if isinstance(self._jobs, SingleRunningJobs):
+            self._jobs.lock(self)
         self.status.set(self.WIP_STATUS)
         self.message.set('')
         self.progress.set(0)
-        if isinstance(self._jobs, SingleRunningJobs):
-            self._jobs.lock(self)
+        self.host.set(socket.gethostbyname(socket.gethostname()))
+        self.pid.set(os.getpid())
 
     def show_message(self, message):
         '''
@@ -619,6 +630,22 @@ class RunJobAction(SmksAction):
         job.submit()
         self._get_jobs(button).touch()
 
+    def run_without_confirm(self, show_console=None):
+        if show_console is None:
+            show_console = bool(self.show_console.get())
+
+        button = self.OK
+        jobs = self._get_jobs(button)
+        if isinstance(jobs, SingleRunningJobs):
+            if jobs.locked():
+                jobs.unlock(6)
+
+        job = self._get_jobs(button).create_job()
+        job.show_console.set(show_console)
+        self._configure_job(job, button)
+        job.submit()
+        self._get_jobs(button).touch()
+
 
 class StopCurrentJobAction(flow.Action):
 
@@ -658,18 +685,32 @@ class SingleRunningJobs(Jobs):
 
     def unlock(self, wait=-1):
         import time
+        import signal
+        import socket
+
         current_job = self.running_job.get()
         if self.locked():
             i = 0
             current_job.stop()
-            while current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
-                                                   OrganLocalJob.CANCELLED_STATUS):
+            while not current_job.is_ended():
                 time.sleep(1)
                 if wait > 0:
                     i = i + 1
                     if i > wait:
                         break
             time.sleep(1.0)
+            if current_job.pid.get() != 0 and current_job.host.get() == socket.gethostbyname(socket.gethostname()):
+                try:
+                    os.kill(current_job.pid.get(), signal.SIGTERM)  # or signal.SIGKILL
+                except OSError:
+                    pass
+                else:
+                    if not current_job.is_ended():
+                        current_job.cancel()
+                    logging.getLogger('kabaret.smks_studio.job').info("The job %s (PID: %s) has been killed" %
+                                                                      (current_job.name(), current_job.pid.get()))
+
+
         self.running_job.set(None)
 
     def wait_current_job(self):
