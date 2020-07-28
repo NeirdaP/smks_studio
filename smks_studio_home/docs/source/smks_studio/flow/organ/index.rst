@@ -17,8 +17,9 @@ Python
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
    event_log.rst
    task.rst

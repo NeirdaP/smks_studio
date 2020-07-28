@@ -13,7 +13,10 @@ bring an Asset from Modelisation to Rendering.
 
 To run Smks Studio: `python -m smks_studio.gui.app`
 
-.. seealso::
-    Module :py:mod:`smks_studio.flow.organ.project`
+.. toctree::
+   :caption: Contents
+   :titlesonly:
+   :maxdepth: 2
 
-    Module :py:mod:`smks_studio.gui.app`
+   flow/organ/index.rst
+   gui/app.rst

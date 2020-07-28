@@ -1,0 +1,13 @@
+The sequence page contains the list of the shots which are based on a Layout scene. This layout scene is built according
+to the montage section, which defined the range of the sequence, and to the casting which defined all assets to use in
+this scene.
+
+.. image:: /images/sequence.png
+
+.. toctree::
+   :caption: Contents
+   :titlesonly:
+   :maxdepth: 2
+
+   shot.rst
+   bab_manual.rst

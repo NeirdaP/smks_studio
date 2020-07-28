@@ -153,14 +153,15 @@ class CompRenderLayers(RenderLayers):
         return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
 
     def update_products(self, render_layer_folder):
+        logging.getLogger("kabaret.smks_studio.comp").debug("Updating products data of %s" % render_layer_folder.name())
         render_layer_folder.update_products_list()
+        logging.getLogger("kabaret.smks_studio.comp").debug("Updating BAB with %s" % render_layer_folder.oid())
         self._comp.shot.sequence.update_bab()
 
     def on_validate(self, render_layer_folder):
         import threading
         import time
 
-        self.render.log.add_entry('Validated Layer', render_layer_folder.name())
         threading.Thread(target=self.update_products, args=(render_layer_folder, )).start()
         time.sleep(2)
 

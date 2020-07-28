@@ -9,7 +9,8 @@ Smks Kabaret
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
    flow/index.rst

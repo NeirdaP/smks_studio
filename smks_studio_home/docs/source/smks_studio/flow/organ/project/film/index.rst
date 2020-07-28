@@ -9,8 +9,9 @@ Film
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
    anim.rst
    anim_bake.rst

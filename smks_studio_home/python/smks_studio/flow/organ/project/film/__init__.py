@@ -80,8 +80,9 @@ class FilmBABBlenderEdit(BABBlenderEdit):
 
         for sequence in self._film.sequences.mapped_items():
             layout = sequence.layout
-            yield layout.blast.folder.get_valid_dirname(), layout.montage.first.get(), layout.montage.last.get(), \
-                  "Layout", layout.montage.first.get()
+            montage = layout.get_montage()
+            yield layout.blast.folder.get_valid_dirname(), montage.first.get(), montage.last.get(), \
+                  "Layout", montage.first.get()
             for bab_type, shot_folder_getter in shot_folders:
                 for start, end, path, name in self._get_shots_images(sequence, shot_folder_getter):
                     yield path, start, end, "%s %s" % (bab_type, name), start
@@ -123,26 +124,6 @@ class MakeMovFromBlenderBAB(FilmBABBlenderEdit):
     _blender_context = flow.Child(MakeMovContext)
 
     OK = "Make MOV"
-
-    def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_worker
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
-        import shutil
-
-        executable, blender_dir = self.get_blender(button)
-
-        template_directory = os.path.join(blender_dir, "scripts", "startup", "bl_app_templates_system", "SMKS_BAB")
-        if os.path.isdir(template_directory):
-            shutil.rmtree(template_directory)
-        try:
-            os.makedirs(os.path.dirname(template_directory))
-        except OSError:
-            pass
-
-        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
-
-        return [executable, self._bab_group.blender_bab.filename.get(), "--debug-python", "--python",
-                run_worker.__file__.replace(".pyc", ".py"), "--"] + self._get_blender_arguments(button)
 
 
 class QuickTimeVideo(ReversionFile):

@@ -311,7 +311,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
 
     with flow.group("Tech"):
-        monkey_patch = flow.Child(EditMonkeyPatch)
+        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 99)
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)

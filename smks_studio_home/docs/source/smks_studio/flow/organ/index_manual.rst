@@ -19,9 +19,9 @@ Finally, After Effects can be used to polish the final render.
 
 .. toctree::
    :caption: Contents
-   :maxdepth: 1
+   :maxdepth: 2
 
    project/bank/index.rst
    project/bank/asset.rst
    project/film/index.rst
-   project/film/shot/rst
+   project/film/shot.rst

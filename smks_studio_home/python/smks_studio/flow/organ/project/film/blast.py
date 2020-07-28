@@ -421,7 +421,7 @@ class SubmitMusterAction(muster_submit.SubmitAction):
         return self._anim.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def reset(self):
         self.blast_settings.reset()
@@ -477,7 +477,7 @@ class SubmitBlastAction(RunJobAction):
         return self._anim.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def as_dict(self):
         return self.blast_settings.as_dict()
@@ -515,7 +515,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
         return self._anim.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def get_render_file_object(self):
         return self._anim.blast.folder

@@ -14,6 +14,8 @@ import pstats
 import io
 from pstats import SortKey
 
+from six import text_type
+
 from qtpy import QtCore
 
 from kabaret.app.actors.flow.actor import Actor
@@ -126,20 +128,25 @@ class StreamRedirection(object):
             pass
 
     def write(self, data):
-        # self._orig.write(data)
         self._cache.append(data)
         if len(self._cache) > self.cache_limit[1]:
             self.flush()
 
     def writelines(self, sequence_of_strings):
-        self.write('\n'.join([str(arg) for arg in sequence_of_strings]))
+        self.write('\n'.join([text_type(arg) for arg in sequence_of_strings]))
 
     def flush(self, force=False):
         if not self.log_file:
             return
         if force or len(self._cache) > self.cache_limit[0]:
-            with open(self.log_file, 'a') as fp:
-                fp.write(' '.join([str(arg) for arg in self._cache]))
+            data = ' '.join([text_type(arg) for arg in self._cache])
+            try:
+                data = data.encode('UTF-8')
+            except UnicodeError:
+                pass
+            else:
+                with open(self.log_file, 'ab') as fp:
+                    fp.write(data)
             self._cache = []
 
     def close(self):

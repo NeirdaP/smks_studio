@@ -8,7 +8,7 @@ from smks_studio.flow.organ.jobs.local_job import RunJobAction
 
 from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
 from .anim_bake import RumbaInputs
-from .shot import Casting, Montage
+from .shot import Casting
 from .layout_split import SplitGroup
 from ...action.maya_client_actions import MayaToolActionScript
 from .shot_task import ShotTask, MayaShotTaskScene
@@ -134,21 +134,10 @@ class EmptyObject(SmksObject):
     pass
 
 
-class LayoutMontage(Montage):
-
-    def get_scene_range(self):
-        return self.first.get(), self.last.get()
-
-    def set_scene_range(self, first, last):
-        self.first.set(first)
-        self.last.set(last)
-
-
 class Layout(Anim):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/layout"
 
     sequence = flow.Parent().ui(hidden=True)
-    montage = flow.Child(LayoutMontage)
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)
 
     scene = flow.Child(LayoutScene)
@@ -184,7 +173,7 @@ class Layout(Anim):
         return None
 
     def get_montage(self):
-        return self.montage
+        return self.sequence.montage
 
     def get_casting(self):
         return self.casting

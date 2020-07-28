@@ -9,7 +9,8 @@ Assets
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
    maya/index.rst

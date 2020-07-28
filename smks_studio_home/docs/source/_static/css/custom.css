@@ -1,0 +1,53 @@
+.wy-nav-content {
+    max-width: unset;
+}
+
+h1 {
+    color: #9f1717;
+}
+
+h2 {
+    font-size: 175%;
+}
+
+.rst-content .toctree-wrapper>p.caption, h2, h3, h4, h5, h6, legend {
+    font-weight: unset;
+}
+
+.wy-menu-vertical header, .wy-menu-vertical p.caption {
+    color: white;
+}
+
+.rst-content code.xref, .rst-content tt.xref, a .rst-content code, a .rst-content tt {
+    font-weight: 600;
+    color: #ce4a4a;
+    padding: 3px;
+    border: none;
+}
+
+.wy-nav-side {
+    background: #272727;
+}
+.wy-menu-vertical li.current>a, .wy-menu-vertical li.on a {
+    color: white;
+    background: #191919;
+}
+
+.wy-menu-vertical li.toctree-l1.current>a {
+    border-color: #4e4e4e;
+}
+
+.wy-menu-vertical li.toctree-l2.current>a, .wy-menu-vertical li.toctree-l2.current li.toctree-l3>a {
+    background: #201515;
+    color: white;
+}
+
+.wy-menu-vertical li.toctree-l2 a {
+    background: #101010;
+    color: white;
+}
+
+@media screen and (min-width: 1100px) {
+    .wy-nav-content {
+    }
+}

@@ -8,7 +8,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .reversion_file import ReversionFile
-from ..action.blender import BlenderEdit
+from ..action.blender import BlenderEdit, BABBlenderEdit
 
 
 class BlenderScene(ReversionFile):
@@ -19,3 +19,9 @@ class BlenderScene(ReversionFile):
 
     def path_extension(self):
         return 'blend'
+
+
+class BlenderBAB(BlenderScene):
+
+    blender_edit = flow.Child(BABBlenderEdit).ui(label='Open in Blender').ui(hidden=True)
+
