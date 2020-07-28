@@ -9,7 +9,8 @@ Vrak
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
    import_from_project.rst

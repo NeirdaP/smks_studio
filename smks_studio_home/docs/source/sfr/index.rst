@@ -9,8 +9,9 @@ Sfr
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
    descriptor.rst
    file_tree_model.rst

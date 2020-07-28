@@ -9,7 +9,8 @@ Jobs
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
    local_job.rst

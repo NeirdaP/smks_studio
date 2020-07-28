@@ -39,8 +39,8 @@ def make_header(module_name, manual_path=""):
     doc = ""
     if manual_path:
         doc = '\nUser Manual\n-----------' \
-              '\n.. include:: ' + manual_path + \
-              '\n\n\nPython\n-------\n'
+              '\n.. include:: %s\n' \
+              '\n\nPython\n-------\n' % manual_path
     else:
         if not module.__doc__:
             return ""
@@ -70,9 +70,9 @@ class ScriptDoc(object):
 """
 %s
 .. automodule:: %s
-:members:
-:show-inheritance:
-:no-undoc-members:\n
+    :members:
+    :show-inheritance:
+    :no-undoc-members:\n
 """ % (header, self.name)
             )
 
@@ -129,8 +129,9 @@ class ModuleDoc(object):
                 fp.write(
 """
 .. toctree::
-   :caption: Contents
-   :maxdepth: 2\n
+   :caption: Members
+   :maxdepth: 2
+   :titlesonly:\n
 """)
                 for doc_item in members:
                     rst_path = self.toctree_path(doc_item)

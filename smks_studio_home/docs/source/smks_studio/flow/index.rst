@@ -9,9 +9,11 @@ Flow
 
 
 .. toctree::
-   :caption: Contents
+   :caption: Members
    :maxdepth: 2
+   :titlesonly:
 
+   appz/index.rst
    entorgan/index.rst
    organ/index.rst
    supagile/index.rst

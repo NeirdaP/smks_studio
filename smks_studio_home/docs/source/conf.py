@@ -115,6 +115,28 @@ html_sidebars = {
 htmlhelp_basename = 'SMKS_Studiodoc'
 
 
+# -- HTML Options
+
+html_theme_options = {
+    'logo_only': False,
+    'prev_next_buttons_location': 'bottom',
+    'style_external_links': False,
+    'vcs_pageview_mode': '',
+    'style_nav_header_background': '#6d0707',
+    # Toc options
+    'collapse_navigation': True,
+    'sticky_navigation': True,
+    'navigation_depth': 5,
+    'includehidden': True,
+    'titles_only': False
+}
+
+html_favicon = "images/logo.png"
+
+html_css_files = [
+    'css/custom.css',
+]
+
 # -- Options for LaTeX output ------------------------------------------------
 
 latex_elements = {
