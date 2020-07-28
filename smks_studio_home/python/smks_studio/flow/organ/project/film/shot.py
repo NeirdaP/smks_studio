@@ -181,6 +181,9 @@ class GenericShot(SmksObject, FolderMixin):
     def set_casting(self, casting):
         self.casting.add_casting(casting)
 
+    def get_montage(self):
+        return self.montage
+
     def set_montage(self, montage):
         self.montage.first.set(montage.first.get())
         self.montage.last.set(montage.last.get())
@@ -360,6 +363,8 @@ class PrintShot(GenericShot):
     fx = flow.Child(Fxs)
     lighting = flow.Child(Lighting)
     comp = flow.Child(PrintComp)
+    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
+
     casting = flow.Child(Casting).ui(sort_by="name")
 
 
@@ -536,25 +541,6 @@ class _CrossProjectShotRef_(Shot.ref_type()):
 GrabAction.from_shot.related_type = _CrossProjectShotRef_
 
 
-class EditImageSettings(flow.Action):
-
-    _shots = flow.Parent()
-
-    def allow_context(self, context):
-        return True
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from kawa.gui import KawaWindow
-        window = KawaWindow(self.root().session(), parent=self.root().session().main_window_manager.main_window)
-        window.show()
-        window.set_oids(self._shots.sequence.film.settings.image.oid() + ' ' +
-                        '/'.join((self._shots.oid(), '*', 'lighting/render/submit/image_settings')))
-        window.disable_search_bar(True)
-
-
 class Shots(SmksMap, FolderMixin):
 
     ICON = 'shot'
@@ -564,7 +550,6 @@ class Shots(SmksMap, FolderMixin):
 
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
-    edit_image_settings = flow.Child(EditImageSettings)
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 

@@ -106,7 +106,9 @@ class ColorspaceSettings(SmksObject):
 
 
 class ImageSettings(SmksObject):
+
     ICON = 'settings'
+
     frame_rate = flow.Param(25)
     width = flow.Param(1920)
     height = flow.Param(1080)

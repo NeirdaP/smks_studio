@@ -53,6 +53,39 @@ def load_images_clip(seqs, source_path, start, end, name="Seq", position=0, meta
     return image_seq
 
 
+def set_render_settings(gpu=True, cpu=False, tile_size=256):
+    """
+    https://blender.stackexchange.com/questions/187962/blender-2-82-does-not-appear-to-be-using-gpu
+    """
+    import bpy
+
+    preferences = bpy.context.preferences
+    cycles_preferences = preferences.addons["cycles"].preferences
+    cuda_devices, opencl_devices = cycles_preferences.get_devices()
+
+    devices = cuda_devices
+
+    activated = []
+
+    for device in devices:
+        if device.type == "CPU":
+            device.use = cpu
+        else:
+            device.use = gpu
+        if device.use:
+            activated.append(device.name)
+
+    cycles_preferences.compute_device_type = "CUDA"
+
+    for scene in bpy.data.scenes:
+        scene.render.tile_x = tile_size
+        scene.render.tile_y = tile_size
+        scene.render.engine = 'CYCLES'
+        scene.cycles.tile_order = 'CENTER'
+        scene.cycles.device = 'GPU'
+    return activated
+
+
 def apply_settings(settings):
     import bpy
 
@@ -65,6 +98,7 @@ def apply_settings(settings):
     bpy.context.scene.render.ffmpeg.format = 'QUICKTIME'
     bpy.context.scene.render.ffmpeg.codec = 'H264'
     bpy.context.scene.render.ffmpeg.audio_codec = 'MP3'
+    bpy.context.scene.render.engine = 'CYCLES'
 
 
 def import_media(images, proxy_res=(50, 100,), notify_progress=None):
