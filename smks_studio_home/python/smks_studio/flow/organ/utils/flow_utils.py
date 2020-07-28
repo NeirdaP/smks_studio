@@ -170,7 +170,7 @@ class PublishAll(SmksAction):
     _parent = flow.Parent()
 
     publish_message = flow.Param("First version")
-    also_validate = flow.BoolParam(False)
+    validate = flow.BoolParam(False)
 
     def __init__(self, parent, name):
         super(PublishAll, self).__init__(parent, name)
@@ -212,7 +212,7 @@ class PublishAll(SmksAction):
         for file in self._files_to_publish:
             if file.publish.allow_context('') and file.publish._PUBLISH_BUTTON in file.publish.get_buttons():
                 file.publish.publish_message.set(self.publish_message.get())
-                file.publish.validate.set(self.also_validate.get())
+                file.publish.validate.set(self.validate.get())
                 sub_result = file.publish.run(button)
                 if sub_result:
                     result.update(sub_result)
