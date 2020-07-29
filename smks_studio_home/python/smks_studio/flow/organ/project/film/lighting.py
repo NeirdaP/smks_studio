@@ -8,6 +8,7 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
+from smks_studio.utils.html import error_message
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
@@ -440,6 +441,8 @@ class SendVrakToBank(flow.Action):
 
 class ExportToShadRender(flow.Action):
 
+    EXPORT_SET_NAME = "%s_SHAD_RENDER_SET"
+
     _shot = flow.Parent(3)
     _lighting = flow.Parent(2)
 
@@ -480,11 +483,21 @@ class ExportToShadRender(flow.Action):
 
         asset_scene_path = asset.shad_render.shading_scene.filename.get()
         self._meshes = maya_utils.get_selection_shapes(print_message)
-        self._to_export = maya_utils.get_shaders_from_objects([])
-        if not self._to_export:
-            self.message.set("<font color=red>You had to select what you want to export</font>")
-            return [self.CANCEL]
+        if not self._meshes:
+            set_name = self.EXPORT_SET_NAME % asset.name()
 
+            try:
+                maya_utils.assert_selection_set_exists(set_name, print_message)
+            except Exception:
+                self.message.set(error_message("You had to select what you want to export"))
+                return [self.CANCEL]
+            else:
+                selected = maya_utils.list_set_content(set_name)
+                maya_utils.select(selected)
+                self._meshes = maya_utils.get_selection_shapes(print_message)
+        self._meshes += maya_utils.depending_on(self._meshes, 1)
+
+        self._to_export = maya_utils.get_shaders_from_objects([])
         self.message.set("You are about to send the selection and its shading network to %s\n\nExported:%r\n\n"
                          "Meshes:%d shapes"
                          % (asset_scene_path, self._to_export, len(self._meshes)))
@@ -506,7 +519,14 @@ class ExportToShadRender(flow.Action):
 
         asset = self.get_asset()
         asset_scene_path = asset.shad_render.shading_scene.filename.get()
-        maya_utils.bake_assignations(self._to_export)
+        set_name = self.EXPORT_SET_NAME % asset.name()
+
+        try:
+            maya_utils.assert_selection_set_exists(set_name, print_message)
+        except Exception:
+            maya_utils.add_objects_to_set(self._meshes, set_name, print_message)
+            maya_utils.add_objects_to_set(self._to_export, set_name, print_message)
+
         assignations, dependencies = maya_utils.get_assignations([])
         self._to_export = dependencies + assignations.keys()
         if self.export_meshes.get():
