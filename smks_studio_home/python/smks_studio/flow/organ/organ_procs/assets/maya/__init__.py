@@ -266,7 +266,7 @@ def save_scene(messager):
         maya.cmds.file(save=True, force=True)
 
 
-def export(objects, destination_scene, messager, namespace=''):
+def export(objects, destination_scene, messager, namespace='', keep_reference=False):
     import maya.cmds  # @UnresolvedImport
 
     messager('Export %r to %s' % (objects, destination_scene))
@@ -275,11 +275,11 @@ def export(objects, destination_scene, messager, namespace=''):
     if namespace:
         return maya.cmds.file(destination_scene, force=True, exportSelected=True,
                               relativeNamespace=namespace, shader=True, constraints=False,
-                              constructionHistory=False, type="mayaAscii")
+                              constructionHistory=False, preserveReferences=keep_reference, type="mayaAscii")
     else:
         return maya.cmds.file(destination_scene, force=True, exportSelected=True,
                               shader=True, constraints=False,
-                              constructionHistory=False, type="mayaAscii")
+                              constructionHistory=False, preserveReferences=keep_reference, type="mayaAscii")
 
 
 def assert_selection_set_exists(selection_set_name, messager):
@@ -372,7 +372,7 @@ def list_set_content(set_name):
     except ValueError:
         return []
     if content:
-        return content + maya.cmds.listRelatives(content, allDescendents=True, f=True)
+        return content + (maya.cmds.listRelatives(content, allDescendents=True, f=True) or [])
     return []
 
 
@@ -484,9 +484,9 @@ def add_objects_to_set(objects, set_name, messager):
 def add_selection_to_set(name, messager):
     import maya.cmds  # @UnresolvedImport
 
-    messager('Ensuring the %r set exists.' % name)
+    selected = maya.cmds.ls(sl=True) or []
+    messager('Populate %r set with %r.' % (name, selected))
     try:
-        selected = maya.cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
         maya.cmds.sets(selected, addElement=name)
     except:
@@ -1875,18 +1875,37 @@ def assign_from_baked_assignations(shaders, messager):
             assign_shader(shader, objects.split(';'), messager)
 
 
-def dependencies_of(objects):
+def dependencies_of(objects, depth=-1):
     import maya.cmds as cmds
 
     dependencies = []
     for obj in objects:
         stack = [obj]
-        while stack:
+        level = int(depth)
+        while stack and level != 0:
             current = stack.pop(0)
             connections = cmds.listConnections(current, d=False, s=True)
             if connections:
                 dependencies += connections
                 stack += connections
+            level = level - 1
+    return dependencies
+
+
+def depending_on(objects, depth=-1):
+    import maya.cmds as cmds
+
+    dependencies = []
+    for obj in objects:
+        stack = [obj]
+        level = int(depth)
+        while stack and level != 0:
+            current = stack.pop(0)
+            connections = cmds.listConnections(current, d=True, s=False)
+            if connections:
+                dependencies += connections
+                stack += connections
+            level = level - 1
     return dependencies
 
 
@@ -1917,6 +1936,11 @@ def ls(filter, showNamespace=False, **kwargs):
 def select_all():
     import maya.cmds as cmds
     cmds.select(cmds.ls('*'))
+
+
+def select(objects):
+    import maya.cmds as cmds
+    cmds.select(cmds.ls(objects))
 
 
 def select_roots(messager):
