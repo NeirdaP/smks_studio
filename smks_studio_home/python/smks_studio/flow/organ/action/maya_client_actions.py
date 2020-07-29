@@ -829,36 +829,35 @@ class SupaSaveClientAction(flow.Action):
         if button == self.CANCEL:
             return self.get_result(close=True)
 
-        if button == self.OK:
-            publish_action = self._get_publish_action()
+        publish_action = self._get_publish_action()
 
-            try:
-                import maya.cmds  # @UnresolvedImport
-            except ImportError:
-                QtWidgets.QMessageBox.critical(
-                    None, 'Supa Save',
-                    'Please run this in Maya\nError:\n' +
-                    traceback.format_exc()
-                )
-                return
+        try:
+            import maya.cmds  # @UnresolvedImport
+        except ImportError:
+            QtWidgets.QMessageBox.critical(
+                None, 'Supa Save',
+                'Please run this in Maya\nError:\n' +
+                traceback.format_exc()
+            )
+            return
 
-            try:
-                maya.cmds.file(save=True, type="mayaAscii")
-            except Exception as err:
-                QtWidgets.QMessageBox.critical(
-                    None, 'Supa Save',
-                    'Something went wrong while saving:\n   %s\n\nPublish aborted. ' % err
-                )
-                return
+        try:
+            maya.cmds.file(save=True, type="mayaAscii")
+        except Exception as err:
+            QtWidgets.QMessageBox.critical(
+                None, 'Supa Save',
+                'Something went wrong while saving:\n   %s\n\nPublish aborted. ' % err
+            )
+            return
 
-            publish_message = publish_action.publish_message
-            validate = publish_action.validate
-            publish_message.set(self.publish_message.get())
-            validate.set(self.validate.get())
+        publish_message = publish_action.publish_message
+        validate = publish_action.validate
+        publish_message.set(self.publish_message.get())
+        validate.set(self.validate.get())
 
-            result = publish_action.run(publish_action._PUBLISH_BUTTON)
-            self.message.set(publish_action.message.get())
-            return result
+        result = publish_action.run(publish_action._PUBLISH_BUTTON)
+        self.message.set(publish_action.message.get())
+        return result
 
 
 class MayaContext(flow.Object):

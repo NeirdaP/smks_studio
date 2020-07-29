@@ -172,6 +172,9 @@ class PublishAll(SmksAction):
     publish_message = flow.Param("First version")
     validate = flow.BoolParam(False)
 
+    _PUBLISH_BUTTON = 'Publish'
+    _CANCEL_BUTTON = 'Cancel'
+
     def __init__(self, parent, name):
         super(PublishAll, self).__init__(parent, name)
         self._files_to_publish = []
@@ -183,13 +186,7 @@ class PublishAll(SmksAction):
         return "Not available !"
 
     def allow_context(self, context):
-        from smks_studio.flow.organ.file.reversion_file import _Reversion_MIXIN
-
-        if not self._files_to_publish:
-            for child in self._parent._relations:
-                if isinstance(child, flow.Child):
-                    if issubclass(child.related_type, _Reversion_MIXIN):
-                        self._files_to_publish.append(getattr(self._parent, child.name))
+        self.update_targets()
         return len(self._files_to_publish) > 0
 
     def needs_dialog(self):
@@ -197,6 +194,7 @@ class PublishAll(SmksAction):
 
     def get_buttons(self):
         from smks_studio.flow.organ.file.reversion_file import PublishSceneAction
+
         if all((not file.is_reversionned.get()) for file in self._files_to_publish):
             self.message.set('<font color="#F05656">The file is not Reversioned, cannot publish it.</font>')
             return [PublishSceneAction._CANCEL_BUTTON]
@@ -206,9 +204,21 @@ class PublishAll(SmksAction):
         self.message.set("Publish:")
         return [PublishSceneAction._CANCEL_BUTTON, PublishSceneAction._PUBLISH_BUTTON]
 
+    def update_targets(self):
+        from smks_studio.flow.organ.file.reversion_file import _Reversion_MIXIN
+
+        if not self._files_to_publish:
+            for child in self._parent._relations:
+                if isinstance(child, flow.Child):
+                    if issubclass(child.related_type, _Reversion_MIXIN):
+                        self._files_to_publish.append(getattr(self._parent, child.name))
+
     def run(self, button):
+        self.update_targets()
+
         result = {}
         messages = []
+        print(self._files_to_publish)
         for file in self._files_to_publish:
             if file.publish.allow_context('') and file.publish._PUBLISH_BUTTON in file.publish.get_buttons():
                 file.publish.publish_message.set(self.publish_message.get())
