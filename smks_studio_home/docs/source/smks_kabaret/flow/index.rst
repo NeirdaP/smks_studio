@@ -3,13 +3,19 @@ Flow
 ====
 
 .. automodule:: smks_kabaret.flow
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Classes
+   :maxdepth: 1
 
+   EditMonkeyPatch.rst
+   HelpAction.rst
+   SmksAction.rst
+   SmksDocumented.rst
+   SmksDynamicMap.rst
+   SmksMap.rst
+   SmksObject.rst
+   SmksObjectType.rst
+   VirtualChild.rst

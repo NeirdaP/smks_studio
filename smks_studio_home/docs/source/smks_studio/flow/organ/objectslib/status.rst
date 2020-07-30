@@ -3,7 +3,11 @@ Status
 ======
 
 .. automodule:: smks_studio.flow.organ.objectslib.status
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   status/Status.rst

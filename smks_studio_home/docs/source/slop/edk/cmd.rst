@@ -3,7 +3,11 @@ Cmd
 ===
 
 .. automodule:: slop.edk.cmd
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   cmd/Cmd.rst

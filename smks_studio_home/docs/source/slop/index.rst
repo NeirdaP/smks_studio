@@ -3,15 +3,12 @@ Slop
 ====
 
 .. automodule:: slop
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    app/index.rst
    cmds/index.rst

@@ -3,15 +3,12 @@ Edk
 ===
 
 .. automodule:: slop.edk
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    cmd.rst
    gui.rst

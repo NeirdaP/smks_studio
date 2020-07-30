@@ -3,7 +3,12 @@ Gui
 ===
 
 .. automodule:: slop.edk.gui
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   gui/GuiPlugin.rst
+   gui/WizardPlugin.rst

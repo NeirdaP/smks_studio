@@ -7,21 +7,17 @@ User Manual
 .. include:: index_manual.rst
 
 
-Python
--------
+Technical Manual/Python
+-----------------------
 
 .. automodule:: smks_studio
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
-   news_feed.rst
    flow/index.rst
    gui/index.rst
    utils/index.rst

@@ -3,14 +3,11 @@ Gui
 ===
 
 .. automodule:: smks_studio.gui
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    app.rst

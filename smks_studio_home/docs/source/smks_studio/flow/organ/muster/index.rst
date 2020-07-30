@@ -3,15 +3,24 @@ Muster
 ======
 
 .. automodule:: smks_studio.flow.organ.muster
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    maya_render_vrak_hooker.rst
    submit.rst
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   Log.rst
+   Muster.rst
+   MusterConfig.rst
+   OpenMusterConsoleAction.rst
+   OverridPasswordAction.rst
+   PasswordInfoValue.rst
+   TestConnectAction.rst
+   UseDefaultPasswordAction.rst

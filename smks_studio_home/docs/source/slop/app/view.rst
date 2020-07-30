@@ -3,7 +3,11 @@ View
 ====
 
 .. automodule:: slop.app.view
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   view/ViewMixin.rst

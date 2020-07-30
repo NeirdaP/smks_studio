@@ -25,36 +25,34 @@ Rerun smks_autodoc to include new stuffs.
 import os
 import sys
 import importlib
+import inspect
+import re
 
 SRC_PATH = "source"
 
+CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 
 def make_header(module_name, manual_path=""):
-    try:
-        module = importlib.import_module(module_name)
-    except Exception as e:
-        print("WARNING: cannot import %r" % module_name)
-        print("\t %r" % e)
-        return ""
     doc = ""
     if manual_path:
         doc = '\nUser Manual\n-----------' \
               '\n.. include:: %s\n' \
-              '\n\nPython\n-------\n' % manual_path
-    else:
-        if not module.__doc__:
-            return ""
-    title = module_name.rsplit('.', 1)[-1].replace("_", " ").title()
-    return "%s\n%s\n" % (title, "=" * len(title)) + doc
+              '\n\nTechnical Manual/Python\n' \
+              '-----------------------\n' % manual_path
+    title = module_name.rsplit('.', 1)[-1].replace("_", " ")
+    titles = CAP_MATCHER.findall(title)
+    if titles:
+        title = ' '.join(titles)
+    return "%s\n%s\n" % (title.title(), "=" * len(title)) + doc
 
 
-class ScriptDoc(object):
-    def __init__(self, name, path):
+class Doc(object):
+
+    def __init__(self, name):
         self.name = name
-        self.path = path
 
-    def make(self):
-        path = self.rst_path()
+    def make(self, root_path):
+        path = os.path.join(root_path, self.rst_path())
         base, ext = os.path.splitext(path)
         manual_path = base + "_manual" + ext
         manual_path = os.path.basename(manual_path) if os.path.isfile(manual_path) else None
@@ -66,84 +64,116 @@ class ScriptDoc(object):
         except OSError:
             pass
         with open(path, "w") as fp:
-            fp.write(
-"""
-%s
-.. automodule:: %s
-    :members:
-    :show-inheritance:
-    :no-undoc-members:\n
-""" % (header, self.name)
-            )
+            fp.write(header)
 
     def rst_path(self):
-        return self.path.replace(".py", ".rst")
+        raise NotImplementedError()
 
 
-class ModuleDoc(object):
+class ClassDoc(Doc):
 
-    def __init__(self, name, path):
-        self.name = name
-        self.path = path
-        self.members = {}
+    def __init__(self, class_object):
+        super(ClassDoc, self).__init__(class_object.__name__)
+        self._class = class_object
+        self._ref = "%s.%s" % (self._class.__module__, self.name)
 
-    def add_module(self, name):
-        member = ModuleDoc('.'.join((self.name, name)), os.path.join(self.path, name))
-        self.members[name] = member
-        return member
+    def rst_path(self):
+        return self._ref.replace('.', '/') + '.rst'
 
-    def add_script(self, filename):
-        name = os.path.splitext(filename)[0]
-        member = ScriptDoc('.'.join((self.name, name)), os.path.join(self.path, filename))
-        self.members[name] = member
-        return member
-
-    def make(self):
-        print("Generating RST for %s (%s)" % (self.name, self.path))
-        path = self.rst_path()
+    def make(self, root_path):
+        path = os.path.join(root_path, self.rst_path())
         base, ext = os.path.splitext(path)
         manual_path = base + "_manual" + ext
         manual_path = os.path.basename(manual_path) if os.path.isfile(manual_path) else None
         header = make_header(self.name, manual_path)
-        if not header:
-            return
         try:
             os.makedirs(os.path.dirname(path))
         except OSError:
             pass
-        members = self.members.values()
-        for doc_item in members:
-            doc_item.make()
-
         with open(path, "w") as fp:
             fp.write(
 """
 %s
-.. automodule:: %s
+.. autoclass:: %s
    :members:
    :show-inheritance:
    :no-undoc-members:\n
+""" % (header, self._ref))
+
+
+class ModuleDoc(Doc):
+
+    def __init__(self, module):
+        super(ModuleDoc, self).__init__(module.__name__)
+        self.module = module
+        self.members = {}
+        self.classes = {}
+
+    def add_classe(self, class_):
+        member = ClassDoc(class_)
+        self.classes[member.name] = member
+        return member
+
+    def add_module(self, module):
+        member = ModuleDoc(module)
+        self.members[member.name] = member
+        return member
+
+    def make(self, root_path):
+        path = os.path.join(root_path, self.rst_path())
+        print("Generating RST for %s (%s)" % (self.name, path))
+        base, ext = os.path.splitext(path)
+        manual_path = base + "_manual" + ext
+        manual_path = os.path.basename(manual_path) if os.path.isfile(manual_path) else None
+        header = make_header(self.name, manual_path)
+        if not header:
+            return
+        try:
+            os.makedirs(os.path.dirname(path))
+        except OSError:
+            pass
+
+        with open(path, "w") as fp:
+            fp.write(
+"""
+%s
+.. automodule:: %s
+   :show-inheritance:\n
 """ % (header, self.name)
             )
-            if members:
-                fp.write(
-"""
+
+            if self.members:
+                fp.write(self.make_toc_tree("Package", self.members.values(), root_path))
+
+            if self.classes:
+                fp.write(self.make_toc_tree("Classes", self.classes.values(), root_path))
+
+    def make_toc_tree(self, toc_name, doc_items, root_path):
+        result = ["""
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:\n
-""")
-                for doc_item in members:
-                    rst_path = self.toctree_path(doc_item)
-                    if os.path.exists(os.path.join(self.path, rst_path)):
-                        fp.write("   %s\n" % rst_path)
+   :caption: %s
+   :maxdepth: 1
+""" % toc_name
+        ]
+
+        self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
+        rst_path_len = len(self_rst_path)
+        for doc_item in doc_items:
+            doc_item.make(root_path)
+            rst_path = doc_item.rst_path()
+            if os.path.exists(os.path.join(root_path, rst_path)):
+                if rst_path.startswith(self_rst_path):
+                    rst_path = rst_path[rst_path_len:]
+                else:
+                    rst_path = '/' + rst_path
+                result.append("   %s" % rst_path)
+        return '\n'.join(result)
 
     def rst_path(self):
-        return os.path.join(self.path, "index.rst")
-
-    def toctree_path(self, doc_item):
-        path = doc_item.rst_path()
-        return path.replace(self.path, '').replace("\\", "/")[1:]
+        if os.path.basename(self.module.__file__).startswith("__init__"):
+            return "%s/%s" % (self.name.replace('.', '/'), "index.rst")
+        else:
+            return self.name.replace('.', '/') + '.rst'
 
 
 def print_help():
@@ -161,38 +191,58 @@ def main(argv):
         print_help()
         exit(0)
 
+    try:
+        from queue import Queue, Empty
+    except ImportError:
+        from Queue import Queue, Empty
+
     project_name = os.path.splitext(os.path.basename(argv[1]))[0]
-    root_path = os.path.join(SRC_PATH, project_name)
-    modules = {argv[1]: ModuleDoc(project_name, root_path)}
+    root_path = SRC_PATH
+
+    modules = {}
 
     sys.path.append(os.path.dirname(argv[1]))
+    modules_queue = Queue()
+    modules_queue.put(ModuleDoc(importlib.import_module(project_name)))
 
-    for root, dirs, files in os.walk(argv[1]):
-        module_name = os.path.basename(root)
-        if module_name.startswith('.') or module_name.startswith('_'):
-            continue
-        is_module = False
-        py_files = []
-        for filename in files:
-            if filename == "__init__.py":
-                is_module = True
-            elif filename.startswith('.') or filename.startswith('_'):
+    while not modules_queue.empty():
+        doc = modules_queue.get()
+        current_module = doc.module
+        modules[current_module.__name__] = doc
+
+        module_path = os.path.dirname(current_module.__file__)
+        for sub_item in os.listdir(module_path):
+            if sub_item.startswith('_') or sub_item.startswith('.'):
                 continue
-            elif filename.endswith(".py"):
-                py_files.append(filename)
-        if is_module:
-            module = None
-            if root in modules:
-                module = modules[root]
+
+            if sub_item.endswith('.py'):
+                sub_item = sub_item[:-3]
+                package = False
             else:
-                parent = os.path.dirname(root)
-                if parent in modules:
-                    module = modules[parent].add_module(module_name)
-                    modules[root] = module
-            if module:
-                for py_file in py_files:
-                    module.add_script(py_file)
-    modules[argv[1]].make()
+                item_path = os.path.join(module_path, sub_item)
+                if not os.path.isdir(item_path):
+                    continue
+                package = True
+
+            sub_module_name = "%s.%s" % (current_module.__name__, sub_item)
+
+            try:
+                sub_module = importlib.import_module(sub_module_name)
+            except Exception as err:
+                print("Cannot import %s: %s" % (sub_module_name, err))
+            else:
+                if sub_module.__doc__:
+                    sub_doc = doc.add_module(sub_module)
+                    for member_name in dir(sub_module):
+                        if member_name.startswith('_'):
+                            continue
+                        member = getattr(sub_module, member_name)
+                        if inspect.isclass(member) and member.__module__.startswith(sub_module.__name__):
+                            sub_doc.add_classe(member)
+                    if package:
+                        modules_queue.put(sub_doc)
+
+    modules[project_name].make(root_path)
 
 
 if __name__ == '__main__':

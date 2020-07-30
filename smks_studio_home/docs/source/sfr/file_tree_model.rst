@@ -3,7 +3,11 @@ File Tree Model
 ===============
 
 .. automodule:: sfr.file_tree_model
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   file_tree_model/FileNode.rst

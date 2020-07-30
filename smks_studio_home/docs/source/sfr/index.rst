@@ -3,15 +3,12 @@ Sfr
 ===
 
 .. automodule:: sfr
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    descriptor.rst
    file_tree_model.rst

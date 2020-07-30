@@ -3,15 +3,12 @@ App
 ===
 
 .. automodule:: slop.app
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    abstract_app.rst
    view.rst

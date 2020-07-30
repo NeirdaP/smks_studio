@@ -3,17 +3,38 @@ Project
 =======
 
 .. automodule:: smks_studio.flow.organ.project
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    admin.rst
-   monkey_patch.rst
    bank/index.rst
    film/index.rst
+   monkey_patch.rst
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   AddAssetToCasting.rst
+   AddPeopleConnectAction.rst
+   admin/Admin.rst
+   bank/Banks.rst
+   film/batch/BatchesMap.rst
+   CustomBrowser.rst
+   edith/Edith.rst
+   environment_manager/EnvironmentManager.rst
+   film/Films.rst
+   launchers/Launchers.rst
+   monkey_patch/MonkeyPatch.rst
+   OrganProject.rst
+   prod/prod/Prods.rst
+   proj_vraks/ProjVraks.rst
+   prod/refs/Refs.rst
+   SetPathAction.rst
+   settings/Settings.rst
+   Supalib.rst
+   Team.rst
+   User.rst

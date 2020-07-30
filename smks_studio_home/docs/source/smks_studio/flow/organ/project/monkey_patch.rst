@@ -7,11 +7,17 @@ User Manual
 .. include:: monkey_patch_manual.rst
 
 
-Python
--------
+Technical Manual/Python
+-----------------------
 
 .. automodule:: smks_studio.flow.organ.project.monkey_patch
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   monkey_patch/MonkeyOverride.rst
+   monkey_patch/MonkeyOverrides.rst
+   monkey_patch/MonkeyPatch.rst

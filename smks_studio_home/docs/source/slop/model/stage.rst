@@ -3,7 +3,12 @@ Stage
 =====
 
 .. automodule:: slop.model.stage
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   stage/Reader.rst
+   stage/Stage.rst

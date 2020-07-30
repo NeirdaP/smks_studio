@@ -3,7 +3,11 @@ Abstract App
 ============
 
 .. automodule:: slop.app.abstract_app
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   abstract_app/AbstractApp.rst

@@ -3,15 +3,12 @@ Flow
 ====
 
 .. automodule:: smks_studio.flow
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    appz/index.rst
    entorgan/index.rst

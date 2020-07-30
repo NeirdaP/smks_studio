@@ -3,7 +3,14 @@ Finder
 ======
 
 .. automodule:: sfr.finder
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   finder/FindItem.rst
+   finder/Finder.rst
+   finder/ReplaceItem.rst
+   finder/ReplaceState.rst

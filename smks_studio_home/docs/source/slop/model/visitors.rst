@@ -3,7 +3,11 @@ Visitors
 ========
 
 .. automodule:: slop.model.visitors
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   visitors/GetPathsOpinions.rst

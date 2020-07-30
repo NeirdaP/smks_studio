@@ -3,14 +3,11 @@ Maya
 ====
 
 .. automodule:: smks_studio.flow.organ.organ_procs.assets.maya
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Package
+   :maxdepth: 1
 
    playblast_manager.rst

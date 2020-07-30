@@ -3,7 +3,15 @@ App
 ===
 
 .. automodule:: smks_studio.gui.app
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   app/MailLogger.rst
+   app/MessageBoxLogger.rst
+   app/MessageHandlerActor.rst
+   app/SmksGuiSession.rst
+   app/StreamRedirection.rst

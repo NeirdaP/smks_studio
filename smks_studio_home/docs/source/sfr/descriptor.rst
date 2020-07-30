@@ -3,7 +3,11 @@ Descriptor
 ==========
 
 .. automodule:: sfr.descriptor
-    :members:
-    :show-inheritance:
-    :no-undoc-members:
+   :show-inheritance:
 
+
+.. toctree::
+   :caption: Classes
+   :maxdepth: 1
+
+   descriptor/Descriptor.rst

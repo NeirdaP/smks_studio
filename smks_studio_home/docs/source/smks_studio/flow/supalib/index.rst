@@ -3,13 +3,13 @@ Supalib
 =======
 
 .. automodule:: smks_studio.flow.supalib
-   :members:
    :show-inheritance:
-   :no-undoc-members:
 
 
 .. toctree::
-   :caption: Members
-   :maxdepth: 2
-   :titlesonly:
+   :caption: Classes
+   :maxdepth: 1
 
+   ChangeLibraryPath.rst
+   browser/Libraries.rst
+   SupalibProject.rst

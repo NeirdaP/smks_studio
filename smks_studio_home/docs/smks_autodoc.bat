@@ -13,4 +13,5 @@ python -m smks_autodoc %SMKS_STUDIO_HOME%\python\sfr
 python -m smks_autodoc %SMKS_STUDIO_HOME%\python\kawa
 python -m smks_autodoc %SMKS_STUDIO_HOME%\python\smks_web_service
 make html
+make
 call %PYTHONDIR%\smks_env\Scripts\deactivate
