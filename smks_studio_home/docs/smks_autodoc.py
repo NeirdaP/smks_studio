@@ -78,7 +78,7 @@ class ClassDoc(Doc):
         self._ref = "%s.%s" % (self._class.__module__, self.name)
 
     def rst_path(self):
-        return self._ref.replace('.', '/') + '.rst'
+        return "%s/.%s" % (self._class.__module__.replace('.', '/'), self.name)
 
     def make(self, root_path):
         path = os.path.join(root_path, self.rst_path())
@@ -123,7 +123,7 @@ class ModuleDoc(Doc):
         path = os.path.join(root_path, self.rst_path())
         print("Generating RST for %s (%s)" % (self.name, path))
         base, ext = os.path.splitext(path)
-        manual_path = base + "_manual" + ext
+        manual_path = base[1:] + "_manual" + ext
         manual_path = os.path.basename(manual_path) if os.path.isfile(manual_path) else None
         header = make_header(self.name, manual_path)
         if not header:
@@ -170,10 +170,11 @@ class ModuleDoc(Doc):
         return '\n'.join(result)
 
     def rst_path(self):
-        if os.path.basename(self.module.__file__).startswith("__init__"):
-            return "%s/%s" % (self.name.replace('.', '/'), "index.rst")
+        basename = os.path.basename(self.module.__file__)
+        if basename.startswith("__init__"):
+            return "%s/%s" % (self.name.replace('.', '/'), ".index.rst")
         else:
-            return self.name.replace('.', '/') + '.rst'
+            return '/'.join(self.name.split('.')[:-1]) + '/.%s.rst' % basename
 
 
 def print_help():
