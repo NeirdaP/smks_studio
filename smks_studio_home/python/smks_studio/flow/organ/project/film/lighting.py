@@ -536,7 +536,6 @@ class ExportToShadRender(flow.Action):
             to_export.update(maya_utils.depending_on(self._meshes, 1))
             to_export.update(maya_utils.dependencies_of(self._meshes, 1))
 
-        print(to_export)
         maya_utils.export(list(to_export), asset_scene_path, print_message, keep_reference=True)
 
         self.publish()
