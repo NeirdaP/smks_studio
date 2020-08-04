@@ -525,13 +525,13 @@ class ExportToShadRender(flow.Action):
             maya_utils.assert_selection_set_exists(set_name, print_message)
         except Exception:
             maya_utils.add_objects_to_set(self._meshes, set_name, print_message)
-            maya_utils.add_objects_to_set(self._to_export, set_name, print_message)
+            # maya_utils.add_objects_to_set(self._to_export, set_name, print_message)
 
         assignations, dependencies = maya_utils.get_assignations([])
         self._to_export = dependencies + assignations.keys()
         if self.export_meshes.get():
             self._to_export += self._meshes
-        maya_utils.export(self._to_export, asset_scene_path, print_message)
+        maya_utils.export(self._to_export, asset_scene_path, print_message, keep_reference=True)
 
         self.publish()
         return self.get_result(close=True)
