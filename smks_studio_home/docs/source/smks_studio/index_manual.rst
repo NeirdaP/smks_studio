@@ -16,7 +16,7 @@ To run Smks Studio: `python -m smks_studio.gui.app`
 .. toctree::
    :caption: Contents
    :titlesonly:
-   :maxdepth: 2
+   :maxdepth: 1
 
    flow/organ/index.rst
    gui/app.rst

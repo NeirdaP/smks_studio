@@ -1,6 +1,7 @@
 
 BAB
 ===
+
 A BAB is a "Bout à Bout", Organ pick some shots blast or rendered images and make a single cut with theirs.
 
 In a sequence, you have three different ways to see a BAB.
