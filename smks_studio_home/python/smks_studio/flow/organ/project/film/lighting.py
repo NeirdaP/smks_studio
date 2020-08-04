@@ -499,7 +499,8 @@ class ExportToShadRender(flow.Action):
             maya_utils.select(selected)
             self._meshes = maya_utils.get_selection_shapes(print_message)
 
-        self._to_export = maya_utils.get_shaders_from_objects([])
+        if self.export_meshes.get():
+            self._to_export = maya_utils.get_shaders_from_objects([])
         maya_utils.select(self._to_export + self._meshes)
         self.message.set("You are about to send the selection and its shading network to %s\n\nExported:%r\n\n"
                          "Meshes:%d shapes"
