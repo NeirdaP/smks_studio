@@ -482,20 +482,22 @@ class ExportToShadRender(flow.Action):
             return [self.CANCEL]
 
         asset_scene_path = asset.shad_render.shading_scene.filename.get()
-        self._meshes = maya_utils.get_selection_shapes(print_message)
-        if not self._meshes:
-            set_name = self.EXPORT_SET_NAME % asset.name()
 
-            try:
-                maya_utils.assert_selection_set_exists(set_name, print_message)
-            except Exception:
+        set_name = self.EXPORT_SET_NAME % asset.name()
+
+        try:
+            maya_utils.assert_selection_set_exists(set_name, print_message)
+        except Exception:
+            self._meshes = maya_utils.get_selection_shapes(print_message)
+            if not self._meshes:
                 self.message.set(error_message("You had to select what you want to export"))
                 return [self.CANCEL]
             else:
-                selected = maya_utils.list_set_content(set_name)
-                maya_utils.select(selected)
-                self._meshes = maya_utils.get_selection_shapes(print_message)
-        self._meshes += maya_utils.depending_on(self._meshes, 1)
+                maya_utils.create_set(set_name, print_message)
+        else:
+            selected = maya_utils.list_set_content(set_name)
+            maya_utils.select(selected)
+            self._meshes = maya_utils.get_selection_shapes(print_message)
 
         self._to_export = maya_utils.get_shaders_from_objects([])
         maya_utils.select(self._to_export + self._meshes)
@@ -526,11 +528,12 @@ class ExportToShadRender(flow.Action):
             maya_utils.assert_selection_set_exists(set_name, print_message)
         except Exception:
             maya_utils.add_objects_to_set(self._meshes, set_name, print_message)
-            # maya_utils.add_objects_to_set(self._to_export, set_name, print_message)
 
         to_export = set(self._to_export)
         if self.export_meshes.get():
             to_export.update(self._meshes)
+            to_export.update(maya_utils.depending_on(self._meshes, 1))
+            to_export.update(maya_utils.dependencies_of(self._meshes, 1))
 
         maya_utils.export(list(to_export), asset_scene_path, print_message, keep_reference=True)
 
