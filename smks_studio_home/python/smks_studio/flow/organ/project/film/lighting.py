@@ -498,6 +498,7 @@ class ExportToShadRender(flow.Action):
         self._meshes += maya_utils.depending_on(self._meshes, 1)
 
         self._to_export = maya_utils.get_shaders_from_objects([])
+        maya_utils.select(self._to_export + self._meshes)
         self.message.set("You are about to send the selection and its shading network to %s\n\nExported:%r\n\n"
                          "Meshes:%d shapes"
                          % (asset_scene_path, self._to_export, len(self._meshes)))
@@ -527,11 +528,11 @@ class ExportToShadRender(flow.Action):
             maya_utils.add_objects_to_set(self._meshes, set_name, print_message)
             # maya_utils.add_objects_to_set(self._to_export, set_name, print_message)
 
-        assignations, dependencies = maya_utils.get_assignations([])
-        self._to_export = dependencies + assignations.keys()
+        to_export = set(self._to_export)
         if self.export_meshes.get():
-            self._to_export += self._meshes
-        maya_utils.export(self._to_export, asset_scene_path, print_message, keep_reference=True)
+            to_export.update(self._meshes)
+
+        maya_utils.export(list(to_export), asset_scene_path, print_message, keep_reference=True)
 
         self.publish()
         return self.get_result(close=True)
