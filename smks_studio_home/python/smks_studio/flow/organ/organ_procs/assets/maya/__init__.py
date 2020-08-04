@@ -267,17 +267,18 @@ def save_scene(messager):
 
 
 def export(objects, destination_scene, messager, namespace='', keep_reference=False):
-    import maya.cmds  # @UnresolvedImport
+    import maya.cmds as cmds  # @UnresolvedImport
 
     messager('Export %r to %s' % (objects, destination_scene))
 
-    maya.cmds.select(objects)
+    select(cmds.ls(objects, assemblies=True) + cmds.ls(objects, leaf=True))
+
     if namespace:
-        return maya.cmds.file(destination_scene, force=True, exportSelected=True,
+        return cmds.file(destination_scene, force=True, exportSelected=True,
                               relativeNamespace=namespace, shader=True, constraints=False,
                               constructionHistory=False, preserveReferences=keep_reference, type="mayaAscii")
     else:
-        return maya.cmds.file(destination_scene, force=True, exportSelected=True,
+        return cmds.file(destination_scene, force=True, exportSelected=True,
                               shader=True, constraints=False,
                               constructionHistory=False, preserveReferences=keep_reference, type="mayaAscii")
 
@@ -394,7 +395,6 @@ def ensure_group_exists(group_path, messager):
         for name in group[2:]:
             path = parent | name
             if not path.exists():
-                print(path, parent)
                 maya.cmds.group(name=path[-1], parent=parent, empty=True)
             parent = path
         while path:
@@ -1786,14 +1786,19 @@ def get_shaders_from_objects(maya_objects):
         maya_objects = cmds.ls(selection=True)
 
     shaders = set(cmds.ls(maya_objects, materials=True) or [])
-    objects = maya_objects + (cmds.listRelatives(maya_objects, allDescendents=True, path=True) or [])
+    objects = set(maya_objects + (cmds.listRelatives(maya_objects, allDescendents=True, path=True) or []))
+
+    shadings = set()
     for shape in objects:
         shading = cmds.listConnections(shape, type='shadingEngine')
         if shading:
-            connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
-            if connections:
-                shaders.update(connections)
-    shaders.update(dependencies_of(shaders))
+            shadings.update(shading)
+
+    for shading in shadings:
+        connections = cmds.ls(cmds.listConnections(shading, d=False, s=True), materials=True)
+        if connections:
+            shaders.update(connections)
+    shaders.update(dependencies_of(shaders, 2))
     return list(shaders)
 
 
@@ -1895,16 +1900,17 @@ def dependencies_of(objects, depth=-1):
 def depending_on(objects, depth=-1):
     import maya.cmds as cmds
 
-    dependencies = []
+    dependencies = set()
     for obj in objects:
         stack = [obj]
         level = int(depth)
         while stack and level != 0:
             current = stack.pop(0)
-            connections = cmds.listConnections(current, d=True, s=False)
-            if connections:
-                dependencies += connections
-                stack += connections
+            connections = (cmds.listConnections(current, d=True, s=False) or [])
+            for connection in connections:
+                if connection not in dependencies:
+                    dependencies.add(connection)
+                    stack.append(connection)
             level = level - 1
     return dependencies
 
@@ -1940,7 +1946,7 @@ def select_all():
 
 def select(objects):
     import maya.cmds as cmds
-    cmds.select(cmds.ls(objects))
+    cmds.select(objects, replace=True, ne=True)
 
 
 def select_roots(messager):
