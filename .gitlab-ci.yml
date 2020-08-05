@@ -43,6 +43,8 @@ pages:
     - pip install sphinx_hand_theme
     - cd $CI_PROJECT_DIR/smks_studio_home/docs
     - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_studio
+    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_kabaret
+    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/sfr
     - make html
     - mv $CI_PROJECT_DIR/smks_studio_home/docs/build/html/ $CI_PROJECT_DIR/public/
   artifacts:
