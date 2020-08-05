@@ -18,5 +18,7 @@ To run Smks Studio: `python -m smks_studio.gui.app`
    :titlesonly:
    :maxdepth: 1
 
-   flow/organ/index.rst
-   gui/app.rst
+   kabaret_manual.rst
+   prod_manual.rst
+   flow/organ/.index.rst
+   gui/.app.rst

@@ -330,12 +330,12 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
 
 class CompSubmitAction(muster_submit.SubmitAction):
     """
-    This action send a Muster Job configured for running a Nuke Rendering
-    You can change the following Job parameters:
-     * Muster Job Generic Parameters such as priority or Packet Size
-     * Nuke Render Parameters, you can define which outputs must be rendered
-     * Sequence Settings which override the shot info such as start and end frame
-     * Image Settings which  override the sequence format such as the resolution
+This action send a Muster Job configured for running a Nuke Rendering
+You can change the following Job parameters:
+ * Muster Job Generic Parameters such as priority or Packet Size
+ * Nuke Render Parameters, you can define which outputs must be rendered
+ * Sequence Settings which override the shot info such as start and end frame
+ * Image Settings which  override the sequence format such as the resolution
     """
 
     job_settings = flow.Child(NukeJobSettingsGroup)

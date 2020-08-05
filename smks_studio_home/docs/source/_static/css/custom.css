@@ -38,13 +38,32 @@ h2 {
 }
 
 .wy-menu-vertical li.toctree-l2.current>a, .wy-menu-vertical li.toctree-l2.current li.toctree-l3>a {
-    background: #201515;
+    background: #1A1515;
     color: white;
+}
+
+.wy-menu-vertical li.toctree-l3.current>a, .wy-menu-vertical li.toctree-l3.current li.toctree-l4>a {
+    background: #333333;
 }
 
 .wy-menu-vertical li.toctree-l2 a {
     background: #101010;
     color: white;
+}
+
+#technical-manual {
+    border-top: solid black 2px;
+    padding: 15px;
+    background: #f3e6e6;
+}
+
+.container.wip {
+    border: solid orange 2px;
+    height: 30px;
+    padding: 4px;
+    margin: 10px;
+    text-align: center;
+    background: lightgoldenrodyellow;
 }
 
 @media screen and (min-width: 1100px) {

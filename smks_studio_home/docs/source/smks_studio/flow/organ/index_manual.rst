@@ -21,7 +21,7 @@ Finally, After Effects can be used to polish the final render.
    :caption: Contents
    :maxdepth: 1
 
-   project/bank/index.rst
-   project/bank/asset.rst
-   project/film/index.rst
-   project/film/shot.rst
+   project/bank/.index.rst
+   project/bank/.asset.rst
+   project/film/.index.rst
+   project/film/.shot.rst

@@ -26,6 +26,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from smks_kabaret.flow import VirtualChild
+from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_studio.flow.organ.action.environment import Environment
 
@@ -33,7 +34,7 @@ from smks_studio.flow.organ.action.environment import Environment
 #
 #    SETTING VALUE (value that have a default and can reset)
 #
-class UseDefaultValueAction(flow.Action):
+class UseDefaultValueAction(SmksAction):
     
     _value = flow.Parent()
     
@@ -45,8 +46,9 @@ class UseDefaultValueAction(flow.Action):
 
     def run(self, button):
         self._value.do_use_default()
-        
-class SetDefaultValueAction(flow.Action):
+
+
+class SetDefaultValueAction(SmksAction):
     
     _value = flow.Parent()
     
@@ -101,7 +103,8 @@ class CamNamesValue(SettingValue):
         if shot is not None:
             v = ' '.join(shot.casting.get_render_camera_names())
         return v
-    
+
+
 class PriorityValue(SettingValue):
 
     #set_default = flow.Child(SetDefaultValueAction)
@@ -109,12 +112,12 @@ class PriorityValue(SettingValue):
     def get_unset_value(self):
         return 10
 
+
 class PacketSizeValue(SettingValue):
 
-    #set_default = flow.Child(SetDefaultValueAction)
-    
     def get_unset_value(self):
         return 5
+
 
 class PausedValue(SettingValue):
 
@@ -574,12 +577,14 @@ class VrakRenderLayerValue(flow.values.Value):
     
     def summary(self):
         return ' (<- You should not have to change that...)'
+
+
 #
 #
 #    SETTINGS GROUPS 
 #
 #
-class SettingsGroup(flow.Object):
+class SettingsGroup(SmksObject):
 
     ICON = 'settings'
 
