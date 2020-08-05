@@ -2,7 +2,7 @@
 file_tree_view.py
 ===================================
 View displaying a tree of FileNode via a QTreeWidget
-.. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+.. codeauthor:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
 """
 
 

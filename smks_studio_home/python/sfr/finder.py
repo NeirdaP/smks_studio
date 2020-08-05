@@ -3,7 +3,7 @@ finder.py
 ===================================
 Controller which process find and replace in a object providing text() function.
 It use the regex module of python
-.. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+.. codeauthor:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
 """
 
 import collections, bisect

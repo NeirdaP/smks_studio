@@ -1,9 +1,9 @@
 """
-file_tree_model.py
-===================================
 Describe the model of file tree. Each leaf of this tree give access to a file content which can support a Finder for
 processing find and replace.
-.. author:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+
+.. codeauthor:: Steeve VINCENT (firegreen) <firegreen_dev@gmail.com>
+
 """
 
 import os

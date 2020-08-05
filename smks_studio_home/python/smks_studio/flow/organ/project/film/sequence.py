@@ -415,13 +415,8 @@ class MakeBABJob(BlenderBABJob):
         bpy.context.scene.sequence_editor.use_cache_final = False
         bpy.context.scene.sequence_editor.use_cache_raw = True
         bpy.context.preferences.system.memory_cache_limit = 12288
-        proxy_dir = os.path.expanduser("%%USERPROFILE%%/Documents/blender/cache/%s" % self.root().project().name())
-        try:
-            os.makedirs(proxy_dir)
-        except OSError:
-            pass
+
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
-        bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
         images = list(self.get_images())
         utils.import_media(images, notify_progress=self.set_load_progress)
 
@@ -432,7 +427,6 @@ class MakeBABJob(BlenderBABJob):
         shutil.copyfile(tmp_file, blender_bab.path())
         self.set_progress(80, 100, "Publishing BAB")
         blender_bab.do_publish("Initialize BAB", True)
-        self.set_progress(85, 100, "BAB Built !")
         self.set_progress(90, 100, "Build proxy...")
 
 

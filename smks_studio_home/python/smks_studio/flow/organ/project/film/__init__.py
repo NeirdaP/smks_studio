@@ -168,7 +168,7 @@ class Film(SmksObject, FolderMixin):
     create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
     settings = flow.Child(Settings)
     batches = flow.Child(Deliveries)
-    blender_bab = flow.Child(BABBlenderGroup)
+    # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
 
     def get_settings(self):
         return self.settings

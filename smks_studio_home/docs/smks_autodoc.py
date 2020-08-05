@@ -35,10 +35,10 @@ CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 def make_header(module_name, manual_path=""):
     doc = ""
     if manual_path:
-        doc = '\nUser Manual\n-----------' \
-              '\n.. include:: %s\n' \
-              '\n\nTechnical Manual/Python\n' \
-              '-----------------------\n' % manual_path
+        doc = '\nUser Manual\n-----------\n' \
+              '.. include:: %s\n\n' \
+              'Technical Manual\n' \
+              '----------------\n' % manual_path
     title = module_name.rsplit('.', 1)[-1].replace("_", " ")
     titles = CAP_MATCHER.findall(title)
     if titles:
@@ -53,10 +53,8 @@ class Doc(object):
 
     def make(self, root_path):
         path = os.path.join(root_path, self.rst_path())
-        base, ext = os.path.splitext(path)
-        manual_path = base + "_manual" + ext
-        manual_path = os.path.basename(manual_path) if os.path.isfile(manual_path) else None
-        header = make_header(self.name, manual_path)
+
+        header = make_header(self.name, self.manual_path())
         if not header:
             return
         try:
@@ -65,6 +63,14 @@ class Doc(object):
             pass
         with open(path, "w") as fp:
             fp.write(header)
+
+    def manual_path(self, path):
+        dir_path, base = os.path.split(path)
+        base, ext = os.path.splitext(base)
+
+        manual_base = base[1:] + "_manual" + ext
+        manual_path = os.path.join(dir_path, manual_base)
+        return manual_base if os.path.isfile(manual_path) else None
 
     def rst_path(self):
         raise NotImplementedError()
@@ -78,14 +84,12 @@ class ClassDoc(Doc):
         self._ref = "%s.%s" % (self._class.__module__, self.name)
 
     def rst_path(self):
-        return "%s/.%s" % (self._class.__module__.replace('.', '/'), self.name)
+        return "%s/.%s.rst" % (self._class.__module__.replace('.', '/'), self.name)
 
     def make(self, root_path):
         path = os.path.join(root_path, self.rst_path())
-        base, ext = os.path.splitext(path)
-        manual_path = base + "_manual" + ext
-        manual_path = os.path.basename(manual_path) if os.path.isfile(manual_path) else None
-        header = make_header(self.name, manual_path)
+
+        header = make_header(self.name, self.manual_path(path))
         try:
             os.makedirs(os.path.dirname(path))
         except OSError:
@@ -122,10 +126,9 @@ class ModuleDoc(Doc):
     def make(self, root_path):
         path = os.path.join(root_path, self.rst_path())
         print("Generating RST for %s (%s)" % (self.name, path))
-        base, ext = os.path.splitext(path)
-        manual_path = base[1:] + "_manual" + ext
-        manual_path = os.path.basename(manual_path) if os.path.isfile(manual_path) else None
-        header = make_header(self.name, manual_path)
+
+        header = make_header(self.name, self.manual_path(path))
+
         if not header:
             return
         try:
@@ -137,13 +140,16 @@ class ModuleDoc(Doc):
             fp.write(
 """
 %s
+Module %s
+^^^^^^^%s
+
 .. automodule:: %s
    :show-inheritance:\n
-""" % (header, self.name)
+""" % (header, self.name, len(self.name) * '^', self.name)
             )
 
             if self.members:
-                fp.write(self.make_toc_tree("Package", self.members.values(), root_path))
+                fp.write(self.make_toc_tree("Modules", self.members.values(), root_path))
 
             if self.classes:
                 fp.write(self.make_toc_tree("Classes", self.classes.values(), root_path))
@@ -170,11 +176,11 @@ class ModuleDoc(Doc):
         return '\n'.join(result)
 
     def rst_path(self):
-        basename = os.path.basename(self.module.__file__)
-        if basename.startswith("__init__"):
+        basename = os.path.basename(self.module.__file__).rsplit('.', 1)[0]
+        if basename == "__init__":
             return "%s/%s" % (self.name.replace('.', '/'), ".index.rst")
         else:
-            return '/'.join(self.name.split('.')[:-1]) + '/.%s.rst' % basename
+            return '/'.join(self.name.split('.')[:-1] + ['.%s.rst' % basename])
 
 
 def print_help():
@@ -184,11 +190,6 @@ def print_help():
 
 def main(argv):
     if len(argv) != 2:
-        print_help()
-        exit(0)
-
-    if not os.path.exists(argv[1]):
-        print("%r is not a valid directory" % argv[1])
         print_help()
         exit(0)
 
@@ -204,7 +205,15 @@ def main(argv):
 
     sys.path.append(os.path.dirname(argv[1]))
     modules_queue = Queue()
-    modules_queue.put(ModuleDoc(importlib.import_module(project_name)))
+
+    try:
+        root_module = importlib.import_module(project_name)
+    except ImportError as err:
+        print(err)
+        print_help()
+        exit(1)
+    else:
+        modules_queue.put(ModuleDoc(root_module))
 
     while not modules_queue.empty():
         doc = modules_queue.get()

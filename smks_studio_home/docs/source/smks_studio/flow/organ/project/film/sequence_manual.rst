@@ -6,8 +6,7 @@ this scene.
 
 .. toctree::
    :caption: Contents
-   :titlesonly:
-   :maxdepth: 2
+   :maxdepth: 1
 
-   shot.rst
+   .shot.rst
    bab_manual.rst
