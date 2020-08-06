@@ -1,4 +1,6 @@
-# lib imports
+"""
+Render Module, contains rendering folder and Muster submit actions
+"""
 
 import os
 import contextlib

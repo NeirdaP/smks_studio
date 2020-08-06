@@ -15,7 +15,7 @@ Oid
 
 this page display the node ``Angry`` which is the child of ``assets`` which is itself the child of ``Bank`` and so on.
 Like a file system, each element of Kabaret has an unique id corresponding to it path, for example the path of ``Angry``
-is ``/FrutiiVeggi/banks/Bank/assets/Angry``. This id/path is an **oid** (**O**bject **ID**).
+is ``/FrutiiVeggi/banks/Bank/assets/Angry``. This id/path is an **oid** (**O** bject **ID**).
 
 This oid is displayed in the navigation bar, you can navigate within Kabaret with this navigation bar, either with a
 normal click or a right click for more options.

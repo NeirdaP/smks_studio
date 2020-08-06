@@ -21,6 +21,7 @@ Finally, After Effects can be used to polish the final render.
    :caption: Contents
    :maxdepth: 1
 
+   reversion_manual.rst
    project/bank/.index.rst
    project/bank/.asset.rst
    project/film/.index.rst

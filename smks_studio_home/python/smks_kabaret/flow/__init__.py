@@ -95,15 +95,18 @@ class HelpAction(flow.Action):
         else:
             return bool(self._parent.__doc__)
 
+    def doc_link(self):
+        class_ = self._parent.__class__
+        return "https://smks.gitlab.io/smks_studio/%s/.%s.html" % \
+                                (class_.__module__.replace('.', '/'), class_.__name__)
+
     def _fill_ui(self, ui):
         super(HelpAction, self)._fill_ui(ui)
         if ui.get("tooltip") is None:
             if self._parent.HELP_LINK is not None:
                 ui["tooltip"] = self._parent.HELP_LINK
             elif self._parent.__doc__:
-                class_ = self._parent.__class__
-                ui["tooltip"] = "https://smks.gitlab.io/smks_studio/%s/%s" % \
-                                (class_.__module__.replace('.', '/'), class_.__name__)
+                ui["tooltip"] = self.doc_link()
 
     def needs_dialog(self):
         return False
@@ -112,9 +115,7 @@ class HelpAction(flow.Action):
         if self._parent.HELP_LINK is not None:
             os.startfile(self._parent.HELP_LINK)
         elif self._parent.__doc__:
-            class_ = self._parent.__class__
-            os.startfile("https://smks.gitlab.io/smks_studio/%s/%s" %
-                         (class_.__module__.replace('.', '/'), class_.__name__))
+            os.startfile(self.doc_link())
 
 
 class SmksObjectType(flow.object.ObjectType):
@@ -311,7 +312,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
 
     with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 99)
+        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60)
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
