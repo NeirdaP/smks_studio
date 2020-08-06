@@ -1109,7 +1109,7 @@ class OpenLibraryBrowserAction(flow.Action):
     def allow_context(self, context):
         try:
             self._parent.get_library()
-        except (NotImplementedError, AttributeError):
+        except (NotImplementedError, AttributeError, TypeError):
             import logging
             logging.getLogger('kabaret.smks_studio').warning('get_library() is not implemented in %r, '
                                                              'cannot allow OpenLibraryBrowserAction' % self._parent)
