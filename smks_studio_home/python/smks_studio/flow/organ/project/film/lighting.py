@@ -1,4 +1,6 @@
-# lib imports
+"""
+Lighting module
+"""
 
 import os
 import sys

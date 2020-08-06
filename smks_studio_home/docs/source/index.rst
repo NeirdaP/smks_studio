@@ -13,6 +13,7 @@ Welcome to SMKS_Studio's documentation!
    smks_studio/.index
    smks_kabaret/.index
    sfr/.index
+   smks_web_service/index_manual
    .smks_autodoc
 
 Indices and tables

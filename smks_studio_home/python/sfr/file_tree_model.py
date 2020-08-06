@@ -144,12 +144,6 @@ class FileNode(object):
     def flat(self):
         """
         Flat the tree by merging path if they have only one child.
-                /  \                     /    \
-             path  path              path/to  path
-             /      \        -->      /        \
-           to      file             file      file
-          /
-        file
         """
         if not self.is_root() and len(self.children) == 1:
             child = next(iter(self.children.values()))
