@@ -150,9 +150,8 @@ class BuildActorJob(MayaLocalJob):
                                                    rumba_node, bksn_static_set_name,
                                                    static_cache, static_cache_write_path,
                                                    after_reap_script, also_validate)
-
-    def get_shad_anim_scene(self):
-        return self._task_group.shad_anim.scene.filename.get()
+        self._task_group.shad_anim.for_anim_scene.touch()
+        self._task_group.shad_anim.touch()
 
     def get_for_anim_scene(self):
         return self._task_group.shad_anim.for_anim_scene.filename.get()
@@ -207,7 +206,14 @@ class BuildActorJob(MayaLocalJob):
 class SubmitBuildActorAction(RunJobAction):
 
     _shad_anim = flow.Parent(2)
-    validate = flow.Param(False).ui(editor='bool')
+    validate = flow.SessionParam(None).ui(editor='bool')
+
+    def __init__(self, parent, name):
+        super(SubmitBuildActorAction, self).__init__(parent, name)
+
+        auto_validate = self._shad_anim.get_settings().global_settings.auto_validate_actor.get()
+        self.validate.set_default_value(auto_validate)
+        self.validate.set(auto_validate)
     
     def action_brief(self):
         return "Build all files necessary for the animation, especially the forAnim maya scene"
@@ -431,7 +437,6 @@ class ShadAnim(AssetTask):
         build_actor_group = flow.Child(BuildActorGroup)
         log = flow.Child(EventLog).ui(hidden=True)
         last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
-
 
     def env_namespace(self):
         return "Anim"

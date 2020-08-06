@@ -27,6 +27,7 @@ before_script:
   - source venv/bin/activate
   - pip install PySide2
   - pip install kabaret
+  - pip install PyOpenGL
   - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
 
 test:
@@ -45,6 +46,7 @@ pages:
     - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_studio
     - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_kabaret
     - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/sfr
+    - python -m smks_autodoc smks_autodoc
     - make html
     - mv $CI_PROJECT_DIR/smks_studio_home/docs/build/html/ $CI_PROJECT_DIR/public/
   artifacts:

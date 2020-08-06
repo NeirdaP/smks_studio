@@ -467,10 +467,15 @@ class HomeSettings(SmksObject):
         super(HomeSettings, self).__init__(parent, name)
         flow_cmds = self.root().session().cmds.Flow
         project_name = self.root().project().name()
-        project = flow_cmds.get_project(project_name)
-        self.status.set_default_value(project['status'])
-        self.thumbnail.set_default_value(project['settings'].get('thumbnail', ''))
-        self.color.set_default_value(project['settings'].get('color', ''))
+
+        try:
+            project = flow_cmds.get_project(project_name)
+        except AttributeError:
+            pass
+        else:
+            self.status.set_default_value(project['status'])
+            self.thumbnail.set_default_value(project['settings'].get('thumbnail', ''))
+            self.color.set_default_value(project['settings'].get('color', ''))
 
     def child_value_changed(self, child_value):
         flow_cmds = self.root().session().cmds.Flow

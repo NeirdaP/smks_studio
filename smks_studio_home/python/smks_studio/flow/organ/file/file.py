@@ -1029,7 +1029,10 @@ class InjectFileAction(SmksAction):
 
         if not super(InjectFileAction, self).allow_context(context):
             return False
-        current_user = self.root().session().cmds.Flow.current_user()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
         return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
 
     def needs_dialog(self):

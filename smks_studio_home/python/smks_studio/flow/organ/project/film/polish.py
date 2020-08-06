@@ -34,18 +34,13 @@ class PolishRenderedSequences(Browser):
 class ShowPathAction(flow.Action):
     
     _folder = flow.Parent()
-    
-    def get_folder_path(self):
-        work_path = self._folder.polish.script.create_new_render_version.get_output_sequence()
-        try:
-            os.makedirs(os.path.dirname(work_path))
-        except OSError:
-            pass
-        sys_path = work_path.replace('\\WORK\\', '\\SYSTEM\\RVS\\REPO\\')
-        return sys_path.rsplit('.', 2)[0]+'.####.png'
-    
+
+    def allow_context(self, context):
+        work_path = self._folder.polish.get_output_sequence()
+        return os.path.isdir(os.path.dirname(os.path.dirname(work_path)))
+
     def get_buttons(self):
-        path = self.get_folder_path()
+        path = self._folder.get_folder_path()
         self.message.set(path)
         return ['Ok']
         
@@ -135,6 +130,11 @@ class PolishRenderFolder(ReviewableFolder):
         film_name = film.name()
         
         return film_name+'_'+seq_name+'_'+shot_name+'-Polish-Render'
+
+    def get_folder_path(self):
+        work_path = self.polish.get_output_sequence()
+        sys_path = work_path.replace('\\WORK\\', '\\SYSTEM\\RVS\\REPO\\')
+        return sys_path.rsplit('.', 2)[0] + '.####.png'
 
 
 class PolishInputChoices(flow.values.MultiChoiceValue):
@@ -278,7 +278,13 @@ class Polish(ShotTask):
             version = self.script.get_next_version(versions)
 
         logger = logging.getLogger('kabaret.smks_studio.polish')
-        utils.set_version_on_version(self.script.path(), to_set=version, on_version='VALID', messager=logger.debug)
+
+        try:
+            utils.set_version_on_version(self.script.path(), to_set=version, on_version='VALID', messager=logger.debug)
+        except TypeError:
+            import traceback
+            logger.error("Cannot set the version %s to the script %s\n\nTraceback:\n%s" %
+                         (version, self.script.path(), traceback.format_exc()))
 
         output_sequence = self.get_output_sequence()
         parent = os.path.dirname(output_sequence)
@@ -292,6 +298,8 @@ class Polish(ShotTask):
         first_frame = os.path.join(path, os.path.basename(output_sequence))
         with open(first_frame, 'w') as fh:
             fh.write('#\n# Template file name done by Kabaret\n#\n\n')
+        logger.info("The new render folder has been created, here is the path to use:\n%s"
+                    % self.render.get_folder_path())
         return path
 
     def summary(self):
