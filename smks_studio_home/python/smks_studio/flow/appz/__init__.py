@@ -14,11 +14,57 @@ from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_defau
 from .actions import *
 
 
+class AddVariableAction(flow.Action):
+    ICON = 'add'
+    _map = flow.Parent()
+
+    variable_name = flow.SessionParam("")
+    value = flow.SessionParam("")
+
+    CANCEL, OK = "Cancel", "Add"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        variable = self._map.add(self.variable_name.get())
+        variable.value.set(self.value.get())
+        self._map.touch()
+
+
+class Variable(flow.Object):
+
+    value = flow.Param('')
+
+
+class EnvironmentVariables(flow.Map):
+
+    add = flow.Child(AddVariableAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return Variable
+
+    def columns(self):
+        return ['Name', 'Value']
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Value'] = item.value()
+
+
 class Launcher(flow.Action):
 
     exe_path = flow.Param()
+    args = flow.Param("")
     icon = flow.Param()
     group = flow.Param()
+    env_variables = flow.Child(EnvironmentVariables)
 
     def _fill_ui(self, ui):
         icon = self.icon.get()
@@ -38,9 +84,16 @@ class Launcher(flow.Action):
         return False
 
     def run(self, button):
+        import subprocess
+
         if not os.path.isfile(self.exe_path.get()):
             raise RuntimeError("Cannot run %s: %s" % (self.oid(), self.exe_path.get()))
-        os.system(self.exe_path.get())
+
+        env = os.environ.copy()
+        for variable in self.env_variables.mapped_items():
+            env[variable.name()] = variable.value.get()
+
+        subprocess.Popen([self.exe_path.get()] + self.args.split(' '), env=env)
 
 
 class AddLauncher(flow.Action):
@@ -58,7 +111,7 @@ class AddLauncher(flow.Action):
         return True
 
     def get_buttons(self):
-        return super(AddLauncher, self).get_buttons()
+        return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button is self.CANCEL:
@@ -153,17 +206,20 @@ class Appz(flow.Object):
     def path_dirname(self):
         return r"L:\__TEMP__"
 
-    def get_away_path(self):
-        return os.path.join(self.path_dirname(), 'AWAY')
-
-    def get_maya_project_path(self):
-        return os.path.join(self.path_dirname(), 'MAYA_PROJECT')
-
     def get_system_path(self):
         return os.path.join(self.path_dirname(), 'SYSTEM')
 
     def get_tools_path(self):
         return os.path.join(self.get_system_path(), 'TOOLS')
+
+    def get_away_path(self):
+        return os.path.join(self.path_dirname(), 'AWAY')
+
+    def get_nuke_project_tools_path(self):
+        return os.path.join(self.get_tools_path(), 'NUKE')
+
+    def get_maya_project_path(self):
+        return os.path.join(self.path_dirname(), 'MAYA_PROJECT')
 
     def get_default_maya_settings_dict(self):
         return dict()
