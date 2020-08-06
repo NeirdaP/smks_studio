@@ -305,7 +305,10 @@ class RemoveAssetsAction(flow.Action):
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
-        current_user = self.root().session().cmds.Flow.current_user()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
         return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
 
     def needs_dialog(self):
@@ -529,6 +532,37 @@ class OpenBankReport(ShowInGridDialogAction):
         return super(OpenBankReport, self).run(button)
 
 
+class GlobalSettings(SmksObject):
+    ICON = "settings"
+
+    auto_validate_actor = flow.Param(True)
+
+    def reset(self):
+        self.auto_validate_actor.set(True)
+
+    def as_dict(self):
+        ret = dict(
+            auto_validate_actor=self.auto_validate_actor.get(),
+        )
+        return ret
+
+    def set_settings(self, settings):
+        self.auto_validate_actor.set(settings.auto_validate_actor.get())
+
+
+class BankSettings(Settings):
+    global_settings = flow.Child(GlobalSettings).ui(label="Global")
+
+    def set_settings(self, settings):
+        super(BankSettings, self).set_settings(settings)
+        self.global_settings.set_settings(settings.global_settings)
+
+    def as_dict(self):
+        result_dict = super(BankSettings, self).as_dict()
+        result_dict.update(self.global_settings.as_dict())
+        return result_dict
+
+
 class Bank(SmksObject, FolderMixin):
     """
     List of Assets
@@ -546,7 +580,7 @@ class Bank(SmksObject, FolderMixin):
     open_report = flow.Child(OpenBankReport)
 
     sources = flow.Child(Sources)
-    settings = flow.Child(Settings)
+    settings = flow.Child(BankSettings)
 
     with flow.group('Hook'):
         for_anim_script = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
@@ -613,9 +647,8 @@ class CreateBankAction(SmksAction):
     bank_name = flow.Param('Bank')
     create_camera = flow.Param(False).ui(editor='bool')
     image = flow.Child(ImageSettings).ui(label="Image Settings")
-    lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
-    compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
     maya = flow.Child(MayaSettings).ui(label="Maya Settings")
+    global_settings = flow.Child(GlobalSettings)
 
     def needs_dialog(self):
         return True

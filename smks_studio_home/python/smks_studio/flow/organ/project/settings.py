@@ -6,31 +6,6 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 
-class GlobalSettings(SmksObject):
-    ICON = "settings"
-    shots_start_frame = flow.Param(None)
-    bake_start_frame = flow.Param(None)
-    simulation_preroll = flow.Param(101)
-
-    def reset(self):
-        self.shots_start_frame.set(None)
-        self.bake_start_frame.set(None)
-        self.simulation_preroll.set(101)
-
-    def as_dict(self):
-        ret = dict(
-            shots_start_frame=self.shots_start_frame.get(),
-            bake_start_frame=self.bake_start_frame.get(),
-            simulation_preroll=self.simulation_preroll.get(),
-        )
-        return ret
-
-    def set_settings(self, image_settings):
-        self.shots_start_frame.set(image_settings.shots_start_frame.get())
-        self.bake_start_frame.set(image_settings.bake_start_frame.get())
-        self.simulation_preroll.set(image_settings.simulation_preroll.get())
-
-
 class RenderingSpaceChoice(flow.values.ChoiceValue):
 
     _settings = flow.Parent()
@@ -236,13 +211,14 @@ class MayaSettings(SmksObject):
     def get_user_away_path(self):
         return self.root().project().get_user_away_path().replace('\\', '/')
 
+    def set_settings(self, settings):
+        pass
+
 
 class Settings(SmksObject):
     ICON = 'settings'
-    global_settings = flow.Child(GlobalSettings).ui(label="Global")
+
     image = flow.Child(ImageSettings)
-    lighting_render = flow.Child(LightingRenderSettings)
-    compo_render = flow.Child(CompoRenderSettings)
     maya = flow.Child(MayaSettings)
 
     def get_maya_settings_dict(self):
@@ -252,13 +228,10 @@ class Settings(SmksObject):
 
     def set_settings(self, settings):
         self.image.set_settings(settings.image)
-        self.lighting_render.set_settings(settings.lighting_render)
-        self.compo_render.set_settings(settings.compo_render)
+        self.maya.set_settings(settings.maya)
 
     def as_dict(self):
         result_dict = self.image.as_dict()
-        result_dict.update(self.lighting_render.as_dict())
-        result_dict.update(self.compo_render.as_dict())
         result_dict.update(self.maya.as_dict())
         return result_dict
 

@@ -154,6 +154,50 @@ class BABBlenderGroup(SmksObject, FolderMixin):
         return "BAB"
 
 
+class GlobalSettings(SmksObject):
+    ICON = "settings"
+    shots_start_frame = flow.Param(None)
+    bake_start_frame = flow.Param(None)
+    simulation_preroll = flow.Param(101)
+
+    def reset(self):
+        self.shots_start_frame.set(None)
+        self.bake_start_frame.set(None)
+        self.simulation_preroll.set(101)
+
+    def as_dict(self):
+        ret = dict(
+            shots_start_frame=self.shots_start_frame.get(),
+            bake_start_frame=self.bake_start_frame.get(),
+            simulation_preroll=self.simulation_preroll.get(),
+        )
+        return ret
+
+    def set_settings(self, settings):
+        self.shots_start_frame.set(settings.shots_start_frame.get())
+        self.bake_start_frame.set(settings.bake_start_frame.get())
+        self.simulation_preroll.set(settings.simulation_preroll.get())
+
+
+class FilmSettings(Settings):
+    global_settings = flow.Child(GlobalSettings).ui(label="Global")
+    lighting_render = flow.Child(LightingRenderSettings)
+    compo_render = flow.Child(CompoRenderSettings)
+
+    def set_settings(self, settings):
+        super(FilmSettings, self).set_settings(settings)
+        self.global_settings.set_settings(settings.global_settings)
+        self.lighting_render.set_settings(settings.lighting_render)
+        self.compo_render.set_settings(settings.compo_render)
+
+    def as_dict(self):
+        result_dict = super(FilmSettings, self).as_dict()
+        result_dict.update(self.global_settings.as_dict())
+        result_dict.update(self.lighting_render.as_dict())
+        result_dict.update(self.compo_render.as_dict())
+        return result_dict
+
+
 class Film(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
@@ -166,7 +210,7 @@ class Film(SmksObject, FolderMixin):
     shared_vrak = flow.Child(SharedVraks)
     sequences = flow.Child(Sequences).ui(expanded=True)
     create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
-    settings = flow.Child(Settings)
+    settings = flow.Child(FilmSettings)
     batches = flow.Child(Deliveries)
     # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
 
@@ -232,6 +276,8 @@ class CreateFilmAction(SmksAction):
 
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
     film_name = flow.Param('Film01')
+
+    global_settings = flow.Child(GlobalSettings)
     image = flow.Child(ImageSettings).ui(label="Image Settings")
     lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
     compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
@@ -243,9 +289,13 @@ class CreateFilmAction(SmksAction):
 
     def get_buttons(self):
         from smks_studio.flow.common.user import UserType
-        current_user = self.root().session().cmds.Flow.current_user()
-        if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+            if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
+                raise Exception()
+        except Exception:
             self.message.set("<font color='orange'><b>Please ask your lead before creating a film !</b></orange>")
+            return [self.OK, self.CANCEL]
         return [self.CANCEL, self.OK]
         
     def run(self, button):
