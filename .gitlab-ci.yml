@@ -27,7 +27,7 @@ before_script:
   - source venv/bin/activate
   - pip install PySide2
   - pip install kabaret
-  - apt-get install python3-opengl
+  - apt-get install -yq libgl1-mesa-glx
   - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
 
 test:
