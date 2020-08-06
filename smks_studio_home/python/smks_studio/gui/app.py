@@ -12,7 +12,6 @@ from logging.handlers import SMTPHandler
 import cProfile
 import pstats
 import io
-from pstats import SortKey
 
 from six import text_type
 
@@ -193,7 +192,7 @@ class MailLogger(SMTPHandler):
 
         traceback = ""
         try:
-            traceback = record.traceback
+            traceback = record.traceback.replace('\n', '<br/>\n')
         except AttributeError:
             pass
 
@@ -400,12 +399,17 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             except OSError:
                 pass
             s = io.StringIO()
-            sortby = SortKey.CUMULATIVE
-            ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
-            ps.print_stats()
-            profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
-            with open(profile_file, 'w') as fd:
-                fd.write(s.getvalue())
+            try:
+                from pstats import SortKey
+            except ImportError:
+                pass
+            else:
+                sortby = SortKey.CUMULATIVE
+                ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
+                ps.print_stats()
+                profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+                with open(profile_file, 'w') as fd:
+                    fd.write(s.getvalue())
         self.close()
 
     def tick(self):
