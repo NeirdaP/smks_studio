@@ -535,7 +535,7 @@ class OpenBankReport(ShowInGridDialogAction):
 class GlobalSettings(SmksObject):
     ICON = "settings"
 
-    auto_validate_actor = flow.Param(True)
+    auto_validate_actor = flow.Param(True).ui(editor="bool")
 
     def reset(self):
         self.auto_validate_actor.set(True)
