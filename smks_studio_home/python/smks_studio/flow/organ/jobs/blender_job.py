@@ -55,7 +55,7 @@ class BlenderBABJob(BlenderJob):
 
         blender_exe, blender_dir = self.get_blender()
 
-        template_directory = os.path.join(blender_dir, "scripts", "startup",
+        template_directory = os.path.join(blender_dir, "scripts", "blender_scripts",
                                           "bl_app_templates_system", "SMKS_BAB")
         if os.path.isdir(template_directory):
             shutil.rmtree(template_directory)

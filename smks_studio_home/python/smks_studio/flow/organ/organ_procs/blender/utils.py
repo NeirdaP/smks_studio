@@ -89,16 +89,20 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
 def apply_settings(settings):
     import bpy
 
-    bpy.context.scene.render.fps = settings.get('frame_rate', 25)
-    bpy.context.scene.render.resolution_x = settings.get('width', 960)
-    bpy.context.scene.render.resolution_y = settings.get('height', 540)
-    bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
-    bpy.context.scene.render.image_settings.color_mode = 'RGB'
-    bpy.context.scene.render.use_placeholder = True
-    bpy.context.scene.render.ffmpeg.format = 'QUICKTIME'
-    bpy.context.scene.render.ffmpeg.codec = 'H264'
-    bpy.context.scene.render.ffmpeg.audio_codec = 'MP3'
-    bpy.context.scene.render.engine = 'CYCLES'
+    for scene in bpy.data.scenes:
+        scene.render.engine = 'CYCLES'
+        scene.render.fps = settings.get('frame_rate', 25)
+        scene.render.resolution_x = settings.get('width', 960)
+        scene.render.resolution_y = settings.get('height', 540)
+        scene.render.image_settings.file_format = 'FFMPEG'
+        scene.render.image_settings.color_mode = 'RGB'
+        scene.render.use_placeholder = True
+        scene.render.ffmpeg.format = 'QUICKTIME'
+        try:  # Writing to ID classes in this context is not allowed, ¯\_(-.-)_/¯
+            scene.render.ffmpeg.codec = 'H264'
+            scene.render.ffmpeg.audio_codec = 'MP3'
+        except AttributeError as e:
+            print(e)
 
 
 def import_media(images, proxy_res=(50, 100,), notify_progress=None):
