@@ -1,9 +1,5 @@
-"""
-.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-"""
-
-import os
 import logging
+import os
 
 import kabaret.flow as flow
 
@@ -47,6 +43,9 @@ class BlenderEdit(EditAction):
         :return: the name of the template
         """
         return ""
+
+    def _get_edited_path(self, button):
+        return self._get_edited_object().filename.get()
 
     def _get_edited_object(self):
         return self._scene
@@ -144,11 +143,7 @@ class BABBlenderContext(BlenderContext):
 
         super(BABBlenderContext, self).load()
 
-        try:
-            user_path = os.environ["USERPROFILE"]
-        except KeyError:
-            user_path = os.path.expanduser('~')
-        proxy_dir = os.path.join(user_path, "Documents/blender/cache/%s" % self.root().project().name())
+        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
         try:
             os.makedirs(proxy_dir)
         except OSError:
