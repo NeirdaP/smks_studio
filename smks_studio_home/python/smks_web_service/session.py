@@ -266,6 +266,11 @@ class SmksWebService(KabaretSession):
     def projects_page(self):
         return render_template("projects.html", title="Projects", projects=self.projects_info())
 
+    def project_file(self, project_name, path):
+        project_root_path = self.cmds.Flow.call("/OrganDev", "get_work_path", [], {})
+        file_path = os.path.join(project_root_path, path)
+        return self.server_resource(file_path)
+
     def server_resource(self, path):
         if not path or not os.path.exists(path):
             return make_response("Resource not found", 404)
@@ -289,6 +294,7 @@ class SmksWebService(KabaretSession):
                                        methods=['GET', 'POST'])
         self.flask_server.add_url_rule('/project/<name>', "project", self.project_page)
         self.flask_server.add_url_rule('/projects', "projects", self.projects_page)
+        self.flask_server.add_url_rule('/project_file/<project_name>/<path:path>', "project_file", self.project_file)
         self.flask_server.add_url_rule('/server_resource/<path:path>', "server_resource", self.server_resource)
         self.flask_server.add_url_rule('/resource/<path:path>', "resource", self.resource)
 
