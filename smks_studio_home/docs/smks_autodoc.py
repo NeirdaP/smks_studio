@@ -118,6 +118,13 @@ class ModuleDoc(Doc):
         self.classes[member.name] = member
         return member
 
+    def all_classes(self):
+        classes = list(self.classes.values())
+        for member in self.members.values():
+            if isinstance(member, ModuleDoc):
+                classes = classes + list(member.all_classes())
+        return classes
+
     def add_module(self, module):
         member = ModuleDoc(module)
         self.members[member.name] = member
@@ -149,16 +156,26 @@ Module %s
             )
 
             if self.members:
-                fp.write(self.make_toc_tree("Modules", self.members.values(), root_path))
+                fp.write(self.make_fake_tree("Modules", self.members.values(), root_path))
 
             if self.classes:
-                fp.write(self.make_toc_tree("Classes", self.classes.values(), root_path))
+                fp.write(self.make_fake_tree("Classes", self.classes.values(), root_path))
+
+        dir, base = os.path.split(path)
+        classes_path = os.path.join(dir, os.path.splitext(base)[0] + '_classes.rst')
+
+        with open(classes_path, "w") as fp:
+            fp.write("""
+%s Classes
+%s========\n
+""" % (self.name, '=' * len(self.name)))
+            fp.write(self.make_toc_tree("Classes", sorted(self.all_classes(), key=lambda x: x.name), root_path))
 
     def make_toc_tree(self, toc_name, doc_items, root_path):
         result = ["""
 .. toctree::
    :caption: %s
-   :maxdepth: 1
+   :maxdepth: 1\n
 """ % toc_name
         ]
 
@@ -173,7 +190,27 @@ Module %s
                 else:
                     rst_path = '/' + rst_path
                 result.append("   %s" % rst_path)
-        return '\n'.join(result)
+        return '\n'.join(result) + '\n'
+
+    def make_fake_tree(self, toc_name, doc_items, root_path):
+            result = ["\n%s\n%s\n" % (toc_name, '"' * len(toc_name))]
+
+            self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
+            rst_path_len = len(self_rst_path)
+            for doc_item in doc_items:
+                doc_item.make(root_path)
+                rst_path = doc_item.rst_path()
+                if os.path.exists(os.path.join(root_path, rst_path)):
+                    if rst_path.startswith(self_rst_path):
+                        rst_path = rst_path[rst_path_len:]
+                    else:
+                        rst_path = '/' + rst_path
+
+                    if rst_path.endswith('.rst'):
+                        rst_path = rst_path[:-4]
+
+                    result.append(" * :doc:`./%s`" % rst_path)
+            return '\n'.join(result) + '\n'
 
     def rst_path(self):
         basename = os.path.basename(self.module.__file__).rsplit('.', 1)[0]

@@ -16,8 +16,11 @@ Welcome to SMKS_Studio's documentation!
    smks_web_service/index_manual
    .smks_autodoc
 
-Indices and tables
-==================
 
+.. toctree::
+   :caption: Indices and tables
+   :maxdepth: 1
+
+   smks_studio/.index_classes.rst
 * :ref:`modindex`
 * :ref:`search`

@@ -30,6 +30,9 @@ build the next steps of the production. For example the setup take as reference 
 
 You can validate your work with the corresponding option in the publish action or with the `Publish last version` action.
 
+.. image:: /images/reversion_example2.png
+.. image:: /images/reversion_example3.png
+
 
 Weakness
 --------
