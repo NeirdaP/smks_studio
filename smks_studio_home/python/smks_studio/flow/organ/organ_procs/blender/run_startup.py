@@ -11,12 +11,11 @@ if __name__ == '__main__':
         import os
         import logging
 
-        script_path = os.path.join(os.path.dirname(__file__), "startup.py")
+        script_path = os.path.join(os.path.dirname(__file__), "blender_scripts", "startup", "__init__.py")
         import importlib.util
         spec = importlib.util .spec_from_file_location("startup", script_path)
         startup = importlib.util.module_from_spec(spec)
         logging.getLogger("kabaret.blender").info("Loading Kabaret")
-        print("Loading Kabaret")
         spec.loader.exec_module(startup)
         startup.main()
         logging.getLogger("kabaret.blender").info("Kabaret Loaded")

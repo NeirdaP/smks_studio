@@ -1,10 +1,9 @@
 import os
-import logging
 
 from kabaret import flow
 
-from .local_job import LocalJob
-from smks_studio.flow.common.action.blender import BlenderEdit
+from .local_job import LocalJob, LocalJobLogEditAction
+from ..action.blender import BlenderEdit
 
 
 class BlenderJob(LocalJob):
@@ -29,11 +28,8 @@ class BlenderJob(LocalJob):
                 break
         return executable, blender_dir
 
-    def initialize_blender_template(self):
-        return ''
-
     def submit(self):
-        from smks_studio.flow.common.jobs.worker import blender_worker
+        from smks_studio.flow.organ.jobs.worker import blender_worker
         template = self.initialize_blender_template()
 
         command_args = [self.get_blender_exe()]
@@ -43,11 +39,10 @@ class BlenderJob(LocalJob):
         else:
             self.show_console.set(False)
 
-        if logging.getLogger('kabaret.smks_studio.blender').level == logging.DEBUG:
-            command_args.append("--debug-python")
+        command_args.append("--debug-python")
         if template:
             command_args += ["--app-template", template]
-        command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--", self.oid()]
+        command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
 
         return self._create_process(command_args)
 
@@ -55,4 +50,15 @@ class BlenderJob(LocalJob):
 class BlenderBABJob(BlenderJob):
 
     def initialize_blender_template(self):
-        return ""
+        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import shutil
+
+        blender_exe, blender_dir = self.get_blender()
+
+        template_directory = os.path.join(blender_dir, "scripts", "blender_scripts",
+                                          "bl_app_templates_system", "SMKS_BAB")
+        if os.path.isdir(template_directory):
+            shutil.rmtree(template_directory)
+
+        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
+        return "SMKS_BAB"
