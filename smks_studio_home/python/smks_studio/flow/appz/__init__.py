@@ -93,7 +93,7 @@ class Launcher(flow.Action):
         for variable in self.env_variables.mapped_items():
             env[variable.name()] = variable.value.get()
 
-        subprocess.Popen([self.exe_path.get()] + self.args.split(' '), env=env)
+        subprocess.Popen([self.exe_path.get()] + self.args.get().split(' '), env=env)
 
 
 class AddLauncher(flow.Action):
