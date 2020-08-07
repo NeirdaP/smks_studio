@@ -442,6 +442,8 @@ class ExploreEditAction(EditAction):
         path = path.replace('/', '\\')
         while path and (not os.path.exists(path) or '=' in path):
             path = os.path.dirname(path)
+            if path == os.path.dirname(path):
+                return ''
         if path and not os.path.isdir(path):
             path = os.path.dirname(path)
         return path
