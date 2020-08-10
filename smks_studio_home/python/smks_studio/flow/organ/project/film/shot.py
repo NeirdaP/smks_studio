@@ -27,7 +27,7 @@ from .polish import Polish
 
 from .shot_summaries import Summaries
 
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 from ...utils.flow_utils import SyncWithDiskAction
 
@@ -99,7 +99,7 @@ class ImageSourceFolder(Browser):
         return self.sources.path()+'/'+self.name()
 
 
-class RemoveThisShotAction(flow.Action):
+class RemoveThisShotAction(SmksAction):
 
     SHOW_IN_PARENT_INLINE = False
 
@@ -382,7 +382,7 @@ class RumbaShot(GenericShot):
     src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
 
 
-class CreateShotAction(flow.Action):
+class CreateShotAction(SmksAction):
 
     ICON = 'add'
 

@@ -14,8 +14,14 @@ rendered images are picked in a Nuke script for the composition.
 Finally, After Effects can be used to polish the final render.
 
 .. image:: /images/organ.png
+   :align: center
+
 .. image:: /images/kabaret_organ1.png
+   :align: center
+
 .. image:: /images/kabaret_organ2.png
+   :align: center
+
 
 .. toctree::
    :caption: Contents

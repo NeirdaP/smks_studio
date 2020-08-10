@@ -10,8 +10,8 @@ Globally, Kabaret build a tree of data, each node is displayed as a page which c
 
 .. image:: /images/kabaret_example.png
 
-Oid
----
+Oid/Navigation
+--------------
 
 this page display the node ``Angry`` which is the child of ``assets`` which is itself the child of ``Bank`` and so on.
 Like a file system, each element of Kabaret has an unique id corresponding to it path, for example the path of ``Angry``
@@ -21,6 +21,12 @@ This oid is displayed in the navigation bar, you can navigate within Kabaret wit
 normal click or a right click for more options.
 
 .. image:: /images/navigation_example.gif
+   :align: center
+
+
+**Notes**:
+
+ * You can unfold each section and see the children pages without changing the current oid.
 
 Home
 ----
@@ -30,6 +36,24 @@ current root. You can go back to the home with the navigation buttons, either wi
 button.
 
 .. image:: /images/kabaret_home.png
+   :align: center
+
+
+
+Map
+---
+A **Map** in Kabaret is a list, this is a special child node in which we can add many others. For example the `Bank`
+node has a Map called assets in which we can create some assets. Each element added in a Map should have a unique name
+(without special characters or spaces), most maps will ask you for a unique name (the assets for example), the others
+will generate their own names.
+
+**Notes**:
+
+ * In the navigation bar, maps are displayed with colons ':' ("assets:Angry")
+ * If needed you can access to a Map page by double clicking in its name
+
+.. image:: /images/map_example.png
+   :align: center
 
 
 Refs

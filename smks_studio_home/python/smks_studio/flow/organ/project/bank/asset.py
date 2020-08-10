@@ -28,7 +28,7 @@ from .shad_anim import ShadAnim
 from .shad_render import ShadRender
 
 
-class RemoveAssetAction(flow.Action):
+class RemoveAssetAction(SmksAction):
 
     ICON = 'delete'
 

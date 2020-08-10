@@ -351,10 +351,6 @@ You can change the following Job parameters:
         super(CompSubmitAction, self).__init__(parent, name)
         self.version.set_new_version()
 
-    def get_buttons(self):
-        self.message.set('Submit a compo job to Muster:')
-        return [self.CANCEL, self.OK, self.DRAFT]
-
     def get_shot(self):
         return self._muster_group.render.shot
 

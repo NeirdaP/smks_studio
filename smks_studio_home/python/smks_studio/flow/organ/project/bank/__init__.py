@@ -26,7 +26,7 @@ except ImportError:
     InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
 
 
-class _CreateAssetAction(flow.Action):
+class _CreateAssetAction(SmksAction):
 
     _assets = flow.Parent()
     asset_name = flow.Param('')
@@ -292,7 +292,7 @@ class AssetsChoices(flow.DynamicMap):
         return selected
 
 
-class RemoveAssetsAction(flow.Action):
+class RemoveAssetsAction(SmksAction):
 
     _assets = flow.Parent()
 
@@ -707,7 +707,7 @@ class ConfirmAction(flow.Action):
         return self.get_result()
 
 
-class RemoveBankAction(flow.Action):
+class RemoveBankAction(SmksAction):
 
     ICON = 'remove_bank'
 

@@ -3,6 +3,8 @@ to the montage section, which defined the range of the sequence, and to the cast
 this scene.
 
 .. image:: /images/sequence.png
+   :align: center
+
 
 .. toctree::
    :caption: Contents

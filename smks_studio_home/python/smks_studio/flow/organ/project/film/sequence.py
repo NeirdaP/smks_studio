@@ -9,7 +9,7 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, indexed_relation
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
 
 from smks_studio.flow.common.user import UserDepartments
 
@@ -35,7 +35,7 @@ except ImportError:
     InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
 
 
-class RemoveThisSequenceAction(flow.Action):
+class RemoveThisSequenceAction(SmksAction):
 
     SHOW_IN_PARENT_INLINE = False
 
@@ -629,7 +629,7 @@ class RumbaSequence(Sequence):
     shots = indexed_relation(flow.Child(RumbaShots), 3).ui(expanded=True)
 
 
-class CreateSequenceAction(flow.Action):
+class CreateSequenceAction(SmksAction):
 
     ICON = 'add'
 

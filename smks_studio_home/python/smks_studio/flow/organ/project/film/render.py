@@ -634,10 +634,6 @@ class RenderSubmitAction(muster_submit.SubmitAction):
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)
 
-    def get_buttons(self):
-        self.message.set('Submit a render job to Muster:')
-        return [self.CANCEL, self.OK, self.DRAFT]
-
     def get_shot(self):
         return self._muster_group.render.shot
 
