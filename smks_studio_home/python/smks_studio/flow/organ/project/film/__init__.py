@@ -155,10 +155,19 @@ class BABBlenderGroup(SmksObject, FolderMixin):
 
 
 class GlobalSettings(SmksObject):
+    """
+    * Shots Start Frame: First frame of all shots, if None (not set), shots starts at the frame defined in montage
+    * Bake Start Frame: Start frame of bake, if None (not set), the bake use the shot actual range
+    * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before
+    the actual start frame.
+    * Auto validate bake: If set to True/On, the Animation alembic cache will be validate after the bake.
+    """
     ICON = "settings"
+
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
     simulation_preroll = flow.Param(101)
+    auto_validate_bake = flow.BoolParam(True)
 
     def reset(self):
         self.shots_start_frame.set(None)

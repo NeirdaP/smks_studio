@@ -1062,14 +1062,6 @@ class Anim(ShotTask):
 
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
-
-            # OBSOLETE
-            # if self.on_validate_options.do_blast.get():
-            #     self.log.add_entry('Validate Scene', 'Submitting blast job.')
-            #     self.shot.anim.submit_blast.submit.reset()
-            #     self.shot.anim.submit_blast.submit.publish_message.set('<MAYAPY> Blast after anim validation')
-            #     self.shot.anim.submit_blast.submit.run(self.shot.anim.submit_blast.submit.WITH_LAST_PARAM)
-
             if self.on_validate_options.do_bake.get():
                 self.log.add_entry('Validate Scene', 'Submitting bake job.')
                 self.shot.bake.update_archive.submit.submit_from_anim_validation()
