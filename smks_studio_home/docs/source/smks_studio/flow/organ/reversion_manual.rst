@@ -16,6 +16,8 @@ In Organ, in the page of your work you will see its state, it can be `uninitiali
 will also have some actions like `initialise`, `publish`, `trash work`, `open history` or `steal`.
 
 .. image:: /images/reversion_example.gif
+   :align: center
+
 
 
 Versions and Validation
@@ -31,7 +33,11 @@ build the next steps of the production. For example the setup take as reference 
 You can validate your work with the corresponding option in the publish action or with the `Publish last version` action.
 
 .. image:: /images/reversion_example2.png
+   :align: center
+
 .. image:: /images/reversion_example3.png
+   :align: center
+
 
 
 Weakness

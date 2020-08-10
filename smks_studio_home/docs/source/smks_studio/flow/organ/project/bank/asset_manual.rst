@@ -4,12 +4,15 @@ mainly include modeling, rigging and shading, if needed we add to the process so
 like CFX, hairs or facial.
 
 .. image:: /images/asset_example.png
+   :align: center
+
 
 .. toctree::
    :caption: Contents
    :titlesonly:
    :maxdepth: 1
 
+   nomenclature
    .mod.rst
    .setup.rst
    .cfx.rst

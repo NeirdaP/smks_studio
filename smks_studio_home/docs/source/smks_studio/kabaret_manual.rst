@@ -21,6 +21,8 @@ This oid is displayed in the navigation bar, you can navigate within Kabaret wit
 normal click or a right click for more options.
 
 .. image:: /images/navigation_example.gif
+   :align: center
+
 
 **Notes**:
 
@@ -34,6 +36,8 @@ current root. You can go back to the home with the navigation buttons, either wi
 button.
 
 .. image:: /images/kabaret_home.png
+   :align: center
+
 
 
 Map
@@ -49,6 +53,8 @@ will generate their own names.
  * If needed you can access to a Map page by double clicking in its name
 
 .. image:: /images/map_example.png
+   :align: center
+
 
 Refs
 ----

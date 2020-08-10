@@ -4,6 +4,10 @@
 
 h1 {
     color: #9f1717;
+    text-align: center;
+    padding: 10px;
+    border-bottom: 15px solid lightgray;
+    font-size: 225%;
 }
 
 h2 {
@@ -12,6 +16,10 @@ h2 {
 
 p {
     text-align: justify;
+}
+
+.rst-content .section img {
+    text-align: center;
 }
 
 .rst-content .toctree-wrapper>p.caption, h2, h3, h4, h5, h6, legend {
@@ -53,6 +61,14 @@ p {
 .wy-menu-vertical li.toctree-l2 a {
     background: #101010;
     color: white;
+}
+
+.wy-menu-vertical li.current a:hover {
+    background: #666666;
+}
+
+.wy-menu-vertical li.current>a:hover, .wy-menu-vertical li.on a:hover {
+   background: #666666;
 }
 
 #technical-manual {

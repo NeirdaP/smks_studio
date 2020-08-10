@@ -6,6 +6,7 @@ with some flows which inherits kabaret.flow.Object. Within these flows, we find 
 bring Assets from Modelisation to Rendering.
 
 .. image:: /images/smks_studio_example.png
+   :align: center
 
 To run Smks Studio: `python -m smks_studio.gui.app`
 

@@ -12,6 +12,8 @@ Dans le Sheet du projet il y a généralement 2 feuillets principaux :
  * un pour la fabrication du film
 
 .. image:: /images/prod_g_doc_shots.png
+   :align: center
+
 
 Statuts
 ^^^^^^^
@@ -40,13 +42,19 @@ sub section for different types of asset and you can explore these folders with 
 folder.
 
 .. image:: /images/smks_prod.png
+   :align: center
+
 
 .. image:: /images/smks_prod2.png
+   :align: center
+
 
 Like preprod, prods needs files for managing task, planning, client presentations, etc... and
 you can access to these files in the `Prod` section.
 
 .. image:: /images/smks_prod3.png
+   :align: center
+
 
 .. container:: wip
 

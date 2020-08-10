@@ -10,6 +10,8 @@ In a sequence, you have three different ways to see a BAB.
   *Max Best-Of* which contains all products
 
 .. image:: /images/sequence_bab.gif
+   :align: center
+
 
 .. seealso:: :py:class:`smks_studio.flow.organ.project.film.sequence.SequenceBABPDPlayer`
 
@@ -18,7 +20,11 @@ In a sequence, you have three different ways to see a BAB.
   products you want.
 
 .. image:: /images/sequence_blender_bab.gif
+   :align: center
+
 
 * In a shot you can go to the animation and ask to see a BAB with a defined number of shots.
 
 .. image:: /images/shot_bab.gif
+   :align: center
+
