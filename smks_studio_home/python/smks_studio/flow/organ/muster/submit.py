@@ -806,7 +806,7 @@ class OpenMuster(flow.Action):
         return self._muster.open_console.run('')
 
 
-class SubmitAction(flow.Action):
+class SubmitAction(SmksAction):
 
     _muster_group = flow.Parent()
     _open_muster = flow.Child(OpenMuster)
@@ -819,7 +819,8 @@ class SubmitAction(flow.Action):
         return self._muster_group
 
     def get_buttons(self):
-        return [self.CANCEL, self.OK, self.DRAFT]
+        self.message.set('Submit a render job to Muster:')
+        return super(SubmitAction, self).get_buttons() + [self.DRAFT]
 
     def reset(self):
         '''

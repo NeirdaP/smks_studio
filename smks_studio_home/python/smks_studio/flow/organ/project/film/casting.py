@@ -141,8 +141,9 @@ class DuplicateCastingItemAction(flow.Action):
         casting = self._casting_item._casting
         casting.add_assets(self._casting_item.asset.get(), count)
         casting.touch()
-        
-class RemoveCastingItemAction(flow.Action):
+
+
+class RemoveCastingItemAction(SmksAction):
 
     ICON = 'delete'
 

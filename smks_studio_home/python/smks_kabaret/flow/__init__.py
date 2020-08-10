@@ -7,8 +7,12 @@ This module contains some Relations, basic Action/Object, and an override of flo
 import logging
 import six
 import os
+import re
 
 from kabaret import flow
+
+
+CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 
 
 class VirtualChild(flow.Child):
@@ -315,7 +319,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
 
     with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60)
+        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60).ui(label="Monkey Patch...")
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
@@ -403,8 +407,16 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 
     def _fill_ui(self, ui):
         super(SmksAction, self)._fill_ui(ui)
+
         if ui.get("tooltip") is None:
             ui["tooltip"] = self.action_brief()
+
+        if ui.get("label") is None and self.needs_dialog():
+            title = self.name().rsplit('.', 1)[-1].replace('_', ' ')
+            titles = CAP_MATCHER.findall(title)
+            if titles:
+                title = ' '.join(titles)
+            ui["label"] = title.title() + '...'
 
     def action_brief(self):
         import inspect
@@ -416,7 +428,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     with flow.group("Tech"):
-        monkey_patch = flow.Child(EditMonkeyPatch)
+        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60).ui(label="Monkey Patch...")
 
     def __init__(self, parent, name):
         super(SmksMap, self).__init__(parent, name)

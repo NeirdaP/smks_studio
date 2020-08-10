@@ -4,10 +4,10 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.values.user_value import CustomizableParam
-from smks_kabaret.flow import VirtualChild
+from smks_kabaret.flow import VirtualChild, SmksAction
 
 
-class CreateEnvAction(flow.Action):
+class CreateEnvAction(SmksAction):
 
     _environments = flow.Parent()
     environment_name = flow.Param("")
@@ -32,7 +32,7 @@ class CreateEnvAction(flow.Action):
         self._environments.touch()
 
 
-class RemoveEnvironmentsAction(flow.Action):
+class RemoveEnvironmentsAction(SmksAction):
 
     _environments = flow.Parent()
 
