@@ -32,14 +32,6 @@ class GotoCaseAction(SmksAction):
         return "Go to the corresponding Case Shot to work this asset in the animation context\n" \
                "(If it does not exist yet, it will create %s/%s/%s)" \
                % (self.CASE_TYPE, self.CASE_CATEGORY, self._get_asset().name())
-    
-    def _get_log(self):
-        return None
-        
-    def _log(self, event, message):
-        log = self._get_log()
-        if log is not None:
-            log.add_entry(event, message)
             
     def _case_category(self):
         return self.CASE_CATEGORY or self._get_asset().asset_type_name()
@@ -71,6 +63,8 @@ class GotoCaseAction(SmksAction):
         case = self.get_existing_case()
         if case is None:
             return self.root().project().oid()
+        self.ensure_case_casting(case)
+        self.ensure_case_lighting(case)
         return case.oid()
 
     def ensure_case_casting(self, shot):
@@ -108,14 +102,10 @@ class GotoCaseAction(SmksAction):
             shot = seq.shots.get_mapped(asset_name)
         except flow.MappedNameError:
             return None
-
-        self.ensure_case_casting(shot)
-        self.ensure_case_lighting(shot)
         return shot
         
     def create_case(self):
         from ..project.film import Film
-        self._log('Event', 'Creating %s Case' % (self.CASE_TYPE_NAME,))
 
         asset = self._get_asset()
         asset_name = asset.name()
@@ -138,15 +128,12 @@ class GotoCaseAction(SmksAction):
             shot = seq.shots.get_mapped(asset_name)
         except flow.MappedNameError:
             shot = seq.shots.add(asset_name)
-            self._log('Event', '%s Case Created' % (self.CASE_TYPE_NAME,))
             shot.casting.force_usable.set(True)
             shot.casting.add_asset(asset)
             
             cam = project.banks.default_cam.get()
             if cam is not None:
                 shot.casting.add_asset(cam)
-            else:
-                self._log('Event', '%s adding Cam to case, default cam not configured in bank %r ' % (self.CASE_TYPE_NAME, asset.bank.oid()))
             shot.montage.first.set(1)
             shot.montage.last.set(1)
         return shot
