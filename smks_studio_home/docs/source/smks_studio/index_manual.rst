@@ -12,7 +12,6 @@ To run Smks Studio: `python -m smks_studio.gui.app`
 
 .. toctree::
    :caption: Contents
-   :titlesonly:
    :maxdepth: 1
 
    kabaret_manual.rst

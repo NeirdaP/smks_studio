@@ -32,6 +32,9 @@ class MaxEdit(EditAction):
     EDITOR_NAME = '3DS Max'
 
     _alembic_archive = flow.Parent()
+    
+    def allow_context(self, context):
+        return False
 
     @classmethod
     def get_default_executable(cls, button):

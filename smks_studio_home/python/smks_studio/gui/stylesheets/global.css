@@ -71,6 +71,23 @@ QTextEdit, QLineEdit, QComboBox, QSpinBox, QWidget QDateTimeEdit
     border: 1px solid palette(dark);
     border-radius: 2px;
     padding: 4px;
+    min-width: 100px;
+    max-width: 800px;
+}
+
+QComboBox::drop-down {
+    border: none;
+    border-left: 1px solid palette(dark);
+}
+/*
+QComboBox::down-arrow {
+    image: url({icons.gui.sort-arrows-couple-pointing-up-and-down});
+    width: 16px;
+}
+*/
+QComboBox QListView::item:checked, QComboBox QListView::item:selected
+{
+     font-weight: bold;
 }
 
 /**********  Map  ***************/

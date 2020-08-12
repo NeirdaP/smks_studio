@@ -2,12 +2,24 @@
     max-width: unset;
 }
 
+.document > div > .section > div, .document > div > .section > p, .document > div > .section > img {
+    max-width: 70em;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.document > div > .section
+{
+    text-align: center;
+}
+
 h1 {
     color: #9f1717;
     text-align: center;
     padding: 10px;
     border-bottom: 15px solid lightgray;
     font-size: 225%;
+    margin-bottom: 20px;
 }
 
 h2 {
@@ -16,6 +28,7 @@ h2 {
 
 p {
     text-align: justify;
+    margin: 0 0 12px;
 }
 
 .rst-content .section img {
@@ -24,6 +37,8 @@ p {
 
 .rst-content .toctree-wrapper>p.caption, h2, h3, h4, h5, h6, legend {
     font-weight: unset;
+    margin: 40px 0 10px -5px;
+    text-align: left;
 }
 
 .wy-menu-vertical header, .wy-menu-vertical p.caption {
@@ -72,9 +87,11 @@ p {
 }
 
 #technical-manual {
-    border-top: solid black 2px;
-    padding: 15px;
+    border-top: solid black 3px;
+    padding: 10px 7%;
+    margin: 30px 10px;
     background: #f3e6e6;
+    max-width: unset;
 }
 
 .container.wip {
@@ -96,8 +113,34 @@ p {
     font-weight: bold;
 }
 
+.rst-content .toctree-wrapper ul li {
+    margin: 10px;
+    font-size: 120%;
+}
 
-@media screen and (min-width: 1100px) {
-    .wy-nav-content {
+
+@media screen and (min-width: 700px) {
+
+    .rst-content .section ul, .rst-content .toctree-wrapper ul, .wy-plain-list-disc, article ul {
+        max-height: 400px;
+        margin: 0;
+        padding: 10px;
+        columns: 1;
+        -webkit-columns: 1;
+        -moz-columns: 1;
+        max-width: 50%;
+        text-align: left;
+    }
+
+    #classes-index .toctree-wrapper ul {
+        max-height: unset;
+        max-width: unset;
+        columns: 3;
+        -webkit-columns: 3;
+        -moz-columns: 3;
+    }
+
+    #technical-manual .section ul {
+        max-width: 30%;
     }
 }

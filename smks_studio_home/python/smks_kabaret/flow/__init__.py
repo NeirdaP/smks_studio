@@ -91,6 +91,8 @@ class HelpAction(flow.Action):
     _parent = flow.Parent()
 
     def allow_context(self, context):
+        if context and 'sub' in context.rsplit('.', 1)[-1]:
+            return False
         try:
             if self._parent.HELP_LINK is not None:
                 return True
@@ -171,7 +173,7 @@ class SmksObjectType(flow.object.ObjectType):
 class SmksDocumented(six.with_metaclass(flow.object.ObjectType, object)):
     HELP_LINK = None
 
-    help__ = indexed_relation(flow.Child(HelpAction), 70).ui(hidden=True, label="Help")
+    help__ = indexed_relation(flow.Child(HelpAction), 70).ui(label="Help")
 
     def __init__(self, *args, **kwargs):
         super(SmksDocumented, self).__init__(*args, **kwargs)
