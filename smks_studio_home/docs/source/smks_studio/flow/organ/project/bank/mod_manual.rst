@@ -11,6 +11,36 @@ To manipulate a file in Kabaret, you have some actions either in the correspondi
 .. image:: /images/mod_example2.png
    :align: center
 
+BKSN
+^^^^
+The mod scene is the base for the asset and its content will be used until the lighting but the workflow transform
+this content to fit the other process. In particular, during the bake, the pipe filter the animation scene to get
+only meshes (removing the rigging elements) and to do this, it use some `Selection Set` to retrieve the elements which
+must be in the lighting scene. For each asset, artists have to list these elements and put it in these
+specifics `Selection Set` called BKSN. Use to the "**Add to BKSN**" action to do this, it will create the Set with
+the well formatted name.
+
+**Note**: Generally you should put all your geometries in a `transform` named "msh_grp" and put this transform in the
+BKSN.
+
+Tools
+^^^^^
+When you open Maya with kabaret, you will have a specific context according to the scene you open. Beside the kabaret
+context, you also have the **Supa Tools** where you can find useful tools for your work:
+
+.. image:: /images/supasave_example.gif
+   :align: center
+   :height: 400px
+
+* Add to BKSN: create a BKSN set, it is used by the workflow to tell what should be baked for the lighting
+* SupaSave: Publish your work from maya
+* Open Library: Open the supamonks library and use some generic assets
+
+
+* Actorize
+* Clean Mesh
+* CometRename
+
 
 Good Practice
 ^^^^^^^^^^^^^
@@ -22,23 +52,4 @@ Before publish your work please check following points:
  * Transforms to 0
  * Normals Directions
  * :doc:`Nomenclature <./nomenclature>`
-
-Tools
-^^^^^
-When you open Maya with kabaret, you will have a specific context according to the scene you open. Beside the kabaret
-context, you also have the **Supa Tools** where you can find useful tools for your work:
-
-.. image:: /images/supasave_example.gif
-   :align: center
-   :height: 400px
-
-* SupaSave: Publish your work from maya
-* Open Library: Open the supamonks library and use some generic assets
-* Add to BKSN: create a BKSN set, it is used by the workflow to tell what should be baked for the lighting
-
-
-* Actorize
-* Clean Mesh
-* CometRename
-
 

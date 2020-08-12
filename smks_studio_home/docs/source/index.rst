@@ -3,17 +3,20 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to SMKS_Studio's documentation!
-=======================================
+.. image:: /images/banner.png
+   :align: center
+
+We produce Fun
+==============
+
+Smks Studio's Documentation
+---------------------------
 
 .. toctree::
    :caption: Contents
    :maxdepth: 1
 
    smks_studio/.index
-   smks_kabaret/.index
-   sfr/.index
-   smks_web_service/index_manual
    .smks_autodoc
 
 

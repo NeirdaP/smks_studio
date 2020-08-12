@@ -35,10 +35,10 @@ CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 def make_header(module_name, manual_path=""):
     doc = ""
     if manual_path:
-        doc = '\nUser Manual\n-----------\n' \
+        doc = '\n' \
               '.. include:: %s\n\n' \
               'Technical Manual\n' \
-              '----------------\n' % manual_path
+              '^^^^^^^^^^^^^^^^\n' % manual_path
     title = module_name.rsplit('.', 1)[-1].replace("_", " ")
     titles = CAP_MATCHER.findall(title)
     if titles:
@@ -148,11 +148,11 @@ class ModuleDoc(Doc):
 """
 %s
 Module %s
-^^^^^^^%s
+#######%s
 
 .. automodule:: %s
    :show-inheritance:\n
-""" % (header, self.name, len(self.name) * '^', self.name)
+""" % (header, self.name, len(self.name) * '#', self.name)
             )
 
             if self.members:
@@ -166,17 +166,18 @@ Module %s
 
         with open(classes_path, "w") as fp:
             fp.write("""
-%s Classes
-%s========\n
+%s
+%s\n
+Classes Index
+-------------\n
 """ % (self.name, '=' * len(self.name)))
-            fp.write(self.make_toc_tree("Classes", sorted(self.all_classes(), key=lambda x: x.name), root_path))
+            fp.write(self.make_toc_tree("", sorted(self.all_classes(), key=lambda x: x.name), root_path))
 
     def make_toc_tree(self, toc_name, doc_items, root_path):
         result = ["""
-.. toctree::
-   :caption: %s
+.. toctree::%s
    :maxdepth: 1\n
-""" % toc_name
+""" % (("\n:caption: %s\n" % toc_name) if toc_name else "")
         ]
 
         self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
@@ -193,7 +194,7 @@ Module %s
         return '\n'.join(result) + '\n'
 
     def make_fake_tree(self, toc_name, doc_items, root_path):
-            result = ["\n%s\n%s\n" % (toc_name, '"' * len(toc_name))]
+            result = ["\n%s\n%s\n" % (toc_name, '*' * len(toc_name))]
 
             self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
             rst_path_len = len(self_rst_path)

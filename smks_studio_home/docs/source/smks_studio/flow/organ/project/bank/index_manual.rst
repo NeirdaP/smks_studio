@@ -6,7 +6,6 @@ and add it the assets list.
 
 .. toctree::
    :caption: Contents
-   :titlesonly:
    :maxdepth: 1
 
    .asset.rst
