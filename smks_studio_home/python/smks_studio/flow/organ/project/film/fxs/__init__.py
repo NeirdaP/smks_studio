@@ -39,7 +39,7 @@ class FxFile(ReversionFile):
     NAME = 'Undefined'
 
     _fxs = flow.Parent(1)
-    _shot = flow.Parent(3)
+    _shot = flow.Parent(4)
 
     open = flow.Child(ExtensionBasedEditAction)
 

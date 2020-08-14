@@ -504,9 +504,11 @@ class ExportToShadRender(flow.Action):
         if self.export_meshes.get():
             self._to_export = maya_utils.get_shaders_from_objects([])
         maya_utils.select(self._to_export + self._meshes)
+        export = self._to_export
+        if len(export) > 20:
+            export = "%r" % (export[:20] + ['...'])
         self.message.set("You are about to send the selection and its shading network to %s\n\nExported:%r\n\n"
-                         "Meshes:%d shapes"
-                         % (asset_scene_path, self._to_export, len(self._meshes)))
+                         "Meshes:%d shapes" % (asset_scene_path, export, len(self._meshes)))
         return [self.CANCEL, self.OK]
 
     def publish(self):
