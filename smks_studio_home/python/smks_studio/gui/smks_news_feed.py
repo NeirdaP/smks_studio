@@ -697,11 +697,17 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
     def _player_looping(self):
         if not self._media_player:
             return
-        if self._media_player.state() == self._media_player.PlayingState\
-                and self._media_player.position() >= self._media_player.duration()-180:
-            self._media_player.pause()
-            self._media_player.setPosition(30)
-            self._media_player.play()
+
+        if self._media_player.state() == self._media_player.PlayingState:
+            if not self.window().isActiveWindow():
+                self._media_player.pause()
+            elif self._media_player.position() >= self._media_player.duration()-180:
+                self._media_player.pause()
+                self._media_player.setPosition(30)
+                self._media_player.play()
+        else:
+            if self.window().isActiveWindow():
+                self._media_player.play()
 
     def on_show(self):
         self.update_news()
