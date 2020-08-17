@@ -2,11 +2,11 @@
 
 import os
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
 
 import kabaret.flow as flow
-from smks_studio.flow.organ.file.maya import MayaScene
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.common.file.maya import MayaScene
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
 FOR_CFX_NAMESPACE = 'ForCFX'
 CFX_SETUP_PREFIX = 'cfx_setup_'
@@ -29,7 +29,6 @@ class InitForCFXSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya
         from smks_studio.flow.organ.organ_procs import utils
 
@@ -154,7 +153,6 @@ class InitCFXSceneJob(MayaLocalJob):
         from smks_studio.flow.organ.organ_procs import utils
         from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from .cfx_export import CFX_EXPORT_SET
 
         for_cfx_scene = self._group.cfx_task.for_cfx
         cfx_scene = self._group.cfx_task.cfx

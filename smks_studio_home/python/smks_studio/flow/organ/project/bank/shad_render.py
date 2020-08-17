@@ -12,15 +12,14 @@ from smks_kabaret.flow import indexed_relation
 from reversion3.client import LockError
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, RunJobAction, SingleRunningJobs
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...file.reversion_file import PublishSceneAction
-from ...file.browsing.browser import Browser
-from ...file.vrak import VrakStage, VSLFile
+from smks_studio.flow.common.file.reversion_file import PublishSceneAction
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.vrak import VrakStage, VSLFile
 from ...objectslib import cases
-from ...utils.flow_utils import ActionMirror, PublishAll
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
@@ -137,7 +136,7 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
             )
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
-        utils.ensure_reversionned(filename, messager)
+        utils.ensure_reversioned(filename, messager)
         self._shad_render.log.add_entry('Initialize', 'Initialized with empty vrak stage.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
@@ -155,7 +154,7 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
         content = '# empty VLS file...'
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
-        utils.ensure_reversionned(filename, messager)
+        utils.ensure_reversioned(filename, messager)
         self._shad_render.log.add_entry('Initialize', 'Initialized with empty VSL.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:

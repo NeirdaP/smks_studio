@@ -1,14 +1,12 @@
 """
- .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-import os
 from six import string_types
 
-from kabaret import flow
 from kabaret.app import resources
 
-from smks_studio.flow.organ.project.environment_manager import EnvironmentManager
-from smks_studio.flow.organ.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
+from smks_studio.flow.common.project import SmksProject
+from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
 
 from .actions import *
@@ -185,10 +183,9 @@ class Applications(flow.Object):
         return get_default_library(self.root())
 
 
-class Appz(flow.Object):
+class Appz(SmksProject):
     applications = flow.Child(Applications)
     customs = flow.Child(Launchers)
-    environments = flow.Child(EnvironmentManager)
 
     def get_launcher_actions_oid(self):
         oid = self.applications.oid()
@@ -199,9 +196,6 @@ class Appz(flow.Object):
         actions += ["%s/%s" % (oid, action)
                     for action in self.customs.mapped_names()]
         return actions
-
-    def get_environment(self, env_name):
-        return self.environments.get_environment(env_name)
 
     def path_dirname(self):
         return r"L:\__TEMP__"

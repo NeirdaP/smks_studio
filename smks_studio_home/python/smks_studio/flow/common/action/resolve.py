@@ -40,6 +40,7 @@ class ResolveEdit(EditAction):
         paths = [
             r'D:\Blackmagic Design\DaVinci Resolve\Resolve.exe',
             r'C:\Program Files (x86)\Blackmagic Design\DaVinci Resolve\Resolve.exe',
+            r'C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe',
         ]
         for path in paths:
             if os.path.exists(path):
@@ -64,7 +65,7 @@ class ResolveEditor(AbstractEditor):
         return extension.lower() in ('xml', 'fcpxml', 'edl')
 
     def get_executable(self):
-        return ResolveEdit.get_default_executable()
+        return ResolveEdit.get_default_executable('')
     
     def get_environment_dict(self, for_rendering=False):
         env = ResolveEnv(os.environ.copy())

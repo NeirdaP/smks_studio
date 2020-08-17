@@ -10,7 +10,7 @@ import re
 try:
     import nuke
 except ImportError:
-    pass # not executed in nuke
+    pass  # not executed in nuke
 from qtpy import QtGui, QtCore, QtWidgets
 
 from . import read_check

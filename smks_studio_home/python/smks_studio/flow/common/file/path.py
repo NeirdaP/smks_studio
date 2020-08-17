@@ -2,6 +2,7 @@
 import os
 import logging
 
+from kabaret import flow
 
 class PathMixin(object):
     '''
@@ -52,6 +53,13 @@ class PathMixin(object):
         
     def path(self):
         return os.path.join(self.path_dirname(), self.path_basename())
+
+    def repo_path(self):
+        repo_root, repo_path = self.root().project().get_repo_path(self.path())
+        return os.path.join(repo_root, repo_path)
+
+    def rvs_path(self):
+        return self.path().replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
 
     def path_exists(self):
         return os.path.exists(self.path())
@@ -153,3 +161,28 @@ class FolderMixin(PathMixin):
     
     def _path_create_leaf(self, path):
         os.makedirs(path)
+
+
+class AddFolderAction(flow.Action):
+    _parent_folder = flow.Parent()
+
+    folder_name = flow.Param("")
+
+    CANCEL, OK = 'Cancel', 'Create'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Create new folder in %r" % self._parent_folder.path())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        new_path = os.path.join(self._parent_folder.path(), self.folder_name.get())
+        if os.path.isdir(new_path):
+            self.message.set("<font color='#F05656'>The folder %r already exists</font>" % new_path)
+            return self.get_result(close=False)
+        os.makedirs(new_path)
+        self._parent_folder.touch()

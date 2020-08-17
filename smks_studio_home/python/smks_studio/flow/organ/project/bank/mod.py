@@ -8,14 +8,14 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
-from ...action.maya_client_actions import (
+from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
 )
 from ...event_log import EventLog
 
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
-from ...jobs.local_job import MayaLocalJob
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 # smks_studio.organ imports
 
 
@@ -107,11 +107,8 @@ class ModUnitTest(MayaLocalJob):
     _mod = flow.Parent()
 
     def run_job(self, worker):
-        import os
         import logging
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')

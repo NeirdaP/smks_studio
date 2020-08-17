@@ -6,7 +6,6 @@ This section has been built around Nuke
 # lib imports
 
 import os
-import json
 import logging
 import contextlib
 
@@ -17,16 +16,15 @@ from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllCh
 from .shot_task import ShotTask
 from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
 from ...event_log import EventLog
-from ...file.browsing.browser import Browser
-from ...file.nuke import NukeScript
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.nuke import NukeScript
 from ...muster import submit as muster_submit
 from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.organ.jobs.local_job import NukeLocalJob, SingleRunningJobs, RunJobAction
-from ...action.nuke_client_actions import NukeContextTools, NukeToolActionScript
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.flow.common.jobs.local_job import NukeLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools, NukeToolActionScript
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 
 class CompInputChoices(flow.values.MultiChoiceValue):
@@ -677,7 +675,7 @@ class InitCompJob(NukeLocalJob):
 
     def create_read_nodes(self, worker, nuke, nodes, group_label, x, y, width, height, margins,
                           group_color=None, font_size=None):
-        from smks_studio.flow.organ.utils import color
+        from smks_studio.utils import color
 
         backdrop = nuke.createNode('BackdropNode')
         backdrop['label'].setValue(group_label)

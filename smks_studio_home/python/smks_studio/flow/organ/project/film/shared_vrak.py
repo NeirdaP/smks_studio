@@ -6,8 +6,8 @@ from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
-from ...file.path import FolderMixin
-from ...file.vrak import VrakStage
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.vrak import VrakStage
 
 
 class GenericExtraVrak(VrakStage):

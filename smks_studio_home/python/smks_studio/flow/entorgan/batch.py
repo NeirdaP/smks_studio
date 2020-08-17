@@ -3,9 +3,9 @@ import os
 
 from kabaret import flow
 
-from smks_studio.flow.organ.file.file import FolderMixin
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, RunJobAction, Jobs
-from smks_studio.flow.organ.utils.python import get_call_script
+from smks_studio.flow.common.file.file import FolderMixin
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, RunJobAction, Jobs
+from smks_studio.utils.python import get_call_script
 
 from .script_file import PythonScript
 

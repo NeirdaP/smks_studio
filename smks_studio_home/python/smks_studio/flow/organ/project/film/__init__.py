@@ -3,7 +3,6 @@ The Film Module list all steps of a shot which are mainly Animation, Lighting an
 """
 
 # lib imports
-import os
 
 import kabaret.flow as flow
 
@@ -14,18 +13,18 @@ from ..settings import ImageSettings, MayaSettings, \
     LightingRenderSettings, CompoRenderSettings, Settings
 
 from ..bank import FilmBank
-from ...file.path import FolderMixin
-from ...file.blender import BlenderScene
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.blender import BlenderScene
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
 from .batch import Deliveries
-from ...file.reversion_file import ReversionFile
-from ...file.video import QuickTime
+from smks_studio.flow.common.file.reversion_file import ReversionFile
+from smks_studio.flow.common.file.video import QuickTime
 
-from ...file.browsing.browser import BABPDPlayer, BABImageType
-from ...action.blender import BABBlenderEdit, BABBlenderContext
+from smks_studio.flow.common.browsing.browser import BABImageType
+from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 
-from ...utils.flow_utils import SyncWithDiskAction
+from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 
 class CreateEditCutAction(flow.Action):
@@ -99,23 +98,7 @@ class MakeMovContext(BABBlenderContext):
     _bab_group = flow.Parent(2)
 
     def load(self):
-        import tempfile
-        import logging
-        import bpy
-
-        settings = self._bab_action.get_settings()
-        self.apply_settings(settings)
-
-        bab_movie = self._bab_group.bab_movie
-        bpy.context.scene.render.filepath = bab_movie.filename.get()
-        bab_movie.do_add_to_reversion()
-        frames_count = bpy.context.scene.frame_end - bpy.context.scene.frame_start
-        print("\nMakeMov: Exporting %r frames to %r "
-                                                  % (frames_count, bpy.context.scene.render.filepath))
-        bpy.ops.render.render(animation=True, use_viewport=False)
-        logging.getLogger('kabaret.blender').info("MakeMov: %r frames Exported to %r "
-                                                  % (frames_count, bpy.context.scene.render.filepath))
-        bab_movie.do_publish("Creating BAB Movie", True)
+        pass
 
 
 class MakeMovFromBlenderBAB(FilmBABBlenderEdit):

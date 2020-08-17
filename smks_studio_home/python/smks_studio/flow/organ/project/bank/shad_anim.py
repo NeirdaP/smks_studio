@@ -13,18 +13,17 @@ from smks_kabaret.flow import SmksObject
 
 # kabaret.flow.objects imports
 
-from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction,\
-    MayaToolActionScript, SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaToolActionScript
 
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
-from ...file.alembic import AlembicArchive
-from ...file.rumba import RumbaNode
+from smks_studio.flow.common.file.alembic import AlembicArchive
+from smks_studio.flow.common.file.rumba import RumbaNode
 from ...event_log import EventLog
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
+from smks_studio.utils.python import get_call_script
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     SingleRunningJobs, RunJobAction
 
 
@@ -369,7 +368,7 @@ class ActorStaticCache(AlembicArchive):
         return self._actor_parent.asset.name() + '-Static_Cache.abc'
 
     def _fill_ui(self, ui):
-        ui['hidden'] = not self.exists.get() and not self.is_reversionned.get() \
+        ui['hidden'] = not self.exists.get() and not self.is_reversioned.get() \
                        or not self._actor_parent.use_static_cache.get()
 
 

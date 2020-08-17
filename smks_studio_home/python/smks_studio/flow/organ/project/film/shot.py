@@ -5,20 +5,18 @@ Shot Module
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import indexed_relation
-
 # smks_studio.flow.organ imports
-from ...file.reversion_file import PublishScenesAction
-from ...file.path import FolderMixin
-from ...file.browsing.browser import Browser
-from ...action.edit_action import ExploreEditAction
+from smks_studio.flow.common.file.reversion_file import PublishScenesAction
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
 from ..cloning import CloneAction
 
 from .casting import Casting
 from .anim import Anim, RumbaAnim
-from .anim_bake import AnimBake, RumbaBake, RumbaInputs
+from .anim_bake import AnimBake, RumbaBake
 from .lighting import Lighting
 from .fxs import Fxs
 from .comp import Comp
@@ -29,7 +27,7 @@ from .shot_summaries import Summaries
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
-from ...utils.flow_utils import SyncWithDiskAction
+from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 
 class Montage(SmksObject):

@@ -9,40 +9,6 @@ import os
 import nuke
 
 
-def install():
-    nuke.addOnScriptLoad(on_script_load)
-
-
-def on_script_load():
-    import smks.named
-    path = nuke.root()['name'].value()
-    named = smks.named.Store.from_path(path)
-
-    settings = get_settings(named)
-    apply_settings(settings)
-
-
-def get_settings(named):
-    import smks.named
-    proj = smks.named.Project.from_env()
-    
-    if named is None:
-        settings = proj.settings()
-        format_name = '%s: default' % proj.name
-    else:
-        film = named.find_key('Film')
-        if film is not None:
-            settings = film.settings()
-            format_name = '%s: %s' % (proj.name, film.name)
-        else:
-            settings = proj.settings()
-            format_name = '%s: default' % proj.name
-            
-    settings['Nuke_User_Away'] = proj / 'AWAY' / 'Users' / os.environ['USERNAME'] / 'Nuke'
-    settings['Nuke_Format_Name'] = format_name
-    return settings
-
-
 def apply_settings(settings):
     frame_rate = settings.get('FrameRate') or 25
     nuke.root()['fps'].setValue(frame_rate)

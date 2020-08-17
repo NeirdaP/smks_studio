@@ -1,5 +1,8 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 from __future__ import absolute_import
-import logging
 # lib imports
 
 import kabaret.flow as flow
@@ -8,15 +11,15 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from .reversion_file import ReversionFile
-from ..action.maya import MayaEdit
-from ..action.edit_action import TextEditorsAction
+from smks_studio.flow.common.action.maya import MayaEdit
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
 
 class MayaScene(ReversionFile):
 
     ICON = 'maya'
 
-    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
+    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya').ui(hidden=True)
 
     def path_extension(self):
         return 'ma'

@@ -8,7 +8,7 @@ from collections import OrderedDict
 import kabaret.flow as flow
 from kabaret.app import resources
 
-from ...organ.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 
 DEFAULT_LIBRAIRIES = "/Supalib/libraries"

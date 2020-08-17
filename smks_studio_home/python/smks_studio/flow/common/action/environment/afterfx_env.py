@@ -1,10 +1,13 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 import logging
 
 from kabaret import flow
 
-from . import EditorEnvironments, Environment
-from .manager import register_predefined_environments
+from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
 
 
 class AddAfterFXEnvironment(flow.Action):
@@ -39,38 +42,41 @@ class AddAfterFXEnvironment(flow.Action):
         return self.get_result(goto=env.oid())
 
 
-@register_predefined_environments
 class AfterFXEnvironments(EditorEnvironments):
 
-    NAMESPACE = 'AfterFX'
+    NAMESPACE = "AfterFX"
 
     create_environment = flow.Child(AddAfterFXEnvironment)
 
-    @classmethod
-    def environment_type(cls):
+    def environment_type(self):
         return AfterFXEnvironment
 
-    def add_default_environment(self):
-        env = self.add("Default")
-        env.version.set("CC 2019")
-        self.touch()
+
+class PhotoshopEnvironments(EditorEnvironments):
+
+    NAMESPACE = "Photoshop"
+
+    create_environment = flow.Child(AddAfterFXEnvironment)
+
+    def environment_type(self):
+        return PhotoshopEnvironment
 
 
-class AfterFXEnvironment(Environment):
-
-    version = flow.Param("CC 2019", value_type=Environment.version.related_type)
-
-    def __init__(self, parent, name):
-        super(AfterFXEnvironment, self).__init__(parent, name)
+class AdobeEnvironment(Environment):
+    DEFAULT_VERSION = "2020"
+    _EXE = ""
+    _LONG_NAME = "*"
 
     def install_folder_name(self):
-        return os.path.join("Adobe\Adobe After Effects")
+        return os.path.join("Adobe", "Adobe %s" % self._LONG_NAME)
 
     def executable_name(self):
-        return os.path.join('Support Files', 'AfterFX.exe')
+        if not self._EXE:
+            raise NotImplementedError("Cannot find executable name")
+        return self._EXE
 
     def install(self):
-        print "Nothing to install"
+        logging.getLogger('kabaret.organ.adobe').debug("Nothing to install")
 
     def empty_file_content(self, filename):
         import datetime
@@ -79,3 +85,14 @@ class AfterFXEnvironment(Environment):
             "//Last modified: %s\n"
         file_content = file_content % (filename, datetime.datetime.now().isoformat().replace('T', ' '))
         return file_content
+
+
+class AfterFXEnvironment(AdobeEnvironment):
+    _EXE = "Support Files/AfterFX.exe"
+    _LONG_NAME = "After Effects"
+
+
+class PhotoshopEnvironment(AdobeEnvironment):
+    _EXE = "Photoshop.exe"
+    _LONG_NAME = "Photoshop"
+

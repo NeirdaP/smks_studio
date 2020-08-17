@@ -205,7 +205,7 @@ class Entry(object):
                         seq.add_frame(entry.frame_number)
                 else:
                     files.append(entry)
-            content = seqs.values()+files
+            content = list(seqs.values()) + files
             return content
         
         return []

@@ -646,7 +646,7 @@ class RvsPath(object):
         self.filename = None
         self.more = None
 
-        self._is_reversionned = None
+        self._is_reversioned = None
 
     def _ensure_splitted(self):
         if self.dir is not None:
@@ -654,14 +654,14 @@ class RvsPath(object):
         try:
             self.dir, more = self.path.split('/.rvs/')
         except:
-            # this is the path of a reversionned file
+            # this is the path of a reversioned file
             self.dir, self.base = os.path.split(self.path)
             try:
                 self.version, self.base = self.base.split('=', 1)
             except:
                 pass
         else:
-            # this is a path inside a reversionned file
+            # this is a path inside a reversioned file
             chunks = more.split('/')
             self.base = chunks.pop(0)
             self.sub_type = chunks.pop(0)
@@ -1084,13 +1084,13 @@ class RvsFs(Operations):
             # fallback to default error:
             return self._fallback_mkdir(path, mode)
             
-        # Is it a attempt to activate reversionning?
+        # Is it a attempt to activate reversioning?
         dir, base = os.path.split(path)
         if dir.endswith('/.rvs'):
             dir = os.path.dirname(dir)
             to_reversion = dir+'/'+base
             if os.path.exists(to_reversion):
-                # it is a command to activate reversionning
+                # it is a command to activate reversioning
                 self._logger.debug('Adding to reversion: %s', to_reversion)
                 login = self.get_user_login()
                 rvs = RvsItem(login, dir, base)

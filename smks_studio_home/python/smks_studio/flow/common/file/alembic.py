@@ -1,3 +1,7 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 # lib imports
 
 import kabaret.flow as flow
@@ -5,8 +9,9 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
     
 from .reversion_file import ReversionFile
-from ..action.alembic import AlembitchEdit
-from ..action.maya import MayaEdit
+from smks_studio.flow.common.action.alembic import AlembitchEdit
+from smks_studio.flow.common.action.maya import MayaEdit
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 
 class MayaAlembicEdit(MayaEdit):
@@ -23,29 +28,38 @@ class LoadAlembicAction(flow.Action):
 
     @classmethod
     def load_alembic(cls, path):
-        import maya.cmds
-        maya.cmds.AbcImport(path, mode="import", fitTimeRange=True, setToStartFrame=True)
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import print_message
+        maya_utils.import_alembic_cache(path, None, '', print_message)
 
     def needs_dialog(self):
         return False
     
     def run(self, button):
-        path = self._archive.get_direct_read_path()
+        path = self._archive.path()
         LoadAlembicAction.load_alembic(path)
         return self.get_result()
-    
-class MayaContext(flow.Object):
-    
+
+
+class AlembicMayaContext(MayaContext):
+
+    _archive = flow.Parent()
+
     load_alembic = flow.Child(LoadAlembicAction)
+
+    def on_maya_load(self):
+        path = self._archive.path()
+        LoadAlembicAction.load_alembic(path)
+
     
 class AlembicArchive(ReversionFile):
 
     ICON = 'alembic'
 
-    alembitch = flow.Child(AlembitchEdit).ui(label='Play in Alembitch')
+    alembitch = flow.Child(AlembitchEdit).ui(label='Play in Alembitch', hidden=True)
     
     maya = flow.Child(MayaAlembicEdit).ui(label='Open with Maya')
-    _maya_context = flow.Child(MayaContext)
+    _maya_context = flow.Child(AlembicMayaContext)
     
     def get_maya_context(self):
         return self._maya_context

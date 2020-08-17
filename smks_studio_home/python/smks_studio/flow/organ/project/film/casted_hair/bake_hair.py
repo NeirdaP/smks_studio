@@ -8,8 +8,8 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 from ..casted_task import CastedTaskFolder
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.utils.python import get_call_script
 
 
 # smks_studio.flow.organ imports
@@ -17,22 +17,8 @@ from ....utils.python import get_call_script
 
 def bake_hair(worker, log_filename, asset_type, asset_name, asset_namespace, maya_settings,
               hair_scene, export_path, vrak_basename, also_validate):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
-    NB_STEPS = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Baking Hair.')
-    assets_module.bake_hair(
-        asset_type, asset_name, asset_namespace, maya_settings,
-        hair_scene, export_path, vrak_basename,
-        also_validate, worker.message
-    )
-    
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    if also_validate:
-        worker.action.do_validated_hair_cache()
+    worker.message("Obsolete Functions")
+
 
 class BakeHairJob(MayaLocalJob):
     

@@ -11,11 +11,11 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 
 # smks_studio.flow.organ imports
-from ...file.reversion_file import PublishScenesAction, ReversionFile
-from ...file.path import FolderMixin
-from ...file.browsing.browser import Browser
-from ...action.edit_action import ExtensionBasedEditAction
-from ...jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
+from smks_studio.flow.common.file.reversion_file import PublishScenesAction, ReversionFile
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 
 from ..cloning import CloneAction
 
@@ -399,6 +399,8 @@ class Asset(SmksObject, FolderMixin):
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
+    
+    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
@@ -460,11 +462,11 @@ class Asset(SmksObject, FolderMixin):
                 self.bank.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
 
         try:
-            self.asset_cofig
+            self.asset_config
         except AttributeError:
             pass
         else:
-            self.asset_cofig.has_hair.set(self.fx_setup.hair.scene.exists.get())
+            self.asset_config.has_hair.set(self.fx_setup.hair.scene.exists.get())
 
         logger(" Sync Settings of", self.oid(), "done")
 

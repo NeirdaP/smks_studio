@@ -4,10 +4,10 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from ...file.vrak import VrakStage
-from ...file.alembic import AlembicArchive
-from ...file.maya import MayaScene
-from ...file.reversion_file import ReversionFolder
+from smks_studio.flow.common.file.vrak import VrakStage
+from smks_studio.flow.common.file.alembic import AlembicArchive
+from smks_studio.flow.common.file.maya import MayaScene
+from smks_studio.flow.common.file.reversion_file import ReversionFolder
 from ...task import Task
 
 

@@ -100,7 +100,8 @@ table = {}
 for form in letterforms:
     if '|' in form:
         table[form[-2]] = form[:-3].split('|')
-ROWS = len(table.values()[0])
+ROWS = len(next(iter(table.values())))
+
 
 def get(text):
     ret = []
@@ -110,6 +111,7 @@ def get(text):
         ret.append('\n')
     ret.append('\n')
     return ''.join(ret)
+
 
 if __name__ == '__main__':
     print (get('Dee ! :D'))

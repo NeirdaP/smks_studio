@@ -31,7 +31,12 @@ class VrakEnv(object):
         import smks_studio
         self._env['SMKS_STUDIO_HOME'] = os.path.normpath(
             os.path.join(smks_studio.__file__, '..', '..')
-        ) 
+        )
+        smks_python_home = self._env['SMKS_STUDIO_HOME']
+        python_path = self._env.get('PYTHONPATH', '').split(';')
+        if smks_python_home not in python_path:
+            python_path.append(smks_python_home)
+            self._env['PYTHONPATH'] = ';'.join(python_path)
 
     def setup(self):
         logging.getLogger('kabaret.smks_studio.resolve').debug('Setting Up %s Environment...' % self.__class__.__name__)
@@ -78,12 +83,15 @@ class VrakEdit(EditAction):
     def _get_edited_object(self):
         return self._stage
 
+    def _get_executable(self, button):
+        return sys.executable
+
     def _get_command_args(self, button):
 
         args = [
             '-c', (
                 'import sys, os; '
-                'sys.path = [ p for p in sys.path if "Maya" not in p ]; ' # ugly workaround for Flak to work after maya launched
+                'sys.path = [ p for p in sys.path if "Maya" not in p ]; '
                 'import slop.gui.standalone as GUI; '
                 'GUI.main("Vrak", %r)' % (
                     [self._get_edited_path(button)]
@@ -97,13 +105,14 @@ class VrakEdit(EditAction):
 class VrakEditor(AbstractEditor):
     
     LABEL = 'Vrak'
+    EDITOR_NAME = 'Vrak'
 
     @classmethod
     def accepts_extension(cls, extension):
         return extension in ('vrak',)
 
     def get_executable(self):
-        exe = sys.executable#.replace('w.exe', '.exe')
+        exe = sys.executable
         exe = os.environ.get('python_exe', exe) or exe
         return exe
 

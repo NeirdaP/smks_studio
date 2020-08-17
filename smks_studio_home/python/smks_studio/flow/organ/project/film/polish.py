@@ -6,11 +6,11 @@ import kabaret.flow as flow
 
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 # smks_studio.flow.organ imports
-from ...file.browsing.browser import Browser
-from ...file.reviewable import ReviewableFolder
-from ...file.afterfx import AfterFXScript, InitializeScriptAction
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScriptAction
 
-from ...utils.flow_utils import ActionMirror, OnValidateOptions, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions, PublishAll
 
 from .shot_task import ShotTask
 from ...event_log import EventLog

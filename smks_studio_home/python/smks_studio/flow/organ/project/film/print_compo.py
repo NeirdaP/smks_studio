@@ -6,9 +6,6 @@ This section has been built around Nuke
 # lib imports
 
 import os
-import json
-import logging
-import contextlib
 
 import kabaret.flow as flow
 
@@ -17,14 +14,13 @@ from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllCh
 from .shot_task import ShotTask
 from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
 from ...event_log import EventLog
-from ...file.browsing.browser import Browser
-from ...file.photoshop import PhotoshopDocument
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.photoshop import PhotoshopDocument
 
-from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
 
 # smks_studio.flow.organ imports
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror, PublishAll
 
 
 class CompInputChoices(flow.values.MultiChoiceValue):
@@ -363,9 +359,6 @@ class PrintComp(ShotTask):
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary
-
-    def _sync_with_disk(self, logger, recursive=False):
-        self.muster_render_jobs._sync_from_last_job(logger)
 
     @classmethod
     def departments(cls):

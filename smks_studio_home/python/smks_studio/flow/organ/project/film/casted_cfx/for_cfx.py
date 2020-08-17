@@ -7,8 +7,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
 from ..casted_task import CastedTaskMayaScene
 
@@ -16,19 +15,7 @@ from ..casted_task import CastedTaskMayaScene
 
 def init_for_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene,
                        anim_archive_read_path, filter_attr_name, filter_attr_values):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
-    NB_STEPS = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Initializing For-CFX Scene.')
-    assets_module.init_for_cfx_scene(
-        maya_settings, for_cfx_scene, anim_archive_read_path, filter_attr_name, filter_attr_values, worker.message
-    )
-
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_for_cfx_scene()
+    worker.message("Obsolete Job")
 
 
 class InitForCFXSceneJob(MayaLocalJob):

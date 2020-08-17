@@ -3,7 +3,6 @@ Lighting module
 """
 
 import os
-import sys
 import shutil
 import logging
 
@@ -14,16 +13,14 @@ from smks_studio.utils.html import error_message
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
-from ...file.vrak import VrakStage
-from ...file.browsing.browser import PDPlayer
+from smks_studio.flow.common.file.vrak import VrakStage
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
-from ...utils.python import get_call_script
-from ...utils.process import watch_process
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.process import watch_process
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
-from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
 from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoice, LayerChoice
 
 
@@ -920,7 +917,6 @@ class ExportCameraData(flow.Action):
     def run(self, button):
         import subprocess
         import threading
-        import sys
         import os
 
         choices = self.exr_folder.choices()
@@ -1081,7 +1077,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
     message = flow.Param('').ui(editor='textarea', editable=False, html=True)
     to_mod = flow.Param(True).ui(editor="bool", editable=False)
     to_setup = flow.Param(True).ui(editor="bool", editable=False)
-
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
@@ -1222,9 +1218,7 @@ class LightingUnitTest(MayaLocalJob):
     def run_job(self, worker):
         import tempfile
         import logging
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -1367,7 +1361,6 @@ class Lighting(ShotTask):
 
     def unit_test(self):
         import logging
-        import time
 
         logger = logging.getLogger('kabaret.organ.mod.test')
 

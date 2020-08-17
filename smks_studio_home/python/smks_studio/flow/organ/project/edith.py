@@ -7,14 +7,14 @@ from smks_kabaret.flow import SmksObject, SmksMap
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 
 # smks_studio.flow.organ imports
-from ..action.edit_action import ExploreEditAction
-from ..file.browsing.browser import FolderBrowser
-from ..file.path import FolderMixin
-from ..file.afterfx import AfterFXScript, InitializeScriptAction
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.browsing.browser import FolderBrowser
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScriptAction
 
-from ..utils.flow_utils import SyncWithDiskAction
+from smks_studio.utils.flow_utils import SyncWithDiskAction
 
-from smks_studio.flow.organ.file.video import ConvertVideo, VideoPlayerChoice
+from smks_studio.flow.common.file.video import ConvertVideoAction, ConvertVideo, VideoPlayerChoice
 from .settings import Settings
 
 from smks_studio.flow.organ.project.film.shot import Shot
@@ -654,59 +654,6 @@ class Cuts(flow.Map, FolderMixin):
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
 
 
-class ExportDeliveryAction(flow.Action):
-
-    _edit = flow.Parent()
-
-    export_folder = flow.Param("")
-    export_name = flow.Param("")
-
-    CANCEL, OK = "Hmmm finally, Don't do that", "Time to Export !"
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        import os
-        from datetime import datetime
-
-        self.export_folder.set(datetime.now().strftime("Export_%y_%m_%d__%H_%M"))
-
-        if not self.export_name.get():
-            frame_rate = self._edit.settings.image.frame_rate.get()
-            render_folder = self._edit.render_folder.get_valid_filename()
-            try:
-                seconds = len([filename for filename in os.listdir(render_folder)
-                               if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
-            except OSError:
-                seconds = 0
-            mins, seconds = int(seconds / 60), seconds % 60
-            self.export_name.set("%s_Master[%sx%s_%02dmin%02ds].mov" % (
-                                     self._edit.name(),
-                                     self._edit.settings.image.width.get(),
-                                     self._edit.settings.image.height.get(),
-                                     mins, seconds
-                                 ))
-        self.message.set("Make a delivery package from:")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import os
-
-        if button == self.CANCEL:
-            return
-
-        folder = os.path.join(self._edit.export_folder.path.get(), self.export_folder.get())
-        export_path = os.path.join(folder, self.export_name.get())
-        frame_rate = self._edit.settings.image.frame_rate.get()
-
-        ConvertVideo.convert_sequences(self._edit.render_folder.get_valid_filename(), frame_rate, export_path,
-                                       output_format=self.output_format.get_format(),
-                                       output_codec=self.output_codec.get_codec(),
-                                       sound_file=self._edit.sound_file.get())
-        self._edit.export_folder.touch()
-
-
 class CutChoice(flow.values.ChoiceValue):
     _edit = flow.Parent(2)
 
@@ -733,7 +680,7 @@ class OpenLastRender(flow.Action):
         return [self.CANCEL, self.OK]
 
     def find_last(self):
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
         last_date = 0
         last = ''
         for root, folder, files in os.walk(self.cut.get_cut().render.path.get()):

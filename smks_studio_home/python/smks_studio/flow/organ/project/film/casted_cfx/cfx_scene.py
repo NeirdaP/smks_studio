@@ -7,11 +7,10 @@ from smks_kabaret.flow import SmksObject, SmksAction
 import kabaret.flow as flow
 from ..blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
-from ....action.edit_action import ExploreEditAction
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....action.maya_client_actions import MayaContext, SupaSaveClientAction
-from ....file.browsing.browser import PDPlayer, VLC, MrViewerBABs
-from ....utils.python import get_call_script
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, SupaSaveClientAction
+from smks_studio.flow.common.browsing.browser import PDPlayer, VLC, MrViewerBABs
 
 from smks_studio.flow.organ.project.film import anim
 
@@ -23,19 +22,7 @@ FOR_CFX_NAMESPACE = 'ForCFX'
 
 
 def init_cfx_scene(worker, log_filename, maya_settings, for_cfx_scene, cfx_scene, first, last):
-
-    from smks_studio.flow.organ.organ_procs import assets as assets_module
-
-    nb_steps = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, nb_steps, 'Initializing CFX Scene.')
-    assets_module.open_new_scene(cfx_scene, maya_settings, worker.message)
-
-    assets_module.init_cfx_scene(
-        for_cfx_scene, FOR_CFX_NAMESPACE, cfx_scene, first, last, worker.message
-    )
-    worker.set_progress(3, nb_steps, 'End.')
+    worker.worker("Obsolete Job")
 
 
 class InitCFXSceneJob(MayaLocalJob):

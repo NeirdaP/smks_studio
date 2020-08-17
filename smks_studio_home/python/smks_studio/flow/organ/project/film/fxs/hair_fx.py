@@ -3,12 +3,9 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
-from smks_studio.flow.organ.utils.flow_utils import ActionMirror
+from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.organ.file.path import FolderMixin
-from smks_studio.flow.organ.project.film.casting import FXCasting
-
-from smks_studio.flow.organ.project.film.anim import ShowPlayBlastManager
+from smks_studio.flow.common.file.path import FolderMixin
 
 from .fx_task import FXTask
 from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools

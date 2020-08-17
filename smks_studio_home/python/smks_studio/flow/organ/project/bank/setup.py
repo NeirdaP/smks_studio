@@ -13,17 +13,17 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import (
+from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, OpenLibraryBrowserAction,
-    SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
+    AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction
 )
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from ...objectslib import cases
 
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.python import get_call_script
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
 # smks_studio.organ imports
 
@@ -443,11 +443,8 @@ class SetupUnitTest(MayaLocalJob):
     _setup = flow.Parent()
 
     def run_job(self, worker):
-        import os
         import logging
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -531,8 +528,6 @@ class Setup(AssetTask):
         return summary
 
     def unit_test(self):
-        import os
-        import subprocess
         import logging
 
         logger = logging.getLogger('kabaret.organ.mod.test')

@@ -173,7 +173,7 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
 
     if not os.path.isfile(setup_filename):
         maya.save_scene(messager)
-        utils.ensure_reversionned(setup_filename, messager)
+        utils.ensure_reversioned(setup_filename, messager)
     maya.import_file(body_template, '', messager, preserve_references=True)
     maya.save_scene(messager)
 
@@ -195,7 +195,7 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     maya.open_new_scene(shad_anim_scene, maya_settings, messager)
     if not os.path.isfile(shad_anim_scene):
         maya.save_scene(messager)
-        utils.ensure_reversionned(shad_anim_scene, messager)
+        utils.ensure_reversioned(shad_anim_scene, messager)
     maya.add_reference(setup_scene, 'Setup', messager)
     
     try:
@@ -362,7 +362,7 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
 
     if not os.path.isfile(lighting_scene):
         maya.save_scene(messager)
-        utils.ensure_reversionned(lighting_scene, messager)
+        utils.ensure_reversioned(lighting_scene, messager)
 
     maya.activate_vray(messager)
     maya.create_global_render_layer('VRAK', messager)

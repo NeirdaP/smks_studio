@@ -13,9 +13,9 @@ from .for_cfx import InitForCFXSceneGroup, ForCFXScene
 from ..casted_task import CastedTask
 # smks_studio.flow.organ imports
 from ....event_log import EventLog
-from ....utils.html import HtmlInfoLine
+from smks_studio.utils.html import HtmlInfoLine
 
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
 
 class OnValidateCfxSceneParams(SmksObject):
@@ -30,6 +30,9 @@ class InitCFXAction(SmksAction):
     ICON = 'init-file'
 
     _cfx = flow.Parent()
+
+    def allow_context(self, context):
+        return False
 
     def needs_dialog(self):
         return True
@@ -112,6 +115,8 @@ class CastedAssetCFXTask(CastedTask):
     ICON = 'cfx'
     _shot = flow.Parent(3)
 
+    obsolete = flow.Label("<h3><b> Obsolete Task </b></h3>")
+
     with flow.group('config'):
         active = flow.Param(False).ui(editor="bool")
         preroll = flow.Param(50)
@@ -125,10 +130,10 @@ class CastedAssetCFXTask(CastedTask):
     update_cfx_cache = flow.Child(UpdateCFXAction).ui(hidden=True)
 
     cfx = flow.Child(CFXScene)
-    blast = flow.Child(CFXPlayBlastGroup)
+    blast = flow.Child(CFXPlayBlastGroup).ui(hidden=True)
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
-    cfx_export = flow.Child(CFXExportCache)
-    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
+    cfx_export = flow.Child(CFXExportCache).ui(hidden=True)
+    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams).ui(hidden=True)
 
     last_init_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
     last_export_job = flow.Child(GoToLastExportJobAction).ui(hidden=True)
@@ -204,4 +209,3 @@ class CastedAssetCFXTask(CastedTask):
         if rvs_file == self.cfx_export:
             if self.on_validate_cfx_options.update_shot_cook.get():
                 self.log.add_entry('Validate Cfx Archive', 'Update cook')
-                self.update_cook()

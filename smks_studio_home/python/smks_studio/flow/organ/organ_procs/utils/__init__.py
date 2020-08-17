@@ -37,22 +37,22 @@ def get_rvs(path, messager):
     return rvs_client
 
 def get_locked(path, messager):
-    '''Returns (bool:locked, str_or_None:by_login, bool:is_reversionned)'''
+    '''Returns (bool:locked, str_or_None:by_login, bool:is_reversioned)'''
     rvs = get_rvs(path, messager)
-    if not rvs.is_reversionned:
+    if not rvs.is_reversioned:
         return False, None, False
 
     locker = rvs.get_locker(force_read=True)
     return locker is not None, locker, True
 
 
-def ensure_reversionned(path, messager):
+def ensure_reversioned(path, messager):
     '''
     Add path to reversion if not yet done.
     If added to reversion, the HEAD version is also validated.
     '''
     rvs = get_rvs(path, messager)
-    if rvs.is_reversionned:
+    if rvs.is_reversioned:
         return
     messager('Adding path to reversion: %r' % (path,))
     rvs.add_to_reversion()
@@ -70,9 +70,9 @@ def ensure_reversionned(path, messager):
 
 def get_at_version(path, version, messager):
     '''
-    Returns the given reversionned path at the given version.
+    Returns the given reversioned path at the given version.
     Path should not contain a version.
-    It is not checked as reversionned.
+    It is not checked as reversioned.
     '''
     messager('Getting path at version: %s, %s' % (path, version))
     d, b = os.path.split(path)
@@ -105,7 +105,7 @@ def ensure_file_exists(path, add_to_reversion, messager):
     if os.path.exists(path):
         messager('File already exists: %r' % (path,))
         if add_to_reversion:
-            ensure_reversionned(path, messager)
+            ensure_reversioned(path, messager)
         return False
     
     dirname = os.path.dirname(path)
@@ -118,7 +118,7 @@ def ensure_file_exists(path, add_to_reversion, messager):
         fh.write('# %r File initialization: %r' % (__name__, path))
     
     if add_to_reversion:
-        ensure_reversionned(path, messager)
+        ensure_reversioned(path, messager)
     return True
 
 
@@ -144,7 +144,7 @@ def ensure_file_content(path, content, add_to_reversion, force=False):
             fh.write(content)
 
     if add_to_reversion:
-        ensure_reversionned(path, lambda message: '')
+        ensure_reversioned(path, lambda message: '')
 
     
 def can_write(path, create_parent, messager):
@@ -188,10 +188,10 @@ def publish_file(path, message, also_validate, messager):
     messager('Publishing File %r' % (path,))
     rvs = get_rvs(path, messager)
     
-    if not rvs.is_reversionned:
-        messager('Cannot publish unreversionned file %r' % (path,))
+    if not rvs.is_reversioned:
+        messager('Cannot publish unreversioned file %r' % (path,))
         try:
-            ensure_reversionned(path, messager)
+            ensure_reversioned(path, messager)
         except Exception as err:
             return 'Error Adding to reversion for first publish: %s' % (err,), False
         else:
@@ -219,10 +219,10 @@ def trash_file(path, messager):
     messager('Publishing File %r' % (path,))
     rvs = get_rvs(path, messager)
 
-    if not rvs.is_reversionned:
-        messager('Cannot publish unreversionned file %r' % (path,))
+    if not rvs.is_reversioned:
+        messager('Cannot publish unreversioned file %r' % (path,))
         try:
-            ensure_reversionned(path, messager)
+            ensure_reversioned(path, messager)
         except Exception as err:
             return 'Error Adding to reversion for first publish: %s' % (err,), False
         else:
@@ -242,7 +242,7 @@ def get_user_versions(path, messager):
     not be part of the returned list.
     '''
     client = get_rvs(path, messager)
-    if not client.is_reversionned:
+    if not client.is_reversioned:
         return []
     
     entries = client.get_entries(public_only=True, progress=None)
@@ -294,7 +294,7 @@ def ensure_folder_version_exists(path, version, messager):
     if not os.path.exists(path):
         messager('Creating Folder: %s' % (path,))
         os.makedirs(path)
-    ensure_reversionned(path, messager)
+    ensure_reversioned(path, messager)
 
     messager("Waiting for server acknowledgement")
     time.sleep(1)
@@ -329,11 +329,11 @@ def ensure_folder_version_exists(path, version, messager):
         version_path = get_at_version(path, version, messager)
         ensure_folder_usable(version_path)
 
-    versionned_path = get_at_version(path, versions[0], messager)
+    versioned_path = get_at_version(path, versions[0], messager)
 
-    while not os.path.exists(versionned_path):
+    while not os.path.exists(versioned_path):
         time.sleep(1)
-    return versionned_path
+    return versioned_path
 
 
 def get_version_message(path, version, messager):
@@ -342,7 +342,7 @@ def get_version_message(path, version, messager):
     If the version cannot be found, an empty string is returned.
     '''
     rvs = get_rvs(path, messager)
-    if not rvs.is_reversionned:
+    if not rvs.is_reversioned:
         return ''
     rev_name = rvs.get_version_revision(version)
     try:
@@ -356,8 +356,8 @@ def get_version_message(path, version, messager):
 
 def set_version_on_version(path, to_set, on_version, messager):
     rvs = get_rvs(path, messager)
-    if not rvs.is_reversionned:
-        msg = 'Error adding version to not reversionned path: %s' % (path,)
+    if not rvs.is_reversioned:
+        msg = 'Error adding version to not reversioned path: %s' % (path,)
         messager(msg)
         raise Exception(msg)
     

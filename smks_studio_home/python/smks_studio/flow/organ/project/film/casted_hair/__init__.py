@@ -8,7 +8,7 @@ from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
 from ..casted_task import CastedTask
 # smks_studio.flow.organ imports
 from ....event_log import EventLog
-from ....utils.html import HtmlInfoLine
+from smks_studio.utils.html import HtmlInfoLine
 
 
 class OnValidateParams(SmksObject):
@@ -26,15 +26,17 @@ class OnValidateCacheParams(SmksObject):
 
 
 class CastedAssetHairTask(CastedTask):
+
+    obsolete = flow.Label("<h3><b> Obsolete Task </b></h3>")
     
-    initialize_scene = flow.Child(InitHairSceneGroup)
+    initialize_scene = flow.Child(InitHairSceneGroup).ui(hidden=True)
     scene = flow.Child(HairScene)
     maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
-    on_validate_options = flow.Child(OnValidateParams)
+    on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     
-    bake_hair = flow.Child(BakeHairGroup)
-    hair_cache = flow.Child(HairCacheFolder)
-    on_validate_cache_options = flow.Child(OnValidateCacheParams)
+    bake_hair = flow.Child(BakeHairGroup).ui(hidden=True)
+    hair_cache = flow.Child(HairCacheFolder).ui(hidden=True)
+    on_validate_cache_options = flow.Child(OnValidateCacheParams).ui(hidden=True)
     
     log = flow.Child(EventLog).ui(hidden=True)
     

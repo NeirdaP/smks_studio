@@ -1,31 +1,28 @@
 """
- .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 
 # lib imports
 import os
-import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
-
 # smks_studio.flow.organ imports
-from smks_studio.flow.organ.action.edit_action import EditAction
-from smks_studio.flow.organ.action.maya import MayaEdit
-from smks_studio.flow.organ.action.maya_client_actions import MayaContext
-from smks_studio.flow.organ.action.max import MaxEdit
-from smks_studio.flow.organ.action.rumba import RumbaEdit
-from smks_studio.flow.organ.action.krita import KritaEdit
-from smks_studio.flow.organ.action.blender import BlenderEdit
-from smks_studio.flow.organ.action.resolve import ResolveEdit
-from smks_studio.flow.organ.action.afterfx import AfterFXEdit
-from smks_studio.flow.organ.action.vrak import VrakEdit
-from smks_studio.flow.organ.action.nuke import NukeEdit, NukeXEdit
-from smks_studio.flow.organ.action.nuke_client_actions import NukeContextTools
-from smks_studio.flow.organ.action.natron import NatronEdit
+from smks_studio.flow.common.action.edit_action import EditAction
+from smks_studio.flow.common.action.maya import MayaEdit
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.max import MaxEdit
+from smks_studio.flow.common.action.rumba import RumbaEdit
+from smks_studio.flow.common.action.krita import KritaEdit
+from smks_studio.flow.common.action.blender import BlenderEdit
+from smks_studio.flow.common.action.resolve import ResolveEdit
+from smks_studio.flow.common.action.afterfx import AfterFXEdit
+from smks_studio.flow.common.action.vrak import VrakEdit
+from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
+from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
+from smks_studio.flow.common.action.natron import NatronEdit
 from smks_studio.flow.organ.muster import OpenMusterConsoleAction
-from smks_studio.flow.organ.file.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
+from smks_studio.flow.common.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
 
 
 class EmptyMayaContext(MayaContext):

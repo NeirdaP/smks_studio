@@ -7,16 +7,16 @@ from smks_kabaret.flow import SmksObject
 
 import kabaret.flow as flow
 
-from smks_studio.flow.organ.utils.flow_utils import ActionMirror
+from smks_studio.utils.flow_utils import ActionMirror
 
 # smks_studio.flow.organ imports
 
-from ...file.path import FolderMixin
-from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import FolderBrowser, BABPDPlayer, MrViewerBABs, PDPlayerVersions
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
 from ...muster import submit as muster_submit
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ...utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.utils.python import get_call_script
 
 
 def render_blast(
@@ -495,7 +495,6 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     maya_jobs = flow.Child(BlastRenderJobs)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

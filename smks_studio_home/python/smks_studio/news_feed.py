@@ -5,7 +5,7 @@ import os
 from kabaret import flow
 
 
-from smks_studio.flow.organ.action.edit_action import EditAction, SublimeTextEditor, ExploreEditAction
+from smks_studio.flow.common.action.edit_action import EditAction, SublimeTextEditor, ExploreEditAction
 
 
 def can_edit():

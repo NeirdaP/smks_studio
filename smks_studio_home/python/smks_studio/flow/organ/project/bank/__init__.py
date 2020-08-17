@@ -11,14 +11,14 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.user import UserDepartments
 
-from ...file.path import FolderMixin
-from ...file.browsing.browser import Browser
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.browsing.browser import Browser
 
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
-from ..settings import ImageSettings, MayaSettings, LightingRenderSettings, CompoRenderSettings, Settings
+from ..settings import ImageSettings, MayaSettings, Settings
 
-from ...utils.flow_utils import SyncWithDiskAction
+from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 try:
     from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
@@ -673,9 +673,8 @@ class CreateBankAction(SmksAction):
 
     def as_dict(self):
         result_dict = self.image.as_dict()
-        result_dict.update(self.lighting_render.as_dict())
-        result_dict.update(self.compo_render.as_dict())
         result_dict.update(self.maya.as_dict())
+        result_dict.update(self.global_settings.as_dict())
         return result_dict
 
 

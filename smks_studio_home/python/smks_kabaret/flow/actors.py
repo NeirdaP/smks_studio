@@ -534,7 +534,7 @@ class SmksFlow(Flow):
         return result
 
     def reload_project(self, project_name):
-        from smks_studio.utils import rreload
+        from smks_studio.utils.python import rreload
 
         if project_name in self.project_roots:
             project_module = self.project_roots[project_name].project().__module__

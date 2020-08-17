@@ -1,8 +1,96 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
+import logging
 
 from kabaret import flow
 
-from ..action.edit_action import EditAction
+from smks_studio.flow.common.action.edit_action import EditAction
+
+
+class _Player(EditAction):
+    EXES = ()
+    CANCEL = 'Cancel'
+
+    _item = flow.Parent()
+
+    @classmethod
+    def get_default_executable(cls, button=None):
+        import glob
+        for p in cls.EXES:
+            found = glob.glob(p)
+            if found:
+                return found[0]
+        return None
+
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get().replace('/', '\\')
+        return path
+
+    def _get_edited_object(self):
+        return self._item
+
+    def needs_dialog(self):
+        if self._get_executable('') is None:
+            return True
+        return super(_Player, self).needs_dialog()
+
+    def allow_context(self, context):
+        if self._get_executable('') is None:
+            return False
+        return True
+
+    def get_buttons(self):
+        if self._get_executable('') is None:
+            self.message.set("Sorry this application is not available")
+            return [self.CANCEL]
+        return super(_Player, self).get_buttons()
+
+    def run(self, button):
+        if button != self.CANCEL:
+            return super(_Player, self).run(button)
+
+
+class MediaPlayerClassic(_Player):
+    ICON = 'player'
+    EDITOR_NAME = 'Media Player Classic'
+
+    EXES = (
+        r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe",
+        r"C:\Program Files (x86)\Windows Media Player\wmplayer.exe",
+        r"C:\Program Files\Windows Media Player\wmplayer.exe"
+    )
+
+
+class VLC(_Player):
+    ICON = 'vlc'
+    EDITOR_NAME = 'VLC'
+
+    EXES = (
+        r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe',
+        r"C:\Program Files\VideoLAN\VLC\vlc.exe"
+    )
+
+
+class PDPlayer(_Player):
+    ICON = 'pdplayer'
+    EDITOR_NAME = 'PD Player'
+
+    EXES = (
+        r'I:/bin/Pdplayer/pdplayer.exe',
+    )
+
+
+class QuickTime(_Player):
+    ICON = 'quicktime'
+    EDITOR_NAME = 'QuickTime'
+
+    EXES = (
+        r"C:\Program Files (x86)\QuickTime\QuickTimePlayer.exe",
+        r"C:\Program Files\QuickTime\QuickTimePlayer.exe",
+    )
 
 
 class ConvertVideoFormat(flow.values.ChoiceValue):
@@ -27,8 +115,6 @@ class ConvertPixelFormat(flow.values.ChoiceValue):
     def __init__(self, parent, name):
         super(ConvertPixelFormat, self).__init__(parent, name)
         self.formats = []
-        if not self.get():
-            self.set(self.choices()[0])
 
     def choices(self):
         if not self.formats:
@@ -44,8 +130,6 @@ class ConvertVideoCodec(flow.values.ChoiceValue):
     def __init__(self, parent, name):
         super(ConvertVideoCodec, self).__init__(parent, name)
         self.codecs = []
-        if not self.get():
-            self.set(self.choices()[0])
 
     def choices(self):
         if not self.codecs:
@@ -56,13 +140,41 @@ class ConvertVideoCodec(flow.values.ChoiceValue):
         return self.get().split(':', 1)[0].lower()
 
 
+class DecodeMode(flow.values.ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(DecodeMode, self).__init__(parent, name)
+        self.modes = []
+
+    def choices(self):
+        if not self.modes:
+            self.modes = ConvertVideo.available_decode_mode()
+        return self.modes
+
+    def get_mode(self):
+        return self.get()
+
+
+class EncodeMode(flow.values.ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(EncodeMode, self).__init__(parent, name)
+        self.modes = []
+
+    def choices(self):
+        if not self.modes:
+            self.modes = ConvertVideo.available_encode_mode()
+        return self.modes
+
+    def get_mode(self):
+        return self.get()
+
+
 class ConvertAudioCodec(flow.values.ChoiceValue):
 
     def __init__(self, parent, name):
         super(ConvertAudioCodec, self).__init__(parent, name)
         self.codecs = []
-        if not self.get():
-            self.set(self.choices()[0])
 
     def choices(self):
         if not self.codecs:
@@ -103,14 +215,16 @@ class ConversionParameters(flow.Object):
 
     _presets = flow.Parent()
 
-    output_video_format = flow.Param("-------------", ConvertVideoFormat)
-    output_video_codec = flow.Param("-------------", ConvertVideoCodec)
-    output_pixel_format = flow.Param("-------------", ConvertPixelFormat)
+    decode_mode = flow.Param("", DecodeMode)
+    output_video_format = flow.Param("-------------", ConvertVideoFormat).ui(placeholder="Source format by default")
+    output_video_codec = flow.Param("", ConvertVideoCodec).ui(placeholder="Source codec by default")
+    output_pixel_format = flow.Param("", ConvertPixelFormat).ui(placeholder="Source colorspace by default")
+    encode_mode = flow.Param("", EncodeMode)
     frame_rate = flow.Param(25)
     frame_width = flow.Param(0).ui(label="Width (use source width by default)")
     frame_height = flow.Param(0).ui(label="Height (use source height by default)")
     video_bits_rate = flow.Param(0).ui(label="Video bits rate (in Kbits/s)")
-    output_audio_codec = flow.Param("-------------", ConvertAudioCodec)
+    output_audio_codec = flow.Param("", ConvertAudioCodec).ui(placeholder="Source codec by default")
     audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
     audio_bits_rate = flow.Param(0).ui(label="Audio bits rate (in Kbits/s)")
 
@@ -118,9 +232,11 @@ class ConversionParameters(flow.Object):
 
     def get_parameters(self):
         return dict(
+            input_decode_mode=self.decode_mode.get_mode(),
             output_video_format=self.output_video_format.get_format(),
             output_video_codec=self.output_video_codec.get_codec(),
             output_pixel_format=self.output_pixel_format.get_format(),
+            output_encode_mode=self.encode_mode.get_mode(),
             frame_rate=self.frame_rate.get(),
             resolution=(self.frame_width.get(), self.frame_height.get()),
             video_bits_rate=self.video_bits_rate.get(),
@@ -130,25 +246,28 @@ class ConversionParameters(flow.Object):
         )
 
 
-class ConvertVideo(EditAction):
-
-    EDITOR_NAME = 'FFmpeg'
-
-    _item = flow.Parent()
+class ConvertVideo(object):
 
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
 
     @classmethod
     def executable(cls):
-        return r"I:\bin\ffmpeg\20190519-fbdb3aa-win64-static\bin\ffmpeg.exe"
+        return r"I:\bin\ffmpeg\20191029-d3dee67-win64-static\bin\ffmpeg.exe"
 
     @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
+        pattern = ''
+        start = 0
+        start_number, end_number = -1, -1
         for file in os.listdir(source_path):
             for img_ext in cls.IMG_EXT:
                 if file.lower().endswith(img_ext):
-                    start_number, end_number = -1, -1
+                    if pattern:
+                        if not file.startswith(pattern[:start_number-1]):
+                            break
+                        start = min(start, int(file[start_number + 1:end_number + 1]))
+                        continue
                     for i in range(len(file)-1, 0, -1):
                         if file[i].isdigit():
                             end_number = start_number = i
@@ -156,8 +275,9 @@ class ConvertVideo(EditAction):
                                 start_number = start_number - 1
                             break
                     if start_number > 0:
-                        return file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
-
+                        pattern = file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
+                        start = int(file[start_number+1:end_number+1])
+        return start, pattern
 
     @classmethod
     def find_audio_file(cls, source_path):
@@ -175,6 +295,7 @@ class ConvertVideo(EditAction):
         result = {}
         process = subprocess.Popen([cls.executable(), '-i', source_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
+        output = (output[0].decode('utf-8'), output[1].decode('utf-8'))
         match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
             result["hours"] = match.group(1)
@@ -190,48 +311,167 @@ class ConvertVideo(EditAction):
         return result
 
     @classmethod
-    def get_sequence_info(cls, source_path, frame_rate):
+    def get_sequence_info(cls, source_path, frame_rate, start=None, end=None):
+        import subprocess
+        import re
+
+        if start and end:
+            return cls.get_bounded_sequence_info(source_path, frame_rate, start, end)
+
+        result = {}
+        start_frame, pattern = cls.get_pattern_from_sequence_directory(source_path)
+        if pattern:
+            source_path = os.path.join(source_path, pattern)
+        result["pattern"] = source_path
+        result["start"] = start_frame
+        result["duration"] = None
+        process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        output = process.communicate()
+        match = re.search(b"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        if match:
+            result["hours"] = match.group(1)
+            result["minutes"] = match.group(2)
+            result["seconds"] = match.group(3)
+            result["mseconds"] = match.group(4)
+        match = re.search(b"Video:(.| )+\n", output[1])
+        if match:
+            match = re.search(b"(\d+)x(\d+),", match.group())
+            if match:
+                result["width"] = match.group(1)
+                result["height"] = match.group(2)
+        return result
+
+    @classmethod
+    def get_bounded_sequence_info(cls, source_path, frame_rate, start, end):
+        from . import get_seq_pattern
         import subprocess
         import re
 
         result = {}
-        pattern = cls.get_pattern_from_sequence_directory(source_path)
-        if pattern:
-            source_path = os.path.join(source_path, pattern)
-        process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
+        source_path = get_seq_pattern(source_path)
+        result["pattern"] = source_path
+        result["start"] = start
+        result["duration"] = end - start
+
+        process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate),
+                                    '-start_number', str(start), '-i', source_path,
+                                    '-vframes', str(end - start)],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
-        match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        match = re.search(b"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
-            result["hours"] = match.group(1)
-            result["minutes"] = match.group(2)
-            result["seconds"] = match.group(3)
-            result["mseconds"] = match.group(4)
-        match = re.search("Video:(.| )+\n", output[1])
+            result["hours"] = match.group(1).decode('ascii')
+            result["minutes"] = match.group(2).decode('ascii')
+            result["seconds"] = match.group(3).decode('ascii')
+            result["mseconds"] = match.group(4).decode('ascii')
+        match = re.search(b"Video:(.| )+\n", output[1])
         if match:
-            match = re.search("(\d+)x(\d+),", match.group())
+            match = re.search(b"(\d+)x(\d+),", match.group())
             if match:
-                result["width"] = match.group(1)
-                result["height"] = match.group(2)
+                result["width"] = match.group(1).decode('ascii')
+                result["height"] = match.group(2).decode('ascii')
         return result
 
     @classmethod
-    def build_command_args(cls, source_path, destination_path, output_video_format, frame_rate, resolution=(0, 0),
-                            sound_file="", output_video_codec="", output_pixel_format="",
-                            video_bits_rate=0, output_audio_codec="",
-                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
+    def build_command_args(cls, source_path, destination_path, output_video_format,
+                           frame_rate, resolution=(0, 0),
+                           sound_file="", input_decode_mode="", output_video_codec="",
+                           output_pixel_format="",
+                           output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+                           audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
+        import subprocess
 
-        args = [cls.executable()]
+        args = [cls.executable(), '-hide_banner']
         if os.path.isdir(source_path):
             args += ['-f', 'image2', '-r', str(frame_rate)]
-            pattern = cls.get_pattern_from_sequence_directory(source_path)
+            start_frame, pattern = cls.get_pattern_from_sequence_directory(source_path)
             if not pattern:
                 raise RuntimeError("Cannot find images in %r" % source_path)
             if not sound_file:
                 sound_file = cls.find_audio_file(source_path)
             source_path = os.path.join(source_path, pattern)
+            args += ['-start_number', str(start_frame)]
 
         args += ['-i', source_path]
+        if input_decode_mode:
+            args += ['-crf', '28']
+            args += ['-tune', input_decode_mode]
+        if sound_file:
+            args += ['-i', sound_file, '-map', '1:a']
+            if double_audio:
+                args += ['-filter_complex', '[1:a]channelsplit']
+            args += ['-metadata:s:a', 'language=fra']
+        elif os.path.isfile(source_path):
+            try:
+                out, err = subprocess.check_output([cls.executable(), '-i', source_path])
+            except:
+                pass
+            else:
+                if "Audio:" in out.decode():
+                    args += ['-map', '0:a']
+                    if double_audio:
+                        args += ['-filter_complex', '[0:a]channelsplit']
+                    args += ['-metadata:s:a', 'language=fra']
+        args += ['-map', '0:v']
+        args += ['-f', output_video_format]
+        args += ['-r', str(frame_rate)]
+
+        if output_video_codec:
+            args += ['-c:v', output_video_codec]
+            if output_encode_mode:
+                args += ['-preset', output_encode_mode]
+
+        if output_audio_codec:
+            args += ['-c:a', output_audio_codec]
+        if resolution[0] and resolution[1]:
+            args += ['-s', '%dx%d' % resolution]
+        if output_pixel_format:
+            args += ['-pix_fmt', output_pixel_format]
+        if video_bits_rate:
+            args += ['-b:v', '%sk' % video_bits_rate, "-maxrate:v",
+                     '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75),
+                     "-bufsize", '%sk' % int(video_bits_rate * 2)]
+        if audio_bits_rate:
+            args += ['-b:a', '%sk' % audio_bits_rate]
+        if audio_sampling_frequency:
+            args += ['-ar:a', str(audio_sampling_frequency)]
+        if double_audio:
+            args += ['-ac', '2']
+
+        args += ['-threads', '0']
+        if not destination_path.endswith(output_video_format):
+            destination_path += '.' + output_video_format
+        args.append(destination_path)
+        try:
+            os.makedirs(os.path.dirname(destination_path))
+        except OSError:
+            pass
+        return args
+
+    @classmethod
+    def build_sequence_conversion_command_args(cls, pattern, start, destination_path,
+                                               output_video_format,
+                                               frame_rate, duration=0, resolution=(0, 0),
+                                               sound_file="", input_decode_mode="",
+                                               output_video_codec="",
+                                               output_pixel_format="",
+                                               output_encode_mode="", video_bits_rate=0,
+                                               output_audio_codec="",
+                                               audio_sampling_frequency=0, audio_bits_rate=0,
+                                               double_audio=True):
+        args = [cls.executable(), '-hide_banner']
+        args += ['-f', 'image2', '-r', str(frame_rate)]
+        if not sound_file:
+            sound_file = cls.find_audio_file(os.path.dirname(pattern))
+        args += ['-start_number', str(start)]
+
+        args += ['-i', pattern]
+        if duration:
+            args += ['-vframes', str(duration)]
+        if input_decode_mode:
+            args += ['-crf', '28']
+            args += ['-tune', input_decode_mode]
         if sound_file:
             args += ['-i', sound_file, '-map', '1:a']
             if double_audio:
@@ -243,6 +483,9 @@ class ConvertVideo(EditAction):
 
         if output_video_codec:
             args += ['-c:v', output_video_codec]
+            if output_encode_mode:
+                args += ['-preset', output_encode_mode]
+
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
         if resolution[0] and resolution[1]:
@@ -251,7 +494,8 @@ class ConvertVideo(EditAction):
             args += ['-pix_fmt', output_pixel_format]
         if video_bits_rate:
             args += ['-b:v', '%sk' % video_bits_rate, "-maxrate:v",
-                     '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75)]
+                     '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75),
+                     "-bufsize", '%sk' % int(video_bits_rate * 2)]
         if audio_bits_rate:
             args += ['-b:a', '%sk' % audio_bits_rate]
         if audio_sampling_frequency:
@@ -275,11 +519,11 @@ class ConvertVideo(EditAction):
         :return: all formats which can be read and exported by ffmpeg ('DE' = Demuxing/Muxing)
         """
         import subprocess
-        args = [cls.executable(), '-formats']
+        args = [cls.executable(), '-hide_banner', '-formats']
         out = subprocess.check_output(args)
-        formats = [format for format in out.replace('\r', '').split('\n') if ' DE ' in format or ' E ' in format]
+        formats = [format for format in out.decode().replace('\r', '').split('\n') if ' DE ' in format or ' E ' in format]
         formats = [format.replace(' DE ', ' E ').replace(' E ', '').strip() for format in formats]
-        result = []
+        result = ['']
         for format in formats:
             format = format.lower()
             if 'video' in format or 'mpeg' in format or 'mov' in format:
@@ -288,18 +532,17 @@ class ConvertVideo(EditAction):
                 result.append(format[0].upper() + ':\t' + ' '.join(format[1:]))
         return result
 
-
     @classmethod
     def available_pixel_formats(cls):
         """
         :return: all formats which can be read and exported by ffmpeg ('DE' = Demuxing/Muxing)
         """
         import subprocess
-        args = [cls.executable(), '-pix_fmts']
+        args = [cls.executable(), '-hide_banner', '-pix_fmts']
         out = subprocess.check_output(args)
-        formats = [format for format in out.replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
+        formats = [format for format in out.decode().replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
         formats = [format.strip().split(' ', 1)[1] for format in formats]
-        result = []
+        result = ['']
         for format in formats:
             format = format.lower()
             if 'rgb' in format or 'yuv' in format:
@@ -314,17 +557,53 @@ class ConvertVideo(EditAction):
         :return: all video codecs which can be exported by ffmpeg ('EV' = Encoding video)
         """
         import subprocess
-        args = [cls.executable(), '-codecs']
+        args = [cls.executable(), '-hide_banner', '-codecs']
         out = subprocess.check_output(args)
-        codecs = [codec for codec in out.replace('\r', '').split('\n') if 'DEV' in codec]
+        codecs = [codec for codec in out.decode().replace('\r', '').split('\n') if 'DEV' in codec]
         codecs = [codec.strip().split(' ', 1)[1] for codec in codecs]
-        result = []
+        result = ['']
         for codec in codecs:
             codec = codec.lower()
-            if 'video' in codec or '26' in codec or 'apple' in codec:
+            if 'video' in codec or 'h26' in codec or 'apple' in codec:
                 codec = codec.replace('\t', ' ').strip().split(' ')
                 codec = [c for c in codec if c]
                 result.append(codec[0].upper() + ':\t' + ' '.join(codec[1:]))
+        return result
+
+    @classmethod
+    def available_decode_mode(cls):
+        """
+        :return: all video codecs which can be exported by ffmpeg ('EV' = Encoding video)
+        """
+        import subprocess
+        args = [cls.executable(), '-hide_banner', '-f', 'lavfi', '-i', 'nullsrc', '-c:v', 'libx264', '-preset', 'help',
+                '-f', 'mp4', '-']
+        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out, _ = process.communicate()
+        modes = [mode for mode in out.decode().replace('\r', '').split('\n') if 'tunes:' in mode]
+        modes = [mode.rsplit(':', 1)[-1] for mode in modes]
+        result = ['']
+        for mode in modes:
+            for m in mode.strip().split(' '):
+                result.append(m)
+        return result
+
+    @classmethod
+    def available_encode_mode(cls):
+        """
+        :return: all video codecs which can be exported by ffmpeg ('EV' = Encoding video)
+        """
+        import subprocess
+        args = [cls.executable(), '-hide_banner', '-f', 'lavfi', '-i', 'nullsrc', '-c:v', 'libx264', '-preset', 'help',
+                '-f', 'mp4', '-']
+        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out, _ = process.communicate()
+        modes = [mode for mode in out.decode().replace('\r', '').split('\n') if 'presets:' in mode]
+        modes = [mode.rsplit(':', 1)[-1] for mode in modes]
+        result = ['']
+        for mode in modes:
+            for m in mode.strip().split(' '):
+                result.append(m)
         return result
 
     @classmethod
@@ -333,11 +612,11 @@ class ConvertVideo(EditAction):
         :return: all video codecs which can be exported by ffmpeg ('EV' = Encoding video)
         """
         import subprocess
-        args = [cls.executable(), '-codecs']
+        args = [cls.executable(), '-hide_banner', '-codecs']
         out = subprocess.check_output(args)
-        codecs = [codec for codec in out.replace('\r', '').split('\n') if 'DEA' in codec]
+        codecs = [codec for codec in out.decode().replace('\r', '').split('\n') if 'DEA' in codec]
         codecs = [codec.strip().split(' ', 1)[1] for codec in codecs]
-        result = []
+        result = ['']
         for codec in codecs:
             codec = codec.lower()
             if 'audio' in codec or 'h26' in codec or 'apple' in codec:
@@ -346,18 +625,169 @@ class ConvertVideo(EditAction):
                 result.append(codec[0].upper() + ':\t' + ' '.join(codec[1:]))
         return result
 
+
+class ConversionPreset(flow.values.ChoiceValue):
+
+    def choices(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.mapped_names()
+
+    def get_preset(self):
+        admin = self.root().project().admin
+        return admin.conversion_presets.get_mapped(self.get())
+
+    def default(self):
+        return self.choices()[0]
+
+
+class ConvertVideoAction(EditAction):
+
+    EDITOR_NAME = 'FFmpeg'
+
+    conversion_preset = flow.Param("", ConversionPreset).watched()
+    export_path = flow.Param("").ui(editor='path', mode='d')
+    export_name = flow.Param("")
+
+    FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
+
     def needs_dialog(self):
         return True
 
-    def get_buttons(self):
-        return ['Not Yet Available']
+    def source_path(self):
+        raise NotImplementedError()
 
-    def run(self, button):
-        pass
+    def get_sequence_info(self):
+        path = self.source_path()
+        preset = self.conversion_preset.get_preset()
+        frame_rate = preset.frame_rate.get()
+        return ConvertVideo.get_sequence_info(path, frame_rate)
+
+    def get_buttons(self):
+        import os
+
+        if not self.conversion_preset.choices():
+            self.message.set("<font color='#F05656'>There is no preset</font>")
+            return [self.FAIL]
+
+        if not self.conversion_preset.get():
+            self.conversion_preset.set(self.conversion_preset.default())
+
+        preset = self.conversion_preset.get_preset()
+
+        path = self.source_path()
+        mins, seconds = "<minutes>", "<seconds>"
+        width, height = preset.frame_width.get(), preset.frame_height.get()
+        frame_rate = preset.frame_rate.get()
+
+        if self.export_name.get():
+            basename = self.export_name.get().split('[')[0]
+        else:
+            basename = os.path.basename(path)
+        if os.path.isdir(path):
+            info = self.get_sequence_info()
+            if info:
+                mins, seconds = info['minutes'], info['seconds']
+                if not width:
+                    width = info.get("width", width)
+                    height = info.get("height", height)
+            else:
+                try:
+                    seconds = len([filename for filename in os.listdir(path)
+                                   if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+                except OSError:
+                    seconds = 0
+                mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+        else:
+            info = ConvertVideo.get_video_info(path)
+            if info:
+                mins, seconds = info['minutes'], info['seconds']
+                if not width:
+                    width = info.get("width", width)
+                    height = info.get("height", height)
+        preset = self.conversion_preset.get_preset()
+        self.export_name.set("%s[%sx%s_%smin%s].%s" % (
+                                 basename, width, height,
+                                 str(mins), str(seconds),
+                                 preset.output_video_format.get_format().lower()
+                             ))
+        self.export_path.set(os.path.dirname(path))
+        self.message.set("Convert %r to:" % path)
+        return [self.CANCEL, self.OK]
+
+    def child_value_changed(self, child_value):
+        if child_value is self.conversion_preset:
+            import re
+            preset = self.conversion_preset.get_preset()
+            export_name = self.export_name.get()
+            match = re.search("\d+x\d+", export_name)
+            if match:
+                export_name = export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
+                self.export_name.set(export_name)
+            return
+        return super(ConvertVideoAction, self).child_value_changed(child_value)
+
+    def allow_context(self, context):
+        import os
+        path = self.source_path()
+        return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
 
     def _get_edited_path(self, button):
-        path = self._item.full_path.get().replace('/', '\\')
+        path = self.source_path()
         return path
 
+    @classmethod
+    def get_default_executable(cls, button):
+        return ConvertVideo.executable()
+
     def _get_executable(self, button):
-        return self.executable()
+        return self.get_default_executable(button)
+
+    def _get_command_args(self, button):
+        from datetime import datetime
+
+        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
+                                   self.export_name.get())
+        preset = self.conversion_preset.get_preset()
+
+        args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
+        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        return args
+
+    def run(self, button):
+        import subprocess
+
+        if button in [self.CANCEL, self.FAIL]:
+            return
+
+        if '<' in self.export_name.get() or '>' in self.export_name.get():
+            self.message.set("<font color='#F05656'>Please set a valid filename !</font>")
+            return self.get_result(close=False)
+
+        self.message.set('Running the %s.' % (self.EDITOR_NAME,))
+
+        command_args = self._get_command_args(button)
+        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+
+        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
+        if self.TRACK_PROCESS:
+            self.popen = popen
+
+
+class VideoPlayerChoice(flow.values.ChoiceValue):
+
+    CHOICES = {
+        VLC.EDITOR_NAME: VLC.get_default_executable(),
+        PDPlayer.EDITOR_NAME: PDPlayer.get_default_executable(),
+        QuickTime.EDITOR_NAME: QuickTime.get_default_executable(),
+        MediaPlayerClassic.EDITOR_NAME: MediaPlayerClassic.get_default_executable()
+    }
+
+    @classmethod
+    def get_default(cls):
+        return next(iter((cls.CHOICES.keys())))
+
+    def choices(self):
+        return [key for key, executable in self.CHOICES.items() if executable]
+
+    def get_player(self):
+        return self.CHOICES[self.get()]

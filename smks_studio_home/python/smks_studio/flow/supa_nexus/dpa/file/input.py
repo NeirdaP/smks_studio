@@ -1,5 +1,3 @@
-import os
-
 from kabaret import flow
 
 from product import Product

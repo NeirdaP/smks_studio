@@ -11,16 +11,14 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
 
-from ...utils.flow_utils import ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror, PublishAll
 
 from ...objectslib import cases
-from .shad_render import VrakTaskStage
+
 
 # smks_studio.organ imports
-
-import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):

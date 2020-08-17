@@ -6,17 +6,17 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
-from ...file.alembic import AlembicArchive
+from smks_studio.flow.common.file.alembic import AlembicArchive
 
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, \
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, \
     RunJobAction, OrganLocalJob, GoToLastJobAction
 
-from ...utils.flow_utils import ActionMirror, OnValidateOptions
+from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
 
 
 class AnimCacheArchive(AlembicArchive):
@@ -189,14 +189,13 @@ class CookJob(MayaLocalJob):
         return env_dict
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya
-        from smks_studio.flow.organ.organ_procs import utils
 
         inputs, replacements_namespaces = self.get_inputs_and_replacements()
         cooked_scene = self.get_cooked_scene()
 
         maya_settings = self.get_maya_settings()
+        vs_system = self.root().project().versioning_system()
         
         # turn the function to execute to python code
 
@@ -208,7 +207,7 @@ class CookJob(MayaLocalJob):
 
         if not os.path.isfile(cooked_scene):
             maya.save_scene(worker.message)
-            utils.ensure_reversionned(cooked_scene, worker.message)
+            vs_system.ensure_versioned(cooked_scene, worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Loading alembic archives.')
         maya._ensure_alembic_loaded(worker.message)
@@ -232,7 +231,7 @@ class CookJob(MayaLocalJob):
 
         worker.set_progress(6, NB_STEPS, 'Saving.')
         maya.save_scene(worker.message)
-        utils.publish_file(cooked_scene, '(Re)Cooked', True, worker.message)
+        vs_system.publish(cooked_scene, '(Re)Cooked', True)
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
@@ -497,7 +496,7 @@ class AnimBake(ShotTask):
         return self
         
     def summary(self):
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
         if file_modification_date(self.scene.path()) > file_modification_date(self.archive.path()):
             summary = self.scene.summary()
         else:
@@ -545,7 +544,6 @@ class RumbaBakeJob(OrganLocalJob):
         import subprocess
         import smks_studio
         import json
-        import sys
 
         from smks_studio.flow.organ.organ_procs.rumba import export_alembic
         worker.set_log_filename(self.get_log_filename())

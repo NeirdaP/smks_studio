@@ -1,3 +1,7 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 # lib imports
 
 import os
@@ -6,8 +10,10 @@ import subprocess
 
 import kabaret.flow as flow
 
+from smks_kabaret.flow import SmksAction
 
-class EditAction(flow.Action):
+
+class EditAction(SmksAction):
     TRACK_PROCESS = True
     EDITOR_NAME = 'Editor'
 
@@ -18,7 +24,20 @@ class EditAction(flow.Action):
         self.popen = None
         self._ask_wait = False
 
+    def action_brief(self):
+        return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
+
     def allow_context(self, context):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        if not super(EditAction, self).allow_context(context):
+            return False
+        filename = self._get_edited_path('')
+        if not filename:
+            return True
+        if not os.path.exists(filename):
+            return False
         return True
 
     @classmethod
@@ -64,7 +83,26 @@ class EditAction(flow.Action):
                                base_environment=base_environment)
         else:
             env_dict = os.environ.copy()
+        settings = self.get_settings_dict()
+        if settings.get("ocio_config_file"):
+            env_dict["OCIO"] = settings["ocio_config_file"].replace('\\', '/')
         return dict([(str(key), str(value)) for key, value in env_dict.items()])
+
+    def get_settings_dict(self):
+        parent = self._mng.parent
+        while parent:
+            try:
+                return parent.get_settings().as_dict()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        logging.getLogger('kabaret.organ.maya').debug(
+            "There is no settings defined. Default settings will be used...")
+        try:
+            return self.root().project().get_default_settings().as_dict()
+        except AttributeError:
+            logging.getLogger('kabaret.organ.maya').debug(
+                "There is no default settings defined in project...")
+            return dict()
 
     def _get_executable(self, button):
         env = self.get_environment()
@@ -89,9 +127,9 @@ class EditAction(flow.Action):
         if not filename:
             return [executable]
         filename = os.path.normpath(filename)
-#        if len(filename) > 256 and not filename.startswith('\\\\?\\'):
-#            filename = '\\\\?\\' + filename
-
+        if not os.path.exists(filename):
+            raise RuntimeError("The file/folder %r does not exists ! Please initialize it first."
+                               % filename)
         return [executable, filename]
 
     def is_running(self):
@@ -121,7 +159,7 @@ class EditAction(flow.Action):
                 self._ask_wait = True
                 return True
         except (AttributeError, NotImplementedError) as e:
-            print e
+            logging.getLogger('kabaret.organ').warning(str(e))
         return False
 
     def run(self, button):
@@ -137,9 +175,13 @@ class EditAction(flow.Action):
         self.message.set('Running the %s.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
 
         try:
-            self._get_edited_object().update_local_dependencies()
+            updating = self._get_edited_object().run_update_local_dependencies()
+            if updating:
+                logging.getLogger('kabaret.organ').info("Kabaret is updating dependencies")
+            else:
+                logging.getLogger('kabaret.organ').debug("No dependencies to update")
         except (AttributeError, NotImplementedError) as e:
-            print e
+            logging.getLogger('kabaret.organ').debug(str(e))
 
         command_args = self._get_command_args(button)
         if command_args is None:
@@ -149,12 +191,23 @@ class EditAction(flow.Action):
         logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
             '',
             '-------------------',
-            str(command_args),
-            '-------------------'
+            ' '.join(command_args),
+            '-------------------',
         )))
-        popen = subprocess.Popen(command_args, env=env)
+        try:
+            si = subprocess.STARTUPINFO()
+            si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
+        except (AttributeError, NameError):
+            popen = subprocess.Popen(command_args, env=env)  # Not windows
+        else:
+            try:
+                popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+            except OSError as e:
+                popen = subprocess.Popen(command_args, env=env)
+
         if self.TRACK_PROCESS:
             self.popen = popen
+
 
 
 class AbstractEditor(object):
@@ -310,47 +363,17 @@ class TextEditorsAction(ExtensionBasedEditAction):
     TRACK_PROCESS = False
     EDITOR_NAME = 'TextEditor'
 
-    _DEFAULT_EDITORS = [DefaultEditor]
-    _EDITORS = []
-
-    _PREFERENCE_DEFAULT = None
-
-    reset_default_editor = flow.Child(ResetDefaultTextEditorAction)
-
-    set_default = flow.Param().ui(editor='bool')
-
-    @classmethod
-    def _create_value_store(cls, parent, name):
-        return flow.MemoryValueStore()
-
-    def do_reset_default(self):
-        self._PREFERENCE_DEFAULT = None
-
-    def get_buttons(self):
-        if self._PREFERENCE_DEFAULT is not None:
-            return []
-        return super(TextEditorsAction, self).get_buttons()
-
-    def run(self, button):
-        if self.set_default.get():
-            self._PREFERENCE_DEFAULT = button
-            self.set_default.set(False)
-        if button is None:
-            button = self._PREFERENCE_DEFAULT
-
-        return super(TextEditorsAction, self).run(button)
-
 
 @TextEditorsAction.add_editor
 class TextPadEditor(AbstractEditor):
     LABEL = 'TextPad'
 
     @classmethod
-    def get_default_executable(cls, button):
+    def get_default_executable(cls):
         return r"I:\bin\TextPad\TextPad.exe"
 
     def get_executable(self):
-        return r"I:\bin\TextPad\TextPad.exe"
+        return self.get_default_executable()
 
 
 @TextEditorsAction.add_editor
@@ -358,35 +381,43 @@ class SublimeTextEditor(AbstractEditor):
     LABEL = 'SublimeText'
 
     @classmethod
-    def get_default_executable(cls, button):
+    def get_default_executable(cls):
         return r'I:\bin\SublimeText\current\sublime_text.exe'
 
     def get_executable(self):
-        return r'I:\bin\SublimeText\current\sublime_text.exe'
+        return self.get_default_executable()
 
 
-class ExploreAction(EditAction):
-    ICON = 'explorer'
+class ExploreEditAction(EditAction):
+    ICON = 'open_folder'
 
     TRACK_PROCESS = False
     EDITOR_NAME = 'Explorer'
 
     _file = flow.Parent()
+    
+    def __init__(self, parent, name):
+        super(ExploreEditAction, self).__init__(parent, name)
 
     @classmethod
     def get_default_executable(cls, button):
         return 'explorer.exe'
 
+    def action_brief(self):
+        return "Open %s in system file browser" % self._get_edited_path('')
+
     def _get_edited_object(self):
         return self._file
 
     def _get_raw_path(self):
-        return self._file.path()
+        return self._file.filename.get()
 
     def _get_longest_existing_dir_path(self, path):
         path = path.replace('/', '\\')
         while path and (not os.path.exists(path) or '=' in path):
             path = os.path.dirname(path)
+            if path == os.path.dirname(path):
+                return ''
         if path and not os.path.isdir(path):
             path = os.path.dirname(path)
         return path

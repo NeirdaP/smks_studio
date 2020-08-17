@@ -1,6 +1,6 @@
 from kabaret import flow
 
-from smks_studio.flow.organ.action.environment import EditorEnvironments, CustomEnvironments
+from smks_studio.flow.common.action.environment import EditorEnvironments, CustomEnvironments
 
 
 class ZBrushEnvironment(CustomEnvironments):

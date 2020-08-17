@@ -1,4 +1,4 @@
 # """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 

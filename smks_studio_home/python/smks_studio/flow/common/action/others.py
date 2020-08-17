@@ -1,5 +1,9 @@
-from edit_action import ExtensionBasedEditAction, AbstractEditor
-from environment import AbstractEnvironment
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
+from .edit_action import ExtensionBasedEditAction, AbstractEditor
+from smks_studio.flow.common.action.environment import AbstractEnvironment
 
 
 class HoudiniEnvironment(AbstractEnvironment):
@@ -17,7 +21,7 @@ class BlenderEnvironment(AbstractEnvironment):
 
     @classmethod
     def install_folder_name(cls):
-        return "Blender Foundation/Blender"
+        return "blender/VALID"
 
     @classmethod
     def executable_name(cls):

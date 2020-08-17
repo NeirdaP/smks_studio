@@ -11,19 +11,18 @@ from smks_kabaret.flow import SmksAction
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
 
-from ...action.edit_action import ExploreEditAction
-from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
-from ...file.rumba import RumbaScene
-from ...action.maya_client_actions import MayaContext, MayaToolActionScript
-from ...action.rumba import RumbaEdit
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
+from smks_studio.flow.common.file.rumba import RumbaScene
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaToolActionScript
+from smks_studio.flow.common.action.rumba import RumbaEdit
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
-from .anim_bake import AnimBake, RumbaBake, RumbaInputs
+from .anim_bake import RumbaInputs
 
 
 class InitRumbaSceneJob(OrganLocalJob):
@@ -44,7 +43,6 @@ class InitRumbaSceneJob(OrganLocalJob):
         import subprocess
         import smks_studio
         import json
-        import sys
 
         from smks_studio.flow.organ.organ_procs.rumba import init_scene
         worker.set_log_filename(self.get_log_filename())
@@ -166,7 +164,7 @@ class SubmitInitializeRumbaAction(RunJobAction):
     def get_buttons(self):
         buttons = super(SubmitInitializeRumbaAction, self).get_buttons()
         scene = self._anim.rumba_scene
-        if scene.is_reversionned.get():
+        if scene.is_reversioned.get():
             locker, has_lock = scene.get_lock_infos()
             if locker is not None and not has_lock:
                 self.message.set('You cannot initialize the scene, %s has the lock.' % (locker,))
@@ -307,7 +305,7 @@ class SubmitInitializeAction(RunJobAction):
 
     def get_buttons(self):
         scene = self._anim.scene
-        if scene.is_reversionned.get():
+        if scene.is_reversioned.get():
             locker, has_lock = scene.get_lock_infos()
             if locker is not None:
                 if not has_lock:

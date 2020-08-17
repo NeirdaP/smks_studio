@@ -7,7 +7,6 @@
     a lead User and a User affected to it, and a Status.
 
 '''
-import os
 import datetime
 
 # lib imports
@@ -18,9 +17,9 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject, SmksAction
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.organ.action.maya_client_actions import MayaContext
-from smks_studio.flow.organ.file.path import FolderMixin
-from .utils.flow_utils import PublishAll
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.utils.flow_utils import PublishAll
 
 
 class Status(flow.values.ChoiceValue):
@@ -93,6 +92,7 @@ class TrashFolder(SmksAction):
     confirm = flow.SessionParam(False).ui(editor="bool")
 
     CANCEL, OK = "No Thanks, I was wrong", "It's time to trash !"
+    DEFAULT_MESSAGE = "This action will trash the folder allowing the creation of a clean versionned folder."
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
@@ -103,14 +103,6 @@ class TrashFolder(SmksAction):
         except AttributeError:
             return False
         return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("This action will trash the folder allowing the creation of a clean Reversionned"
-                         " folder.")
-        return [self.CANCEL, self.OK]
 
     def run(self, button):
         from threading import Timer
@@ -228,7 +220,7 @@ class Task(SmksObject, FolderMixin):
         raise NotImplementedError()
 
     def get_report(self):
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
         report = super(Task, self).get_report()
         file = self.get_work_file()
         if file:

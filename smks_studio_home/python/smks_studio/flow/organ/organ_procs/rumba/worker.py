@@ -1,7 +1,6 @@
 import sys
 import os
 import importlib
-import time
 
 for path in os.getenv("PYTHONPATH", "").split(';'):
     sys.path.append(path)

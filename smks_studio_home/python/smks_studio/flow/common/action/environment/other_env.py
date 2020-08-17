@@ -1,6 +1,10 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 import sys
-from . import CustomEnvironments
+from smks_studio.flow.common.action.environment import CustomEnvironments
 
 
 class GuerillaEnvironments(CustomEnvironments):

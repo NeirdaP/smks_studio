@@ -1,10 +1,13 @@
+"""
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+"""
+
 import os
-import logging
 
 from kabaret import flow
 
-from . import EditorEnvironments, Environment
-from .manager import register_predefined_environments
+from smks_kabaret.values.user_value import CustomizableParam
+from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, MusterTemplate
 
 
 class AddNukeEnvironment(flow.Action):
@@ -38,28 +41,23 @@ class AddNukeEnvironment(flow.Action):
         return self.get_result(goto=env.oid())
 
 
-@register_predefined_environments
 class NukeEnvironments(EditorEnvironments):
 
     NAMESPACE = "Nuke"
 
     create_environment = flow.Child(AddNukeEnvironment)
 
-    @classmethod
-    def environment_type(cls):
+    def environment_type(self):
         return NukeEnvironment
-
-    def add_default_environment(self):
-        env = self.add("Default")
-        env.version.set("10.5v5")
-        self.touch()
 
 
 class NukeEnvironment(Environment):
 
-    version = flow.Param("10.5v5", value_type=Environment.version.related_type).watched()
+    DEFAULT_VERSION = "10.5v5"
+
+    muster_template = flow.Param("Nuke", MusterTemplate)
     script_root_path = flow.Param("")
-    additionnal_python_path = flow.Param([])
+    additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
     nuke_project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01')
@@ -83,17 +81,7 @@ class NukeEnvironment(Environment):
         else:
             super(NukeEnvironment, self).compute_child_value(child_value)
 
-    def child_value_changed(self, child_value):
-        if child_value is self.version and self.version.get():
-            self.update_paths()
-            return
-        return super(NukeEnvironment, self).child_value_changed(child_value)
-
     def update_paths(self):
-        if not self.additionnal_python_path.get():
-            # 'P:\DEV\Releases\SupaOpt\current\Nuke\Nuke%s\python\lib\site-packages'
-            # % self.version.get().split("v", 1)[0]
-            pass
         if not self.script_root_path.get():
             self.script_root_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
@@ -114,7 +102,6 @@ class NukeEnvironment(Environment):
         import socket  # socket is imported from native Lib
 
         python_dir = os.path.dirname(os.path.dirname(socket.__file__))
-        logging.getLogger('kabaret.smks_studio.nuke').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
             if python_dir not in path
@@ -163,19 +150,13 @@ class NukeEnvironment(Environment):
 
 class MariEnvironments(EditorEnvironments):
 
-    @classmethod
-    def environment_type(cls):
+    def environment_type(self):
         return MariEnvironment
-
-    def add_default_environment(self):
-        env = self.add("Default")
-        env.version.set("4.0v1")
-        self.touch()
 
 
 class MariEnvironment(Environment):
 
-    version = flow.Param("4.0v1", value_type=Environment.version.related_type).watched()
+    DEFAULT_VERSION = "4.0v1"
     license_server = flow.Param('4101@supafarm01')
 
     def __init__(self, parent, name):
@@ -192,7 +173,6 @@ class MariEnvironment(Environment):
         import socket  # socket is imported from native Lib
 
         python_dir = os.path.dirname(os.path.dirname(socket.__file__))
-        logging.getLogger('kabaret.smks_studio.nuke').debug("  Removing System Python Path: " + python_dir)
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
             if python_dir not in path

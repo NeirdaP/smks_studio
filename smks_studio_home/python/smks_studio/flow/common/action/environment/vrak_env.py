@@ -1,10 +1,13 @@
+"""
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+"""
+
 import os
 import logging
 
 from kabaret import flow
 
-from . import EditorEnvironments, Environment
-from .manager import register_predefined_environments
+from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
 
 
 class AddVrakEnvironment(flow.Action):
@@ -33,17 +36,11 @@ class AddVrakEnvironment(flow.Action):
         return self.get_result(goto=env.oid())
 
 
-@register_predefined_environments
 class VrakEnvironments(EditorEnvironments):
     create_environment = flow.Child(AddVrakEnvironment)
 
-    @classmethod
-    def environment_type(cls):
+    def environment_type(self):
         return VrakEnvironment
-
-    def add_default_environment(self):
-        self.add("Default")
-        self.touch()
 
 
 class VrakEnvironment(Environment):
@@ -71,7 +68,18 @@ class VrakEnvironment(Environment):
         return os.path.dirname(sys.executable)
 
     def install(self):
-        print "Nothing to install"
+        logging.getLogger('kabaret.organ.vrak').debug("Nothing to install")
+
+    def setup_smks_studio_home(self):
+        import smks_studio
+        self._env['SMKS_STUDIO_HOME'] = os.path.normpath(
+            os.path.join(smks_studio.__file__, '..', '..')
+        )
+        smks_python_home = self._env['SMKS_STUDIO_HOME']
+        python_path = self._env.get('PYTHONPATH', '').split(';')
+        if smks_python_home not in python_path:
+            python_path.append(smks_python_home)
+            self._env['PYTHONPATH'] = ';'.join(python_path)
 
     def setup_editor_variable(self, for_rendering):
         super(VrakEnvironment, self).setup_editor_variable(for_rendering)
@@ -100,5 +108,6 @@ class VrakEnvironment(Environment):
         return file_content
 
     def setup(self, context, for_rendering):
+        self.setup_smks_studio_home()
         self.setup_python_path()
         super(VrakEnvironment, self).setup(context, for_rendering)

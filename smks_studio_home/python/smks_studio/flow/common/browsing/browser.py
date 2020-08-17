@@ -6,14 +6,24 @@ import shutil
 import logging
 
 import kabaret.flow as flow
+
+import smks_kabaret.flow as smks_flow
+
 from .entry import Entry
+from smks_studio.flow.common.file import url_to_path
 
 # smks_studio.flow.neopipe imports
-from ..action.edit_action import EditAction, ExploreAction, ExtensionBasedEditAction, TextEditorsAction
-from ..action.video import VLC, QuickTime, MediaPlayerClassic
+from smks_studio.flow.common.action.edit_action import EditAction, ExploreEditAction, ExtensionBasedEditAction, TextEditorsAction
+
+from ..file.path import FolderMixin
+
+from ..file.video import VLC, QuickTime, MediaPlayerClassic, ConvertVideoAction
+from ..file.image import MakeTXUIAction
+
+IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 
 
-class ExploreBrowserAction(ExploreAction):
+class ExploreBrowserAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         browser = self._file
@@ -29,11 +39,18 @@ class _ConnectFileToFolderConnectAction(flow.ConnectAction):
     
     _browser = flow.Parent()
 
+    def filter_url(self, urls):
+        urls = [url_to_path(url.replace('file:', '')) for url in urls]
+        return [url for url in urls if os.path.exists(url)]
+
     def accept_label(self, objects, urls):
-        if [ url for url in urls if os.path.exists(url) ]:
-            return 'Drop %i File(s) here' % (len(urls))
+        urls = self.filter_url(urls)
+        if urls:
+            return '%s %i File(s) here' % (self.ACTION_NAME, len(urls))
+        return None
 
     def run(self, objects, urls):
+        urls = self.filter_url(urls)
         self._do_it(urls)
 
     def _do_it(self, urls):
@@ -47,17 +64,19 @@ class CopyFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
     def _do_it(self, urls):
         for path in urls:
             self._browser.copy_file_here(path)
-        self._browser._refresh()
+        self._browser.refresh_cache()
+        self._browser.touch()
 
 
 class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
     
-    ACTION_NAME = 'Move'
+    ACTION_NAME = 'Move /!\\'
 
     def _do_it(self, urls):
         for path in urls:
             self._browser.move_file_here(path)
-        self._browser._refresh()
+        self._browser.refresh_cache()
+        self._browser.touch()
 
 
 class CreateSubfolderAction(flow.Action):
@@ -79,7 +98,7 @@ class CreateSubfolderAction(flow.Action):
         
         path = self._browser.get_import_path()+'/'+self.folder_name.get()
         if os.path.exists(path):
-            self.message.set('The path\n%s\nalready exists!' % (path,))
+            self.message.set('The path %s already exists!' % (path,))
             return self.get_result(close=False)
         os.makedirs(path) 
         self._browser.touch()
@@ -87,6 +106,10 @@ class CreateSubfolderAction(flow.Action):
 
 class InitializeFolderAction(flow.Action):
     _browser = flow.Parent()
+
+    def allow_context(self, context):
+        destination_folder = self._browser.path.get()
+        return not os.path.isdir(destination_folder)
 
     def needs_dialog(self):
         return False
@@ -100,6 +123,8 @@ class InitializeFolderAction(flow.Action):
 
 
 class ImportFileAction(flow.Action):
+
+    ICON = 'pull'
 
     _dest_directory = flow.Parent()
     last_directory = flow.Param('').ui(hidden=True)
@@ -117,38 +142,44 @@ class ImportFileAction(flow.Action):
         return False
 
     def run(self, button):
-        import shutil
         from qtpy import QtWidgets
 
         filename, ok = QtWidgets.QFileDialog.getOpenFileName(None, "Import File",  self.last_directory.get())
-        if ok:
+        if ok is not False and filename:
             if os.path.exists(filename):
                 self.last_directory.set(os.path.dirname(filename))
-            destination_folder = self._dest_directory.path.get()
-            try:
-                os.makedirs(destination_folder)
-            except OSError:
-                pass
-            destination_file = os.path.join(destination_folder, os.path.basename(filename))
-            if os.path.exists(destination_file):
-                base, ext = os.path.splitext(destination_file)
-                i = 1
-                backup = base + ".%04d" % i + ext
-                while os.path.exists(backup):
-                    i = i + 1
-                    backup = base + ".%04d" % i + ext
-                shutil.copyfile(destination_file, backup)
-            shutil.copyfile(filename, destination_file)
+            self._dest_directory.copy_file_here(filename)
+            self._dest_directory.refresh_cache()
             self._dest_directory.touch()
 
 
-class Browser(flow.DynamicMap):
+class BrowserMakeTXUIAction(MakeTXUIAction):
+
+    _item = flow.Parent()
+    source = flow.SessionParam('').ui(editable=False)
+    destination = flow.SessionParam('').ui(editable=False)
+
+    def get_buttons(self):
+        path = self._item.path.get()
+        self.source.set(path)
+        self.destination.set(os.path.join(path, 'exported'))
+        return super(BrowserMakeTXUIAction, self).get_buttons()
+
+    def allow_context(self, context):
+        path = self._item.path.get()
+        return os.path.isdir(path)
+
+
+class Browser(smks_flow.SmksDynamicMap):
+
+    ICON = 'folder'
 
     _show_sequences = flow.Param(True).ui(editor='bool').ui(hidden=True)
     create = flow.Child(InitializeFolderAction)
     create_subfolder = flow.Child(CreateSubfolderAction)
     explore = flow.Child(ExploreBrowserAction)
     import_file = flow.Child(ImportFileAction)
+    make_tx = flow.Child(BrowserMakeTXUIAction)
 
     _copy_file_here = flow.Child(CopyFileToFolderConnectAction)
     _move_file_here = flow.Child(MoveFileToFolderConnectAction)
@@ -162,6 +193,7 @@ class Browser(flow.DynamicMap):
     def __init__(self, parent, name):
         super(Browser, self).__init__(parent, name)
         self._entry_cache = {}
+        self._current_element_count = 0
 
     def __len__(self):
         """
@@ -176,6 +208,9 @@ class Browser(flow.DynamicMap):
         '''
         raise NotImplementedError()
 
+    def rvs_path(self):
+        return self.path.get().replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
+
     def compute_child_value(self, child_value):
         if child_value == self.path:
             self.path.set(self.get_root_path())
@@ -185,6 +220,7 @@ class Browser(flow.DynamicMap):
     def refresh_cache(self):
         self.clear()
         path = self.path.get()
+        self._current_element_count = len(os.listdir(path))
         entry = Entry.from_path(path, path, '')
         content = entry.content(show_sequences=self._show_sequences.get())
 
@@ -194,7 +230,9 @@ class Browser(flow.DynamicMap):
             self._entry_cache[attr_name] = e
 
     def ensure_cache_is_updated(self):
-        if self._entry_cache is None:
+        if not os.path.exists(self.path.get()):
+            return
+        if self._current_element_count != len(os.listdir(self.path.get())):
             self.refresh_cache()
 
     def has_mapped_name(self, name):
@@ -202,7 +240,7 @@ class Browser(flow.DynamicMap):
         return name in self._entry_cache.keys()
 
     def mapped_names(self, page_num=0, page_size=None):
-        self.refresh_cache()
+        self.ensure_cache_is_updated()
         return sorted(self._entry_cache.keys())
 
     def _configure_child(self, child):
@@ -213,10 +251,10 @@ class Browser(flow.DynamicMap):
 
     def _fill_row_cells(self, row, item):
         from time import strftime, gmtime
-        from smks_studio.utils.file import file_modification_date
+        from smks_studio.flow.common.file.file import File
 
         row['File'] = item.display_name.get()
-        modif = file_modification_date(item.full_path.get())
+        modif = File.file_modification_date(item.full_path.get())
         if modif:
             modif = strftime("%d %b %Y %H:%M:%S", gmtime(modif))
         else:
@@ -243,28 +281,37 @@ class Browser(flow.DynamicMap):
     def get_import_path(self):
         return self.path.get()
 
-    def copy_file_here(self, path):
+    def prepare_destination_path(self, path):
         dst = self.get_import_path()
-        if not os.path.exists(dst):
+        try:
             os.makedirs(dst)
-        shutil.copy(path, dst)
+        except OSError:
+            pass
+        destination_file = os.path.join(dst, os.path.basename(path))
+        if os.path.exists(destination_file):
+            base, ext = os.path.splitext(destination_file)
+            i = 1
+            backup = base + ".%04d" % i + ext
+            while os.path.exists(backup):
+                i = i + 1
+                backup = base + ".%04d" % i + ext
+            shutil.copyfile(destination_file, backup)
+        return destination_file
+
+    def copy_file_here(self, path):
+        shutil.copyfile(path, self.prepare_destination_path(path))
 
     def move_file_here(self, path):
-        dst = self.get_import_path()
-        if not os.path.exists(dst):
-            os.makedirs(dst)
-        shutil.move(path, dst)
+        shutil.move(path, self.prepare_destination_path(path))
 
     def clear(self):
         item_names = self._entry_cache.keys()
-        self._entry_cache.clear()
-
         for name in item_names:
             try:
                 self._mng.destroy_child(name)
             except flow.MissingChildError:
-                # was not yet instantiated, nothing to destroy
-                pass
+                pass  # not yet instantiated
+        self._entry_cache.clear()
 
         
 class OpenAction(ExtensionBasedEditAction):
@@ -273,6 +320,7 @@ class OpenAction(ExtensionBasedEditAction):
         path = self._file.full_path.get()
         return path.replace('/', '\\')
 
+
 class TextEditAction(TextEditorsAction):
 
     def _get_edited_path(self, button):
@@ -280,7 +328,7 @@ class TextEditAction(TextEditorsAction):
         return path.replace('/', '\\')
 
 
-class ExploreItem(ExploreAction):
+class ExploreItem(ExploreEditAction):
 
     def _get_edited_path(self, button):
         path = self._file.full_path.get()
@@ -288,145 +336,12 @@ class ExploreItem(ExploreAction):
         return path
 
 
-class ConversionPreset(flow.values.ChoiceValue):
-
-    def choices(self):
-        admin = self.root().project().admin
-        return admin.conversion_presets.mapped_names()
-
-    def get_preset(self):
-        admin = self.root().project().admin
-        return admin.conversion_presets.get_mapped(self.get())
-
-    def default(self):
-        return self.choices()[0]
-
-
-class ConvertVideoAction(EditAction):
+class ExportToVideoAction(ConvertVideoAction):
 
     _item = flow.Parent()
 
-    conversion_preset = flow.Param("", ConversionPreset).watched()
-    export_path = flow.Param("")
-    export_name = flow.Param("")
-
-    FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
-
-    def needs_dialog(self):
-        return True
-
     def source_path(self):
         return self._item.full_path.get()
-
-    def get_buttons(self):
-        import os
-        from ..file.video import ConvertVideo
-
-        if not self.conversion_preset.choices():
-            self.message.set("<font color='red'>There is no preset</font>")
-            return [self.FAIL]
-
-        if not self.conversion_preset.get():
-            self.conversion_preset.set(self.conversion_preset.default())
-
-        preset = self.conversion_preset.get_preset()
-
-        path = self.source_path()
-        mins, seconds = "<minutes>", "<seconds>"
-        width, height = preset.frame_width.get(), preset.frame_height.get()
-        if self.export_name.get():
-            basename = self.export_name.get().split('[')[0]
-        else:
-            basename = os.path.basename(path)
-        if os.path.isdir(path):
-            frame_rate = preset.frame_rate.get()
-            info = ConvertVideo.get_sequence_info(path, frame_rate)
-            if info:
-                mins, seconds = info['minutes'], info['seconds']
-                if not width:
-                    width = info.get("width", width)
-                    height = info.get("height", height)
-            else:
-                try:
-                    seconds = len([filename for filename in os.listdir(path)
-                                   if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
-                except OSError:
-                    seconds = 0
-                mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
-        else:
-            info = ConvertVideo.get_video_info(path)
-            if info:
-                mins, seconds = info['minutes'], info['seconds']
-                if not width:
-                    width = info.get("width", width)
-                    height = info.get("height", height)
-        preset = self.conversion_preset.get_preset()
-        self.export_name.set("%s[%sx%s_%smin%s].%s" % (
-                                 basename, width, height,
-                                 mins, seconds, preset.output_video_format.get_format().lower()
-                             ))
-        self.export_path.set(os.path.dirname(path))
-        self.message.set("Convert %r to:" % path)
-        return [self.CANCEL, self.OK]
-
-    def child_value_changed(self, child_value):
-        if child_value is self.conversion_preset:
-            import re
-            preset = self.conversion_preset.get_preset()
-            export_name = self.export_name.get()
-            match = re.search("\d+x\d+", export_name)
-            if match:
-                export_name = export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
-                self.export_name.set(export_name)
-            return
-        return super(ConvertVideoAction, self).child_value_changed(child_value)
-
-    def allow_context(self, context):
-        import os
-        path = self.source_path()
-        return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
-
-    def _get_edited_path(self, button):
-        path = self.source_path()
-        return path
-
-    @classmethod
-    def get_default_executable(cls, button):
-        from ..file.video import ConvertVideo
-        return ConvertVideo.executable()
-
-    def _get_executable(self, button):
-        return self.get_default_executable(button)
-
-    def _get_command_args(self, button):
-        from ..file.video import ConvertVideo
-        from datetime import datetime
-
-        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
-                                   self.export_name.get())
-        preset = self.conversion_preset.get_preset()
-
-        args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
-        print args
-        return args
-
-    def run(self, button):
-        import subprocess
-
-        if button in [self.CANCEL, self.FAIL]:
-            return
-
-        if '<' in self.export_name.get() or '>' in self.export_name.get():
-            self.message.set("<font color='red'>Please set a valid filename !</font>")
-            return self.get_result(close=False)
-
-        self.message.set('Running the %s.' % (self.EDITOR_NAME,))
-
-        command_args = self._get_command_args(button)
-        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
-        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
-        if self.TRACK_PROCESS:
-            self.popen = popen
 
 
 class PDPlayer(EditAction):
@@ -442,7 +357,7 @@ class PDPlayer(EditAction):
     ICON = 'pdplayer'
 
     EDITOR_NAME = 'PDPlayer'
-    occ_multiply = flow.Param(False).ui(editor='bool')
+    occ_multiply = flow.Param(False).ui(editor='bool', hidden=True)
 
     _item = flow.Parent()
 
@@ -482,18 +397,17 @@ class PDPlayer(EditAction):
             meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
         else:
             directory, basename = os.path.split(filename)
-            meta_file = os.path.join(directory, basename.split('.', 1)[0] + '.meta')
+            meta_file = os.path.join(directory, str(basename.split('.', 1)[0]) + '.meta')
         command = [executable]
         data = {}
-        print "Loading meta: %r" % meta_file
+        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
                 data = json.load(fp)
             sound = data.get("sound")
-            print "Loading sound: %r" % sound
             if sound:
                 sound_path = os.path.join(directory, sound["filename"])
-                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 7),
+                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 3),
                             "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if data:
@@ -502,13 +416,208 @@ class PDPlayer(EditAction):
         else:
             command.append("--fps=%s" % self._get_fps())
             shot = self._get_shot()
-            if shot:
-                wa_end = shot.montage.nb_frames.get()
-                command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
+            if shot is not None:
+                try:
+                    wa_end = shot.montage.nb_frames.get()
+                except AttributeError:
+                    pass
+                else:
+                    command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
         if self.occ_multiply.get():
             command.append('--blend=multiply')
-        print command
         return command
+
+
+class DJVPlayer(EditAction):
+    _item = flow.Parent()
+
+    TRACK_PROCESS = False
+
+    ICON = 'djv'
+
+    EDITOR_NAME = 'DJV'
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r'I:\bin\DJV\VALID\bin\djv.exe'
+
+    def _get_edited_path(self, button):
+        path = self._item.get_first_frame_full_path()
+        path = path.replace('/', '\\')
+        return path
+
+    def _get_edited_object(self):
+        return self._item
+
+
+class BABPDPlayer(PDPlayer):
+
+    def _get_edited_paths(self, button):
+        return [self._get_edited_path(button)]
+
+    def _get_source_info(self, button):
+        from collections import OrderedDict
+
+        info = dict()
+        shot = self._get_shot()
+        if shot:
+            info["frame_start"] = 0
+            info["frame_rate"] = shot.get_settings().image.frame_rate.get()
+        return OrderedDict((
+            (path, info) for path in self._get_edited_paths(button)
+        ))
+
+    def _get_command_args(self, button):
+        import json
+        import logging
+
+        logger = logging.getLogger("kabaret.smks_studio.bab")
+        executable = self._get_executable(button)
+        command = [executable]
+
+        sounds = set()
+        begin = 0
+        fps = self._get_fps()
+        wa_end = 0
+
+        info = self._get_source_info(button)
+
+        for filename in info.keys():
+            if not os.path.exists(filename):
+                continue
+            if os.path.isdir(filename):
+                directory = filename
+                meta_files = glob.glob1(directory, "*.meta")
+                meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+            else:
+                directory, basename = os.path.split(filename)
+                meta_file = os.path.join(directory, str(basename.split('.', 1)[0]) + '.meta')
+            file_info = info[filename]
+            if os.path.exists(meta_file):
+                with open(meta_file) as fp:
+                    data = json.load(fp)
+            else:
+                if not file_info:
+                    logger.warning("Cannot find sequence info")
+                data = {}
+            data.update(file_info)
+            sound = data.get("sound")
+
+            if sound and sound["filename"] not in sounds:
+                sound_path = os.path.join(directory, sound["filename"])
+                command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 3),
+                            "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
+                sounds.add(sound["filename"])
+
+            command.append(filename)
+
+            fps = data.get('frame_rate', fps)
+
+            begin = data.get('frame_start', begin)
+            command += ["--begin=%d" % begin]
+            if self.occ_multiply.get():
+                command.append('--blend=multiply')
+            wa_end = begin + int(data.get('frame_count', 0))
+            begin = wa_end
+        command += ["--timeline=%d" % wa_end, "--fps=%s" % fps, "--wa_begin=0", "--wa_end=%d" % wa_end]
+        return command
+
+
+class BABImageType(flow.values.ChoiceValue):
+
+    BLAST, LIGHTING, COMPO, POLISH, ALL = "Blast", "Lighting", "Compo", "Polish", "Maxi Best-Of"
+    CHOICES = [BLAST, LIGHTING, COMPO, POLISH, ALL]
+
+    def __init__(self, parent, name):
+        super(BABImageType, self).__init__(parent, name)
+        self.enable_all = True
+
+    @classmethod
+    def default(cls):
+        return cls.BLAST
+
+    @staticmethod
+    def _is_image(filename):
+        return any((filename.endswith(extension) for extension in IMG_EXTS))
+
+    @staticmethod
+    def _blast_folder(shot):
+        return shot.anim.blast.folder.get_valid_dirname(), dict()
+
+    @staticmethod
+    def _lighting_folder(shot):
+        layers = shot.lighting.layers
+        if not layers.mapped_names():
+            return "", dict()
+        product = layers.default_product()
+        if not product:
+            return "", dict()
+        settings = shot.get_settings().as_dict()
+        return os.path.dirname(product[1]),\
+               {'colorspace': settings.get('rendering_color_space')}
+
+    @staticmethod
+    def _compo_folder(shot):
+        layers = shot.lighting.layers
+        if not layers.mapped_names():
+            return "", dict()
+        product = layers.default_product()
+        if not product:
+            return "", dict()
+        settings = shot.get_settings().as_dict()
+        return os.path.dirname(product[1]),\
+               {'colorspace': settings.get('rendering_color_space')}
+
+    @staticmethod
+    def _polish_folder(shot):
+        settings = shot.get_settings().as_dict()
+        return shot.polish.render.get_valid_dirname(), {'colorspace': settings.get('delivery_color_space')}
+
+    def folder_getter(self, type=None):
+        if type is None or type not in self.CHOICES:
+            type = self.get()
+        if type == BABImageType.LIGHTING:
+            return self._lighting_folder
+        if type == BABImageType.COMPO:
+            return self._compo_folder
+        if type == BABImageType.POLISH:
+            return self._polish_folder
+        return self._blast_folder
+
+    def all_folder_getters(self):
+        return [(type, self.folder_getter(type)) for type in self.CHOICES[:-1]]
+
+
+class VersionChoice(flow.values.ChoiceValue):
+    DEFAULT = '<New Version>'
+
+    _player_action = flow.Parent()
+
+    def choices(self):
+        versions = self._player_action._get_versioned_folder().get_incremental_versions()
+        return versions
+
+    def set_new_version(self):
+        self.set(self.choices()[0])
+
+    def get(self):
+        v = super(VersionChoice, self).get()
+        choices = self.choices()
+        if choices and v not in choices:
+            v = choices[0]
+        return v
+
+    def set(self, value):
+        choices = self.choices()
+        if value not in choices:
+            value = choices[0]
+        super(VersionChoice, self).set(value)
+
+    def resolve_version(self):
+        value = self.get()
+        if value == self.DEFAULT:
+            value = self.choices()[0]
+        return value
 
 
 class PDPlayerVersions(PDPlayer):
@@ -518,31 +627,44 @@ class PDPlayerVersions(PDPlayer):
 
     EDITOR_NAME = 'PDPlayer Versions'
 
+    version = flow.Param('', VersionChoice)
+
+    CANCEL, OK = 'Cancel', 'Play'
+
     def needs_dialog(self):
         return True
 
     def _get_versioned_folder(self):
         raise NotImplementedError()
-    
-    def get_buttons(self):
-        folder = self._get_versioned_folder()
-        if not folder.is_reversioned.get():
-            return ['Folder not reversioned :/']
 
-        versions = folder.get_user_version_names()
-        if os.path.exists(folder.get_valid_filename()):
-            versions = ['VALID']+versions
-        if not versions:
-            versions = ['No Version Found :/'] 
-        return versions
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
 
     def _get_edited_path(self, button):
-        version = button
-        if ':/' in version:
-            return super(PDPlayerVersions, self)._get_edited_path(button)
-
         folder = self._get_versioned_folder()
-        return folder.get_version_folder(version, in_repo=True)
+        return folder.get_version_folder(self.version.get(), in_repo=True)
+
+        
+class Hannah(EditAction):
+
+    TRACK_PROCESS = False
+
+    ICON = 'hannah'
+
+    _item = flow.Parent()
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r'I:\bin\SMKS_BIN\HannaH\latest\hannah.exe'
+
+    def _get_edited_path(self, button):
+        path = self._item.full_path.get()
+        return path
+
+    def _get_command_args(self, button):
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+        return [executable, '-m', filename]
 
 
 class SpeedGrade(EditAction):
@@ -571,19 +693,29 @@ class MrViewer(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return 'I:/bin/mrViewer-v3.7.0-Windows-64/bin/mrViewer.exe'
+        return 'I:/bin/mrViewer/VALID/bin/mrViewer.exe'
 
     def _get_edited_object(self):
         return None
-    
+
+    def get_frames_range(self):
+        return 0, 0
+
+    def _get_edited_path(self, button):
+        return self._item.get_first_frame_full_path()
+
     def _get_to_open(self, button):
-        return [self._item.get_first_frame_full_path()]
+        return [self._get_edited_path(button)]
 
     def _get_command_args(self, button):
         fps = self.get_image_settings().frame_rate.get()
         to_open = self._get_to_open(button)
         executable = self._get_executable(button)
-        return [executable, '--fps', str(fps)]+to_open
+        cmd = [executable, '--fps', str(fps)]+to_open
+        range = self.get_frames_range()
+        if range[0] != range[1]:
+            cmd.append('%s-%s' % range)
+        return cmd
 
     def get_image_settings(self):
         parent = self._mng.parent
@@ -592,7 +724,6 @@ class MrViewer(EditAction):
                 return parent.get_image_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        print "WARNING: There is no maya settings defined. Default settings will be used..."
         return self.root().project().admin.default_settings.maya
 
 
@@ -617,6 +748,7 @@ class MrViewerReels(MrViewer):
         d = self._get_reel_folder()
         reels = [ i.split('.',1)[0] for i in glob.glob1(d, '*.reel') ]
         reels.insert(0, self.PLAY_SEQ)
+        # eels.append(self.UPDATED_BABS)
         reels.append(self.VERSIONS_STACK)
         return reels
     
@@ -626,10 +758,10 @@ class MrViewerReels(MrViewer):
             to_open = [os.path.join(self._get_reel_folder(), button+'.reel')]
         else:
             if button == self.PLAY_SEQ:
+                # to_open = [self._item.get_first_frame_full_path()]
                 raise ValueError('Unknown button %r' % (button,))
         return to_open
-
-
+            
 class MrViewerBABs(MrViewer):
     
     use_5_shots = flow.Param(False).ui(editor='bool')
@@ -850,9 +982,27 @@ class MrViewerBABs(MrViewer):
         return [bab3]
 
 
+class BrowserItemMakeTXUIAction(MakeTXUIAction):
+
+    _item = flow.Parent()
+    source = flow.SessionParam('').ui(editable=False)
+    destination = flow.SessionParam('').ui(editable=False)
+
+    def get_buttons(self):
+        path = self._item.path.get()
+        self.source.set(path)
+        self.destination.set(os.path.join(path, 'exported'))
+        return super(BrowserItemMakeTXUIAction, self).get_buttons()
+
+    def allow_context(self, context):
+        path = self._item.path.get()
+        return os.path.isdir(path)
+
+
 class BrowserItem(flow.Object):
 
     pd_player = flow.Child(PDPlayer).ui(group='Image Viewers')
+    hannah = flow.Child(Hannah).ui(group='Image Viewers')
     speed_grade = flow.Child(SpeedGrade).ui(group='Image Viewers')
     mr_viewer = flow.Child(MrViewer).ui(group='Image Viewers')
     media_player_classic = flow.Child(MediaPlayerClassic).ui(group='Movie Viewers')
@@ -862,7 +1012,8 @@ class BrowserItem(flow.Object):
     text_edit = flow.Child(TextEditAction).ui(label='Text Edit...', group='Select Action')
     explore = flow.Child(ExploreItem).ui(group='More Actions')
     import_file = flow.Child(ImportFileAction).ui(group='More Actions')
-    convert = flow.Child(ConvertVideoAction).ui(label='Convert to Video...', group='More Actions')
+    convert = flow.Child(ExportToVideoAction).ui(label='Convert to Video...', group='Conversion')
+    make_tx = flow.Child(BrowserItemMakeTXUIAction).ui(group="Conversion")
 
     path = flow.Computed()
     full_path = flow.Computed()
@@ -882,7 +1033,7 @@ class BrowserItem(flow.Object):
             str(self._entry.root_path), str(self._entry.dirname), str(self._entry.basename)
         )))
         logging.getLogger('kabaret.smks_studio.file').debug(' '.join((
-            str(self._entry.frames), str(self._entry.first), str(self._entry.last)
+            str(self._entry.frames) , str(self._entry.first), str(self._entry.last)
         )))
         logging.getLogger('kabaret.smks_studio.file').debug(str(self._entry.is_seq()))
         logging.getLogger('kabaret.smks_studio.file').debug(str(self._entry.is_dir()))
@@ -937,18 +1088,20 @@ class BrowserItem(flow.Object):
         return self._entry
     
     def get_first_frame_full_path(self):
+        if not self._entry:
+            return ''
         return self._entry.get_first_frame().full_path()
-
-
+    
 class ItemBrowser(Browser):
     
     _item = flow.Parent()
     
     def _get_entries(self, progress=None):
+        #TODO: USE PROGRESS!!!
         entry = self._item.get_file_entry()
 
         content = entry.content(show_sequences=self._show_sequences.get())
-        attr_names = ['C%04i' % (i,) for i, e in enumerate(content)]
+        attr_names = [ 'C%04i' % (i,) for i, e in enumerate(content) ]
         
         return sorted(zip(attr_names, content))
 
@@ -987,3 +1140,9 @@ class DirItem(BrowserItem):
 class FileItem(BrowserItem):
     
     ICON = 'file'
+
+
+class FolderBrowser(Browser, FolderMixin):
+    
+    def get_root_path(self):
+        return FolderMixin.path(self)

@@ -1,9 +1,13 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 import logging
 
 from kabaret import flow
 
-from . import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments
+from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments
 
 
 class AddSubstanceEnvironment(flow.Action):
@@ -44,23 +48,16 @@ class AddSubstanceEnvironment(flow.Action):
 
 
 class SubstanceEnvironments(EditorEnvironments):
-
-    NAMESPACE = 'Substance'
-
     create_environment = flow.Child(AddSubstanceEnvironment)
 
-    @classmethod
-    def environment_type(cls):
+    def environment_type(self):
         return SubstanceEnvironment
-
-    def add_default_environment(self):
-        self.add("Default")
-        self.touch()
 
 
 class SubstanceEnvironment(Environment):
 
-    version = flow.Param("2019.1.0.3020")
+    DEFAULT_VERSION = "6.1.1"
+
     shelf_name = flow.Param("SupaShelf")
     shelf_path = flow.Computed()
 
@@ -72,7 +69,10 @@ class SubstanceEnvironment(Environment):
 
     def compute_child_value(self, child_value):
         if child_value is self.shelf_path:
-            default_bank = self.root().project().banks.get_default_bank()
+            try:
+                default_bank = self.root().project().banks.get_default_bank()
+            except AttributeError:
+                default_bank = None
             if default_bank:
                 self.shelf_path.set(default_bank.sources.path())
             else:
@@ -87,16 +87,30 @@ class SubstanceEnvironment(Environment):
         return "Allegorithmic/SubstancePainter"
 
     def install(self):
-        print "Nothing to install"
+        logging.getLogger('kabaret.organ.substance').debug("Nothing to install")
 
     def setup_editor_variable(self, for_rendering):
-        import _winreg as winreg
+        try:
+            import _winreg as winreg
+        except ImportError:
+            try:
+                import winreg
+            except:
+                raise NotImplementedError("setup_editor_variable: Only implemented for Windows")
 
         super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
+
+        # Use this to run a startup script
+        # self._env["SUBSTANCE_PAINTER_PLUGINS_PATH"] = r"E:\system\profiles\firegreen\Desktop\tmp\substance_script"
+        self._env["PYTHONPATH"] = ''  # remove python path because substance does not like P: in PythonPath
+
         ShelfPath = self.shelf_path.get()
 
-        if not ShelfPath or not os.path.exists(ShelfPath):
+        if not ShelfPath:
             return
+
+        if not os.path.exists(ShelfPath):
+            os.makedirs(ShelfPath)
 
         shelf_key_name = "Software\\Allegorithmic\\Substance Painter\\Shelf"
         paths_key_name = os.path.join(shelf_key_name, "pathInfos")
@@ -152,7 +166,6 @@ class SubstanceEnvironment(Environment):
         supa_shelf_key.Close()
         paths_key.Close()
         shelf_key.Close()
-
 
     def empty_file_content(self, filename):
         import datetime

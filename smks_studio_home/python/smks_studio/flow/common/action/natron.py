@@ -91,7 +91,6 @@ class NatronEnv(object):
             # conflicts with maya's internal python (which is a
             # damn old version)
             python_dir = os.path.dirname(sys.executable)
-            logging.getLogger('kabaret.smks_studio.natron').debug("  Removing System Python Path:" + python_dir)
             PYTHONPATH = PYTHONPATH.split(';')
             PYTHONPATH = [
                 path for path in PYTHONPATH
@@ -103,7 +102,7 @@ class NatronEnv(object):
         PYTHONPATH.append(self.get_smks_studio_home())
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
         
-        # We will be using this to run nuke processes
+        # We will be using this to run nuke extra_processes
         self._env['NATRON'] = self.find_natron_exe()
         
         NATRON_PATH = []

@@ -1,5 +1,4 @@
 from __future__ import print_function
-import sys
 import os
 
 
@@ -65,7 +64,6 @@ def execute(script_file, args, output_path=''):
             doc.setBatchmode(batch_mode)
 
         def force_save(self):
-            import datetime
             import shutil
 
             doc = Krita.instance().activeDocument()

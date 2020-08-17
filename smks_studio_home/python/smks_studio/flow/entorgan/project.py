@@ -1,5 +1,3 @@
-import os
-
 from smks_studio.flow.organ.project import OrganProject
 import kabaret.flow as flow
 
@@ -10,7 +8,7 @@ import smks_studio.flow.organ.project.film.shot as shot_module
 import smks_studio.flow.organ.project.film.sequence as seq_module
 import smks_studio.flow.organ.project.film.anim as anim_module
 
-from smks_studio.flow.organ.file.browsing.browser import FolderBrowser
+from smks_studio.flow.common.browsing.browser import FolderBrowser
 
 
 from .batch import Batches

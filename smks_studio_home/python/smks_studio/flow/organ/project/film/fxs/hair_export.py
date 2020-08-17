@@ -8,10 +8,9 @@ from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
-from smks_studio.flow.organ.file.alembic import AlembicArchive
-from smks_studio.flow.organ.file.reversion_file import ReversionFolder
+from smks_studio.flow.common.file.reversion_file import ReversionFolder
 
 CFX_EXPORT_SET = "CFX_EXPORT"
 
@@ -64,7 +63,6 @@ class BakeHairJob(MayaLocalJob):
         utils.ensure_folder_version_exists(hair_cache.dirname.get(), version, messager)
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
         import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
         import smks_studio.flow.organ.organ_procs.utils as utils
 
@@ -179,7 +177,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         It store the choices in a cache (because getting versions is slow), but if the work file has changed
         between the last cache and now, it will refresh the choices.
         """
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
         scene = self._owner.get_scene()
         file_date = file_modification_date(scene.path())
         if file_date <= self._last_update:

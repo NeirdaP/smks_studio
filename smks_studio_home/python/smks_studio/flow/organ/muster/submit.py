@@ -28,7 +28,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import VirtualChild
 from smks_kabaret.flow import SmksObject, SmksAction
 
-from smks_studio.flow.organ.action.environment import Environment
+from smks_studio.flow.common.action.environment import Environment
 
 
 #
@@ -323,7 +323,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         It store the choices in a cache (because getting versions is slow), but if the work file has changed
         between the last cache and now, it will refresh the choices.
         """
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
         scene = self.get_muster_group().get_render_file_object()
         file_date = file_modification_date(scene.path())
         if file_date <= self._last_update:
@@ -455,7 +455,7 @@ class UpdateEidsFromVrakAction(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
-        from smks_studio.flow.organ.utils.python import get_call_script
+        from smks_studio.utils.python import get_call_script
         import subprocess
         import sys
         import json
