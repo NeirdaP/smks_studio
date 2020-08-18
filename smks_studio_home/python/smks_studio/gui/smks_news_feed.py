@@ -516,6 +516,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._media_group_item.setOpacity(self._transition_timer.currentValue())
 
     def set_media(self, media_path):
+        self.resize(self.sizeHint())
         base, ext = os.path.splitext(media_path)
 
         if self._media_player:
@@ -552,6 +553,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self._transition_timer.start()
 
     def start(self):
+        self.resize(self.sizeHint())
         self._information_item.show()
         if self._media_player and self._media_player.playlist().mediaCount():
             self._media_player.play()
@@ -648,7 +650,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._text_animation.setPosAt(1, QtCore.QPoint(self.width()*0.2, self.height()*-0.25))
 
     def sizeHint(self):
-        return QtCore.QSize(1000, 30)
+        return self.parentWidget().size()
 
     def adjust_media_size(self):
         if self._media_item:

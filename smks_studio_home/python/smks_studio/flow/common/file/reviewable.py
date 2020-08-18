@@ -205,7 +205,8 @@ class ReviewableFolder(ReversionFolder):
         products = OrderedDict()
         files = []
 
-        root = self.get_direct_read_path()
+        vs_system = self.root().project().versioning_system()
+        root = vs_system.get_direct_read_path(self)
         items = []
 
         try:
@@ -246,7 +247,8 @@ class ReviewableFolder(ReversionFolder):
         self._products_info.set(products)
 
     def has_products(self):
-        root = self.get_direct_read_path()
+        vs_system = self.root().project()
+        root = vs_system.get_direct_read_path(self)
         if not os.path.isdir(root):
             return False
         return len(os.listdir(root)) > 1
@@ -299,10 +301,11 @@ class ReviewableFolder(ReversionFolder):
                 product = []
 
         if direct_path:
-            valid_root = os.path.abspath(self.get_direct_read_path())
-            revision_root = os.path.abspath(self.get_direct_read_path(revision_path=True))
-            if valid_root in product[1]:
-                product[1] = product[1].replace(valid_root, revision_root)
+            vs_system = self.root().project()
+            root = vs_system.get_direct_read_path(self)
+            revision_root = os.path.abspath(vs_system.get_direct_read_path(self, revision_path=True))
+            if root in product[1]:
+                product[1] = product[1].replace(root, revision_root)
         return product
 
     def products(self, direct_path=False, update=False):

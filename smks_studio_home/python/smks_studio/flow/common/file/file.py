@@ -1054,45 +1054,19 @@ class InjectFileAction(SmksAction):
         if not os.path.isfile(src):
             self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
-        if not self._file.is_reversioned.get():
-            self._file.do_add_to_reversion()
+        if not self._file.is_versioned():
+            self._file.add_to_versioning()
         shutil.copyfile(src, self._file.path())
         if self.publish.get():
             self._file.do_publish("Copy from %s" % os.path.basename(src), True)
         self._file.touch()
 
 
-class File(SmksObject, FileMixin):
-
-    ICON = 'file'
+class Versionable(SmksObject):
 
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 
-    filename = flow.Computed()
-    _overridden_path = flow.Param("")
-    exists = flow.Computed(cached=False).ui(editor='bool').ui(hidden=True)
-
-    local_file = flow.Computed().ui(hidden=True)
-    local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
-    _user_who_pulled = flow.OrderedStringSetParam()
-    local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
-
-    with flow.group("File"):
-        explore = flow.Child(ExploreEditAction)
-        inject_file = flow.Child(InjectFileAction)
-        override_path = flow.Child(OverridePathAction)
-        dependencies = flow.Child(Dependencies)
-
-    with flow.group('Local Mode'):
-        pull_action = flow.Child(PullAction).ui(label="Pull to Local").ui(hidden=True)
-        trash_local_file = flow.Child(TrashLocalAction).ui(hidden=True)
-        push_action = flow.Child(PushAction).ui(label="Push to Server", hidden=True)
-        pull_jobs = flow.Child(PullJobs).ui(hidden=True)
-        update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
-        push_jobs = flow.Child(PushJobs).ui(hidden=True)
-
     with flow.group('versioning'):
-        add_to_reversion = flow.Child(AddToVersioningAction).ui(hidden=True)
         steal_work = flow.Child(StealWorkAction)
         trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
         open_history = flow.Child(OpenHistoryAction)
@@ -1100,26 +1074,20 @@ class File(SmksObject, FileMixin):
         publish = flow.Child(PublishWorkAction)
         validate_last_version = flow.Child(ValidateLastVersionAction)
 
-        is_reversioned = flow.Computed(cached=False).ui(editor='bool', hidden=True)
-        locked_by = flow.Computed(cached=False).ui(hidden=True)
-
     def __init__(self, parent, name):
-        super(File, self).__init__(parent, name)
+        super(Versionable, self).__init__(parent, name)
 
     def versioning_system(self):
         try:
             return self.root().project().versioning_system()
         except (AttributeError, NotImplementedError):
             return None
-    
+
+    def path(self):
+        raise NotImplementedError()
+
     def compute_child_value(self, child_value):
-        if child_value is self.filename:
-            self._compute_filename()
-        elif child_value is self.exists:
-            self._compute_exists()
-        elif child_value is self.local_file:
-            self.compute_local_path()
-        elif child_value is self.sum_up:
+        if child_value is self.sum_up:
             sum_up = ""
             vs_system = self.versioning_system()
             if not os.path.exists(self.path()):
@@ -1141,17 +1109,132 @@ class File(SmksObject, FileMixin):
                             sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
                         else:
                             sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
-                if self.local_mode.get():
-                    sum_up += "<br/>\n<font color='#AB5'>Local Mode Activated (Dependencies in local disk)</font>"
             self.sum_up.set("<h4>%s</h4>" % sum_up)
         else:
-            raise Exception('Not my ComputedValue, cannot compute it :/')
+            super(Versionable, self).compute_child_value(child_value)
+
+    def can_edit(self):
+        return self.root().project().versioning_system().can_edit(self)
+
+    def is_versioned(self):
+        return self.root().project().versioning_system().is_versioned(self)
+
+    def get_valid_filename(self):
+        return self.root().project().versioning_system().get_valid_path(self)
+
+    def add_to_versioning(self):
+        vs_system = self.root().project().versioning_system()
+        vs_system.add_to_versioning(self)
+
+    def get_versions(self):
+        return self.root().project().versioning_system().get_versions(self)
+
+    def can_publish(self):
+        return self.root().project().versioning_system().can_publish(self)[0]
+
+    def do_publish(self, message, also_validate=False):
+        self.publish.publish_message.set(message)
+        self.publish.validate.set(also_validate)
+        return self.publish.run(self.publish.OK)
+
+    def do_validate_version(self, version):
+        vs_system = self.root().project().versioning_system()
+
+        revision_name = vs_system.get_version_revision(self, version)
+        if revision_name is None:
+            raise ValueError('Could not validate version %r (version not found).' % (version,))
+        return vs_system.validate_revision(revision_name)
+
+    def do_add_version_to_version(self, new_version, target_version):
+        vs_system = self.root().project().versioning_system()
+
+        vs_system.add_version_to_version(self, new_version, target_version)
+        if new_version == vs_system.get_valid_version():
+            return self.trigger_on_validate()
+        return None
+
+    def do_validate(self, revision_name):
+        self.root().project().versioning_system().validate_revision(self, revision_name)
+        return self.trigger_on_validate()
+
+    def trigger_on_validate(self):
+        refs = self._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        for oid in refs:
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    session.cmds.Flow.set_value(parent_oid + '/dirty', True)
+                except (AttributeError, TypeError):
+                    pass
+        for oid in to_remove:
+            class FakeObject:
+                @staticmethod
+                def oid():
+                    return oid
+
+            self._mng.remove_ref(FakeObject)
+        try:
+            self._mng.parent.on_validate
+        except AttributeError:
+            return None
+        else:
+            return self._mng.parent.on_validate(self)
+
+    def get_direct_write_path(self, revision_path=True, in_repo=False):
+        return self.root().project().versioning_system().get_direct_write_path(self,
+                                                                               revision_path=revision_path,
+                                                                               in_repo=in_repo)
+
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
+        return self.root().project().versioning_system().get_direct_read_path(self,
+                                                                              revision_path=revision_path,
+                                                                              in_repo=in_repo)
+
+
+class File(Versionable, FileMixin):
+
+    ICON = 'file'
+
+    filename = flow.Computed()
+    _overridden_path = flow.Param("")
+
+    local_file = flow.Computed().ui(hidden=True)
+    local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
+    _user_who_pulled = flow.OrderedStringSetParam()
+    local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
+
+    with flow.group("File"):
+        explore = flow.Child(ExploreEditAction)
+        inject_file = flow.Child(InjectFileAction)
+        override_path = flow.Child(OverridePathAction)
+        dependencies = flow.Child(Dependencies)
+
+    with flow.group('Local Mode'):
+        pull_action = flow.Child(PullAction).ui(label="Pull to Local").ui(hidden=True)
+        trash_local_file = flow.Child(TrashLocalAction).ui(hidden=True)
+        push_action = flow.Child(PushAction).ui(label="Push to Server", hidden=True)
+        pull_jobs = flow.Child(PullJobs).ui(hidden=True)
+        update_local_dependencies_jobs = flow.Child(PullJobs).ui(hidden=True)
+        push_jobs = flow.Child(PushJobs).ui(hidden=True)
+
+    def __init__(self, parent, name):
+        super(File, self).__init__(parent, name)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.filename:
+            self._compute_filename()
+        elif child_value is self.local_file:
+            self.compute_local_path()
+        else:
+            super(File, self).compute_child_value(child_value)
 
     def _compute_filename(self):
         self.filename.set(self.working_path())
-    
-    def _compute_exists(self):
-        self.exists.set(self.path_exists())
 
     def available_inputs(self):
         return dict()
@@ -1268,7 +1351,10 @@ class File(SmksObject, FileMixin):
         overridden = self._overridden_path.get()
         if overridden and os.path.isfile(overridden):
             return overridden
-        return super(File, self).path()
+        return FileMixin.path(self)
+
+    def get_version_path(self, version=None, revision=None, in_repo=True):
+        return self.versioning_system().get_path(self, version=version, revision=revision, in_repo=in_repo)
 
     def working_path(self):
         if self.has_local_file():
@@ -1309,61 +1395,6 @@ class File(SmksObject, FileMixin):
             self.local_pulled_dependencies.update()
             self.local_pulled_dependencies.touch()
             progress_visitor(100, "Updated.")
-
-    def do_publish(self, message, also_validate=False):
-        self.publish.message.set(message)
-        self.publish.validate.set(also_validate)
-        return self.publish.run(self.publish.OK)
-
-    def do_validate_version(self, version):
-        vs_system = self.root().project().versioning_system()
-
-        revision_name = vs_system.get_version_revision(self, version)
-        if revision_name is None:
-            raise ValueError('Could not validate version %r (version not found).' % (version,))
-        return vs_system.validate_revision(revision_name)
-
-    def do_add_version_to_version(self, new_version, target_version):
-        vs_system = self.root().project().versioning_system()
-
-        vs_system.add_version_to_version(self, new_version, target_version)
-        if new_version == vs_system.get_valid_version():
-            return self.trigger_on_validate()
-        return None
-
-    def do_validate(self, revision_name):
-        vs_system = self.root().project().versioning_system()
-
-        vs_system.validate_revision(self, revision_name)
-        return self.trigger_on_validate()
-
-    def trigger_on_validate(self):
-        refs = self._mng.refs()
-        session = self.root().session()
-        to_remove = []
-        for oid in refs:
-            try:
-                parent_oid = session.cmds.Flow.get_parent_oid(oid)
-            except:
-                to_remove.append(oid)
-            else:
-                try:
-                    session.cmds.Flow.set_value(parent_oid + '/dirty', True)
-                except (AttributeError, TypeError):
-                    pass
-        for oid in to_remove:
-            class FakeObject:
-                @staticmethod
-                def oid():
-                    return oid
-
-            self._mng.remove_ref(FakeObject)
-        try:
-            self._mng.parent.on_validate
-        except AttributeError:
-            return None
-        else:
-            return self._mng.parent.on_validate(self)
 
     @classmethod
     def session_uid(cls):
@@ -1541,10 +1572,10 @@ class CreateFolderAction(flow.Action):
     _folder = flow.Parent()
 
     def allow_context(self, context):
-        return not self._folder.exists.get()
+        return not os.path.exists(self._folder.path())
     
     def get_buttons(self):
-        if self._folder.exists.get():
+        if os.path.exists(self._folder.path()):
             self.message.set('Folder already exists!')
             return ['Close']
         self.message.set('Folder does not exists.')
@@ -1565,35 +1596,36 @@ class CreateFolderAction(flow.Action):
 class ExploreFolderEditAction(ExploreEditAction):
     
     def _get_edited_path(self, button):
-        import os
         path = self._file.dirname.get()
-        if not self._file.exists.get():
+        if not os.path.exists(self._file.path()):
             path = os.path.dirname(path)
         return path.replace('/', '\\')
 
 
-class Folder(flow.Object, FolderMixin):
+class Folder(Versionable, FolderMixin):
     
     ICON = 'folder'
 
     dirname = flow.Computed()
-    exists = flow.Computed(cached=False).ui(editor='bool')
+    _overridden_path = flow.Param("")
+
     create = flow.Child(CreateFolderAction)
     explore = flow.Child(ExploreFolderEditAction)
 
     def compute_child_value(self, child_value):
         if child_value == self.dirname:
             self._compute_dirname()
-        elif child_value == self.exists:
-            self._compute_exists()
         else:
-            raise Exception('Not my ComputedValue, cannot compute it :/')
+            super(Folder, self).compute_child_value(child_value)
+
+    def path(self):
+        overridden = self._overridden_path.get()
+        if overridden and os.path.isfile(overridden):
+            return overridden
+        return FolderMixin.path(self)
 
     def _compute_dirname(self):
         self.dirname.set(self.path())
-    
-    def _compute_exists(self):
-        self.exists.set(self.path_exists())
 
     def summary(self):
         if not os.path.exists(self.path()):

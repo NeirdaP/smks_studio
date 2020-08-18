@@ -38,7 +38,7 @@ class BakeHairJob(MayaLocalJob):
         except:
             pass
         else:
-            hair_cache.do_add_to_reversion()
+            hair_cache.add_to_versioning()
         version = self.version.get()
         return hair_cache.get_version_path(version=version, in_repo=True)
 
@@ -182,9 +182,9 @@ class SubmitVersion(flow.values.ChoiceValue):
         file_date = file_modification_date(scene.path())
         if file_date <= self._last_update:
             return [self.DEFAULT] + self._versions
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             return ['V0']
-        versions = scene.get_incremental_versions()
+        versions = scene.get_versions()
         self._dirty = True
         self._versions = versions
         self._last_update = file_date

@@ -134,7 +134,7 @@ class SubmitVersion(flow.values.ChoiceValue):
 
     def choices(self):
         scene = self._owner.get_scene()
-        versions = scene.get_incremental_versions()
+        versions = scene.get_versions()
         next = scene.get_next_version(versions) +' (Will be created)'
         self.versions = [next]+versions
         return self.versions

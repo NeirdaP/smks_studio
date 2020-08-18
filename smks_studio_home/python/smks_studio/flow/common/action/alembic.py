@@ -1,3 +1,7 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 import logging
 

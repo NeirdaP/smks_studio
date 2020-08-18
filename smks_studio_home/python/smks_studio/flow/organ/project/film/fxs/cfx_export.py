@@ -72,7 +72,7 @@ class ExportCFXJob(MayaLocalJob):
     def get_cfx_archive_write_path(self):
         # We must ensure it exists and is reversioned first!
         archive = self._group.cfx_task.cfx_export
-        archive.do_add_to_reversion()
+        archive.add_to_versioning()
         return archive.get_direct_write_path()
     
     def get_cfx_set_patterns(self):

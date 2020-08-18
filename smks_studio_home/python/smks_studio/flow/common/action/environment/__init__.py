@@ -158,6 +158,32 @@ class PluginEnvironments(flow.Map):
     def mapped_type(cls):
         return PluginEnvironment
 
+    def _get_mapped_item_type(self, mapped_name):
+        '''
+        Returns the type of the given mapped item.
+        NB: The GUI assumes that the returned type is a subclass
+        of mapped_type().
+
+        '''
+        object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        try:
+            object_type = self._mng.qualified_type_name_to_type(
+                object_qualified_type_name
+            )
+        except ImportError:
+            object_type = None
+            if 'organ' in object_qualified_type_name:
+                try:
+                    object_type = self._mng.qualified_type_name_to_type(
+                        object_qualified_type_name.replace('organ', 'common')
+                    )  # Hack due to a refactor of Organ
+                except ImportError:
+                    pass
+            if not object_type:
+                mapped_type = self.mapped_type()
+                object_type = mapped_type
+        return object_type
+
 
 class MusterTemplate(flow.values.ChoiceValue):
 
@@ -464,7 +490,7 @@ class CustomEnvironment(Environment):
 
 class Environments(flow.Map):
 
-    # create_environment = flow.Child(CreateEnvAction)
+    _parent = flow.Parent()
 
     def __init__(self, parent, name):
         super(Environments, self).__init__(parent, name)
@@ -473,6 +499,13 @@ class Environments(flow.Map):
     @classmethod
     def mapped_type(cls):
         return Environment
+
+    def _get_mapped_item_type(self, mapped_name):
+        type = super(Environments, self)._get_mapped_item_type(mapped_name)
+        if type is Environment:
+            type = self._parent.environment_type() or type
+        return type
+
 
     def columns(self):
         return ['Name', 'Status']

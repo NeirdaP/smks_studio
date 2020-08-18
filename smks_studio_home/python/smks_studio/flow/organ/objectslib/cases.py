@@ -1,4 +1,5 @@
 # lib imports
+import os
 
 import kabaret.flow as flow
 
@@ -75,7 +76,7 @@ class GotoCaseAction(SmksAction):
 
     @classmethod
     def ensure_case_lighting(cls, shot):
-        if not shot.lighting.scene.exists.get():
+        if not os.path.exists(shot.lighting.scene.path()):
             shot.lighting.on_validate_options.submit_render.set(False)
             shot.comp.on_validate_options.submit_render.set(False)
             shot.anim.initialize.submit_for_workcase()

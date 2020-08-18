@@ -69,7 +69,13 @@ class CloneAction(flow.Action):
 
     def check_unvalidated(self):
         files = self.sources()
-        return [work for work in files if work.exists.get() and (not work.is_validated() or work.locked_by.get())]
+        vs_system = self.root().project().versioning_system()
+
+        return [
+            work
+            for work in files
+            if os.path.exists(work.path()) and (not vs_system.is_validated(work) or vs_system.can_publish(work))
+        ]
 
     def make_sync_descriptor(self, replacements):
         descriptor = Descriptor()
@@ -86,7 +92,7 @@ class CloneAction(flow.Action):
         from ..organ_procs import utils
 
         for scene in destinations:
-            if scene.exists.get():
+            if os.path.exists(scene.path()):
                 dest_path = scene.path()
                 why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
                 if not ok:

@@ -328,9 +328,9 @@ class SubmitVersion(flow.values.ChoiceValue):
         file_date = file_modification_date(scene.path())
         if file_date <= self._last_update:
             return [self.DEFAULT]+self._versions
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             return ['V0']
-        versions = scene.get_incremental_versions()
+        versions = scene.get_versions()
         self._dirty = True
         self._versions = versions
         self._last_update = file_date
@@ -373,7 +373,6 @@ class SubmitVersion(flow.values.ChoiceValue):
                 version_number = int(matcher.findall(self._versions[0])[0])
                 value = matcher.sub(str(version_number+1), self._versions[0])
             self._versions.insert(0, value)
-            self.set(value)
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
@@ -450,7 +449,7 @@ class UpdateEidsFromVrakAction(flow.Action):
 
     def needs_dialog(self):
         stage = self.get_vrak_stage()
-        return stage is None or not stage.exists.get()
+        return stage is None or not os.path.exists(stage.path())
 
     def run(self, button):
         if button == self.CANCEL:

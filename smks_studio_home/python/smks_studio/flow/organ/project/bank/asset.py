@@ -11,7 +11,8 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.file.reversion_file import PublishScenesAction, ReversionFile
+from smks_studio.flow.common.file.versioning import PublishFilesAction
+from smks_studio.flow.common.file.reversion_file import ReversionFile
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
@@ -219,7 +220,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
         basename, ext = os.path.splitext(destination_name)
         file.basename.set(basename)
         file.extension.set(ext[1:])
-        file.do_add_to_reversion()
+        file.add_to_versioning()
         time.sleep(1)
         with open(file.path(), 'w') as fp:
             fp.write('\n')
@@ -229,7 +230,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
         return file
 
 
-class PublishAllAction(PublishScenesAction):
+class PublishAllAction(PublishFilesAction):
 
     _asset = flow.Parent()
 
@@ -446,7 +447,7 @@ class Asset(SmksObject, FolderMixin):
         resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
         frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
 
-        if self.shad_anim.for_anim_scene.exists.get():
+        if os.path.exists(self.shad_anim.for_anim_scene.path()):
             with open(self.shad_anim.for_anim_scene.path()) as fd:
                 content = fd.read()
                 match = resolution_pattern.search(content)
@@ -466,7 +467,7 @@ class Asset(SmksObject, FolderMixin):
         except AttributeError:
             pass
         else:
-            self.asset_config.has_hair.set(self.fx_setup.hair.scene.exists.get())
+            self.asset_config.has_hair.set(os.path.exists(self.fx_setup.hair.scene.path()))
 
         logger(" Sync Settings of", self.oid(), "done")
 
@@ -689,7 +690,7 @@ class MakeCamJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
         cam_name = self._cam.asset_config.get_render_camera_name().rsplit(':', 1)[-1]
 
-        setup_scene.do_add_to_reversion()
+        setup_scene.add_to_versioning()
         assets_module.open_new_scene(setup_scene.path(), maya_settings)
         cam, cam_shape = cameras.create_default_camera(cam_name)
         cam_rigging.rig_cam(cam_name)

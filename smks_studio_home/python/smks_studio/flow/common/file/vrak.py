@@ -1,8 +1,7 @@
 # """
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-
-# lib imports
+import os
 
 import kabaret.flow as flow
 
@@ -20,10 +19,10 @@ class InitializeVrakAction(flow.Action):
     CANCEL, OK, FORCE = 'Cancel', 'Do it !', 'Reset !'
 
     def needs_dialog(self):
-        return self._vrak.exists.get()
+        return os.path.exists(self._vrak.path())
 
     def get_buttons(self):
-        if self._vrak.exists.get():
+        if os.path.exists(self._vrak.path()):
             self.message.set("%s already exists ! Want you override it ?" % self._vrak.filename.get())
             return [self.CANCEL, self.FORCE]
         return [self.CANCEL, self.OK]
@@ -31,7 +30,7 @@ class InitializeVrakAction(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._vrak.do_add_to_reversion()
+        self._vrak.add_to_versioning()
         with open(self._vrak.filename.get(), 'w') as fd:
             fd.write("# Initial Vrak\n")
         self._vrak.touch()

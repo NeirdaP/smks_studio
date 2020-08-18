@@ -1,3 +1,7 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 from __future__ import absolute_import
 
 
@@ -829,6 +833,10 @@ class SupaSaveClientAction(flow.Action):
         if button == self.CANCEL:
             return self.get_result(close=True)
 
+        if not self.publish_message.get():
+            self.message.set("<font color='red'>Please set a message</font>")
+            return self.get_result(close=False)
+
         publish_action = self._get_publish_action()
 
         try:
@@ -855,7 +863,8 @@ class SupaSaveClientAction(flow.Action):
         publish_message.set(self.publish_message.get())
         validate.set(self.validate.get())
 
-        result = publish_action.run(publish_action._PUBLISH_BUTTON)
+        result = publish_action.run(publish_action.OK)
+
         self.message.set(publish_action.message.get())
         return result
 

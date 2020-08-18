@@ -20,8 +20,8 @@ class ReversionedKritaEdit(KritaEdit):
         import threading
         object = self._get_edited_object()
         super(ReversionedKritaEdit, self).run(button)
-        if not object.is_reversioned.get():
-            threading.Timer(15, object.do_add_to_reversion).start()
+        if not object.is_versioned():
+            threading.Timer(15, object.add_to_versioning).start()
 
 
 class KritaDocument(ReversionFile):

@@ -102,9 +102,15 @@ class BakeJob(MayaLocalJob):
     
     def get_alembic_write_path(self):
         archive = self._bake_group.bake_task.archive
-        archive.do_add_to_reversion()
-        # WARNING: THE SERVER CAN'T HANDLE TOO QUICK close/open :( so:
-        return archive.get_direct_write_path()
+        vs_system = self.root().project().versioning_system()
+
+        vs_system.add_to_versioning(archive)
+        try:
+            os.mknod(archive.path())
+        except AttributeError:
+            os.open(archive.path(), os.O_CREAT | os.O_WRONLY)
+
+        return vs_system.get_direct_write_path(archive)
 
     def get_maya_settings(self):
         return self._bake_group.bake_task.get_maya_settings_dict()
@@ -130,9 +136,6 @@ class SubmitBakeAction(RunJobAction):
             self.also_validate.set_default_value(True)
             self.also_validate.set(True)
 
-    def allow_context(self, context):
-        return True
-
     def _configure_job(self, job, button):
         job.also_validate.set(self.also_validate.get())
 
@@ -140,7 +143,7 @@ class SubmitBakeAction(RunJobAction):
         self.run('any button')
 
     def get_buttons(self):
-        if not self._anim_bake.archive.is_editable():
+        if not self._anim_bake.archive.can_edit():
             self.message.set("<font color='#F05656'>You cannot bake, someone else is already baking !</font>")
             return [self.CANCEL]
         return super(SubmitBakeAction, self).get_buttons()
@@ -192,7 +195,8 @@ class CookJob(MayaLocalJob):
         from smks_studio.flow.organ.organ_procs.assets import maya
 
         inputs, replacements_namespaces = self.get_inputs_and_replacements()
-        cooked_scene = self.get_cooked_scene()
+        cooked_scene = self._cook_group.bake_task.scene
+        scene_path = cooked_scene.path()
 
         maya_settings = self.get_maya_settings()
         vs_system = self.root().project().versioning_system()
@@ -203,11 +207,11 @@ class CookJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Init Scene.')
-        maya.open_new_scene(cooked_scene, maya_settings, worker.message)
+        maya.open_new_scene(scene_path, maya_settings, worker.message)
 
-        if not os.path.isfile(cooked_scene):
+        if not os.path.isfile(scene_path):
             maya.save_scene(worker.message)
-            vs_system.ensure_versioned(cooked_scene, worker.message)
+            vs_system.add_to_versioning(cooked_scene)
 
         worker.set_progress(2, NB_STEPS, 'Loading alembic archives.')
         maya._ensure_alembic_loaded(worker.message)
@@ -337,7 +341,7 @@ class CookJobs(SingleRunningJobs):
 
 class CookGroup(SmksObject):
     
-    ICON = 'cook'
+    ICON = 'job'
     
     bake_task = flow.Parent()
     
@@ -461,12 +465,14 @@ class AnimBake(ShotTask):
     update_cook_action = flow.Child(SubmitCookActionMirror).ui(label="Cook")
 
     archive = flow.Child(AnimCacheArchive)
-    update_archive = flow.Child(BakeGroup)
     scene = flow.Child(MayaShotTaskScene).ui(label='Cooked')
-    update_scene = flow.Child(CookGroup)
 
     with flow.group("Pipe Stuff"):
-        root_namespace = flow.Param("_ASSETS_")
+        root_namespace = flow.Param("_ASSETS_").ui(hidden=True)
+
+        update_archive = flow.Child(BakeGroup)
+        update_scene = flow.Child(CookGroup)
+
         on_validate_archive_options = flow.Child(OnValidateArchiveParams).ui(hidden=True)
         on_validate_cook_options = flow.Child(OnValidateCookParams)
         log = flow.Child(EventLog).ui(hidden=True)
@@ -480,7 +486,8 @@ class AnimBake(ShotTask):
             else:
                 self.log.add_entry('Validate Archive', 'Configured to not initialize lighting...')
         if rvs_file == self.scene:
-            if self.on_validate_cook_options.ensure_lighting_exists.get():
+            if self.on_validate_cook_options.ensure_lighting_exists.get() and \
+                    not os.path.exists(self.shot.lighting.scene.path()):
                 self.log.add_entry('Validate Archive', 'Ensuring Lighting scene exists.')
                 self.shot.lighting.initialize.submit_from_bake_scene_validation()
             else:
@@ -554,7 +561,7 @@ class RumbaBakeJob(OrganLocalJob):
 
         rumba = self._shot.anim.rumba_scene.rumba_edit
         env = rumba.get_environment_dict('')
-        self._shot.anim.rumba_scene.do_add_to_reversion()
+        self._shot.anim.rumba_scene.add_to_versioning()
         env["PYTHONPATH"] = ';'.join([os.path.dirname(export_alembic.__file__), os.path.dirname(smks_studio.__file__)])
         settings = {'block': self.block.get()}
         command = [rumba._get_executable(''), "-l", "trace", '--no-gui', '--script',
@@ -573,7 +580,7 @@ class RumbaBakeJob(OrganLocalJob):
 
     def get_alembic_write_path(self):
         archive = self._bake.archive
-        archive.do_add_to_reversion()
+        archive.add_to_versioning()
         # WARNING: THE SERVER CAN'T HANDLE TOO QUICK close/open :( so:
         return archive.get_direct_write_path()
 

@@ -758,7 +758,13 @@ class GoToLastJobAction(SmksAction):
     def run(self, button):
         last_job = None
         for jobs in self.jobs_list():
-            job = jobs.get_mapped(jobs.mapped_names()[-1])
-            if last_job is None or job.timestamp.get() > last_job.timestamp.get():
-                last_job = job
+            try:
+                job = jobs.get_mapped(jobs.mapped_names()[-1])
+            except IndexError:
+                continue
+            else:
+                if last_job is None or job.timestamp.get() > last_job.timestamp.get():
+                    last_job = job
+        if not last_job:
+            raise RuntimeError("No Job found")
         return self.get_result(goto=last_job.oid())

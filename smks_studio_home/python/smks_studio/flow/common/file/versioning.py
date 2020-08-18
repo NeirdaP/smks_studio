@@ -2,10 +2,12 @@
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 import time
+import logging
 import os
 from collections import OrderedDict
 
 import kabaret.flow as flow
+from kabaret import flow
 from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -35,6 +37,14 @@ class VersioningSystem(SmksObject):
         """
         Return a tuple (locker login: str, can edit: bool) telling who is the current locker and if the current user
         can edit
+        """
+        raise NotImplementedError()
+
+    def can_edit(self, file):
+        """
+        Return a tuple (enable: bool, why: str) which tell if the file can be edited.
+        If it's not possible, the second value tell why.
+        :param file: smks_studio.flow.common.file.file.File object
         """
         raise NotImplementedError()
 
@@ -159,7 +169,7 @@ class VersioningSystem(SmksObject):
         """
         version = self.get_valid_version()
         if revision_path:
-            return self.get_path(file, revision=version, in_repo=in_repo)
+            return self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
         return self.get_path(file, version=version, in_repo=in_repo)
 
     def get_direct_write_path(self, file, revision_path=False, in_repo=False):
@@ -168,10 +178,10 @@ class VersioningSystem(SmksObject):
         :param file: smks_studio.flow.common.file.file.File object
         :param ensure_exists: if True, should create the file before returning the path
         """
-        head_version = self.get_head_version()
+        version = self.get_head_version()
         if revision_path:
-            return self.get_path(file, revision=head_version, in_repo=in_repo)
-        return self.get_path(file, version=head_version, in_repo=in_repo)
+            return self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
+        return self.get_path(file, version=version, in_repo=in_repo)
 
     def get_path(self, file, version=None, revision=None, in_repo=False):
         """
@@ -343,7 +353,7 @@ class VersionHistoryEntry(flow.Object):
     validate = flow.Child(ValidateAction)
     use_this_as_work = flow.Child(UseThisVersionAsWorkAction)
 
-    explore = flow.Child(ExploreEditAction)
+    explore = flow.Child(VersionExploreAction)
     text_edit = flow.Child(TextEditEntryAction)
 
     def __init__(self, parent, name):
@@ -360,11 +370,11 @@ class VersionHistoryEntry(flow.Object):
 
     def get_filename(self):
         vs_system = self.root().project().versioning_system()
-        return vs_system.get_path(self._history._file, self._id)
+        return vs_system.get_path(self._history._file, revision=self._id)
 
     def get_dirname(self):
         vs_system = self.root().project().versioning_system()
-        return os.path.dirname(vs_system.get_path(self._history._file, self._id))
+        return os.path.dirname(vs_system.get_path(self._history._file, revision=self._id))
 
 
 class FileHistory(flow.DynamicMap):
@@ -450,7 +460,7 @@ class FileHistory(flow.DynamicMap):
         vers = item.versions.get()
         if 'VALID' in vers:
             style['icon'] = 'rvs_valid'
-        if 'WORK' in vers:
+        elif 'WORK' in vers:
             style['icon'] = 'rvs_work'
         else:
             style['icon'] = 'rvs_ver'
@@ -732,7 +742,9 @@ class PublishWorkAction(VersioningAction):
         vs_system.publish(file_object, publish_message, also_validate)
 
         file_object.touch()
-        return file_object.trigger_on_validate()
+        if also_validate:
+            return file_object.trigger_on_validate()
+        return self.get_result(close=True)
 
 
 class ValidateLastVersionAction(VersioningAction):
@@ -743,16 +755,18 @@ class ValidateLastVersionAction(VersioningAction):
 
     ICON = 'validate'
 
+    OK = 'Validate'
+    DEFAULT_MESSAGE = 'Validate the last available version ?'
+
     def allow_context(self, context):
         if not super(ValidateLastVersionAction, self).allow_context(context):
             return False
         vs_system = self.get_versioning_system()
         return vs_system.is_versioned(self._file) and not vs_system.get_locker(self._file)[0]
 
-    def needs_dialog(self):
-        return False
-
     def run(self, button):
+        if button == self.CANCEL:
+            return
         vs_system = self.get_versioning_system()
         revision_name = vs_system.get_head_revision(self._file)
         try:
@@ -763,3 +777,121 @@ class ValidateLastVersionAction(VersioningAction):
         else:
             self._file.touch()
             return self._file.trigger_on_validate()
+
+
+class PublishFilesAction(flow.Action):
+    publish_message = flow.Param('__ Publish All __')
+
+    CANCEL, OK = "Cancel", "Publish"
+
+    ICON = "rvs_publish"
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def files(self):
+        raise NotImplementedError()
+
+    def scenes_to_validate(self):
+        scenes = self.files()
+        return [
+            scene
+            for scene in scenes
+            if os.path.exists(scene.path()) and (not scene.is_versioned() or scene.can_publish())
+        ]
+
+    def get_buttons(self):
+        self.message.set("Publish:" + '\n- '.join([''] + [
+            "%s: %s" % (scene._mng.parent.name(), scene.name())
+            for scene in self.scenes_to_validate()
+        ]))
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        error = False
+        message = ''
+
+        logger = logging.getLogger('kabaret.organ.reversion')
+        vs_system = self.root().project().versioning_system()
+
+        for scene in self.scenes_to_validate():
+            # prevent pipeline trigger
+            msg, ok = vs_system.publish(scene, self.publish_message.get(), True, logger.debug)
+            if not ok:
+                error = True
+                message = message + '\n' + msg
+            scene.touch()
+            scene._mng.parent.touch()
+        if error:
+            self.message.set("Something went wrong:" + message)
+            return self.get_result(close=False)
+        return self.get_result()
+
+
+class PublishAll(SmksAction):
+    ICON = 'rvs_publish'
+
+    _parent = flow.Parent()
+
+    publish_message = flow.Param("First version")
+    validate = flow.BoolParam(False)
+
+    _PUBLISH_BUTTON = 'Publish'
+    _CANCEL_BUTTON = 'Cancel'
+
+    def __init__(self, parent, name):
+        super(PublishAll, self).__init__(parent, name)
+        self._files_to_publish = []
+
+    def action_brief(self):
+        if self._files_to_publish:
+            return "Publish %s and make it/them available" % \
+                            ', '.join((os.path.basename(file.path()) for file in self._files_to_publish))
+        return "Not available !"
+
+    def allow_context(self, context):
+        if not super(PublishAll, self).allow_context(context):
+            return False
+        self.update_targets()
+        return len(self._files_to_publish) > 0
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if all((not file.is_versioned()) for file in self._files_to_publish):
+            self.message.set('<font color="#F05656">The file is not Reversioned, cannot publish it.</font>')
+            return [PublishWorkAction.CANCEL]
+        elif all((not file.is_versioned() or not file.can_publish()) for file in self._files_to_publish):
+            self.message.set('<font color="#F05656">Sorry, you cannot publish this.</font>')
+            return [PublishWorkAction.CANCEL]
+        self.message.set("Publish:")
+        return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
+
+    def update_targets(self):
+        from smks_studio.flow.common.file.file import File
+
+        if not self._files_to_publish:
+            for child in self._parent._relations:
+                if isinstance(child, flow.Child):
+                    if issubclass(child.related_type, File):
+                        self._files_to_publish.append(getattr(self._parent, child.name))
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self.update_targets()
+
+        result = {}
+        for file in self._files_to_publish:
+            if not file.can_publish():
+                continue
+            sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
+            if sub_result:
+                for key, value in sub_result.items():
+                    if value is not None:
+                        result[key] = value
+        return result

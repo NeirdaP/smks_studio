@@ -206,7 +206,7 @@ class BlastRenderJob(MayaLocalJob):
         blast_folder = self._anim_group.blast.folder
 
         if self.version.get() == self.NEW_VERSION:
-            versions = blast_folder.get_incremental_versions()
+            versions = blast_folder.get_versions()
             next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         else:
             next_version = self.version.get()
@@ -628,7 +628,7 @@ class PublishBlastAction(flow.Action):
             sound_file = None
 
         blast_folder = self._blast.folder
-        versions = blast_folder.get_incremental_versions()
+        versions = blast_folder.get_versions()
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
@@ -652,7 +652,7 @@ class PublishBlastAction(flow.Action):
 
         # Create the blast folder revision and copy files to it:
         if not blast_folder.is_reversionned.get():
-            blast_folder.do_add_to_reversion()
+            blast_folder.add_to_versioning()
 
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
         def printer(text):

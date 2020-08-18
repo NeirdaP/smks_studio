@@ -1,4 +1,5 @@
 import logging
+import os
 
 import kabaret.flow as flow
 
@@ -106,7 +107,7 @@ class SubmitInitializeAction(RunJobAction):
                     self.message.set('You cannot initialize the Anim scene, %s has the lock.' % (locker,))
                     return [self.OK]
 
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             self.message.set('This will create the Anim scene.')
         else:
             self.message.set('<font color="orange">The scene already exists.<font/> This will reset it !')

@@ -86,7 +86,7 @@ class InitCFXSceneJob(MayaLocalJob):
 class SubmitInitCFXSceneAction(RunJobAction):
     
     def get_buttons(self):
-        if self._parent.cfx_task.cfx.exists.get():
+        if os.path.exists(self._parent.cfx_task.cfx.path()):
             self.message.set('WARNING: A Cfx Scene exists ! Overwrite ?')
             return ['Yes, Throw my work away...', 'No']
         else:

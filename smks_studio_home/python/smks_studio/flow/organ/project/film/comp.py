@@ -24,7 +24,8 @@ from ..settings import CompExtensionValue
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools, NukeToolActionScript
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
 
 class CompInputChoices(flow.values.MultiChoiceValue):
@@ -501,8 +502,8 @@ class InitializeCompAction(RunJobAction):
         return True
 
     def needs_dialog(self):
-        if self._comp.script.exists.get():
-            self.message.set('Compo Scene Already exists...<br/>dummy...')
+        if os.path.exists(self._comp.script.path()):
+            self.set_warning_message('Compo Scene Already exists !', "Override ?")
             return True
         else:
             return False
@@ -519,10 +520,8 @@ class InitializeCompAction(RunJobAction):
         self._get_jobs(button)._added_layers.set(self.inputs.get())
 
     def run(self, button):
-        if button == self.FORCE or not self._comp.script.exists.get():
+        if button == self.FORCE or not os.path.exists(self._comp.script.path()):
             self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
-            self._comp.script.add_to_reversion.run("")
-            self._comp.script.touch()
             super(InitializeCompAction, self).run(button)
 
 
@@ -708,7 +707,9 @@ class InitCompJob(NukeLocalJob):
 
         from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
 
-        comp_script = self.get_comp_script()
+        comp = self._comp.script
+        comp_script = comp.path().replace('\\', '/')
+
         read_file_patterns = self.get_read_file_patterns()
         image_settings = self.get_image_settings()
         reset = self.reset.get()
@@ -721,10 +722,15 @@ class InitCompJob(NukeLocalJob):
 
         worker.set_progress(0, NB_STEPS, 'Initializing Compo.')
 
-        if reset:
-            nuke.scriptClear()
-        elif os.path.exists(comp_script):
-            nuke.scriptOpen(comp_script.replace('\\', '/'))
+        if os.path.exists(comp_script) and not reset:
+            nuke.scriptOpen(comp_script)
+        else:
+            try:
+                os.makedirs(os.path.dirname(comp_script))
+            except OSError:
+                pass
+            nuke.scriptSave(comp_script)
+            comp.add_to_versioning()
 
         self.set_ocio_config(worker, nuke, image_settings)
 
@@ -863,7 +869,7 @@ class OpenRenderShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenRenderShortcut, self).__init__(parent, name)
-        # self._mirrored = self._comp.layers.open_render
+        self._mirrored = self._comp.layers.open_render
 
     def child_value_changed(self, child_value):
         if child_value is self.folder:
@@ -884,7 +890,34 @@ class SubmitMusterShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitMusterShortcut, self).__init__(parent, name)
-        # self._mirrored = self._comp.muster_render_jobs.submit
+        self._mirrored = self._comp.muster_render_jobs.submit
+
+
+class ChoicesMirror(flow.values.MultiChoiceValue):
+    _comp = flow.Parent(2)
+
+    inputs = flow.Param([], CompInputChoices)
+
+    def __init__(self, parent, name):
+        super(ChoicesMirror, self).__init__(parent, name)
+        self._mirrored = self._comp.script.initialize.inputs
+        self.set(self._mirrored.get())
+
+    def choices(self):
+        return self._mirrored.choices()
+
+
+class InitNukeScriptShortcut(ActionMirror):
+
+    ICON = 'nuke'
+
+    _comp = flow.Parent()
+
+    inputs = flow.Param([], ChoicesMirror)
+
+    def __init__(self, parent, name):
+        super(InitNukeScriptShortcut, self).__init__(parent, name)
+        self._mirrored = self._comp.script.initialize
 
 
 class Comp(ShotTask):
@@ -896,7 +929,8 @@ class Comp(ShotTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
     ICON = 'compo'
 
-    open_comp = flow.Child(OpenNukeScriptAction).ui(default=True, hidden=True)
+    init_comp = flow.Child(InitNukeScriptShortcut).ui(hidden=True)
+    open_comp = flow.Child(OpenNukeScriptAction).ui(hidden=True)
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
 
     script = flow.Child(NukeShotTaskScript)
@@ -906,7 +940,7 @@ class Comp(ShotTask):
     on_validate_options = flow.Child(OnValidateParams)
 
     layers = flow.Child(CompRenderLayers).ui(expanded=False)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
     muster_render_jobs = flow.Child(CompMusterSubmit)

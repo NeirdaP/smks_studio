@@ -1,3 +1,7 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import logging
 
 import kabaret.flow as flow

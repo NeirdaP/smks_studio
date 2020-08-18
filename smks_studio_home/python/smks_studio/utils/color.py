@@ -6,3 +6,4 @@ hex_from_rgb = rgb_to_hex
 
 
 ERROR_COLOR = "#F05656"
+WARNING_COLOR = "#F0A056"

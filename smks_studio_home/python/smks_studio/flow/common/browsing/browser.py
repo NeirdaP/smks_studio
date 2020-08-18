@@ -594,7 +594,7 @@ class VersionChoice(flow.values.ChoiceValue):
     _player_action = flow.Parent()
 
     def choices(self):
-        versions = self._player_action._get_versioned_folder().get_incremental_versions()
+        versions = self._player_action._get_versioned_folder().get_versions()
         return versions
 
     def set_new_version(self):

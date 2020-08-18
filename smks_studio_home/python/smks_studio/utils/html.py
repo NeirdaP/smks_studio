@@ -7,11 +7,15 @@ try:
 except ImportError:
     from cgi import escape as html_escape
 
-from .color import ERROR_COLOR
+from .color import ERROR_COLOR, WARNING_COLOR
 
 
 def error_message(message):
     return "<font color=%r>%s</font>" % (ERROR_COLOR, message)
+
+
+def warning_message(message):
+    return "<font color=%r>%s</font>" % (WARNING_COLOR, message)
 
 
 class HtmlInfoLine(object):

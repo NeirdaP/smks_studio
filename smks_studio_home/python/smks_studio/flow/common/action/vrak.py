@@ -1,4 +1,8 @@
 
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 from __future__ import absolute_import
 
 # lib imports

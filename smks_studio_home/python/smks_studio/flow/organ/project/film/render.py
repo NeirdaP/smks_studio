@@ -512,15 +512,19 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     def columns(self):
         return ['Layer Name', 'Validated']
 
-    def _fill_row_cells(self, row, item):
-        summary = item.summary()
-        row.update(
-            {
+    def rows(self):
+        rows = []
+        vs_system = self.root().project().versioning_system()
+        for item in self.mapped_items():
+            row = {
                 'Layer Name': item.name(),
-                'Validated': not item.is_validated() and 'X' or '',
-                '_summary': summary,
+                'Validated': not vs_system.is_validated(item) and 'X' or '',
             }
-        )
+            style = {'icon': item.ICON}
+            row['_style'] = style
+            self._fill_row_style(style, item, row)
+            rows.append((item.oid(), row))
+        return rows
 
     def get_all_layers(self):
         return [self.get_mapped(name) for name in self.mapped_names()]

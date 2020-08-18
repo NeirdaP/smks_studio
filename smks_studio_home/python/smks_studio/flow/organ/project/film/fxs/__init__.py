@@ -412,7 +412,7 @@ class FxScenes(flow.Map, FolderMixin):
         style['icon'] = ('icons.flow', item.ICON)
 
     def _get_row_data(self, name, child):
-        exists = child.exists.get()
+        exists = os.path.exists(child.path())
         if exists:
             is_reversionned = child.is_reversionned.get()
             if is_reversionned:

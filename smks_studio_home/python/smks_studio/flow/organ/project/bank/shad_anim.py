@@ -22,7 +22,8 @@ from smks_studio.flow.common.file.alembic import AlembicArchive
 from smks_studio.flow.common.file.rumba import RumbaNode
 from ...event_log import EventLog
 from smks_studio.utils.python import get_call_script
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     SingleRunningJobs, RunJobAction
 
@@ -368,7 +369,7 @@ class ActorStaticCache(AlembicArchive):
         return self._actor_parent.asset.name() + '-Static_Cache.abc'
 
     def _fill_ui(self, ui):
-        ui['hidden'] = not self.exists.get() and not self.is_reversioned.get() \
+        ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
                        or not self._actor_parent.use_static_cache.get()
 
 

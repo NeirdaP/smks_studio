@@ -97,9 +97,9 @@ class WorkerSession(KabaretSession):
             print('-------------------------------------------------')
             print('logging error in client action: %s' % err)
             try:
-                error_msg = '%s\n' % unicode(err).decode('latin1')
-            except AttributeError:  # python 3
-                error_msg = '%s\n' % unicode(err)
+                error_msg = '%s\n' % unicode(err).encode('latin-1', 'replace')
+            except:
+                error_msg = '%s\n' % err.message.encode('latin-1', 'replace')
             self.job.on_error(error_msg)
             for i in range(10):
                 sys.stderr.write('.')

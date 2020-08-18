@@ -1,4 +1,5 @@
 import os
+import logging
 
 from kabaret import flow
 
@@ -42,7 +43,8 @@ class BlenderJob(LocalJob):
         else:
             self.show_console.set(False)
 
-        command_args.append("--debug-python")
+        if logging.getLogger('kabaret.smks_studio.blender').level == logging.DEBUG:
+            command_args.append("--debug-python")
         if template:
             command_args += ["--app-template", template]
         command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--", self.oid()]
@@ -53,15 +55,4 @@ class BlenderJob(LocalJob):
 class BlenderBABJob(BlenderJob):
 
     def initialize_blender_template(self):
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
-        import shutil
-
-        blender_exe, blender_dir = self.get_blender()
-
-        template_directory = os.path.join(blender_dir, "scripts", "startup",
-                                          "bl_app_templates_system", "SMKS_BAB")
-        if os.path.isdir(template_directory):
-            shutil.rmtree(template_directory)
-
-        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
-        return "SMKS_BAB"
+        return ""

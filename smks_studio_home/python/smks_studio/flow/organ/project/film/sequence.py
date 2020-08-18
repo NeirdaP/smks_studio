@@ -286,7 +286,7 @@ class MakeMovFromBABJob(BlenderBABJob):
         bab_scene = self._bab_group.blender_bab
 
         bpy.context.scene.render.filepath = bab_movie.filename.get()
-        bab_movie.do_add_to_reversion()
+        bab_movie.add_to_versioning()
         worker.set_progress(1, NB_STEPS, "Configuration...")
 
         bpy.ops.wm.open_mainfile(filepath=bab_scene.get_direct_read_path())
@@ -421,7 +421,7 @@ class MakeBABJob(BlenderBABJob):
         utils.import_media(images, notify_progress=self.set_load_progress)
 
         blender_bab = self._bab_group.blender_bab
-        blender_bab.do_add_to_reversion()
+        blender_bab.add_to_versioning()
         tmp_file = tempfile.NamedTemporaryFile(suffix='.blend', delete=False).name
         bpy.ops.wm.save_as_mainfile(filepath=tmp_file)
         shutil.copyfile(tmp_file, blender_bab.path())

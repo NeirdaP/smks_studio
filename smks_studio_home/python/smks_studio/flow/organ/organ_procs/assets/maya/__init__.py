@@ -1047,9 +1047,12 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         objects = maya.cmds.ls(selection=True, long=True)
 
     objects = get_shapes_to_export(objects, messager, selection_set)
+
+    if not objects:
+        return RuntimeError("There is no bakable objects")
+
     maya.cmds.select(objects, replace=True)
 
-    cams = []
     if with_cams:
         cams = maya.cmds.ls(type='camera')
         maya.cmds.select(cams, add=True)

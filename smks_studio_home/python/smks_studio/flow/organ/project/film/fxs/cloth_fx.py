@@ -35,7 +35,7 @@ class InitCFXAction(SmksAction):
         return True
 
     def get_buttons(self):
-        if self._cfx.cfx.exists.get():
+        if os.path.exists(self._cfx.cfx.path()):
             self.message.set("You're about to <font color='white'><b>reset</b></font> CFX scene")
         else:
             self.message.set("You're about to initialize CFX scene")
@@ -53,7 +53,7 @@ class UpdateCFXAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.for_cfx.exists.get()
+        return os.path.exists(self._cfx.for_cfx.path())
 
     def needs_dialog(self):
         return True
@@ -74,7 +74,7 @@ class UpdateCFXCacheAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.cfx.exists.get()
+        return os.path.exists(self._cfx.cfx.path())
 
     def needs_dialog(self):
         return True

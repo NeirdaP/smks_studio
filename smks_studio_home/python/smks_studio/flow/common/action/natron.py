@@ -1,3 +1,7 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 # lib imports
 import os
 import sys

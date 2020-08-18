@@ -201,8 +201,17 @@ class Client(object):
         The client is_reversioned attribute must be False before calling
         this.
         '''
-        os.makedirs(self.rvs_base)
-        self.is_reversioned = True
+        if not self.is_reversioned:
+            try:
+                os.makedirs(self.dir)
+            except OSError:
+                pass
+            try:
+                os.mknod(self.item_path)
+            except AttributeError:
+                os.open(self.item_path, os.O_CREAT | os.O_WRONLY)
+            os.makedirs(self.rvs_base)
+            self.is_reversioned = True
     
     def _get_revision_data(self, revision, data_name):
         data_file = os.path.join(self.revs_path, revision, data_name) + '.rvs'

@@ -127,13 +127,13 @@ class OrganProject(SmksProject):
 
     edith = flow.Child(Edith)
     batches_map = flow.Child(BatchesMap)
-
-    muster = flow.Child(Muster)
-
-    admin = flow.Child(Admin)
     team = flow.Child(Team)
 
-    _reversion_system = flow.Child(ReversionSystem)
+    with flow.group('Tech'):
+        muster = flow.Child(Muster)
+        admin = flow.Child(Admin)
+
+        _reversion_system = flow.Child(ReversionSystem)
     # _versa_system = flow.Child(VersaSystem)
 
     def __init__(self, *args, **kwargs):

@@ -3,6 +3,7 @@
 """
 
 import os
+import logging
 
 import kabaret.flow as flow
 
@@ -81,7 +82,10 @@ class BlenderEdit(EditAction):
             args += ["--app-template", template]
 
         if self.is_batch_mode(button):
-            args += ['-b', "--debug-python", "--python", run_worker.__file__.replace(".pyc", ".py")]
+            args.append('-b')
+            if logging.getLogger('kabaret.smks_studio.blender').level == logging.DEBUG:
+                args.append("--debug-python")
+            args += ["--python", run_worker.__file__.replace(".pyc", ".py")]
         else:
             args += ["--python", run_startup.__file__.replace(".pyc", ".py")]
 

@@ -32,7 +32,7 @@ class InitializeCutAction(InitializeScriptAction):
     CANCEL, OK, FORCE = 'Cancel', 'Initialize', 'Reset'
 
     def get_buttons(self):
-        if self._file.exists.get():
+        if os.path.exists(self._file.path()):
             self.message.set("<font color='orange'>This file already exists !</font>")
             return [self.CANCEL, self.FORCE]
         return [self.CANCEL, self.OK]
@@ -57,7 +57,7 @@ class InitializeCutAction(InitializeScriptAction):
 class UpdateCutInputsAction(InitializeScriptAction):
 
     def allow_context(self, context):
-        return self._file.exists.get()
+        return os.path.exists(self._file.path())
 
     def get_buttons(self):
         return ['Update']

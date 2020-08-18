@@ -1,6 +1,10 @@
 ''' Muster 8 Maya Vray base template class '''
 
 ''' Import Muster base modules '''
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import MClientAPI
 import MTemplateAPI
 

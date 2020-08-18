@@ -46,8 +46,9 @@ class VirtualChild(flow.Child):
 
         relations = parent._mng.relations()
         relation = [rel for rel in relations if rel.name == child_name][0]
-        if not issubclass(object_type, relation.related_type):
-            raise RuntimeError("Cannot cast %s from %r into %r" % (child.oid(), relation.related_type, new_type))
+        if relation.related_type:
+            if not issubclass(object_type, relation.related_type):
+                raise RuntimeError("Cannot cast %s from %r into %r" % (child.oid(), relation.related_type, new_type))
 
         type_name.set(new_type)
 
@@ -434,6 +435,10 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def set_error_message(self, message):
         from smks_studio.utils.html import error_message
         self.message.set(error_message(message))
+
+    def set_warning_message(self, message, solution=""):
+        from smks_studio.utils.html import warning_message
+        self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
 
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):

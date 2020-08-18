@@ -12,7 +12,8 @@ from smks_kabaret.flow import SmksAction
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
@@ -69,7 +70,7 @@ class InitRumbaSceneJob(OrganLocalJob):
             "settings": maya_settings
         }
 
-        self._anim.rumba_scene.do_add_to_reversion()
+        self._anim.rumba_scene.add_to_versioning()
         command = [rumba._get_executable('')]
         command += ["-l", "trace", '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
                     '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
@@ -164,13 +165,13 @@ class SubmitInitializeRumbaAction(RunJobAction):
     def get_buttons(self):
         buttons = super(SubmitInitializeRumbaAction, self).get_buttons()
         scene = self._anim.rumba_scene
-        if scene.is_reversioned.get():
+        if scene.is_versioned():
             locker, has_lock = scene.get_lock_infos()
             if locker is not None and not has_lock:
                 self.message.set('You cannot initialize the scene, %s has the lock.' % (locker,))
                 return ['Cancel']
 
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             self.message.set('This will create the scene.')
         else:
             self.message.set('This will reset the scene and validate it if requested')
@@ -305,14 +306,12 @@ class SubmitInitializeAction(RunJobAction):
 
     def get_buttons(self):
         scene = self._anim.scene
-        if scene.is_reversioned.get():
-            locker, has_lock = scene.get_lock_infos()
-            if locker is not None:
-                if not has_lock:
-                    self.message.set('You cannot initialize the scene, %s has the lock.' % (locker,))
-                    return ['Cancel']
+        if scene.is_versioned():
+            if not scene.can_edit():
+                self.set_error_message('You cannot initialize the scene, the file is locked')
+                return ['Cancel']
 
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             self.message.set('This will create the scene.')
         else:
             self.message.set('This will reset the scene and validate it if requested')
@@ -1037,7 +1036,7 @@ class Anim(ShotTask):
     blast = flow.Child(PlayBlastGroup)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     bab = flow.Child(ShotBABPDPlayer)
 

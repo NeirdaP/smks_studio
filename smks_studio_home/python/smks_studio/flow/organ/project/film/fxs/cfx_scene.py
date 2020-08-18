@@ -76,7 +76,8 @@ class InitForCFXSceneJob(MayaLocalJob):
         return self._group.cfx_task.for_cfx.filename.get()
 
     def get_anim_archive_read_path(self):
-        return self._group.cfx_task.get_shot().bake.archive.get_direct_read_path()
+        vs_system = self.root().project().versioning_system()
+        return vs_system.get_direct_read_path(self._group.cfx_task.get_shot().bake.archive)
 
     def get_anim_filter_values(self):
         filters = []
@@ -100,7 +101,7 @@ class SubmitInitForCFXSceneAction(RunJobAction):
     also_init_cfx = flow.Param(False).ui(editor='bool')
 
     def get_buttons(self):
-        if self._parent.cfx_task.cfx.exists.get():
+        if os.path.exists(self._parent.cfx_task.cfx.path()):
             self.message.set('Overwrite For-Cfx Scene ?')
         else:
             self.message.set('Confirm For-Cfx Scene creation ?')
@@ -173,11 +174,13 @@ class InitCFXSceneJob(MayaLocalJob):
 
         worker.message('Init CFX Scene %s' % (cfx_scene,))
 
-        if not os.path.exists(for_cfx_scene.get_direct_read_path()):
+        vs_system = self.root().project().versioning_system()
+        path = vs_system.get_direct_read_path(for_cfx_scene)
+        if not os.path.exists(path):
             raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
 
         worker.set_progress(5, nb_steps, 'Open For CFX.')
-        maya_module.add_reference(for_cfx_scene.get_direct_read_path(), FOR_CFX_NAMESPACE, worker.message)
+        maya_module.add_reference(path, FOR_CFX_NAMESPACE, worker.message)
         maya_module.set_range(first, last, worker.message)
 
         visited = set()
@@ -242,7 +245,7 @@ class SubmitInitCFXSceneAction(RunJobAction):
     FORCE = 'Yes, Throw my work away...'
     
     def get_buttons(self):
-        if self._parent.cfx_task.cfx.exists.get():
+        if os.path.exists(self._parent.cfx_task.cfx.path()):
             self.message.set('WARNING: A Cfx Scene exists ! Overwrite ?')
             return [self.CANCEL, self.FORCE]
         else:

@@ -1,6 +1,4 @@
-# lib imports
-
-# kabaret.flow imports
+import os
 
 import kabaret.flow as flow
 
@@ -38,7 +36,7 @@ class InitCFXAction(SmksAction):
         return True
 
     def get_buttons(self):
-        if self._cfx.cfx.exists.get():
+        if os.path.exists(self._cfx.cfx.path()):
             self.message.set("You're about to <font color='white'><b>reset</b></font> CFX scene")
         else:
             self.message.set("You're about to initialize CFX scene")
@@ -56,7 +54,7 @@ class UpdateCFXAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.for_cfx.exists.get()
+        return os.path.exists(self._cfx.for_cfx.path())
 
     def needs_dialog(self):
         return True
@@ -77,7 +75,7 @@ class UpdateCFXCacheAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.cfx.exists.get()
+        return os.path.exists(self._cfx.cfx.path())
 
     def needs_dialog(self):
         return True
@@ -170,15 +168,15 @@ class CastedAssetCFXTask(CastedTask):
 
         if not has_cfx:
             ret.add(no_cfx_txt or 'No Cfx requested for this asset.')
-            if self.cfx_export.exists.get():
+            if os.path.exists(self.cfx_export.path()):
                 ret.add('[FORCED]').red().bold()
                 
         else:
             b = [True, True]
-            if not self.for_cfx.exists.get():
+            if not os.path.exists(self.for_cfx.path()):
                 ret.add('For CFX scene missing').red().bold()
                 b[0] = False
-            if not self.cfx.exists.get():
+            if not os.path.exists(self.cfx.path()):
                 ret.add('CFX scene missing').red().bold()
                 b[1] = False
             if False not in b:

@@ -97,7 +97,7 @@ class PhotoshopDocument(ReversionFile):
         if not exe:
             raise RuntimeError("Cannot find Photoshop !")
 
-        self.do_add_to_reversion()
+        self.add_to_versioning()
 
         js_script_path = str(os.path.join(os.path.dirname(photoshop.__file__), 'initialize.jsx'))
         out, err = self.configure_photoshop_startup(js_script_path, self.main_comp_name(),

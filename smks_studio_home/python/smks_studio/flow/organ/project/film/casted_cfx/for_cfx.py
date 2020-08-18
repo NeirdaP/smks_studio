@@ -75,7 +75,7 @@ class SubmitInitForCFXSceneAction(RunJobAction):
     also_init_cfx = flow.Param(False).ui(editor='bool')
     
     def get_buttons(self):
-        if self._parent.cfx_task.cfx.exists.get():
+        if os.path.exists(self._parent.cfx_task.cfx.path()):
             self.message.set('Overwrite For-Cfx Scene ?')
             return ['Yes', 'No']
         else:

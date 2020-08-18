@@ -1,4 +1,4 @@
-# lib imports
+import os
 
 from smks_kabaret.flow import SmksObject
 
@@ -6,7 +6,7 @@ import kabaret.flow as flow
 from .bake_hair import HairCacheFolder, BakeHairGroup
 from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
 from ..casted_task import CastedTask
-# smks_studio.flow.organ imports
+
 from ....event_log import EventLog
 from smks_studio.utils.html import HtmlInfoLine
 
@@ -44,14 +44,14 @@ class CastedAssetHairTask(CastedTask):
         ret = HtmlInfoLine()
         
         asset = self._casting_item.asset.get()
-        has_hair = asset.fx_setup.hair.scene.exists.get()
+        has_hair = os.path.exists(asset.fx_setup.hair.scene.path())
 
         if not has_hair:
             ret.add(no_hair_txt or 'No hair scene exists in this asset.')
-            if self.scene.exists.get():
+            if os.path.exists(self.scene.path()):
                 ret.add('[FORCED]').red().bold()
                 
-        elif not self.scene.exists.get():
+        elif not os.path.exists(self.scene.path()):
             ret.add('Hair scene missing').red().bold()
 
         else:

@@ -222,6 +222,7 @@ class InitLightingJob(MayaLocalJob):
         # called. We do it ourselves:
         self._lighting.scene.touch()
         self._lighting.stage.touch()
+        self._lighting.touch()
         self._lighting.stage.trigger_on_validate()
 
 
@@ -675,7 +676,7 @@ class InitCastingVrakStageAction(flow.Action):
     _casting_stage = flow.Parent()
     
     def get_buttons(self):
-        if self._casting_stage.exists.get():
+        if os.path.exists(self._casting_stage.path()):
             self.message.set('The stage already exists.')
             return ['Reset the stage']
         else:
@@ -696,7 +697,7 @@ class CastingVrakStage(VrakStage):
     initialize = flow.Child(InitCastingVrakStageAction)
 
     def do_initialize(self, messager):
-        self.do_add_to_reversion()
+        self.add_to_versioning()
         content = ['#\n# Lighting Stage Casting\n#\n\n']
         def add_stage(path):
             content.append("include(%r, under='')"%(path,))
@@ -748,7 +749,7 @@ class InitVrakStageAction(flow.Action):
     _stage = flow.Parent()
     
     def get_buttons(self):
-        if self._stage.exists.get():
+        if os.path.exists(self._stage.path()):
             self.message.set('The stage already exists.')
             return ['Reset the stage']
         else:

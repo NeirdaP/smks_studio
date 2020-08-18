@@ -2,11 +2,12 @@
 Shot Module
 """
 # lib imports
+import os
 
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.file.reversion_file import PublishScenesAction
+from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -161,7 +162,7 @@ class GenericShot(SmksObject, FolderMixin):
             asset = casting_item.asset.get()
             extra_files[casting_item.namespace.get()+'_EXTRA'] = asset.get_extra_files(department)
             shading_scene = asset.shad_render.shading_scene
-            if department == DepartmentsChoices.LIGHTING and shading_scene.exists.get():
+            if department == DepartmentsChoices.LIGHTING and os.path.exists(shading_scene.path()):
                 extra_files[casting_item.namespace.get() + '_SHADING'] = [shading_scene.filename.get()]
         return extra_files
 
@@ -193,7 +194,7 @@ class GenericShot(SmksObject, FolderMixin):
         return self.montage.get_range_with_preroll()
 
 
-class PublishAllAction(PublishScenesAction):
+class PublishAllAction(PublishFilesAction):
 
     _shot = flow.Parent()
 
@@ -311,7 +312,7 @@ class Shot(GenericShot):
     def _sync_montage_from_anim(self, logger):
         import re
         montage_pattern = re.compile("playbackOptions -min (\d+) -max (\d+)")
-        if self.anim.scene.exists.get():
+        if os.path.exists(self.anim.scene.path()):
             with open(self.anim.scene.path()) as fd:
                 content = fd.read()
                 match = montage_pattern.search(content)
@@ -329,7 +330,7 @@ class Shot(GenericShot):
         resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
         frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
 
-        if self.anim.scene.exists.get():
+        if os.path.exists(self.anim.scene.path()):
             with open(self.anim.scene.path()) as fd:
                 content = fd.read()
                 match = resolution_pattern.search(content)
