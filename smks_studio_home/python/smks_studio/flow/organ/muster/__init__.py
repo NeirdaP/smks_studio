@@ -557,7 +557,7 @@ class Muster(SmksObject):
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
-                env=environment.get_env(None, for_rendering=True), jobs=jobs,
+                env=environment.get_env(None, for_rendering=True), jobs=jobs[i:i+self.MAX_JOBS],
                 job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
@@ -646,7 +646,7 @@ class Muster(SmksObject):
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
-                env=job_env, jobs=jobs,
+                env=job_env, jobs=jobs[i:i+self.MAX_JOBS],
                 job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
