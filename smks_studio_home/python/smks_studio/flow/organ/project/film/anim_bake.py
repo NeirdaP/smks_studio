@@ -58,8 +58,11 @@ class BakeJob(MayaLocalJob):
         alembic_path = self.get_alembic_path()
         alembic_write_path = self.get_alembic_write_path()
 
-        maya_settings = self.get_maya_settings()
+        settings = self._bake_group.bake_task.get_settings()
+        maya_settings = settings.get_maya_settings_dict()
+
         first, last = self.get_bake_range()
+        samples = settings.global_settings.bake_samples.get()
 
         do_validate = self._anim_bake.is_workcase() or \
                       self.also_validate.get() or not os.path.exists(alembic_path)
@@ -82,7 +85,7 @@ class BakeJob(MayaLocalJob):
             ["*:*_BKSN", "ADDITIONAL_BKSN"],
             ["*:*_BKSN_STATIC", "REMOVAL_BKSN"],
             first, last,
-            worker.message, progress_visitor
+            worker.message, samples=samples, progress_visitor=progress_visitor
         )
 
         utils.publish_file(alembic_path, '(Re)Baked', do_validate, worker.message)
