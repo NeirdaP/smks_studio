@@ -328,7 +328,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
 
 def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first, last, messager,
-              progress_visitor=None):
+              samples=1, progress_visitor=None):
     from . import maya
 
     messager = messager or print_message
@@ -347,7 +347,7 @@ def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first
     #     shapes_to_skip.update(maya.get_shapes(maya.list_set_content(pattern), messager))
 
     maya.export_alembic_cache(alembic_write_path, list(bksn_shapes), messager,
-                              progress_visitor=progress_visitor, start=first, end=last)
+                              samples=samples, progress_visitor=progress_visitor, start=first, end=last)
 
 
 def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
