@@ -62,7 +62,7 @@ class BakeJob(MayaLocalJob):
         maya_settings = settings.get_maya_settings_dict()
 
         first, last = self.get_bake_range()
-        samples = settings.global_settings.bake_samples.get()
+        samples = self._bake_group.bake_task.bake_samples.get() or settings.global_settings.bake_samples.get()
 
         do_validate = self._anim_bake.is_workcase() or \
                       self.also_validate.get() or not os.path.exists(alembic_path)
@@ -470,7 +470,8 @@ class AnimBake(ShotTask):
     update_scene = flow.Child(CookGroup)
 
     with flow.group("Pipe Stuff"):
-        root_namespace = flow.Param("_ASSETS_")
+        root_namespace = flow.Param("_ASSETS_").ui(hidden=True)
+        bake_samples = flow.Param(None)
         on_validate_archive_options = flow.Child(OnValidateArchiveParams).ui(hidden=True)
         on_validate_cook_options = flow.Child(OnValidateCookParams)
         log = flow.Child(EventLog).ui(hidden=True)
