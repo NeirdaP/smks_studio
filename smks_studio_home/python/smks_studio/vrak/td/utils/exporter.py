@@ -109,7 +109,7 @@ class TD_Render(Render):
         maya.cmds.setAttr('vraySettings.vrscene_on', 1)
         maya.cmds.setAttr('vraySettings.vrscene_render_on', 0)
         maya.cmds.setAttr('vraySettings.vrscene_filename', file_path, type="string")
-        maya.cmds.setAttr('vraySettings.misc_separateFiles', self.file_by_frame)
+        maya.cmds.setAttr('vraySettings.misc_separateFiles', self.separate_files)
 
         # Enable animation export
         maya.cmds.setAttr('vraySettings.animType', 1)
