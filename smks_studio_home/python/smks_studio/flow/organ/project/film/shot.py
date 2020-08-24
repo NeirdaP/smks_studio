@@ -362,6 +362,7 @@ class PrintShot(GenericShot):
     bake = flow.Child(AnimBake)
     fx = flow.Child(Fxs)
     lighting = flow.Child(Lighting)
+    pre_comp = flow.Child(Comp)
     comp = flow.Child(PrintComp)
     src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
 
