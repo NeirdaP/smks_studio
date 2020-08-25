@@ -10,11 +10,11 @@ import kabaret.flow as flow
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.rumba import RumbaEdit
+from smks_studio.flow.common.file.file import File
 
 
-class RumbaNode(ReversionFile):
+class RumbaNode(File):
     ICON = 'rumba'
 
     rumba_edit = flow.Child(RumbaEdit).ui(label='Open in Rumba').ui(hidden=True)
@@ -23,7 +23,7 @@ class RumbaNode(ReversionFile):
         return 'rumbanode'
 
 
-class RumbaScene(ReversionFile):
+class RumbaScene(File):
     ICON = 'rumba'
 
     rumba_edit = flow.Child(RumbaEdit).ui(label='Open in Rumba').ui(hidden=True)

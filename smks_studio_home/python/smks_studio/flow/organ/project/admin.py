@@ -487,6 +487,20 @@ class HomeSettings(SmksObject):
             flow_cmds.update_project_info(project_name, dict(settings=dict(color=self.color.get())))
 
 
+class VersioningSystemChoice(flow.values.ChoiceValue):
+
+    REVERSION, VERSA = 'Reversion/Fuse', 'Versa'
+
+    CHOICES = [REVERSION, VERSA]
+
+    DEFAULT = REVERSION
+
+
+class VersioningSettings(SmksObject):
+
+    system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
+
+
 class Admin(SmksObject):
 
     ICON = 'settings'
@@ -498,6 +512,7 @@ class Admin(SmksObject):
     reversion = flow.Child(ReversionAdmin)
     organ = flow.Child(OrganActions)
     conversion_presets = flow.Child(ConversionPresets)
+    versioning_system = flow.Child(VersioningSettings)
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType

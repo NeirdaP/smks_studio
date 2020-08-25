@@ -7,11 +7,11 @@
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.nuke import NukeEdit
+from smks_studio.flow.common.file.file import File
 
 
-class NukeScript(ReversionFile):
+class NukeScript(File):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
 

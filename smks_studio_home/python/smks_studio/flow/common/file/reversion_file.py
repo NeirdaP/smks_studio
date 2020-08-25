@@ -7,26 +7,14 @@ from __future__ import absolute_import
 # lib imports
 
 import os
-import time
 import getpass
-import logging
-
-from collections import OrderedDict
 
 import kabaret.flow as flow
-from kabaret.app import resources
 
 import reversion3.client
 from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
-from smks_studio.utils.flow_utils import OnValidateOptions
-
-from smks_studio.flow.organ.organ_procs import utils as reversion_utils
-from ..action.edit_action import ExtensionBasedEditAction, TextEditorsAction
-from ..browsing.browser import Browser
-
-from .file import File, Folder, PushJobs, PushJob, PushAction
 from .versioning import VersioningSystem
 
 
@@ -83,10 +71,10 @@ class ReversionSystem(VersioningSystem):
             return True, ''
         return False, '%s has the lock' % locker
 
-    def on_edit(self, file):
-        """
-        callback called when the file is opened, the system can lock the file and/or run a watcher
-        """
+    def on_edit(self, file, process):
+        pass
+
+    def lock(self, file):
         pass
 
     def can_trash_work(self, file):
@@ -127,7 +115,7 @@ class ReversionSystem(VersioningSystem):
         rvs = self.get_client(file)
         if not rvs.get_locker():
             return False, "No Work is publishable"
-        if not rvs.has_lock():
+        if not rvs.has_lock() and not os.path.isdir(file.path()):
             return False, "You don't have the lock"
         return True, ""
 
@@ -138,6 +126,11 @@ class ReversionSystem(VersioningSystem):
         if not rvs.is_reversioned:
             rvs.add_to_reversion()
         else:
+            if os.path.isdir(file.path()):
+                err_msg, ok = rvs.grab_empty()
+                if not ok:
+                    raise Exception('Error while Grabbing empty:\n%s' % err_msg)
+                time.sleep(0.5)
             msg, ok = rvs.publish(message)
             if not ok:
                 raise Exception(msg)
@@ -330,60 +323,3 @@ class RemoveVersionAction(SmksAction):
             self.message.set('Version %r removed.' % (version,))
 
         self._history._file.history.touch()
-
-
-class ReversionFile(File):
-    _parent = flow.Parent()
-
-    local_mode = flow.Param(File.local_mode.get_default_value(), File.local_mode.related_type) \
-        .ui(editable=False, editor="bool", hidden=True)
-
-    # with flow.group("Local Mode"):
-    #     push_jobs = flow.Child(PushAndPublishJobs).ui(hidden=True)
-
-    with flow.group('utils'):
-        dependencies = flow.Child(File.dependencies.related_type)
-
-    # _push_and_publish = flow.Child(PushAndPublishAction)
-
-    def object_from_path(self, path):
-        basename = os.path.basename(path)
-        basename = basename.split('=')[-1]
-        if basename == self.path_basename():
-            return self
-        return None
-        
-    def summary(self):
-        sum_up = super(ReversionFile, self).summary()
-        jobs_summary = self.pull_jobs.summary()
-        if jobs_summary:
-            sum_up += "<br/>\n\t" + jobs_summary
-        jobs_summary = self.push_jobs.summary()
-        if jobs_summary:
-            sum_up += "<br/>\n\t" + jobs_summary
-        return sum_up
-
-
-class ReversionFolder(Folder):
-    ICON = 'folder'
-
-    _parent = flow.Parent()
-
-    def get_version_folder(self, version, revision=None, in_repo=False):
-        '''
-        Overridden to use same path as get_version_path()
-        '''
-        return self.versioning_system().get_path(self, version=version, revision=revision, in_repo=in_repo)
-
-    def get_valid_dirname(self):
-        return self.get_valid_filename()
-
-    def get_valid_filename(self):
-        d, b = os.path.split(self.dirname.get())
-        return os.path.join(d, 'VALID=' + b)
-
-    def object_from_path(self, path):
-        path = path.split('=')[-1]
-        if self.path_basename() in path:
-            return self
-        return None

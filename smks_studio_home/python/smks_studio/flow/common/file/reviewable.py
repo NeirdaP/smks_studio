@@ -11,7 +11,6 @@ from ..file.file import Folder
 from smks_studio.flow.common.browsing.browser import PDPlayer
 from .image import InputSpaceChoice, DeliverySpaceChoice, ColorSpaceConvertAction
 from .video import ConvertVideoAction, ConvertVideo
-from .reversion_file import ReversionFolder
 from .krita import KritaDocument
 
 
@@ -163,7 +162,7 @@ class ExportSequenceAction(ConvertVideoAction):
             self.popen = popen
 
 
-class ReviewableFolder(ReversionFolder):
+class ReviewableFolder(Folder):
 
     review = flow.Child(FolderReview)
     reviews = flow.Child(ReviewsFolder)

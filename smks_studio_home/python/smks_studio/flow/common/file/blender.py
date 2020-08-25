@@ -9,11 +9,11 @@ import kabaret.flow as flow
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.blender import BlenderEdit, BABBlenderEdit
+from smks_studio.flow.common.file.file import File
 
 
-class BlenderScene(ReversionFile):
+class BlenderScene(File):
 
     ICON = 'blender'
 

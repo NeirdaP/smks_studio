@@ -10,12 +10,12 @@ import kabaret.flow as flow
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.file.file import File
 
 
-class MayaScene(ReversionFile):
+class MayaScene(File):
 
     ICON = 'maya'
 
@@ -25,7 +25,7 @@ class MayaScene(ReversionFile):
         return 'ma'
 
 
-class MayaEdits(ReversionFile):
+class MayaEdits(File):
     
     ICON = 'maya'
     

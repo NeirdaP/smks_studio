@@ -10,8 +10,8 @@ import kabaret.flow as flow
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.krita import KritaEdit
+from smks_studio.flow.common.file.file import File
 
 
 class ReversionedKritaEdit(KritaEdit):
@@ -24,7 +24,7 @@ class ReversionedKritaEdit(KritaEdit):
             threading.Timer(15, object.add_to_versioning).start()
 
 
-class KritaDocument(ReversionFile):
+class KritaDocument(File):
     ICON = 'krita'
 
     open = flow.Child(ReversionedKritaEdit).ui(hidden=True)
