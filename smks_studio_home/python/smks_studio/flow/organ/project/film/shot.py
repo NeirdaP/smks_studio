@@ -389,15 +389,17 @@ class CreateShotAction(SmksAction):
 
     shot_name = flow.Param('P001')
 
-    def allow_context(self, context):
-        return True
+    OK = 'Create'
+    DEFAULT_MESSAGE = "Create a new Shot"
 
     def get_buttons(self):
         from smks_studio.flow.common.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
+
+        buttons = super(CreateShotAction, self).get_buttons()
         if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
             self.message.set("<font color='orange'><b>Please ask your lead before creating a shot !</b></orange>")
-        return ['Create']
+        return buttons
         
     def run(self, button):
         shot_name = str(self.shot_name.get()) # cannot use unicode in **kwargs :/

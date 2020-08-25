@@ -138,14 +138,12 @@ class ApplyCastingAction(SmksAction):
 
     status = flow.Param('_').ui(editable=False)
 
+    OK = 'Apply !'
+    DEFAULT_MESSAGE = 'Will add the missing reference to assets in casting.'
+
     def __init__(self, parent, name):
         super(ApplyCastingAction, self).__init__(parent, name)
         self._logs = []
-
-    def get_buttons(self):
-        self._logs = []
-        self.message.set('Will add the missing reference to assets in casting.')
-        return ['Run', 'Close']
 
     def _log(self, txt):
         self._logs.append(txt)
