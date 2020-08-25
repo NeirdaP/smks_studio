@@ -245,7 +245,7 @@ class _NullableNoArgExecution(_NoArgExecution):
         return ''
 
     def get_environment_dict(self, button, for_rendering=False):
-        return dict()
+        return os.environ
 
     def needs_dialog(self):
         if self._get_executable('') is None:

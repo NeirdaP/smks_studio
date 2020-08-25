@@ -166,7 +166,9 @@ class GlobalSettings(SmksObject):
 
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
+    bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
+
     auto_validate_bake = flow.BoolParam(True)
 
     def reset(self):

@@ -973,7 +973,7 @@ def ensure_yeti_loaded(messager):
         messager('  -> Already loaded.')
 
 
-def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, progress_visitor=None):
+def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, samples=1, progress_visitor=None):
     messager('Baking Scene.')
 
     import maya.cmds  # @UnresolvedImport
@@ -985,7 +985,7 @@ def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, pr
     if not shapes:
         raise RuntimeError("There is nothing to export ! Please populate %r" % to_bake_set_patterns)
     export_alembic_cache(alembic_path, shapes, messager, progress_visitor=progress_visitor,
-                         with_cams=with_cams, start=start, end=end)
+                         with_cams=with_cams, start=start, end=end, samples=samples)
 
 
 def set_vray_selection_attributes(nodes, namespace, messager):
@@ -1013,7 +1013,7 @@ def set_vray_selection_attributes(nodes, namespace, messager):
 
 
 def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
-                         with_cams=False, start=-1, end=-1, selection_set=[]):
+                         with_cams=False, start=-1, end=-1, samples=1, selection_set=[]):
     messager('Baking Scene.')
 
     import maya.cmds  # @UnresolvedImport
@@ -1037,7 +1037,13 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
                                                                         start, nb_frames)
     jobArgs = [
         '-file %s' % alembic_path,
-        '-frameRange %i %i -step %f' % (start, end, step),
+        '-frameRange %i %i -step %f' % (start, end, step)
+    ]
+
+    if step != samples:
+        jobArgs.append('-frameRelativeSample -%s -frameRelativeSample 0 -frameRelativeSample %s' % (samples, samples))
+
+    jobArgs += [
         '-pythonPerFrameCallback %s' % (cb_script,),
         '-selection',
         '-writeVisibility',
@@ -1061,7 +1067,10 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         os.makedirs(os.path.dirname(alembic_path))
     except OSError:
         pass
-    maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=alembic_path)
+
+    args = ' '.join(jobArgs)
+    messager("Bake with options: %s" % args)
+    maya.cmds.AbcExport(jobArg=args, verbose=False, file=alembic_path)
 
     messager('Bake done in %s' % (alembic_path,))
     return objects

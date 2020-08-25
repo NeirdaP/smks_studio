@@ -486,7 +486,7 @@ class UpdateEidsFromVrakAction(flow.Action):
                 eids = get_render_eids_from_vrak(stage_path)
         if eids:
             eids_value.defaults.set(' '.join(set(eids_value.get_default() + eids)))
-            eids_value.touch()
+        eids_value.touch()
 
 
 class AddEidsValueAction(flow.Action):
