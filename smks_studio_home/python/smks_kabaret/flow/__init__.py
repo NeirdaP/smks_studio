@@ -393,14 +393,26 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
-    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
-
     CANCEL, OK = 'Cancel', 'Run'
     DEFAULT_MESSAGE = ''
+    USER_RESTRICTION = None
+
+    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
+
 
     def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+
         if context and 'sub' in context.rsplit('.', 1)[-1]:
             return False
+
+        if self.USER_RESTRICTION:
+            try:
+                current_user = self.root().session().cmds.Flow.current_user()
+            except AttributeError:
+                return False
+            return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(self.USER_RESTRICTION)
+
         return True
 
     def needs_dialog(self):
