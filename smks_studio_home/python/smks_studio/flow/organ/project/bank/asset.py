@@ -11,8 +11,8 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.versioning import PublishFilesAction
-from smks_studio.flow.common.file.reversion_file import ReversionFile
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
@@ -123,7 +123,7 @@ class DepartmentsChoices(flow.values.MultiChoiceValue):
         return cls.CHOICES
 
 
-class ExtraFile(ReversionFile):
+class ExtraFile(File):
 
     ICON = 'file'
 
@@ -685,6 +685,8 @@ class MakeCamJob(MayaLocalJob):
         from smks_studio.flow.organ.organ_procs import assets as assets_module
         from third_party.smks_core.rigging import cam as cam_rigging
         from third_party.smks_core.utils.maya import cameras
+
+        worker.set_log_filename(self.get_log_filename())
 
         setup_scene = self._cam.setup.scene
         maya_settings = self.get_maya_settings()

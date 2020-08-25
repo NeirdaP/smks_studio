@@ -144,8 +144,6 @@ class InitializeCFXAction(RunJobAction):
         return self.get_result(goto=self._cfx.oid())
 
     def do_empty(self, force=False):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
         if not force and os.path.exists(self._scene.path()):
             return
 

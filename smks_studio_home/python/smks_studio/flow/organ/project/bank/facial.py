@@ -60,16 +60,18 @@ class InitializeFacialAction(flow.Action):
         self._facial._asset_task.touch()
     
     def do_empty(self, force=False):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
         scene = self._facial
+        scene.add_to_versioning()
 
         if not force and os.path.exists(scene.path()):
             return
+
         env = self.root().project().get_environment("Maya")
         filename = scene.filename.get()
         file_content = env.empty_file_content(filename)
-        utils.ensure_file_content(filename, file_content, add_to_reversion=True, force=force)
+
+        with open(filename, 'w') as fd:
+            fd.write(file_content)
         
     def do_init_from_mod(self, force=False):
 

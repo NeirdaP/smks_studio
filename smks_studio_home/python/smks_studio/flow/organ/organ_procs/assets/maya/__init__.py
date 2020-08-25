@@ -10,8 +10,6 @@ import logging
 
 from six import text_type as unicode
 
-from .. import utils
-
 try:
     import maya.cmds as cmds
     import maya.mel as maya_mel
@@ -112,7 +110,10 @@ FETCHED MAYA SETTINGS
     if proj_path is None:
         messager('   Warning: Maya Project Path not found in settings.')
     else:
-        utils.ensure_dir_exists(proj_path, add_to_reversion=False, messager=messager)
+        try:
+            os.makedirs(proj_path)
+        except OSError:
+            pass
         maya.mel.eval('setProject("%s")' % proj_path)
 
     color_config = settings.get("ocio_config_file")
@@ -136,10 +137,12 @@ FETCHED MAYA SETTINGS
     if user_away_path is None:
         messager('   Warning: User Away Path not found in settings.')
     else:
-        utils.ensure_dir_exists(user_away_path, add_to_reversion=False, messager=messager)
+        try:
+            os.makedirs(proj_path)
+        except OSError:
+            pass
 
 
-# noinspection PyUnresolvedReferences
 def apply_vray_settings(settings, messager):
     '''
 ---------------------
@@ -151,7 +154,6 @@ FETCHED MAYA SETTINGS
 ---------------------
     '''
 
-    # noinspection PyUnresolvedReferences
     import maya.cmds as cmds
 
     w = settings.get('width', -1)
@@ -234,8 +236,6 @@ def rename_current_scene(scene_path, messager):
 
 
 def save_scene_as(scene_path, messager):
-    messager('Saving scene as %r' % (scene_path,))
-
     import maya.cmds  # @UnresolvedImport
 
     if os.path.abspath(scene_path) != os.path.abspath(maya.cmds.file(q=True, sn=True)):
@@ -244,8 +244,6 @@ def save_scene_as(scene_path, messager):
 
 
 def export_scene_into(scene_path, messager):
-    messager('Saving scene as %r' % (scene_path,))
-
     import maya.cmds  # @UnresolvedImport
 
     maya.cmds.file(rename=scene_path)
