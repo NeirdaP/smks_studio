@@ -690,7 +690,8 @@ class MayaEnvironment(Environment):
         except KeyError:
             logger.warning("env var not found :/ Using default.")
         else:
-            maya.mel.eval('setProject("%s")' % (maya_project,))
+            if os.path.isdir(maya_project):
+                maya.mel.eval('setProject("%s")' % maya_project)
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
