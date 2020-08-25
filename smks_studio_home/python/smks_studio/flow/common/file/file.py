@@ -20,20 +20,17 @@ import kabaret.flow as flow
 from kabaret.app import resources
 
 from smks_kabaret.values import UserValue
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksAction
 
 from . import _void_progress_visitor
 from .path import FileMixin, FolderMixin
 from .versioning import (
-    AddToVersioningAction, StealWorkAction, TrashWorkAction,
-    OpenHistoryAction, PublishWorkAction, ValidateLastVersionAction
+    Versionable
 )
 
 from ..action.edit_action import ExploreEditAction
 from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
 from ..browsing.browser import BrowserItem
-
-from smks_studio.utils.html import HtmlInfoLine
 
 
 class UpdateFilesThread(Thread):
@@ -1062,140 +1059,6 @@ class InjectFileAction(SmksAction):
         self._file.touch()
 
 
-class Versionable(SmksObject):
-
-    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
-
-    with flow.group('versioning'):
-        steal_work = flow.Child(StealWorkAction)
-        trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
-        open_history = flow.Child(OpenHistoryAction)
-
-        publish = flow.Child(PublishWorkAction)
-        validate_last_version = flow.Child(ValidateLastVersionAction)
-
-    def __init__(self, parent, name):
-        super(Versionable, self).__init__(parent, name)
-
-    def versioning_system(self):
-        try:
-            return self.root().project().versioning_system()
-        except (AttributeError, NotImplementedError):
-            return None
-
-    def path(self):
-        raise NotImplementedError()
-
-    def compute_child_value(self, child_value):
-        if child_value is self.sum_up:
-            sum_up = ""
-            vs_system = self.versioning_system()
-            if not os.path.exists(self.path()):
-                sum_up = "<font color='#C42'>File not initialized.</font>"
-            if vs_system:
-                if not vs_system.is_versioned(self):
-                    sum_up = "<font color='#C42'>File not reversionned.</font>"
-                else:
-                    locker, is_you = vs_system.get_locker(self)
-                    if locker:
-                        if is_you:
-                            owner = ("#9CA", "You")
-                        else:
-                            owner = ("#F85", locker)
-                        sum_up = "<font color='%s'>%s lock this file.</font>" % owner
-                    else:
-                        sum_up = "<font color='#9CA'>Available.</font>"
-                        if not vs_system.is_validated(self):
-                            sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
-                        else:
-                            sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
-            self.sum_up.set("<h4>%s</h4>" % sum_up)
-        else:
-            super(Versionable, self).compute_child_value(child_value)
-
-    def can_edit(self):
-        return self.root().project().versioning_system().can_edit(self)
-
-    def is_versioned(self):
-        return self.root().project().versioning_system().is_versioned(self)
-
-    def get_valid_filename(self):
-        return self.root().project().versioning_system().get_valid_path(self)
-
-    def add_to_versioning(self):
-        vs_system = self.root().project().versioning_system()
-        vs_system.add_to_versioning(self)
-
-    def get_versions(self):
-        return self.root().project().versioning_system().get_versions(self)
-
-    def can_publish(self):
-        return self.root().project().versioning_system().can_publish(self)[0]
-
-    def do_publish(self, message, also_validate=False):
-        self.publish.publish_message.set(message)
-        self.publish.validate.set(also_validate)
-        return self.publish.run(self.publish.OK)
-
-    def do_validate_version(self, version):
-        vs_system = self.root().project().versioning_system()
-
-        revision_name = vs_system.get_version_revision(self, version)
-        if revision_name is None:
-            raise ValueError('Could not validate version %r (version not found).' % (version,))
-        return vs_system.validate_revision(revision_name)
-
-    def do_add_version_to_version(self, new_version, target_version):
-        vs_system = self.root().project().versioning_system()
-
-        vs_system.add_version_to_version(self, new_version, target_version)
-        if new_version == vs_system.get_valid_version():
-            return self.trigger_on_validate()
-        return None
-
-    def do_validate(self, revision_name):
-        self.root().project().versioning_system().validate_revision(self, revision_name)
-        return self.trigger_on_validate()
-
-    def trigger_on_validate(self):
-        refs = self._mng.refs()
-        session = self.root().session()
-        to_remove = []
-        for oid in refs:
-            try:
-                parent_oid = session.cmds.Flow.get_parent_oid(oid)
-            except:
-                to_remove.append(oid)
-            else:
-                try:
-                    session.cmds.Flow.set_value(parent_oid + '/dirty', True)
-                except (AttributeError, TypeError):
-                    pass
-        for oid in to_remove:
-            class FakeObject:
-                @staticmethod
-                def oid():
-                    return oid
-
-            self._mng.remove_ref(FakeObject)
-        try:
-            self._mng.parent.on_validate
-        except AttributeError:
-            return None
-        else:
-            return self._mng.parent.on_validate(self)
-
-    def get_direct_write_path(self, revision_path=True, in_repo=False):
-        return self.root().project().versioning_system().get_direct_write_path(self,
-                                                                               revision_path=revision_path,
-                                                                               in_repo=in_repo)
-
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
-        return self.root().project().versioning_system().get_direct_read_path(self,
-                                                                              revision_path=revision_path,
-                                                                              in_repo=in_repo)
-
-
 class File(Versionable, FileMixin):
 
     ICON = 'file'
@@ -1227,14 +1090,14 @@ class File(Versionable, FileMixin):
 
     def compute_child_value(self, child_value):
         if child_value is self.filename:
-            self._compute_filename()
+            self.filename.set(self.working_path())
         elif child_value is self.local_file:
             self.compute_local_path()
         else:
             super(File, self).compute_child_value(child_value)
 
-    def _compute_filename(self):
-        self.filename.set(self.working_path())
+    def is_folder(self):
+        return False
 
     def available_inputs(self):
         return dict()
@@ -1349,12 +1212,9 @@ class File(Versionable, FileMixin):
 
     def path(self):
         overridden = self._overridden_path.get()
-        if overridden and os.path.isfile(overridden):
+        if overridden:
             return overridden
         return FileMixin.path(self)
-
-    def get_version_path(self, version=None, revision=None, in_repo=True):
-        return self.versioning_system().get_path(self, version=version, revision=revision, in_repo=in_repo)
 
     def working_path(self):
         if self.has_local_file():
@@ -1614,7 +1474,7 @@ class Folder(Versionable, FolderMixin):
 
     def compute_child_value(self, child_value):
         if child_value == self.dirname:
-            self._compute_dirname()
+            self.dirname.set(self.path())
         else:
             super(Folder, self).compute_child_value(child_value)
 
@@ -1624,8 +1484,8 @@ class Folder(Versionable, FolderMixin):
             return overridden
         return FolderMixin.path(self)
 
-    def _compute_dirname(self):
-        self.dirname.set(self.path())
+    def is_folder(self):
+        return True
 
     def summary(self):
         if not os.path.exists(self.path()):
@@ -1639,3 +1499,65 @@ class Folder(Versionable, FolderMixin):
             sum_up += "<td valign=\"middle\"><font color='#9BA'> Available</font></td>"
             sum_up += "</tr></table>"
         return sum_up
+
+    def get_valid_dirname(self):
+        return self.get_valid_filename()
+
+    @classmethod
+    def ensure_folder_usable(cls, path):
+        import time
+        import datetime
+
+        sleep_time = 0
+        max_time = 5
+        error = None
+
+        check_file = os.path.join(path, '.' + os.path.basename(path))
+        while sleep_time < max_time:
+            try:
+                with open(check_file, 'w') as fp:
+                    fp.write(datetime.datetime.now().isoformat().replace('T', ' '))
+            except (OSError, IOError) as e:
+                time.sleep(0.5)
+                sleep_time = sleep_time + 0.5
+                error = e
+            else:
+                break
+        if not os.path.isfile(check_file):
+            raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
+        return path
+
+    def ensure_version_exists(self, version, in_repo=False):
+        vs_system = self.root().project().versioning_system()
+        try:
+            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+            self.ensure_folder_usable(versioned_path)
+        except:
+            return self.create_new_version(version, False, in_repo)
+        else:
+            return versioned_path
+
+    def create_new_version(self, version, also_validate, in_repo=False):
+        return self.create_new_versions([version], also_validate, in_repo)
+
+    def create_new_versions(self, versions, also_validate, in_repo=False):
+        path = self.path()
+        if not os.path.exists(path):
+            os.makedirs(path)
+
+        vs_system = self.root().project().versioning_system()
+        head_version = vs_system.get_head_version()
+
+        if not vs_system.is_versioned(self):
+            vs_system.add_to_versioning(self)
+        vs_system.publish(self, "New Version", also_validate)
+
+        head_rev = vs_system.get_version_revision(self, head_version)
+
+        versioned_path = ''
+        for version in versions:
+            vs_system.add_version_to_revision(self, version, head_rev)
+            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+            self.ensure_folder_usable(versioned_path)
+
+        return versioned_path

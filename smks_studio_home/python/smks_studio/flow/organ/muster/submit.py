@@ -415,10 +415,10 @@ def get_render_eids_from_vrak(vrak_path, result_flag=None):
     do_reset = False
     if not vrak_scene.Scene._THE_SCENE:
         slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
-        scene = slop_app.session().stage().scene(refreshed=True)
         do_reset = True
     else:
-        scene = vrak_scene.Scene._THE_SCENE
+        slop_app = vrak_scene.Scene._THE_SCENE._app
+    scene = slop_app.session().stage().scene(refreshed=True)
 
     for item_id, item in scene.items():
         if item.is_active() and item.is_branch_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
@@ -1003,7 +1003,7 @@ class MusterSubmitGroup(flow.Object):
         '''
         return None
         
-    def get_output_path(self):
+    def get_render_folders(self):
         '''
         Must return the path (in WORK) that will contain the (versionned) folders for each rendered sequence.
         '''
@@ -1042,7 +1042,7 @@ class MusterSubmitGroup(flow.Object):
         dept = self.get_dept()
         scene_object = self.get_render_file_object()
         vrak_object = self.get_vrak_object()
-        output_path = self.get_output_path()
+        render_folders = self.get_render_folders()
         maya_project_path = self.get_maya_settings().project_path.get()
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
@@ -1056,7 +1056,7 @@ class MusterSubmitGroup(flow.Object):
 
         job_ids = self._submit_job(
             muster, project_name, project_tools_path, dept, 
-            scene_object, vrak_object, output_path, maya_project_path, 
+            scene_object, vrak_object, render_folders, maya_project_path,
             settings, environment, template_params
         )
         
@@ -1073,7 +1073,7 @@ class MusterSubmitGroup(flow.Object):
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            scene_object, vrak_object, output_path, maya_project_path,
+            scene_object, vrak_object, render_folders, maya_project_path,
             settings_dict, environment, muster_template_params
         ):
         '''
