@@ -48,13 +48,19 @@ class InitializeModAction(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
-        import smks_studio.flow.organ.organ_procs.utils as utils
 
         env = self.root().project().get_environment("Maya")
-        filename = self._mod_scene.filename.get()
+
+        scene = self._mod_scene
+        filename = scene.path()
         file_content = env.empty_file_content(filename)
-        utils.ensure_file_content(filename, file_content, add_to_reversion=True,
-                                  force=button and 'Reset' in button)
+        scene.add_to_versioning()
+
+        scene.lock()
+        with open(filename, 'w') as fd:
+            fd.write(file_content)
+        scene.do_publish('Initialisation', False)
+
         self._mod_scene.touch()
         self._mod.touch()
         return self.get_result(goto=self._mod.oid())

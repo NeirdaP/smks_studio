@@ -163,6 +163,7 @@ class EditAction(SmksAction):
         return False
 
     def run(self, button):
+        from smks_studio.flow.common.file.versioning import Versionable
         if button == self.CANCEL:
             return
         if self.is_running():
@@ -175,13 +176,18 @@ class EditAction(SmksAction):
         self.message.set('Running the %s.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
 
         try:
-            updating = self._get_edited_object().run_update_local_dependencies()
-            if updating:
-                logging.getLogger('kabaret.organ').info("Kabaret is updating dependencies")
-            else:
-                logging.getLogger('kabaret.organ').debug("No dependencies to update")
+            file_object = self._get_edited_object()
         except (AttributeError, NotImplementedError) as e:
-            logging.getLogger('kabaret.organ').debug(str(e))
+            file_object = None
+        else:
+            try:
+                updating = file_object.run_update_local_dependencies()
+                if updating:
+                    logging.getLogger('kabaret.organ').info("Kabaret is updating dependencies")
+                else:
+                    logging.getLogger('kabaret.organ').debug("No dependencies to update")
+            except (AttributeError, NotImplementedError) as e:
+                logging.getLogger('kabaret.organ').debug(str(e))
 
         command_args = self._get_command_args(button)
         if command_args is None:
@@ -204,6 +210,9 @@ class EditAction(SmksAction):
                 popen = subprocess.Popen(command_args, env=env, startupinfo=si)
             except OSError as e:
                 popen = subprocess.Popen(command_args, env=env)
+
+        if isinstance(file_object, Versionable):
+            self.root().project().versioning_system().on_edit(file_object, popen)
 
         if self.TRACK_PROCESS:
             self.popen = popen
@@ -413,13 +422,11 @@ class ExploreEditAction(EditAction):
         return self._file.filename.get()
 
     def _get_longest_existing_dir_path(self, path):
-        path = path.replace('/', '\\')
-        while path and (not os.path.exists(path) or '=' in path):
+        path = os.path.abspath(path)
+        while path and not os.path.exists(path):
             path = os.path.dirname(path)
             if path == os.path.dirname(path):
                 return ''
-        if path and not os.path.isdir(path):
-            path = os.path.dirname(path)
         return path
 
     def _get_edited_path(self, button):
@@ -432,4 +439,12 @@ class ExploreEditAction(EditAction):
 
     def needs_dialog(self):
         return False
+
+    def _get_command_args(self, button):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+        return [executable, '/select,%s' % filename]
 
