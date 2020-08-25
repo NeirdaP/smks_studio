@@ -4,8 +4,7 @@ from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
-from ...utils.python import get_call_script
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 
 class SplitJob(MayaLocalJob):

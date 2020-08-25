@@ -18,14 +18,11 @@ def saveScriptWithTruncate(filename=None):
 
 
 def generic_init():
-    from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
+    from smks_studio.utils.python.install_env import install_maya_python_environment
 
     install_maya_python_environment()
 
     nuke.pluginAddPath(os.path.normpath(__file__+'/../../../gizmos'))
-
-    # import smks_studio.flow.organ.organ_procs.nuke.settings
-    # smks_studio.flow.organ.organ_procs.nuke.settings.install()
 
     nuke._original_scriptSave = nuke.scriptSave
     nuke.scriptSave = saveScriptWithTruncate

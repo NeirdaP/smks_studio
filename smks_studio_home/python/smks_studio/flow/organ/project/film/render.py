@@ -5,19 +5,18 @@ Render Module, contains rendering folder and Muster submit actions
 import os
 import contextlib
 import logging
-import json
 
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
-from ...file.path import FolderMixin
-from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import PDPlayer, DJVPlayer, MrViewer
-from ...action.blender import BABBlenderEdit, BABBlenderContext
-from ...action.nuke import NukePlayer
-from ...action.edit_action import ExploreEditAction
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.browsing.browser import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
+from smks_studio.flow.common.action.nuke import NukePlayer
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from ...muster import submit as muster_submit
 
@@ -143,7 +142,7 @@ class RenderLayerNukePlayer(NukePlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.organ.file import get_nuke_seq_pattern
+        from smks_studio.flow.common.file import get_nuke_seq_pattern
         path = self._open_with.get_images()[1]
         return get_nuke_seq_pattern(path)
 
@@ -165,7 +164,7 @@ class RenderLayerMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.organ.file import get_seq_pattern
+        from smks_studio.flow.common.file import get_seq_pattern
         path = self._open_with.get_images()[1]
         return get_seq_pattern(path)
 
@@ -513,15 +512,19 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
     def columns(self):
         return ['Layer Name', 'Validated']
 
-    def _fill_row_cells(self, row, item):
-        summary = item.summary()
-        row.update(
-            {
+    def rows(self):
+        rows = []
+        vs_system = self.root().project().versioning_system()
+        for item in self.mapped_items():
+            row = {
                 'Layer Name': item.name(),
-                'Validated': not item.is_validated() and 'X' or '',
-                '_summary': summary,
+                'Validated': not vs_system.is_validated(item) and 'X' or '',
             }
-        )
+            style = {'icon': item.ICON}
+            row['_style'] = style
+            self._fill_row_style(style, item, row)
+            rows.append((item.oid(), row))
+        return rows
 
     def get_all_layers(self):
         return [self.get_mapped(name) for name in self.mapped_names()]
@@ -598,7 +601,7 @@ class GoToRenderSettingsAction(flow.Action):
 class LightingVersionChoice(muster_submit.SubmitVersion):
 
     def choices(self):
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
 
         if self._last_update == 0:
             return super(LightingVersionChoice, self).choices()

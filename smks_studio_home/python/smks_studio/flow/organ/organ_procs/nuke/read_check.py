@@ -3,7 +3,7 @@ import os
 try:
     import nuke
 except ImportError:
-    pass # not executed in nuke
+    nuke = None  # not executed in nuke
 
 
 class Error(Exception):

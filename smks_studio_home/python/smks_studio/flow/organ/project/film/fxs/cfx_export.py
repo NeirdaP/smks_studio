@@ -8,9 +8,9 @@ from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
-from smks_studio.flow.organ.file.alembic import AlembicArchive
+from smks_studio.flow.common.file.alembic import AlembicArchive
 
 CFX_EXPORT_SET = "CFX_EXPORT"
 
@@ -25,7 +25,6 @@ class ExportCFXJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
         import smks_studio.flow.organ.organ_procs.assets.maya as maya
         import smks_studio.flow.organ.organ_procs.utils as utils
 
@@ -71,9 +70,9 @@ class ExportCFXJob(MayaLocalJob):
         return self._group.cfx_task.cfx_export.filename.get()
     
     def get_cfx_archive_write_path(self):
-        # We must ensure it exists and is reversionned first!
+        # We must ensure it exists and is reversioned first!
         archive = self._group.cfx_task.cfx_export
-        archive.do_add_to_reversion()
+        archive.add_to_versioning()
         return archive.get_direct_write_path()
     
     def get_cfx_set_patterns(self):

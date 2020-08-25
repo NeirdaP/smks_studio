@@ -3,16 +3,13 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
-from smks_studio.flow.organ.utils.flow_utils import ActionMirror
+from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.organ.project.film.blast import PlayBlastGroup
-from smks_studio.flow.organ.action.edit_action import ExploreEditAction
-from smks_studio.flow.organ.action.maya_client_actions import MayaContext, SupaSaveClientAction
-from smks_studio.flow.organ.file.browsing.browser import PDPlayer, VLC, MrViewerBABs
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, SupaSaveClientAction
 
-from smks_studio.flow.organ.file.path import FolderMixin
-from smks_studio.flow.organ.project.film.casting import FXCasting
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
 from .cfx_scene import ForCFXScene, CFXScene, InitCFXSCeneGroup, InitForCFXSceneGroup
 from .cfx_export import CFXExportCache, ExportCFXGroup, CFX_EXPORT_SET
@@ -38,7 +35,7 @@ class InitCFXAction(SmksAction):
         return True
 
     def get_buttons(self):
-        if self._cfx.cfx.exists.get():
+        if os.path.exists(self._cfx.cfx.path()):
             self.message.set("You're about to <font color='white'><b>reset</b></font> CFX scene")
         else:
             self.message.set("You're about to initialize CFX scene")
@@ -56,7 +53,7 @@ class UpdateCFXAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.for_cfx.exists.get()
+        return os.path.exists(self._cfx.for_cfx.path())
 
     def needs_dialog(self):
         return True
@@ -77,7 +74,7 @@ class UpdateCFXCacheAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.cfx.exists.get()
+        return os.path.exists(self._cfx.cfx.path())
 
     def needs_dialog(self):
         return True

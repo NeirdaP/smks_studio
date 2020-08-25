@@ -1,14 +1,19 @@
 """
 OrganProject
+
+.. codeauthor:: Damien Dee Coureau <https://gitlab.com/dee909>
+
 """
+
 # lib imports
 import os
-import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksDocumented
-from smks_kabaret.values import UserValue
+from smks_kabaret.flow import SmksObject
+
+from smks_studio.flow.common.project import SmksProject
+from smks_studio.flow.common.file.reversion_file import ReversionSystem
 
 from .prod.refs import Refs
 from .prod.prod import Prods
@@ -18,75 +23,15 @@ from .film import Films
 from .film.batch import BatchesMap
 from .settings import Settings
 from .admin import Admin
-from .monkey_patch import MonkeyPatch
 from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
-from ..file.path import FolderMixin
-from ..file.browsing.browser import Browser
 from ..muster import Muster
-from .environment_manager import EnvironmentManager
-
-from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
 
 # icons
-from smks_studio.resources import status as _, flow as __, gui as ___
-
-
-class SetPathAction(flow.Action):
-
-    _parent = flow.Parent()
-    path = flow.SessionParam('').ui(editor='path')
-
-    def allow_context(self, context):
-        return True
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        self._parent.path.set(self.path.get())
-        self._parent.touch()
-
-
-class CustomBrowser(Browser):
-
-    path = flow.Param('')
-    set_path = flow.Child(SetPathAction)
-
-    def get_root_path(self):
-        return self.path.get()
-
 
 class User(SmksObject):
     pass
-
-
-class AddAssetToCasting(flow.ConnectAction):
-
-    _casting = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        dropable_objects = [o for o in objects
-                            if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
-        if not dropable_objects:
-            return None
-        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add %s to %s' % (', '.join(labels), self._casting.shot.name())
-
-    def run(self, objects, urls):
-        for o in objects:
-            asset = None
-            cast_id = None
-            if not o.oid().startswith(self._casting.oid()):
-                if isinstance(o, CastingItem):
-                    asset = o.asset.get()
-                    cast_id = o.cast_id.get()
-                elif isinstance(o, Asset):
-                    asset = o
-                if asset:
-                    self._casting.add_asset(asset, cast_id=cast_id)
-        self._casting.touch()
 
 
 class AddPeopleConnectAction(flow.ConnectAction):
@@ -166,17 +111,7 @@ class Team(flow.DynamicMap):
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
 
 
-class Supalib(SmksObject):
-    ICON = 'supalib'
-
-    open_library = flow.Child(OpenLibraryBrowserAction)
-    library = flow.Child(LibraryView).ui(hidden=True)
-
-    def get_library(self):
-        return self.library.get_library()
-
-
-class OrganProject(SmksObject, FolderMixin):
+class OrganProject(SmksProject):
     """
     This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
     """
@@ -192,85 +127,29 @@ class OrganProject(SmksObject, FolderMixin):
 
     edith = flow.Child(Edith)
     batches_map = flow.Child(BatchesMap)
-    store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
-    local_store = flow.Param(None, UserValue).ui(hidden=True)
-
-    muster = flow.Child(Muster)
-
-    admin = flow.Child(Admin)
-    environments = flow.Child(EnvironmentManager)
     team = flow.Child(Team)
 
-    monkey_patch = flow.Child(MonkeyPatch)
+    with flow.group('Tech'):
+        muster = flow.Child(Muster)
+        admin = flow.Child(Admin)
 
-    supalib = flow.Child(Supalib)
-    custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
+        _reversion_system = flow.Child(ReversionSystem)
+    # _versa_system = flow.Child(VersaSystem)
 
     def __init__(self, *args, **kwargs):
         super(OrganProject, self).__init__(*args, **kwargs)
 
-    def compute_child_value(self, child_value):
-        if child_value is self.thumbnail:
-            project = self.root().session().cmds.Flow.get_project(self.name())
-            self.thumbnail.set(project['settings'].get('thumbnail'))
-        else:
-            super(OrganProject, self).compute_child_value(child_value)
-
-    def get_object_monkey_patch(self, object):
-        override = self.monkey_patch.overrides.get_override(object.__class__)
-        if override:
-            return override.code.get()
-        return ''
-
-    def set_object_monkey_patch(self, object, code):
-        override = self.monkey_patch.overrides.get_override(object.__class__)
-        if not override:
-            override = self.monkey_patch.overrides.add_override(object.__class__)
-        override.code.set(code)
-
-    def get_library(self):
-        return self.supalib.library.get_library()
+    def versioning_system(self):
+        return self._reversion_system
 
     def get_launcher_actions_oid(self):
         oid = self.open.oid()
         return ["%s/%s" % (oid, child[0]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
                 if child and child[2]]
 
-    def path_dirname(self):
-        store_path = os.path.join(self.store.get(), self.name())
-        if os.path.exists(store_path):
-            return store_path
-        try:
-            os.makedirs(store_path)
-        except:
-            pass
-        else:
-            return store_path
-        default_path = os.path.expanduser('~/Documents')
-        logging.getLogger('kabaret.smks_studio.organ')\
-            .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
-        return default_path
-
     def path_basename(self):
         return 'WORK'
-    
-    def get_project_path(self):
-        return self.path()
-    
-    def get_work_path(self):
-        return self.path()
 
-    def local_path(self):
-        return self.local_store.get() or os.path.join(os.path.expanduser("~"), "K", self.name() + "Work")
-
-    def local_trash_path(self):
-        trash_path = os.path.join(self.local_path(), '.trash')
-        try:
-            os.makedirs(trash_path)
-        except OSError:
-            pass
-        return trash_path
-    
     def get_system_path(self):
         return os.path.join(self.path_dirname(), 'SYSTEM')
     
@@ -303,9 +182,6 @@ class OrganProject(SmksObject, FolderMixin):
         settings_dict = settings.image.as_dict()
         settings_dict.update(settings.maya.as_dict())
         return settings_dict
-
-    def get_environment(self, env_name):
-        return self.environments.get_environment(env_name)
     
     def get_repo_path(self, abs_work_path):
         '''

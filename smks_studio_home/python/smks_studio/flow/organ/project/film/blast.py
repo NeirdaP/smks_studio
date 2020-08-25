@@ -7,16 +7,16 @@ from smks_kabaret.flow import SmksObject
 
 import kabaret.flow as flow
 
-from smks_studio.flow.organ.utils.flow_utils import ActionMirror
+from smks_studio.utils.flow_utils import ActionMirror
 
 # smks_studio.flow.organ imports
 
-from ...file.path import FolderMixin
-from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import FolderBrowser, BABPDPlayer, MrViewerBABs, PDPlayerVersions
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.browsing.browser import FolderBrowser, MrViewerBABs, PDPlayerVersions
 from ...muster import submit as muster_submit
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ...utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.utils.python import get_call_script
 
 
 def render_blast(
@@ -206,7 +206,7 @@ class BlastRenderJob(MayaLocalJob):
         blast_folder = self._anim_group.blast.folder
 
         if self.version.get() == self.NEW_VERSION:
-            versions = blast_folder.get_incremental_versions()
+            versions = blast_folder.get_versions()
             next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         else:
             next_version = self.version.get()
@@ -495,7 +495,6 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     maya_jobs = flow.Child(BlastRenderJobs)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -629,7 +628,7 @@ class PublishBlastAction(flow.Action):
             sound_file = None
 
         blast_folder = self._blast.folder
-        versions = blast_folder.get_incremental_versions()
+        versions = blast_folder.get_versions()
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
         publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
@@ -653,7 +652,7 @@ class PublishBlastAction(flow.Action):
 
         # Create the blast folder revision and copy files to it:
         if not blast_folder.is_reversionned.get():
-            blast_folder.do_add_to_reversion()
+            blast_folder.add_to_versioning()
 
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
         def printer(text):

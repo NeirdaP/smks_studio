@@ -7,13 +7,13 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
-from ....file.path import FolderMixin
-from ....file.browsing.browser import FolderBrowser
-from ....file.reversion_file import ReversionFile
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.browsing.browser import FolderBrowser
+from smks_studio.flow.common.file.reversion_file import ReversionFile
 
-from ....utils.python import get_call_script
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....action.edit_action import ExtensionBasedEditAction
+from smks_studio.utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 
 from ..shot_task import ShotTask
 from .cloth_fx import ClothFXMap
@@ -412,7 +412,7 @@ class FxScenes(flow.Map, FolderMixin):
         style['icon'] = ('icons.flow', item.ICON)
 
     def _get_row_data(self, name, child):
-        exists = child.exists.get()
+        exists = os.path.exists(child.path())
         if exists:
             is_reversionned = child.is_reversionned.get()
             if is_reversionned:

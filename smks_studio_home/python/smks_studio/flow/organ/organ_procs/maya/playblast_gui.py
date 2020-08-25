@@ -1,6 +1,5 @@
 import time
 import traceback
-import tempfile
 import logging
 import os
 
@@ -997,7 +996,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
             raise
 
     def _blast_async(self, params):
-        import playblast_async
+        from . import playblast_async
 
         params['blast_folder'] = self.manager.local_path
         params['copy_scene'] = True

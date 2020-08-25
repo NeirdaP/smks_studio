@@ -13,8 +13,8 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 
-from smks_studio.flow.organ.file.file import FolderMixin
-from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, RunJobAction, Jobs
+from smks_studio.flow.common.file.file import FolderMixin
+from smks_studio.flow.common.jobs.local_job import OrganLocalJob, RunJobAction, Jobs
 
 
 def load_source_as_module(source, module_name, import_it=True):

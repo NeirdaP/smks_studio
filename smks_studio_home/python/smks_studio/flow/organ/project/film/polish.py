@@ -6,11 +6,12 @@ import kabaret.flow as flow
 
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 # smks_studio.flow.organ imports
-from ...file.browsing.browser import Browser
-from ...file.reviewable import ReviewableFolder
-from ...file.afterfx import AfterFXScript, InitializeScriptAction
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScriptAction
 
-from ...utils.flow_utils import ActionMirror, OnValidateOptions, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
+from smks_studio.flow.common.file.versioning import PublishAll
 
 from .shot_task import ShotTask
 from ...event_log import EventLog
@@ -55,7 +56,7 @@ class RenderVersion(flow.values.ChoiceValue):
 
     def choices(self):
         script = self._create_action._polish.script
-        versions = script.get_incremental_versions()
+        versions = script.get_versions()
         next = script.get_next_version(versions) + ' (Will be created)'
         return [next] + versions
 
@@ -181,7 +182,7 @@ class AddPolishInputsAction(InitializeScriptAction):
     inputs = flow.Param([], PolishInputChoices)
 
     def allow_context(self, context):
-        return self._file.exists.get()
+        return os.path.exists(self._file.path())
 
     def get_buttons(self):
         return ['Add']
@@ -246,7 +247,7 @@ class Polish(ShotTask):
     script = flow.Child(PolishTaskScript)
     on_validate_options = flow.Child(OnValidateParams)
 
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
     render = flow.Child(PolishRenderFolder).ui(label='Render Folder')
 
     log = flow.Child(EventLog).ui(hidden=True)
@@ -274,7 +275,7 @@ class Polish(ShotTask):
         import smks_studio.flow.organ.organ_procs.utils as utils
 
         if not version:
-            versions = self.script.get_incremental_versions()
+            versions = self.script.get_versions()
             version = self.script.get_next_version(versions)
 
         logger = logging.getLogger('kabaret.smks_studio.polish')

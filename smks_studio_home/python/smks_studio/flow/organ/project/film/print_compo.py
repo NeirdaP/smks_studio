@@ -6,9 +6,6 @@ This section has been built around Nuke
 # lib imports
 
 import os
-import json
-import logging
-import contextlib
 
 import kabaret.flow as flow
 
@@ -17,14 +14,14 @@ from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllCh
 from .shot_task import ShotTask
 from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
 from ...event_log import EventLog
-from ...file.browsing.browser import Browser
-from ...file.photoshop import PhotoshopDocument
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.photoshop import PhotoshopDocument
 
-from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
 
 # smks_studio.flow.organ imports
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
 
 class CompInputChoices(flow.values.MultiChoiceValue):
@@ -139,7 +136,7 @@ class InitializeCompAction(RunJobAction):
         return self._comp.document.init_jobs
 
     def needs_dialog(self):
-        if self._comp.document.exists.get():
+        if os.path.exists(self._comp.document.path()):
             self.message.set('Compo Scene Already exists...<br/>dummy...')
         return True
 
@@ -147,7 +144,7 @@ class InitializeCompAction(RunJobAction):
         return [self.CANCEL, self.FORCE]
 
     def run(self, button):
-        if button == self.FORCE or not self._comp.document.exists.get():
+        if button == self.FORCE or not os.path.exists(self._comp.document.path()):
             self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
             self._comp.document.add_to_reversion.run("")
             self._comp.document.touch()
@@ -354,7 +351,7 @@ class PrintComp(ShotTask):
     document = flow.Child(ShotTaskPSDocument)
 
     layers = flow.Child(CompRenderLayers).ui(expanded=False)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     log = flow.Child(EventLog).ui(hidden=True)
     
@@ -367,9 +364,6 @@ class PrintComp(ShotTask):
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary
-
-    def _sync_with_disk(self, logger, recursive=False):
-        self.muster_render_jobs._sync_from_last_job(logger)
 
     @classmethod
     def departments(cls):

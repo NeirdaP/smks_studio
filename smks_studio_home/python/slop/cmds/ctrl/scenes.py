@@ -621,7 +621,7 @@ class CreateUnder(_SceneCmd):
                 if type_name is not None:
                     match = re.match(ent_type_version_patt, type_name_display)
                     if match is not None:
-                        # Skip all the versionned types
+                        # Skip all the versioned types
                         continue
                     if type_name.endswith(head_version_suffix):
                         # ugly... but I need to test it before consolidation of this system...

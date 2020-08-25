@@ -14,20 +14,20 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
 from smks_studio.flow.common.user import UserDepartments
 
 # smks_studio.flow.organ imports
-from ...file.vrak import VrakStage
-from ...file.blender import BlenderBAB
-from ...file.path import FolderMixin
-from ...file.reversion_file import ReversionFile
-from ...file.video import QuickTime
+from smks_studio.flow.common.file.vrak import VrakStage
+from smks_studio.flow.common.file.blender import BlenderBAB
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.reversion_file import ReversionFile
+from smks_studio.flow.common.file.video import QuickTime
 
 from .shot import Shots, PrintShots, RumbaShots, Montage
 from .layout import Layout, RumbaLayout
 
-from ...utils.flow_utils import SyncWithDiskAction
-from ...file.browsing.browser import BABPDPlayer, BABImageType
-from ...action.blender import BlenderEdit, BABBlenderEdit
-from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, RunJobAction, SingleRunningJobs
-from smks_studio.flow.organ.jobs.blender_job import BlenderJob, BlenderBABJob
+from smks_studio.utils.flow_utils import SyncWithDiskAction
+from smks_studio.flow.common.browsing.browser import BABPDPlayer, BABImageType
+from smks_studio.flow.common.action.blender import BABBlenderEdit
+from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs
+from smks_studio.flow.common.jobs.blender_job import BlenderBABJob
 
 try:
     from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
@@ -286,7 +286,7 @@ class MakeMovFromBABJob(BlenderBABJob):
         bab_scene = self._bab_group.blender_bab
 
         bpy.context.scene.render.filepath = bab_movie.filename.get()
-        bab_movie.do_add_to_reversion()
+        bab_movie.add_to_versioning()
         worker.set_progress(1, NB_STEPS, "Configuration...")
 
         bpy.ops.wm.open_mainfile(filepath=bab_scene.get_direct_read_path())
@@ -421,7 +421,7 @@ class MakeBABJob(BlenderBABJob):
         utils.import_media(images, notify_progress=self.set_load_progress)
 
         blender_bab = self._bab_group.blender_bab
-        blender_bab.do_add_to_reversion()
+        blender_bab.add_to_versioning()
         tmp_file = tempfile.NamedTemporaryFile(suffix='.blend', delete=False).name
         bpy.ops.wm.save_as_mainfile(filepath=tmp_file)
         shutil.copyfile(tmp_file, blender_bab.path())

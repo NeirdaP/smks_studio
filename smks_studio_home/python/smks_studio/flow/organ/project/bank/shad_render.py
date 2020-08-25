@@ -12,15 +12,14 @@ from smks_kabaret.flow import indexed_relation
 from reversion3.client import LockError
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, RunJobAction, SingleRunningJobs
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...file.reversion_file import PublishSceneAction
-from ...file.browsing.browser import Browser
-from ...file.vrak import VrakStage, VSLFile
+from smks_studio.flow.common.file.versioning import PublishFilesAction
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.vrak import VrakStage, VSLFile
 from ...objectslib import cases
-from ...utils.flow_utils import ActionMirror, PublishAll
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
@@ -72,7 +71,7 @@ class InitializeShadRenderAction(flow.Action):
     def get_buttons(self):
         self.message.set('')
         stage = self._shad_render.stage
-        if stage.exists.get():
+        if os.path.exists(stage.path()):
             self.message.set('Vrak Stage exists.\nConfirm re-initialization?')
             return [self.CANCEL, self.RESET_EMPTY_TXT]
         else:
@@ -114,7 +113,7 @@ class InitializeShadRenderAction(flow.Action):
     def init_stage(self, force):
         from smks_studio.flow.organ.organ_procs import utils as utils
         if not force:
-            if self._shad_render.stage.exists.get():
+            if os.path.exists(self._shad_render.stage.path()):
                 self._shad_render.log.add_entry('Initialize', 'Stage Init Aborted: vrak stage exists!')
                 return
 
@@ -137,7 +136,7 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
             )
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
-        utils.ensure_reversionned(filename, messager)
+        utils.ensure_reversioned(filename, messager)
         self._shad_render.log.add_entry('Initialize', 'Initialized with empty vrak stage.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
@@ -146,7 +145,7 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
     def do_init_vsl(self, force):
         from smks_studio.flow.organ.organ_procs import utils as utils
         if not force:
-            if self._shad_render.vsl.exists.get():
+            if os.path.exists(self._shad_render.vsl.path()):
                 self._shad_render.log.add_entry('Initialize', 'VSL Init Aborted: vsl exists!')
                 return
         
@@ -155,7 +154,7 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
         content = '# empty VLS file...'
         messager = lambda t: self.message.set(t)
         assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
-        utils.ensure_reversionned(filename, messager)
+        utils.ensure_reversioned(filename, messager)
         self._shad_render.log.add_entry('Initialize', 'Initialized with empty VSL.')
 
         # This must be called because smks_studio.organ has validated the scene outside the flow:
@@ -165,45 +164,16 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
         self.run(self.INIT_EMTPY_TXT)
 
 
-class PublishSurfacing(PublishSceneAction):
+class PublishSurfacing(PublishFilesAction):
 
     _shader_render = flow.Parent()
 
-    def _file_object(self):
-        return self._shader_render.stage
+    def files(self):
+        return self._shader_render.vsl, self._shader_render.stage
 
     def get_buttons(self):
         self.message.set("Publish VSL+Vrak of %s" % self._shader_render.asset.name())
-        return [self._CANCEL_BUTTON, self._PUBLISH_BUTTON]
-
-    def run(self, button):
-        if button != self._PUBLISH_BUTTON:
-            return super(PublishSurfacing, self).run(button)
-
-        publish_message = self.publish_message.get()
-        if not publish_message:
-            self.message.set('Please Enter a Publish Message!')
-            return self.get_result(close=False)
-
-        also_validate = self.validate.get()
-        file_objects = self._shader_render.vsl, self._shader_render.stage
-        error = []
-        for file_object in file_objects:
-            try:
-                file_object.do_publish(publish_message, also_validate)
-            except LockError:
-                pass
-            except Exception as err:
-                error.append('ERROR: ' + str(err))
-            else:
-
-                if also_validate:
-                    file_object.trigger_on_validate()
-                file_object.locked_by.touch()
-                file_object.touch()
-        if error:
-            self.message.set('\n'.join(error))
-            return self.get_result(close=False)
+        return [self.CANCEL, self.OK]
 
 
 class InitializeShadingAction(RunJobAction):
@@ -244,7 +214,7 @@ class InitShadingSceneJob(MayaLocalJob):
         scene_path = self.get_scene()
         maya_settings = self.get_maya_settings()
 
-        worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
+        worker.set_progress(step, nb_steps, 'Initializing scene.')
         assets_module.init_lighting_scene(
             maya_settings, scene_path,
             0, 10, [], [],
@@ -253,7 +223,7 @@ class InitShadingSceneJob(MayaLocalJob):
         assets_module.save_maya_scene(scene_path, worker.message)
 
         step += 1
-        worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
+        worker.set_progress(step, nb_steps, 'Publishing Scene.')
         utils.publish_file(scene_path, 'Initialized', True, worker.message)
 
         step += 1

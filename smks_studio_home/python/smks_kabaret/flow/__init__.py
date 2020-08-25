@@ -46,8 +46,9 @@ class VirtualChild(flow.Child):
 
         relations = parent._mng.relations()
         relation = [rel for rel in relations if rel.name == child_name][0]
-        if not issubclass(object_type, relation.related_type):
-            raise RuntimeError("Cannot cast %s from %r into %r" % (child.oid(), relation.related_type, new_type))
+        if relation.related_type:
+            if not issubclass(object_type, relation.related_type):
+                raise RuntimeError("Cannot cast %s from %r into %r" % (child.oid(), relation.related_type, new_type))
 
         type_name.set(new_type)
 
@@ -220,7 +221,7 @@ class EditMonkeyPatch(flow.Action):
         import subprocess
         import threading
 
-        from smks_studio.flow.organ.action.edit_action import SublimeTextEditor
+        from smks_studio.flow.common.action.edit_action import SublimeTextEditor
         editor = SublimeTextEditor.get_default_executable('')
 
         if self._process and self._process.poll() is None:
@@ -237,7 +238,7 @@ class EditMonkeyPatch(flow.Action):
     def stop_process(self):
         import subprocess
 
-        from smks_studio.flow.organ.action.edit_action import SublimeTextEditor
+        from smks_studio.flow.common.action.edit_action import SublimeTextEditor
         editor = SublimeTextEditor.get_default_executable('')
 
         if self._process and self._process.poll() is None:
@@ -248,7 +249,7 @@ class EditMonkeyPatch(flow.Action):
 
     def watch_process(self):
         import time
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
         last_update = file_modification_date(self._temp_script)
 
         while self._process and self._process.poll() is None:
@@ -392,19 +393,24 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
-    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help")
+    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
 
     CANCEL, OK = 'Cancel', 'Run'
+    DEFAULT_MESSAGE = ''
 
     def allow_context(self, context):
         if context and 'sub' in context.rsplit('.', 1)[-1]:
             return False
         return True
 
+    def needs_dialog(self):
+        return bool(self.DEFAULT_MESSAGE)
+
     def unit_test(self):
         raise NotImplementedError()
 
     def get_buttons(self):
+        self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
 
     def _fill_ui(self, ui):
@@ -425,6 +431,14 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         for class_ in inspect.getmro(self.__class__)[:-1]:
             if class_.__doc__:
                 return class_.__doc__
+
+    def set_error_message(self, message):
+        from smks_studio.utils.html import error_message
+        self.message.set(error_message(message))
+
+    def set_warning_message(self, message, solution=""):
+        from smks_studio.utils.html import warning_message
+        self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
 
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):

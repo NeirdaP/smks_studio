@@ -57,7 +57,6 @@ def install_kabaret_ui_client():
             settings.setValue("kabaret/%s/showRepr" % self.workspace_control, self.showRepr())
 
         def show_dock(self):
-            from maya import OpenMayaUI as omui
             import maya.cmds as cmds
 
             self.show(dockable=True, area='left', floating=False, width=150)
@@ -238,7 +237,6 @@ def install_kabaret_ui_client():
 
         def call_save_reminder(self, reminder_number):
             import functools
-            import time
             import maya.cmds as cmds
 
             if reminder_number == 3:
@@ -381,9 +379,8 @@ def install_env():
 
 def generic_init():
     import sys
-    import time
     import maya.cmds  # @UnresolvedImport
-    from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
+    from smks_studio.utils.python.install_env import install_maya_python_environment
 
     install_maya_python_environment()
 

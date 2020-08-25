@@ -1,21 +1,22 @@
 """
 Mod (Modelisation) Module
 """
-
+import os
 # lib imports
 
 import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
-from ...action.maya_client_actions import (
+from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
 )
 from ...event_log import EventLog
 
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
-from ...jobs.local_job import MayaLocalJob
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 # smks_studio.organ imports
 
 
@@ -32,14 +33,14 @@ class InitializeModAction(flow.Action):
         return True
 
     def get_buttons(self):
-        if self._mod_scene.exists.get():
+        if os.path.exists(self._mod_scene.path()):
             self.message.set('Mod Scene exists! Reset?')
             return [self.CANCEL, self.RESET]
         else:
             return [self.OK]
 
     def needs_dialog(self):
-        if self._mod_scene.exists.get():
+        if os.path.exists(self._mod_scene.path()):
             return True
         else:
             return False
@@ -107,11 +108,8 @@ class ModUnitTest(MayaLocalJob):
     _mod = flow.Parent()
 
     def run_job(self, worker):
-        import os
         import logging
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -142,7 +140,7 @@ class Mod(AssetTask):
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     scene = flow.Child(ModMayaTaskScene)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
@@ -164,7 +162,7 @@ class Mod(AssetTask):
             return 
         
         setup = self.asset.setup
-        if setup.scene.exists.get():
+        if os.path.exists(setup.scene.path()):
             self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
             self.log.add_entry('Validate', 'Running Setup Initialization.')

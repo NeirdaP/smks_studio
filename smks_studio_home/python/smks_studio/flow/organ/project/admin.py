@@ -4,7 +4,6 @@ Admin module
 
 # lib imports
 import os
-import getpass
 
 # kabaret.flow imports
 
@@ -14,9 +13,9 @@ from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
-from ..action.edit_action import TextEditorsAction
-from ..file.file import File
-from ..file.video import ConversionParameters
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.video import ConversionParameters
 
 
 def map_linux_path(path):

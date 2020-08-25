@@ -5,8 +5,8 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksDocumented
 
-from ...file.browsing.browser import Browser, Entry
-from ...file.path import FolderMixin, AddFolderAction
+from smks_studio.flow.common.browsing.browser import Browser, Entry
+from smks_studio.flow.common.file.path import FolderMixin, AddFolderAction
 
 from . import CreateFoldersAction, FolderExploreAction, ProdFolder, WorkFolder
 

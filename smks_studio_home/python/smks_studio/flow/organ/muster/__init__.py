@@ -392,7 +392,6 @@ class Muster(SmksObject):
             first, last, step, image_extension, image_width, image_height, environment,
             template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
-        import json
         from . import maya_render_vrak_hooker
         from .worker import submit_job
 
@@ -491,7 +490,6 @@ class Muster(SmksObject):
             image_width, image_height, environment, template_params,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
-        import json
         from . import maya_render_vrak_hooker
         from .worker import submit_job
         from smks_studio.flow.organ.organ_procs import utils
@@ -577,7 +575,6 @@ class Muster(SmksObject):
             environment, template_params, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=None
     ):
-        import json
         from . import maya_render_vrak_hooker
         from .worker import submit_job
 

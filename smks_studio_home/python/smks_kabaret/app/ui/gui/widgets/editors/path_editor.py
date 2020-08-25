@@ -25,16 +25,20 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self._mode = 'r'
 
         self._path_line_edit = QtWidgets.QLineEdit()
-        self.path_browse_btn = QtWidgets.QPushButton('...')
+        self._path_browse_btn = QtWidgets.QPushButton('...')
 
-        self.setLayout(QtWidgets.QHBoxLayout())
-        self.layout().addWidget(self._path_line_edit, 9)
-        self.layout().addWidget(self.path_browse_btn, 1)
-        self.layout().setContentsMargins(0, 0, 0, 0)
+        layout = QtWidgets.QHBoxLayout()
+        self.setLayout(layout)
+        layout.addWidget(self._path_line_edit, 9)
+        layout.addWidget(self._path_browse_btn, 1)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setAlignment(QtCore.Qt.AlignLeft)
+
+        self._path_browse_btn.setMaximumWidth(64)
 
         self.setAcceptDrops(True)
 
-        self.path_browse_btn.clicked.connect(self._browse_path)
+        self._path_browse_btn.clicked.connect(self._browse_path)
         self._path_line_edit.returnPressed.connect(self.apply)
         self._path_line_edit.textEdited.connect(self.apply)
 
@@ -74,7 +78,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         Visual cue show also be given to the user.
         '''
         self._path_line_edit.setReadOnly(not b)
-        self.path_browse_btn.setEnabled(b)
+        self._path_browse_btn.setEnabled(b)
 
     def update(self):
         super(PathEditor, self).update()
