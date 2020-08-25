@@ -9,58 +9,48 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 
 class SplitJob(MayaLocalJob):
     _split_group = flow.Parent(2)
-    _layout = flow.Parent(3)
+    _sequence = flow.Parent(3)
     split_only_shots = flow.Param(None).ui(editable=False)
 
     def run_job(self, worker):
-        layout_scene = self.get_layout_scene()
-        layout_casting = self.get_layout_casting()
-        shot_infos = self.get_shot_infos()
+        layout_scene = self._sequence.layout.scene.get_valid_filename()
+        layout_casting = self._sequence.get_casting_infos()
 
         import smks_studio.flow.organ.organ_procs.assets as assets_module
 
-        nb_steps = len(shot_infos) + 1
+        shots = self._sequence.shots
+        shots_names = shots.mapped_names()
+
+        nb_steps = len(shots_names) + 1
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, nb_steps, 'Split Layout.')
-        shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
+        shots_start_frame = self._sequence.get_settings().global_settings.shots_start_frame.get()
 
         layout_casting_namespaces = set()
         for casting_info in layout_casting:
             layout_casting_namespaces.add(casting_info[4])
         worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
 
-        for i, shot_info in enumerate(shot_infos):
-            shot_name = shot_info['name']
-            first = shot_info.get('first', 1)
-            last = shot_info.get('last', 100)
-            anim_casting = dict((info[4], info) for info in shot_info['casting'])
-            anim_scene = shot_info['anim_scene']
+        for i, shot_name in enumerate(shots_names):
+            shot = shots.get_mapped(shot_name)
+
+            first, last = shot.montage.first.get(), shot.montage.last.get()
+            anim_casting = dict((info[4], info) for info in shot.casting.get_anim_casting_infos(usable_only=False))
+            anim_scene = shot.anim.scene
 
             namespaces_to_unload = set()
             for namespace in layout_casting_namespaces:
                 if namespace not in anim_casting:
                     namespaces_to_unload.add(namespace)
-                # else:
-                #     assets_module.ensure_is_casted(*anim_casting[namespace])
 
-            worker.set_progress(i + 1, nb_steps, 'Split to %s' % (shot_name,))
+            worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot_name)
             assets_module.open_scene(layout_scene)
+            anim_scene.add_to_versioning()
             assets_module.split_layout(
-                layout_scene, anim_scene, shots_start_frame, first, last, namespaces_to_unload, worker.message
+                layout_scene, anim_scene.path(), shots_start_frame, first, last,
+                namespaces_to_unload, worker.message
             )
-
-    def get_layout_scene(self):
-        return self._split_group.layout.scene.get_valid_filename()
-    
-    def get_layout_casting(self):
-        return self._split_group.layout.get_casting_infos()
-    
-    def get_shot_infos(self):
-        shot_infos = self._split_group.layout.get_shot_infos()
-        filter_shots = self.split_only_shots.get()
-        if filter_shots:
-            shot_infos = [ i for i in shot_infos if i['name'] in filter_shots ]
-        return shot_infos
+            anim_scene.do_publish('Initialize', False)
 
 
 class SelectAllShot(flow.Action):
@@ -102,7 +92,7 @@ class ShotsChoiceValue(flow.values.MultiChoiceValue):
         
 class SubmitSplitAction(RunJobAction):
 
-    _sequence = flow.Parent(3)
+    _sequence = flow.Parent(2)
 
     shots = flow.Param(None, ShotsChoiceValue).ui(default_height=200)
 
@@ -140,7 +130,7 @@ class SplitJobs(SingleRunningJobs):
 
 class SplitGroup(SmksObject):
 
-    layout = flow.Parent()
+    _sequence = flow.Parent()
     ICON = 'job'
 
     bake_task = flow.Parent()

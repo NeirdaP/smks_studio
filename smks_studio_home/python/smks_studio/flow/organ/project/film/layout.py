@@ -8,8 +8,6 @@ from smks_kabaret.flow import SmksObject
 from smks_studio.flow.common.jobs.local_job import RunJobAction
 
 from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
-from .shot import Casting
-from .layout_split import SplitGroup
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
 
@@ -91,7 +89,7 @@ class SubmitInitializeAction(RunJobAction):
 
     _layout = flow.Parent()
 
-    start_frame = flow.Param('')
+    start_frame = flow.Param('').ui(placeholder="Let it empty to use montage range")
     validate_after_init = flow.Param(False).ui(editor='bool')
     CANCEL, OK, FORCE = 'Cancel', 'Initialize', 'Reset !'
 
@@ -100,12 +98,11 @@ class SubmitInitializeAction(RunJobAction):
 
     def get_buttons(self):
         scene = self._layout.scene
-        if scene.is_reversionned.get():
-            locker, has_lock = scene.get_lock_infos()
-            if locker is not None:
-                if not has_lock:
-                    self.message.set('You cannot initialize the Anim scene, %s has the lock.' % (locker,))
-                    return [self.OK]
+        if scene.is_versioned():
+            yes, why = scene.can_edit()
+            if not yes:
+                self.message.set('You cannot initialize the Anim scene, %s.' % why)
+                return [self.CANCEL]
 
         if not os.path.exists(scene.path()):
             self.message.set('This will create the Anim scene.')
@@ -144,11 +141,8 @@ class Layout(Anim):
     submit_blast = flow.Child(Anim.submit_blast.related_type).ui(hidden=True)
     blast = flow.Child(Anim.blast.related_type)
 
-    casting = flow.Child(Casting)
-
     on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
 
-    split = flow.Child(SplitGroup)
     edit_shots = flow.Child(EditShotsStandaloneAction)
 
     log = flow.Child(EventLog).ui(hidden=True)
@@ -174,7 +168,7 @@ class Layout(Anim):
         return self.sequence.montage
 
     def get_casting(self):
-        return self.casting
+        return self.sequence.casting
 
     def get_maya_context(self):
         return self.tools
@@ -286,20 +280,16 @@ class Layout(Anim):
         if rvs_file == self.scene:
             if self.on_validate_options.do_split.get():
                 self.log.add_entry('Validate Scene', 'Submitting split job [NOT YET IMPLEMENTED]')
-                self.split.submit.run(self.split.submit.OK)
+                self.sequence.split.submit.run(self.sequence.split.submit.OK)
             else:
                 self.log.add_entry('Validate Scene', 'Configured to not submit split...')
 
     def _sync_with_disk(self, logger, recursive=False):
-        self.casting._sync_with_disk(logger, self.scene.path())
+        self.sequence.casting._sync_with_disk(logger, self.scene.path())
         logger('Done syncing', self.oid(), '(recursive=%r)' % (recursive,))
 
     def summary(self):
-        summary = self.scene.summary()
-        jobs_summary = self.split.jobs.summary()
-        if jobs_summary:
-            summary += "<br/>\n\t" + jobs_summary
-        return summary
+        return self.scene.summary()
 
     @classmethod
     def departments(cls):
