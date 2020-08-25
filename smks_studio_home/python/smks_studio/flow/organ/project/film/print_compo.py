@@ -12,7 +12,7 @@ import kabaret.flow as flow
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 
 from .shot_task import ShotTask
-from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
+from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
 from ...event_log import EventLog
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.photoshop import PhotoshopDocument
@@ -75,7 +75,7 @@ class CompRenderedSequences(Browser):
         return self.comp.layers.path()
 
 
-class CompRenderLayer(RenderLayer):
+class CompRenderFolder(RenderFolder):
 
     @classmethod
     def get_layer_folder_prefix_for_shot(cls, shot):
@@ -92,21 +92,11 @@ class CompRenderLayer(RenderLayer):
         return self.render.muster_render_jobs.submit.sequence_settings.extension.resolved()
 
 
-class CompRenderLayers(RenderLayers):
+class CompRenderFolders(RenderFolders):
 
     @classmethod
     def mapped_type(cls):
-        return CompRenderLayer
-
-    def mapped_names(self, page_num=0, page_size=None):
-        path = self.path()
-        if not os.path.isdir(path):
-            return []
-
-        prefix = CompRenderLayer.get_layer_folder_prefix_for_layers(self)
-        prefix_len = len(prefix)
-        lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
-        return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
+        return CompRenderFolder
 
 
 class GoToRenderSettingsAction(flow.Action):
@@ -350,7 +340,7 @@ class PrintComp(ShotTask):
 
     document = flow.Child(ShotTaskPSDocument)
 
-    layers = flow.Child(CompRenderLayers).ui(expanded=False)
+    layers = flow.Child(CompRenderFolders).ui(expanded=False)
     publish = flow.Child(PublishAll)
 
     log = flow.Child(EventLog).ui(hidden=True)

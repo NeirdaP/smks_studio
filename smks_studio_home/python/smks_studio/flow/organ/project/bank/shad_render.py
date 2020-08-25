@@ -111,7 +111,6 @@ class InitializeShadRenderAction(flow.Action):
         return '\n'.join(content)
     
     def init_stage(self, force):
-        from smks_studio.flow.organ.organ_procs import utils as utils
         if not force:
             if os.path.exists(self._shad_render.stage.path()):
                 self._shad_render.log.add_entry('Initialize', 'Stage Init Aborted: vrak stage exists!')
@@ -121,7 +120,6 @@ class InitializeShadRenderAction(flow.Action):
         asset_type = self._shad_render.asset.asset_type_name()
         asset_name = self._shad_render.asset.name()
 
-        publish_message = 'Shad Render Init to default Vrak Stage.'
         filename = self._shad_render.stage.filename.get()
         content = self.get_default_vrak_content()
 
@@ -135,30 +133,24 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
                 asset_name=asset_name,
             )
         messager = lambda t: self.message.set(t)
-        assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
-        utils.ensure_reversioned(filename, messager)
-        self._shad_render.log.add_entry('Initialize', 'Initialized with empty vrak stage.')
 
-        # This must be called because smks_studio.organ has validated the scene outside the flow:
-        self._shad_render.stage.trigger_on_validate()
+        assets_module.init_file(filename, file_content=content, messager=messager)
+        self._shad_render.stage.add_to_versioning()
+        self._shad_render.stage.do_publish('Initialized', True)
 
     def do_init_vsl(self, force):
-        from smks_studio.flow.organ.organ_procs import utils as utils
         if not force:
             if os.path.exists(self._shad_render.vsl.path()):
                 self._shad_render.log.add_entry('Initialize', 'VSL Init Aborted: vsl exists!')
                 return
         
-        publish_message = 'Shad Render Init to default VSL.'
         filename = self._shad_render.vsl.filename.get()
         content = '# empty VLS file...'
         messager = lambda t: self.message.set(t)
-        assets_module.init_file(filename, publish_message, file_content=content, messager=messager)
-        utils.ensure_reversioned(filename, messager)
-        self._shad_render.log.add_entry('Initialize', 'Initialized with empty VSL.')
 
-        # This must be called because smks_studio.organ has validated the scene outside the flow:
-        self._shad_render.vsl.trigger_on_validate()
+        assets_module.init_file(filename, file_content=content, messager=messager)
+        self._shad_render.vsl.add_to_versioning()
+        self._shad_render.vsl.do_publish('Initialized', True)
 
     def do_init_from_setup(self):
         self.run(self.INIT_EMTPY_TXT)
@@ -203,7 +195,6 @@ class InitShadingSceneJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs import assets as assets_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         log_file = self.get_log_filename()
         worker.set_log_filename(log_file)
@@ -211,7 +202,8 @@ class InitShadingSceneJob(MayaLocalJob):
         nb_steps = 3
         step = 1
 
-        scene_path = self.get_scene()
+        scene = self._shading_scene
+        scene_path = scene.path()
         maya_settings = self.get_maya_settings()
 
         worker.set_progress(step, nb_steps, 'Initializing scene.')
@@ -224,14 +216,11 @@ class InitShadingSceneJob(MayaLocalJob):
 
         step += 1
         worker.set_progress(step, nb_steps, 'Publishing Scene.')
-        utils.publish_file(scene_path, 'Initialized', True, worker.message)
+        scene.do_publish('Initialized', True)
 
         step += 1
         worker.set_progress(step, nb_steps, 'Initializing ended.')
         self._shading_scene.touch()
-
-    def get_scene(self):
-        return self._shading_scene.filename.get()
 
     def get_vrak_stage(self):
         return self._shading_scene._asset_task.stage.filename.get()

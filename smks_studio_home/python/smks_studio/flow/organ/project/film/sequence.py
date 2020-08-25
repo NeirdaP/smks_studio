@@ -10,6 +10,7 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
+from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.common.user import UserDepartments
 
@@ -17,17 +18,19 @@ from smks_studio.flow.common.user import UserDepartments
 from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.file.blender import BlenderBAB
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.file.reversion_file import ReversionFile
 from smks_studio.flow.common.file.video import QuickTime
-
-from .shot import Shots, PrintShots, RumbaShots, Montage
-from .layout import Layout, RumbaLayout
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 from smks_studio.flow.common.browsing.browser import BABPDPlayer, BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs
 from smks_studio.flow.common.jobs.blender_job import BlenderBABJob
+
+from .shot import Shots, PrintShots, RumbaShots, Montage
+from .layout import Layout, RumbaLayout
+from .layout_split import SplitGroup
+from .casting import Casting
+
 
 try:
     from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
@@ -326,7 +329,7 @@ class SubmitMakeMovFromBAB(RunJobAction):
         pass
 
 
-class QuickTimeVideo(ReversionFile):
+class QuickTimeVideo(File):
 
     ICON = 'quicktime'
 
@@ -560,7 +563,9 @@ class Sequence(SmksObject, FolderMixin):
     film = flow.Parent(2).ui(hidden=True)
 
     montage = flow.Child(SequenceMontage)
+    casting = flow.Child(Casting)
     layout = flow.Child(Layout)
+    split = flow.Child(SplitGroup)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
     with flow.group("Extra Files"):
@@ -581,6 +586,18 @@ class Sequence(SmksObject, FolderMixin):
         return [
             self.report.oid()
         ]
+
+    def get_casting(self):
+        return self.casting
+
+    def get_casting_infos(self):
+        '''
+        Return a list of:
+            [bank, asset_type, name, index, namespace, for_anim]
+
+        Used by some clients with client.cmds.Projects.call()
+        '''
+        return self.get_casting().get_anim_casting_infos(usable_only=False)
 
     def _sync_with_disk(self, logger, recursive=False):
         self.layout._sync_with_disk(logger, recursive)
@@ -637,15 +654,17 @@ class CreateSequenceAction(SmksAction):
 
     sequence_name = flow.Param('S001')
 
-    def allow_context(self, context):
-        return True
+    OK = 'Create'
+    DEFAULT_MESSAGE = "Create a new sequence:"
 
     def get_buttons(self):
         from smks_studio.flow.common.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
+
+        buttons = super(CreateSequenceAction, self).get_buttons()
         if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
             self.message.set("<font color='orange'><b>Please ask your lead before creating a sequence !</b></orange>")
-        return ['Create']
+        return buttons
         
     def run(self, button):
         seq_name = str(self.sequence_name.get()) # cannot use unicode in **kwargs :/

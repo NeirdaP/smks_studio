@@ -9,6 +9,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.file import File
 from ..settings import ImageSettings, MayaSettings, \
     LightingRenderSettings, CompoRenderSettings, Settings
 
@@ -18,7 +19,6 @@ from smks_studio.flow.common.file.blender import BlenderScene
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
 from .batch import Deliveries
-from smks_studio.flow.common.file.reversion_file import ReversionFile
 from smks_studio.flow.common.file.video import QuickTime
 
 from smks_studio.flow.common.browsing.browser import BABImageType
@@ -109,7 +109,7 @@ class MakeMovFromBlenderBAB(FilmBABBlenderEdit):
     OK = "Make MOV"
 
 
-class QuickTimeVideo(ReversionFile):
+class QuickTimeVideo(File):
 
     ICON = 'quicktime'
 
@@ -201,12 +201,16 @@ class Film(SmksObject, FolderMixin):
     project = flow.Parent(2)
     
     bank = flow.Child(FilmBank)
-    shared_vrak = flow.Child(SharedVraks)
-    sequences = flow.Child(Sequences).ui(expanded=True)
-    create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
+    sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
     batches = flow.Child(Deliveries)
-    # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
+
+    with flow.group("Extra Files"):
+        shared_vrak = flow.Child(SharedVraks)
+        # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
+
+    with flow.group("Film Actions"):
+        create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
 
     def get_settings(self):
         return self.settings

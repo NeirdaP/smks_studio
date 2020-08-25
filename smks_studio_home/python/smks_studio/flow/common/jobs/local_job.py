@@ -211,7 +211,7 @@ class LocalJob(SmksObject):
         """
         Method called in the process.
         :param worker: Kabaret Session which is running for this job
-        :type worker: smks_studio.flow.organ.jobs.worker.worker.WorkerSession
+        :type worker: smks_studio.flow.common.jobs.worker.worker.WorkerSession
         """
         raise NotImplementedError()
 

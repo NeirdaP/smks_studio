@@ -26,7 +26,6 @@ class ExportCFXJob(MayaLocalJob):
 
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets.maya as maya
-        import smks_studio.flow.organ.organ_procs.utils as utils
 
         cfx_scene = self.get_cfx_scene()
         cfx_archive_path = self.get_cfx_archive()
@@ -61,7 +60,7 @@ class ExportCFXJob(MayaLocalJob):
                   with_cams=False, messager=messager, progress_visitor=progress_visitor)
 
         worker.set_progress(95, NB_STEPS, 'Publishing')
-        utils.publish_file(cfx_archive_path, '(Re)Baked CFX', False, worker.message)
+        self._group.cfx_task.cfx_export.do_publish('(Re)Baked CFX', False)
 
     def get_cfx_scene(self):
         return self._group.cfx_task.cfx.get_valid_filename()

@@ -535,8 +535,10 @@ class SmksFlow(Flow):
 
     def reload_project(self, project_name):
         from smks_studio.utils.python import rreload
+        from smks_studio.flow import common
 
         if project_name in self.project_roots:
+            rreload(common)
             project_module = self.project_roots[project_name].project().__module__
             self.flush_projects()
             rreload(project_module)

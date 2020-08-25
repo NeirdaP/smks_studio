@@ -198,11 +198,6 @@ class BlastRenderJob(MayaLocalJob):
         return self._anim_group.scene
 
     def get_output_folder(self):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
-        def _void_(message):
-            pass
-
         blast_folder = self._anim_group.blast.folder
 
         if self.version.get() == self.NEW_VERSION:
@@ -211,13 +206,7 @@ class BlastRenderJob(MayaLocalJob):
         else:
             next_version = self.version.get()
 
-        publish_message_with_version = self.publish_message.get()+' \nversion:LastBlast\nversion:'+next_version
-
-        utils.ensure_folder_version_exists(
-            blast_folder.dirname.get(),
-            publish_message_with_version+(self.validate.get() and '\nVALIDATE' or ''),
-            messager=_void_
-        )
+        blast_folder.create_new_versions(['LastBlast', next_version], True)
         return blast_folder.dirname.get()
 
     def get_blast_name(self):
@@ -519,8 +508,8 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     def get_render_file_object(self):
         return self._anim.blast.folder
 
-    def get_output_path(self):
-        return self._anim.blast.folder.path()
+    def get_render_folders(self):
+        return self._anim.blast.folder
 
     def get_dept(self):
         return 'Anim'
@@ -630,17 +619,17 @@ class PublishBlastAction(flow.Action):
         blast_folder = self._blast.folder
         versions = blast_folder.get_versions()
         next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
-        publish_message_with_version = publish_message+' \nversion:LastBlast\nversion:'+next_version
 
         log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
         log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
-        if not anim_scene.is_reversionned.get() or not anim_scene.can_publish():
+        if not anim_scene.is_versioned() or not anim_scene.can_publish():
             raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
+
         try:
-            anim_scene.do_publish(publish_message_with_version, validate)
+            anim_scene.do_publish(publish_message, validate)
         except Exception as e:
             import traceback
             log.error('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST:')
@@ -651,18 +640,16 @@ class PublishBlastAction(flow.Action):
             anim_scene.history.touch()
 
         # Create the blast folder revision and copy files to it:
-        if not blast_folder.is_reversionned.get():
+        if not blast_folder.is_versioned():
             blast_folder.add_to_versioning()
 
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
+
         def printer(text):
             log.debug(text)
-        import smks_studio.flow.organ.organ_procs.utils as utils
-        utils.ensure_folder_version_exists(
-            blast_folder.dirname.get(), 
-            publish_message_with_version+(validate and '\nVALIDATE' or ''), 
-            messager=printer
-        )
+
+        blast_folder.create_new_version(publish_message, True)
+
         log.debug('Listing Blast files to copy:')
         log.debug(src_path)
         log.debug(src_pattern)

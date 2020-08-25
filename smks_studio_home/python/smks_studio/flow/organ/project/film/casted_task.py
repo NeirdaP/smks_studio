@@ -4,10 +4,10 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.file.alembic import AlembicArchive
 from smks_studio.flow.common.file.maya import MayaScene
-from smks_studio.flow.common.file.reversion_file import ReversionFolder
 from ...task import Task
 
 
@@ -61,20 +61,24 @@ class CastedTask(Task):
         return self.name().title()
 
 
-def get_casted_path_basename(Object):
-    ext = Object.path_extension()
+def get_casted_path_basename(file_object):
+    from .shot import Shot
+
+    ext = file_object.path_extension()
     ext = ext and ('.'+ext) or ''
 
-    shot = Object._casted_asset_task.shot
-    seq = shot.sequence
-    film = seq.film
+    parent = file_object._casted_asset_task.shot
+
+    if isinstance(parent, Shot):
+        parent_name = parent.sequence.name() + '_' + parent.name()
+        film_name = parent.sequence.film.name()
+    else:
+        parent_name = parent.name()
+        film_name = parent.film.name()
     
-    shot_name = shot.name()
-    seq_name = seq.name()
-    film_name = film.name()
-    
-    return film_name+'_'+seq_name+'_'+shot_name+'_'+Object.name()+ext
-    
+    return "%s_%s_%s%s" % (film_name, parent_name, file_object.name(), ext)
+
+
 class CastedTaskVrakStage(VrakStage):
 
     _casted_asset_task = flow.Parent()
@@ -102,7 +106,7 @@ class CastedTaskMayaScene(MayaScene):
         return self._casted_asset_task.env_namespace()
 
 
-class CastedTaskFolder(ReversionFolder):
+class CastedTaskFolder(Folder):
     
     _casted_asset_task = flow.Parent()
 

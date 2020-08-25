@@ -8,10 +8,10 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
     
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.alembic import AlembitchEdit
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.file import File
 
 
 class MayaAlembicEdit(MayaEdit):
@@ -52,7 +52,7 @@ class AlembicMayaContext(MayaContext):
         LoadAlembicAction.load_alembic(path)
 
     
-class AlembicArchive(ReversionFile):
+class AlembicArchive(File):
 
     ICON = 'alembic'
 

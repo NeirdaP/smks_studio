@@ -8,11 +8,11 @@ import os
 
 import kabaret.flow as flow
 
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.photoshop import PhotoshopEdit
+from smks_studio.flow.common.file.file import File
 
 
-class PhotoshopDocument(ReversionFile):
+class PhotoshopDocument(File):
     ICON = 'photoshop'
 
     task = flow.Parent()

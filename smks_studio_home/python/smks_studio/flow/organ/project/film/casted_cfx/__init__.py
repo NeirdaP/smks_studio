@@ -140,7 +140,10 @@ class CastedAssetCFXTask(CastedTask):
     init_cfx = flow.Child(InitCFXSCeneGroup).ui(hidden=True)
     export_cfx = flow.Child(ExportCFXGroup).ui(hidden=True)
     
-    log = flow.Child(EventLog).ui(hidden=True)    
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def summary(self):
+        return "Obsolete"
     
     def compute_child_value(self, child_value):
         if child_value is self.cfx_set_name:

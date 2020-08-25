@@ -818,8 +818,10 @@ class SupaSaveClientAction(flow.Action):
                 return [self.CANCEL]
         except AttributeError:
             pass
-        self.message.set('Save you work!\nClick "Validate" to trigger pipeline actions.')
-        return [self.CANCEL, self.OK]
+        publish_action = self._get_publish_action()
+        buttons = publish_action.get_buttons()
+        self.message.set(publish_action.message.get())
+        return buttons
 
     def _get_publish_action(self):
         try:
@@ -830,14 +832,14 @@ class SupaSaveClientAction(flow.Action):
     def run(self, button):
         from qtpy import QtWidgets
 
-        if button == self.CANCEL:
+        publish_action = self._get_publish_action()
+
+        if button == publish_action.CANCEL:
             return self.get_result(close=True)
 
         if not self.publish_message.get():
             self.message.set("<font color='red'>Please set a message</font>")
             return self.get_result(close=False)
-
-        publish_action = self._get_publish_action()
 
         try:
             import maya.cmds  # @UnresolvedImport
@@ -866,6 +868,7 @@ class SupaSaveClientAction(flow.Action):
         result = publish_action.run(publish_action.OK)
 
         self.message.set(publish_action.message.get())
+        print(result, self.message.get())
         return result
 
 
@@ -1011,8 +1014,6 @@ class ExportToAssetMod(flow.Action):
         return self._task.is_workcase()
 
     def get_buttons(self):
-        from ..organ_procs import utils
-
         try:
             destination = self._task.get_case_asset()
         except Exception:
@@ -1194,8 +1195,6 @@ class ExportVRayAttributesToAsset(flow.Action):
         import os
 
         import maya.cmds as cmds
-
-        from ..organ_procs import utils
 
         if button == self.CANCEL:
             return

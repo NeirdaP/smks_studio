@@ -6,8 +6,8 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.vrak import VrakEdit
+from smks_studio.flow.common.file.file import File
 
 
 class InitializeVrakAction(flow.Action):
@@ -36,7 +36,7 @@ class InitializeVrakAction(flow.Action):
         self._vrak.touch()
 
 
-class VrakStage(ReversionFile):
+class VrakStage(File):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/vrak/accueil"
     ICON = 'vrak'
@@ -48,7 +48,7 @@ class VrakStage(ReversionFile):
         return 'vrak'
 
 
-class VSLFile(ReversionFile):
+class VSLFile(File):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/vrak/vsl"
     ICON = 'vrak'

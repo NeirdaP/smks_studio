@@ -262,17 +262,14 @@ class Polish(ShotTask):
             self.create_new_render_folder()
 
     def get_output_sequence(self):
-        folder = self.render
         first_frame = self.shot.montage.first.get()
         return os.path.join(
-            folder.dirname.get(),
-            '%s.%04i.png' % (folder.path_basename(), first_frame)
+            self.render.dirname.get(),
+            '%s.%04i.png' % (self.render.path_basename(), first_frame)
         )
 
     def create_new_render_folder(self, version=None):
         import logging
-
-        import smks_studio.flow.organ.organ_procs.utils as utils
 
         if not version:
             versions = self.script.get_versions()
@@ -280,23 +277,21 @@ class Polish(ShotTask):
 
         logger = logging.getLogger('kabaret.smks_studio.polish')
 
+        vs_system = self.root().project().versioning_system()
+
         try:
-            utils.set_version_on_version(self.script.path(), to_set=version, on_version='VALID', messager=logger.debug)
+            vs_system.add_version_to_version(self.script, version, 'VALID')
         except TypeError:
             import traceback
             logger.error("Cannot set the version %s to the script %s\n\nTraceback:\n%s" %
                          (version, self.script.path(), traceback.format_exc()))
 
-        output_sequence = self.get_output_sequence()
-        parent = os.path.dirname(output_sequence)
-        dir, base = os.path.split(parent)
-        try:
-            _version, base = base.split('=')
-        except ValueError:
-            base = base
-        rvs_output = os.path.join(dir, base)
-        path = utils.ensure_folder_version_exists(rvs_output, version, logger.debug)
-        first_frame = os.path.join(path, os.path.basename(output_sequence))
+        first_frame = self.shot.montage.first.get()
+
+        self.render.create_new_version(version, logger.debug)
+        path = vs_system.get_path(self.render, version=version, in_repo=False)
+
+        first_frame = os.path.join(path, '%s.%04i.png' % (os.path.basename(path), first_frame))
         with open(first_frame, 'w') as fh:
             fh.write('#\n# Template file name done by Kabaret\n#\n\n')
         logger.info("The new render folder has been created, here is the path to use:\n%s"

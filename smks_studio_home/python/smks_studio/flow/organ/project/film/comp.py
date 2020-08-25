@@ -14,7 +14,7 @@ import kabaret.flow as flow
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 
 from .shot_task import ShotTask
-from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
+from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
 from ...event_log import EventLog
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.nuke import NukeScript
@@ -86,7 +86,7 @@ class CompRenderedSequences(Browser):
         return self.comp.layers.path()
 
 
-class CompRenderLayer(RenderLayer):
+class CompRenderFolder(RenderFolder):
 
     @classmethod
     def get_layer_folder_prefix_for_shot(cls, shot):
@@ -131,7 +131,7 @@ class ImportLastVersion(ImportVersion):
         raise DeprecationWarning("No more valid.")
 
 
-class CompRenderLayers(RenderLayers):
+class CompRenderFolders(RenderFolders):
 
     _comp = flow.Parent()
     # import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
@@ -139,17 +139,7 @@ class CompRenderLayers(RenderLayers):
 
     @classmethod
     def mapped_type(cls):
-        return CompRenderLayer
-
-    def mapped_names(self, page_num=0, page_size=None):
-        path = self.path()
-        if not os.path.isdir(path):
-            return []
-
-        prefix = CompRenderLayer.get_layer_folder_prefix_for_layers(self)
-        prefix_len = len(prefix)
-        lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
-        return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
+        return CompRenderFolder
 
     def update_products(self, render_layer_folder):
         logging.getLogger("kabaret.smks_studio.comp").debug("Updating products data of %s" % render_layer_folder.name())
@@ -417,8 +407,8 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     def get_render_file_object(self):
         return self.comp.script
 
-    def get_output_path(self):
-        return self.comp.layers.path()
+    def get_render_folders(self):
+        return self.comp.layers
 
     def get_dept(self):
         return 'Comp'
@@ -431,7 +421,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            script_object, vrak_object, output_path, Nuke_project_path,
+            script_object, vrak_object, render_folders, Nuke_project_path,
             settings_dict, environment, muster_template_params
         ):
         version = settings_dict['version']
@@ -452,7 +442,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
         job_ids = muster.submit_nuke_job(
             template_id, dept, project_tools_path,
-            script_object, output_path, version,
+            script_object, render_folders, version,
             render_node_names=render_node_names,
             first=first, last=last, step=step, image_extension=image_extension,
             width=width, height=height, color_space=color_space, environment=environment,
@@ -939,7 +929,7 @@ class Comp(ShotTask):
     # You can activate the automatic muster submit on validation
     on_validate_options = flow.Child(OnValidateParams)
 
-    layers = flow.Child(CompRenderLayers).ui(expanded=False)
+    layers = flow.Child(CompRenderFolders).ui(expanded=False)
     publish = flow.Child(PublishAll)
 
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)

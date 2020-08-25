@@ -538,9 +538,9 @@ def cut_path(path):
         
     # If path has a version (possibly in the middle of it),
     # we use it to know where the rvs folder should be:
-    if '=' in path:
-        dir_ver, base_sub = path.split('=',1)
-        dir, version = os.path.split(dir_ver)
+    dir, base = os.path.split(path)
+    if '=' in base:
+        version, base_sub = base.split('=',1)
         if '/' in base_sub:
             base, subpath = base_sub.split('/', 1)
         else:

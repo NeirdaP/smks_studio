@@ -88,14 +88,14 @@ class InitializeHairAction(flow.Action):
 
         scene = self._scene
         if not os.path.exists(scene.path()) or 'Reset Scene' in button:
-            import smks_studio.flow.organ.organ_procs.utils as utils
-
             self._hair.log.add_entry('Initialize', 'Hair Scene Initialization.')
             env = self.root().project().get_environment("Maya")
             filename = scene.filename.get()
             file_content = env.empty_file_content(filename)
-            utils.ensure_file_content(filename, file_content, add_to_reversion=True,
-                                      force=button and 'Reset' in button)
+            scene.add_to_versioning()
+
+            with open(filename, 'w') as fd:
+                fd.write(file_content)
             scene.touch()
 
         return self.get_result(goto=self._hair.oid())

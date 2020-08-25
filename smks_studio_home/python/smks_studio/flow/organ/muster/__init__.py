@@ -387,7 +387,7 @@ class Muster(SmksObject):
     def submit_vray_job(
             self,
             template_id, dept, project_tools_path,
-            scene_object, vrak_object, output_path, version, maya_project_path,
+            scene_object, vrak_object, render_folders, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
             first, last, step, image_extension, image_width, image_height, environment,
             template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
@@ -395,15 +395,12 @@ class Muster(SmksObject):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
 
-        from smks_studio.flow.organ.organ_procs import utils
-
         logger = logging.getLogger('kabaret.smks_studio.muster')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
         version = str(version)
-        output_path = str(output_path)
         maya_project_path = str(maya_project_path)
         pools = str(pools)
         render_eids = [str(i) for i in render_eids]
@@ -414,20 +411,17 @@ class Muster(SmksObject):
         self._log('Creating', 'Vray Jobs for ' + scene_oid)
 
         project_name = str(self.root().project().name())
+        vs_system = self.root().project().versioning_system()
 
         # Set the version on the files we render:
-        messager("Getting scene version\nprogress:10")
-        scene_path = str(scene_object.filename.get())
-        scene_path = utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
-        notes = utils.get_version_message(scene_path, version='VALID', messager=messager)
-        if notes:
-            # The \n char is not allowed in string fields :/
-            notes = notes.replace('\n', ' | ')
+        messager("Getting scene\nprogress:10")
+        scene_path = str(vs_system.get_direct_read_path(scene_object))
+        vrak_path = str(vs_system.get_direct_read_path(vrak_object))
 
-        vrak_path = str(vrak_object.filename.get())
-        vrak_path = utils.set_version_on_version(vrak_path, to_set=version, on_version='VALID', messager=messager)
+        vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
+        vs_system.add_version_to_version(vrak_object, version, vs_system.get_valid_version())
 
-        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
+        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
         job_folder_path = self.job_folder_path(dept, scene_object)
 
         jobs = []
@@ -439,14 +433,14 @@ class Muster(SmksObject):
                 target = dict()
                 render_name = render_eid.rsplit('/', 1)[-1]
                 img_basename = scene_basename + '-Render_' + render_name
-                output_folder = os.path.join(output_path, img_basename)
-                destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+                output_folder = render_folders.get_folder(img_basename, True)
+                destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
                 )
                 target['job_name'] = self.get_job_name(project_name, scene_path, version, cam_name, render_name)
                 target['job_file'] = scene_path
-                target['job_output_folder'] = utils.get_in_repo(destination_folder, messager)
+                target['job_output_folder'] = destination_folder
                 target['extra'] = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
                     vrak_render_layer,
                     os.path.join(target['job_output_folder'], img_basename).replace('\\', '/'),
@@ -475,7 +469,7 @@ class Muster(SmksObject):
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
                 specific_params=specific_params,
-                notes=notes
+                notes=''
             )
             i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
@@ -485,22 +479,19 @@ class Muster(SmksObject):
     def submit_mental_ray_job(
             self,
             template_id, dept, project_tools_path,
-            scene_object, output_path, version, maya_project_path,
+            scene_object, render_folders, version, maya_project_path,
             cam_names, render_layers, first, last, step, image_extension,
             image_width, image_height, environment, template_params,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
-        from smks_studio.flow.organ.organ_procs import utils
 
         logger = logging.getLogger('kabaret.smks_studio.muster')
-        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API in no unicode compatible :/
         dept = str(dept)
         version = str(version)
-        output_path = str(output_path)
         maya_project_path = str(maya_project_path)
         pools = str(pools)
         cam_names = [str(i) for i in cam_names]
@@ -510,16 +501,14 @@ class Muster(SmksObject):
         self._log('Creating', 'Mental Ray Jobs for ' + scene_oid)
 
         project_name = str(self.root().project().name())
+        vs_system = self.root().project().versioning_system()
 
         # Set the version on the files we render:
-        scene_path = str(scene_object.filename.get())
-        scene_path = utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
-        notes = utils.get_version_message(scene_path, version='VALID', messager=messager)
-        if notes:
-            # The \n char is not allowed in string fields :/
-            notes = notes.replace('\n', ' | ')
+        scene_path = str(vs_system.get_direct_read_path(scene_object))
 
-        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0]
+        vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
+
+        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
         job_folder_path = self.job_folder_path(dept, scene_object)
 
         jobs = []
@@ -527,11 +516,11 @@ class Muster(SmksObject):
             for render_layer in render_layers:
                 job = dict()
                 img_basename = scene_basename + '-Render_' + render_layer
-                output_folder = os.path.join(output_path, img_basename)
-                destination_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
+                output_folder = render_folders.get_folder(img_basename, True)
+                destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
                 job['job_name'] = self.get_job_name(project_name, scene_path, version, cam_name, render_layer)
                 job['job_file'] = scene_path
-                job['job_output_folder'] = utils.get_in_repo(destination_folder, messager)
+                job['job_output_folder'] = destination_folder
                 image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
 
                 job['extra'] = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s' % (
@@ -560,7 +549,7 @@ class Muster(SmksObject):
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
                 specific_params=specific_params,
-                notes=notes
+                notes=''
             )
             i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
@@ -569,7 +558,7 @@ class Muster(SmksObject):
     def submit_nuke_job(
             self, template_id,
             dept, project_tools_path,
-            script_object, output_path, version,
+            script_object, render_folders, version,
             render_node_names,
             first, last, step, image_extension,
             environment, template_params, width, height, color_space="",
@@ -578,7 +567,6 @@ class Muster(SmksObject):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
 
-        from smks_studio.flow.organ.organ_procs import utils
         import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
 
         logger = logging.getLogger('kabaret.smks_studio.muster')
@@ -587,7 +575,6 @@ class Muster(SmksObject):
         # Muster API in no unicode compatible :/
         dept = str(dept)
         version = str(version)
-        output_path = str(output_path)
         pools = str(pools)
         image_extension = str(image_extension)
 
@@ -595,15 +582,13 @@ class Muster(SmksObject):
         self._log('Creating', 'Nuke Job for ' + script_oid)
 
         project_name = str(self.root().project().name())
+        vs_system = self.root().project().versioning_system()
 
-        messager("Getting scene version\nprogress:10")
         # Set the version on the files we render:
-        script_path = str(script_object.filename.get())
-        script_path = utils.set_version_on_version(script_path, to_set=version, on_version='VALID', messager=messager)
-        notes = utils.get_version_message(script_path, version='VALID', messager=messager)
-        if notes:
-            # The \n char is not allowed in string fields :/
-            notes = notes.replace('\n', ' | ')
+        messager("Getting scene\nprogress:10")
+        script_path = str(vs_system.get_direct_read_path(script_object))
+
+        vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
 
         script_basename = os.path.split(script_path)[-1].split('.', 1)[0]
         job_folder_path = self.job_folder_path(dept, script_object)
@@ -620,9 +605,8 @@ class Muster(SmksObject):
             messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
             job = dict()
             img_basename = script_basename + '-Render_' + render_node_name
-            output_folder = os.path.join(output_path, img_basename)
-            output_folder = utils.ensure_folder_version_exists(output_folder, version, messager)
-            destination_folder = utils.get_in_repo(output_folder, messager)
+            output_folder = render_folders.get_folder(img_basename, True)
+            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
             image_name = os.path.join(destination_folder, img_basename) + '.%04d.'
             image_name += out_config.get_config_extension(image_extension)
 
@@ -648,7 +632,6 @@ class Muster(SmksObject):
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
                 specific_params=specific_params,
-                notes=notes
             )
             i += self.MAX_JOBS
         self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), script_oid))

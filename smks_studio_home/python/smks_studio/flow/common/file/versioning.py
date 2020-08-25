@@ -1,4 +1,6 @@
 """
+Version System Interface
+
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 import time
@@ -7,7 +9,7 @@ import os
 from collections import OrderedDict
 
 import kabaret.flow as flow
-from kabaret import flow
+from kabaret import flow, flow as flow
 from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -22,14 +24,14 @@ class VersioningSystem(SmksObject):
     def is_versioned(self, file):
         """
         return True if the file is registered in the versioning system
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
     def add_to_versioning(self, file):
         """
         Register the file in the versioning system
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
@@ -37,6 +39,7 @@ class VersioningSystem(SmksObject):
         """
         Return a tuple (locker login: str, can edit: bool) telling who is the current locker and if the current user
         can edit
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
@@ -44,13 +47,23 @@ class VersioningSystem(SmksObject):
         """
         Return a tuple (enable: bool, why: str) which tell if the file can be edited.
         If it's not possible, the second value tell why.
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
-    def on_edit(self, file):
+    def lock(self, file):
         """
-        callback called when the file is opened, the system can lock the file and/or run a watcher
+        Lock the file and make it available to write
+        :type file: smks_studio.flow.common.file.versioning.Versionable
+        """
+        raise NotImplementedError()
+
+    def on_edit(self, file, process):
+        """
+        callback called when the file is going to be opened, the system can lock the file and/or run a watcher and
+        should return the file path is it's different to the original path
+        :type file: smks_studio.flow.common.file.versioning.Versionable
+        :type process: subprocess.Popen
         """
         raise NotImplementedError
 
@@ -58,14 +71,14 @@ class VersioningSystem(SmksObject):
         """
         Return a tuple (enable: bool, why: str) which tell if the current work can be stolen.
         If it's not possible, the second value tell why.
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
     def steal(self, file):
         """
         unlock the file and give the lock to the current user
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
@@ -73,14 +86,14 @@ class VersioningSystem(SmksObject):
         """
         Return a tuple (enable: bool, why: str) which tell if the current work can be trash and
         if the last public revision can be retrieve. If it's not possible, the second value tell why.
-        :param file: smks_studio.flow.common.file.file.File object
+        :type  file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
     def trash_work(self, file):
         """
         Trash the current work and replace it with the last public revision
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
@@ -88,14 +101,14 @@ class VersioningSystem(SmksObject):
         """
         Return a tuple (enable: bool, why: str) which tell if the current work can be published.
         If it's not possible, the second value tell why.
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
 
     def publish(self, file, message, also_validate):
         """
         Create a new Version of the file and make it available.
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         :return: Action.get_result() to indicate the next action if there's one
         """
         raise NotImplementedError()
@@ -103,7 +116,7 @@ class VersioningSystem(SmksObject):
     def add_version_to_revision(self, file, version_id, revision):
         """
         Add a new version to a revision, if the version is already assigned, reassign it to the given revision
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         :param version_id: new version
         """
         raise NotImplementedError()
@@ -111,7 +124,7 @@ class VersioningSystem(SmksObject):
     def get_version_revision(self, file, version_id):
         """
         Return the revision corresponding to the given version
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         :param version_id: requested version
         :return: the id of the revision assigned to the given version, if no revision is found, return an empty string
         """
@@ -120,25 +133,28 @@ class VersioningSystem(SmksObject):
     def get_history(self, file, **kwargs):
         """
         Return the revisions list
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         :return: list of tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        :rtype: list
         """
         raise NotImplementedError()
 
     def get_versions(self, file):
         """
         Return the versions list ordered by time
-        :return: the id of the revision assigned to the given version, if no revision is found, return an empty string
+        :type file: smks_studio.flow.common.file.versioning.Versionable
+        :return: list of versions id
+        :rtype: list
         """
         raise NotImplementedError()
 
     def validate_revision(self, file, rev_id):
         """
         flag the given revision as valid version
-        :param file: smks_studio.flow.common.file.file.File object
+        :type file: smks_studio.flow.common.file.versioning.Versionable
         :return: Action.get_result() to indicate the next action if there's one
         """
-        self.add_version_to_revision(file, 'VALID', rev_id)
-        return self.trigger_on_validate(file)
+        self.add_version_to_revision(file, self.get_valid_version(), rev_id)
 
     def get_head_version(self):
         """
@@ -146,6 +162,13 @@ class VersioningSystem(SmksObject):
         :param file: smks_studio.flow.common.file.file.File object
         """
         return 'HEAD'
+
+    def get_work_version(self):
+        """
+        return the public version id
+        :param file: smks_studio.flow.common.file.file.File object
+        """
+        return 'WORK'
 
     def get_valid_version(self):
         """
@@ -178,7 +201,7 @@ class VersioningSystem(SmksObject):
         :param file: smks_studio.flow.common.file.file.File object
         :param ensure_exists: if True, should create the file before returning the path
         """
-        version = self.get_head_version()
+        version = self.get_work_version()
         if revision_path:
             return self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
         return self.get_path(file, version=version, in_repo=in_repo)
@@ -189,15 +212,6 @@ class VersioningSystem(SmksObject):
         If in_repo is True, the path will be the repo path (not managed by rvs, but faster)
         """
         raise NotImplementedError()
-
-    def trigger_on_validate(self, file):
-        try:
-            return file.on_validate()
-        except AttributeError:
-            try:
-                return file._mng.parent.on_validate(file)
-            except AttributeError:
-                return None
 
     def add_version_to_version(self, file, new_version, target_version):
         self.add_version_to_revision(file, new_version, self.get_version_revision(file, target_version))
@@ -244,11 +258,14 @@ class VersioningSystem(SmksObject):
                 text[0] = "<font color='%s'> %s</font>" % (owner[1], owner[2])
             else:
                 image = resources.get('icons.flow', 'unlock')
-                text[0] = "<font color='#9BA'> Available</font>"
-                if not self.is_validated(file):
-                    text[0] += "<br/>\n<font color='#F85'> Last version not validated.</font>"
+                if self.can_publish(file)[0]:
+                    text[0] = "<font color='#FE7'>Modified.</font>"
                 else:
-                    text[0] += "<br/>\n<font color='#5F8'> Valid.</font>"
+                    text[0] = "<font color='#9BA'> Available</font>"
+                    if not self.is_validated(file):
+                        text[0] += "<br/>\n<font color='#F85'> Last version not validated.</font>"
+                    else:
+                        text[0] += "<br/>\n<font color='#5F8'> Valid.</font>"
         sum_up = '<table><tr>'
 
         if image:
@@ -393,11 +410,20 @@ class FileHistory(flow.DynamicMap):
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Message']
 
+    def drop_children(self):
+        for name in self._entries.keys():
+            try:
+                self._mng.destroy_child(name)
+            except flow.MissingChildError:
+                # was not yet instantiated, nothing to destroy
+                pass
+
     def clear_cache(self):
         '''
         Remove all Objects from the Map.
         '''
         if self._entries:
+            self.drop_children()
             self._entries = OrderedDict()
 
     def refresh_cache(self):
@@ -689,6 +715,11 @@ class PublishWorkAction(VersioningAction):
     def _file_object(self):
         return self._file
 
+    def allow_context(self, context):
+        if not super(PublishWorkAction, self).allow_context(context):
+            return False
+        return self._file_object().is_versioned()
+
     def compute_child_value(self, child_value):
         if child_value is self.on_validate_options:
             try:
@@ -704,10 +735,6 @@ class PublishWorkAction(VersioningAction):
     def get_buttons(self):
         vs_system = self.get_versioning_system()
         file = self._file_object()
-
-        if not vs_system.is_versioned(file):
-            self.set_error_message('The file is not Reversioned, cannot publish it.')
-            return [self._CANCEL_BUTTON]
 
         ok, why = vs_system.can_publish(file)
         if not ok:
@@ -739,9 +766,12 @@ class PublishWorkAction(VersioningAction):
         file_object = self._file_object()
         vs_system = self.get_versioning_system()
 
+        if not vs_system.is_versioned(file_object):
+            vs_system.add_to_versioning(file_object)
         vs_system.publish(file_object, publish_message, also_validate)
 
         file_object.touch()
+        file_object._mng.parent.touch()
         if also_validate:
             return file_object.trigger_on_validate()
         return self.get_result(close=True)
@@ -842,6 +872,8 @@ class PublishAll(SmksAction):
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
 
+    CANCEL, OK = _CANCEL_BUTTON, _PUBLISH_BUTTON
+
     def __init__(self, parent, name):
         super(PublishAll, self).__init__(parent, name)
         self._files_to_publish = []
@@ -851,6 +883,15 @@ class PublishAll(SmksAction):
             return "Publish %s and make it/them available" % \
                             ', '.join((os.path.basename(file.path()) for file in self._files_to_publish))
         return "Not available !"
+
+    def update_targets(self):
+        from smks_studio.flow.common.file.file import File
+
+        if not self._files_to_publish:
+            for child in self._parent._relations:
+                if isinstance(child, flow.Child):
+                    if issubclass(child.related_type, File):
+                        self._files_to_publish.append(getattr(self._parent, child.name))
 
     def allow_context(self, context):
         if not super(PublishAll, self).allow_context(context):
@@ -862,23 +903,27 @@ class PublishAll(SmksAction):
         return True
 
     def get_buttons(self):
-        if all((not file.is_versioned()) for file in self._files_to_publish):
-            self.message.set('<font color="#F05656">The file is not Reversioned, cannot publish it.</font>')
-            return [PublishWorkAction.CANCEL]
-        elif all((not file.is_versioned() or not file.can_publish()) for file in self._files_to_publish):
-            self.message.set('<font color="#F05656">Sorry, you cannot publish this.</font>')
+        vs_system = self.root().project().versioning_system()
+        messages = []
+        can_publish = False
+
+        self.update_targets()
+        for file in self._files_to_publish:
+            if not vs_system.is_versioned(file):
+                messages.append("%s: Not versioned" % file.path_basename())
+                continue
+            ok, message = vs_system.can_publish(file)
+            if not ok:
+                messages.append("%s: %s" % (file.path_basename(), message))
+            else:
+                can_publish = True
+                break
+
+        if not can_publish:
+            self.set_error_message('Sorry, you cannot publish this.<br/>%s' % '<br/>'.join(messages))
             return [PublishWorkAction.CANCEL]
         self.message.set("Publish:")
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
-
-    def update_targets(self):
-        from smks_studio.flow.common.file.file import File
-
-        if not self._files_to_publish:
-            for child in self._parent._relations:
-                if isinstance(child, flow.Child):
-                    if issubclass(child.related_type, File):
-                        self._files_to_publish.append(getattr(self._parent, child.name))
 
     def run(self, button):
         if button == self.CANCEL:
@@ -895,3 +940,157 @@ class PublishAll(SmksAction):
                     if value is not None:
                         result[key] = value
         return result
+
+
+class Versionable(SmksObject):
+
+    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
+
+    with flow.group('versioning'):
+        steal_work = flow.Child(StealWorkAction)
+        trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
+        open_history = flow.Child(OpenHistoryAction)
+
+        publish = flow.Child(PublishWorkAction)
+        validate_last_version = flow.Child(ValidateLastVersionAction)
+
+    def __init__(self, parent, name):
+        super(Versionable, self).__init__(parent, name)
+
+    def versioning_system(self):
+        try:
+            return self.root().project().versioning_system()
+        except (AttributeError, NotImplementedError):
+            return None
+
+    def path(self):
+        raise NotImplementedError()
+
+    def is_folder(self):
+        """
+        :rtype: bool
+        """
+        raise NotImplementedError()
+
+    def compute_child_value(self, child_value):
+        if child_value is self.sum_up:
+            sum_up = ""
+            vs_system = self.versioning_system()
+            if not os.path.exists(self.path()):
+                sum_up = "<font color='#C42'>File not initialized.</font>"
+            if vs_system:
+                if not vs_system.is_versioned(self):
+                    sum_up = "<font color='#C42'>File not reversionned.</font>"
+                else:
+                    locker, is_you = vs_system.get_locker(self)
+                    if locker:
+                        if is_you:
+                            owner = ("#9CA", "You")
+                        else:
+                            owner = ("#F85", locker)
+                        sum_up = "<font color='%s'>%s lock this file.</font>" % owner
+                    else:
+                        if self.can_publish():
+                            sum_up = "<font color='#FD9'>Modified.</font>"
+                        else:
+                            sum_up = "<font color='#9CA'>Available.</font>"
+                            if not vs_system.is_validated(self):
+                                sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
+                            else:
+                                sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
+            self.sum_up.set("<h4>%s</h4>" % sum_up)
+        else:
+            super(Versionable, self).compute_child_value(child_value)
+
+    def can_edit(self):
+        return self.root().project().versioning_system().can_edit(self)
+
+    def is_versioned(self):
+        return self.root().project().versioning_system().is_versioned(self)
+
+    def get_valid_filename(self):
+        return self.root().project().versioning_system().get_valid_path(self)
+
+    def add_to_versioning(self):
+        self.root().project().versioning_system().add_to_versioning(self)
+
+    def get_versions(self):
+        vs_system = self.root().project().versioning_system()
+        if not vs_system.is_versioned(self):
+            return []
+        return vs_system.get_versions(self)
+
+    def can_publish(self):
+        vs_system = self.root().project().versioning_system()
+        if not vs_system.is_versioned(self):
+            return False
+        return vs_system.can_publish(self)[0]
+
+    def do_publish(self, message, also_validate=False):
+        self.publish.publish_message.set(message)
+        self.publish.validate.set(also_validate)
+        return self.publish.run(self.publish.OK)
+
+    def lock(self):
+        return self.root().project().versioning_system().lock(self)
+
+    def do_validate_version(self, version):
+        vs_system = self.root().project().versioning_system()
+
+        revision_name = vs_system.get_version_revision(self, version)
+        if revision_name is None:
+            raise ValueError('Could not validate version %r (version not found).' % (version,))
+        return vs_system.validate_revision(revision_name)
+
+    def do_add_version_to_version(self, new_version, target_version):
+        vs_system = self.root().project().versioning_system()
+
+        vs_system.add_version_to_version(self, new_version, target_version)
+        if new_version == vs_system.get_valid_version():
+            return self.trigger_on_validate()
+        return None
+
+    def do_validate(self, revision_name):
+        self.root().project().versioning_system().validate_revision(self, revision_name)
+        return self.trigger_on_validate()
+
+    def trigger_on_validate(self):
+        refs = self._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        for oid in refs:
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    session.cmds.Flow.set_value(parent_oid + '/dirty', True)
+                except (AttributeError, TypeError):
+                    pass
+        for oid in to_remove:
+            class FakeObject:
+                @staticmethod
+                def oid():
+                    return oid
+
+            self._mng.remove_ref(FakeObject)
+        try:
+            self._mng.parent.on_validate
+        except AttributeError:
+            return None
+        else:
+            return self._mng.parent.on_validate(self)
+
+    def get_version_path(self, version=None, revision=None, in_repo=True):
+        return self.versioning_system().get_path(self, version=version, revision=revision, in_repo=in_repo)
+
+    def get_direct_write_path(self, revision_path=True, in_repo=False):
+        return self.root().project().versioning_system().get_direct_write_path(self,
+                                                                               revision_path=revision_path,
+                                                                               in_repo=in_repo)
+
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
+        return self.root().project().versioning_system().get_direct_read_path(self,
+                                                                              revision_path=revision_path,
+                                                                              in_repo=in_repo)

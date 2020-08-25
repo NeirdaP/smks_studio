@@ -31,35 +31,9 @@ from smks_studio.flow.common.file.versioning import PublishAll
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
-def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
-    import os
-    from smks_studio.flow.organ.organ_procs import assets as assets_module
-    from smks_studio.flow.organ.organ_procs import utils as utils
-
-    worker.set_log_filename(log_filename)
-
-    worker.message('INIT SETUP:')
-    worker.message('    scene exists: %r' % (os.path.exists(setup_scene),))
-
-    nb_steps = 3
-    step = 0
-
-    step += 1
-    worker.set_progress(step, nb_steps, 'Initializing scene.')
-    assets_module.init_setup_scene_with_mod(
-        maya_settings, setup_scene,
-        mod_scene, worker.message
-    )
-
-    step += 1
-    worker.set_progress(step, nb_steps, 'Publishing Scene.')
-    utils.publish_file(setup_scene, 'Initialized', True, worker.message)
-
-
 def init_setup_with_body_template(worker, log_filename, maya_settings, setup_scene, body_template_scene,
                                   publish_message):
     from smks_studio.flow.organ.organ_procs import assets as assets_module
-    from smks_studio.flow.organ.organ_procs import utils as utils
 
     worker.set_log_filename(log_filename)
     
@@ -92,25 +66,33 @@ class InitSetupWithModJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._setup.scene.get_environment_namespace()
 
-    def _build_script(self):
-        setup_scene = self.get_setup_scene()
+    def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+
+        setup_scene = self._setup.scene
         mod_scene = self.get_mod_scene()
 
         maya_settings = self.get_maya_settings()
 
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_setup,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            setup_scene=setup_scene,
-            mod_scene=mod_scene,
-        )
-        return def_script + '\n' + call_script
+        worker.set_log_filename(self.get_log_filename())
 
-    def get_setup_scene(self):
-        return self._setup.scene.filename.get()
+        worker.message('INIT SETUP:')
+
+        nb_steps = 3
+        step = 0
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Initializing scene.')
+
+        setup_scene.add_to_versioning()
+        assets_module.init_setup_scene_with_mod(
+            maya_settings, setup_scene.path(),
+            mod_scene, worker.message
+        )
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Publishing Scene.')
+        setup_scene.do_publish('Initialized', True)
 
     def get_mod_scene(self):
         return self._setup.asset.mod.scene.get_valid_filename()
@@ -224,8 +206,6 @@ class InitializeSetupAction(RunJobAction):
         return self.get_result(goto=self._setup.oid())
 
     def do_empty(self, force=False):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
         if not force and os.path.exists(self._scene.path()):
             return
 
@@ -233,7 +213,11 @@ class InitializeSetupAction(RunJobAction):
         env = self.root().project().get_environment("Maya")
         filename = scene.filename.get()
         file_content = env.empty_file_content(filename)
-        utils.ensure_file_content(filename, file_content, add_to_reversion=True, force=force)
+        scene.add_to_versioning()
+
+        with open(filename, 'w') as fd:
+            fd.write(file_content)
+
         scene.touch()
 
     def do_init_from_mod(self, force=False):
@@ -330,7 +314,7 @@ class ExportIntoSetupAction(RunJobAction):
 
         destination = self._setup.scene
         if os.path.exists(destination.path()):
-            if destination.is_reversionned.get():
+            if destination.is_versioned():
                 locker, has_lock = self._setup.scene.get_lock_infos()
                 if locker:
                     if not has_lock:

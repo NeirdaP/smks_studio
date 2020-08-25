@@ -7,10 +7,9 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import FolderBrowser
-from smks_studio.flow.common.file.reversion_file import ReversionFile
-
 from smks_studio.utils.python import get_call_script
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
@@ -35,7 +34,7 @@ class FxFileChoice(flow.values.ChoiceValue):
         return class_object
 
 
-class FxFile(ReversionFile):
+class FxFile(File):
     NAME = 'Undefined'
 
     _fxs = flow.Parent(1)
@@ -414,7 +413,7 @@ class FxScenes(flow.Map, FolderMixin):
     def _get_row_data(self, name, child):
         exists = os.path.exists(child.path())
         if exists:
-            is_reversionned = child.is_reversionned.get()
+            is_reversionned = child.is_versioned()
             if is_reversionned:
                 locker, is_me = child.get_lock_infos()
                 if locker:

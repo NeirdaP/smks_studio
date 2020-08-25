@@ -7,10 +7,9 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.file import Folder
 
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-
-from smks_studio.flow.common.file.reversion_file import ReversionFolder
 
 CFX_EXPORT_SET = "CFX_EXPORT"
 
@@ -31,40 +30,15 @@ class BakeHairJob(MayaLocalJob):
                 raise Exception('The VALID for Hair Scene does not exists! (%s)' % (filename,))
         return filename
 
-    def get_export_path(self, ):
+    def get_export_path(self):
         hair_cache = self._jobs.hair_task.hair_cache
-        try:
-            os.makedirs(hair_cache.path())
-        except:
-            pass
-        else:
-            hair_cache.add_to_versioning()
-        version = self.version.get()
-        return hair_cache.get_version_path(version=version, in_repo=True)
+        return hair_cache.ensure_version_exists(self.version.get(), in_repo=True)
 
     def get_vrak_basename(self):
         return self._jobs.hair_task.hair_cache.get_vrak_basename()
 
-    def _prepare_versions_stuff(self):
-        from smks_studio.flow.organ.organ_procs import utils
-        import sys
-        messager = lambda *x: sys.stderr.write('%s\n' % (' '.join([str(i) for i in x]),))
-
-        version = self.version.get()
-
-        # set the requested version on the scene VALID
-        scene = self._jobs.hair_task.scene
-        scene_path = scene.filename.get()
-
-        utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
-
-        # create a new empty folder and set the requested version on it:
-        hair_cache = self._jobs.hair_task.hair_cache
-        utils.ensure_folder_version_exists(hair_cache.dirname.get(), version, messager)
-
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
-        import smks_studio.flow.organ.organ_procs.utils as utils
 
         from .hair_scene import HAIR_SETUP_PREFIX
 
@@ -72,13 +46,11 @@ class BakeHairJob(MayaLocalJob):
         vrak_basename = self.get_vrak_basename()
 
         export_path = self.get_export_path()
-        version = self.version.get()
         also_validate = self.validate_after_bake.get()
         first, last = self._jobs.hair_task.get_scene_range()
 
         maya_settings = self.get_maya_settings()
 
-        self._prepare_versions_stuff()
 
         NB_STEPS = 3
 
@@ -115,8 +87,10 @@ class BakeHairJob(MayaLocalJob):
             fh.write('\n'.join(vrak_content) + '\n')
 
         if also_validate:
+            vs_system = self.root().project().versioning_system
             hair_cache = self._jobs.hair_task.hair_cache
-            utils.set_version_on_version(hair_cache.dirname.get(), to_set='VALID', on_version=version, messager=messager)
+            vs_system.validate_version(hair_cache, vs_system.get_head_version())
+            hair_cache.trigger_on_validate()
 
         self._jobs.hair_task.hair_cache.touch()
         self._jobs.hair_task.touch()
@@ -262,7 +236,7 @@ class BakeHairGroup(SmksObject):
     jobs = flow.Child(BakeHairJobs).ui(sort_by="Date", sort_order="desc")
 
 
-class HairCacheFolder(ReversionFolder):
+class HairCacheFolder(Folder):
     hair_task = flow.Parent()
 
     def _get_path_folder_object(self):

@@ -14,6 +14,7 @@ from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
+from smks_studio.flow.common.file.versa_file import VersaSystem
 
 from .prod.refs import Refs
 from .prod.prod import Prods
@@ -134,12 +135,16 @@ class OrganProject(SmksProject):
         admin = flow.Child(Admin)
 
         _reversion_system = flow.Child(ReversionSystem)
-    # _versa_system = flow.Child(VersaSystem)
+        _versa_system = flow.Child(VersaSystem)
 
-    def __init__(self, *args, **kwargs):
-        super(OrganProject, self).__init__(*args, **kwargs)
+    def __init__(self, parent, name):
+        super(OrganProject, self).__init__(parent, name)
+        self._versa_system.set_server_address('192.168.1.189', 10042)
 
     def versioning_system(self):
+        system_choice = self.admin.versioning_system.system
+        if system_choice.get() == system_choice.VERSA:
+            return self._versa_system
         return self._reversion_system
 
     def get_launcher_actions_oid(self):

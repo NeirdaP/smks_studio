@@ -72,7 +72,7 @@ class SubmitBatchJob(RunJobAction):
         if not self._batches.destination_folder.get():
             self.message.set("<font color='orange'>Please set a destination folder.</font>")
             return [self.CANCEL]
-        if not self._batches.batch_script.is_reversionned.get():
+        if not self._batches.batch_script.is_versioned():
             self.message.set("<font color='orange'>Please set the batch script.</font>")
             return [self.CANCEL]
         self.message.set("Execute script %r for destination %s" % (self._batches.script_file(),

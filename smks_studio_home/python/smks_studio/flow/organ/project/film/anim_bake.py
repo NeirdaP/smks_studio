@@ -52,10 +52,9 @@ class BakeJob(MayaLocalJob):
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya
-        import smks_studio.flow.organ.organ_procs.utils as utils
 
         anim_scene = self.get_anim_scene()
-        alembic_path = self.get_alembic_path()
+        alembic = self._bake_group.bake_task.archive
         alembic_write_path = self.get_alembic_write_path()
 
         settings = self._bake_group.bake_task.get_settings()
@@ -65,7 +64,7 @@ class BakeJob(MayaLocalJob):
         samples = self._bake_group.bake_task.bake_samples.get() or settings.global_settings.bake_samples.get()
 
         do_validate = self._anim_bake.is_workcase() or \
-                      self.also_validate.get() or not os.path.exists(alembic_path)
+                      self.also_validate.get() or not os.path.exists(alembic.path())
 
         NB_STEPS = 100
 
@@ -88,7 +87,7 @@ class BakeJob(MayaLocalJob):
             worker.message, samples=samples, progress_visitor=progress_visitor
         )
 
-        utils.publish_file(alembic_path, '(Re)Baked', do_validate, worker.message)
+        alembic.do_publish('(Re)Baked', do_validate)
         self._bake_group.bake_task.archive.touch()
         self._bake_group.bake_task.touch()
 
@@ -99,10 +98,7 @@ class BakeJob(MayaLocalJob):
     
     def get_anim_scene(self):
         return self._bake_group.bake_task.shot.anim.scene.get_valid_filename()
-        
-    def get_alembic_path(self):
-        return self._bake_group.bake_task.archive.filename.get()
-    
+
     def get_alembic_write_path(self):
         archive = self._bake_group.bake_task.archive
         vs_system = self.root().project().versioning_system()
@@ -111,7 +107,7 @@ class BakeJob(MayaLocalJob):
         try:
             os.mknod(archive.path())
         except AttributeError:
-            os.open(archive.path(), os.O_CREAT | os.O_WRONLY)
+            os.close(os.open(archive.path(), os.O_WRONLY))
 
         return vs_system.get_direct_write_path(archive)
 

@@ -8,9 +8,8 @@ import os
 
 import kabaret.flow as flow
 
-from .file import PushAction, PullAction
+from .file import PushAction, PullAction, File
 
-from .reversion_file import ReversionFile
 from smks_studio.flow.common.action.afterfx import AfterFXEdit
 
 
@@ -44,7 +43,7 @@ class InitializeScriptAction(flow.Action):
         self._file.do_init(self.get_settings(), [])
 
 
-class AfterFXScript(ReversionFile):
+class AfterFXScript(File):
     ICON = 'afterfx'
 
     task = flow.Parent()

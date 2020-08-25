@@ -44,21 +44,7 @@ class BakeHairJob(MayaLocalJob):
         return self._jobs.hair_task.hair_cache.get_vrak_basename()
 
     def _prepare_versions_stuff(self):
-        from smks_studio.flow.organ.organ_procs import utils
-        import sys
-        messager = lambda *x: sys.stderr.write('%s\n' % (' '.join([ str(i) for i in x ]),))
-
-        version = self.version.get()
-        
-        # set the requested version on the scene VALID
-        scene = self._jobs.hair_task.scene
-        scene_path = scene.filename.get()
-
-        utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
-
-        # create a new empty folder and set the requested version on it:
-        hair_cache = self._jobs.hair_task.hair_cache
-        utils.ensure_folder_version_exists(hair_cache.dirname.get(), version, messager)
+        raise DeprecationWarning("Should not be used anymore")
 
     def _build_script(self):
         casting_item = self._jobs.hair_task._casting_item
