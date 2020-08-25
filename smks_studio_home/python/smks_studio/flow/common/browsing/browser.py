@@ -642,7 +642,9 @@ class PDPlayerVersions(PDPlayer):
 
     def _get_edited_path(self, button):
         folder = self._get_versioned_folder()
-        return folder.get_version_folder(self.version.get(), in_repo=True)
+        if self.version.get():
+            return folder.get_version_path(version=self.version.get(), in_repo=True)
+        return ''
 
         
 class Hannah(EditAction):
