@@ -92,15 +92,18 @@ class WorkerSession(KabaretSession):
             import time
             traceback.print_exc()
             error = traceback.format_exc()
+
+            try:
+                error_msg = unicode(err)
+            except UnicodeError:
+                error_msg = unicode(err.message, encoding='latin-1')
+
             print('----------- CLIENT ACTION ERROR TRACE --------------')
             print(error)
             print('-------------------------------------------------')
-            print('logging error in client action: %s' % err)
-            try:
-                error_msg = '%s\n' % unicode(err).encode('latin-1', 'replace')
-            except:
-                error_msg = '%s\n' % err.message.encode('latin-1', 'replace')
-            self.job.on_error(error_msg)
+            print('logging error in client action: %s' % error_msg)
+
+            self.job.on_error(error_msg.encode('ascii', 'replace'))
             for i in range(10):
                 sys.stderr.write('.')
                 time.sleep(1)
