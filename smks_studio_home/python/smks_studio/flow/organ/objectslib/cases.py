@@ -70,9 +70,14 @@ class GotoCaseAction(SmksAction):
 
     def ensure_case_casting(self, shot):
         asset = self._get_asset()
-        if all((item.asset.get() != asset for item in shot.casting.mapped_items())):
-            shot.casting.force_usable.set(True)
-            shot.casting.add_asset(asset)
+        for item in shot.casting.mapped_items():
+            try:
+                if item.asset.get() == asset:
+                    return
+            except flow.RefSourceError:
+                shot.casting.remove(item.name())
+        shot.casting.force_usable.set(True)
+        shot.casting.add_asset(asset)
 
     @classmethod
     def ensure_case_lighting(cls, shot):
