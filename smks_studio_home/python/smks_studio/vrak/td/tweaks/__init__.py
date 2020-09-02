@@ -11,3 +11,4 @@ from . import stickerface
 from . import masking_tweak
 from . import plugin_switch
 from . import plugin_tweak
+from . import camera_tweak

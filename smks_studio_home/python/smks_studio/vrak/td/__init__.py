@@ -95,6 +95,7 @@ def install_tweak_factory(factory):
     factory.register(tweaks.force_raytrace.ForceRaytrace)
     factory.register(tweaks.subdiv_tweak.SubdivisionTweak)
     factory.register(tweaks.bitmap_tweak.BitmapTweak)
+    factory.register(tweaks.camera_tweak.CameraTweak)
     factory.register(tweaks.curves_tweak.CurveDelete)
     factory.register(tweaks.lightmesh_tweak.LightMeshTweak)
     factory.register(tweaks.directory_tweak.DirectoryTweak)
