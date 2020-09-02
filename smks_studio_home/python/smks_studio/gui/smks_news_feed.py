@@ -353,7 +353,7 @@ class NewsManagerDialog(QtWidgets.QDialog):
 class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
     ANIM_FRAMES = 20
-    ANIM_DURATION = 15000
+    ANIM_DURATION = 20000
     TRANSITION_DURATION = 1200
 
     class SmksSceneView(QtWidgets.QGraphicsView):
@@ -405,6 +405,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         self._news = []
         self._current_news_index = 0
+        self._media_path = ''
 
         self._media_group_item = QtWidgets.QGraphicsItemGroup()
         self._scene.addItem(self._media_group_item)
@@ -448,11 +449,13 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._information_item = QtWidgets.QGraphicsTextItem("")
         self._information_item.setDocument(self._text_document)
 
+        self._update_timer = QtCore.QTimer(self)
+
         self._animation_timer = QtCore.QTimeLine(self.ANIM_DURATION)
         self._animation_timer.setCurveShape(QtCore.QTimeLine.LinearCurve)
         self._animation_timer.setLoopCount(0)
         self._animation_timer.setUpdateInterval(33)
-        self._animation_timer.setFrameRange(0, self.ANIM_DURATION/66)
+        self._animation_timer.setFrameRange(0, self.ANIM_DURATION/32)
 
         self._text_animation = QtWidgets.QGraphicsItemAnimation(self._scene)
         self._text_animation.setTimeLine(self._animation_timer)
@@ -461,13 +464,14 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._scene.addItem(self._information_item)
 
         self._news_timer = QtCore.QTimer(self)
-        self._news_timer.setInterval(self.ANIM_DURATION*0.9)
-        self._news_timer.timeout.connect(self.update_current_news)
 
         self._animation_timer.frameChanged.connect(self._player_update)
         self._animation_timer.valueChanged.connect(self._update_media_pixmap)
 
         self._manage_news_action = QtWidgets.QAction("Manage...", self)
+        
+        self._news_timer.timeout.connect(self.update_current_news)
+        self._update_timer.timeout.connect(self._player_update)
         self._manage_news_action.triggered.connect(self.open_news_manager)
 
         from smks_studio.flow.common.user import UserType
@@ -496,6 +500,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         # This is needed for layout state
         # Multi instance view types must use another policy
         self._dock.setObjectName(self.view_id())
+
+        self._update_timer.start(66)
 
     def showEvent(self, event):
         super(SmksNewsFeed, self).showEvent(event)
@@ -535,6 +541,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         if not media_path:
             return
+        self._media_path = media_path
 
         media_url = QtCore.QUrl(media_path)
         if not os.path.exists(media_url.toLocalFile()):
@@ -563,15 +570,19 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
     def start(self):
         self.resize(self.sizeHint())
         self._information_item.show()
-        if self._media_player and self._media_player.playlist().mediaCount():
+        if self._media_player:
             self._media_player.play()
+        if self._background_lbl.movie():
+            self._background_lbl.movie().setPaused(False)
         self._animation_timer.start()
-        self._news_timer.start()
+        self._news_timer.start(int(self.ANIM_DURATION*0.9))
 
     def stop(self):
-        self._information_item.show()
+        self._information_item.hide()
         if self._media_player:
-            self._media_player.stop()
+            self._media_player.pause()
+        if self._background_lbl.movie():
+            self._background_lbl.movie().setPaused(True)
         self._animation_timer.stop()
         self._news_timer.stop()
 
@@ -626,9 +637,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._text_document.clear()
         QtGui.QTextCursor(self._text_document).insertText(message, self._text_format)
 
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.3))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.5, self.height()*-0.3))
-
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.6, self.height()*-0.3))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width(), self.height()*-0.3))
 
     def current_link(self):
         if not self._news:
@@ -661,8 +671,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                             (scroll_bar.pageStep() / -2))
         self.adjust_media_size()
 
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.3))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.5, self.height()*-0.3))
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.6, self.height()*-0.3))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width(), self.height()*-0.3))
 
     def sizeHint(self):
         return self.parentWidget().size()
@@ -715,16 +725,17 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         if not self._media_player:
             return
 
-        if self._media_player.state() == self._media_player.PlayingState:
-            if not self.window().isActiveWindow():
-                self._media_player.pause()
+        if self._media_player.state() == self._media_player.PlayingState or \
+                (self._background_lbl.movie() and self._background_lbl.movie().state() == QtGui.QMovie.Running):
+            if not self.window().isVisible() or not self.window().isActiveWindow():
+                self.stop()
             elif self._media_player.position() >= self._media_player.duration()-180:
                 self._media_player.pause()
-                self._media_player.setPosition(30)
+                self._media_player.setPosition(1)
                 self._media_player.play()
         else:
             if self.window().isActiveWindow():
-                self._media_player.play()
+                self.start()
 
     def on_show(self):
         self.update_news()

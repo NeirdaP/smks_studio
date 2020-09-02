@@ -53,9 +53,9 @@ else:
 try:
     from kabaret.ingrid.ingrid_view import InGridView
 except ImportError:
-    ingrid_view = InGridView
-else:
     ingrid_view = None
+else:
+    ingrid_view = InGridView
 
 
 class MessageBoxLogger(logging.Handler):
