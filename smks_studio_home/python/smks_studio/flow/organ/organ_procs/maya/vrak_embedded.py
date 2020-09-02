@@ -10,7 +10,6 @@ def current_window():
 
 
 def reboot():
-    import slop
     import vrak
     import smks_studio.vrak
     import slop.gui.embedded

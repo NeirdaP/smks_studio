@@ -28,7 +28,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import VirtualChild
 from smks_kabaret.flow import SmksObject, SmksAction
 
-from smks_studio.flow.organ.action.environment import Environment
+from smks_studio.flow.common.action.environment import Environment
 
 
 #
@@ -323,14 +323,14 @@ class SubmitVersion(flow.values.ChoiceValue):
         It store the choices in a cache (because getting versions is slow), but if the work file has changed
         between the last cache and now, it will refresh the choices.
         """
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
         scene = self.get_muster_group().get_render_file_object()
         file_date = file_modification_date(scene.path())
         if file_date <= self._last_update:
             return [self.DEFAULT]+self._versions
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             return ['V0']
-        versions = scene.get_incremental_versions()
+        versions = scene.get_versions()
         self._dirty = True
         self._versions = versions
         self._last_update = file_date
@@ -373,7 +373,6 @@ class SubmitVersion(flow.values.ChoiceValue):
                 version_number = int(matcher.findall(self._versions[0])[0])
                 value = matcher.sub(str(version_number+1), self._versions[0])
             self._versions.insert(0, value)
-            self.set(value)
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
@@ -416,10 +415,10 @@ def get_render_eids_from_vrak(vrak_path, result_flag=None):
     do_reset = False
     if not vrak_scene.Scene._THE_SCENE:
         slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
-        scene = slop_app.session().stage().scene(refreshed=True)
         do_reset = True
     else:
-        scene = vrak_scene.Scene._THE_SCENE
+        slop_app = vrak_scene.Scene._THE_SCENE._app
+    scene = slop_app.session().stage().scene(refreshed=True)
 
     for item_id, item in scene.items():
         if item.is_active() and item.is_branch_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
@@ -450,12 +449,12 @@ class UpdateEidsFromVrakAction(flow.Action):
 
     def needs_dialog(self):
         stage = self.get_vrak_stage()
-        return stage is None or not stage.exists.get()
+        return stage is None or not os.path.exists(stage.path())
 
     def run(self, button):
         if button == self.CANCEL:
             return
-        from smks_studio.flow.organ.utils.python import get_call_script
+        from smks_studio.utils.python import get_call_script
         import subprocess
         import sys
         import json
@@ -1004,7 +1003,7 @@ class MusterSubmitGroup(flow.Object):
         '''
         return None
         
-    def get_output_path(self):
+    def get_render_folders(self):
         '''
         Must return the path (in WORK) that will contain the (versionned) folders for each rendered sequence.
         '''
@@ -1043,7 +1042,7 @@ class MusterSubmitGroup(flow.Object):
         dept = self.get_dept()
         scene_object = self.get_render_file_object()
         vrak_object = self.get_vrak_object()
-        output_path = self.get_output_path()
+        render_folders = self.get_render_folders()
         maya_project_path = self.get_maya_settings().project_path.get()
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
@@ -1057,7 +1056,7 @@ class MusterSubmitGroup(flow.Object):
 
         job_ids = self._submit_job(
             muster, project_name, project_tools_path, dept, 
-            scene_object, vrak_object, output_path, maya_project_path, 
+            scene_object, vrak_object, render_folders, maya_project_path,
             settings, environment, template_params
         )
         
@@ -1074,7 +1073,7 @@ class MusterSubmitGroup(flow.Object):
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            scene_object, vrak_object, output_path, maya_project_path,
+            scene_object, vrak_object, render_folders, maya_project_path,
             settings_dict, environment, muster_template_params
         ):
         '''

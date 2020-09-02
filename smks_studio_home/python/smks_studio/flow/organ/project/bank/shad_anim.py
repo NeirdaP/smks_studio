@@ -13,35 +13,19 @@ from smks_kabaret.flow import SmksObject
 
 # kabaret.flow.objects imports
 
-from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction,\
-    MayaToolActionScript, SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaToolActionScript
 
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
-from ...file.alembic import AlembicArchive
-from ...file.rumba import RumbaNode
+from smks_studio.flow.common.file.alembic import AlembicArchive
+from smks_studio.flow.common.file.rumba import RumbaNode
 from ...event_log import EventLog
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
+from smks_studio.utils.python import get_call_script
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     SingleRunningJobs, RunJobAction
-
-
-def init_shad_anim(worker, log_filename, maya_settings, setup_scene, bksn_set_name, shad_anim_scene):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-
-    NB_STEPS = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Initializing Shad Anim.')
-    assets_module.init_shad_anim(
-        maya_settings, setup_scene, bksn_set_name, shad_anim_scene, worker.message
-    )
-
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_shad_anim()
 
 
 class InitShadAnimJob(MayaLocalJob):
@@ -52,34 +36,34 @@ class InitShadAnimJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._shad_anim.scene.get_environment_namespace()
 
-    def _build_script(self):
+    def run_job(self, worker):
         # do what you want to get the value of parameters:
         setup_scene = self.get_setup_scene()
-        shad_anim_scene = self.get_shad_anim_scene()
+        shad_anim_scene = self._task_group.shad_anim.scene
+        shad_scene_path = shad_anim_scene.path()
         bksn_set_name = self.get_bksn_set_name()
 
         maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_shad_anim, 
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            setup_scene=setup_scene,
-            bksn_set_name=bksn_set_name,
-            shad_anim_scene=shad_anim_scene,
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+        NB_STEPS = 3
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, NB_STEPS, 'Initializing Shad Anim.')
+
+        shad_anim_scene.add_to_versioning()
+        assets_module.init_shad_anim(
+            maya_settings, setup_scene, bksn_set_name, shad_scene_path, worker.message
         )
-        return def_script+'\n'+call_script
-    
+        shad_anim_scene.do_publish("Initialize", True)
+
     def get_setup_scene(self):
         return self._task_group.shad_anim.asset.setup.scene.get_valid_filename()
 
     def get_bksn_set_name(self):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
-
-    def get_shad_anim_scene(self):
-        return self._task_group.shad_anim.scene.filename.get()
 
     def get_maya_settings(self):
         return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
@@ -332,7 +316,7 @@ def supa_check_shad_anim(message, status, bksn_set_name):
         set_success()
             
             
-class CheckSceneClientAction(MayaToolActionScript):
+class CheckSceneClientAction(flow.Action):
 
     _shad_anim = flow.Parent(2)
 
@@ -369,7 +353,7 @@ class ActorStaticCache(AlembicArchive):
         return self._actor_parent.asset.name() + '-Static_Cache.abc'
 
     def _fill_ui(self, ui):
-        ui['hidden'] = not self.exists.get() and not self.is_reversionned.get() \
+        ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
                        or not self._actor_parent.use_static_cache.get()
 
 
@@ -444,13 +428,14 @@ class ShadAnim(AssetTask):
     def make_for_anim(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
         from smks_studio.flow.organ.organ_procs.assets import maya
         import smks_studio.flow.organ.organ_procs.assets as assets_module
-        import smks_studio.flow.organ.organ_procs.utils as utils
 
         got_bake_stuff = True
 
         assets_module.reap_references(worker.message)
         if after_reap_script:
-            utils.exec_hook(after_reap_script, {'flow_shad_anim': self})
+            _globals = globals()
+            _globals["__path__"] = dir(after_reap_script)
+            exec(open(after_reap_script).read(), {"flow_shad_anim": self}, _globals)
         else:
             worker.message("/!\\ No HOOK /!\\ ")
 
@@ -496,7 +481,6 @@ class ShadAnim(AssetTask):
                         bksn_static_set_name,  static_cache, static_cache_write_path,
                         after_reap_script, also_validate):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
-        from smks_studio.flow.organ.organ_procs import utils
 
         NB_STEPS = 10
 
@@ -511,8 +495,10 @@ class ShadAnim(AssetTask):
         has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
         if not has_bake_stuff and not has_static_stuff:
-            utils.trash_file(for_anim_scene, worker.message)
-            utils.trash_file(static_cache, worker.message)
+            if self.for_anim_scene.is_versioned():
+                self.for_anim_scene.trash_work.run(self.for_anim_scene.trash_work.OK)
+            if self.static_cache.is_versioned():
+                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
             raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
 
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
@@ -520,15 +506,14 @@ class ShadAnim(AssetTask):
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
-        utils.publish_file(for_anim_scene, 'Updated from Anim', also_validate, worker.message)
+        self.for_anim_scene.do_publish('Updated from Anim', also_validate)
         if has_static_stuff:
-            utils.publish_file(static_cache, '(Re)Baked', also_validate, worker.message)
+            self.static_cache.do_publish('(Re)Baked', also_validate)
             worker.action.set_use_static_cache(True)
         else:
-            utils.trash_file(static_cache, worker.message)
-        utils.publish_file(rumba_node, 'Updated from Anim', also_validate, worker.message)
-        worker.action.on_validated_for_anim()
-    
+            if self.static_cache.is_versioned():
+                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
+
     def get_maya_context(self):
         return self.tools
             

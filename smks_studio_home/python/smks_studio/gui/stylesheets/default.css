@@ -62,6 +62,7 @@ QDateTimeEdit[error="true"] QToolTip{
     border-color: red;
     border-width: 1px;
     background-color: #FFAAAA;
+    color: black;
 }
 
 QLineEdit:read-only{

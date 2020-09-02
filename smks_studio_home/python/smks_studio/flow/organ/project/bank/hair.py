@@ -1,9 +1,7 @@
 """
 Hair Module
 """
-
-
-# lib imports
+import os
 
 import kabaret.flow as flow
 
@@ -11,16 +9,15 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
 
-from ...utils.flow_utils import ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
 from ...objectslib import cases
-from .shad_render import VrakTaskStage
+
 
 # smks_studio.organ imports
-
-import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
@@ -66,7 +63,7 @@ class InitializeHairAction(flow.Action):
 
         scene = self._scene
 
-        if scene.exists.get():
+        if os.path.exists(scene.path()):
             self.message.set('Scene already exists...')
             return ['Reset Scene', 'Cancel']
         return super(InitializeHairAction, self).get_buttons()
@@ -78,7 +75,7 @@ class InitializeHairAction(flow.Action):
 
         scene = self._scene
 
-        if scene.exists.get():
+        if os.path.exists(scene.path()):
             return True
         return False
 
@@ -90,15 +87,15 @@ class InitializeHairAction(flow.Action):
             return self.get_result()
 
         scene = self._scene
-        if not scene.exists.get() or 'Reset Scene' in button:
-            import smks_studio.flow.organ.organ_procs.utils as utils
-
+        if not os.path.exists(scene.path()) or 'Reset Scene' in button:
             self._hair.log.add_entry('Initialize', 'Hair Scene Initialization.')
             env = self.root().project().get_environment("Maya")
             filename = scene.filename.get()
             file_content = env.empty_file_content(filename)
-            utils.ensure_file_content(filename, file_content, add_to_reversion=True,
-                                      force=button and 'Reset' in button)
+            scene.add_to_versioning()
+
+            with open(filename, 'w') as fd:
+                fd.write(file_content)
             scene.touch()
 
         return self.get_result(goto=self._hair.oid())
@@ -154,7 +151,7 @@ class Hair(AssetTask):
     open_hair = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     scene = flow.Child(HairMayaScene)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

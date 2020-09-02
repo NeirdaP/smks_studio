@@ -1,6 +1,4 @@
-# lib imports
-
-# kabaret.flow imports
+import os
 
 import kabaret.flow as flow
 
@@ -13,9 +11,9 @@ from .for_cfx import InitForCFXSceneGroup, ForCFXScene
 from ..casted_task import CastedTask
 # smks_studio.flow.organ imports
 from ....event_log import EventLog
-from ....utils.html import HtmlInfoLine
+from smks_studio.utils.html import HtmlInfoLine
 
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
 
 class OnValidateCfxSceneParams(SmksObject):
@@ -31,11 +29,14 @@ class InitCFXAction(SmksAction):
 
     _cfx = flow.Parent()
 
+    def allow_context(self, context):
+        return False
+
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        if self._cfx.cfx.exists.get():
+        if os.path.exists(self._cfx.cfx.path()):
             self.message.set("You're about to <font color='white'><b>reset</b></font> CFX scene")
         else:
             self.message.set("You're about to initialize CFX scene")
@@ -53,7 +54,7 @@ class UpdateCFXAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.for_cfx.exists.get()
+        return os.path.exists(self._cfx.for_cfx.path())
 
     def needs_dialog(self):
         return True
@@ -74,7 +75,7 @@ class UpdateCFXCacheAction(SmksAction):
     _cfx = flow.Parent()
 
     def allow_context(self, context):
-        return self._cfx.cfx.exists.get()
+        return os.path.exists(self._cfx.cfx.path())
 
     def needs_dialog(self):
         return True
@@ -112,6 +113,8 @@ class CastedAssetCFXTask(CastedTask):
     ICON = 'cfx'
     _shot = flow.Parent(3)
 
+    obsolete = flow.Label("<h3><b> Obsolete Task </b></h3>")
+
     with flow.group('config'):
         active = flow.Param(False).ui(editor="bool")
         preroll = flow.Param(50)
@@ -125,10 +128,10 @@ class CastedAssetCFXTask(CastedTask):
     update_cfx_cache = flow.Child(UpdateCFXAction).ui(hidden=True)
 
     cfx = flow.Child(CFXScene)
-    blast = flow.Child(CFXPlayBlastGroup)
+    blast = flow.Child(CFXPlayBlastGroup).ui(hidden=True)
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
-    cfx_export = flow.Child(CFXExportCache)
-    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
+    cfx_export = flow.Child(CFXExportCache).ui(hidden=True)
+    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams).ui(hidden=True)
 
     last_init_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
     last_export_job = flow.Child(GoToLastExportJobAction).ui(hidden=True)
@@ -137,7 +140,10 @@ class CastedAssetCFXTask(CastedTask):
     init_cfx = flow.Child(InitCFXSCeneGroup).ui(hidden=True)
     export_cfx = flow.Child(ExportCFXGroup).ui(hidden=True)
     
-    log = flow.Child(EventLog).ui(hidden=True)    
+    log = flow.Child(EventLog).ui(hidden=True)
+
+    def summary(self):
+        return "Obsolete"
     
     def compute_child_value(self, child_value):
         if child_value is self.cfx_set_name:
@@ -165,15 +171,15 @@ class CastedAssetCFXTask(CastedTask):
 
         if not has_cfx:
             ret.add(no_cfx_txt or 'No Cfx requested for this asset.')
-            if self.cfx_export.exists.get():
+            if os.path.exists(self.cfx_export.path()):
                 ret.add('[FORCED]').red().bold()
                 
         else:
             b = [True, True]
-            if not self.for_cfx.exists.get():
+            if not os.path.exists(self.for_cfx.path()):
                 ret.add('For CFX scene missing').red().bold()
                 b[0] = False
-            if not self.cfx.exists.get():
+            if not os.path.exists(self.cfx.path()):
                 ret.add('CFX scene missing').red().bold()
                 b[1] = False
             if False not in b:
@@ -204,4 +210,3 @@ class CastedAssetCFXTask(CastedTask):
         if rvs_file == self.cfx_export:
             if self.on_validate_cfx_options.update_shot_cook.get():
                 self.log.add_entry('Validate Cfx Archive', 'Update cook')
-                self.update_cook()

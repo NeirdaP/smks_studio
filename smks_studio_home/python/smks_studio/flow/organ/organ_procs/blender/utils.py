@@ -1,5 +1,4 @@
 import os
-import logging
 
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']

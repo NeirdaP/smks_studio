@@ -6,25 +6,22 @@ This section has been built around Nuke
 # lib imports
 
 import os
-import json
-import logging
-import contextlib
 
 import kabaret.flow as flow
 
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 
 from .shot_task import ShotTask
-from .render import RenderLayers, RenderLayer, RenderChoice, LayerChoice
+from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
 from ...event_log import EventLog
-from ...file.browsing.browser import Browser
-from ...file.photoshop import PhotoshopDocument
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.photoshop import PhotoshopDocument
 
-from smks_studio.flow.organ.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
 
 # smks_studio.flow.organ imports
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
 
 class CompInputChoices(flow.values.MultiChoiceValue):
@@ -78,7 +75,7 @@ class CompRenderedSequences(Browser):
         return self.comp.layers.path()
 
 
-class CompRenderLayer(RenderLayer):
+class CompRenderFolder(RenderFolder):
 
     @classmethod
     def get_layer_folder_prefix_for_shot(cls, shot):
@@ -95,21 +92,11 @@ class CompRenderLayer(RenderLayer):
         return self.render.muster_render_jobs.submit.sequence_settings.extension.resolved()
 
 
-class CompRenderLayers(RenderLayers):
+class CompRenderFolders(RenderFolders):
 
     @classmethod
     def mapped_type(cls):
-        return CompRenderLayer
-
-    def mapped_names(self, page_num=0, page_size=None):
-        path = self.path()
-        if not os.path.isdir(path):
-            return []
-
-        prefix = CompRenderLayer.get_layer_folder_prefix_for_layers(self)
-        prefix_len = len(prefix)
-        lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
-        return [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
+        return CompRenderFolder
 
 
 class GoToRenderSettingsAction(flow.Action):
@@ -139,7 +126,7 @@ class InitializeCompAction(RunJobAction):
         return self._comp.document.init_jobs
 
     def needs_dialog(self):
-        if self._comp.document.exists.get():
+        if os.path.exists(self._comp.document.path()):
             self.message.set('Compo Scene Already exists...<br/>dummy...')
         return True
 
@@ -147,7 +134,7 @@ class InitializeCompAction(RunJobAction):
         return [self.CANCEL, self.FORCE]
 
     def run(self, button):
-        if button == self.FORCE or not self._comp.document.exists.get():
+        if button == self.FORCE or not os.path.exists(self._comp.document.path()):
             self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
             self._comp.document.add_to_reversion.run("")
             self._comp.document.touch()
@@ -233,9 +220,6 @@ class InitCompJob(OrganLocalJob):
         log_path = os.path.normpath(
             comp_path + '/.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
-
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
 
     def run_job(self, worker):
         if self.reset.get():
@@ -353,8 +337,8 @@ class PrintComp(ShotTask):
 
     document = flow.Child(ShotTaskPSDocument)
 
-    layers = flow.Child(CompRenderLayers).ui(expanded=False)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    layers = flow.Child(CompRenderFolders).ui(expanded=False)
+    publish = flow.Child(PublishAll)
 
     log = flow.Child(EventLog).ui(hidden=True)
     
@@ -367,9 +351,6 @@ class PrintComp(ShotTask):
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary
-
-    def _sync_with_disk(self, logger, recursive=False):
-        self.muster_render_jobs._sync_from_last_job(logger)
 
     @classmethod
     def departments(cls):

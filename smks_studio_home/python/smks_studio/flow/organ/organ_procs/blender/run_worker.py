@@ -1,17 +1,15 @@
 if __name__ == '__main__':
-    from threading import Timer
     import sys
     import os
 
     for path in os.getenv("PYTHONPATH", "").split(";"):
         sys.path.append(path)
-    from smks_studio.flow.organ.utils.python.install_env import install_blender_environment
+    from smks_studio.utils.python.install_env import install_blender_environment
 
     install_blender_environment()
 
     import os
     import logging
-    from importlib import import_module
 
     script_path = os.path.join(os.path.dirname(__file__), "worker.py")
     import importlib.util

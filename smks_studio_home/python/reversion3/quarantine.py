@@ -228,7 +228,7 @@ def do_rvs_item(repo_dir, name, is_dir, dry):
             #print('      ', os.path.exists(os.path.join(named_repo.path, acq_dir, acq_name)))
             qrtn.acquire(named_repo, acq_dir, acq_name, isdir=True)
     except:
-        print('WARING: Error checking reversionned %s/%s' % (repo_dir, name))
+        print('WARING: Error checking reversioned %s/%s' % (repo_dir, name))
         print('Skipped file...')
 
 def clean_up_quarentined_version(version_path, versions_to_clean, dry):

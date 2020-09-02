@@ -1,18 +1,13 @@
-import os
-import datetime
-
 # lib imports
 import kabaret.flow as flow
-
-from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
 from ...task import Task
-from ...file.maya import MayaScene
-from ...file.reversion_file import ReVersionHistoryEntry
+from smks_studio.flow.common.file.maya import MayaScene
+from smks_studio.flow.common.file.versioning import VersionHistoryEntry
 
-from ...action.maya_client_actions import (
+from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, UseCurrentSceneAsWorkAction
 )
 
@@ -40,7 +35,7 @@ class MayaContextForRevision(MayaContext):
             super(MayaContextForRevision, self).compute_child_value(child_value)
 
 
-class AssetReVersionHistoryEntry(ReVersionHistoryEntry):
+class AssetVersionHistoryEntry(VersionHistoryEntry):
 
     _file = flow.Parent(3)
     _maya_context = flow.Child(MayaContextForRevision)
@@ -54,7 +49,7 @@ class MayaTaskScene(MayaScene):
     _asset_task = flow.Parent()
 
     def version_entry_type(self):
-        return AssetReVersionHistoryEntry
+        return AssetVersionHistoryEntry
     
     def path_basename(self):
         ext = self.path_extension()

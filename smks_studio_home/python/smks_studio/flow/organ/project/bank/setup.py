@@ -13,52 +13,27 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import (
+from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, OpenLibraryBrowserAction,
-    SupaSaveClientAction, AddToBKSNAction, RemoveFromBKSNAction,
+    AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction
 )
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from ...objectslib import cases
 
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.python import get_call_script
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
 # smks_studio.organ imports
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
-def init_setup(worker, log_filename, maya_settings, setup_scene, mod_scene):
-    import os
-    from smks_studio.flow.organ.organ_procs import assets as assets_module
-    from smks_studio.flow.organ.organ_procs import utils as utils
-
-    worker.set_log_filename(log_filename)
-
-    worker.message('INIT SETUP:')
-    worker.message('    scene exists: %r' % (os.path.exists(setup_scene),))
-
-    nb_steps = 3
-    step = 0
-
-    step += 1
-    worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
-    assets_module.init_setup_scene_with_mod(
-        maya_settings, setup_scene,
-        mod_scene, worker.message
-    )
-
-    step += 1
-    worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
-    utils.publish_file(setup_scene, 'Initialized', True, worker.message)
-
-
 def init_setup_with_body_template(worker, log_filename, maya_settings, setup_scene, body_template_scene,
                                   publish_message):
     from smks_studio.flow.organ.organ_procs import assets as assets_module
-    from smks_studio.flow.organ.organ_procs import utils as utils
 
     worker.set_log_filename(log_filename)
     
@@ -91,25 +66,33 @@ class InitSetupWithModJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._setup.scene.get_environment_namespace()
 
-    def _build_script(self):
-        setup_scene = self.get_setup_scene()
+    def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+
+        setup_scene = self._setup.scene
         mod_scene = self.get_mod_scene()
 
         maya_settings = self.get_maya_settings()
 
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_setup,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            setup_scene=setup_scene,
-            mod_scene=mod_scene,
-        )
-        return def_script + '\n' + call_script
+        worker.set_log_filename(self.get_log_filename())
 
-    def get_setup_scene(self):
-        return self._setup.scene.filename.get()
+        worker.message('INIT SETUP:')
+
+        nb_steps = 3
+        step = 0
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Initializing scene.')
+
+        setup_scene.add_to_versioning()
+        assets_module.init_setup_scene_with_mod(
+            maya_settings, setup_scene.path(),
+            mod_scene, worker.message
+        )
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Publishing Scene.')
+        setup_scene.do_publish('Initialized', True)
 
     def get_mod_scene(self):
         return self._setup.asset.mod.scene.get_valid_filename()
@@ -188,7 +171,7 @@ class InitializeSetupAction(RunJobAction):
     RESET = OK_FORCE
 
     def get_buttons(self):
-        if self._scene.exists.get():
+        if os.path.exists(self._scene.path()):
             self.message.set('Setup scene exists.\nConfirm initialization ?')
             return [self.CANCEL, self.OK_FORCE]
         self.message.set('Initialize Setup From')
@@ -210,7 +193,7 @@ class InitializeSetupAction(RunJobAction):
         if button == self.CANCEL:
             return
 
-        if self._scene.exists.get() and button != self.OK_FORCE:
+        if os.path.exists(self._scene.path()) and button != self.OK_FORCE:
             return
 
         if self.source.get() == SetupSourceChoice.EMPTY:
@@ -223,20 +206,22 @@ class InitializeSetupAction(RunJobAction):
         return self.get_result(goto=self._setup.oid())
 
     def do_empty(self, force=False):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
-        if not force and self._scene.exists.get():
+        if not force and os.path.exists(self._scene.path()):
             return
 
         scene = self._scene
         env = self.root().project().get_environment("Maya")
         filename = scene.filename.get()
         file_content = env.empty_file_content(filename)
-        utils.ensure_file_content(filename, file_content, add_to_reversion=True, force=force)
+        scene.add_to_versioning()
+
+        with open(filename, 'w') as fd:
+            fd.write(file_content)
+
         scene.touch()
 
     def do_init_from_mod(self, force=False):
-        if not force and self._scene.exists.get():
+        if not force and os.path.exists(self._scene.path()):
             return
 
         mod_filename = self._asset.mod.scene.filename.get()
@@ -328,8 +313,8 @@ class ExportIntoSetupAction(RunJobAction):
         message = ["You are about to export the current scene into %r" % os.path.basename(self._setup.scene.path())]
 
         destination = self._setup.scene
-        if destination.exists.get():
-            if destination.is_reversionned.get():
+        if os.path.exists(destination.path()):
+            if destination.is_versioned():
                 locker, has_lock = self._setup.scene.get_lock_infos()
                 if locker:
                     if not has_lock:
@@ -443,11 +428,8 @@ class SetupUnitTest(MayaLocalJob):
     _setup = flow.Parent()
 
     def run_job(self, worker):
-        import os
         import logging
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -463,9 +445,6 @@ class SetupUnitTest(MayaLocalJob):
         self._setup.tools.supa_save.validate.set(True)
         self._setup.tools.supa_save.run(self._setup.tools.supa_save.OK)
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
 
 class Setup(AssetTask):
 
@@ -477,7 +456,7 @@ class Setup(AssetTask):
 
     body_template = flow.Child(BodyTemplateTask)
     scene = flow.Child(SetupMayaTaskScene)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
@@ -509,7 +488,7 @@ class Setup(AssetTask):
 
         if self.on_validate_options.update_shad_render.get():
             shad_render = self.asset.shad_render
-            if not shad_render.stage.exists.get():
+            if not os.path.exists(shad_render.stage.path()):
                 self.log.add_entry('Validate', 'Shad Render Stage does not exists, submitting initialization.')
                 shad_render.initialize.do_init_from_setup()
             else:
@@ -531,8 +510,6 @@ class Setup(AssetTask):
         return summary
 
     def unit_test(self):
-        import os
-        import subprocess
         import logging
 
         logger = logging.getLogger('kabaret.organ.mod.test')

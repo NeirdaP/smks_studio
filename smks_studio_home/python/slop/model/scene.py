@@ -287,7 +287,8 @@ class Item(object):
         if self._entity is not None:
             self._entity.forget()
             self._entity = None
-            
+
+
 class Scene(object):
 
     def __init__(self, stage):

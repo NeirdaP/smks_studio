@@ -1,31 +1,28 @@
 """
- .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 
 # lib imports
 import os
-import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
-
 # smks_studio.flow.organ imports
-from smks_studio.flow.organ.action.edit_action import EditAction
-from smks_studio.flow.organ.action.maya import MayaEdit
-from smks_studio.flow.organ.action.maya_client_actions import MayaContext
-from smks_studio.flow.organ.action.max import MaxEdit
-from smks_studio.flow.organ.action.rumba import RumbaEdit
-from smks_studio.flow.organ.action.krita import KritaEdit
-from smks_studio.flow.organ.action.blender import BlenderEdit
-from smks_studio.flow.organ.action.resolve import ResolveEdit
-from smks_studio.flow.organ.action.afterfx import AfterFXEdit
-from smks_studio.flow.organ.action.vrak import VrakEdit
-from smks_studio.flow.organ.action.nuke import NukeEdit, NukeXEdit
-from smks_studio.flow.organ.action.nuke_client_actions import NukeContextTools
-from smks_studio.flow.organ.action.natron import NatronEdit
+from smks_studio.flow.common.action.edit_action import EditAction
+from smks_studio.flow.common.action.maya import MayaEdit
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.max import MaxEdit
+from smks_studio.flow.common.action.rumba import RumbaEdit
+from smks_studio.flow.common.action.krita import KritaEdit
+from smks_studio.flow.common.action.blender import BlenderEdit
+from smks_studio.flow.common.action.resolve import ResolveEdit
+from smks_studio.flow.common.action.afterfx import AfterFXEdit
+from smks_studio.flow.common.action.vrak import VrakEdit
+from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
+from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
+from smks_studio.flow.common.action.natron import NatronEdit
 from smks_studio.flow.organ.muster import OpenMusterConsoleAction
-from smks_studio.flow.organ.file.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
+from smks_studio.flow.common.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
 
 
 class EmptyMayaContext(MayaContext):
@@ -46,9 +43,6 @@ class OpenEmptyMayaAction(MayaEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyRumbaAction(RumbaEdit):
     _empty_maya_context = flow.Child(EmptyMayaContext)
@@ -61,9 +55,6 @@ class OpenEmptyRumbaAction(RumbaEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyMaxAction(MaxEdit):
 
@@ -71,9 +62,6 @@ class OpenEmptyMaxAction(MaxEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class EmptyNukeContext(NukeContextTools):
@@ -91,9 +79,6 @@ class OpenEmptyNukeAction(NukeEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
     def _get_context_node(self, button):
         return self._empty_nuke_context
 
@@ -103,9 +88,6 @@ class OpenEmptyNukeXAction(NukeXEdit):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     def _get_context_node(self, button):
         return self._empty_nuke_context
@@ -121,9 +103,6 @@ class OpenEmptyNatronAction(NatronEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmpytPDPlayer(PDPlayer):
 
@@ -134,9 +113,6 @@ class OpenEmpytPDPlayer(PDPlayer):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class OpenEmptyDJV(DJVPlayer):
@@ -149,9 +125,6 @@ class OpenEmptyDJV(DJVPlayer):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyResolveAction(ResolveEdit):
 
@@ -163,9 +136,6 @@ class OpenEmptyResolveAction(ResolveEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyAEAction(AfterFXEdit):
 
@@ -173,9 +143,6 @@ class OpenEmptyAEAction(AfterFXEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable, '-m']
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class TextPadEditor(EditAction):
@@ -189,9 +156,6 @@ class TextPadEditor(EditAction):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class SublimeTextEditor(EditAction):
     LABEL = 'SublimeText'
@@ -200,9 +164,6 @@ class SublimeTextEditor(EditAction):
     @classmethod
     def get_default_executable(cls, button):
         return r'I:\bin\SublimeText\current\sublime_text.exe'
-
-    def _get_edited_path(self, button):
-        return ''
 
     def _get_edited_object(self):
         return None
@@ -221,9 +182,6 @@ class _NoArgExecution(EditAction):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class _NullableNoArgExecution(_NoArgExecution):
     EXES = ()
@@ -240,9 +198,6 @@ class _NullableNoArgExecution(_NoArgExecution):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     def get_environment_dict(self, button, for_rendering=False):
         return os.environ
@@ -305,8 +260,8 @@ class OpenKritaAction(_NullableNoArgExecution):
 
 class OpenBlenderAction(BlenderEdit):
 
-    def _get_edited_path(self, button):
-        return ''
+    def _get_edited_object(self):
+        return None
 
 
 class OpenZbrushAction(_NullableNoArgExecution):
@@ -320,9 +275,6 @@ class OpenSubstanceAction(EditAction):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     @classmethod
     def get_default_executable(cls, button):
@@ -338,9 +290,6 @@ class OpenMariAction(EditAction):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     def get_default_executable(cls, button):
         return r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe'
@@ -396,9 +345,6 @@ class OpenKabaretAction(EditAction):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
     def get_environment_dict(self, button, for_rendering=False):
         import sys
         result = super(OpenKabaretAction, self).get_environment_dict(button, for_rendering)
@@ -428,9 +374,6 @@ class OpenEmptyVrakAction(VrakEdit):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class OpenMusterAction(OpenMusterConsoleAction):

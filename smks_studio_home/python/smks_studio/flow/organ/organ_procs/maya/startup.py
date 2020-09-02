@@ -11,110 +11,15 @@ _MWW = None
 _SESSION = None
 
 
-def exec_instruction(instruction_string, locals):
-    exec(instruction_string, globals(), locals)
-
-
 def install_kabaret_ui_client():
     import maya.utils
-    from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
-    try:
-        from shiboken import wrapInstance
-    except ImportError:
-        from shiboken2 import wrapInstance
-    from qtpy import QtCore, QtWidgets
 
     from kabaret.app.session import KabaretSession
-    from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
-    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView as _FlowContextView, FlowView
-
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
+    from .kabaret_gui import MayaFlowContextView, MayaWindowManager
+
     global _SESSION
-
-    class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
-
-        def __init__(self, dock_closed_callback, view, parent=None):
-            super(MayaDock, self).__init__(parent)
-            self.setLayout(QtWidgets.QVBoxLayout())
-            self.view = view
-            self.setWidget(view)
-            self.workspace_control = ""
-            self._delete_callback = dock_closed_callback
-
-        def __del__(self):
-            self.save_ui()
-
-        def setWidget(self, widget):
-            child = self.layout().takeAt(0)
-            while child:
-                child.deleteLater()
-                child = self.layout().takeAt(0)
-            self.layout().addWidget(widget)
-
-        def save_ui(self):
-            settings = QtCore.QSettings()
-            settings.setValue("kabaret/%s/showRepr" % self.workspace_control, self.showRepr())
-
-        def show_dock(self):
-            from maya import OpenMayaUI as omui
-            import maya.cmds as cmds
-
-            self.show(dockable=True, area='left', floating=False, width=150)
-
-            if int(cmds.about(version=True)) > 2015:
-                self.workspace_control = self.objectName() + "WorkspaceControl"
-                workspaces = cmds.lsUI(type='workspaceControl')
-                sibling_workspace = ''
-
-                if cmds.workspaceControl(self.workspace_control, q=True, exists=True):
-                    for workspace in workspaces:
-                        if not cmds.workspaceControl(workspace, q=True, exists=True):
-                            continue
-                        if not cmds.workspaceControl(workspace, q=True, visible=True):
-                            continue
-                        if 'main' in workspace.lower() or 'supa' in workspace.lower():
-                            sibling_workspace = workspace
-                            break
-                    if sibling_workspace:
-                        cmds.workspaceControl(self.workspace_control, e=True,
-                                              dockToPanel=[sibling_workspace, 'left', True])
-
-            settings = QtCore.QSettings()
-            showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
-            if showRepr and 'left' not in showRepr:
-                exec_instruction('self.' + showRepr, {'self': self})
-            return self
-
-        def moveEvent(self, event):
-            super(MayaDock, self).moveEvent(event)
-            self.save_ui()
-
-        def resizeEvent(self, event):
-            super(MayaDock, self).resizeEvent(event)
-            self.save_ui()
-
-        def floatingChanged(self, isFloating):
-            self.save_ui()
-
-        def dockCloseEventTriggered(self):
-            self.save_ui()
-            self.delete_instances()
-
-        def delete_instances(self):
-            import maya.cmds as cmds
-
-            if int(cmds.about(version=True)) > 2015:
-                if self.workspace_control:
-                    cmds.deleteUI(self.workspace_control, control=True)
-            self.setParent(None)
-            self._delete_callback(self, self.view)
-
-    class FlowContextView(_FlowContextView):
-
-        @classmethod
-        def view_type_name(cls):
-            return FlowView.view_type_name()
 
     class SmksMayaSession(KabaretSession):
 
@@ -138,36 +43,6 @@ def install_kabaret_ui_client():
             'llt',
             'max'
         )
-
-        class MayaWindowManager(MainWindowManager):
-
-            def __init__(self, session):
-                MainWindowManager.__init__(self, session, self.find_main_window(), True)
-
-            def find_main_window(self):
-                from maya import OpenMayaUI as omui
-                from qtpy import QtWidgets
-
-                main_window_ptr = omui.MQtUtil.mainWindow()
-                main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
-                return main_window
-
-            def dock_closed(self, dock, view):
-                view.about_to_delete()
-                self._docks.remove(dock)
-                dock.deleteLater()
-
-            def create_docked_view_dock(self, view, hidden=False, area=None):
-                dock = MayaDock(self.dock_closed, view, self.main_window)
-                dock.setObjectName('Kabaret_%i' % (len(self._docks),))
-                dock.setWindowTitle("Kabaret Context")
-
-                # Auto tabify views of matching type name:
-                self._docks.append(dock)
-                dock.show_dock()
-                if hidden:
-                    dock.hide()
-                return dock
 
         @classmethod
         def file_modification_date(cls, path):
@@ -201,6 +76,8 @@ def install_kabaret_ui_client():
             import maya.cmds as cmds
             import time
             import functools
+
+            from qtpy import QtCore
 
             file_path = cmds.file(q=True, sn=True)
             if file_path:
@@ -238,7 +115,6 @@ def install_kabaret_ui_client():
 
         def call_save_reminder(self, reminder_number):
             import functools
-            import time
             import maya.cmds as cmds
 
             if reminder_number == 3:
@@ -284,7 +160,7 @@ def install_kabaret_ui_client():
                 raise
 
         def register_view_types(self):
-            self.register_view_type(FlowContextView)
+            self.register_view_type(MayaFlowContextView)
 
             try:
                 from browser_view.view import BrowserView
@@ -296,6 +172,10 @@ def install_kabaret_ui_client():
 
         def start(self):
             from qtpy import QtCore
+
+            if not self.main_window_manager:
+                self.main_window_manager = MayaWindowManager(self)
+                self.main_window_manager.install()
 
             view = show_kabaret_context()
             if self.kabaret_context:
@@ -381,9 +261,8 @@ def install_env():
 
 def generic_init():
     import sys
-    import time
     import maya.cmds  # @UnresolvedImport
-    from smks_studio.flow.organ.utils.python.install_env import install_maya_python_environment
+    from smks_studio.utils.python.install_env import install_maya_python_environment
 
     install_maya_python_environment()
 
@@ -414,13 +293,10 @@ def show_kabaret_context(*args):
     session = _SESSION
     if not _SESSION:
         install_kabaret_ui_client()
-        return
-    if not session.main_window_manager:
-        session.main_window_manager = session.MayaWindowManager(session)
-        session.main_window_manager.install()
     view = session.find_view(FlowView.view_type_name(), create=True)
-    view.show()
-    view.parentWidget().show()
+    if view:
+        view.show()
+        view.parentWidget().show()
     return view
 
 
@@ -428,6 +304,6 @@ def restart_and_show_kabaret(*args):
     global _SESSION
 
     if not _SESSION:
-        install_kabaret_ui_client()
+        return install_kabaret_ui_client()
     _SESSION.cmds.Flow.reload_project(os.environ['KABARET_ENVIRONMENT_OID'])
     return show_kabaret_context()

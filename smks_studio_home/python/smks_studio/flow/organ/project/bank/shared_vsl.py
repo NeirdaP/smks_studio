@@ -5,9 +5,9 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
-from ...file.file import Folder
-from ...file.path import FolderMixin
-from ...file.vrak import VSLFile
+from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.vrak import VSLFile
 
 
 class GenericExtraVSL(VSLFile):

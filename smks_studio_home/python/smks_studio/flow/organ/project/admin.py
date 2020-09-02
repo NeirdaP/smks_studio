@@ -4,7 +4,6 @@ Admin module
 
 # lib imports
 import os
-import getpass
 
 # kabaret.flow imports
 
@@ -14,9 +13,9 @@ from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
-from ..action.edit_action import TextEditorsAction
-from ..file.file import File
-from ..file.video import ConversionParameters
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.video import ConversionParameters
 
 
 def map_linux_path(path):
@@ -488,6 +487,20 @@ class HomeSettings(SmksObject):
             flow_cmds.update_project_info(project_name, dict(settings=dict(color=self.color.get())))
 
 
+class VersioningSystemChoice(flow.values.ChoiceValue):
+
+    REVERSION, VERSA = 'Reversion/Fuse', 'Versa'
+
+    CHOICES = [REVERSION, VERSA]
+
+    DEFAULT = REVERSION
+
+
+class VersioningSettings(SmksObject):
+
+    system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
+
+
 class Admin(SmksObject):
 
     ICON = 'settings'
@@ -499,6 +512,7 @@ class Admin(SmksObject):
     reversion = flow.Child(ReversionAdmin)
     organ = flow.Child(OrganActions)
     conversion_presets = flow.Child(ConversionPresets)
+    versioning_system = flow.Child(VersioningSettings)
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType

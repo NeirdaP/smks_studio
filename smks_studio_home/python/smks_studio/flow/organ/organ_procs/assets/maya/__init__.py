@@ -1,15 +1,21 @@
 """
 This module contains some wrapper of maya cmds function
 """
+
 from __future__ import absolute_import  # this modules name "maya" clashes w/ "maya.cmds" from mayapy...
+
 import contextlib
 import os
+import logging
 
 from six import text_type as unicode
 
-from .. import utils
-
-import logging
+try:
+    import maya.cmds as cmds
+    import maya.mel as maya_mel
+except ImportError:
+    cmds = None
+    maya_mel = None
 
 
 def alembic_progress(percent_progress):
@@ -19,24 +25,22 @@ def alembic_progress(percent_progress):
 _ALEMBIC_PROGRESS = alembic_progress
 
 
-def is_mayapy(messager):
-    try:
-        import maya.cmds
-    except ImportError:
-        import traceback
-        trace_msg = traceback.format_exc()
-        messager('This is not mayapy!!! (see the trace below to find out why maya.cmds is not available)')
-        messager(trace_msg)
-        return False
-    return True
-
-
 _to_unit = {
     15: 'game', 24: 'film', 25: 'pal',
     30: 'ntsc', 48: 'show', 50: 'palf',
     60: 'ntscf',
 }
 _to_rate = dict([(value, key) for key, value in _to_unit.items()])
+
+
+def is_mayapy(messager):
+    if not cmds:
+        import traceback
+        trace_msg = traceback.format_exc()
+        messager('This is not mayapy!!! (see the trace below to find out why maya.cmds is not available)')
+        messager(trace_msg)
+        return False
+    return True
 
 
 def get_maya_time_unit(frame_rate):
@@ -106,7 +110,10 @@ FETCHED MAYA SETTINGS
     if proj_path is None:
         messager('   Warning: Maya Project Path not found in settings.')
     else:
-        utils.ensure_dir_exists(proj_path, add_to_reversion=False, messager=messager)
+        try:
+            os.makedirs(proj_path)
+        except OSError:
+            pass
         maya.mel.eval('setProject("%s")' % proj_path)
 
     color_config = settings.get("ocio_config_file")
@@ -130,7 +137,10 @@ FETCHED MAYA SETTINGS
     if user_away_path is None:
         messager('   Warning: User Away Path not found in settings.')
     else:
-        utils.ensure_dir_exists(user_away_path, add_to_reversion=False, messager=messager)
+        try:
+            os.makedirs(proj_path)
+        except OSError:
+            pass
 
 
 def apply_vray_settings(settings, messager):
@@ -143,47 +153,36 @@ FETCHED MAYA SETTINGS
 ---------------------
 ---------------------
     '''
-    import maya.cmds  # @UnresolvedImport outside maya
-    import maya.mel
+
+    import maya.cmds as cmds
 
     w = settings.get('width', -1)
     h = settings.get('height', -1)
 
     if w != -1:
-        maya.cmds.setAttr("vraySettings.width", w)
+        cmds.setAttr("vraySettings.width", w)
     if h != -1:
-        maya.cmds.setAttr("vraySettings.height", h)
+        cmds.setAttr("vraySettings.height", h)
 
     calculated_dar = w / (h * 1.0)
-    maya.cmds.setAttr("vraySettings.aspectRatio", calculated_dar)
-    maya.cmds.setAttr('vraySettings.imageFormatStr', 'exr', type="string")
+    cmds.setAttr("vraySettings.aspectRatio", calculated_dar)
+    cmds.setAttr('vraySettings.imageFormatStr', 'exr', type="string")
     if 'aces' in settings.get('rendering_color_space', '').lower():
-        maya.cmds.setAttr("vraySettings.rgbColorSpace", 2)
-
-    # ocio_config = ""
-    # color_config = maya.cmds.colorManagementPrefs(q=True, configFilePath=True)
-    # if color_config and os.path.exists(color_config):
-    #     ocio_config = "vray vfbControl -ocio 1;" \
-    #                   "vray vfbControl -loadocio \"%s\";" \
-    #                   "vray vfbControl -ocioinputcolorspace \"%s\";" \
-    #                   "vray vfbControl -ocioviewtransform \"Rec.709\";" % \
-    #                   (color_config, maya.cmds.colorManagementPrefs(q=True, renderingSpaceName=True))
-    # vfb_command = "vray showVFB; vray vfbControl -history 1;" + ocio_config
-    # maya.mel.eval(vfb_command)
+        cmds.setAttr("vraySettings.rgbColorSpace", 2)
 
 
 def open_new_scene(scene_path, maya_settings, messager):
     messager('Opening Empty Scene for %r' % (scene_path,))
 
-    import maya.cmds  # @UnresolvedImport
+    import maya.cmds as cmds  # @UnresolvedImport
 
     try:
         os.makedirs(os.path.dirname(scene_path))
     except OSError:
         pass
 
-    maya.cmds.file(newFile=True, force=True)
-    maya.cmds.file(rename=scene_path)
+    cmds.file(newFile=True, force=True)
+    cmds.file(rename=scene_path)
 
     apply_maya_settings(maya_settings, messager)
 
@@ -237,8 +236,6 @@ def rename_current_scene(scene_path, messager):
 
 
 def save_scene_as(scene_path, messager):
-    messager('Saving scene as %r' % (scene_path,))
-
     import maya.cmds  # @UnresolvedImport
 
     if os.path.abspath(scene_path) != os.path.abspath(maya.cmds.file(q=True, sn=True)):
@@ -247,8 +244,6 @@ def save_scene_as(scene_path, messager):
 
 
 def export_scene_into(scene_path, messager):
-    messager('Saving scene as %r' % (scene_path,))
-
     import maya.cmds  # @UnresolvedImport
 
     maya.cmds.file(rename=scene_path)
@@ -1056,9 +1051,12 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         objects = maya.cmds.ls(selection=True, long=True)
 
     objects = get_shapes_to_export(objects, messager, selection_set)
+
+    if not objects:
+        return RuntimeError("There is no bakable objects")
+
     maya.cmds.select(objects, replace=True)
 
-    cams = []
     if with_cams:
         cams = maya.cmds.ls(type='camera')
         maya.cmds.select(cams, add=True)

@@ -1,23 +1,24 @@
 """
 CFX (Cloth FX) Module
 """
+import os
+import logging
 
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-import logging
 
 from smks_kabaret.flow import SmksAction
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import MayaContext
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 
-from ...utils.flow_utils import ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
 from ...objectslib import cases
-from .shad_render import VrakTaskStage
 
 # smks_studio.organ imports
 
@@ -67,7 +68,7 @@ class InitCFXSetupWithModJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs import assets as assets_module
-        self._cfx.scene.do_add_to_reversion()
+        self._cfx.scene.add_to_versioning()
         setup_scene = self._cfx.scene.filename.get()
         mod_scene = self._cfx.asset.mod.scene.get_valid_filename()
 
@@ -111,7 +112,7 @@ class InitializeCFXAction(RunJobAction):
     RESET = OK_FORCE
 
     def get_buttons(self):
-        if self._scene.exists.get():
+        if os.path.exists(self._scene.path()):
             self.message.set('Cfx scene exists.\nConfirm initialization ?')
             return [self.CANCEL, self.OK_FORCE]
         self.message.set('Initialize Cfx From')
@@ -130,7 +131,7 @@ class InitializeCFXAction(RunJobAction):
         if button == self.CANCEL:
             return
 
-        if self._scene.exists.get() and button != self.OK_FORCE:
+        if os.path.exists(self._scene.path()) and button != self.OK_FORCE:
             return
 
         if self.source.get() == CfxSourceChoice.EMPTY:
@@ -143,9 +144,7 @@ class InitializeCFXAction(RunJobAction):
         return self.get_result(goto=self._cfx.oid())
 
     def do_empty(self, force=False):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
-        if not force and self._scene.exists.get():
+        if not force and os.path.exists(self._scene.path()):
             return
 
         scene = self._scene
@@ -156,7 +155,7 @@ class InitializeCFXAction(RunJobAction):
         scene.touch()
 
     def do_init_from_mod(self, force=False):
-        if not force and self._scene.exists.get():
+        if not force and os.path.exists(self._scene.path()):
             return
 
         mod_filename = self._asset.mod.scene.filename.get()
@@ -251,7 +250,7 @@ class CFXSetup(AssetTask):
     open_cfx = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     scene = flow.Child(CFXMayaScene)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

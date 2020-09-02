@@ -2,13 +2,12 @@
 
 import os
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
 
 import kabaret.flow as flow
 from .fx_task import MayaFXScene
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....action.maya_client_actions import MayaContext, SupaSaveClientAction
-
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 HAIR_SETUP_PREFIX = 'hair_setup_'
 

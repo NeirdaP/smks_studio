@@ -3,7 +3,8 @@ from collections import OrderedDict
 
 from qtpy import QtWidgets, QtCore, QtGui
 
-from kabaret.flow_button_pages.button_home import ButtonHomePage, IconChoice, ColorChoice
+from kabaret.flow_button_pages.button_home import IconChoice, ColorChoice
+from kabaret.flow_button_pages.ui import ButtonHomePage
 from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageWidget, QtWidgets, QtCore, QtGui
 from kabaret.app.ui.gui.widgets.flow_layout import FlowLayout
 from kabaret.app import resources
