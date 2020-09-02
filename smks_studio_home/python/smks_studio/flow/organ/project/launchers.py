@@ -141,6 +141,9 @@ class OpenEmptyResolveAction(ResolveEdit):
 
 class OpenEmptyAEAction(AfterFXEdit):
 
+    def _get_edited_object(self):
+        return None
+
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
