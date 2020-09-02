@@ -132,9 +132,6 @@ class ModUnitTest(MayaLocalJob):
         self._mod.tools.supa_save.validate.set(True)
         self._mod.tools.supa_save.run(self._mod.tools.supa_save.OK)
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
 
 class Mod(AssetTask):
 

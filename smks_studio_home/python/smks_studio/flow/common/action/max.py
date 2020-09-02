@@ -44,8 +44,8 @@ class MaxEdit(EditAction):
     def get_default_executable(cls, button):
         return r'D:\Autodesk\3ds Max 2016\3dsmax.exe'
 
-    def _get_edited_path(self, button):
-        return self._alembic_archive.filename.get()
+    def _get_edited_object(self):
+        return self._alembic_archive
 
     
 @ExtensionBasedEditAction.add_editor

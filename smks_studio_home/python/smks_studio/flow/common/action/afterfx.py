@@ -40,9 +40,6 @@ class AfterFXEdit(EditAction):
 
     _afterfx_file = flow.Parent()
 
-    def _get_edited_path(self, button):
-        return self._afterfx_file.filename.get()
-
     def _get_edited_object(self):
         return self._afterfx_file
 

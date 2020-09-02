@@ -15,6 +15,7 @@ class MayaEdit(EditAction):
     ICON = 'maya'
 
     EDITOR_NAME = 'Maya'
+    ACCEPT_PULL = True
 
     _scene = flow.Parent()
 
@@ -40,9 +41,6 @@ class MayaEdit(EditAction):
             )))
             context_node = scene_parent
         return context_node
-    
-    def _get_edited_path(self, button):
-        return self._scene.filename.get()
 
     def _get_edited_object(self):
         return self._scene

@@ -18,9 +18,6 @@ class PhotoshopEdit(EditAction):
 
     _document = flow.Parent()
 
-    def _get_edited_path(self, button):
-        return self._document.filename.get()
-
     def _get_edited_object(self):
         return self._document
 

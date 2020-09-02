@@ -10,10 +10,6 @@ class MediaPlayerClassic(EditAction):
 
     _item = flow.Parent()
 
-    def _get_edited_path(self, button):
-        path = self._item.path().replace('/', '\\')
-        return path
-
     def _get_executable(self, button):
         return r"C:\Program Files (x86)\K-Lite Codec Pack\Media Player Classic\mpc-hc.exe"
 
@@ -25,10 +21,6 @@ class VLC(EditAction):
     EDITOR_NAME = 'VLC'
 
     _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.path().replace('/', '\\')
-        return path
 
     def _get_executable(self, button):
         p = r'C:\Program Files (x86)\VideoLAN\VLC\vlc.exe'
@@ -48,10 +40,6 @@ class QuickTime(EditAction):
     EDITOR_NAME = 'QuickTime'
 
     _item = flow.Parent()
-
-    def _get_edited_path(self, button):
-        path = self._item.path().replace('/', '\\')
-        return path
 
     def _get_executable(self, button):
         path = r'C:\Program Files (x86)\(x86)\QuickTime\QuickTimePlayer.exe'

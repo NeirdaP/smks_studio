@@ -625,7 +625,7 @@ class PublishBlastAction(flow.Action):
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
-        if not anim_scene.is_versioned() or not anim_scene.can_publish():
+        if anim_scene.can_publish()[0]:
             raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
 
         try:

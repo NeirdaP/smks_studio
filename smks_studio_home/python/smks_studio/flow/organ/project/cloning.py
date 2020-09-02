@@ -74,7 +74,7 @@ class CloneAction(flow.Action):
         return [
             work
             for work in files
-            if os.path.exists(work.path()) and (not vs_system.is_validated(work) or vs_system.can_publish(work))
+            if os.path.exists(work.path()) and (not vs_system.is_validated(work) or work.can_publish()[0])
         ]
 
     def make_sync_descriptor(self, replacements):

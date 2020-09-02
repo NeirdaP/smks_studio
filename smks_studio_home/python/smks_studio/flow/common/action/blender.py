@@ -48,9 +48,6 @@ class BlenderEdit(EditAction):
         """
         return ""
 
-    def _get_edited_path(self, button):
-        return self._get_edited_object().filename.get()
-
     def _get_edited_object(self):
         return self._scene
 
@@ -136,7 +133,11 @@ class BABBlenderContext(BlenderContext):
         bpy.context.scene.sequence_editor.use_cache_raw = True
 
         bpy.context.preferences.system.memory_cache_limit = 12288
-        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
+        try:
+            user_path = os.environ["USERPROFILE"]
+        except KeyError:
+            user_path = os.path.expanduser('~')
+        proxy_dir = os.path.join(user_path, "Documents/blender/cache/%s" % self.root().project().name())
         try:
             os.makedirs(proxy_dir)
         except OSError:

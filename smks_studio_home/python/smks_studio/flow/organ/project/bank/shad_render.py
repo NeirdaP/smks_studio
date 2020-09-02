@@ -190,9 +190,6 @@ class InitShadingSceneJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._shading_scene.get_environment_namespace()
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs import assets as assets_module
 

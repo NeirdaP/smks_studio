@@ -221,9 +221,6 @@ class InitCompJob(OrganLocalJob):
             comp_path + '/.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
     def run_job(self, worker):
         if self.reset.get():
             self._document.do_init(self.get_settings(), self.inputs.get_inputs(), self.keep_open.get())

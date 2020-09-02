@@ -43,9 +43,6 @@ class OpenEmptyMayaAction(MayaEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyRumbaAction(RumbaEdit):
     _empty_maya_context = flow.Child(EmptyMayaContext)
@@ -58,9 +55,6 @@ class OpenEmptyRumbaAction(RumbaEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyMaxAction(MaxEdit):
 
@@ -68,9 +62,6 @@ class OpenEmptyMaxAction(MaxEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class EmptyNukeContext(NukeContextTools):
@@ -88,9 +79,6 @@ class OpenEmptyNukeAction(NukeEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
     def _get_context_node(self, button):
         return self._empty_nuke_context
 
@@ -100,9 +88,6 @@ class OpenEmptyNukeXAction(NukeXEdit):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     def _get_context_node(self, button):
         return self._empty_nuke_context
@@ -118,9 +103,6 @@ class OpenEmptyNatronAction(NatronEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmpytPDPlayer(PDPlayer):
 
@@ -131,9 +113,6 @@ class OpenEmpytPDPlayer(PDPlayer):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class OpenEmptyDJV(DJVPlayer):
@@ -146,9 +125,6 @@ class OpenEmptyDJV(DJVPlayer):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyResolveAction(ResolveEdit):
 
@@ -160,9 +136,6 @@ class OpenEmptyResolveAction(ResolveEdit):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class OpenEmptyAEAction(AfterFXEdit):
 
@@ -170,9 +143,6 @@ class OpenEmptyAEAction(AfterFXEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable, '-m']
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class TextPadEditor(EditAction):
@@ -186,9 +156,6 @@ class TextPadEditor(EditAction):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class SublimeTextEditor(EditAction):
     LABEL = 'SublimeText'
@@ -197,9 +164,6 @@ class SublimeTextEditor(EditAction):
     @classmethod
     def get_default_executable(cls, button):
         return r'I:\bin\SublimeText\current\sublime_text.exe'
-
-    def _get_edited_path(self, button):
-        return ''
 
     def _get_edited_object(self):
         return None
@@ -218,9 +182,6 @@ class _NoArgExecution(EditAction):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
 
 class _NullableNoArgExecution(_NoArgExecution):
     EXES = ()
@@ -237,9 +198,6 @@ class _NullableNoArgExecution(_NoArgExecution):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     def get_environment_dict(self, button, for_rendering=False):
         return os.environ
@@ -302,8 +260,8 @@ class OpenKritaAction(_NullableNoArgExecution):
 
 class OpenBlenderAction(BlenderEdit):
 
-    def _get_edited_path(self, button):
-        return ''
+    def _get_edited_object(self):
+        return None
 
 
 class OpenZbrushAction(_NullableNoArgExecution):
@@ -317,9 +275,6 @@ class OpenSubstanceAction(EditAction):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     @classmethod
     def get_default_executable(cls, button):
@@ -335,9 +290,6 @@ class OpenMariAction(EditAction):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
     def get_default_executable(cls, button):
         return r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe'
@@ -393,9 +345,6 @@ class OpenKabaretAction(EditAction):
     def _get_edited_object(self):
         return None
 
-    def _get_edited_path(self, button):
-        return ''
-
     def get_environment_dict(self, button, for_rendering=False):
         import sys
         result = super(OpenKabaretAction, self).get_environment_dict(button, for_rendering)
@@ -425,9 +374,6 @@ class OpenEmptyVrakAction(VrakEdit):
 
     def _get_edited_object(self):
         return None
-
-    def _get_edited_path(self, button):
-        return ''
 
 
 class OpenMusterAction(OpenMusterConsoleAction):

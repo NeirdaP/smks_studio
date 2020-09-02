@@ -105,8 +105,8 @@ class EditExtraFileAction(ExtensionBasedEditAction):
     _file = flow.Parent()
     EDITOR_NAME = 'Extra File Editor'
 
-    def _get_edited_path(self, button):
-        return self._file.path()
+    def _get_edited_object(self):
+        return self._file
 
 
 class DepartmentsChoices(flow.values.MultiChoiceValue):

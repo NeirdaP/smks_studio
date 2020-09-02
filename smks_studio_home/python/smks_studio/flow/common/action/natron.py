@@ -159,8 +159,8 @@ class NatronEdit(EditAction):
         project = self.root().project()
         return os.path.join(project.get_tools_path(), 'NATRON')
 
-    def _get_edited_path(self, button):
-        return self._script.filename.get()
+    def _get_edited_object(self):
+        return self._script
 
 
 @ExtensionBasedEditAction.add_editor

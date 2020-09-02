@@ -445,9 +445,6 @@ class SetupUnitTest(MayaLocalJob):
         self._setup.tools.supa_save.validate.set(True)
         self._setup.tools.supa_save.run(self._setup.tools.supa_save.OK)
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
 
 class Setup(AssetTask):
 
