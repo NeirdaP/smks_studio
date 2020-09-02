@@ -84,3 +84,27 @@ def get_function_script(callable, imports=[]):
     
     return import_script+definition_script
 
+
+def load_source_as_module(source, module_name, import_it=True):
+    import sys
+    import os
+
+    try:
+        import importlib.util as imp
+        import importlib.machinery
+        spec = imp.spec_from_file_location(module_name, source)
+        module = imp.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except AttributeError:
+        from importlib.machinery import SourceFileLoader
+        module = SourceFileLoader(module_name, source).load_module()
+    except ImportError:
+        import imp
+        module = imp.load_source(module_name, source)
+
+    if import_it:
+        path = os.path.dirname(source)
+        if path not in sys.path:
+            sys.path.append(path)
+        sys.modules[module_name] = module
+    return module

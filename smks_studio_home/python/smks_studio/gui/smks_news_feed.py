@@ -610,8 +610,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
         message = news.get("message", media_path)
         self._information_item.setPlainText(message)
-        self._text_animation.setPosAt(0, QtCore.QPoint(-self.width()*0.5, self.height()*-0.25))
-        self._text_animation.setPosAt(1, QtCore.QPoint(self.width()*0.2, self.height()*-0.25))
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.25))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.2, self.height()*-0.25))
 
         self._information_item.setDefaultTextColor(QtGui.QColor(news.get("message_color", 0xeeeeee)))
 
@@ -646,8 +646,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                             (scroll_bar.pageStep() / -2))
         self.adjust_media_size()
 
-        self._text_animation.setPosAt(0, QtCore.QPoint(-self.width()*0.5, self.height()*-0.25))
-        self._text_animation.setPosAt(1, QtCore.QPoint(self.width()*0.2, self.height()*-0.25))
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.25))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.2, self.height()*-0.25))
 
     def sizeHint(self):
         return self.parentWidget().size()
