@@ -19,7 +19,7 @@ class MayaScene(File):
 
     ICON = 'maya'
 
-    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya').ui(hidden=True)
+    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
 
     def path_extension(self):
         return 'ma'

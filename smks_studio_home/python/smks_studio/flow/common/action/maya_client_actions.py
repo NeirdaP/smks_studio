@@ -812,12 +812,25 @@ class SupaSaveClientAction(flow.Action):
 
     def get_buttons(self):
         try:
+            import maya.cmds
+        except ImportError:
+            return [self.CANCEL]
+        try:
             ok, message = self._context.sanity_check()
             if not ok:
                 self.message.set("<font color='red'>%s</font>" % message)
                 return [self.CANCEL]
         except AttributeError:
             pass
+
+        try:
+            maya.cmds.file(save=True, type="mayaAscii")
+        except Exception as err:
+            maya.cmds.confirmDialog(title='Fail', message="Something went wrong while saving:\n   "
+                                                          "%s\n\nPublish aborted. " % err,
+                                    button=['Ok'], defaultButton='Ok', dismissString='Ok')
+            return
+
         publish_action = self._get_publish_action()
         buttons = publish_action.get_buttons()
         self.message.set(publish_action.message.get())
@@ -830,8 +843,6 @@ class SupaSaveClientAction(flow.Action):
             return self._task.scene.publish
 
     def run(self, button):
-        from qtpy import QtWidgets
-
         publish_action = self._get_publish_action()
 
         if button == publish_action.CANCEL:
@@ -840,25 +851,6 @@ class SupaSaveClientAction(flow.Action):
         if not self.publish_message.get():
             self.message.set("<font color='red'>Please set a message</font>")
             return self.get_result(close=False)
-
-        try:
-            import maya.cmds  # @UnresolvedImport
-        except ImportError:
-            QtWidgets.QMessageBox.critical(
-                None, 'Supa Save',
-                'Please run this in Maya\nError:\n' +
-                traceback.format_exc()
-            )
-            return
-
-        try:
-            maya.cmds.file(save=True, type="mayaAscii")
-        except Exception as err:
-            QtWidgets.QMessageBox.critical(
-                None, 'Supa Save',
-                'Something went wrong while saving:\n   %s\n\nPublish aborted. ' % err
-            )
-            return
 
         publish_message = publish_action.publish_message
         validate = publish_action.validate

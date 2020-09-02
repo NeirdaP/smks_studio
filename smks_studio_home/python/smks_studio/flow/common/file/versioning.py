@@ -733,10 +733,9 @@ class PublishWorkAction(VersioningAction):
             super(PublishWorkAction, self).compute_child_value(child_value)
 
     def get_buttons(self):
-        vs_system = self.get_versioning_system()
         file = self._file_object()
 
-        ok, why = vs_system.can_publish(file)
+        ok, why = file.can_publish()
         if not ok:
             self.set_error_message('Sorry, you cannot publish this.\n%s' % why)
             return [self._CANCEL_BUTTON]
@@ -750,6 +749,7 @@ class PublishWorkAction(VersioningAction):
             return
 
         publish_message = str(self.publish_message.get())
+        also_validate = self.validate.get()
 
         if not publish_message:
             self.set_error_message('Please Enter a Publish Message!')
@@ -762,19 +762,10 @@ class PublishWorkAction(VersioningAction):
                 self.publish_message.set('')
                 return self.get_result(close=False)
 
-        also_validate = self.validate.get()
-        file_object = self._file_object()
-        vs_system = self.get_versioning_system()
-
-        if not vs_system.is_versioned(file_object):
-            vs_system.add_to_versioning(file_object)
-        vs_system.publish(file_object, publish_message, also_validate)
-
-        file_object.touch()
-        file_object._mng.parent.touch()
-        if also_validate:
-            return file_object.trigger_on_validate()
-        return self.get_result(close=True)
+        result = self._file.do_publish(publish_message, also_validate)
+        self.touch()
+        self._mng.parent.touch()
+        return result
 
 
 class ValidateLastVersionAction(VersioningAction):
@@ -830,7 +821,7 @@ class PublishFilesAction(flow.Action):
         return [
             scene
             for scene in scenes
-            if os.path.exists(scene.path()) and (not scene.is_versioned() or scene.can_publish())
+            if os.path.exists(scene.path()) and (not scene.is_versioned() or scene.can_publish()[0])
         ]
 
     def get_buttons(self):
@@ -912,7 +903,7 @@ class PublishAll(SmksAction):
             if not vs_system.is_versioned(file):
                 messages.append("%s: Not versioned" % file.path_basename())
                 continue
-            ok, message = vs_system.can_publish(file)
+            ok, message = file.can_publish()
             if not ok:
                 messages.append("%s: %s" % (file.path_basename(), message))
             else:
@@ -932,7 +923,7 @@ class PublishAll(SmksAction):
 
         result = {}
         for file in self._files_to_publish:
-            if not file.can_publish():
+            if not file.can_publish()[0]:
                 continue
             sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
             if sub_result:
@@ -958,6 +949,9 @@ class Versionable(SmksObject):
         super(Versionable, self).__init__(parent, name)
 
     def versioning_system(self):
+        """
+        :rtype: smks_studio.flow.common.file.versioning.VersioningSystem
+        """
         try:
             return self.root().project().versioning_system()
         except (AttributeError, NotImplementedError):
@@ -1023,13 +1017,19 @@ class Versionable(SmksObject):
     def can_publish(self):
         vs_system = self.root().project().versioning_system()
         if not vs_system.is_versioned(self):
-            return False
-        return vs_system.can_publish(self)[0]
+            return False, "The file is not versioned"
+        return vs_system.can_publish(self)
 
-    def do_publish(self, message, also_validate=False):
-        self.publish.publish_message.set(message)
-        self.publish.validate.set(also_validate)
-        return self.publish.run(self.publish.OK)
+    def do_publish(self, publish_message, also_validate=False):
+        vs_system = self.root().project().versioning_system()
+
+        if not vs_system.is_versioned(self):
+            vs_system.add_to_versioning(self)
+        vs_system.publish(self, publish_message, also_validate)
+
+        if also_validate:
+            return self.trigger_on_validate()
+        return dict()
 
     def lock(self):
         return self.root().project().versioning_system().lock(self)

@@ -156,7 +156,9 @@ def targeted_search_n_replace(path, replacements, result_buffer, progress_visito
 
     replacements_regex = dict()
     for position, replacements_set in replacements.items():
-        replacements_regex[position] = [(re.compile(r'(?<!\w)' + paths[0] + r'(?!\w)'), paths[1]) for paths in replacements_set]
+        replacements_regex[position] = [(re.compile(r'(?<!\w)%s(?!\w)' % re.escape(paths[0])), paths[1])
+                                        for paths in replacements_set]
+
     replacements = sorted(replacements_regex.items(), key=lambda item: item[0])
     replace_iterator = iter(zip(replacements, replacements[1:] + [None]))
     current_replacement, next_replacement = next(replace_iterator)

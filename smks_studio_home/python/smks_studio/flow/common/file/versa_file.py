@@ -47,7 +47,10 @@ class VersaFileWatcher(Thread):
     def backup(self):
         import tempfile
 
-        file_path = self.file.path()
+        try:
+            file_path = self.file.working_path()
+        except AttributeError:
+            file_path = self.file.path()
 
         tmp_dir = os.path.join(tempfile.gettempdir(), self.VERSA_DIR)
         timestamp = int(time.time())
@@ -60,7 +63,10 @@ class VersaFileWatcher(Thread):
         self.clean_bck_dir()
 
     def run(self):
-        file_path = self.file.path()
+        try:
+            file_path = self.file.working_path()
+        except AttributeError:
+            file_path = self.file.path()
 
         logger = logging.getLogger("kabaret.smks_studio.file")
         logger.debug("Start watching %r" % file_path)
@@ -69,11 +75,11 @@ class VersaFileWatcher(Thread):
         last_backup = last_modification
 
         while self._continue and self.process.poll() is None:
-            time.sleep(1)
+            time.sleep(3)
             file_date = file_modification_date(file_path)
-            if (file_date - last_modification) > 30:
+            if (file_date - last_modification) > 60 and self.file.can_publish():
                 self.vs_system.lock(self.file)
-                if (file_date - last_backup) > 120:
+                if (file_date - last_backup) > 720:
                     self.backup()
                     last_backup = file_date
                 last_modification = file_date

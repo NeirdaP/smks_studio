@@ -495,8 +495,10 @@ class ShadAnim(AssetTask):
         has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
         if not has_bake_stuff and not has_static_stuff:
-            self.for_anim_scene.trash_work.run(self.for_anim_scene.trash_work.OK)
-            self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
+            if self.for_anim_scene.is_versioned():
+                self.for_anim_scene.trash_work.run(self.for_anim_scene.trash_work.OK)
+            if self.static_cache.is_versioned():
+                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
             raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
 
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
@@ -509,7 +511,8 @@ class ShadAnim(AssetTask):
             self.static_cache.do_publish('(Re)Baked', also_validate)
             worker.action.set_use_static_cache(True)
         else:
-            self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
+            if self.static_cache.is_versioned():
+                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
 
     def get_maya_context(self):
         return self.tools
