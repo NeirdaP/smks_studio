@@ -89,6 +89,12 @@ def load_source_as_module(source, module_name, import_it=True):
     import sys
     import os
 
+    if module_name in sys.modules:
+        return sys.modules[module_name]
+    path = os.path.dirname(source)
+    if path not in sys.path:
+        sys.path.append(path)
+
     try:
         import importlib.util as imp
         import importlib.machinery
@@ -100,11 +106,17 @@ def load_source_as_module(source, module_name, import_it=True):
         module = SourceFileLoader(module_name, source).load_module()
     except ImportError:
         import imp
-        module = imp.load_source(module_name, source)
+        module = os.path.splitext(os.path.basename(source))[0]
+        if module == "__init__":
+            module = os.path.basename(os.path.dirname(source))
+            sys.path.append(os.path.dirname(path))
+        try:
+            module = imp.load_source(module_name, source)
+        except:
+            module = __import__(module, locals={"__path__": source})
 
-    if import_it:
-        path = os.path.dirname(source)
-        if path not in sys.path:
-            sys.path.append(path)
+    if module_name not in sys.modules:
         sys.modules[module_name] = module
+
+    sys.path.remove(path)
     return module
