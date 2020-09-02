@@ -537,6 +537,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self._media_player.stop()
             self._media_player.playlist().clear()
         self._background_lbl.setPixmap(QtGui.QPixmap())
+        self._background_lbl.setMovie(None)
+
         self._media_pixmap.setPixmap(QtGui.QPixmap())
 
         if not media_path:
@@ -707,16 +709,22 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         return None
 
     def _update_media_pixmap(self):
-        if self._background_lbl.pixmap() or self._background_lbl.movie():
-            size = self._background_lbl.size()
+        if self._background_lbl.pixmap():
+            pixmap = self._background_lbl.pixmap()
+        elif self._background_lbl.movie():
+            if self._background_lbl.movie().state() == QtGui.QMovie.Running:
+                size = self._background_lbl.size()
+                pixmap = QtGui.QPixmap(size)
+                painter = QtGui.QPainter(pixmap)
+                self._background_lbl.render(painter, QtCore.QPoint(), QtGui.QRegion(self._background_lbl.rect()))
+                painter.end()
+            else:
+                return
         else:
             self._media_pixmap.setPixmap(QtGui.QPixmap())
             return
+
         current_width = self._media_pixmap.boundingRect().width()
-        pixmap = QtGui.QPixmap(size)
-        painter = QtGui.QPainter(pixmap)
-        self._background_lbl.render(painter, QtCore.QPoint(), QtGui.QRegion(self._background_lbl.rect()))
-        painter.end()
         self._media_pixmap.setPixmap(pixmap)
         if current_width != pixmap.width():
             self.adjust_media_size()
