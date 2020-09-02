@@ -7,6 +7,8 @@
 import os
 import logging
 import subprocess
+import threading
+import time
 
 import kabaret.flow as flow
 
@@ -15,9 +17,10 @@ from smks_kabaret.flow import SmksAction
 
 class EditAction(SmksAction):
     TRACK_PROCESS = True
+    ACCEPT_PULL = False
     EDITOR_NAME = 'Editor'
 
-    CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Open Anyway'
+    CANCEL, OK, FORCE = 'Cancel', 'Open', 'Open Anyway'
 
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
@@ -48,11 +51,12 @@ class EditAction(SmksAction):
         raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
 
     def _get_edited_path(self, button):
-        try:
-            if self._get_edited_object():
-                return self._get_edited_object().filename.get()  # expecting that edited object is a File object
-        except AttributeError:
-            raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
+        edited = self._get_edited_object()
+        if edited:
+            try:
+                return edited.working_path()
+            except AttributeError:
+                return edited.path()  # expecting that edited object is a PathMixin object
         return ''
 
     def _get_context_node(self, button):
@@ -144,58 +148,81 @@ class EditAction(SmksAction):
     def get_buttons(self):
         if self.is_running():
             self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
-            return ['Open another one...']
+            return [self.FORCE]
         if self._ask_wait:
             return [self.CANCEL, self.FORCE]
         return []
 
     def needs_dialog(self):
+        from ..file.file import File
+
         self._ask_wait = False
         if self.is_running():
             return True
         try:
-            if self._get_edited_object().pull_jobs.locked():
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            pass
+        else:
+            if isinstance(file_object, File) and file_object.pull_jobs.locked():
                 self.message.set("<font color='#BBB'><b>Please wait while pulling assets...</b></font>")
                 self._ask_wait = True
                 return True
-        except (AttributeError, NotImplementedError) as e:
-            logging.getLogger('kabaret.organ').warning(str(e))
         return False
 
+    def pull_progress_visitor(self, message, progress):
+        logging.getLogger('kabaret.smks_studio.file').info("Pulling: %s\nprogress:%f" % (message, progress))
+
+    def pull_n_edit(self, file_object, button):
+        """
+        :type file_object: smks_studio.flow.common.file.file.File
+        :type button: str
+        """
+        logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
+                                                           "progress:0")
+        time.sleep(1)
+        job = file_object.pull_jobs.create_job()
+        job.notify_end.set(False)
+        job.submit()
+        job.wait()
+        self.execute(button)
+
     def run(self, button):
-        from smks_studio.flow.common.file.versioning import Versionable
+        from ..file.file import File
+
         if button == self.CANCEL:
             return
+
         if self.is_running():
             if button != 'Open another one...':
                 self.message.set(self.message.get() + '!!')
                 return
-        if self._ask_wait and button != self.FORCE:
-            return
 
-        self.message.set('Running the %s.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
+        if button == self.FORCE:
+            return self.execute(button)
 
-        try:
-            file_object = self._get_edited_object()
-        except (AttributeError, NotImplementedError) as e:
-            file_object = None
-        else:
+        if self.ACCEPT_PULL and self.root().project().push_pull_mode.get():
             try:
-                updating = file_object.run_update_local_dependencies()
-                if updating:
-                    logging.getLogger('kabaret.organ').info("Kabaret is updating dependencies")
-                else:
-                    logging.getLogger('kabaret.organ').debug("No dependencies to update")
+                file_object = self._get_edited_object()
             except (AttributeError, NotImplementedError) as e:
-                logging.getLogger('kabaret.organ').debug(str(e))
+                file_object = None
+            if isinstance(file_object, File):
+                threading.Thread(target=self.pull_n_edit, args=[file_object, button]).start()
+                return
+
+        return self.execute(button)
+
+    def execute(self, button):
+        from smks_studio.flow.common.file.versioning import Versionable
+
+        logger = logging.getLogger('kabaret.smks_studio')
 
         command_args = self._get_command_args(button)
         if command_args is None:
             return
         env = self.get_environment_dict(button)
 
-        logging.getLogger('kabaret.smks_studio.organ').debug('\n'.join((
-            '',
+        logger.debug('\n'.join((
             '-------------------',
             ' '.join(command_args),
             '-------------------',
@@ -211,8 +238,13 @@ class EditAction(SmksAction):
             except OSError as e:
                 popen = subprocess.Popen(command_args, env=env)
 
-        if isinstance(file_object, Versionable):
-            self.root().project().versioning_system().on_edit(file_object, popen)
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            pass
+        else:
+            if isinstance(file_object, Versionable):
+                self.root().project().versioning_system().on_edit(file_object, popen)
 
         if self.TRACK_PROCESS:
             self.popen = popen
@@ -301,10 +333,6 @@ class ExtensionBasedEditAction(EditAction):
 
     def _get_edited_object(self):
         return self._file
-
-    def _get_edited_path(self, button):
-        path = self._file.filename.get()
-        return path.replace('/', '\\')
 
     def _get_editor_types(self, filename):
         ext = filename.rsplit('.', 1)[-1]
@@ -418,9 +446,6 @@ class ExploreEditAction(EditAction):
     def _get_edited_object(self):
         return self._file
 
-    def _get_raw_path(self):
-        return self._file.filename.get()
-
     def _get_longest_existing_dir_path(self, path):
         path = os.path.abspath(path)
         while path and not os.path.exists(path):
@@ -430,9 +455,7 @@ class ExploreEditAction(EditAction):
         return path
 
     def _get_edited_path(self, button):
-        path = self._get_raw_path().replace('/', '\\')
-        path = self._get_longest_existing_dir_path(path)
-        return path
+        return self._get_longest_existing_dir_path(super(ExploreEditAction, self)._get_edited_path(button))
 
     def get_buttons(self):
         return []

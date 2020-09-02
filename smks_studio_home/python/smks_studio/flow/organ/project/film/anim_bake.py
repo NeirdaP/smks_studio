@@ -53,9 +53,18 @@ class BakeJob(MayaLocalJob):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya
 
-        anim_scene = self.get_anim_scene()
+        worker.set_log_filename(self.get_log_filename())
+
+        anim_scene = self._bake_group.bake_task.shot.anim.scene
+
+        try:
+            anim_scene_path = anim_scene.pull_valid()
+        except RuntimeError:  # more recent
+            anim_scene_path = anim_scene.get_direct_read_path()
+
         alembic = self._bake_group.bake_task.archive
-        alembic_write_path = self.get_alembic_write_path()
+        alembic.pull_empty()
+        alembic_write_path = alembic.local_path()
 
         settings = self._bake_group.bake_task.get_settings()
         maya_settings = settings.get_maya_settings_dict()
@@ -68,14 +77,13 @@ class BakeJob(MayaLocalJob):
 
         NB_STEPS = 100
 
-        worker.set_log_filename(self.get_log_filename())
         worker.set_progress(5, NB_STEPS, 'Baking Anim.')
 
         def progress_visitor(percent_progress):
             worker.set_progress(10 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
 
         worker.set_progress(5, NB_STEPS, 'Opening Anim.')
-        assets_module.open_scene(anim_scene, maya_settings, worker.message)
+        assets_module.open_scene(anim_scene_path, maya_settings, worker.message)
 
         worker.set_progress(10, NB_STEPS, 'Storing Namespace.')
         maya.store_namespaces_into_smks_attributes(worker.message)
@@ -87,7 +95,9 @@ class BakeJob(MayaLocalJob):
             worker.message, samples=samples, progress_visitor=progress_visitor
         )
 
+        alembic.push_to_remote(remove_local=True)
         alembic.do_publish('(Re)Baked', do_validate)
+
         self._bake_group.bake_task.archive.touch()
         self._bake_group.bake_task.touch()
 
@@ -95,9 +105,6 @@ class BakeJob(MayaLocalJob):
             # This must be called to trigger next jobs in the pipeline:
             worker.set_progress(90, 100, 'Triggering Validation Pipeline.')
             worker.action.on_validated_alembic_cache()
-    
-    def get_anim_scene(self):
-        return self._bake_group.bake_task.shot.anim.scene.get_valid_filename()
 
     def get_alembic_write_path(self):
         archive = self._bake_group.bake_task.archive

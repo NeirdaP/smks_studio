@@ -82,6 +82,7 @@ class SmksProject(SmksObject, FolderMixin):
     with flow.group("Properties"):
         change_store = flow.Child(ChangeStoreAction)
         store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
+        push_pull_mode = flow.BoolParam(False)
         local_store = flow.Param(None, UserValue).ui(hidden=True)
 
     with flow.group("Tech"):
@@ -116,7 +117,10 @@ class SmksProject(SmksObject, FolderMixin):
             pass
         else:
             return store_path
-        default_path = os.path.expanduser('~/Documents')
+        try:
+            default_path = os.environ["USERPROFILE"]
+        except KeyError:
+            default_path = os.path.expanduser('~')
         logging.getLogger('kabaret.smks_studio.organ') \
             .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
         return default_path
@@ -128,7 +132,14 @@ class SmksProject(SmksObject, FolderMixin):
         return self.path()
 
     def local_path(self):
-        return self.local_store.get() or os.path.join(os.path.expanduser("~"), "K", self.name() + "Work")
+        local_store = self.local_store.get()
+        if local_store:
+            return local_store
+        try:
+            user_path = os.environ["USERPROFILE"]
+        except KeyError:
+            user_path = os.path.expanduser('~')
+        return os.path.join(user_path, "K", self.name() + "Work")
 
     def local_trash_path(self):
         trash_path = os.path.join(self.local_path(), '.trash')

@@ -620,7 +620,7 @@ class PackageJob(OrganLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, 100, 'Updating Dependencies')
-        if not self._file.local_mode.get():
+        if not self._file.is_local():
             self._dependencies.list.update()
         else:
             worker.message("Skip dependencies scanning while local mode is active.")
@@ -668,9 +668,6 @@ class PackageJob(OrganLocalJob):
         self._dependencies.list.touch()
         self._file.touch()
         worker.set_progress(100, 100, "Done.")
-
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
 
 
 class PackageJobs(SingleRunningJobs):
@@ -725,10 +722,6 @@ class Dependencies(flow.Object):
         return self.list.mapped_items()
 
     def update(self, force=False):
-        if not force and self._file.local_mode.get():
-            logging.getLogger('kabaret.smks_studio.files')\
-                .warning("Dependencies should not be updated when local mode is active")
-            return
         self.list.update(force)
 
     def get_item(self, path):
@@ -801,7 +794,7 @@ class UpdateLocalDependencies(RunJobAction):
     def allow_context(self, context):
         if not super(UpdateLocalDependencies, self).allow_context(context):
             return False
-        return self._file.local_mode.get()
+        return self._file.is_local()
 
     def needs_dialog(self):
         return True
@@ -838,7 +831,7 @@ class TrashLocalAction(flow.Action):
     CANCEL, OK = 'Cancel', 'Trash'
 
     def allow_context(self, context):
-        return self._file.has_local_file()
+        return os.path.exists(self._file.local_path())
 
     def needs_dialog(self):
         return True
@@ -866,8 +859,8 @@ class PushAction(RunJobAction):
 
     CANCEL, OK, FORCE = 'Cancel', 'Ok', 'Run Anyway'
 
-    # def allow_context(self, context):
-    #     return self._file.local_mode.get()
+    def allow_context(self, context):
+        return self._file.is_local()
 
     def get_buttons(self):
         if self._get_jobs('').running_job.get():
@@ -895,10 +888,6 @@ class PushAction(RunJobAction):
             return result.update(self.get_result(goto=self._file.oid()))
         return self.get_result(goto=self._file.oid())
 
-    def allow_context(self, context):
-        return self._file.local_mode.get()
-        # return self._file.path_extension() == ".aep"  # for now allow push/pull only for afterFX
-
 
 class PullJob(OrganLocalJob):
     _file = flow.Parent(2)
@@ -924,18 +913,21 @@ class PullJob(OrganLocalJob):
         worker.set_log_filename(self.get_log_filename())
 
         worker.set_progress(0, 100, 'Pulling')
-        if len(self._file.local_pulled_dependencies) and self._file.local_mode.get() and not self.force.get():
-            thread = self._file.update_local_dependencies(self.force.get(), functools.partial(self.watch_progress, worker))
-            thread.join()
-        else:
-            self._file.local_pulled_dependencies.clear()
-            if self.only_dependencies.get():
-                self._file.pull_dependencies(functools.partial(self.watch_progress, worker))
-            else:
-                self._file.pull_to_local(functools.partial(self.watch_progress, worker))
+        self._file.local_pulled_dependencies.clear()
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
+        only_dependencies = self.only_dependencies.get()
+
+        if not only_dependencies and not self.force.get():
+            local_file = self._file.local_path()
+            original_path = self._file.original_path()
+
+            if File.file_modification_date(local_file) >= File.file_modification_date(original_path):
+                only_dependencies = True
+
+        if only_dependencies:
+            self._file.pull_dependencies(functools.partial(self.watch_progress, worker))
+        else:
+            self._file.pull_to_local(functools.partial(self.watch_progress, worker))
 
 
 class PullJobs(SingleRunningJobs):
@@ -967,9 +959,6 @@ class PushJob(OrganLocalJob):
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._file.push_to_remote(self.remove_local.get(), functools.partial(self.watch_progress, worker))
-
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
 
 
 class PushJobs(SingleRunningJobs):
@@ -1057,6 +1046,7 @@ class InjectFileAction(SmksAction):
         if self.publish.get():
             self._file.do_publish("Copy from %s" % os.path.basename(src), True)
         self._file.touch()
+        self._file._mng.parent.touch()
 
 
 class File(Versionable, FileMixin):
@@ -1066,10 +1056,10 @@ class File(Versionable, FileMixin):
     filename = flow.Computed()
     _overridden_path = flow.Param("")
 
-    local_file = flow.Computed().ui(hidden=True)
+    local_file = flow.Computed(cached=True).ui(hidden=True)
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
     _user_who_pulled = flow.OrderedStringSetParam()
-    local_mode = flow.Param(False, UserValue).ui(editable=False, editor="bool")
+    force_local = flow.Param(False, UserValue).ui(editable=False, hidden=True, editor="bool")
 
     with flow.group("File"):
         explore = flow.Child(ExploreEditAction)
@@ -1090,9 +1080,9 @@ class File(Versionable, FileMixin):
 
     def compute_child_value(self, child_value):
         if child_value is self.filename:
-            self.filename.set(self.working_path())
+            self.filename.set(self.path())
         elif child_value is self.local_file:
-            self.compute_local_path()
+            self.local_file.set(self.local_path())
         else:
             super(File, self).compute_child_value(child_value)
 
@@ -1101,6 +1091,13 @@ class File(Versionable, FileMixin):
 
     def available_inputs(self):
         return dict()
+
+    def object_from_path(self, path):
+        basename = os.path.basename(path)
+        base = basename.split('=')[-1].split('.', 1)[0]
+        if base == self.path_basename().split('.', 1)[0] and basename.endswith(self.path_extension()):
+            return self
+        return None
 
     def find_matching_inputs(self, path):
         from smks_studio.flow.common.file import seq_matcher
@@ -1149,7 +1146,7 @@ class File(Versionable, FileMixin):
         current_content = []
         current_start = 0
         step = 8
-        with open(self.path(), "rb") as fp:
+        with open(self.original_path(), "rb") as fp:
             while 1:
                 data = fp.read(step)
                 if not data:
@@ -1202,13 +1199,31 @@ class File(Versionable, FileMixin):
             return vs_system.file_sum_up(self)
         return "Available"
 
-    def compute_local_path(self):
-        remote_path = self.path()
-        project = self.root().project()
-        self.local_file.set(remote_path.replace(project.path(), project.local_path()))
+    def is_local(self):
+        if os.path.exists(self.local_file.get()):
+            if self.force_local.get():
+                return True
+            if (File.file_modification_date(self.local_file.get())+1) >= File.file_modification_date(self.original_path()):
+                return True
+        return False
 
-    def has_local_file(self):
-        return os.path.exists(self.local_file.get())
+    def can_publish(self):
+        vs_system = self.root().project().versioning_system()
+        if os.path.exists(self.local_file.get()):
+            locker, is_you = vs_system.get_locker(self)
+            if not locker or is_you:
+                local_date = File.file_modification_date(self.local_file.get())
+                remote_date = File.file_modification_date(self.original_path())
+                if local_date - remote_date > 30:
+                    return True, ""
+                else:
+                    return False, "Your file version is outdated or not modified"
+        return super(File, self).can_publish()
+
+    def do_publish(self, publish_message, also_validate=False):
+        if self.is_local():
+            self.push_to_remote(remove_local=False)
+        return super(File, self).do_publish(publish_message, also_validate)
 
     def path(self):
         overridden = self._overridden_path.get()
@@ -1217,23 +1232,33 @@ class File(Versionable, FileMixin):
         return FileMixin.path(self)
 
     def working_path(self):
-        if self.has_local_file():
-            if File.file_modification_date(self.local_file.get()) > File.file_modification_date(self.path()):
-                return self.local_file.get()
+        if self.is_local():
+            return self.local_file.get()
         return self.path()
+
+    def original_path(self):
+        return FileMixin.path(self)
+
+    def local_path(self):
+        project = self.root().project()
+        return self.original_path().replace(project.path(), project.local_path())
 
     def local_dependencies_path(self):
         dirname = os.path.dirname(self.local_file.get())
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
     def pull_dependencies(self, progress_visitor=None):
-        if not self.local_mode.get():
-            self.dependencies.update()
+        """
+        :param progress_visitor: visitor function called to notify the progression of the pulling process.
+        take two arguments: progression (0-100) and message
+        :type progress_visitor: function, optional
+        """
+
+        self.dependencies.update()
 
         if progress_visitor is None:
             progress_visitor = _void_progress_visitor
 
-        self.local_mode.set(True)
         dependencies = self.dependencies.get()
         if dependencies:
             dependencies_path = self.local_dependencies_path()
@@ -1265,24 +1290,93 @@ class File(Versionable, FileMixin):
         )
 
     def pull_to_local(self, progress_visitor=None):
-        import shutil
-
+        """
+        :param progress_visitor: visitor function called to notify the progression of the pulling process.
+        take two arguments: progression (0-100) and message
+        :type progress_visitor: function, optional
+        """
         if not progress_visitor:
-            progress_visitor = lambda progression: None
+            progress_visitor = lambda *args: None
 
-        directory = os.path.dirname(self.local_file.get())
+        local_path = self.local_file.get()
+        if self.is_versioned():
+            original_path = self.get_version_path(version=self.versioning_system().get_head_version(), in_repo=True)
+        else:
+            original_path = self.original_path()
+
+        return self._pull(original_path, local_path, False, progress_visitor)
+
+    def pull_empty(self, progress_visitor=None):
+        """
+        :param progress_visitor: visitor function called to notify the progression of the pulling process.
+        take two arguments: progression (0-100) and message
+        :type progress_visitor: function, optional
+        """
+        if not progress_visitor:
+            progress_visitor = lambda *args: None
+
+        local_path = self.local_file.get()
+        directory = os.path.dirname(local_path)
         try:
             os.makedirs(directory)
         except OSError:
             pass
 
-        shutil.copyfile(self.path(), self.local_file.get())
+        with open(local_path, 'w'):
+            pass
+
         self.filename.touch()
         self.touch()
 
         self.pull_dependencies(progress_visitor)
 
         self._user_who_pulled.add(self.session_uid(), 0)
+        return local_path
+
+    def pull_valid(self, progress_visitor=None):
+        """
+        :param progress_visitor: visitor function called to notify the progression of the pulling process.
+        take two arguments: progression (0-100) and message
+        :type progress_visitor: function, optional
+        :rtype: str
+        :return: the local file path
+        """
+
+        if not progress_visitor:
+            progress_visitor = lambda *args: None
+
+        local_path = self.local_file.get()
+        original_path = self.get_direct_read_path()
+        return self._pull(original_path, local_path, True, progress_visitor)
+
+    def _pull(self, original_path, local_path, force_local, progress_visitor):
+        import shutil
+        from . import file_modification_date
+
+        directory = os.path.dirname(local_path)
+        try:
+            os.makedirs(directory)
+        except OSError:
+            pass
+
+        progress_visitor(5, "Pull valid file")
+        local_date = file_modification_date(local_path)
+        original_date = file_modification_date(original_path)
+        if local_date - original_date > 10:
+            raise RuntimeError("The local version is more recent than the remote one")
+        if local_date - original_date < -1:
+            shutil.copy2(original_path, local_path)
+
+        if force_local:
+            self.force_local.set(True)
+
+        self.filename.touch()
+        self.touch()
+
+        self.pull_dependencies(progress_visitor)
+
+        self._user_who_pulled.add(self.session_uid(), 0)
+        return local_path
 
     def replace_paths_in_file(self, replacements, progress_visitor=None):
         """
@@ -1292,11 +1386,12 @@ class File(Versionable, FileMixin):
         import codecs
 
         result = []
-        targeted_search_n_replace(self.filename.get(), replacements, result, progress_visitor)
+        path = self.working_path()
+        targeted_search_n_replace(path, replacements, result, progress_visitor)
         if progress_visitor:
-            progress_visitor(99, "Writing file %r" % self.filename.get())
+            progress_visitor(99, "Writing file %r" % path)
         if result:
-            with codecs.open(self.filename.get(), "wb", "latin1") as fp:
+            with codecs.open(path, "wb", "latin1") as fp:
                 for data in result:
                     fp.write(data)
 
@@ -1308,16 +1403,26 @@ class File(Versionable, FileMixin):
         from . import copy_folder, copy_file, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
 
         logger = logging.getLogger('kabaret.smks_studio.file')
+
+        corresponding_object = dependency.corresponding_object.get()
         separator_regex = re.compile(r"[\\/]+")
         path = dependency.full_path.get() or dependency.pattern.get()
+        pattern = dependency.pattern.get()
+        separator = separator_regex.search(pattern).group()
+
+        if isinstance(corresponding_object, File):
+            try:
+                new_path = corresponding_object.pull_to_local()
+            except RuntimeError:  # local more recent
+                new_path = corresponding_object.path()
+            return separator.join(new_path.replace('\\', '/').split('/'))
+
         if dependency.is_seq():
             destination_path = os.path.join(destination_root_path, os.path.basename(path).split('.', 1)[0])
             path = os.path.dirname(path)
         else:
             destination_path = os.path.join(destination_root_path, os.path.basename(os.path.dirname(path)))
 
-        pattern = dependency.pattern.get()
-        separator = separator_regex.search(pattern).group()
         if force:
             if_exists_behavior = REPLACE_IF_EXISTS
         else:
@@ -1346,7 +1451,7 @@ class File(Versionable, FileMixin):
         return new_path
 
     def package(self, destination_path, checker=None, force=False, progress_visitor=None):
-        if not self.local_mode.get():
+        if not self.is_local():
             self.dependencies.update()
 
         if progress_visitor is None:
@@ -1369,7 +1474,7 @@ class File(Versionable, FileMixin):
         return replacements
 
     def update_local_dependencies(self, force, progress_visitor=False):
-        if not self.local_mode.get():
+        if not self.is_local():
             return
         logger = logging.getLogger('kabaret.smks_studio.files')
         update_thread = UpdateFilesThread(progress_visitor)
@@ -1392,21 +1497,31 @@ class File(Versionable, FileMixin):
     def trash_local(self):
         import shutil
 
-        if self.has_local_file():
+        if self.is_local():
             local_file = self.local_file.get()
 
             file_path, file_ext = os.path.splitext(local_file)
             trash_dst = os.path.join(self.root().project().local_trash_path(), file_path + '%04d' + file_ext)
 
-            i = 1
-            while os.path.exists(trash_dst % i):
-                i = i + 1
+            if os.path.exists(trash_dst):
+                os.remove(trash_dst)
 
-            shutil.move(local_file, trash_dst % i)
+            shutil.move(local_file, trash_dst)
             self._user_who_pulled.remove(self.session_uid())
+        self.force_local.set(False)
 
     def push_to_remote(self, remove_local, progress_visitor=None):
         import shutil
+        from . import file_modification_date
+
+        local_path = self.local_path()
+        original_path = self.original_path()
+
+        local_date = file_modification_date(local_path)
+        original_date = file_modification_date(original_path)
+
+        if local_date <= original_date:
+            raise RuntimeError("You local version is outdated !")
 
         changements = dict({0: set()})
         for dependency in self.local_pulled_dependencies.mapped_items():
@@ -1414,12 +1529,13 @@ class File(Versionable, FileMixin):
 
         self.replace_paths_in_file(changements, progress_visitor)
 
-        if os.path.realpath(self.working_path()) != os.path.realpath(self.path()):
-            shutil.copyfile(self.working_path(), self.path())
+        if os.path.realpath(local_path) != os.path.realpath(original_path):
+            shutil.copy2(local_path, original_path)
         if remove_local:
             self.trash_local()
 
-        self.local_mode.set(False)
+        self.force_local.set(False)
+
         self.touch()
         self.filename.touch()
 
