@@ -1,15 +1,18 @@
 """
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
+import os
+
 from six import string_types
 
+from kabaret import flow
 from kabaret.app import resources
+
+from smks_studio.flow.common.action.standalones import *
 
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
-
-from .actions import *
 
 
 class AddVariableAction(flow.Action):
@@ -157,7 +160,7 @@ class Applications(flow.Object):
     sublime = flow.Child(SublimeTextEditor).ui(group='Text')
     text_pad = flow.Child(TextPadEditor).ui(group='Text')
 
-    pd_player = flow.Child(OpenEmpytPDPlayer).ui(group='2D')
+    pd_player = flow.Child(OpenEmptyPDPlayer).ui(group='2D')
     djv_player = flow.Child(OpenEmptyDJV).ui(group='2D')
     photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D',
                                                    hidden=OpenPhotoshopAction.get_default_executable('') is None)
@@ -172,7 +175,6 @@ class Applications(flow.Object):
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others',
                                                         hidden=OpenHoudiniCoreAction.get_default_executable(
                                                             '') is None)
-    muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
     make_tx = flow.Child(MakeTXAction).ui(group='Others')

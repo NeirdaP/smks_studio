@@ -1,11 +1,9 @@
-"""
-.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-"""
-
-# lib imports
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
 import os
 
-import kabaret.flow as flow
+from kabaret import flow
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import EditAction
@@ -21,8 +19,8 @@ from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.natron import NatronEdit
-from smks_studio.flow.organ.muster import OpenMusterConsoleAction
 from smks_studio.flow.common.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
+from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 
 
 class EmptyMayaContext(MayaContext):
@@ -104,7 +102,7 @@ class OpenEmptyNatronAction(NatronEdit):
         return None
 
 
-class OpenEmpytPDPlayer(PDPlayer):
+class OpenEmptyPDPlayer(PDPlayer):
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
@@ -113,6 +111,9 @@ class OpenEmpytPDPlayer(PDPlayer):
 
     def _get_edited_object(self):
         return None
+
+    def _get_edited_path(self, button):
+        return ''
 
 
 class OpenEmptyDJV(DJVPlayer):
@@ -124,6 +125,9 @@ class OpenEmptyDJV(DJVPlayer):
 
     def _get_edited_object(self):
         return None
+
+    def _get_edited_path(self, button):
+        return ''
 
 
 class OpenEmptyResolveAction(ResolveEdit):
@@ -138,6 +142,9 @@ class OpenEmptyResolveAction(ResolveEdit):
 
 
 class OpenEmptyAEAction(AfterFXEdit):
+
+    def _get_edited_object(self):
+        return None
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
@@ -376,13 +383,6 @@ class OpenEmptyVrakAction(VrakEdit):
         return None
 
 
-class OpenMusterAction(OpenMusterConsoleAction):
-
-    def run(self, button):
-        self._muster = self.root().project().muster
-        super(OpenMusterAction, self).run(button)
-
-
 class OpenVideoConverter(ConvertVideoAction):
     ICON = 'vide_convert'
 
@@ -396,3 +396,4 @@ class OpenVideoConverter(ConvertVideoAction):
 
     def source_path(self):
         return self.source.get()
+
