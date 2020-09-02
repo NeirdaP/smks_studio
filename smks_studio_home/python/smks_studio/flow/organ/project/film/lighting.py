@@ -218,8 +218,7 @@ class SubmitInitializeAction(RunJobAction):
         Mimics the run() method, but with a different job configuration...
         '''
         button = 'any button'
-        job = self._get_jobs(button).create_job(force=True)
-        job.show_console.set(self.show_console.get() and True or False)
+        job = self._get_jobs(button).create_job(self.show_console.get(), force=True)
         job.init_vrak.set(InitMode.INIT_IF_MISSING)
         job.init_casting_stage.set(InitMode.INIT_IF_MISSING)
         job.init_scene.set(InitMode.INIT_IF_MISSING)
@@ -1067,9 +1066,6 @@ class ExportVrayAttributesJob(MayaLocalJob):
         self.progress.set(100)
         self.message.set(self._lighting.tools._export_vray_attributes.message.get())
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
     def get_project_tools_path(self):
         project = self.root().project()
         return project.get_tools_path()
@@ -1198,9 +1194,6 @@ class LightingUnitTest(MayaLocalJob):
 
         self._lighting.tools.supa_save.run(self._lighting.tools.supa_save.OK)
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
 
 class GoToLastInitJobAction(GoToLastJobAction):
 
@@ -1312,7 +1305,6 @@ class Lighting(ShotTask):
         self.initialize.init_casting_stage.set(InitMode.FORCE_INIT)
         self.initialize.init_scene.set(InitMode.SKIP)
         job = self.init_jobs.create_job()
-        job.show_console.set(False)
         self.initialize._configure_job(job, '')
         job.submit().wait()
 
@@ -1327,10 +1319,8 @@ class Lighting(ShotTask):
         self.initialize.init_scene.set(InitMode.FORCE_INIT)
 
         job = self.init_jobs.create_job()
-        job.show_console.set(False)
         self.initialize._configure_job(job, '')
         job.submit().wait()
 
         logger.debug("Building")
-        self._unit_test.show_console.set(False)
         self._unit_test.submit().wait()

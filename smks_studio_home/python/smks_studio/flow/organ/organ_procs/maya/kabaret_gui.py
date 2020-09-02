@@ -17,6 +17,10 @@ from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageHost, FlowDialog
 from smks_kabaret.app.ui.gui.widgets.flow.flow_form import SmksFlowForm, SmksActionField
 
 
+def exec_instruction(instruction_string, locals):
+    exec(instruction_string, globals(), locals)
+
+
 class MayaWindowManager(MainWindowManager):
 
     def __init__(self, session):

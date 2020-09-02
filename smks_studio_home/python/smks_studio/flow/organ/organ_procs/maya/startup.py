@@ -11,10 +11,6 @@ _MWW = None
 _SESSION = None
 
 
-def exec_instruction(instruction_string, locals):
-    exec(instruction_string, globals(), locals)
-
-
 def install_kabaret_ui_client():
     import maya.utils
 

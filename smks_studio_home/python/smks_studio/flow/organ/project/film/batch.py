@@ -127,9 +127,6 @@ class BatchJob(OrganLocalJob):
             raise RuntimeError("Error occured !")
         worker.set_progress(NB_STEPS, NB_STEPS, 'All item have been executed without error')
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
     def get_batch_folder(self):
         return self.destination.get()
 

@@ -311,9 +311,9 @@ class MakeMovFromBABJobs(SingleRunningJobs):
     def mapped_type(cls):
         return MakeMovFromBABJob
 
-    def create_job(self, force=False):
+    def create_job(self, show_console=False, force=False):
         self.unlock(5)
-        return super(MakeMovFromBABJobs, self).create_job(force)
+        return super(MakeMovFromBABJobs, self).create_job(show_console, force)
 
 
 class SubmitMakeMovFromBAB(RunJobAction):
@@ -439,9 +439,9 @@ class MakeBABJobs(SingleRunningJobs):
     def mapped_type(cls):
         return MakeBABJob
     
-    def create_job(self, force=False):
+    def create_job(self, show_console=False, force=False):
         self.unlock(5)
-        return super(MakeBABJobs, self).create_job(force)
+        return super(MakeBABJobs, self).create_job(show_console, force)
 
 
 class SubmitMakeBABJobs(RunJobAction):

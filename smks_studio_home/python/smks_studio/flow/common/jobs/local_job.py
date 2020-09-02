@@ -142,6 +142,8 @@ class LocalJob(SmksObject):
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
 
+    notify_end = flow.BoolParam(True)
+
     log_filename = flow.Computed()
 
     open_log = flow.Child(LocalJobLogEditAction)
@@ -305,6 +307,9 @@ class LocalJob(SmksObject):
         if self.status.get() == self.ERROR_STATUS:
             type = 'error'
             status = '<b><font color="#F05656">ERROR</font></b>'
+        elif not self.notify_end.get():
+            self._parent.touch()
+            return
         elif self.status.get() == self.DONE_STATUS:
             type = 'info'
             status = '<b><font color="#5F8">DONE</font></b>'
@@ -512,13 +517,20 @@ class Jobs(flow.Map):
     def mapped_type(cls):
         '''
         Must be implemented by subclasses to return the job type (a
-        subclass of smks_studio.flow.neopipe.LocalJob)
+        subclass of smks_studio.flow.common.jobs.local_job.LocalJob)
         '''
         raise NotImplementedError()
 
-    def create_job(self):
-        import time, datetime
+    def create_job(self, show_console=False, force=False):
+        """
+        :type show_console: bool
+        :type force: bool
+        :rtype: smks_studio.flow.common.jobs.local_job.LocalJob
+        """
+        import time
+        import datetime
         import getpass
+
         timestamp = time.time()
         time_str = datetime.datetime.now().strftime('%Y_%m_%d_%Hh%M_%S_%f')
         user = getpass.getuser()
@@ -527,7 +539,7 @@ class Jobs(flow.Map):
         job = self.add(job_name)
         job.user.set(user)
         job.timestamp.set(timestamp)
-        # job.build_script()
+        job.show_console.set(show_console)
         return job
 
     def columns(self):
@@ -571,8 +583,8 @@ class RunJobAction(SmksAction):
 
     _parent = flow.Parent()
 
-    show_console = flow.Param(True).ui(editor='bool', hidden=True)
-    force = flow.Param(False).ui(editor="bool", hidden=True)
+    show_console = flow.BoolParam(True).ui(editor='bool', hidden=True)
+    force = flow.BoolParam(False).ui(editor="bool", hidden=True)
 
     def __init__(self, parent, name):
         super(RunJobAction, self).__init__(parent, name)
@@ -621,8 +633,7 @@ class RunJobAction(SmksAction):
                         return self.get_result(close=False)
                     else:
                         self._get_jobs(button).unlock(6)
-        job = self._get_jobs(button).create_job()
-        job.show_console.set(bool(self.show_console.get()))
+        job = self._get_jobs(button).create_job(show_console=self.show_console.get())
         self._configure_job(job, button)
         job.submit()
         self._get_jobs(button).touch()
@@ -637,8 +648,7 @@ class RunJobAction(SmksAction):
             if jobs.locked():
                 jobs.unlock(6)
 
-        job = self._get_jobs(button).create_job()
-        job.show_console.set(show_console)
+        job = self._get_jobs(button).create_job(show_console=show_console)
         self._configure_job(job, button)
         job.submit()
         self._get_jobs(button).touch()
@@ -674,10 +684,10 @@ class SingleRunningJobs(Jobs):
     running_job = flow.relations.Connection(LocalJob).ui(editable=False)
     stop_current_job = flow.Child(StopCurrentJobAction)
 
-    def create_job(self, force=False):
+    def create_job(self, show_console=False, force=False):
         if not force and self.running_job.get() and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
-        job = super(SingleRunningJobs, self).create_job()
+        job = super(SingleRunningJobs, self).create_job(show_console, force)
         return job
 
     def unlock(self, wait=-1):
