@@ -4,3 +4,7 @@
 [submodule "smks_studio_home/python/third_party/kabaret.blender_session"]
 	path = smks_studio_home/python/third_party/kabaret.blender_session
 	url = https://gitlab.com/kabaretstudio/kabaret.blender_session.git
+[submodule "smks_studio_home/python/third_party/kabaret.flow_button_pages"]
+	path = smks_studio_home/python/third_party/kabaret.flow_button_pages
+	url = https://gitlab.com/kabaretstudio/kabaret.flow_button_pages.git
+	branch = avoid_imported_qt_with_home_root
