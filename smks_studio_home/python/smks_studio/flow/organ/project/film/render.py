@@ -5,19 +5,18 @@ Render Module, contains rendering folder and Muster submit actions
 import os
 import contextlib
 import logging
-import json
 
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
-from ...file.path import FolderMixin
-from ...file.reviewable import ReviewableFolder
-from ...file.browsing.browser import PDPlayer, DJVPlayer, MrViewer
-from ...action.blender import BABBlenderEdit, BABBlenderContext
-from ...action.nuke import NukePlayer
-from ...action.edit_action import ExploreEditAction
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.browsing.browser import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
+from smks_studio.flow.common.action.nuke import NukePlayer
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from ...muster import submit as muster_submit
 
@@ -42,7 +41,7 @@ class FolderChoice(flow.values.ChoiceValue):
                 return dict()
             if not self.get():
                 self.set_default_value(next(iter(self._folders_cache.keys())))
-                for pass_folder in RenderLayer.DEFAULT_PASS:
+                for pass_folder in RenderFolder.DEFAULT_PASS:
                     if pass_folder in self._folders_cache:
                         self.set_default_value(pass_folder)
                         break
@@ -143,7 +142,7 @@ class RenderLayerNukePlayer(NukePlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.organ.file import get_nuke_seq_pattern
+        from smks_studio.flow.common.file import get_nuke_seq_pattern
         path = self._open_with.get_images()[1]
         return get_nuke_seq_pattern(path)
 
@@ -165,7 +164,7 @@ class RenderLayerMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.organ.file import get_seq_pattern
+        from smks_studio.flow.common.file import get_seq_pattern
         path = self._open_with.get_images()[1]
         return get_seq_pattern(path)
 
@@ -249,11 +248,12 @@ class OpenRenderWith(SmksAction):
             return self._mr_viewer.run('')
 
 
-class RenderLayer(ReviewableFolder):
+class RenderFolder(ReviewableFolder):
 
     render = flow.Parent(2)
     open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
     open = flow.Child(RenderLayerPlayer)
+    basename = flow.Param('').ui(editable=False)
 
     DEFAULT_PASS = ('rgb', 'rgba')
     
@@ -279,6 +279,8 @@ class RenderLayer(ReviewableFolder):
         import fnmatch
 
         result = set()
+        if not os.path.isdir(path):
+            return []
         for file in os.listdir(path):
             if fnmatch.fnmatch(file, '*.%s' % extension):
                 result.add('.')
@@ -291,6 +293,13 @@ class RenderLayer(ReviewableFolder):
                             break
         return list(result)
 
+    def path_basename(self):
+        basename = self.basename.get()
+        if not basename:
+            shot = self.render.shot
+            return self.get_layer_folder_prefix_for_shot(shot) + self.name()
+        return basename
+
     def get_first_frame_full_path(self):
         folders = self.find_sequence_folders(self.path(), self.get_extension())
         if folders:
@@ -302,10 +311,6 @@ class RenderLayer(ReviewableFolder):
 
     def get_extension(self):
         return self.render.render.settings.sequence_settings.extension.resolved()
-
-    def path_basename(self):
-        shot = self.render.shot
-        return self.get_layer_folder_prefix_for_shot(shot) + self.name()
 
 
 class ExploreRenderLayersAction(ExploreEditAction):
@@ -387,7 +392,7 @@ class LayerChoice(flow.values.ChoiceValue):
                 return dict()
             if not self.get():
                 self.set_default_value(next(iter(self._folders_cache.keys())))
-                for pass_folder in RenderLayer.DEFAULT_PASS:
+                for pass_folder in RenderFolder.DEFAULT_PASS:
                     if pass_folder in self._folders_cache:
                         self.set_default_value(pass_folder)
                         break
@@ -448,7 +453,7 @@ class OpenRenderLayer(PDPlayer):
             super(OpenRenderLayer, self).child_value_changed(child_value)
 
 
-class RenderLayers(flow.DynamicMap, FolderMixin):
+class RenderFolders(flow.Map, FolderMixin):
     ICON = 'folder'
 
     render = flow.Parent()
@@ -458,70 +463,74 @@ class RenderLayers(flow.DynamicMap, FolderMixin):
 
     @classmethod
     def mapped_type(cls):
-        return RenderLayer
+        return RenderFolder
 
     def __init__(self, parent, name):
-        super(RenderLayers, self).__init__(parent, name)
-        self._cache = None
-
-    def __len__(self):
-        """
-        avoid refresh cache while we just asking number of items
-        """
-        self.ensure_cache_is_updated()
-        return len(self._cache)
-
-    def ensure_cache_is_updated(self):
-        if self._cache is None:
-            self.refresh_cache()
-
-    def clear(self):
-        if self._cache:
-            for name in self._cache:
-                try:
-                    self._mng.destroy_child(name)
-                except flow.MissingChildError:
-                    # was not yet instantiated, nothing to destroy
-                    pass
-            self._cache = None
-
-    def refresh_cache(self):
-        self.clear()
-        path = self.path()
-        if not os.path.isdir(path):
-            self._cache = []
-            return self._cache
-
-        prefix = self.mapped_type().get_layer_folder_prefix_for_layers(self)
-        prefix_len = len(prefix)
-        lsd = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
-        self._cache = [str(n)[prefix_len:] for n in lsd if n.startswith(prefix)]
-        return self._cache
+        super(RenderFolders, self).__init__(parent, name)
 
     def mapped_names(self, page_num=0, page_size=None):
-        self.ensure_cache_is_updated()
-        return self._cache
+        if not self._mapped_names.len():
+            self.update_items()
+        return super(RenderFolders, self).mapped_names()
 
-    def has_mapped_name(self, name):
-        self.ensure_cache_is_updated()
-        return name in self._cache
+    def update_items(self):
+        item_names = self._mapped_names.get()
 
-    def mapped_items(self, page_num=0, page_size=None):
-        self.refresh_cache()
-        return super(RenderLayers, self).mapped_items(page_num, page_size)
+        self._mapped_names.revert_to_default()
+        self._mapped_types.set({})
+
+        for name in item_names:
+            try:
+                self._mng.destroy_child(name)
+            except flow.MissingChildError:
+                pass
+
+        path = self.path()
+        if not os.path.isdir(path):
+            return
+
+        prefix = self.mapped_type().get_layer_folder_prefix_for_layers(self)
+        folders = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
+        for f in folders:
+            if f.startswith(prefix):
+                self.add_folder(f)
+
+    def make_key(self, name):
+        return name.replace('.', '').replace('-', '_')
+
+    def add_folder(self, basename, mapped_type=None):
+        name = 'F_' + self.make_key(basename)
+        folder = self.add(name, mapped_type)
+        folder.basename.set(basename)
+        return folder
+
+    def get_folder(self, basename, create=False):
+        name = self.make_key(basename)
+        try:
+            return self.get_mapped(name)
+        except flow.MappedNameError:
+            if create:
+                return self.add_folder(basename)
+            raise KeyError("There is no folder with name %r" % basename)
 
     def columns(self):
         return ['Layer Name', 'Validated']
 
-    def _fill_row_cells(self, row, item):
-        summary = item.summary()
-        row.update(
-            {
-                'Layer Name': item.name(),
-                'Validated': not item.is_validated() and 'X' or '',
-                '_summary': summary,
+    def rows(self):
+        rows = []
+        vs_system = self.root().project().versioning_system()
+        prefix = self.mapped_type().get_layer_folder_prefix_for_layers(self)
+        prefix_len = len(prefix)
+        for item in self.mapped_items():
+            row = {
+                'Layer Name': item.path_basename()[prefix_len:],
+                'Validated': not vs_system.is_validated(item) and 'X' or '',
             }
-        )
+            style = {'icon': item.ICON}
+            row['_style'] = style
+            self._fill_row_style(style, item, row)
+            rows.append((item.oid(), row))
+        return rows
 
     def get_all_layers(self):
         return [self.get_mapped(name) for name in self.mapped_names()]
@@ -598,7 +607,7 @@ class GoToRenderSettingsAction(flow.Action):
 class LightingVersionChoice(muster_submit.SubmitVersion):
 
     def choices(self):
-        from smks_studio.flow.organ.file import file_modification_date
+        from smks_studio.flow.common.file import file_modification_date
 
         if self._last_update == 0:
             return super(LightingVersionChoice, self).choices()
@@ -704,8 +713,8 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
     def get_vrak_object(self):
         return self.get_shot().lighting.stage
 
-    def get_output_path(self):
-        return self.render.layers.path()
+    def get_render_folders(self):
+        return self.render.layers
 
     def get_dept(self):
         return 'Lighting'
@@ -718,7 +727,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            scene_object, vrak_object, output_path, maya_project_path,
+            scene_object, vrak_object, render_folders, maya_project_path,
             settings_dict, environment, muster_template_params
     ):
         version = settings_dict['version']
@@ -741,7 +750,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         if template_id < 5:  # Mental Ray
             job_ids = muster.submit_mental_ray_job(
                 template_id, dept, project_tools_path,
-                scene_object, output_path, version, maya_project_path,
+                scene_object, render_folders, version, maya_project_path,
                 cam_names=cam_names, render_layers=[vrak_render_layer],
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
@@ -751,7 +760,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         else:
             job_ids = muster.submit_vray_job(
                 template_id, dept, project_tools_path,
-                scene_object, vrak_object, output_path, version, maya_project_path,
+                scene_object, vrak_object, render_folders, version, maya_project_path,
                 render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,

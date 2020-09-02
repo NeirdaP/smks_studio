@@ -2,7 +2,7 @@ import os
 
 from kabaret import flow
 
-from ...file.browsing.browser import Browser, ExploreEditAction, BrowserItem
+from smks_studio.flow.common.browsing.browser import Browser, ExploreEditAction, BrowserItem
 
 
 class FolderExploreAction(ExploreEditAction):

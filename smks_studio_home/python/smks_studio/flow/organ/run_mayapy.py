@@ -21,7 +21,7 @@ if __name__ == '__main__':
                 break
     if mayapy:
         import subprocess
-        import smks_studio.flow.organ.jobs.worker.maya_worker as maya_worker
+        import smks_studio.flow.common.jobs.worker.maya_worker as maya_worker
         try:
             args = [mayapy, '-m', maya_worker.__name__] + sys.argv[1:]
             process = subprocess.Popen(args, stdout=sys.stdout, stderr=sys.stdout)

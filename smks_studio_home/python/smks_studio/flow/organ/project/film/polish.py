@@ -6,11 +6,12 @@ import kabaret.flow as flow
 
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 # smks_studio.flow.organ imports
-from ...file.browsing.browser import Browser
-from ...file.reviewable import ReviewableFolder
-from ...file.afterfx import AfterFXScript, InitializeScriptAction
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScriptAction
 
-from ...utils.flow_utils import ActionMirror, OnValidateOptions, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
+from smks_studio.flow.common.file.versioning import PublishAll
 
 from .shot_task import ShotTask
 from ...event_log import EventLog
@@ -55,7 +56,7 @@ class RenderVersion(flow.values.ChoiceValue):
 
     def choices(self):
         script = self._create_action._polish.script
-        versions = script.get_incremental_versions()
+        versions = script.get_versions()
         next = script.get_next_version(versions) + ' (Will be created)'
         return [next] + versions
 
@@ -181,7 +182,7 @@ class AddPolishInputsAction(InitializeScriptAction):
     inputs = flow.Param([], PolishInputChoices)
 
     def allow_context(self, context):
-        return self._file.exists.get()
+        return os.path.exists(self._file.path())
 
     def get_buttons(self):
         return ['Add']
@@ -246,7 +247,7 @@ class Polish(ShotTask):
     script = flow.Child(PolishTaskScript)
     on_validate_options = flow.Child(OnValidateParams)
 
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
     render = flow.Child(PolishRenderFolder).ui(label='Render Folder')
 
     log = flow.Child(EventLog).ui(hidden=True)
@@ -261,41 +262,36 @@ class Polish(ShotTask):
             self.create_new_render_folder()
 
     def get_output_sequence(self):
-        folder = self.render
         first_frame = self.shot.montage.first.get()
         return os.path.join(
-            folder.dirname.get(),
-            '%s.%04i.png' % (folder.path_basename(), first_frame)
+            self.render.dirname.get(),
+            '%s.%04i.png' % (self.render.path_basename(), first_frame)
         )
 
     def create_new_render_folder(self, version=None):
         import logging
 
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
         if not version:
-            versions = self.script.get_incremental_versions()
+            versions = self.script.get_versions()
             version = self.script.get_next_version(versions)
 
         logger = logging.getLogger('kabaret.smks_studio.polish')
 
+        vs_system = self.root().project().versioning_system()
+
         try:
-            utils.set_version_on_version(self.script.path(), to_set=version, on_version='VALID', messager=logger.debug)
+            vs_system.add_version_to_version(self.script, version, 'VALID')
         except TypeError:
             import traceback
             logger.error("Cannot set the version %s to the script %s\n\nTraceback:\n%s" %
                          (version, self.script.path(), traceback.format_exc()))
 
-        output_sequence = self.get_output_sequence()
-        parent = os.path.dirname(output_sequence)
-        dir, base = os.path.split(parent)
-        try:
-            _version, base = base.split('=')
-        except ValueError:
-            base = base
-        rvs_output = os.path.join(dir, base)
-        path = utils.ensure_folder_version_exists(rvs_output, version, logger.debug)
-        first_frame = os.path.join(path, os.path.basename(output_sequence))
+        first_frame = self.shot.montage.first.get()
+
+        self.render.create_new_version(version, logger.debug)
+        path = vs_system.get_path(self.render, version=version, in_repo=False)
+
+        first_frame = os.path.join(path, '%s.%04i.png' % (os.path.basename(path), first_frame))
         with open(first_frame, 'w') as fh:
             fh.write('#\n# Template file name done by Kabaret\n#\n\n')
         logger.info("The new render folder has been created, here is the path to use:\n%s"

@@ -2,11 +2,11 @@
 
 import os
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
 
 import kabaret.flow as flow
-from smks_studio.flow.organ.file.maya import MayaScene
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.common.file.maya import MayaScene
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 
 FOR_CFX_NAMESPACE = 'ForCFX'
 CFX_SETUP_PREFIX = 'cfx_setup_'
@@ -29,11 +29,11 @@ class InitForCFXSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya
-        from smks_studio.flow.organ.organ_procs import utils
 
-        for_cfx_scene = self.get_for_cfx_scene()
+        for_cfx_scene = self._group.cfx_task.for_cfx
+        scene_path = for_cfx_scene.path()
+
         anim_archive_read_path = self.get_anim_archive_read_path()
         filter_attr_name = 'smks_asset_namespace'
         filter_attr_values = self.get_anim_filter_values()
@@ -45,14 +45,10 @@ class InitForCFXSceneJob(MayaLocalJob):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing For-CFX Scene.')
 
-        worker.message('Init For-CFX Scene %s' % (for_cfx_scene,))
-
-        ok, why = utils.can_write(for_cfx_scene, True, worker.message)
-        if not ok:
-            raise Exception('Cannot save cooked scene: %s' % (why,))
+        worker.message('Init For-CFX Scene %s' % scene_path)
 
         worker.set_progress(2, NB_STEPS, 'Opening New Scene.')
-        maya.open_new_scene(for_cfx_scene, maya_settings, worker.message)
+        maya.open_new_scene(scene_path, maya_settings, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Import Anim Bake.')
         maya.import_alembic_cache(anim_archive_read_path, None, "_ASSETS_", worker.message)
@@ -63,21 +59,15 @@ class InitForCFXSceneJob(MayaLocalJob):
 
         worker.set_progress(8, NB_STEPS, 'Save.')
         maya.save_scene(worker.message)
-        utils.publish_file(for_cfx_scene, '(Re)Init from Anim Archive', True, worker.message)
-
-        # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(NB_STEPS, NB_STEPS, 'Triggering Validation Pipeline.')
-        worker.action.on_validated_for_cfx_scene()
+        for_cfx_scene.do_publish('(Re)Init from Anim Archive', True)
 
         if self.also_init_cfx.get():
             job = self._group.cfx_task.init_cfx.jobs.create_job()
             job.run_job(worker)
 
-    def get_for_cfx_scene(self):
-        return self._group.cfx_task.for_cfx.filename.get()
-
     def get_anim_archive_read_path(self):
-        return self._group.cfx_task.get_shot().bake.archive.get_direct_read_path()
+        vs_system = self.root().project().versioning_system()
+        return vs_system.get_direct_read_path(self._group.cfx_task.get_shot().bake.archive)
 
     def get_anim_filter_values(self):
         filters = []
@@ -101,7 +91,7 @@ class SubmitInitForCFXSceneAction(RunJobAction):
     also_init_cfx = flow.Param(False).ui(editor='bool')
 
     def get_buttons(self):
-        if self._parent.cfx_task.cfx.exists.get():
+        if os.path.exists(self._parent.cfx_task.cfx.path()):
             self.message.set('Overwrite For-Cfx Scene ?')
         else:
             self.message.set('Confirm For-Cfx Scene creation ?')
@@ -154,7 +144,6 @@ class InitCFXSceneJob(MayaLocalJob):
         from smks_studio.flow.organ.organ_procs import utils
         from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from .cfx_export import CFX_EXPORT_SET
 
         for_cfx_scene = self._group.cfx_task.for_cfx
         cfx_scene = self._group.cfx_task.cfx
@@ -175,11 +164,13 @@ class InitCFXSceneJob(MayaLocalJob):
 
         worker.message('Init CFX Scene %s' % (cfx_scene,))
 
-        if not os.path.exists(for_cfx_scene.get_direct_read_path()):
+        vs_system = self.root().project().versioning_system()
+        path = vs_system.get_direct_read_path(for_cfx_scene)
+        if not os.path.exists(path):
             raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
 
         worker.set_progress(5, nb_steps, 'Open For CFX.')
-        maya_module.add_reference(for_cfx_scene.get_direct_read_path(), FOR_CFX_NAMESPACE, worker.message)
+        maya_module.add_reference(path, FOR_CFX_NAMESPACE, worker.message)
         maya_module.set_range(first, last, worker.message)
 
         visited = set()
@@ -244,7 +235,7 @@ class SubmitInitCFXSceneAction(RunJobAction):
     FORCE = 'Yes, Throw my work away...'
     
     def get_buttons(self):
-        if self._parent.cfx_task.cfx.exists.get():
+        if os.path.exists(self._parent.cfx_task.cfx.path()):
             self.message.set('WARNING: A Cfx Scene exists ! Overwrite ?')
             return [self.CANCEL, self.FORCE]
         else:

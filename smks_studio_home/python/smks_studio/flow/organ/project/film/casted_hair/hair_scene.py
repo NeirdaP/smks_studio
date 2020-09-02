@@ -10,27 +10,16 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
-from ....utils.python import get_call_script
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....action.maya_client_actions import SupaSaveClientAction
+from smks_studio.utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction
 
 from ..casted_task import CastedTaskMayaScene
 
 
-def init_hair_scene(worker, log_filename, maya_settings, hair_scene, anim_scene, asset_hair_scene, scalp_set_name, asset_name, asset_id, playback_range):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
-    NB_STEPS = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Initializing Hair Scene.')
-    assets_module.cook_hair_scene(
-        maya_settings, hair_scene, anim_scene, asset_hair_scene, scalp_set_name, asset_name, asset_id, playback_range, worker.message
-    )
-    
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_hair_scene()
+def init_hair_scene(worker, log_filename, maya_settings, hair_scene, anim_scene, asset_hair_scene,
+                    scalp_set_name, asset_name, asset_id, playback_range):
+    worker.message("Obsolete Job")
 
 
 class InitHairSceneJob(MayaLocalJob):
@@ -137,7 +126,11 @@ class InitHairSceneJobs(Jobs):
             infos['Version'] = job.version.get()
         return ret
 
+
 class SubmitInitHairSceneAction(RunJobAction):
+
+    def allow_context(self, context):
+        return False
     
     def get_scene(self):
         return self._parent.hair_task.scene

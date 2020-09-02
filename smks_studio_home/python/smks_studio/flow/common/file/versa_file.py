@@ -1,0 +1,259 @@
+# """
+# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
+from __future__ import absolute_import
+
+# lib imports
+
+import os
+import logging
+import socket
+import select
+import json
+import getpass
+import time
+import shutil
+
+from threading import Thread
+
+from .versioning import VersioningSystem
+from . import file_modification_date
+
+
+class VersaFileWatcher(Thread):
+
+    VERSA_DIR = "_VERSA_BCK"
+
+    def __init__(self, vs_system, file, process):
+        super(VersaFileWatcher, self).__init__()
+        self.file = file
+        self.process = process
+        self.vs_system = vs_system
+        self._continue = True
+
+    @classmethod
+    def clean_bck_dir(cls):
+        import tempfile
+
+        timestamp = int(time.time())
+        tmp_dir = os.path.join(tempfile.gettempdir(), cls.VERSA_DIR)
+
+        for element in os.listdir(tmp_dir):
+            file = os.path.join(tmp_dir, element)
+            if (timestamp - file_modification_date(file)) > 604800:
+                os.remove(file)
+
+    def backup(self):
+        import tempfile
+
+        try:
+            file_path = self.file.working_path()
+        except AttributeError:
+            file_path = self.file.path()
+
+        tmp_dir = os.path.join(tempfile.gettempdir(), self.VERSA_DIR)
+        timestamp = int(time.time())
+        try:
+            os.makedirs(tmp_dir)
+        except OSError:
+            pass
+        bck_file = os.path.join(tmp_dir, "%s%s" % (timestamp, os.path.basename(file_path)))
+        shutil.copyfile(file_path, bck_file)
+        self.clean_bck_dir()
+
+    def run(self):
+        try:
+            file_path = self.file.working_path()
+        except AttributeError:
+            file_path = self.file.path()
+
+        logger = logging.getLogger("kabaret.smks_studio.file")
+        logger.debug("Start watching %r" % file_path)
+
+        last_modification = file_modification_date(file_path)
+        last_backup = last_modification
+
+        while self._continue and self.process.poll() is None:
+            time.sleep(3)
+            file_date = file_modification_date(file_path)
+            if (file_date - last_modification) > 60 and self.file.can_publish():
+                self.vs_system.lock(self.file)
+                if (file_date - last_backup) > 720:
+                    self.backup()
+                    last_backup = file_date
+                last_modification = file_date
+
+        logger.debug("Stop watching %r" % file_path)
+
+
+class VersaSystem(VersioningSystem):
+
+    def __init__(self, parent, name):
+        super(VersaSystem, self).__init__(parent, name)
+        self.file = ''
+        self.server_address = ('localhost', 10042)
+        self.files_id = dict()
+        self.threads = dict()
+
+    def __del__(self):
+        for thread in self.threads.values():
+            thread._continue = False
+        for thread in self.threads.values():
+            thread.join()
+
+    def set_server_address(self, address, port=10042):
+        self.server_address = (address, port)
+
+    def send_command(self, message):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+        try:
+            sock.connect(self.server_address)
+        except ConnectionError:
+            logging.getLogger('kabaret.smks_studio.file').debug("Versioning server is not available")
+            return None
+
+        sock.sendall(message.encode())
+
+        ready = select.select([sock], [], [], 5)
+        data = []
+        while ready[0]:
+            data.append(sock.recv(1024))
+            ready = select.select([sock], [], [], 0.001)
+
+        sock.close()
+        if data:
+            data = (b''.join(data)).decode('utf-8')
+            if data.startswith('error:'):
+                raise RuntimeError("Versa ERROR: %s" % data.split('error:', 1)[-1])
+            return json.loads(data)
+        return None
+
+    def is_versioned(self, file):
+        file = file.path()
+        try:
+            return self.files_id[file] > 0
+        except KeyError:
+            result = self.send_command('file_id "%s"' % file)
+            return result > 0
+
+    def add_to_versioning(self, file):
+        if file.is_folder():
+            self.send_command('add_folder "%s"' % file.path())
+        else:
+            self.send_command('add_file "%s"' % file.path())
+
+    def get_locker(self, file):
+        file = file.path()
+        locker = self.send_command('locker "%s"' % file)
+        return locker, locker == getpass.getuser()
+
+    def lock(self, file):
+        self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()))
+        file.touch()
+        file._mng.parent.touch()
+
+    def can_edit(self, file):
+        """
+        Return a tuple (enable: bool, why: str) which tell if the file can be edited.
+        If it's not possible, the second value tell why.
+        :param file: smks_studio.flow.common.file.file.File object
+        """
+        if not self.is_versioned(file):
+            return True, 'File not versioned'
+        locker = self.send_command('locker "%s"' % file.path())
+        if not locker:
+            return True, ''
+        if locker == getpass.getuser():
+            return True, ''
+        return False, '%s has the lock' % locker
+
+    def on_edit(self, file, process):
+        if file.oid() not in self.threads or not self.threads[file.oid()].is_alive():
+            self.threads[file.oid()] = VersaFileWatcher(self, file, process)
+            self.threads[file.oid()].start()
+
+    def can_trash_work(self, file):
+        file = file.path()
+        locker = self.send_command('locker "%s"' % file)
+        if not locker:
+            return True, ""
+        if locker != getpass.getuser():
+            return False, "The file is locked"
+        return True, ""
+
+    def can_steal(self, file):
+        """
+        Return a tuple (enable: bool, why: str) which tell if the current work can be stolen.
+        If it's not possible, the second value tell why.
+        :param file: smks_studio.flow.common.file.file.File object
+        """
+        file = file.path()
+        locker = self.send_command('locker "%s"' % file)
+        if not locker:
+            return False, "No lock to steal"
+        if locker == getpass.getuser():
+            return False, "You already have the lock"
+        return True, ""
+
+    def steal(self, file):
+        """
+        unlock the file and give the lock to the current user
+        :param file: smks_studio.flow.common.file.file.File object
+        """
+        file = file.path()
+        self.send_command('steal "%s" %s' % (file, getpass.getuser()))
+
+    def can_publish(self, file):
+        file = file.path()
+        ok, why = self.send_command('can_publish "%s"' % file)
+        return ok, why
+
+    def publish(self, file, message, also_validate):
+        versions = []
+        if also_validate:
+            versions.append(self.get_valid_version())
+        data = json.dumps({'author': getpass.getuser(), 'message': message,
+                           'versions': versions, 'from_head': not file.is_folder()})
+        self.send_command('publish "%s" %r' % (file.path(), data))
+
+    def revision_is_valid(self, file, rev_id):
+        versions = dict(self.send_command("revision_versions %s" % rev_id))
+        return self.get_valid_version() in versions
+
+    def get_version_revision(self, file, version_id):
+        file = file.path()
+        return self.send_command("version_revision \"%s\" \"%s\"" % (file, version_id))
+
+    def add_version_to_revision(self, file, new_version, revision_name):
+        return self.send_command("add_version \"%s\" \"%s\"" % (revision_name, new_version))
+
+    def trash_work(self, file):
+        return self.send_command('trash_work "%s"' % file.path())
+
+    def get_versions(self, file):
+        '''
+        Returns a sorted list of the versions with one letter and trailing number(s).
+        '''
+        file = file.path()
+        return list(reversed([
+            entry[0] for entry in self.send_command("versions \"%s\"" % file)
+            if entry[0].startswith('V')
+        ]))
+
+    def get_history(self, file, **kwargs):
+        """
+        Return the revisions list
+        :return: list of tuple (id: variant, timestamp: int, author: str, message: str, versions: list)
+        """
+        file = file.path()
+        entries = self.send_command("file_history \"%s\"" % file)
+        return [(entry[0], entry[4], entry[2], entry[3], entry[5]) for entry in entries]
+
+    def get_path(self, file, version=None, revision=None, in_repo=False):
+        file = file.path()
+        if version:
+            return self.send_command("version_path \"%s\" \"%s\"" % (file, version))
+        else:
+            return self.send_command("revision_path %s" % revision)

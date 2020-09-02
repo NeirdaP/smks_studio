@@ -48,7 +48,7 @@ class CloneAction(flow.Action):
         paths = []
         for i, source in enumerate(sources):
             destination = destinations[i]
-            paths.append((source.get_valid_filename(), destination.path()))
+            paths.append((source.get_direct_read_path(), destination.path()))
         return paths
 
     def needs_dialog(self):
@@ -69,7 +69,13 @@ class CloneAction(flow.Action):
 
     def check_unvalidated(self):
         files = self.sources()
-        return [work for work in files if work.exists.get() and (not work.is_validated() or work.locked_by.get())]
+        vs_system = self.root().project().versioning_system()
+
+        return [
+            work
+            for work in files
+            if os.path.exists(work.path()) and (not vs_system.is_validated(work) or work.can_publish()[0])
+        ]
 
     def make_sync_descriptor(self, replacements):
         descriptor = Descriptor()
@@ -82,22 +88,15 @@ class CloneAction(flow.Action):
         descriptor.save(tmp_file.name)
         return tmp_file.name
 
-    def _publish_all(self, destinations):
-        from ..organ_procs import utils
-
-        for scene in destinations:
-            if scene.exists.get():
-                dest_path = scene.path()
-                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
-                if not ok:
-                    logging.getLogger('kabaret.organ.cloning').error("Cannot Publish %s: %s" % (dest_path, why))
-                else:
-                    rvs = utils.get_rvs(dest_path, lambda x: None)
-                    rvs.validate_version('HEAD')
-
     def _after_cloning(self, sources, destinations):
+        logger = logging.getLogger('kabaret.smks_studio.cloning')
+
         if self.publish_and_validate_after_clone.get():
-            self._publish_all(destinations)
+            for destination in destinations:
+                try:
+                    destination.publish.run(destination.publish.ok)
+                except AttributeError as e:
+                    logger.debug("Error with %s: %s" % (destination.path_basename(), str(e)))
 
     def _handle_process_end(self, process, sources, destinations):
         if process.returncode == 0:

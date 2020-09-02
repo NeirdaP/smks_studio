@@ -2,7 +2,7 @@
 Hair Module
 """
 
-# lib imports
+import os
 
 import kabaret.flow as flow
 
@@ -12,9 +12,10 @@ from smks_kabaret.flow import SmksObject
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from ...action.maya_client_actions import SupaSaveClientAction, MayaContext, OpenLibraryBrowserAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
-from ...utils.flow_utils import ActionMirror, PublishAll
+from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 # smks_studio.organ imports
 
 import smks_studio.flow.organ.organ_procs.assets as assets_module
@@ -33,11 +34,11 @@ class InitializeFacialAction(flow.Action):
     def get_buttons(self):
         self.message.set('')
         mod = self._facial._asset_task.asset.mod
-        if not mod.scene.exists.get():
+        if not os.path.exists(mod.scene.path()):
             self.message.set('Mod Scene does not exists!')
             return [self.INIT_EMTPY_TXT]
         else:
-            if self._facial.exists.get():
+            if os.path.exists(self._facial.path()):
                 self.message.set('Facial scene exists.\nConfirm initialization?')
                 return [self.RESET_FROM_MOD_TXT, self.INIT_EMTPY_TXT]
             else:
@@ -59,23 +60,24 @@ class InitializeFacialAction(flow.Action):
         self._facial._asset_task.touch()
     
     def do_empty(self, force=False):
-        import smks_studio.flow.organ.organ_procs.utils as utils
-
         scene = self._facial
+        scene.add_to_versioning()
 
-        if not force and scene.exists.get():
+        if not force and os.path.exists(scene.path()):
             return
+
         env = self.root().project().get_environment("Maya")
         filename = scene.filename.get()
         file_content = env.empty_file_content(filename)
-        utils.ensure_file_content(filename, file_content, add_to_reversion=True, force=force)
+
+        with open(filename, 'w') as fd:
+            fd.write(file_content)
         
     def do_init_from_mod(self, force=False):
-        import smks_studio.flow.organ.organ_procs.utils as utils
 
         scene = self._facial
 
-        if not force and scene.exists.get():
+        if not force and os.path.exists(scene.path()):
             return
 
         mod_filename = self._facial._asset_task.asset.mod.scene.filename.get()
@@ -142,7 +144,7 @@ class Facial(AssetTask):
     open_facial = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
     scene = flow.Child(MayaFacialScene)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

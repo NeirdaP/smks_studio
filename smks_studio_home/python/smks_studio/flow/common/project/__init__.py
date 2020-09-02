@@ -1,0 +1,156 @@
+"""
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+"""
+
+import os
+import logging
+
+import kabaret.flow as flow
+
+from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.values import UserValue
+
+from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
+from ..user import UserType
+
+from ..monkey_patch import MonkeyPatch
+
+from ..file.path import FolderMixin
+from ..browsing.browser import Browser
+from .environment_manager import EnvironmentManager
+
+
+class Supalib(SmksObject):
+    ICON = 'supalib'
+
+    open_library = flow.Child(OpenLibraryBrowserAction)
+    library = flow.Child(LibraryView).ui(hidden=True)
+
+    def get_library(self):
+        return self.library.get_library()
+
+
+class SetPathAction(flow.Action):
+
+    _parent = flow.Parent()
+    path = flow.SessionParam('').ui(editor='path')
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        self._parent.path.set(self.path.get())
+        self._parent.touch()
+
+
+class CustomBrowser(Browser):
+
+    path = flow.Param('')
+    set_path = flow.Child(SetPathAction)
+
+    def get_root_path(self):
+        return self.path.get()
+
+
+class ChangeStoreAction(SmksAction):
+
+    USER_RESTRICTION = UserType.TECH
+    DEFAULT_MESSAGE = "Change store:"
+
+    _project = flow.Parent()
+
+    store_path = flow.SessionParam("")
+
+    def get_buttons(self):
+        self.store_path.set(self._project.store.get())
+        return super(ChangeStoreAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._project.store.set(self.store_path.get())
+
+
+class SmksProject(SmksObject, FolderMixin):
+
+    supalib = flow.Child(Supalib).ui(hidden=True)
+    custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
+
+    with flow.group("Properties"):
+        change_store = flow.Child(ChangeStoreAction)
+        store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
+        push_pull_mode = flow.BoolParam(False)
+        local_store = flow.Param(None, UserValue).ui(hidden=True)
+
+    with flow.group("Tech"):
+        monkey_patch = flow.Child(MonkeyPatch)
+        environments = flow.Child(EnvironmentManager)
+
+    def versioning_system(self):
+        raise NotImplementedError()
+
+    def get_launcher_actions_oid(self):
+        raise NotImplementedError()
+
+    def get_object_monkey_patch(self, object):
+        override = self.monkey_patch.overrides.get_override(object.__class__)
+        if override:
+            return override.code.get()
+        return ''
+
+    def set_object_monkey_patch(self, object, code):
+        override = self.monkey_patch.overrides.get_override(object.__class__)
+        if not override:
+            override = self.monkey_patch.overrides.add_override(object.__class__)
+        override.code.set(code)
+
+    def path_dirname(self):
+        store_path = os.path.join(self.store.get(), self.name())
+        if os.path.exists(store_path):
+            return store_path
+        try:
+            os.makedirs(store_path)
+        except:
+            pass
+        else:
+            return store_path
+        try:
+            default_path = os.environ["USERPROFILE"]
+        except KeyError:
+            default_path = os.path.expanduser('~')
+        logging.getLogger('kabaret.smks_studio.organ') \
+            .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
+        return default_path
+
+    def get_project_path(self):
+        return self.path()
+
+    def get_work_path(self):
+        return self.path()
+
+    def local_path(self):
+        local_store = self.local_store.get()
+        if local_store:
+            return local_store
+        try:
+            user_path = os.environ["USERPROFILE"]
+        except KeyError:
+            user_path = os.path.expanduser('~')
+        return os.path.join(user_path, "K", self.name() + "Work")
+
+    def local_trash_path(self):
+        trash_path = os.path.join(self.local_path(), '.trash')
+        try:
+            os.makedirs(trash_path)
+        except OSError:
+            pass
+        return trash_path
+
+    def get_library(self):
+        return self.supalib.library.get_library()
+
+    def get_environment(self, env_name):
+        return self.environments.get_environment(env_name)

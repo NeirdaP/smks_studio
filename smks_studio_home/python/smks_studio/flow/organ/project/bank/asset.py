@@ -11,11 +11,12 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 
 # smks_studio.flow.organ imports
-from ...file.reversion_file import PublishScenesAction, ReversionFile
-from ...file.path import FolderMixin
-from ...file.browsing.browser import Browser
-from ...action.edit_action import ExtensionBasedEditAction
-from ...jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
+from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.versioning import PublishFilesAction
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 
 from ..cloning import CloneAction
 
@@ -104,8 +105,8 @@ class EditExtraFileAction(ExtensionBasedEditAction):
     _file = flow.Parent()
     EDITOR_NAME = 'Extra File Editor'
 
-    def _get_edited_path(self, button):
-        return self._file.path()
+    def _get_edited_object(self):
+        return self._file
 
 
 class DepartmentsChoices(flow.values.MultiChoiceValue):
@@ -122,7 +123,7 @@ class DepartmentsChoices(flow.values.MultiChoiceValue):
         return cls.CHOICES
 
 
-class ExtraFile(ReversionFile):
+class ExtraFile(File):
 
     ICON = 'file'
 
@@ -219,7 +220,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
         basename, ext = os.path.splitext(destination_name)
         file.basename.set(basename)
         file.extension.set(ext[1:])
-        file.do_add_to_reversion()
+        file.add_to_versioning()
         time.sleep(1)
         with open(file.path(), 'w') as fp:
             fp.write('\n')
@@ -229,7 +230,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
         return file
 
 
-class PublishAllAction(PublishScenesAction):
+class PublishAllAction(PublishFilesAction):
 
     _asset = flow.Parent()
 
@@ -399,6 +400,8 @@ class Asset(SmksObject, FolderMixin):
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
+    
+    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
@@ -444,7 +447,7 @@ class Asset(SmksObject, FolderMixin):
         resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
         frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
 
-        if self.shad_anim.for_anim_scene.exists.get():
+        if os.path.exists(self.shad_anim.for_anim_scene.path()):
             with open(self.shad_anim.for_anim_scene.path()) as fd:
                 content = fd.read()
                 match = resolution_pattern.search(content)
@@ -460,11 +463,11 @@ class Asset(SmksObject, FolderMixin):
                 self.bank.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
 
         try:
-            self.asset_cofig
+            self.asset_config
         except AttributeError:
             pass
         else:
-            self.asset_cofig.has_hair.set(self.fx_setup.hair.scene.exists.get())
+            self.asset_config.has_hair.set(os.path.exists(self.fx_setup.hair.scene.path()))
 
         logger(" Sync Settings of", self.oid(), "done")
 
@@ -683,11 +686,13 @@ class MakeCamJob(MayaLocalJob):
         from third_party.smks_core.rigging import cam as cam_rigging
         from third_party.smks_core.utils.maya import cameras
 
+        worker.set_log_filename(self.get_log_filename())
+
         setup_scene = self._cam.setup.scene
         maya_settings = self.get_maya_settings()
         cam_name = self._cam.asset_config.get_render_camera_name().rsplit(':', 1)[-1]
 
-        setup_scene.do_add_to_reversion()
+        setup_scene.add_to_versioning()
         assets_module.open_new_scene(setup_scene.path(), maya_settings)
         cam, cam_shape = cameras.create_default_camera(cam_name)
         cam_rigging.rig_cam(cam_name)

@@ -8,25 +8,15 @@ from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.utils.python import get_call_script
 
 from ..casted_task import CastedTaskAlembicArchive
 
 
-
 def export_cfx(worker, log_filename, cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
-    NB_STEPS = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Exporting CFX Cache.')
-    assets_module.export_cfx(cfx_scene, cfx_archive_path, cfx_archive_write_path, cfx_set_patterns, worker.message)
+    worker.worker("Obsolete Job")
 
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    worker.action.on_validated_cfx_archive()
 
 class ExportCFXJob(MayaLocalJob):
     
@@ -64,7 +54,7 @@ class ExportCFXJob(MayaLocalJob):
     def get_cfx_archive_write_path(self):
         # We must ensure it exists and is reversionned first!
         archive = self._group.cfx_task.cfx_export
-        archive.do_add_to_reversion()
+        archive.add_to_versioning()
         return archive.get_direct_write_path()
     
     def get_cfx_set_patterns(self):

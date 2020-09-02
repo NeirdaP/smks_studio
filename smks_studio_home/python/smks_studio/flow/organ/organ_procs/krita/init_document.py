@@ -43,10 +43,13 @@ def is_krita_doc(file_path):
 def main(smks_krita, args):
     import os
 
-    from PyQt5.QtWidgets import QMessageBox, QWidget
-    from PyQt5.QtGui import QImageReader
-    from PyQt5.QtCore import QSize
-    import krita
+    try:
+        from PyQt5.QtGui import QImageReader
+        from PyQt5.QtCore import QSize
+        import krita
+    except ImportError as e:
+        print("Krita Environment not available: %s" % e)
+        return 1
 
     global Krita
 

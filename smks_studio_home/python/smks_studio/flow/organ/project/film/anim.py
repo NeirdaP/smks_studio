@@ -11,19 +11,19 @@ from smks_kabaret.flow import SmksAction
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
-from ...utils.python import get_call_script
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
 
-from ...action.edit_action import ExploreEditAction
-from ...file.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
-from ...file.rumba import RumbaScene
-from ...action.maya_client_actions import MayaContext, MayaToolActionScript
-from ...action.rumba import RumbaEdit
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
+from smks_studio.flow.common.file.rumba import RumbaScene
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaToolActionScript
+from smks_studio.flow.common.action.rumba import RumbaEdit
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
 from .blast import PlayBlastGroup, BlastSubmitJobs
-from .anim_bake import AnimBake, RumbaBake, RumbaInputs
+from .anim_bake import RumbaInputs
 
 
 class InitRumbaSceneJob(OrganLocalJob):
@@ -44,7 +44,6 @@ class InitRumbaSceneJob(OrganLocalJob):
         import subprocess
         import smks_studio
         import json
-        import sys
 
         from smks_studio.flow.organ.organ_procs.rumba import init_scene
         worker.set_log_filename(self.get_log_filename())
@@ -71,7 +70,7 @@ class InitRumbaSceneJob(OrganLocalJob):
             "settings": maya_settings
         }
 
-        self._anim.rumba_scene.do_add_to_reversion()
+        self._anim.rumba_scene.add_to_versioning()
         command = [rumba._get_executable('')]
         command += ["-l", "trace", '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
                     '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
@@ -166,13 +165,13 @@ class SubmitInitializeRumbaAction(RunJobAction):
     def get_buttons(self):
         buttons = super(SubmitInitializeRumbaAction, self).get_buttons()
         scene = self._anim.rumba_scene
-        if scene.is_reversionned.get():
+        if scene.is_versioned():
             locker, has_lock = scene.get_lock_infos()
             if locker is not None and not has_lock:
                 self.message.set('You cannot initialize the scene, %s has the lock.' % (locker,))
                 return ['Cancel']
 
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             self.message.set('This will create the scene.')
         else:
             self.message.set('This will reset the scene and validate it if requested')
@@ -207,7 +206,7 @@ class SubmitUpdateRumbaAction(SubmitInitializeRumbaAction):
 class InitAnimJob(MayaLocalJob):
     _anim = flow.Parent(2)
 
-    start_frame = flow.Param('')
+    start_frame = flow.Param('').ui(placeholder="Let it empty to use montage range")
     validate = flow.Param(False).ui(editor="bool", editable=False)
 
     def get_environment_namespace(self):
@@ -216,9 +215,10 @@ class InitAnimJob(MayaLocalJob):
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-        from smks_studio.flow.organ.organ_procs import utils
 
-        anim_scene = self.get_anim_scene()
+        anim_scene = self._anim.scene
+        scene_path = anim_scene.path()
+
         first, last = self.get_anim_first_last()
         if self.start_frame.get():
             start = int(self.start_frame.get())
@@ -233,7 +233,7 @@ class InitAnimJob(MayaLocalJob):
         step = 1
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(step, nb_steps, 'Initializing Anim.')
-        maya_assets_module.open_new_scene(anim_scene, maya_settings, worker.message)
+        maya_assets_module.open_new_scene(scene_path, maya_settings, worker.message)
 
         maya_assets_module.set_range(first, last, worker.message)
         worker.message('Saving scene because zwib.')
@@ -256,7 +256,7 @@ class InitAnimJob(MayaLocalJob):
         worker.set_progress(step, nb_steps, 'Saving Scene')
         maya_assets_module.save_scene(worker.message)
 
-        utils.publish_file(anim_scene, 'Initialized.', also_validate, worker.message)
+        anim_scene.do_publish('Initialized.', also_validate)
 
         if also_validate:
             # This must be called to trigger next jobs in the pipeline:
@@ -268,14 +268,6 @@ class InitAnimJob(MayaLocalJob):
         self._anim.scene.touch()
         self._anim.touch()
         super(InitAnimJob, self).final()
-
-    def get_anim_scene(self):
-        scene_path = self._anim.scene.filename.get()
-        try:
-            os.makedirs(os.path.dirname(scene_path))
-        except OSError:
-            pass
-        return scene_path
 
     def get_anim_first_last(self):
         return self._anim.get_scene_range()
@@ -307,14 +299,12 @@ class SubmitInitializeAction(RunJobAction):
 
     def get_buttons(self):
         scene = self._anim.scene
-        if scene.is_reversionned.get():
-            locker, has_lock = scene.get_lock_infos()
-            if locker is not None:
-                if not has_lock:
-                    self.message.set('You cannot initialize the scene, %s has the lock.' % (locker,))
-                    return ['Cancel']
+        if scene.is_versioned():
+            if not scene.can_edit():
+                self.set_error_message('You cannot initialize the scene, the file is locked')
+                return ['Cancel']
 
-        if not scene.exists.get():
+        if not os.path.exists(scene.path()):
             self.message.set('This will create the scene.')
         else:
             self.message.set('This will reset the scene and validate it if requested')
@@ -411,7 +401,7 @@ def apply_casting(message, status, asset_infos):
     message.set('\n'.join(log_lines))
 
 
-class EditCastingAction(MayaToolActionScript):
+class EditCastingAction(flow.Action):
     ICON = 'casting'
 
     _anim = flow.Parent(2)
@@ -431,24 +421,64 @@ class EditCastingAction(MayaToolActionScript):
         # return self.get_result(close=True)
 
 
-class ApplyCastingAction(MayaToolActionScript):
+class ApplyCastingAction(SmksAction):
+
     ICON = 'casting'
     _anim = flow.Parent(2)
 
     status = flow.Param('_').ui(editable=False)
+    log = flow.Param('').ui(editable=False, editor='textarea')
 
-    def get_buttons(self):
-        self.message.set('Will add the missing reference to assets in casting.')
-        return ['Run', 'Close']
+    OK = 'Apply !'
+    DEFAULT_MESSAGE = 'Will add the missing reference to assets in casting.'
+
+    def __init__(self, parent, name):
+        super(ApplyCastingAction, self).__init__(parent, name)
+        self._logs = []
+
+    def _log(self, txt):
+        self._logs.append(txt)
+
+    def step(self, txt):
+        self._logs.append('# ' + txt)
+        self.status.set('WIP: ' + txt)
+
+    def fail(self, txt):
+        self._logs.append('# ' + txt)
+        self.status.set('RTK: ' + txt)
+
+    def success(self):
+        self._logs.append('#> Success !')
+        self.status.set('DONE: Success')
 
     def run(self, button):
         if button == 'Close':
             return self.get_result(close=True)
 
-        if button == 'Run':
-            self.status.set('WIP')
-            apply_casting(self.message, self.status, self.get_casting_asset_infos())
-            return self.get_result(close=False)
+        self.status.set('WIP')
+        import smks_studio.flow.organ.organ_procs.assets as assets_module
+
+        errors = []
+
+        for bank, type, name, id, namespace, path in self.get_casting_asset_infos():
+            self.step('Checking %r' % name)
+
+            try:
+                assets_module.ensure_is_casted(
+                    bank, type, name, id, namespace, path,
+                    messager=self._log
+                )
+            except Exception as err:
+                import traceback
+                traceback.print_exc()
+                errors.append('Error Checking Asset ref: %s' % (err,))
+
+            if errors:
+                self.fail('\n' + '\n'.join(errors))
+            else:
+                self.success()
+        self.log.set('\n'.join(self._logs))
+        return self.get_result(close=False)
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
@@ -461,7 +491,7 @@ def _do_update_range(first, last):
     maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
-class UpdateRangeClientAction(MayaToolActionScript):
+class UpdateRangeClientAction(flow.Action):
     _anim = flow.Parent(2)
 
     def get_buttons(self):
@@ -474,7 +504,7 @@ class UpdateRangeClientAction(MayaToolActionScript):
             return self.get_result(close=True)
 
 
-class SaveRangeClientAction(MayaToolActionScript):
+class SaveRangeClientAction(flow.Action):
     _OK_BUTT = 'Save Ranges to Montage'
 
     _anim = flow.Parent(2)
@@ -500,7 +530,7 @@ def _do_create_additional_bksn():
     maya_assets_module.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
-class CreateAdditionalBksnClientAction(MayaToolActionScript):
+class CreateAdditionalBksnClientAction(flow.Action):
     ICON = 'selection_set'
 
     def get_buttons(self):
@@ -586,7 +616,7 @@ class PlayBlastExploreAction(ExploreEditAction):
         return path
 
 
-class ShowPlayBlastManager(MayaToolActionScript):
+class ShowPlayBlastManager(flow.Action):
     _anim = flow.Parent(2)
 
     montage_range = flow.Computed()
@@ -646,7 +676,7 @@ def _do_create_cfx_export_sets(cfx_asset_namespaces):
     maya_assets_module.create_cfx_export_sets(cfx_asset_namespaces, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
-class CreateCFXExportSetsAction(MayaToolActionScript):
+class CreateCFXExportSetsAction(flow.Action):
     ICON = 'selection_set'
 
     _anim_task = flow.Parent(3)
@@ -675,22 +705,15 @@ class ExportToAssetMod(flow.Action):
         return self._anim.is_workcase()
 
     def get_buttons(self):
-        from ...organ_procs import utils
-
         try:
             destination = self._anim.get_case_asset()
         except Exception:
-            destination = None
-        if destination:
-            destination = destination.mod.scene.path()
-            ok, why = utils.can_write(destination, True, lambda x: None)
-            if ok:
-                self.message.set("You are about to export the current scene into %r" % destination)
-                return [self.CANCEL, self.OK]
-            self.message.set('Cannot save %s: %s' % (destination, why))
-        else:
             self.message.set("Cannot find corresponding asset !")
-        return [self.CANCEL]
+            return [self.CANCEL]
+        else:
+            destination = destination.mod.scene.path()
+            self.message.set("You are about to export the current scene into %r" % destination)
+            return [self.CANCEL, self.OK]
 
     def run(self, button):
         import tempfile
@@ -1039,7 +1062,7 @@ class Anim(ShotTask):
     blast = flow.Child(PlayBlastGroup)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-    publish = flow.Child(PublishAll).ui(hidden=True)
+    publish = flow.Child(PublishAll)
 
     bab = flow.Child(ShotBABPDPlayer)
 

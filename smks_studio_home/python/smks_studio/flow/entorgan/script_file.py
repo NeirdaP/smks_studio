@@ -3,8 +3,8 @@ import kabaret.flow as flow
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.organ.file.reversion_file import ReversionFile
-from smks_studio.flow.organ.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.file.file import File
 
 
 class Example(flow.Object):
@@ -29,7 +29,7 @@ def run(worker, batch_item, destination_folder):
     # raise RuntimeError("An error occurred")
 """).ui(editable=False, editor="textarea")
 
-class PythonScript(ReversionFile):
+class PythonScript(File):
 
     ICON = 'python'
 

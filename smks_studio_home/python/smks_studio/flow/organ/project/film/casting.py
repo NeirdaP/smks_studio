@@ -336,7 +336,7 @@ class SimulatedCastingItem(CastingItem):
 
     with flow.group('Simulation'):
         hair = flow.Child(CastedAssetHairTask)
-        cfx = flow.Child(CastedAssetCFXTask).ui(expanded=True)
+        cfx = flow.Child(CastedAssetCFXTask)
 
     def get_shad_hair_stages(self):
         asset = self.asset.get()
@@ -774,9 +774,6 @@ class BaseCasting(SmksMap):
 
 class Casting(BaseCasting):
     toggle_more_infos = flow.Child(ToggleMoreInfosAction).ui(group='ui')
-    initialize_all_hair = flow.Child(InitializeAllHairAction).ui(group='batch_action')
-    bake_all_hair = flow.Child(BakeAllHairAction).ui(group='batch_action')
-    initialize_all_for_cfx = flow.Child(InitializeAllForCFXAction).ui(group='batch_action')
 
     @classmethod
     def mapped_type(cls):

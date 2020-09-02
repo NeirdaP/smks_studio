@@ -5,7 +5,6 @@ import os
 import datetime
 import logging
 
-from .. import utils
 
 logger = None
 
@@ -22,20 +21,26 @@ def ls(filter):
     return maya.ls(filter)
 
 
-def ensure_file_exists(filename, force, default_file_content=None, messager=None):
-    messager = messager or print_message
+def ensure_file_exists(path, force, default_file_content=None, messager=None):
+    if os.path.exists(path) and not force:
+        return False
 
-    if utils.ensure_file_exists(filename, add_to_reversion=True, messager=messager) or force:
-        if default_file_content:
-            with open(filename, 'w') as fh:
-                fh.write(default_file_content)
+    try:
+        os.makedirs(os.path.dirname(path))
+    except OSError:
+        pass
+
+    if default_file_content:
+        with open(path, 'w') as fh:
+            fh.write(default_file_content)
+    else:
+        os.close(os.open(path, os.O_CREAT | os.O_WRONLY))
 
 
-def init_file(filename, publish_message, file_content=None, messager=None):
+def init_file(filename, file_content=None, messager=None):
     messager = messager or print_message
 
     ensure_file_exists(filename, True,  file_content, messager)
-    utils.publish_file(filename, publish_message, True, messager)
 
 
 def default_maya_content(scene_filename):
@@ -48,9 +53,9 @@ def default_maya_content(scene_filename):
     return file_content % (scene_filename, datetime.datetime.now().isoformat().replace('T', ' '))
 
 
-def init_maya_scene(scene_filename, publish_message, messager=None):
+def init_maya_scene(scene_filename, messager=None):
     default_content = default_maya_content(scene_filename)
-    return init_file(scene_filename, publish_message, default_content, messager)
+    return init_file(scene_filename, default_content, messager)
 
 
 def open_new_scene(scene_filename, maya_settings, messager=None):
@@ -117,7 +122,7 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=No
         raise Exception('You must be in maya to execute %s.init_shad_anim' % (__name__,))
 
     if not os.path.exists(setup_scene):
-        init_maya_scene(setup_scene, 'Creation while importing Mod', messager)
+        init_maya_scene(setup_scene, messager)
 
     maya.open_new_scene(setup_scene, maya_settings, messager)
 
@@ -173,7 +178,6 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
 
     if not os.path.isfile(setup_filename):
         maya.save_scene(messager)
-        utils.ensure_reversionned(setup_filename, messager)
     maya.import_file(body_template, '', messager, preserve_references=True)
     maya.save_scene(messager)
 
@@ -195,7 +199,6 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     maya.open_new_scene(shad_anim_scene, maya_settings, messager)
     if not os.path.isfile(shad_anim_scene):
         maya.save_scene(messager)
-        utils.ensure_reversionned(shad_anim_scene, messager)
     maya.add_reference(setup_scene, 'Setup', messager)
     
     try:
@@ -204,7 +207,6 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
         messager('[WARNING] while checking bksn selection set: %s' % (error,))
         
     maya.save_scene(messager)
-    utils.publish_file(shad_anim_scene, 'Initialized from Setup', True, messager)
 
 
 def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=None):
@@ -237,7 +239,7 @@ def set_smks_attribute(nodes, ref_namespace, messager=None):
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
                      ref_namespace, for_anim_scene, messager=None, namespaced_group=False):
     messager = messager or print_message
-    messager('Ensuring is casted: %r' % (asset_name,))
+    messager('Ensuring is casted: %r' % asset_name)
     from . import maya
     if not maya.is_mayapy(messager):
         raise Exception('You must be in maya to execute %.update_anim_casting' % (__name__,))
@@ -289,7 +291,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     from . import maya
 
     messager = messager or print_message
-    
+
     messager('Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame))
     messager(' namespaces to unload: %r' % namespaces_to_unload)
 
@@ -302,8 +304,6 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         if shots_start_frame:
             if maya.has_keyframes(start_frame_to_keep, end_frame_to_keep):
                 pass
-                # maya.remove_keys(1, start_frame_to_keep, messager)
-                # maya.remove_keys(end_frame_to_keep + 1, original_last * 2, messager)
             try:
                 maya.shift_keys(start_frame_to_keep, end_frame_to_keep, shots_start_frame-first,
                                 messager)
@@ -316,15 +316,12 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
         for namespace in namespaces_to_unload:
             maya.unload_reference(namespace, messager)
-        utils.ensure_file_exists(anim_scene, add_to_reversion=True, messager=messager)
         maya.save_scene_as(anim_scene, messager)
         if shots_start_frame != first:
             maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,
                             messager)
         maya.set_range(original_first, original_last, messager)
     maya.rename_current_scene(layout_scene, messager)
-        
-    utils.publish_file(anim_scene, 'Initialized by Layout split', True, messager)
 
 
 def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first, last, messager,
@@ -362,7 +359,6 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
 
     if not os.path.isfile(lighting_scene):
         maya.save_scene(messager)
-        utils.ensure_reversionned(lighting_scene, messager)
 
     maya.activate_vray(messager)
     maya.create_global_render_layer('VRAK', messager)

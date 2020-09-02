@@ -3,7 +3,6 @@ Lighting module
 """
 
 import os
-import sys
 import shutil
 import logging
 
@@ -14,17 +13,15 @@ from smks_studio.utils.html import error_message
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
-from ...file.vrak import VrakStage
-from ...file.browsing.browser import PDPlayer
+from smks_studio.flow.common.file.vrak import VrakStage
 from ...event_log import EventLog
-from smks_studio.flow.organ.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
-from ...utils.python import get_call_script
-from ...utils.process import watch_process
-from ...utils.flow_utils import OnValidateOptions, ActionMirror, PublishAll
+from smks_studio.utils.process import watch_process
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
-from ...action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
-from .render import RenderLayer, RenderLayers, LightingMusterSubmit, RenderChoice, LayerChoice
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
+from .render import RenderFolder, RenderFolders, LightingMusterSubmit, RenderChoice, LayerChoice
 
 
 class InitMode(flow.values.ChoiceValue):
@@ -65,15 +62,14 @@ class InitLightingJob(MayaLocalJob):
         return env_dict
 
     def run_job(self, worker):
-        self.init_lighting(worker)
-
-    def init_lighting(self, worker):
         import os
         from smks_studio.flow.organ.organ_procs import assets as assets_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         first, last = self.get_range()
-        lighting_scene = self.get_lighting_scene()
+
+        lighting_scene = self._lighting.scene
+        scene_path = lighting_scene.path()
+
         inputs, replacements = self.get_inputs_and_replacements()
         shots_start_frame = self._lighting.get_settings().global_settings.shots_start_frame.get()
 
@@ -92,23 +88,18 @@ class InitLightingJob(MayaLocalJob):
         step = 0
 
         if do_scene_init:
-            do_it = True
-            forced = False
-            if os.path.exists(lighting_scene):
-                forced = True
-                if not force_scene_init:
-                    step += 3
-                    worker.set_progress(step, nb_steps, 'Lighting Scene exists, skipping Init.')
-                    do_it = False
-
-            if do_it:
+            if os.path.exists(scene_path) and not force_scene_init:
+                step += 3
+                worker.set_progress(step, nb_steps, 'Lighting Scene exists, skipping Init.')
+            else:
                 step += 1
                 worker.set_progress(step, nb_steps, 'Initializing Lighting scene.')
                 if shots_start_frame:
                     last = shots_start_frame + last - first
                     first = shots_start_frame
+                lighting_scene.add_to_versioning()
                 assets_module.init_lighting_scene(
-                    maya_settings, lighting_scene,
+                    maya_settings, scene_path,
                     first, last, inputs, replacements,
                     worker.message
                 )
@@ -118,24 +109,22 @@ class InitLightingJob(MayaLocalJob):
                     worker.message(str(e))
 
                 assets_module.handle_baked_assignations(worker.message)
-                assets_module.save_maya_scene(lighting_scene, worker.message)
+                assets_module.save_maya_scene(scene_path, worker.message)
 
                 step += 1
                 worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
-                utils.publish_file(lighting_scene, 'Initialized', True, worker.message)
+                lighting_scene.do_publish('Initialized', True)
 
                 step += 1
-                if not forced:  # reset render setting only for first init of lighting scene.
-                    worker.set_progress(step, nb_steps,
-                                        'Initializing Render Settings After First Lighting Initialization.')
-                    worker.action.reset_render_settings()
 
         if do_casting_init:
             step += 1
+            worker.set_progress(step, nb_steps, 'Initializing Casting VRAK Stage.')
             self.init_casting_vrak(worker, force_casting_init)
 
         if do_stage_init:
             step += 1
+            worker.set_progress(step, nb_steps, 'Initializing VRAK Stage.')
             self.init_stage_vrak(worker, force_scene_init)
 
         # This must be called to trigger next jobs in the pipeline:
@@ -144,34 +133,20 @@ class InitLightingJob(MayaLocalJob):
         worker.action.on_validated_lighting()
 
     def init_casting_vrak(self, worker, force):
-        do_it = True
-        vrak_casting_stage = self.get_vrak_casting_stage()
-        if os.path.exists(vrak_casting_stage):
-            if not force:
-                do_it = False
-        if do_it:
-            worker.message('Initializing VRAK Casting Stage.')
-            worker.action.do_casting_stage_init()
+        vrak_stage = self._lighting.casting_stage
+        if not os.path.exists(vrak_stage.path()) or force:
+            vrak_stage.do_initialize(worker.message)
 
     def init_stage_vrak(self, worker, force):
-        vrak_stage = self.get_vrak_stage()
-
-        do_it = True
-        if os.path.exists(vrak_stage):
-            if not force:
-                do_it = False
-        if do_it:
-            worker.message('Initializing VRAK Stage.')
-            worker.action.do_casting_stage_file_init()
+        vrak_stage = self._lighting.stage
+        if not os.path.exists(vrak_stage.path()) or force:
+            vrak_stage.do_initialize(worker.message)
 
     def get_range(self):
         montage = self._lighting.shot.montage
         first = montage.first.get()
         last = montage.last.get()
         return first, last
-    
-    def get_lighting_scene(self):
-        return self._lighting.scene.filename.get()
 
     def get_cooked_path(self):
         cooked = self._lighting.shot.bake.scene
@@ -201,30 +176,16 @@ class InitLightingJob(MayaLocalJob):
     def get_cooked_namespace(self):
         ns = 'AnimBake'  # os.path.basename(alembic_path).split('=',1)[-1].split('.',1)[0].replace('-', '_')
         return ns
-    
-    def get_vrak_casting_stage(self):
-        return self._lighting.casting_stage.filename.get()
-    
-    def get_vrak_stage(self):
-        return self._lighting.stage.filename.get()
 
     def get_maya_settings(self):
         return self._lighting.get_maya_settings_dict()
 
-    def do_casting_stage_init(self):
-        self._lighting.casting_stage.do_initialize(self.message.set)
-    
-    def do_casting_stage_file_init(self):
-        self._lighting.stage.do_initialize(self.message.set)
-        
-    def reset_render_settings(self):
-        pass
-        
     def on_validated_lighting(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
         self._lighting.scene.touch()
         self._lighting.stage.touch()
+        self._lighting.touch()
         self._lighting.stage.trigger_on_validate()
 
 
@@ -257,8 +218,7 @@ class SubmitInitializeAction(RunJobAction):
         Mimics the run() method, but with a different job configuration...
         '''
         button = 'any button'
-        job = self._get_jobs(button).create_job(force=True)
-        job.show_console.set(self.show_console.get() and True or False)
+        job = self._get_jobs(button).create_job(self.show_console.get(), force=True)
         job.init_vrak.set(InitMode.INIT_IF_MISSING)
         job.init_casting_stage.set(InitMode.INIT_IF_MISSING)
         job.init_scene.set(InitMode.INIT_IF_MISSING)
@@ -299,7 +259,7 @@ class OpenVrak(SmksAction):
 
     ICON = 'vrak'
     
-    _lighting = flow.Parent(3)
+    _lighting = flow.Parent(2)
         
     def needs_dialog(self):
         return False
@@ -328,16 +288,6 @@ class RebootVrak(SmksAction):
     def run(self, button):
         do_reboot_vrak()
         return self.get_result(close=True)
-
-
-class MayaContextVrakTools(SmksObject):
-    
-    ICON = 'vrak'
-    
-    _lighting = flow.Parent(2)
-    
-    open_vrak = flow.Child(OpenVrak)
-    reboot_vrak = flow.Child(RebootVrak)
 
 
 class SendVrakToBank(flow.Action):
@@ -377,7 +327,10 @@ class SendVrakToBank(flow.Action):
         lighting_stage_path = self._lighting.stage.filename.get()
         asset_stage_path = asset.shad_render.stage.filename.get()
 
-        self.message.set("You are about to send %r opinions into %r" % (lighting_stage_path, asset_stage_path))
+        self.message.set("You are about to send<br/>"
+                         "%s opinions<br/>"
+                         "into<br/>"
+                         "%s" % (lighting_stage_path, asset_stage_path))
         return [self.CANCEL, self.OK]
 
     def publish(self):
@@ -624,31 +577,26 @@ class ExportHairToAssetAction(HairToolAction):
         import maya.cmds
 
         import os
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
-        if not os.path.exists(os.path.dirname(scene)):
-            os.makedirs(os.path.dirname(scene))
+        scene_path = scene.path()
+        if not os.path.exists(os.path.dirname(scene_path)):
+            os.makedirs(os.path.dirname(scene_path))
 
         maya.cmds.select(hair_set_name, r=True, ne=True)
-        maya.cmds.file(scene, force=True, options="v=0;", typ="mayaAscii", es=True)
+        maya.cmds.file(scene_path, force=True, options="v=0;", typ="mayaAscii", es=True)
 
-        def messager(x):
-            print(x)
-
-        publish_msg = "Validated after export from work case %s" % wcase_name
-        utils.publish_file(scene, publish_msg, True, messager)
+        scene.do_publish("Validated after export from work case %s" % wcase_name, True)
 
     def run(self, button):
         if button != 'Confirm':
             return
         
         asset = self.get_asset()
-        asset_hair_scene = asset.fx_setup.hair.scene.filename.get()
         hair_set_name, _scalp_set_name = self.get_asset_hair_sets()
         self._tools.supa_save.publish_message.set("Export Version")
         self._tools.supa_save.run(self._tools.supa_save.OK)
         print(self._tools.supa_save.message.get())
-        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset_hair_scene,
+        ExportHairToAssetAction.export_hair_to_asset(hair_set_name, asset.fx_setup.hair.scene,
                                                      self._tools._lighting.oid())
         asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
@@ -659,20 +607,23 @@ class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
-    vrak_tools = flow.Child(MayaContextVrakTools).ui(expanded=True)
+
+    with flow.group("Vrak"):
+        open_vrak = flow.Child(OpenVrak)
+        reboot_vrak = flow.Child(RebootVrak)
 
 
 class MayaWorkCaseContextTools(MayaContextTools):
     
     _lighting = flow.Parent()
-    
-    shading_sep = flow.Param(None).ui(editor='label', text='<h2>Shading WCase Tools</h2>').ui(label='')
-    send_vrak_to_bank = flow.Child(SendVrakToBank)
-    export_to_shad_render = flow.Child(ExportToShadRender)
 
-    hair_sep = flow.Param(None).ui(editor='label', text='<h2>Hair WCase Tools</h2>').ui(label='')
-    create_hair_sets = flow.Child(CreateHairSetsAction)
-    export_to_asset = flow.Child(ExportHairToAssetAction)
+    with flow.group("Shading WCase Tools"):
+        send_vrak_to_bank = flow.Child(SendVrakToBank)
+        export_to_shad_render = flow.Child(ExportToShadRender)
+
+    with flow.group("Hair WCase Tools"):
+        create_hair_sets = flow.Child(CreateHairSetsAction)
+        export_to_asset = flow.Child(ExportHairToAssetAction)
 
 
 class InitCastingVrakStageAction(flow.Action):
@@ -680,7 +631,7 @@ class InitCastingVrakStageAction(flow.Action):
     _casting_stage = flow.Parent()
     
     def get_buttons(self):
-        if self._casting_stage.exists.get():
+        if os.path.exists(self._casting_stage.path()):
             self.message.set('The stage already exists.')
             return ['Reset the stage']
         else:
@@ -701,7 +652,7 @@ class CastingVrakStage(VrakStage):
     initialize = flow.Child(InitCastingVrakStageAction)
 
     def do_initialize(self, messager):
-        self.do_add_to_reversion()
+        self.add_to_versioning()
         content = ['#\n# Lighting Stage Casting\n#\n\n']
         def add_stage(path):
             content.append("include(%r, under='')"%(path,))
@@ -753,7 +704,7 @@ class InitVrakStageAction(flow.Action):
     _stage = flow.Parent()
     
     def get_buttons(self):
-        if self._stage.exists.get():
+        if os.path.exists(self._stage.path()):
             self.message.set('The stage already exists.')
             return ['Reset the stage']
         else:
@@ -922,7 +873,6 @@ class ExportCameraData(flow.Action):
     def run(self, button):
         import subprocess
         import threading
-        import sys
         import os
 
         choices = self.exr_folder.choices()
@@ -982,7 +932,7 @@ class OnValidateOptions(SmksObject):
     export_camera_data = flow.Param(True).ui(editor='bool')
 
 
-class LightingRenderLayer(RenderLayer):
+class LightingRenderFolder(RenderFolder):
 
     on_validate_options = flow.Child(OnValidateOptions)
     export_camera_action = flow.Child(ExportCameraData).ui(label='Generate Camera From EXR')
@@ -1002,7 +952,7 @@ class LightingRenderLayer(RenderLayer):
         return self.render.render.submit.sequence_settings.extension.resolved()
 
 
-class RenderGroupRenderLayers(RenderLayers):
+class LightingRenderFolders(RenderFolders):
 
     lighting = flow.Parent()
     
@@ -1010,7 +960,7 @@ class RenderGroupRenderLayers(RenderLayers):
         return os.path.join(self.lighting.path_dirname(), 'render')
 
     def mapped_type(cls):
-        return LightingRenderLayer
+        return LightingRenderFolder
 
     def update_products(self, render_layer_folder):
         render_layer_folder.update_products_list()
@@ -1083,7 +1033,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
     message = flow.Param('').ui(editor='textarea', editable=False, html=True)
     to_mod = flow.Param(True).ui(editor="bool", editable=False)
     to_setup = flow.Param(True).ui(editor="bool", editable=False)
-
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
 
     def run_job(self, worker):
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
@@ -1115,9 +1065,6 @@ class ExportVrayAttributesJob(MayaLocalJob):
         self.status.set('DONE')
         self.progress.set(100)
         self.message.set(self._lighting.tools._export_vray_attributes.message.get())
-
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
 
     def get_project_tools_path(self):
         project = self.root().project()
@@ -1224,9 +1171,7 @@ class LightingUnitTest(MayaLocalJob):
     def run_job(self, worker):
         import tempfile
         import logging
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
-        from smks_studio.flow.organ.organ_procs import utils as utils
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -1249,9 +1194,6 @@ class LightingUnitTest(MayaLocalJob):
 
         self._lighting.tools.supa_save.run(self._lighting.tools.supa_save.OK)
 
-    def _build_script(self):
-        return "worker.job.run_job(worker)"
-
 
 class GoToLastInitJobAction(GoToLastJobAction):
 
@@ -1267,7 +1209,6 @@ class Lighting(ShotTask):
     HELP_LINK = 'https://sites.google.com/supamonks.com/workflows/prod-le-suivi?authuser=0'
 
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True, label="Initialize All")
-    init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
     open_lighting = flow.Child(OpenSceneAction)
 
@@ -1277,8 +1218,11 @@ class Lighting(ShotTask):
     
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     work_case_tools = flow.Child(MayaWorkCaseContextTools).ui(hidden=True)
-    
-    on_validate_options = flow.Child(OnValidateParams)
+
+    with flow.group("Pipe Stuff"):
+        init_jobs = flow.Child(InitializeJobs)
+        last_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
+        on_validate_options = flow.Child(OnValidateParams)
 
     with flow.group("Rendering"):
         submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
@@ -1287,9 +1231,7 @@ class Lighting(ShotTask):
         _sep = flow.Separator()
 
         open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
-        layers = flow.Child(RenderGroupRenderLayers).ui(expanded=False)
-
-    last_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
+        layers = flow.Child(LightingRenderFolders).ui(expanded=False)
 
     with flow.group("Tech"):
         log = flow.Child(EventLog).ui(hidden=True)
@@ -1363,13 +1305,11 @@ class Lighting(ShotTask):
         self.initialize.init_casting_stage.set(InitMode.FORCE_INIT)
         self.initialize.init_scene.set(InitMode.SKIP)
         job = self.init_jobs.create_job()
-        job.show_console.set(False)
         self.initialize._configure_job(job, '')
         job.submit().wait()
 
     def unit_test(self):
         import logging
-        import time
 
         logger = logging.getLogger('kabaret.organ.mod.test')
 
@@ -1379,10 +1319,8 @@ class Lighting(ShotTask):
         self.initialize.init_scene.set(InitMode.FORCE_INIT)
 
         job = self.init_jobs.create_job()
-        job.show_console.set(False)
         self.initialize._configure_job(job, '')
         job.submit().wait()
 
         logger.debug("Building")
-        self._unit_test.show_console.set(False)
         self._unit_test.submit().wait()

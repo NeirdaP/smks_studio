@@ -8,8 +8,8 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject
 
 from ..casted_task import CastedTaskFolder
-from smks_studio.flow.organ.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from ....utils.python import get_call_script
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
+from smks_studio.utils.python import get_call_script
 
 
 # smks_studio.flow.organ imports
@@ -17,22 +17,8 @@ from ....utils.python import get_call_script
 
 def bake_hair(worker, log_filename, asset_type, asset_name, asset_namespace, maya_settings,
               hair_scene, export_path, vrak_basename, also_validate):
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
-    
-    NB_STEPS = 3
-    
-    worker.set_log_filename(log_filename)
-    worker.set_progress(1, NB_STEPS, 'Baking Hair.')
-    assets_module.bake_hair(
-        asset_type, asset_name, asset_namespace, maya_settings,
-        hair_scene, export_path, vrak_basename,
-        also_validate, worker.message
-    )
-    
-    # This must be called to trigger next jobs in the pipeline:
-    worker.set_progress(2, NB_STEPS, 'Triggering Validation Pipeline.')
-    if also_validate:
-        worker.action.do_validated_hair_cache()
+    worker.message("Obsolete Functions")
+
 
 class BakeHairJob(MayaLocalJob):
     
@@ -58,21 +44,7 @@ class BakeHairJob(MayaLocalJob):
         return self._jobs.hair_task.hair_cache.get_vrak_basename()
 
     def _prepare_versions_stuff(self):
-        from smks_studio.flow.organ.organ_procs import utils
-        import sys
-        messager = lambda *x: sys.stderr.write('%s\n' % (' '.join([ str(i) for i in x ]),))
-
-        version = self.version.get()
-        
-        # set the requested version on the scene VALID
-        scene = self._jobs.hair_task.scene
-        scene_path = scene.filename.get()
-
-        utils.set_version_on_version(scene_path, to_set=version, on_version='VALID', messager=messager)
-
-        # create a new empty folder and set the requested version on it:
-        hair_cache = self._jobs.hair_task.hair_cache
-        utils.ensure_folder_version_exists(hair_cache.dirname.get(), version, messager)
+        raise DeprecationWarning("Should not be used anymore")
 
     def _build_script(self):
         casting_item = self._jobs.hair_task._casting_item
@@ -148,7 +120,7 @@ class SubmitVersion(flow.values.ChoiceValue):
 
     def choices(self):
         scene = self._owner.get_scene()
-        versions = scene.get_incremental_versions()
+        versions = scene.get_versions()
         next = scene.get_next_version(versions) +' (Will be created)'
         self.versions = [next]+versions
         return self.versions

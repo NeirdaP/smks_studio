@@ -5,7 +5,7 @@ from six import string_types as basestring
 from kabaret import flow
 
 
-from smks_studio.flow.organ.utils.flow_utils import ActionMirror
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class AddProjectConnectAction(flow.ConnectAction):
