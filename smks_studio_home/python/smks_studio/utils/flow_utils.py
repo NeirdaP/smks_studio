@@ -126,7 +126,7 @@ class OnValidateOptions(flow.Object):
 class ActionMirror(flow.Action):
 
     def allow_context(self, context):
-        if 'sub' in context.rsplit('.', 1)[-1]:
+        if context and 'sub' in context.rsplit('.', 1)[-1]:
             return False
         if not self._mirrored:
             logging.getLogger('kabaret').debug("No mirrored action set for %r!" % self.oid())

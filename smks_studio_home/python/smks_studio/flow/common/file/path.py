@@ -127,26 +127,27 @@ class PathMixin(object):
     def object_from_path(self, path):
         from kabaret import flow
 
-        if os.path.realpath(self.path()) == path:
-            return self
-        else:
-            root = self.root()
-            session = root.session()
-            oid = self.oid()
-            relations, mapped_names = session.cmds.Flow.ls(oid)
-            relations = [relation[0] for relation in relations if relation[1] == flow.Child.relation_type_name()]
-            for relation_name in (relations+ mapped_names):
-                child_oid = '/'.join((oid, relation_name))
-                child = root.get_object(child_oid)
-                result = None
-                try:
-                    if os.path.realpath(child.path()) in path:
+        self_path = os.path.realpath(self.path())
+
+        if self_path in path:
+            if self_path == path:
+                return self
+            else:
+                root = self.root()
+                session = root.session()
+                oid = self.oid()
+                relations, mapped_names = session.cmds.Flow.ls(oid, context='search')
+                relations = [relation[0] for relation in relations if relation[1] == flow.Child.relation_type_name()]
+                for relation_name in (relations+ mapped_names):
+                    child_oid = '/'.join((oid, relation_name))
+                    child = root.get_object(child_oid)
+                    try:
                         result = child.object_from_path(path)
-                except (AttributeError, TypeError):
-                    pass
-                else:
-                    if result:
-                        return result
+                    except (AttributeError, TypeError):
+                        pass
+                    else:
+                        if result:
+                            return result
         return None
 
 

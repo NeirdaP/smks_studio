@@ -83,12 +83,6 @@ class Montage(SmksObject):
         self.first.set(first)
         self.last.set(last)
 
-    
-class ExploreShotAction(ExploreEditAction):
-
-    def _get_raw_path(self):
-        return self._file.path()
-
 
 class ImageSourceFolder(Browser):
     
@@ -138,7 +132,7 @@ class GenericShot(SmksObject, FolderMixin):
 
     sequence = flow.Parent(2).ui(hidden=True)
 
-    explore = flow.Child(ExploreShotAction).ui(hidden=True)
+    explore = flow.Child(ExploreEditAction).ui(hidden=True)
     montage = flow.Child(Montage)
 
     # status = flow.Child(Status)

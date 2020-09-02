@@ -132,7 +132,11 @@ class ImportFileAction(flow.Action):
     def __init__(self, parent, name):
         super(ImportFileAction, self).__init__(parent, name)
         if not self.last_directory.get():
-            self.last_directory.set(os.path.expanduser('~'))
+            try:
+                user_path = os.environ["USERPROFILE"]
+            except KeyError:
+                user_path = os.path.expanduser('~')
+            self.last_directory.set(user_path)
 
     def allow_context(self, context):
         destination_folder = self._dest_directory.path.get()
@@ -317,15 +321,13 @@ class Browser(smks_flow.SmksDynamicMap):
 class OpenAction(ExtensionBasedEditAction):
 
     def _get_edited_path(self, button):
-        path = self._file.full_path.get()
-        return path.replace('/', '\\')
+        return self._file.full_path.get()
 
 
 class TextEditAction(TextEditorsAction):
 
     def _get_edited_path(self, button):
-        path = self._file.full_path.get()
-        return path.replace('/', '\\')
+        return self._file.full_path.get()
 
 
 class ExploreItem(ExploreEditAction):
