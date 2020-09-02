@@ -435,10 +435,18 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._transition_timer.frameChanged.connect(self.update_transition)
         self._transition_timer.finished.connect(self.end_transition)
 
-        self._information_item = QtWidgets.QGraphicsTextItem("")
+        self._text_document = QtGui.QTextDocument(self)
+        self._text_format = QtGui.QTextCharFormat()
         font = self.font()
-        font.setPointSize(16)
-        self._information_item.setFont(font)
+        font.setPointSize(18)
+        font.setWeight(QtGui.QFont.Bold)
+        self._text_format.setFont(font)
+
+        outlinePen = QtGui.QPen(QtGui.QColor(0, 0, 0), 1, QtCore.Qt.SolidLine)
+        self._text_format.setTextOutline(outlinePen)
+
+        self._information_item = QtWidgets.QGraphicsTextItem("")
+        self._information_item.setDocument(self._text_document)
 
         self._animation_timer = QtCore.QTimeLine(self.ANIM_DURATION)
         self._animation_timer.setCurveShape(QtCore.QTimeLine.LinearCurve)
@@ -456,7 +464,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._news_timer.setInterval(self.ANIM_DURATION*0.9)
         self._news_timer.timeout.connect(self.update_current_news)
 
-        self._animation_timer.valueChanged.connect(self._player_looping)
+        self._animation_timer.frameChanged.connect(self._player_update)
         self._animation_timer.valueChanged.connect(self._update_media_pixmap)
 
         self._manage_news_action = QtWidgets.QAction("Manage...", self)
@@ -609,11 +617,18 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self._animation_timer.start()
 
         message = news.get("message", media_path)
-        self._information_item.setPlainText(message)
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.25))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.2, self.height()*-0.25))
 
-        self._information_item.setDefaultTextColor(QtGui.QColor(news.get("message_color", 0xeeeeee)))
+        color = QtGui.QColor(news.get("message_color", 0xeeeeeeee))
+        outlinePen = QtGui.QPen(QtGui.QColor(0xffffffff - color.rgb()).lighter(), 1, QtCore.Qt.SolidLine)
+        self._text_format.setTextOutline(outlinePen)
+        self._information_item.setDefaultTextColor(color)
+
+        self._text_document.clear()
+        QtGui.QTextCursor(self._text_document).insertText(message, self._text_format)
+
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.3))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.5, self.height()*-0.3))
+
 
     def current_link(self):
         if not self._news:
@@ -646,8 +661,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                             (scroll_bar.pageStep() / -2))
         self.adjust_media_size()
 
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.25))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.2, self.height()*-0.25))
+        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.5, self.height()*-0.3))
+        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width()*0.5, self.height()*-0.3))
 
     def sizeHint(self):
         return self.parentWidget().size()
@@ -696,7 +711,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         if current_width != pixmap.width():
             self.adjust_media_size()
 
-    def _player_looping(self):
+    def _player_update(self):
         if not self._media_player:
             return
 
