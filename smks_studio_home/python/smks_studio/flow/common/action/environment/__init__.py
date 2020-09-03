@@ -651,7 +651,10 @@ class EditorEnvironments(flow.Object):
     def get_default(self):
         default = self.environments.get_default()
         if default:
-            VirtualChild.override_child_type(self.common_environment, default.__class__)
+            try:
+                VirtualChild.override_child_type(self.common_environment, default.__class__)
+            except RuntimeError:
+                pass
         return default
 
     def set_default(self, env_name):

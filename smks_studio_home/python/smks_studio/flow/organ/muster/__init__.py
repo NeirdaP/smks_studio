@@ -562,7 +562,7 @@ class Muster(SmksObject):
             render_node_names,
             first, last, step, image_extension,
             environment, template_params, width, height, color_space="",
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_path=None
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
@@ -590,7 +590,7 @@ class Muster(SmksObject):
 
         vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
 
-        script_basename = os.path.split(script_path)[-1].split('.', 1)[0]
+        script_basename = os.path.split(script_path)[-1].split('.', 1)[0].split('=', 1)[-1]
         job_folder_path = self.job_folder_path(dept, script_object)
 
         jobs = []
