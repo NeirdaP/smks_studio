@@ -17,6 +17,8 @@ import shutil
 
 from threading import Thread
 
+from kabaret import flow
+
 from .versioning import VersioningSystem
 from . import file_modification_date
 
@@ -89,10 +91,12 @@ class VersaFileWatcher(Thread):
 
 class VersaSystem(VersioningSystem):
 
+    address = flow.Param("localhost").watched()
+
     def __init__(self, parent, name):
         super(VersaSystem, self).__init__(parent, name)
         self.file = ''
-        self.server_address = ('localhost', 10042)
+        self.server_address = (self.address.get(), 10042)
         self.files_id = dict()
         self.threads = dict()
 
@@ -101,6 +105,10 @@ class VersaSystem(VersioningSystem):
             thread._continue = False
         for thread in self.threads.values():
             thread.join()
+
+    def child_value_changed(self, child_value):
+        if child_value is self.address:
+            self.set_server_address((self.address.get(), 10042))
 
     def set_server_address(self, address, port=10042):
         self.server_address = (address, port)
