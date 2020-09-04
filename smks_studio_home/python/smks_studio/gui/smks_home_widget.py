@@ -66,7 +66,7 @@ class ProjectButton(QtWidgets.QPushButton):
             cls.scaled_image_missing = cls.image_missing.scaled(200, 200, QtCore.Qt.KeepAspectRatioByExpanding)
         return cls.image_missing
 
-    def __init__(self, home_page, name, info, button_height=100, default_thumbnail=None):
+    def __init__(self, home_page, name, info, button_size=100, default_thumbnail=None):
         super(ProjectButton, self).__init__(home_page)
         self.home_page = home_page
         self.name = name
@@ -77,9 +77,8 @@ class ProjectButton(QtWidgets.QPushButton):
         layout.setContentsMargins(2, 2, 2, 10)
         layout.setSpacing(2)
 
-        desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
-        thumbnail_width = desktop_geometry.width()*0.07
-        status_width = desktop_geometry.width()*0.01
+        thumbnail_width = button_size*0.9
+        status_width = button_size*0.1
 
         settings = self.get_settings_object()
         settings = settings.as_dict()
@@ -153,9 +152,9 @@ class ProjectButton(QtWidgets.QPushButton):
         self.clicked.connect(self.goto_project)
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.on_context_menu)
-        self.setMinimumSize(layout.minimumSize())
         self.setStyleSheet("QPushButton {border-bottom: 5px solid %s;"
                            "border-bottom-right-radius:0; border-bottom-left-radius:0;} " % color)
+        self.setFixedSize(button_size, button_size)
 
     def resizeEvent(self, event):
         orig_size = self.thumbnail.size()
@@ -243,8 +242,8 @@ class SmksButtonHomePage(ButtonHomePage):
         menu.setObjectName("ProjectMenu")
         menu_layout = QtWidgets.QVBoxLayout()
         menu.setLayout(menu_layout)
-        menu.setMinimumWidth(150)
-        menu.setMaximumWidth(350)
+        menu.setMinimumWidth(200)
+        menu.setMaximumWidth(300)
 
         menu.setStyleSheet("QFrame#ProjectMenu {background: rgb(25,30,30); margin-right:6px; border: 1px solid black; border-left: none;}")
         self.shadow = QtWidgets.QGraphicsDropShadowEffect()
@@ -264,7 +263,7 @@ class SmksButtonHomePage(ButtonHomePage):
         projects_infos = self._get_project_infos()
         self.project_buttons = OrderedDict()
         desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
-        button_width = desktop_geometry.width()*0.11
+        button_width = min(desktop_geometry.width()*0.1, 175)
 
         if projects_infos:
             area = QtWidgets.QScrollArea(self)
@@ -284,7 +283,6 @@ class SmksButtonHomePage(ButtonHomePage):
             for name, info in projects_infos:
                 status = info['category']
                 b = SmksProjectButton(self, name, info, button_width, default_thumbnail)
-                b.setFixedWidth(button_width)
                 b.setVisible(False)
                 if status not in self.project_buttons:
                     self.project_buttons[status] = []
@@ -320,7 +318,7 @@ class SmksButtonHomePage(ButtonHomePage):
             vlo.addWidget(b)
 
         menu_layout.addStretch()
-        main_layout.addWidget(menu, 25)
+        main_layout.addWidget(menu, 15)
         main_layout.addLayout(vlo, 70)
 
     def show_users(self):
