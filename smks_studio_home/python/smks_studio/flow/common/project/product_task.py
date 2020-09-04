@@ -1,3 +1,7 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 
 from kabaret import flow
@@ -6,10 +10,10 @@ from smks_kabaret.values.map import MapOfRefs
 
 from smks_studio.flow.common import file
 
-from user_task import UserTask
-from file.input import Input
-from file.work_file import WorkFiles
-from file.product import Product
+from smks_studio.flow.common.task.user_task import UserTask
+from smks_studio.flow.supa_nexus.dpa.file.input import Input
+from smks_studio.flow.supa_nexus.dpa.file.work_file import WorkFiles
+from smks_studio.flow.supa_nexus.dpa.file.product import ProductRef
 
 
 class TaskInputs(flow.Map):
@@ -23,7 +27,7 @@ class TaskOutputs(MapOfRefs):
 
     @classmethod
     def ref_target_type(cls):
-        return Product
+        return ProductRef
 
 
 class ProductTask(UserTask):
@@ -38,7 +42,7 @@ class ProductTask(UserTask):
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
-        self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPE, self.title.get()))
+        self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPE, self.title()))
         if not self.workspace.get():
             self.workspace.set(os.path.join(file.find_path(self._tasks), self.name()))
 

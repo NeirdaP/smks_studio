@@ -14,7 +14,7 @@ class TaskTypes(flow.values.ChoiceValue):
     def choices(self):
         if not self.types:
             self.types = self._add_action.get_tasks().available_task_types()
-        choices = self.types.keys()
+        choices = list(self.types.keys())
         try:
             self.set(choices[0])
         except IndexError:
@@ -62,10 +62,31 @@ class AddTask(flow.Action):
 class Tasks(flow.Map):
 
     _parent = flow.Parent()
+    _tasks_group = flow.Parent(2)
 
     @classmethod
     def mapped_type(cls):
         return Task
+
+    def _get_mapped_item_type(self, mapped_name):
+        '''
+        Returns the type of the given mapped item.
+        NB: The GUI assumes that the returned type is a subclass
+        of mapped_type().
+
+        '''
+        object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        try:
+            object_type = self._mng.qualified_type_name_to_type(
+                object_qualified_type_name
+            )
+        except ImportError:
+            try:
+                mapped_type = self._tasks_group.tasks_type()
+            except AttributeError:
+                mapped_type = self.mapped_type()
+            object_type = mapped_type
+        return object_type
 
     def columns(self):
         return ['Title', 'Type', 'Status']
@@ -84,8 +105,6 @@ class Tasks(flow.Map):
         return self._parent.available_task_types()
 
     def add(self, name, object_type=None):
-        if not object_type:
-            object_type = Task
         task = super(Tasks, self).add(name.replace(' ', '_'), object_type)
         task.title.set(name)
         return task
@@ -100,12 +119,15 @@ class TasksGroup(flow.Object):
         return self.tasks
 
     def available_task_types(self):
-        from smks_studio.flow.supa_nexus.dpa.user_task import UserTask
+        from smks_studio.flow.common.task.user_task import UserTask
 
         return {
             "Standard Task": UserTask,
             "Standard Tasks Group": TasksGroupTask,
         }
+
+    def tasks_type(self):
+        return list(self.available_task_types().values())[0]
 
     def available_user_names(self):
         raise NotImplementedError()
@@ -131,7 +153,7 @@ class TasksGroupTask(Task):
         return _max
 
     def available_task_types(self):
-        from smks_studio.flow.supa_nexus.dpa.user_task import UserTask
+        from smks_studio.flow.common.task.user_task import UserTask
 
         return {
             "Standard Task": UserTask,

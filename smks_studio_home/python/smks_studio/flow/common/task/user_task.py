@@ -1,10 +1,22 @@
+"""
+ .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+"""
+
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import time
 
 from kabaret import flow
 
-from .task import Task
-from .task.tasks import Tasks
-from .user import User
+from smks_kabaret.flow import SmksAction
+
+from smks_studio.flow.common.user import UserType
+
+from . import Task
+from .tasks import Tasks
+from ..user import User
 
 
 class AssignmentUserChoices(flow.values.ChoiceValue):
@@ -21,13 +33,15 @@ class AssignmentUserChoices(flow.values.ChoiceValue):
     def choices(self):
         if not self.users:
             self.users = self._task.available_users()
-        return self.users.keys()
+        return list(self.users.keys())
 
     def get_user(self):
         return self.users[self.get()]
 
 
-class AssignSomeone(flow.Action):
+class AssignSomeone(SmksAction):
+    USER_RESTRICTION = UserType.TD
+
     _assigned_user = flow.Parent()
     assigned = flow.Param("", AssignmentUserChoices)
 
@@ -49,31 +63,66 @@ class AssignSomeone(flow.Action):
             self._assigned_user.assign(self.assigned.get_user())
 
 
-class Reset(flow.Action):
+class Reset(SmksAction):
+    USER_RESTRICTION = UserType.TD
     _assigned_user = flow.Parent()
 
     CANCEL, OK = "Nope !", "Do It !"
 
+    def allow_context(self, context):
+        try:
+            return bool(self._assigned_user.get())
+        except flow.MissingRelationError:
+            return True
+
     def needs_dialog(self):
-        return self._assigned_user.user.get()
+        return True
 
     def get_buttons(self):
-        self.message.set("Remove %s from this task ?" % self._assigned_user.user.get().name())
-        return [self.CANCEL, self.OK]
+        self.message.set("Remove %s from this task ?" % self._assigned_user.get().name())
+        return super(Reset, self).get_buttons()
 
     def run(self, button):
-        if self._assigned_user.user.get() and button == self.OK:
+        if button == self.CANCEL:
+            return
+
+        if self._assigned_user.user.get():
             self._assigned_user.reset()
 
 
 class AssignedUser(User.ref_type()):
     _task = flow.Parent()
-    assign_someone = flow.Child(AssignSomeone)
-    reset_action = flow.Child(Reset).ui(label="Reset")
+    assign_someone = flow.Child(AssignSomeone).ui(hidden=True)
+    reset_action = flow.Child(Reset).ui(label="Reset", hidden=True)
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(AssignedUser, self).set(new_source_object)
+
+    def get(self):
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
 
     def assign(self, user):
         self.set(user)
-        user.add_task(self._task)
+        user.assigned_tasks.touch()
         self.touch()
 
     def reset(self):
@@ -82,6 +131,12 @@ class AssignedUser(User.ref_type()):
         self.get().remove_task(self._task)
         self.set(None)
         self.touch()
+
+    def summary(self):
+        user = self.get()
+        if user:
+            return user.name()
+        return "Nobody"
 
 
 class UserTask(Task):
@@ -92,7 +147,7 @@ class UserTask(Task):
     assigned = flow.Child(AssignedUser).ui(editable=False)
 
     with flow.group("Planning"):
-        duration = flow.Param (0, flow.values.IntValue)
+        duration = flow.Param(0, flow.values.IntValue).ui(hidden=True)
 
     def get_duration(self):
         return self.duration.get()
@@ -101,7 +156,7 @@ class UserTask(Task):
         """
         :return: a dict of (name, user_object) for each assignable user
         """
-        raise NotImplementedError()
+        return self.root().project().team.users()
 
 
 class UserTasks(Tasks):

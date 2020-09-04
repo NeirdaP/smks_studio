@@ -61,6 +61,19 @@ class Get_Projects(Cmd):
 
 
 @SmksFlowCmds.cmd
+class Assign_User_Project(Cmd):
+    """
+    Assign a project to the given user
+    """
+    def _decode(self, username, project_name):
+        self._username = username
+        self._project_name = project_name
+
+    def _execute(self):
+        return self.actor().assign_user_project(self._username, self._project_name)
+
+
+@SmksFlowCmds.cmd
 class Get_User_Projects(Cmd):
     '''
     Returns the oid of the object pointed by 'path'.
@@ -106,7 +119,8 @@ class Current_User(Cmd):
             'is_manager': user.is_manager(),
             'type': user.type.get(),
             'departments': user.departments.get(),
-            'picture': user._profile_picture.get()
+            'picture': user._profile_picture.get(),
+            'oid': user.oid()
         }
 
 
@@ -203,6 +217,9 @@ class UsersRoot(Root):
 
     def add_user(self, username):
         self.users.add(username)
+
+    def user(self, user_name):
+        return self.users.get_mapped(user_name)
 
     def get_users_list(self):
         return self.users.mapped_names()
@@ -358,8 +375,8 @@ class UsersMap(flow.Map):
     def rows(self):
         rows = []
         users = self.root().flow_actor.get_users_info()
-        for oid, info in users:
-            style=dict(icon=info['picture'])
+        for oid, info in sorted(users, key=lambda x: x[1]['name'].lower()):
+            style = dict(icon=info['picture'])
             rows.append((
                 oid,
                 dict(
@@ -494,6 +511,10 @@ class SmksFlow(Flow):
                 )
             ))
         return ret
+
+    def assign_user_project(self, user_name, project_name):
+        user = self.users_root.user(user_name)
+        user.add_project(project_name)
 
     def get_user_projects(self):
         user = self.users_root.current_user()

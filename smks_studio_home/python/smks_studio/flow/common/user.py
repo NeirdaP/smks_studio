@@ -1,9 +1,11 @@
 import os
+import hashlib
 import collections
 from six import string_types as basestring
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -83,24 +85,18 @@ class ProjectChoices(flow.values.MultiChoiceValue):
         return [root.get_project(project_name) for project_name in self.get()]
 
 
-class SetProjectsProject(flow.Action):
+class SetProjectsProject(SmksAction):
 
     _projects = flow.Parent()
 
+    DEFAULT_MESSAGE = "Add a project:"
     CANCEL, OK = "Cancel", "Set"
 
-    new_projects = flow.Param([], ProjectChoices)
+    new_projects = flow.Param([], ProjectChoices).ui(default_height=300)
 
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        if self.new_projects.choices():
-            self.message.set("Add a project:")
-            return [self.CANCEL, self.OK]
-        else:
-            self.message.set("There is no project to add")
-            return [self.CANCEL]
+    def __init__(self, parent, name):
+        super(SetProjectsProject, self).__init__(parent, name)
+        self.USER_RESTRICTION = UserType.PROD
 
     def run(self, button):
         if button == self.OK:
@@ -403,21 +399,113 @@ class AddProjectsProjectMirror(ActionMirror):
         return super(AddProjectsProjectMirror, self).run(button)
 
 
+class ToggleHideDoneAction(flow.Action):
+    _todo = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._todo.done_are_hidden.set(not self._todo.done_are_hidden.get())
+        self._todo.done_are_hidden.touch()
+        self._todo.touch()
+
+
+class AssignedTasks(flow.DynamicMap):
+
+    done_are_hidden = flow.Param(True).ui(editor="boolean", hidden=True)
+    toggle_hide_done = flow.Child(ToggleHideDoneAction)
+
+    def __init__(self, parent, name):
+        super(AssignedTasks, self).__init__(parent, name)
+        self.references = dict()
+
+    @classmethod
+    def mapped_type(cls):
+        return flow.Object.ref_type()
+
+    def ref_of(self):
+        return self._mng.parent
+
+    def ref_source(self, ref):
+        return ref._mng.parent
+
+    def mapped_names(self, page_num=0, page_size=None):
+        ref_of = self.ref_of()
+        oids = ref_of._mng.refs()
+        error = False
+        self.references = dict()
+        for oid in list(oids):
+            try:
+                source_object = self.root().session().get_actor('Flow').get_object(oid)
+            except (flow.MappedNameError, flow.MissingChildError):
+                oids.remove(oid)
+                error = True
+            else:
+                task = source_object._mng.parent
+                if task:
+                    self.references[hashlib.sha1(task.oid().encode()).hexdigest()] = task
+
+        if error:  # CLEANING DEAD REFS
+            ref_of._mng.value_store.set(ref_of.oid() + '.refs', oids)
+
+        return self.references.keys()
+
+    def get_mapped(self, name):
+        if not self.has_mapped_name(name):
+            raise flow.MappedNameError(self.oid(), name)
+        return self.references[name]
+
+    def columns(self):
+        return ['Title', 'Type', 'Status']
+
+    def _fill_row_cells(self, row, item):
+        from .task import Task
+        if isinstance(item, Task):
+            row.update(dict(
+                Title=item.title(),
+                Type=item.TYPE,
+                Status=item.status.get(),
+            ))
+        else:
+            row.update(dict(
+                Title=item.name().title(),
+                Type=item.__class__.__name__
+            ))
+            try:
+                row["Status"] = item.status.get()
+            except AttributeError:
+                pass
+
+
+class RefreshAction(flow.Action):
+
+    _user = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self._user.oid())
+
+
 class User(flow.Object):
 
     _profile_picture = flow.Param("L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_black.png")
     _complete_name = flow.Param("")
     edit_info = flow.Child(EditUserInfoAction)
+    refresh = flow.Child(RefreshAction)
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
-    type = flow.Param(UserType.default(), UserType)
-    departments = flow.Param(UserDepartments.default(), UserDepartments)
+    type = flow.Param(UserType.default(), UserType).ui(hidden=True, editable=False)
+    departments = flow.Param(UserDepartments.default(), UserDepartments).ui(hidden=True, editable=False)
 
     assign_project = flow.Child(AddProjectsProjectMirror).ui(hidden=True)
     working_projects = flow.Child(WorkingProjects)
+    assigned_tasks = flow.Child(AssignedTasks).ui(expanded=True, columns_width=(25, 25, 10),
+                                                  auto_fit=False, default_height=300)
 
     def __init__(self, parent, name):
         super(User, self).__init__(parent, name)
-        self._complete_name.set_default_value(name)
         self._complete_name.set_default_value(name)
 
     def projects_list(self):
@@ -434,7 +522,7 @@ class User(flow.Object):
             sum_up = '<table><tr>' \
                      '<td valign=\"middle\">'
             sum_up += '<img src="%s" height="80"/></td>' % self.picture()
-            sum_up += "<td></td><td valign=\"middle\"><h2>%s</h2>" % self._complete_name.get()
+            sum_up += "<td width=\"25\"></td><td valign=\"middle\"><h2>%s</h2>" % self._complete_name.get()
             self.sum_up.set(sum_up)
         else:
             super(User, self).compute_child_value(child_value)
@@ -471,3 +559,86 @@ class Users(flow.Map):
             self.current_user = self.add(self.current_user)
         else:
             self.current_user = self.get_mapped(self.current_user)
+
+
+class AddPeopleConnectAction(flow.ConnectAction):
+    _team = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        project = self._team.root().project()
+
+        dropable_objects = []
+        for o in objects:
+            if isinstance(o, User):
+                if not o.is_assigned_to(project):
+                    dropable_objects.append(o)
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), project.name())
+
+    def run(self, objects, urls):
+        for o in objects:
+            if isinstance(o, User):
+                o.add_project(self._team.root().project())
+        self._team.touch()
+
+
+class Team(flow.DynamicMap):
+
+    ICON = ('icons.gui', 'group-profile-users')
+
+    _add_people_action = flow.Child(AddPeopleConnectAction)
+
+    def __init__(self, parent, name):
+        import getpass
+        super(Team, self).__init__(parent, name)
+        self.references = dict()
+
+    @classmethod
+    def mapped_type(cls):
+        return User.ref_type()
+
+    def ref_of(self):
+        return self._mng.parent
+
+    def ref_source(self, ref):
+        return ref._mng.parent
+
+    def mapped_names(self, page_num=0, page_size=None):
+        ref_of = self.ref_of()
+        oids = ref_of._mng.refs()
+        error = False
+        self.references = dict()
+        for oid in list(oids):
+            try:
+                source_object = self.root().session().get_actor('Flow').get_object(oid)
+            except (flow.MappedNameError, flow.MissingChildError):
+                oids.remove(oid)
+                error = True
+            else:
+                user = source_object
+                while not isinstance(user, User) and user:
+                    user = user._mng.parent
+                if user:
+                    self.references[user.name()] = user
+
+        if error:  # CLEANING DEAD REFS
+            ref_of._mng.value_store.set(ref_of.oid() + '.refs', oids)
+
+        return self.references.keys()
+
+    def get_mapped(self, name):
+        if not self.has_mapped_name(name):
+            raise flow.MappedNameError(self.oid(), name)
+        return self.references[name]
+
+    def _fill_ui(self, ui):
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
+    def users(self):
+        return dict((name, self.references[name]) for name in self.mapped_names())

@@ -43,10 +43,6 @@ class SmksFlowPage(FlowPage):
         self._navigator.add_on_current_changed(self.refresh)
 
         self._source_view_id = None
-        # self._dialogs = {}  # oid to dialg widget
-
-        # FIXME: wtf is this ?!? why isn't this in NavigationBar class ?!?
-        self.nav_bar.setAttribute(QtCore.Qt.WA_StyledBackground, True)
 
 
 class SmksFlowView(FlowView):
@@ -80,3 +76,101 @@ class SmksFlowView(FlowView):
         main_parent.setLayout(lo)
         self.flow_page.refresh()
         self.layout().setContentsMargins(10, 0, 10, 5)
+
+
+class SmksFlowOnePage(FlowPage):
+
+    def __init__(self, parent, view, start_oid, root_oid):
+        super(FlowPage, self).__init__(parent)
+
+        self.view = view
+        self.session = view.session
+
+        self._oid = start_oid
+        self._root_oid = root_oid
+
+        self.custom_page_host = CustomPageHost(self)
+        self.custom_page_host.hide()
+        self.form = SmksFlowForm(self, self)
+
+        lo = QtWidgets.QVBoxLayout()
+        lo.setContentsMargins(0, 0, 0, 0)
+        lo.setSpacing(0)
+        self.setLayout(lo)
+        lo.addWidget(self.form, 100)
+        lo.addWidget(self.custom_page_host, 100)
+
+        self._source_view_id = None
+
+    def refresh(self):
+        oid = self.current_oid()
+        view_title = self.session.cmds.Flow.get_source_display(oid)
+        self.view.set_view_title(view_title)
+
+        self.clear()
+
+        ui = self.session.cmds.Flow.get_object_ui(oid)
+        custom_page = ui.get('custom_page')
+        if custom_page:
+            self.custom_page_host.host(oid, custom_page)
+            self.form.hide()
+        else:
+            self.custom_page_host.unhost()
+            self.form.show()
+            self.form.build_roots(oid)
+
+    def goto(self, oid):
+        if oid == self.current_oid():
+            self.refresh()
+        else:
+            views = self.session.find_views(SmksFlowView.view_type_name())
+            if not views:
+                target_view = self.session.find_view(
+                    SmksFlowView.view_type_name(),
+                    create=True
+                )
+            else:
+                target_view = None
+                for view in views:
+                    if view != self.view:
+                        target_view = view
+                        break
+            if target_view:
+                target_view.goto_request(oid)
+
+    def goto_connected(self, oid):
+        self.goto(oid)
+
+    def root_oid(self):
+        return self._root_oid
+
+    def current_oid(self):
+        return self.session.cmds.Flow.resolve_path(self._oid or self._root_oid)
+
+
+class SmksFlowOnePageView(SmksFlowView):
+
+    # @classmethod
+    # def view_type_name(cls):
+    #     return "FlowOnePage"
+
+    def build_page(self, main_parent):
+        self.flow_page = SmksFlowOnePage(
+            main_parent, self, self._start_oid, self._root_oid
+        )
+
+        lo = QtWidgets.QVBoxLayout()
+        lo.setContentsMargins(0, 0, 0, 0)
+        lo.addWidget(self.flow_page)
+        self.flow_page.show()
+
+        main_parent.setLayout(lo)
+        self.flow_page.refresh()
+        self.layout().setContentsMargins(10, 0, 10, 5)
+
+    def minimumSizeHint(self):
+        return self.minimumSize()
+
+    def sizeHint(self):
+        return (self.minimumSize() + self.maximumSize()) / 2
+

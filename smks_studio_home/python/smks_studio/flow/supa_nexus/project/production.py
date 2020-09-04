@@ -2,18 +2,15 @@ import os
 
 from kabaret import flow
 
-from ..dpa.task.tasks import TasksGroupTask
-from ..dpa.user.team import Team, WithTeam
+from smks_studio.flow.common.task.tasks import TasksGroupTask
+from smks_studio.flow.common.user import Team
 
 from ..task.tasks import Tasks
 
 from smks_studio.flow.common.action.environment.manager import EnvironmentManager
-from smks_studio.flow.common.action.environment import (  # register predefined env
-    afterfx_env, nuke_env, maya_env
-)
 
 
-class Production(TasksGroupTask, WithTeam):
+class Production(TasksGroupTask):
     TYPE = 'Production'
 
     head = flow.Computed().ui(editor='label', label="")
@@ -27,12 +24,6 @@ class Production(TasksGroupTask, WithTeam):
     tasks = flow.Child(Tasks).ui(expanded=True)
     add_task = TasksGroupTask.add_task
 
-    with flow.group('system'):
-        environments = flow.Child(EnvironmentManager).ui(label='Env. Managing')
-
-    with flow.group('other'):
-        local_store = flow.SessionParam(None).ui(hidden=True)
-
     def __init__(self, parent, name):
         super(Production, self).__init__(parent, name)
         if not self.workspace_path.get():
@@ -45,13 +36,7 @@ class Production(TasksGroupTask, WithTeam):
 
     @classmethod
     def available_work_file_types(cls):
-        from ..file import File
-        from ..file.maya import MayaScene
-
-        return {
-            File.TYPE: File,
-            MayaScene.TYPE: MayaScene
-        }
+        return dict()
 
     def available_users(self):
         return dict(
