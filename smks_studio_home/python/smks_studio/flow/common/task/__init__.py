@@ -2,9 +2,11 @@ import os
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksObject
+
 
 class SetTodoAction(flow.action.ChoiceValueSetAction):
-    ICON = ('icons.status', 'INV')
+    ICON = ('icons.status', 'TODO')
 
     def run(self, button):
         self._choice_value.set(TaskStatusValue.TODO)
@@ -44,10 +46,11 @@ class TaskStatusValue(flow.values.ChoiceValue):
         CANCELLED: '#888',
     }
 
-    to_do = flow.Child(SetTodoAction)
-    in_progress = flow.Child(SetInProgressAction)
-    done = flow.Child(SetDoneAction)
-    cancelled = flow.Child(SetCancelledAction)
+    with flow.group("Set Status"):
+        to_do = flow.Child(SetTodoAction)
+        in_progress = flow.Child(SetInProgressAction)
+        done = flow.Child(SetDoneAction)
+        cancelled = flow.Child(SetCancelledAction)
 
     @classmethod
     def default(cls):
@@ -60,11 +63,10 @@ class TaskStatusValue(flow.values.ChoiceValue):
         return self.COLOR[self.get()]
 
 
-class Task(flow.Object):
+class Task(SmksObject):
 
     TYPE = "Standard"
 
-    title = flow.Param("").ui(editable=False, hidden=True)
     _thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
@@ -72,11 +74,14 @@ class Task(flow.Object):
     thumbnail_path = flow.Param("P:\\DEV\\NewPipeTest").ui(hidden=True)
 
     with flow.group("Planning"):
-        start = flow.Param(0, flow.values.IntValue).ui(editor='date')
-        duration = flow.Computed().ui(label="Duration (in days)")
+        start = flow.Param(0, flow.values.IntValue).ui(editor='date', hidden=True)
+        duration = flow.Computed().ui(label="Duration (in days)", hidden=True)
 
     def __init__(self, parent, name):
         super(Task, self).__init__(parent, name)
+
+    def title(self):
+        return self.name().replace('_', ' ').title()
 
     def compute_child_value(self, child_value):
         if child_value is self.head:
@@ -84,11 +89,11 @@ class Task(flow.Object):
             thumb = self.thumbnail_path.get()
             if os.path.isfile(thumb):
                 head.append("<img src=\"%s\" float='left'></img>" % thumb)
-            head.append("<font style=\"font-size:24px\">%s</font>" % self.title.get())
+            head.append("<font style=\"font-size:20px\">%s</font>" % self.title())
             head.append("</div>")
-            head.append("<div><font style=\"font-size:18px\">Status: <font color='%s'>%s</font></font></div>" %
+            head.append("<div><font style=\"font-size:16px\">Status: <font color='%s'>%s</font></font></div>" %
                         (self.status.get_status_color(), self.status.get()))
-            head.append("<p><font style=\"font-size:16px\">%s</font></p>" %
+            head.append("<p><font style=\"font-size:14px\">%s</font></p>" %
                         (self._comment.get()))
             self.head.set('\n'.join(head))
             return
