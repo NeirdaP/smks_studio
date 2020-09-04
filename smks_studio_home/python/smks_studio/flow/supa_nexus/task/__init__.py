@@ -2,7 +2,7 @@ from kabaret import flow
 
 from smks_kabaret.utils import inherited
 
-from smks_studio.flow.supa_nexus.dpa import product_task
+from smks_studio.flow.common.project import product_task
 
 
 class ProductTask(product_task.ProductTask):

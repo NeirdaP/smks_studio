@@ -1,13 +1,13 @@
 from kabaret import flow
 
-from . import File
+from smks_studio.flow.common.file.file import File
 
 
 class Bank(flow.Map):
 
     @classmethod
     def mapped_type(cls):
-        return Product
+        return ProductRef
 
     def columns(self):
         return ["Name", "File", "Type"]
@@ -20,10 +20,6 @@ class Bank(flow.Map):
         ))
 
 
-class Product(File):
-    pass
-
-
 class ProductRef(flow.Object):
 
-    product = flow.Connection(Product)
+    product = flow.Connection(File)

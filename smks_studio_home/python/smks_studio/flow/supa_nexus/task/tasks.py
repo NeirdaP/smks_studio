@@ -4,7 +4,7 @@ from kabaret import flow
 
 from smks_studio.flow.common import file
 
-from smks_studio.flow.supa_nexus.dpa.task import tasks
+from smks_studio.flow.common.task import tasks
 
 
 class Tasks(tasks.Tasks):

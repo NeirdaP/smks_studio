@@ -4,8 +4,10 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 
-from ..dpa.user.team import Users, Groups
-from ..dpa.task.tasks import TasksGroup
+from smks_studio.flow.common.project import SmksProject
+
+from smks_studio.flow.common.user import Team
+from smks_studio.flow.common.task.tasks import TasksGroup
 
 
 class GoToCurrentUser(flow.Action):
@@ -42,24 +44,16 @@ class Productions(TasksGroup):
         return self._project.users.get_mapped(name)
 
 
-class NexusProject(flow.Object):
-    welcome = flow.SessionParam("<h3>Welcome</h3>").ui(editor='label').ui(label="")
-    users = flow.Child(Users).ui(hidden=True)
-    groups = flow.Child(Groups).ui(hidden=True)
+class NexusProject(SmksProject):
+    welcome = flow.Computed().ui(editor='label').ui(label="")
     productions = flow.Child(Productions).ui(expanded=True)
 
     go_to_current_user = flow.Child(GoToCurrentUser).ui(label="Go To Your User Space")
 
-    def __init__(self, parent, name):
-        super(NexusProject, self).__init__(parent, name)
-        self.current_user = None
-        current_user = getpass.getuser()
-        if self.users.has_mapped_name(current_user):
-            self.set_user(self.users.get_mapped(current_user))
+    def compute_child_value(self, child_value):
+        if child_value is self.welcome:
+            current_user = self.root().session().cmds.Flow.current_user()
+            self.welcome.set("<h3>Welcome %s</h3>" % current_user["name"])
         else:
-            self.set_user(self.users.add(current_user))
-
-    def set_user(self, user):
-        self.current_user = user
-        self.welcome.set("<h3>Welcome %s</h3>" % self.current_user.name())
+            super(NexusProject, self).compute_child_value(child_value)
 

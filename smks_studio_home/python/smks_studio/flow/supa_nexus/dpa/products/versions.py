@@ -1,13 +1,8 @@
 import time
-import os
 
 from kabaret import flow
 
-
-import os
-import time
-
-from kabaret import flow
+from smks_studio.flow.common.file.file import Dependencies
 
 
 class SetStatusAction(flow.action.ChoiceValueSetAction):
@@ -145,7 +140,7 @@ class ProductVersion(Version):
     comment = flow.Param("").ui(editor="textarea")
     status = Version.status.ui(editable=False)
     dependencies = flow.Child(Dependencies)
-    outputs = flow.Child(ProductOutputs)
+    # outputs = flow.Child(ProductOutputs)
 
 
 class ProductVersionRef(flow.Object):

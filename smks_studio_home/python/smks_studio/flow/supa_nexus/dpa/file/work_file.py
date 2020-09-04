@@ -5,7 +5,7 @@ from kabaret import flow
 from smks_kabaret.action import BasicAction
 from smks_kabaret.utils import inherited
 
-from . import File
+from smks_studio.flow.common.file.file import File
 
 
 class InitializeFileAction(BasicAction):
@@ -33,23 +33,6 @@ class InitializeFileAction(BasicAction):
             return
 
         self._file.do_init(self.get_settings(), self.get_inputs(), self.asynchronous.get())
-
-
-class WorkFile(File):
-
-    initialize = flow.Child(InitializeFileAction)
-
-    def import_input(self, input):
-        pass
-
-    def do_init(self, settings, inputs, async):
-        working_path = self.working_path()
-        try:
-            os.makedirs(os.path.dirname(working_path))
-        except OSError:
-            pass
-        with open(working_path, 'w') as fp:
-            fp.write('#\n# init file for %s\n#\n' % (self.oid(),))
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -99,7 +82,7 @@ class WorkFiles(flow.Map):
 
     @classmethod
     def mapped_type(cls):
-        return WorkFile
+        return File
 
     def columns(self):
         return ['Path']
