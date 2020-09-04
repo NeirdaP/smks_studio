@@ -1,0 +1,10 @@
+PySide >= 1.2 ; python_version < '3.0'
+PySide2 ; python_version > '3.4'
+QtPy>1.7
+kabaret.flow-button-pages
+kabaret.ingrid
+kabaret.script-view
+smks-kabaret
+pywin32
+orjson
+
