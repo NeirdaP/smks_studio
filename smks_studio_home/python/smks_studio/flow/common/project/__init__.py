@@ -4,6 +4,7 @@
 
 import os
 import logging
+import getpass
 
 import kabaret.flow as flow
 
@@ -18,6 +19,7 @@ from ..monkey_patch import MonkeyPatch
 from ..file.path import FolderMixin
 from ..browsing.browser import Browser
 from .environment_manager import EnvironmentManager
+from ..user import Team
 
 
 class Supalib(SmksObject):
@@ -78,6 +80,9 @@ class SmksProject(SmksObject, FolderMixin):
 
     supalib = flow.Child(Supalib).ui(hidden=True)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
+
+    with flow.group("Management"):
+        team = flow.Child(Team)
 
     with flow.group("Properties"):
         change_store = flow.Child(ChangeStoreAction)
@@ -154,3 +159,15 @@ class SmksProject(SmksObject, FolderMixin):
 
     def get_environment(self, env_name):
         return self.environments.get_environment(env_name)
+
+    def get_away_path(self):
+        return os.path.join(self.path_dirname(), 'AWAY')
+
+    def get_system_path(self):
+        return os.path.join(self.path_dirname(), 'SYSTEM')
+
+    def get_refs_path(self):
+        return os.path.join(self.path_dirname(), 'REFS')
+
+    def get_prod_path(self):
+        return os.path.join(self.path_dirname(), 'PROD')
