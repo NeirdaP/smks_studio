@@ -279,6 +279,16 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
 
         self.highlithed_font = QtGui.QFont(self.normal_font)
         self.highlithed_font.setBold(True)
+        self.setMinimumSize(layout.minimumSize())
+
+    def resizeEvent(self, event):
+        super(MapBrowserPage, self).resizeEvent(event)
+
+        # Remove Stretch
+        if self.parentWidget():
+            self.parentWidget().layout().setContentsMargins(0,0,0,0)
+            while self.parentWidget().layout().count() > 1:
+                self.parentWidget().layout().takeAt(self.parentWidget().layout().count()-1)
 
     def get_session(self):
         return self.session
@@ -288,11 +298,6 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
                self.session.cmds.Flow.get_mapped_rows(self.oid)
 
     def _build_all(self):
-        if self.parentWidget():
-            self.parentWidget().layout().setContentsMargins(0,0,0,0)
-            if self.parentWidget().layout().count() > 1:
-                self.parentWidget().layout().takeAt(self.parentWidget().layout().count()-1)
-
         main_layout = self.layout()
         main_layout.setContentsMargins(5, 5, 15, 5)
         main_layout.setSpacing(10)

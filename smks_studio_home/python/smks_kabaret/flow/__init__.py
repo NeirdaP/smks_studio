@@ -399,7 +399,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
 
-
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
 

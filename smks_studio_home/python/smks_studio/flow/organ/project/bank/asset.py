@@ -512,6 +512,7 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
             self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
         return self.source_object
 
+
 GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 
