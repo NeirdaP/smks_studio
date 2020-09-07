@@ -677,7 +677,7 @@ class CreateSequenceAction(SmksAction):
                              "<font color='orange'>WARNING: %s</font>" % (seq_name, str(e)))
             cam = None
         else:
-            new_seq.layout.casting.add_asset(cam)
+            new_seq.casting.add_asset(cam)
             self.message.set('Sequence %r created.' % (seq_name,))
         self._sequences.touch()
         return self.get_result(goto=new_seq.oid(), close=cam is not None)
