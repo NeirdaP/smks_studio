@@ -123,20 +123,25 @@ class SmksFlowOnePage(FlowPage):
         if oid == self.current_oid():
             self.refresh()
         else:
-            views = self.session.find_views(SmksFlowView.view_type_name())
-            if not views:
-                target_view = self.session.find_view(
-                    SmksFlowView.view_type_name(),
-                    create=True
-                )
+            if not self._oid and not self._root_oid:
+                self._root_oid = oid
+                self._oid = oid
+                self.refresh()
             else:
-                target_view = None
-                for view in views:
-                    if view != self.view:
-                        target_view = view
-                        break
-            if target_view:
-                target_view.goto_request(oid)
+                views = self.session.find_views(SmksFlowView.view_type_name())
+                if not views:
+                    target_view = self.session.find_view(
+                        SmksFlowView.view_type_name(),
+                        create=True
+                    )
+                else:
+                    target_view = None
+                    for view in views:
+                        if view != self.view:
+                            target_view = view
+                            break
+                if target_view:
+                    target_view.goto_request(oid)
 
     def goto_connected(self, oid):
         self.goto(oid)
@@ -150,9 +155,9 @@ class SmksFlowOnePage(FlowPage):
 
 class SmksFlowOnePageView(SmksFlowView):
 
-    # @classmethod
-    # def view_type_name(cls):
-    #     return "FlowOnePage"
+    @classmethod
+    def view_type_name(cls):
+        return "FlowOnePage"
 
     def build_page(self, main_parent):
         self.flow_page = SmksFlowOnePage(
@@ -173,4 +178,3 @@ class SmksFlowOnePageView(SmksFlowView):
 
     def sizeHint(self):
         return (self.minimumSize() + self.maximumSize()) / 2
-
