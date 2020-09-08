@@ -1,5 +1,8 @@
+import functools
 import os
 from collections import OrderedDict
+
+from six import string_types as basestring
 
 from qtpy import QtWidgets, QtCore, QtGui
 
@@ -7,7 +10,6 @@ from third_party import install_kabaret_fbp
 
 from kabaret.flow_button_pages.button_home import IconChoice, ColorChoice
 from kabaret.flow_button_pages.ui import ButtonHomePage
-from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageWidget, QtWidgets, QtCore, QtGui
 from kabaret.app.ui.gui.widgets.flow_layout import FlowLayout
 from kabaret.app import resources
 
@@ -151,7 +153,7 @@ class ProjectButton(QtWidgets.QPushButton):
 
         self.clicked.connect(self.goto_project)
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-        self.customContextMenuRequested.connect(self.on_context_menu)
+
         self.setStyleSheet("QPushButton {border-bottom: 5px solid %s;"
                            "border-bottom-right-radius:0; border-bottom-left-radius:0;} " % color)
         self.setFixedSize(button_size, button_size)
@@ -231,6 +233,43 @@ class SmksButtonHomePage(ButtonHomePage):
             result.append((name, info))
         return result
 
+    def get_actions(self):
+        if self.actions():
+            return self.actions()
+        relations, mapped_names = self.session.cmds.Flow.ls(
+            self.oid,
+            show_hidden=False,
+            context='Flow.details'
+        )
+
+        result = []
+
+        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+            if is_action:
+                child_oid = "%s/%s" % (self.oid, relation_name)
+                text = ui_config.get('label')
+                if text is None:
+                    text = ' '.join(relation_name.split('_'))
+                    text = text.title()
+                action = QtWidgets.QAction(text, self)
+                self.addAction(action)
+                icon = ui_config.get('icon', 'object')
+                if icon:
+                    icon = icon if not isinstance(icon, basestring) else ('icons.flow', icon)
+                    try:
+                        icon = resources.get_icon(icon, self)
+                    except resources.NotFoundError:
+                        pass
+                    else:
+                        action.setIcon(icon)
+                tooltip = ui_config.get('tooltip')
+                if tooltip:
+                    action.setToolTip(tooltip)
+                    action.setStatusTip(tooltip)
+                action.triggered.connect(functools.partial(self.page.show_action_dialog, child_oid))
+                result.append(action)
+        return result
+
     def _build_all(self):
         import functools
         main_layout = self.layout()
@@ -301,8 +340,7 @@ class SmksButtonHomePage(ButtonHomePage):
 
             self.current_status = labels[0]
 
-            self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-            self.customContextMenuRequested.connect(self.on_context_menu)
+            self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
             vlo.addWidget(area)
         else:
             welcome = '''
@@ -317,20 +355,23 @@ class SmksButtonHomePage(ButtonHomePage):
             vlo.addWidget(l)
             vlo.addWidget(b)
 
+        actions_layout = QtWidgets.QVBoxLayout()
+
+        for action in self.get_actions():
+            button = QtWidgets.QPushButton(action.icon(), action.text(), self)
+            button.clicked.connect(action.trigger)
+            actions_layout.addWidget(button)
+
+        left_layout = QtWidgets.QVBoxLayout()
+        left_layout.addWidget(menu, 50)
+        left_layout.addLayout(actions_layout, 50)
+
         menu_layout.addStretch()
-        main_layout.addWidget(menu, 15)
+        main_layout.addLayout(left_layout, 15)
         main_layout.addLayout(vlo, 70)
 
     def show_users(self):
         self.page.goto('/Home/users')
-
-    def on_context_menu(self):
-        ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
-        if ui_config.get('editable', False):
-            m = QtWidgets.QMenu()
-            m.addAction('Admin...', self.on_goto_settings)
-            m.addAction('Show Users', self.show_users)
-            m.exec_(QtGui.QCursor.pos())
 
     def change_current_status(self, label):
         if self.current_status:

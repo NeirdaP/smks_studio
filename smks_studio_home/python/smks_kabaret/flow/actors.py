@@ -394,11 +394,65 @@ class UsersMap(flow.Map):
         ui['custom_page'] = MapBrowserPage.__module__ + '.' + MapBrowserPage.__name__
 
 
+class GoToCurrentUser(flow.Action):
+
+    _project = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        current_user = self.root().flow_actor.current_user()
+        return self.get_result(goto=current_user.oid(), goto_target_type="FlowOnePage")
+
+
+class SwitchDisplayAction(flow.Action):
+    ICON = ("icons.gui", "home-outline")
+    _home = flow.Parent()
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+
+        current_user = self.root().flow_actor.current_user()
+        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._home.use_custom_page = not self._home.use_custom_page
+        return self.get_result(goto=self._home.oid())
+
+
+class GoToUsersAction(flow.Action):
+    ICON = ('icons.gui', 'group-profile-users')
+
+    _home = flow.Parent()
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+
+        current_user = self.root().flow_actor.current_user()
+        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self._home.users.oid())
+
+
 class SmksHome(button_home.ButtonHome):
+    back = flow.Child(flow.Action).ui(hidden=True)
+    switch_display = flow.Child(SwitchDisplayAction)
+    go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
+
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap).ui(expanded=True)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
+
+    go_to_workspace = flow.Child(GoToCurrentUser)
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage

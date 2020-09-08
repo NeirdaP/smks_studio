@@ -1054,6 +1054,7 @@ class File(Versionable, FileMixin):
     ICON = 'file'
 
     filename = flow.Computed()
+    _basename = flow.Param("")
     _overridden_path = flow.Param("")
 
     local_file = flow.Computed(cached=True).ui(hidden=True)
@@ -1085,6 +1086,14 @@ class File(Versionable, FileMixin):
             self.local_file.set(self.local_path())
         else:
             super(File, self).compute_child_value(child_value)
+            
+    def path_basename(self):
+        basename = self._basename.get()
+        if basename:
+            ext = self.path_extension()
+            ext = ext and ('.' + ext) or ''
+            return basename + ext
+        return super(File, self).path_basename()
 
     def is_folder(self):
         return False

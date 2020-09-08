@@ -6,6 +6,7 @@ from smks_kabaret.action import BasicAction
 from smks_kabaret.utils import inherited
 
 from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.path import FolderMixin
 
 
 class InitializeFileAction(BasicAction):
@@ -75,7 +76,7 @@ class AddWorkFileAction(BasicAction):
         self._task.touch()
 
 
-class WorkFiles(flow.Map):
+class WorkFiles(flow.Map, FolderMixin):
 
     _parent = flow.Parent()
     add_work_file = flow.Child(AddWorkFileAction)
@@ -96,17 +97,17 @@ class WorkFiles(flow.Map):
             id = id + 1
         return 'C%04i' % id
 
-    def add(self, filename, object_type=None):
-        if not filename:
-            filename = self._parent.name()
+    def add(self, basename, object_type=None):
+        if not basename:
+            basename = self._parent.name()
 
         current_files = self.mapped_items()
         new_entry = super(WorkFiles, self).add(self.new_entry_name(), object_type)
-        new_entry.filename.set(filename)
-        basename, ext = os.path.split(filename)
+        new_entry._basename.set(basename)
+        basename, ext = os.path.splitext(basename)
         i = 1
         for file in current_files:
-            if file.path() == new_entry.file_path():
+            if file.path() == new_entry.path():
                 i = i + 1
-                new_entry.file_path.set(basename + ('%02d' % i) + ext)
+                new_entry._basename.set('%s%02d%s' % (basename, i, ext))
         return new_entry
