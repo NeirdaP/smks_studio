@@ -2,13 +2,9 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
-
 from kabaret import flow
 
 from smks_kabaret.values.map import MapOfRefs
-
-from smks_studio.flow.common import file
 
 from smks_studio.flow.common.task.user_task import UserTask
 from smks_studio.flow.supa_nexus.dpa.file.input import Input
@@ -32,25 +28,28 @@ class TaskOutputs(MapOfRefs):
 
 class ProductTask(UserTask):
 
+    AVAILABLE_FILE_TYPES = dict()
+
     TYPE = "Product Creation"
 
     _tasks = flow.Parent()
-    workspace = flow.Param(None)
     input = flow.Child(TaskInputs)
-    works = flow.Child(WorkFiles)
+    works = flow.Child(WorkFiles).ui(expanded=True)
     outputs = flow.Child(TaskOutputs)
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPE, self.title()))
-        if not self.workspace.get():
-            self.workspace.set(os.path.join(file.find_path(self._tasks), self.name()))
+
+    @classmethod
+    def register_work_file_class(cls, work_file_class):
+        from smks_studio.utils.python.string import titlelized
+        file_type = titlelized(work_file_class.__name__)
+        cls.AVAILABLE_FILE_TYPES[file_type] = work_file_class
+        return work_file_class
 
     def available_work_file_types(self):
-        raise NotImplementedError()
-
-    def path(self):
-        return self.workspace.get()
+        return self.AVAILABLE_FILE_TYPES
 
     def get_inputs(self):
         return self.input.mapped_items()

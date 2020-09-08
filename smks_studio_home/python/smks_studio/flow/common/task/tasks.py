@@ -1,11 +1,13 @@
 from kabaret import flow
 
+from smks_kabaret.flow import SmksMap
+
 from . import Task
 
 
 class TaskTypes(flow.values.ChoiceValue):
 
-    _add_action = flow.Parent(2)
+    _add_action = flow.Parent()
 
     def __init__(self, parent, name):
         super(TaskTypes, self).__init__(parent, name)
@@ -14,12 +16,12 @@ class TaskTypes(flow.values.ChoiceValue):
     def choices(self):
         if not self.types:
             self.types = self._add_action.get_tasks().available_task_types()
-        choices = list(self.types.keys())
-        try:
-            self.set(choices[0])
-        except IndexError:
-            pass
-        return choices
+            choices = self.types.keys()
+            try:
+                self.set(next(iter(choices)))
+            except StopIteration:
+                pass
+        return list(self.types.keys())
 
     def get_task_type(self):
         return self.types[self.get()]
@@ -27,7 +29,7 @@ class TaskTypes(flow.values.ChoiceValue):
 
 class AddTask(flow.Action):
 
-    _parent = flow.Parent()
+    _tasks = flow.Parent()
 
     CANCEL, OK = "Cancel", "Add"
 
@@ -42,7 +44,7 @@ class AddTask(flow.Action):
         return [self.CANCEL, self.OK]
 
     def get_tasks(self):
-        return self._parent.get_tasks()
+        return self._tasks
 
     def run(self, button):
         if button == self.OK:
@@ -59,10 +61,12 @@ class AddTask(flow.Action):
         return self.get_result()
 
 
-class Tasks(flow.Map):
+class Tasks(SmksMap):
 
     _parent = flow.Parent()
     _tasks_group = flow.Parent(2)
+
+    add_task = flow.Child(AddTask)
 
     @classmethod
     def mapped_type(cls):
@@ -102,29 +106,16 @@ class Tasks(flow.Map):
         style['icon'] = task.get_icon_ref()
 
     def available_task_types(self):
-        return self._parent.available_task_types()
-
-    def add(self, name, object_type=None):
-        task = super(Tasks, self).add(name.replace(' ', '_'), object_type)
-        task.title.set(name)
-        return task
-
-
-class TasksGroup(flow.Object):
-
-    tasks = flow.Child(Tasks).ui(columns_width=(20, 10, 10, 20), auto_fit=False)
-    add_task = flow.Child(AddTask)
-
-    def get_tasks(self):
-        return self.tasks
-
-    def available_task_types(self):
         from smks_studio.flow.common.task.user_task import UserTask
 
         return {
             "Standard Task": UserTask,
             "Standard Tasks Group": TasksGroupTask,
         }
+
+    def add(self, name, object_type=None):
+        task = super(Tasks, self).add(name.replace(' ', '_'), object_type)
+        return task
 
     def tasks_type(self):
         return list(self.available_task_types().values())[0]
@@ -141,7 +132,6 @@ class TasksGroupTask(Task):
     TYPE = "Group"
 
     tasks = flow.Child(Tasks).ui(columns_width=(20, 10, 10, 20), auto_fit=False)
-    add_task = flow.Child(AddTask)
 
     def get_tasks(self):
         return self.tasks

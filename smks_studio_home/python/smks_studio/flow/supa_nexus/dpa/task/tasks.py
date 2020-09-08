@@ -3,11 +3,14 @@ import os
 from kabaret import flow
 
 from smks_studio.flow.common import file
-
+from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import tasks
 
 
-class Tasks(tasks.Tasks):
+class Tasks(tasks.Tasks, FolderMixin):
+
+    def path(self):
+        return self.path_dirname()
 
     def available_task_types(self):
         from . import ProductTask

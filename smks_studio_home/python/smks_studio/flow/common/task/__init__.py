@@ -4,6 +4,8 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 
+from ..file.path import FolderMixin
+
 
 class SetTodoAction(flow.action.ChoiceValueSetAction):
     ICON = ('icons.status', 'TODO')
@@ -63,7 +65,7 @@ class TaskStatusValue(flow.values.ChoiceValue):
         return self.COLOR[self.get()]
 
 
-class Task(SmksObject):
+class Task(SmksObject, FolderMixin):
 
     TYPE = "Standard"
 
@@ -81,7 +83,8 @@ class Task(SmksObject):
         super(Task, self).__init__(parent, name)
 
     def title(self):
-        return self.name().replace('_', ' ').title()
+        from smks_studio.utils.python.string import titlelized
+        return titlelized(self.name())
 
     def compute_child_value(self, child_value):
         if child_value is self.head:
