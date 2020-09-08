@@ -5,30 +5,28 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.common.project import SmksProject
+from smks_studio.flow.common.task.tasks import Tasks, AddTask
 
-from smks_studio.flow.common.user import Team
-from smks_studio.flow.common.task.tasks import TasksGroup
-
-
-class GoToCurrentUser(flow.Action):
-
-    _project = flow.Parent()
-
-    def needs_dialog(self):
-        return None
-
-    def run(self, button):
-        return self.get_result(goto=self._project.current_user.oid())
+from smks_studio.flow.supa_nexus.dpa.task import ProductTask
 
 
-class Productions(TasksGroup):
+def register_work_files():
+    from smks_studio.flow.common.file import (
+        maya, nuke, afterfx, photoshop, krita, rumba
+    )
+    ProductTask.register_work_file_class(maya.MayaScene)
+    ProductTask.register_work_file_class(nuke.NukeScript)
+    ProductTask.register_work_file_class(afterfx.AfterFXScript)
+    ProductTask.register_work_file_class(photoshop.PhotoshopDocument)
+    ProductTask.register_work_file_class(krita.KritaDocument)
+
+
+class Productions(Tasks):
 
     ICON = 'supa_prod'
-
     _project = flow.Parent()
 
-    tasks = copy_child(TasksGroup.tasks).ui(expanded=True, label='')
-    add_task = flow.Child(TasksGroup.add_task.related_type).ui(label='Add Production')
+    add_production = flow.Child(AddTask)
 
     def available_task_types(self):
         from smks_studio.flow.supa_nexus.project.production import Production
@@ -48,7 +46,9 @@ class NexusProject(SmksProject):
     welcome = flow.Computed().ui(editor='label').ui(label="")
     productions = flow.Child(Productions).ui(expanded=True)
 
-    go_to_current_user = flow.Child(GoToCurrentUser).ui(label="Go To Your User Space")
+    def __init__(self, parent, name):
+        super(NexusProject, self).__init__(parent, name)
+        register_work_files()
 
     def compute_child_value(self, child_value):
         if child_value is self.welcome:

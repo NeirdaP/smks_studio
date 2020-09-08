@@ -5,9 +5,7 @@ from kabaret import flow
 from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.user import Team
 
-from ..task.tasks import Tasks
-
-from smks_studio.flow.common.action.environment.manager import EnvironmentManager
+from smks_studio.flow.supa_nexus.dpa.task.tasks import Tasks
 
 
 class Production(TasksGroupTask):
@@ -15,23 +13,26 @@ class Production(TasksGroupTask):
 
     head = flow.Computed().ui(editor='label', label="")
     workspace_path = flow.Param(None)
-    team = flow.Child(Team).ui(expanded=True)
+    team = flow.Child(Team)
 
     with flow.group('planning'):
         start = flow.Param(0, flow.values.IntValue).ui(editor='date')
         duration = flow.Computed().ui(label="Duration (in days)")
 
     tasks = flow.Child(Tasks).ui(expanded=True)
-    add_task = TasksGroupTask.add_task
 
     def __init__(self, parent, name):
         super(Production, self).__init__(parent, name)
         if not self.workspace_path.get():
-            self.workspace_path.set('P:/KABARET_NEXUS/' + self.name())
-        if not self.local_store.get():
-            self.local_store.set(os.path.join(os.path.expanduser("~"), "K_Nexus", self.name() + "Work"))
+            self.workspace_path.set(os.path.join(self.root().project().path(), self.name()))
 
-    def _get_team(self):
+    def path(self):
+        return self.workspace_path.get()
+
+    def path_basename(self):
+        return os.path.dirname(self.workspace_path.get())
+
+    def get_team(self):
         return self.team
 
     @classmethod
@@ -44,7 +45,7 @@ class Production(TasksGroupTask):
         )
 
     def available_task_types(self):
-        from ..task.tasks import TasksGroupTask
+        from smks_studio.flow.supa_nexus.dpa.task.tasks import TasksGroupTask
 
         return {
             TasksGroupTask.TYPE: TasksGroupTask,
@@ -52,12 +53,6 @@ class Production(TasksGroupTask):
 
     def path(self):
         return self.workspace_path.get()
-
-    def local_path(self):
-        return self.local_store.get()
-
-    def get_environment(self, env_name):
-        return self.environments.get_environment(env_name)
 
 
 class ProductionObject(object):
