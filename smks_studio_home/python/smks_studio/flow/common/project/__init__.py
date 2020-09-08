@@ -19,7 +19,7 @@ from ..monkey_patch import MonkeyPatch
 from ..file.path import FolderMixin
 from ..browsing.browser import Browser
 from .environment_manager import EnvironmentManager
-from ..user import Team
+from ..user import ReferencedUsers
 
 
 class Supalib(SmksObject):
@@ -76,18 +76,46 @@ class ChangeStoreAction(SmksAction):
         self._project.store.set(self.store_path.get())
 
 
+class ProjectTeam(ReferencedUsers):
+
+    _project = flow.Parent()
+
+    def add_user(self, user):
+        user.working_projects.add_project(self._project)
+
+
+class ActivatePushPullModeAction(SmksAction):
+
+    USER_RESTRICTION = UserType.TECH
+    DEFAULT_MESSAGE = "Change Push/Pull System:"
+
+    _project = flow.Parent()
+
+    activate = flow.SessionParam("").ui(editor="bool")
+
+    def get_buttons(self):
+        self.activate.set(self._project.push_pull_mode.get())
+        return super(ActivatePushPullModeAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._project.push_pull_mode.set(self.activate.get())
+
+
 class SmksProject(SmksObject, FolderMixin):
 
     supalib = flow.Child(Supalib).ui(hidden=True)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     with flow.group("Management"):
-        team = flow.Child(Team)
+        team = flow.Child(ProjectTeam)
 
     with flow.group("Properties"):
         change_store = flow.Child(ChangeStoreAction)
+        properties = flow.Child(ActivatePushPullModeAction)
         store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
-        push_pull_mode = flow.BoolParam(False)
+        push_pull_mode = flow.BoolParam(False).ui(editable=False, hidden=True)
         local_store = flow.Param(None, UserValue).ui(hidden=True)
 
     with flow.group("Tech"):
@@ -130,11 +158,8 @@ class SmksProject(SmksObject, FolderMixin):
             .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
         return default_path
 
-    def get_project_path(self):
-        return self.path()
-
-    def get_work_path(self):
-        return self.path()
+    def path(self):
+        return self.get_work_path()
 
     def local_path(self):
         local_store = self.local_store.get()
@@ -160,6 +185,9 @@ class SmksProject(SmksObject, FolderMixin):
     def get_environment(self, env_name):
         return self.environments.get_environment(env_name)
 
+    def get_work_path(self):
+        return os.path.join(self.path_dirname(), 'WORK')
+
     def get_away_path(self):
         return os.path.join(self.path_dirname(), 'AWAY')
 
@@ -171,3 +199,6 @@ class SmksProject(SmksObject, FolderMixin):
 
     def get_prod_path(self):
         return os.path.join(self.path_dirname(), 'PROD')
+
+    def get_team(self):
+        return self.team

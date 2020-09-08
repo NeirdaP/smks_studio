@@ -5,7 +5,7 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksMap
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -122,7 +122,7 @@ class RemoveRefAction(flow.Action):
 
     def run(self, button):
         _map = self._map
-        _map.remove_ref(self._ref.get())
+        _map.remove(self._ref.name())
         _map.touch()
 
 
@@ -438,12 +438,14 @@ class AssignedTasks(flow.DynamicMap):
         for oid in list(oids):
             try:
                 source_object = self.root().session().get_actor('Flow').get_object(oid)
-            except (flow.MappedNameError, flow.MissingChildError):
+            except (flow.MappedNameError, flow.MissingChildError, flow.MissingRelationError):
                 oids.remove(oid)
                 error = True
             else:
                 task = source_object._mng.parent
                 if task:
+                    if isinstance(task, flow.DynamicMap):
+                        task = task._mng.parent
                     self.references[hashlib.sha1(task.oid().encode()).hexdigest()] = task
 
         if error:  # CLEANING DEAD REFS
@@ -580,19 +582,53 @@ class AddPeopleConnectAction(flow.ConnectAction):
     def run(self, objects, urls):
         for o in objects:
             if isinstance(o, User):
-                o.add_project(self._team.root().project())
+                self._team.add_user(o)
         self._team.touch()
 
 
-class Team(flow.DynamicMap):
+class AddEveryoneAction(SmksAction):
+
+    _team = flow.Parent()
+    _task = flow.Parent(2)
+
+    DEFAULT_MESSAGE = "Do you want to add everyone from %s team ?"
+
+    CANCEL, OK = "No laisse betton", "Yes add EVERYONE !"
+
+    def get_parent_team(self):
+        parent = self._task._mng.parent
+        while parent is not None:
+            try:
+                return parent.get_team()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        return None
+
+    def allow_context(self, context):
+        return self.get_parent_team()
+
+    def get_buttons(self):
+        team = self.get_parent_team()
+        buttons = super(AddEveryoneAction, self).get_buttons()
+        self.message.set(self.DEFAULT_MESSAGE % team._mng.parent.name())
+        return buttons
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        team = self.get_parent_team()
+        for user in team.mapped_items():
+            self._team.add_user(user)
+
+
+class ReferencedUsers(flow.DynamicMap):
 
     ICON = ('icons.gui', 'group-profile-users')
 
     _add_people_action = flow.Child(AddPeopleConnectAction)
 
     def __init__(self, parent, name):
-        import getpass
-        super(Team, self).__init__(parent, name)
+        super(ReferencedUsers, self).__init__(parent, name)
         self.references = dict()
 
     @classmethod
@@ -642,3 +678,39 @@ class Team(flow.DynamicMap):
 
     def users(self):
         return dict((name, self.references[name]) for name in self.mapped_names())
+
+    def add_user(self, user):
+        """
+        :type user: smks_studio.flow.common.user.User
+        """
+        raise NotImplementedError()
+
+
+class Team(SmksMap):
+    ICON = ('icons.gui', 'group-profile-users')
+
+    add_everyone = flow.Child(AddEveryoneAction)
+    _add_people_action = flow.Child(AddPeopleConnectAction)
+
+    def __init__(self, parent, name):
+        super(Team, self).__init__(parent, name)
+        self.references = dict()
+
+    @classmethod
+    def mapped_type(cls):
+        return CrossProjectRef
+
+    def _fill_ui(self, ui):
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
+    def users(self):
+        return dict((name, self.get_mapped(name)) for name in self.mapped_names())
+
+    def add_user(self, user):
+        user_ref = self.add(user.name())
+        user_ref.set(user)
+        return user_ref

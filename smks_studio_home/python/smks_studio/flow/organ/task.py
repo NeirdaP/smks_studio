@@ -107,7 +107,7 @@ class TrashFolder(SmksAction):
         Timer(0.1, zip_trash).start()
 
 
-class Task(UserTask, FolderMixin):
+class Task(UserTask):
 
     environment_namespace = flow.Computed().ui(hidden=True)
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
