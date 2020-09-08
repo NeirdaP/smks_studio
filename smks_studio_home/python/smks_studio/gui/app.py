@@ -451,7 +451,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             self._current_view = None
 
     def current_view(self):
-        from kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView
+        from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 
         if not self._current_view:
             return self.find_view(FlowView.view_type_name())

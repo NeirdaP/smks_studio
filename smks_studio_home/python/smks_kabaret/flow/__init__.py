@@ -174,7 +174,7 @@ class SmksObjectType(flow.object.ObjectType):
 class SmksDocumented(six.with_metaclass(flow.object.ObjectType, object)):
     HELP_LINK = None
 
-    help__ = indexed_relation(flow.Child(HelpAction), 70).ui(label="Help")
+    help__ = flow.Child(HelpAction).ui(label="Help")
 
     def __init__(self, *args, **kwargs):
         super(SmksDocumented, self).__init__(*args, **kwargs)
@@ -322,7 +322,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
 
     with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60).ui(label="Monkey Patch...")
+        monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
@@ -455,7 +455,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60).ui(label="Monkey Patch...")
+        monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
 
     def __init__(self, parent, name):
         super(SmksMap, self).__init__(parent, name)
