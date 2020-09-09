@@ -25,16 +25,9 @@ class Tasks(tasks.Tasks, FolderMixin):
 class TasksGroupTask(tasks.TasksGroupTask):
 
     _parent = flow.Parent()
-    workspace_name = flow.Param(None)
 
     def __init__(self, parent, name):
         super(TasksGroupTask, self).__init__(parent, name)
-        if not self.workspace_name.get():
-            self.workspace_name.set(self.name())
-
-    def path(self):
-        parent_path = file.find_path(self._parent)
-        return os.path.join(parent_path, self.workspace_name.get())
 
     def available_task_types(self):
         from . import ProductTask

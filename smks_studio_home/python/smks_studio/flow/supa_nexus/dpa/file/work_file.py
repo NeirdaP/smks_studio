@@ -46,10 +46,15 @@ class AvailableWorkType(flow.values.ChoiceValue):
 
     def choices(self):
         self.choices_dict = self._task.available_work_file_types()
+        if not self.get():
+            try:
+                self.set(next(iter(self.choices_dict.keys())))
+            except StopIteration:
+                pass
         return self.choices_dict.keys()
 
     def get_type(self):
-        return self.choices_dict.get(self.get())
+        return self.choices_dict[self.get()]
 
 
 class AddWorkFileAction(BasicAction):
@@ -86,10 +91,13 @@ class WorkFiles(flow.Map, FolderMixin):
         return File
 
     def columns(self):
-        return ['Path']
+        return ['Path', 'Type']
 
     def _fill_row_cells(self, row, item):
-        row['Path'] = item.path()
+        from smks_studio.utils.python.string import titlelized
+
+        row['Path'] = os.path.relpath(item.path(), self._parent.path())
+        row['Type'] = titlelized(item.__class__.__name__)
 
     def new_entry_name(self):
         id = len(self)

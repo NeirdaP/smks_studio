@@ -213,9 +213,9 @@ class WorkingProjects(flow.Map):
         m.update(flow_object.oid().replace('/', ''))
         return 'K' + m.hexdigest()[:16]
 
-    # def row(self, item):
-    #     _oid, row = super(WorkingProjects, self).row(item)
-    #     return item.get().oid(), row
+    def row(self, item):
+        _oid, row = super(WorkingProjects, self).row(item)
+        return item.get().oid(), row
 
     def add(self, name, type=None):
         if not type:
@@ -503,7 +503,7 @@ class User(flow.Object):
 
     assign_project = flow.Child(AddProjectsProjectMirror).ui(hidden=True)
     working_projects = flow.Child(WorkingProjects)
-    assigned_tasks = flow.Child(AssignedTasks).ui(expanded=True, columns_width=(25, 25, 10),
+    assigned_tasks = flow.Child(AssignedTasks).ui(expanded=True, columns_width=(40, 25, 10),
                                                   auto_fit=False, default_height=300)
 
     def __init__(self, parent, name):

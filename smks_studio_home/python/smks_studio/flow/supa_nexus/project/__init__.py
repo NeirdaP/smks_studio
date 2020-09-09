@@ -4,10 +4,17 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 
+from smks_studio.flow.muster import Muster
+
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.task.tasks import Tasks, AddTask
 
+from smks_studio.flow.common.file.reversion_file import ReversionSystem
+from smks_studio.flow.common.file.versa_file import VersaSystem
+
 from smks_studio.flow.supa_nexus.dpa.task import ProductTask
+
+from .admin import Admin
 
 
 def register_work_files():
@@ -26,7 +33,7 @@ class Productions(Tasks):
     ICON = 'supa_prod'
     _project = flow.Parent()
 
-    add_production = flow.Child(AddTask)
+    add_task = copy_child(Tasks.add_task).ui(label="Add Production")
 
     def available_task_types(self):
         from smks_studio.flow.supa_nexus.project.production import Production
@@ -41,14 +48,30 @@ class Productions(Tasks):
     def get_user(self, name):
         return self._project.users.get_mapped(name)
 
+    def path(self):
+        return self._project.path()
+
 
 class NexusProject(SmksProject):
     welcome = flow.Computed().ui(editor='label').ui(label="")
     productions = flow.Child(Productions).ui(expanded=True)
 
+    with flow.group('Tech'):
+        muster = flow.Child(Muster)
+        admin = flow.Child(Admin)
+
+        _reversion_system = flow.Child(ReversionSystem)
+        _versa_system = flow.Child(VersaSystem)
+
     def __init__(self, parent, name):
         super(NexusProject, self).__init__(parent, name)
         register_work_files()
+
+    def versioning_system(self):
+        system_choice = self.admin.versioning_system.system
+        if system_choice.get() == system_choice.VERSA:
+            return self._versa_system
+        return self._reversion_system
 
     def compute_child_value(self, child_value):
         if child_value is self.welcome:
