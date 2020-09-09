@@ -10,8 +10,6 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
-
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
@@ -27,7 +25,7 @@ from .admin import Admin
 from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
-from ..muster import Muster
+from smks_studio.flow.muster import Muster
 
 # icons
 

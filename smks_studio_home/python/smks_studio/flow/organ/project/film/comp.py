@@ -18,7 +18,7 @@ from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
 from ...event_log import EventLog
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.nuke import NukeScript
-from ...muster import submit as muster_submit
+from smks_studio.flow.muster import submit as muster_submit
 from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports

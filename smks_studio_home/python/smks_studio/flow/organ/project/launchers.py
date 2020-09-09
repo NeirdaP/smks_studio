@@ -1,12 +1,9 @@
 # lib imports
-import os
-
-import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
-from ..muster import OpenMusterConsoleAction
+from smks_studio.flow.muster import OpenMusterConsoleAction
 
 from smks_studio.flow.common.action.standalones import *
 

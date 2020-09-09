@@ -71,5 +71,3 @@ def vrak_pre_render_cmd(stage_path, render_eid, project_name, project_python_pat
 
     # Execute the render we requested:
     app.cmds.item.execute(render_eid, [], exec_name='install')
-
-
