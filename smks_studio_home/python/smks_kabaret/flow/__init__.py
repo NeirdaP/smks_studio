@@ -320,9 +320,12 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
     Override of flow.Object which contain Help and Monkey patch actions
     """
+    USER_RESTRICTION = None
 
     with flow.group("Tech"):
         monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
+
+    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
@@ -390,6 +393,16 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         Function used for InGrid formatting
         """
         return self.summary()
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+
+        if self.USER_RESTRICTION and not ui.get("hidden"):
+            try:
+                current_user = self.root().session().cmds.Flow.current_user()
+            except AttributeError:
+                return False
+            ui["hidden"] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(self.USER_RESTRICTION)
 
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):

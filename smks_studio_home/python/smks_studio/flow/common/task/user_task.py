@@ -40,20 +40,17 @@ class AssignmentUserChoices(flow.values.ChoiceValue):
 
 
 class AssignSomeone(SmksAction):
-    USER_RESTRICTION = UserType.TD
+    USER_RESTRICTION = UserType.LEAD_ARTIST
 
     _assigned_user = flow.Parent()
     assigned = flow.Param("", AssignmentUserChoices)
 
     CANCEL, OK = "Cancel", "Set"
-
-    def needs_dialog(self):
-        return True
+    DEFAULT_MESSAGE = "Assign a member:"
 
     def get_buttons(self):
         if self.assigned.choices():
-            self.message.set("Assign a member:")
-            return [self.CANCEL, self.OK]
+            return super(AssignSomeone, self).get_buttons()
         else:
             self.message.set("There is no member to assign :'(")
             return [self.CANCEL]
@@ -63,6 +60,28 @@ class AssignSomeone(SmksAction):
             self._assigned_user.assign(self.assigned.get_user())
 
 
+class AssignYourself(SmksAction):
+    USER_RESTRICTION = UserType.LEAD_ARTIST
+
+    _assigned_user = flow.Parent()
+    _task = flow.Parent(2)
+
+    CANCEL, OK = "Cancel", "Set"
+    DEFAULT_MESSAGE = "Assign yourself ?"
+
+    def allow_context(self, context):
+        if not super(AssignYourself, self).allow_context(context):
+            return False
+        current_user = self.root().session().cmds.Flow.current_user()
+        return current_user["name"] in self._task.available_users()
+
+    def run(self, button):
+        if button == self.OK:
+            users = self._task.available_users()
+            current_user = self.root().session().cmds.Flow.current_user()
+            self._assigned_user.assign(users[current_user["name"]])
+
+
 class Reset(SmksAction):
     USER_RESTRICTION = UserType.TD
     _assigned_user = flow.Parent()
@@ -70,6 +89,8 @@ class Reset(SmksAction):
     CANCEL, OK = "Nope !", "Do It !"
 
     def allow_context(self, context):
+        if not super(Reset, self).allow_context(context):
+            return False
         try:
             return bool(self._assigned_user.get())
         except flow.MissingRelationError:
@@ -93,6 +114,7 @@ class Reset(SmksAction):
 class AssignedUser(User.ref_type()):
     _task = flow.Parent()
     assign_someone = flow.Child(AssignSomeone).ui(hidden=True)
+    assign_yourself = flow.Child(AssignYourself).ui(hidden=True)
     reset_action = flow.Child(Reset).ui(label="Reset", hidden=True)
 
     def _assert_source_compatible(self, object):
@@ -135,7 +157,7 @@ class AssignedUser(User.ref_type()):
     def summary(self):
         user = self.get()
         if user:
-            return user.name()
+            return "<h4>%s</h4>" % user.name()
         return "Nobody"
 
 
@@ -143,14 +165,7 @@ class UserTask(Task):
 
     _parent = flow.Parent(2)
 
-    # assign_someone = flow.Child(AssignSomeone).ui(hidden=True)
     assigned = flow.Child(AssignedUser).ui(editable=False)
-
-    with flow.group("Planning"):
-        duration = flow.Param(0, flow.values.IntValue).ui(hidden=True)
-
-    def get_duration(self):
-        return self.duration.get()
 
     def available_users(self):
         """
