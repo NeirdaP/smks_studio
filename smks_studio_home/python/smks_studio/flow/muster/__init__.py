@@ -412,7 +412,7 @@ class Muster(SmksObject):
 
         # Set the version on the files we render:
         messager("Getting scene\nprogress:10")
-        scene_path = str(vs_system.get_direct_read_path(scene_object))
+        scene_path = str(vs_system.get_direct_read_path(scene_object, revision_path=True, in_repo=True))
         vrak_path = str(vs_system.get_direct_read_path(vrak_object))
 
         vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
@@ -583,7 +583,7 @@ class Muster(SmksObject):
 
         # Set the version on the files we render:
         messager("Getting scene\nprogress:10")
-        script_path = str(vs_system.get_direct_read_path(script_object))
+        script_path = str(vs_system.get_direct_read_path(script_object, revision_path=True, in_repo=True))
 
         vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
 
