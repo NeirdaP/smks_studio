@@ -281,6 +281,10 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         self.highlithed_font.setBold(True)
         self.setMinimumSize(layout.minimumSize())
 
+        self.drag_position = None
+        self.drag_action = None
+        self._pressed_item = None
+
     def resizeEvent(self, event):
         super(MapBrowserPage, self).resizeEvent(event)
 
@@ -289,6 +293,32 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
             self.parentWidget().layout().setContentsMargins(0,0,0,0)
             while self.parentWidget().layout().count() > 1:
                 self.parentWidget().layout().takeAt(self.parentWidget().layout().count()-1)
+
+    def mouseMoveEvent(self, event):
+        if self.drag_position is not None and self.drag_action is None and self._pressed_item:
+            if (event.pos() - self.drag_position).manhattanLength() > QtWidgets.QApplication.startDragDistance():
+                self.start_drag()
+        super(MapBrowserPage, self).mouseMoveEvent(event)
+
+    def start_drag(self):
+        drag = QtGui.QDrag(self)
+        data = QtCore.QMimeData()
+        data.setText(self._pressed_item.oid)
+        data.setData("kabaret/flow_oid", self._pressed_item.oid.encode())
+        drag.setMimeData(data)
+        self.drag_action = drag.exec_(QtCore.Qt.CopyAction)
+
+    def eventFilter(self, target, event):
+        if event.type() == QtCore.QEvent.MouseButtonRelease:
+            self._pressed_item = None
+        elif event.type() == QtCore.QEvent.MouseButtonPress:
+            if event.button() == QtCore.Qt.LeftButton:
+                if isinstance(target, ItemButton):
+                    self._pressed_item = target
+                    self.drag_position = event.pos()
+                    self.drag_action = None
+
+        return super(MapBrowserPage, self).eventFilter(target, event)
 
     def get_session(self):
         return self.session
@@ -343,6 +373,7 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
                         self._buttons[type] = []
                     self._buttons[type].append(b)
                 self._buttons['All'].append(b)
+                b.installEventFilter(self)
 
             labels = []
             if len(self._buttons.keys()) > 2:
