@@ -80,6 +80,11 @@ class ProjectTeam(ReferencedUsers):
 
     _project = flow.Parent()
 
+    def __init__(self, parent, name):
+        super(ProjectTeam, self).__init__(parent, name)
+        current_user = self.root().session().cmds.Flow.current_user()
+        self.root().session().cmds.Flow.assign_user_project(current_user['name'], self._project.name())
+
     def add_user(self, user):
         user.working_projects.add_project(self._project)
 
@@ -113,7 +118,7 @@ class SmksProject(SmksObject, FolderMixin):
 
     with flow.group("Properties"):
         change_store = flow.Child(ChangeStoreAction)
-        properties = flow.Child(ActivatePushPullModeAction)
+        activate_push_pull_mode = flow.Child(ActivatePushPullModeAction).ui(label="Push Pull Mode...")
         store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
         push_pull_mode = flow.BoolParam(False).ui(editable=False, hidden=True)
         local_store = flow.Param(None, UserValue).ui(hidden=True)
