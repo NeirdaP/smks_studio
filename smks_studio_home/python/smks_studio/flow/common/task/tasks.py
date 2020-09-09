@@ -2,6 +2,8 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksMap
 
+from smks_studio.flow.common.file.path import FolderMixin
+
 from . import Task
 
 
@@ -31,7 +33,7 @@ class AddTask(flow.Action):
 
     _tasks = flow.Parent()
 
-    CANCEL, OK = "Cancel", "Add"
+    CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add and Open It", "Add and Keep Going"
 
     task_type = flow.Param("", TaskTypes)
     task_name = flow.Param("")
@@ -40,28 +42,31 @@ class AddTask(flow.Action):
         return True
 
     def get_buttons(self):
-        self.message.set("Add a task:")
-        return [self.CANCEL, self.OK]
+        self.message.set("Add a task (separate with spaces to add several tasks):")
+        return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
 
     def get_tasks(self):
         return self._tasks
 
     def run(self, button):
-        if button == self.OK:
+        if button in (self.OK, self.OK_N_CONTINUE):
             tasks = self.get_tasks()
-            if self.task_name.get():
-                if tasks.has_mapped_name(self.task_name.get()):
-                    self.message.set("<font color='orange'>%r already exists</font>" % self.task_name.get())
-                    return self.get_result(close=False)
-                tasks.add(self.task_name.get(), self.task_type.get_task_type())
-                tasks.touch()
+            task_names = self.task_name.get()
+            if task_names:
+                task_names = task_names.replace(';', ' ').replace('\n', ' ').split(' ')
+                for task_name in task_names:
+                    if tasks.has_mapped_name(task_name):
+                        self.message.set("<font color='orange'>%r already exists</font>" % task_name)
+                    else:
+                        tasks.add(self.task_name.get(), self.task_type.get_task_type())
+                    tasks.touch()
             else:
                 self.message.set("<font color='red'>Please set a name</font>")
                 return self.get_result(close=False)
-        return self.get_result()
+        return self.get_result(close=button is self.OK)
 
 
-class Tasks(SmksMap):
+class Tasks(SmksMap, FolderMixin):
 
     _parent = flow.Parent()
     _tasks_group = flow.Parent(2)
@@ -93,25 +98,32 @@ class Tasks(SmksMap):
         return object_type
 
     def columns(self):
-        return ['Title', 'Type', 'Status']
+        return ['Title', 'Type', 'Status', 'Remaining', 'Date']
 
     def _fill_row_cells(self, row, task):
+        from time import strftime, gmtime, time
+
+        planning = task.planning
         row.update(dict(
             Title=task.name(),
             Type=task.TYPE,
             Status=task.status.get(),
+            Remaining="%d days" % int(max(planning.end_date.get() - time(), 0) / 86400),
+            Date="%s --> %s" %
+                 (strftime("%d-%m-%y", gmtime(planning.start_date.get())),
+                  strftime("%d-%m-%y", gmtime(planning.end_date.get())))
         ))
 
     def _fill_row_style(self, style, task, row):
         style['icon'] = task.get_icon_ref()
 
     def available_task_types(self):
-        from smks_studio.flow.common.task.user_task import UserTask
-
-        return {
-            "Standard Task": UserTask,
-            "Standard Tasks Group": TasksGroupTask,
-        }
+        parent = self._mng.parent
+        while parent:
+            try:
+                return parent.available_task_types()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
 
     def add(self, name, object_type=None):
         task = super(Tasks, self).add(name.replace(' ', '_'), object_type)
@@ -131,21 +143,15 @@ class TasksGroupTask(Task):
 
     TYPE = "Group"
 
-    tasks = flow.Child(Tasks).ui(columns_width=(20, 10, 10, 20), auto_fit=False)
+    tasks = flow.Child(Tasks).ui(expanded=True,
+                                 columns_width=(20, 20, 10, 20),
+                                 default_height=400, auto_fit=False)
 
     def get_tasks(self):
         return self.tasks
 
-    def get_duration(self):
+    def get_task_duration(self):
         _max = 0
         for task in self.tasks.mapped_items():
             _max = max(_max, task.start.get() + task.get_duration())
         return _max
-
-    def available_task_types(self):
-        from smks_studio.flow.common.task.user_task import UserTask
-
-        return {
-            "Standard Task": UserTask,
-            "Standard Tasks Group": TasksGroupTask,
-        }
