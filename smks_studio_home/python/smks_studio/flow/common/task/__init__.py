@@ -4,6 +4,8 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 
+from smks_studio.flow.common.user import UserType
+
 from ..file.path import FolderMixin
 
 
@@ -65,6 +67,32 @@ class TaskStatusValue(flow.values.ChoiceValue):
         return self.COLOR[self.get()]
 
 
+class Planning(SmksObject):
+    USER_RESTRICTION = UserType.PROD
+
+    start_date = flow.Param(0).ui(editor='date').watched()
+    end_date = flow.Param(0).ui(editor='date').watched()
+    duration = flow.SessionParam(0).watched()
+
+    def __init__(self, parent, name):
+        super(Planning, self).__init__(parent, name)
+        self._updating = True
+        self.duration.set(int((self.end_date.get() - self.start_date.get()) / 86400))
+        self._updating = False
+
+    def child_value_changed(self, child_value):
+        if self._updating:
+            return
+        self._updating = True
+        if child_value is self.duration:
+            self.end_date.set(self.start_date.get() + self.duration.get() * 86400)
+        elif child_value is self.end_date:
+            self.duration.set(int((self.end_date.get() - self.start_date.get()) / 86400))
+        else:
+            super(Planning, self).child_value_changed(child_value)
+        self._updating = False
+
+
 class Task(SmksObject, FolderMixin):
 
     TYPE = "Standard"
@@ -74,13 +102,7 @@ class Task(SmksObject, FolderMixin):
     head = flow.Computed().ui(editor='label', label="")
     _comment = flow.Param("").ui(editor="textarea")
     thumbnail_path = flow.Param("P:\\DEV\\NewPipeTest").ui(hidden=True)
-
-    with flow.group("Planning"):
-        start = flow.Param(0, flow.values.IntValue).ui(editor='date', hidden=True)
-        duration = flow.Computed().ui(label="Duration (in days)", hidden=True)
-
-    def __init__(self, parent, name):
-        super(Task, self).__init__(parent, name)
+    planning = flow.Child(Planning)
 
     def title(self):
         from smks_studio.utils.python.string import titlelized
@@ -92,16 +114,16 @@ class Task(SmksObject, FolderMixin):
             thumb = self.thumbnail_path.get()
             if os.path.isfile(thumb):
                 head.append("<img src=\"%s\" float='left'></img>" % thumb)
-            head.append("<font style=\"font-size:20px\">%s</font>" % self.title())
+            head.append("<font style=\"font-size:16px\">%s</font>" % self.title())
             head.append("</div>")
-            head.append("<div><font style=\"font-size:16px\">Status: <font color='%s'>%s</font></font></div>" %
+            head.append("<div><font style=\"font-size:14px\">Status: <font color='%s'>%s</font></font></div>" %
                         (self.status.get_status_color(), self.status.get()))
-            head.append("<p><font style=\"font-size:14px\">%s</font></p>" %
-                        (self._comment.get()))
+            if self._comment.get():
+                head.append("<p><font style=\"font-size:12px\">%s</font></p>" %
+                            (self._comment.get()))
+            head.append("<p><font style=\"font-size:12px\">%s</font></p>" %
+                        (self.path()))
             self.head.set('\n'.join(head))
-            return
-        if child_value == self.duration:
-            self.duration.set(self.get_duration())
             return
         if child_value == self._thumbnail:
             self._thumbnail.set(self._get_thumbnail_path())
@@ -121,8 +143,8 @@ class Task(SmksObject, FolderMixin):
         self.thumbnail_path.set(tmpfile.name)
         return self.thumbnail_path.get()
 
-    def get_duration(self):
-        raise NotImplementedError()
+    def get_task_duration(self):
+        return self.planning.duration.get()
 
     def get_additional_status(self):
         return []
