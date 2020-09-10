@@ -567,7 +567,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self.set_media(self._news[self._current_news_index].get("media_path", ''))
             if self.isVisible():
                 self.start()
-            self._transition_timer.start()
+            if self._transition_timer.state() != QtCore.QTimeLine.Running:
+                self._transition_timer.start()
 
     def start(self):
         self.resize(self.sizeHint())
@@ -576,8 +577,10 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self._media_player.play()
         if self._background_lbl.movie():
             self._background_lbl.movie().setPaused(False)
-        self._animation_timer.start()
-        self._news_timer.start(int(self.ANIM_DURATION*0.9))
+        if self._animation_timer.state() != QtCore.QTimeLine.Running:
+            self._animation_timer.start()
+        if not self._news_timer.isActive():
+            self._news_timer.start(int(self.ANIM_DURATION*0.9))
 
     def stop(self):
         self._information_item.hide()
