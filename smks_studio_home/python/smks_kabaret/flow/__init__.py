@@ -41,6 +41,8 @@ class VirtualChild(flow.Child):
         if issubclass(new_type, flow.Object):
             object_type = new_type
             new_type = new_type.__module__ + '.' + new_type.__name__
+            if 'flow.organ.action.' in new_type:  # workaround for kabaret refactor transition
+                new_type.replace('flow.organ.action.', 'flow.common.action.')
         else:
             object_type = parent._mng.qualified_type_name_to_type(type_name.get())
 
