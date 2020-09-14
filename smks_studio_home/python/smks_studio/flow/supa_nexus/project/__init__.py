@@ -9,14 +9,14 @@ from smks_studio.flow.muster import Muster
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.task.tasks import Tasks, AddTask
 
-from smks_studio.flow.supa_nexus.dpa.task import ProductTask
-
 from .admin import Admin
 
 # from .aquarium import AquariumClient
 
 
 def register_work_files():
+    from smks_studio.flow.supa_nexus.dpa.task import ProductTask
+
     from smks_studio.flow.common.file import (
         maya, nuke, afterfx, photoshop, krita, blender
     )
