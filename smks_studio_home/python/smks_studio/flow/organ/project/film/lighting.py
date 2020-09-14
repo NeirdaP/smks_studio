@@ -125,7 +125,7 @@ class InitLightingJob(MayaLocalJob):
         if do_stage_init:
             step += 1
             worker.set_progress(step, nb_steps, 'Initializing VRAK Stage.')
-            self.init_stage_vrak(worker, force_scene_init)
+            self.init_stage_vrak(worker, force_stage_init)
 
         # This must be called to trigger next jobs in the pipeline:
         step += 1
