@@ -44,9 +44,6 @@ class BlenderEdit(EditAction):
         """
         return ""
 
-    def _get_edited_path(self, button):
-        return self._get_edited_object().filename.get()
-
     def _get_edited_object(self):
         return self._scene
 
@@ -88,7 +85,7 @@ class BlenderEdit(EditAction):
         return env
 
     def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_worker, run_startup
+        from smks_studio.flow.organ.organ_procs.blender import run_worker
 
         executable, blender_dir = self.get_blender(button)
         template = self.initialize_blender_template(button)
