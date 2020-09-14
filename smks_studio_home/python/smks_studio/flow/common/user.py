@@ -511,7 +511,7 @@ class User(flow.Object):
         self._complete_name.set_default_value(name)
 
     def projects_list(self):
-        return [project.get().name() for project in self.working_projects.mapped_items()]
+        return [project.name() for project in self.working_projects.mapped_items()]
 
     def is_manager(self):
         return self.is_admin() or self.type.get() == UserType.PROD or self.name() in ("zwib", "firegreen")

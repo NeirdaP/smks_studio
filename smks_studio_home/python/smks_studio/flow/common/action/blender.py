@@ -99,10 +99,7 @@ class BlenderEdit(EditAction):
             args += ["--app-template", template]
 
         if self.is_batch_mode(button):
-            args.append('-b')
-            if logging.getLogger('kabaret.smks_studio.blender').level == logging.DEBUG:
-                args.append("--debug-python")
-            args += ["--python", run_worker.__file__.replace(".pyc", ".py")]
+            args += ['-b', "--debug-python", "--python", run_worker.__file__.replace(".pyc", ".py")]
 
         edited_path = self._get_edited_path(button)
         if edited_path:
@@ -171,6 +168,9 @@ class BABBlenderContext(BlenderContext):
                             space.proxy_render_size = "PROXY_50"
 
             threading.Timer(1.0, bpy.ops.sequencer.rebuild_proxy).start()
+
+            session = self.root().session()
+            session.create_view(bl_space_type="SEQUENCE_EDITOR")
 
 
 class BABBlenderEdit(BlenderEdit):
