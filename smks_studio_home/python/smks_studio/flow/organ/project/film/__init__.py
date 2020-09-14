@@ -284,6 +284,7 @@ class CreateFilmAction(SmksAction):
     _create_print = flow.Child(CreatePrintAction)
 
     CANCEL, OK = 'Cancel', 'Create'
+    DEFAULT_MESSAGE = "Create new film:"
 
     def get_buttons(self):
         from smks_studio.flow.common.user import UserType
