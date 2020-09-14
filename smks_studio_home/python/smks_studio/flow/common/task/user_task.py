@@ -113,6 +113,7 @@ class Reset(SmksAction):
 
 class AssignedUser(User.ref_type()):
     _task = flow.Parent()
+
     assign_someone = flow.Child(AssignSomeone).ui(hidden=True)
     assign_yourself = flow.Child(AssignYourself).ui(hidden=True)
     reset_action = flow.Child(Reset).ui(label="Reset", hidden=True)

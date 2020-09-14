@@ -9,19 +9,19 @@ from smks_studio.flow.muster import Muster
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.task.tasks import Tasks, AddTask
 
-from smks_studio.flow.common.file.reversion_file import ReversionSystem
-from smks_studio.flow.common.file.versa_file import VersaSystem
-
 from smks_studio.flow.supa_nexus.dpa.task import ProductTask
 
 from .admin import Admin
 
+from .aquarium import AquariumClient
+
 
 def register_work_files():
     from smks_studio.flow.common.file import (
-        maya, nuke, afterfx, photoshop, krita, rumba
+        maya, nuke, afterfx, photoshop, krita, blender
     )
     ProductTask.register_work_file_class(maya.MayaScene)
+    ProductTask.register_work_file_class(blender.BlenderScene)
     ProductTask.register_work_file_class(nuke.NukeScript)
     ProductTask.register_work_file_class(afterfx.AfterFXScript)
     ProductTask.register_work_file_class(photoshop.PhotoshopDocument)
@@ -60,18 +60,17 @@ class NexusProject(SmksProject):
         muster = flow.Child(Muster)
         admin = flow.Child(Admin)
 
-        _reversion_system = flow.Child(ReversionSystem)
-        _versa_system = flow.Child(VersaSystem)
-
     def __init__(self, parent, name):
         super(NexusProject, self).__init__(parent, name)
         register_work_files()
+        self.aquarium = AquariumClient()
+        self.aquarium.connect("https://supamonks.fatfish.app", "steeve@supamonks.com", "supamonk09,")
 
     def versioning_system(self):
         system_choice = self.admin.versioning_system.system
         if system_choice.get() == system_choice.VERSA:
-            return self._versa_system
-        return self._reversion_system
+            return self.admin.versioning_system.versa_system
+        return self.admin.versioning_system.reversion_system
 
     def compute_child_value(self, child_value):
         if child_value is self.welcome:

@@ -801,6 +801,11 @@ class ExportToAssetMod(flow.Action):
 
         os.remove(tmp_file)
 
+"""
+
+
+
+"""
 
 
 class BaseMayaContextTools(MayaContext):

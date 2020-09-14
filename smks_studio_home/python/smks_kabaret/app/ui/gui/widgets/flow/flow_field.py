@@ -31,7 +31,10 @@ class ActionsMenu(QtWidgets.QMenu):
         result = []
         for index, group, path, data in actions_info:
             if not group:
-                group = self.NO_GROUP
+                if len(path) > 1:
+                    group = path[0].title()
+                else:
+                    group = self.NO_GROUP
             else:
                 group = ' '.join((word.title() for word in group.split('_')))
 
