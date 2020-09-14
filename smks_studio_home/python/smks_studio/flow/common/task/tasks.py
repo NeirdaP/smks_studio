@@ -49,21 +49,26 @@ class AddTask(flow.Action):
         return self._tasks
 
     def run(self, button):
-        if button in (self.OK, self.OK_N_CONTINUE):
-            tasks = self.get_tasks()
-            task_names = self.task_name.get()
-            if task_names:
-                task_names = task_names.replace(';', ' ').replace('\n', ' ').split(' ')
-                for task_name in task_names:
-                    if tasks.has_mapped_name(task_name):
-                        self.message.set("<font color='orange'>%r already exists</font>" % task_name)
-                    else:
-                        tasks.add(self.task_name.get(), self.task_type.get_task_type())
-                    tasks.touch()
+        if button is self.CANCEL:
+            return
+        tasks = self.get_tasks()
+        task_names = self.task_name.get()
+        if task_names:
+            task_names = task_names.replace(';', ' ').replace('\n', ' ').split(' ')
+            task = self
+            for task_name in task_names:
+                if tasks.has_mapped_name(task_name):
+                    self.message.set("<font color='orange'>%r already exists</font>" % task_name)
+                else:
+                    task = tasks.add(self.task_name.get(), self.task_type.get_task_type())
+                tasks.touch()
+            if button is self.OK:
+                return self.get_result(close=True, goto=task.oid())
             else:
-                self.message.set("<font color='red'>Please set a name</font>")
                 return self.get_result(close=False)
-        return self.get_result(close=button is self.OK)
+        else:
+            self.message.set("<font color='red'>Please set a name</font>")
+            return self.get_result(close=False)
 
 
 class Tasks(SmksMap, FolderMixin):
@@ -91,7 +96,7 @@ class Tasks(SmksMap, FolderMixin):
             )
         except ImportError:
             try:
-                mapped_type = self._tasks_group.tasks_type()
+                mapped_type = self._tasks_group.default_tasks_type()
             except AttributeError:
                 mapped_type = self.mapped_type()
             object_type = mapped_type
@@ -129,8 +134,8 @@ class Tasks(SmksMap, FolderMixin):
         task = super(Tasks, self).add(name.replace(' ', '_'), object_type)
         return task
 
-    def tasks_type(self):
-        return list(self.available_task_types().values())[0]
+    def default_tasks_type(self):
+        return next(iter(self.available_task_types().values()))
 
     def available_user_names(self):
         raise NotImplementedError()

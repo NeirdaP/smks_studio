@@ -92,11 +92,12 @@ class VersaFileWatcher(Thread):
 class VersaSystem(VersioningSystem):
 
     address = flow.Param("localhost").watched()
+    port = flow.Param(10042).watched()
 
     def __init__(self, parent, name):
         super(VersaSystem, self).__init__(parent, name)
         self.file = ''
-        self.server_address = (self.address.get(), 10042)
+        self.server_address = (self.address.get(), self.port.get())
         self.files_id = dict()
         self.threads = dict()
 
@@ -107,8 +108,8 @@ class VersaSystem(VersioningSystem):
             thread.join()
 
     def child_value_changed(self, child_value):
-        if child_value is self.address:
-            self.set_server_address((self.address.get(), 10042))
+        if child_value is self.address or child_value is self.port.get():
+            self.set_server_address(self.address.get(), self.port.get())
 
     def set_server_address(self, address, port=10042):
         self.server_address = (address, port)

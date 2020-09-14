@@ -51,5 +51,8 @@ class ProductTask(UserTask):
     def available_work_file_types(self):
         return self.AVAILABLE_FILE_TYPES
 
+    def default_work_file_type_name(self):
+        return next(iter(self.AVAILABLE_FILE_TYPES.keys()))
+
     def get_inputs(self):
         return self.input.mapped_items()

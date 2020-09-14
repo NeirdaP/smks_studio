@@ -45,12 +45,16 @@ class AvailableWorkType(flow.values.ChoiceValue):
         self.choices_dict = dict()
 
     def choices(self):
-        self.choices_dict = self._task.available_work_file_types()
-        if not self.get():
-            try:
-                self.set(next(iter(self.choices_dict.keys())))
-            except StopIteration:
-                pass
+        if not self.choices_dict:
+            self.choices_dict = self._task.available_work_file_types()
+            default = self._task.default_work_file_type_name()
+            if default:
+                self.set(default)
+            elif not self.get():
+                try:
+                    self.set(next(iter(self.choices_dict.keys())))
+                except StopIteration:
+                    pass
         return self.choices_dict.keys()
 
     def get_type(self):

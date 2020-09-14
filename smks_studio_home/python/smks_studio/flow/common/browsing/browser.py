@@ -728,7 +728,7 @@ class MrViewer(EditAction):
                 return parent.get_image_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        return self.root().project().admin.default_settings.maya
+        return self.root().project().get_default_settings().maya
 
 
 class MrViewerReels(MrViewer):

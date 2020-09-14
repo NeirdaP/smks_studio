@@ -12,15 +12,6 @@ class Tasks(tasks.Tasks, FolderMixin):
     def path(self):
         return self.path_dirname()
 
-    def available_task_types(self):
-        from . import ProductTask
-
-        types = super(Tasks, self).available_task_types()
-        types.update({
-            ProductTask.TYPE: ProductTask
-        })
-        return types
-
 
 class TasksGroupTask(tasks.TasksGroupTask):
 

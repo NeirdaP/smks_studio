@@ -17,6 +17,9 @@ from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.video import ConversionParameters
 
+from smks_studio.flow.common.file.reversion_file import ReversionSystem
+from smks_studio.flow.common.file.versa_file import VersaSystem
+
 
 def map_linux_path(path):
     path = path.replace('\\', '/')
@@ -499,6 +502,8 @@ class VersioningSystemChoice(flow.values.ChoiceValue):
 class VersioningSettings(SmksObject):
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
+    reversion_system = flow.Child(ReversionSystem)
+    versa_system = flow.Child(VersaSystem)
 
 
 class Admin(SmksObject):

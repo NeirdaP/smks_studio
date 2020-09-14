@@ -2,10 +2,9 @@ import os
 
 from kabaret import flow
 
-from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.user import Team
 
-from smks_studio.flow.supa_nexus.dpa.task.tasks import Tasks
+from smks_studio.flow.supa_nexus.dpa.task.tasks import Tasks, TasksGroupTask
 
 
 class Production(TasksGroupTask):
@@ -31,10 +30,11 @@ class Production(TasksGroupTask):
         )
 
     def available_task_types(self):
-        from smks_studio.flow.supa_nexus.dpa.task.tasks import TasksGroupTask
+        from .bank import BankTask
 
         return {
             TasksGroupTask.TYPE: TasksGroupTask,
+            BankTask.TYPE: BankTask
         }
 
 
