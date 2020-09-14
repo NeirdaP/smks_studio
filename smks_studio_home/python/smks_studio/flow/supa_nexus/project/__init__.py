@@ -13,7 +13,7 @@ from smks_studio.flow.supa_nexus.dpa.task import ProductTask
 
 from .admin import Admin
 
-from .aquarium import AquariumClient
+# from .aquarium import AquariumClient
 
 
 def register_work_files():
@@ -63,8 +63,8 @@ class NexusProject(SmksProject):
     def __init__(self, parent, name):
         super(NexusProject, self).__init__(parent, name)
         register_work_files()
-        self.aquarium = AquariumClient()
-        self.aquarium.connect("https://supamonks.fatfish.app", "steeve@supamonks.com", "supamonk09,")
+        # self.aquarium = AquariumClient()
+        # self.aquarium.connect("https://supamonks.fatfish.app", "steeve@supamonks.com", "supamonk09,")
 
     def versioning_system(self):
         system_choice = self.admin.versioning_system.system
