@@ -608,9 +608,8 @@ class StealWorkAction(VersioningAction):
             return
 
         vs_system = self.get_versioning_system()
-        file = self._file.path()
 
-        success, msg = vs_system.steal(file)
+        success, msg = vs_system.steal(self._file)
 
         if not success:
             self.set_error_message('ERROR: ' + msg)
@@ -704,7 +703,7 @@ class PublishWorkAction(VersioningAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
-    on_validate_options = flow.Connection(OnValidateOptions).ui(expanded=False)
+    # on_validate_options = flow.Mirror(OnValidateOptions)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
