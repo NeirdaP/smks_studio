@@ -393,11 +393,31 @@ class VersionHistoryEntry(flow.Object):
         vs_system = self.root().project().versioning_system()
         return os.path.dirname(vs_system.get_path(self._history._file, revision=self._id))
 
+    def path(self):
+        return self.get_filename()
+
+
+class ToggleRevisions(flow.Action):
+
+    _history = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._history._show_revisions = not self._history._show_revisions
+        self._history.refresh_cache()
+        self._history.touch()
+
+    def _fill_ui(self, ui):
+        ui["label"] = "Show Revisions" if not self._history._show_revisions else "Hide Revisions"
+
 
 class FileHistory(flow.DynamicMap):
     ICON = 'rvs_rev'
 
     _file = flow.Parent(2)
+    toggle_revisions = flow.Child(ToggleRevisions)
 
     @classmethod
     def mapped_type(cls):
@@ -406,6 +426,7 @@ class FileHistory(flow.DynamicMap):
     def __init__(self, parent, name):
         super(FileHistory, self).__init__(parent, name)
         self._entries = OrderedDict()
+        self._show_revisions = False
 
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Message']
@@ -434,7 +455,7 @@ class FileHistory(flow.DynamicMap):
         if not vs_system.is_versioned(self._file):
             return
 
-        rows = vs_system.get_history(self._file)
+        rows = vs_system.get_history(self._file, with_revisions=self._show_revisions)
 
         for index, row in enumerate(rows):
             entry_name = 'H_%04d' % index
@@ -486,8 +507,10 @@ class FileHistory(flow.DynamicMap):
         vers = item.versions.get()
         if 'VALID' in vers:
             style['icon'] = 'rvs_valid'
-        elif 'WORK' in vers:
+        elif "WORK" in vers.split(','):
             style['icon'] = 'rvs_work'
+        elif '_w_' in item._id:
+            style['icon'] = 'rvs_unnamed_ver'
         else:
             style['icon'] = 'rvs_ver'
 

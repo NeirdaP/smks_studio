@@ -188,7 +188,7 @@ class ReversionSystem(VersioningSystem):
         sortable.sort(reverse=True)
         return [v for i, v in sortable if i is not None]
 
-    def get_history(self, file, **kwargs):
+    def get_history(self, file, with_revisions=False, **kwargs):
         """
         Return the revisions list
         :return: list of tuple (id: variant, timestamp: int, author: str, message: str, versions: list)
@@ -196,7 +196,7 @@ class ReversionSystem(VersioningSystem):
         rvs = self.get_client(file)
 
         try:
-            entries = rvs.get_entries(public_only=True, progress=None)
+            entries = rvs.get_entries(public_only=not with_revisions, progress=None)
         except reversion3.client.UnreversionedError:
             return []
 
