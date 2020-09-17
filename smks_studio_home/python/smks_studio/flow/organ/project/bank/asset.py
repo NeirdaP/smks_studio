@@ -234,7 +234,7 @@ class PublishAllAction(PublishFilesAction):
 
     _asset = flow.Parent()
 
-    def scenes(self):
+    def files(self):
         return [
             self._asset.mod.scene,
             self._asset.setup.scene,

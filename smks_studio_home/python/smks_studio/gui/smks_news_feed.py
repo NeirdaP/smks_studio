@@ -562,7 +562,6 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             self._background_lbl.setFixedSize(movie.currentPixmap().size())
             self._background_lbl.setMovie(movie)
             movie.start()
-            movie.setPaused(False)
 
     def end_transition(self):
         self._transition_timer.toggleDirection()

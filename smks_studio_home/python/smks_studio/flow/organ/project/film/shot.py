@@ -192,7 +192,7 @@ class PublishAllAction(PublishFilesAction):
 
     _shot = flow.Parent()
 
-    def scenes(self):
+    def files(self):
         shot = self._shot
         return [
             shot.anim.scene,

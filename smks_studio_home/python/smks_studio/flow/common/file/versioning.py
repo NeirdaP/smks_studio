@@ -862,7 +862,7 @@ class PublishFilesAction(flow.Action):
 
         for scene in self.scenes_to_validate():
             # prevent pipeline trigger
-            msg, ok = vs_system.publish(scene, self.publish_message.get(), True, logger.debug)
+            msg, ok = vs_system.publish(scene, self.publish_message.get(), True)
             if not ok:
                 error = True
                 message = message + '\n' + msg
