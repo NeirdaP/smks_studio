@@ -150,7 +150,6 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
 
         assets_module.init_file(filename, file_content=content, messager=messager)
         self._shad_render.vsl.add_to_versioning()
-        self._shad_render.vsl.do_publish('Initialized', True)
 
     def do_init_from_setup(self):
         self.run(self.INIT_EMTPY_TXT)
