@@ -1141,6 +1141,9 @@ class File(Versionable, FileMixin):
     def list_dependencies(self):
         import re
         import logging
+        path = self.original_path()
+        if not os.path.isfile(path):
+            return []
 
         dependencies = dict()
 
@@ -1155,7 +1158,7 @@ class File(Versionable, FileMixin):
         current_content = []
         current_start = 0
         step = 8
-        with open(self.original_path(), "rb") as fp:
+        with open(path, "rb") as fp:
             while 1:
                 data = fp.read(step)
                 if not data:
@@ -1538,7 +1541,11 @@ class File(Versionable, FileMixin):
 
         self.replace_paths_in_file(changements, progress_visitor)
 
-        if os.path.realpath(local_path) != os.path.realpath(original_path):
+        if os.path.abspath(local_path) != os.path.abspath(original_path):
+            try:
+                os.makedirs(os.path.dirname(original_path))
+            except OSError:
+                pass
             shutil.copy2(local_path, original_path)
         if remove_local:
             self.trash_local()

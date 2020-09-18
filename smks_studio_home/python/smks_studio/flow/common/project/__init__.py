@@ -82,8 +82,12 @@ class ProjectTeam(ReferencedUsers):
 
     def __init__(self, parent, name):
         super(ProjectTeam, self).__init__(parent, name)
-        current_user = self.root().session().cmds.Flow.current_user()
-        self.root().session().cmds.Flow.assign_user_project(current_user['name'], self._project.name())
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+            self.root().session().cmds.Flow.assign_user_project(current_user['name'], self._project.name())
+        except AttributeError:
+            pass
+
 
     def add_user(self, user):
         user.working_projects.add_project(self._project)

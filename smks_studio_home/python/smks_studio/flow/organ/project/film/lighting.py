@@ -1252,7 +1252,7 @@ class Lighting(ShotTask):
     
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
-            if self.stage.can_publish():
+            if self.stage.can_publish()[0]:
                 self.log.add_entry('Validate Scene', 'Auto Publish+Validate Stage')
                 self.stage.do_publish('Auto publish after scene validation', also_validate=True)
             else:
