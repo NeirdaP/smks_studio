@@ -217,6 +217,7 @@ class InitAnimJob(MayaLocalJob):
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
 
         anim_scene = self._anim.scene
+        anim_scene.add_to_versioning()
         scene_path = anim_scene.path()
 
         first, last = self.get_anim_first_last()
