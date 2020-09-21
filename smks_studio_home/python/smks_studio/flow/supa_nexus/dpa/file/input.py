@@ -1,10 +1,10 @@
 from kabaret import flow
 
-from product import Product
+from .product import ProductRef
 
 
 class Input(flow.Object):
-    product = flow.Connection(Product).ui(editable=False)
+    product = flow.Child(ProductRef)
     version = flow.Param('HEAD')
     dirty = flow.Param(False).ui(editor='bool', editable=False)
     local = flow.Param(False).ui(editor='bool')

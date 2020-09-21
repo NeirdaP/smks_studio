@@ -34,7 +34,7 @@ class KritaEdit(EditAction):
         for p in cls.EXES:
             found = glob.glob(p)
             if found:
-                return found[0]
+                return sorted(found)[-1]
         return None
 
     def _get_edited_object(self):

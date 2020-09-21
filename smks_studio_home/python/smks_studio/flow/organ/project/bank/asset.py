@@ -234,7 +234,7 @@ class PublishAllAction(PublishFilesAction):
 
     _asset = flow.Parent()
 
-    def scenes(self):
+    def files(self):
         return [
             self._asset.mod.scene,
             self._asset.setup.scene,
@@ -511,6 +511,7 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
                 return None
             self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
         return self.source_object
+
 
 GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 

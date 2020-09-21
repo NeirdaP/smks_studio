@@ -1,11 +1,9 @@
-"""
-.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-"""
-
-# lib imports
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
 import os
 
-import kabaret.flow as flow
+from kabaret import flow
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import EditAction
@@ -21,8 +19,8 @@ from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.natron import NatronEdit
-from smks_studio.flow.organ.muster import OpenMusterConsoleAction
 from smks_studio.flow.common.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
+from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 
 
 class EmptyMayaContext(MayaContext):
@@ -104,7 +102,7 @@ class OpenEmptyNatronAction(NatronEdit):
         return None
 
 
-class OpenEmpytPDPlayer(PDPlayer):
+class OpenEmptyPDPlayer(PDPlayer):
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
@@ -113,6 +111,9 @@ class OpenEmpytPDPlayer(PDPlayer):
 
     def _get_edited_object(self):
         return None
+
+    def _get_edited_path(self, button):
+        return ''
 
 
 class OpenEmptyDJV(DJVPlayer):
@@ -124,6 +125,9 @@ class OpenEmptyDJV(DJVPlayer):
 
     def _get_edited_object(self):
         return None
+
+    def _get_edited_path(self, button):
+        return ''
 
 
 class OpenEmptyResolveAction(ResolveEdit):
@@ -138,6 +142,9 @@ class OpenEmptyResolveAction(ResolveEdit):
 
 
 class OpenEmptyAEAction(AfterFXEdit):
+
+    def _get_edited_object(self):
+        return None
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
@@ -200,7 +207,12 @@ class _NullableNoArgExecution(_NoArgExecution):
         return None
 
     def get_environment_dict(self, button, for_rendering=False):
-        return os.environ
+        env = dict()
+        for key, value in os.environ.items():
+            if 'python' in value.lower():
+                continue
+            env[key] = value
+        return env
 
     def needs_dialog(self):
         if self._get_executable('') is None:
@@ -219,8 +231,26 @@ class _NullableNoArgExecution(_NoArgExecution):
         return super(_NullableNoArgExecution, self).get_buttons()
 
     def run(self, button):
-        if button != self.CANCEL:
-            return super(_NullableNoArgExecution, self).run(button)
+        if button == self.CANCEL:
+            return
+        return self.execute(button)
+
+    def cwd(self, command_args):
+        return os.path.dirname(command_args[0])
+
+    def execute(self, button):
+        import subprocess
+
+        command_args = self._get_command_args(button)
+        env = self.get_environment_dict(button)
+
+        try:
+            si = subprocess.STARTUPINFO()
+            si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
+        except (AttributeError, NameError):
+            subprocess.Popen(command_args, env=env, cwd=self.cwd(command_args))  # Not windows
+        else:
+            subprocess.Popen(command_args, env=env, startupinfo=si, cwd=self.cwd(command_args))
 
 
 class OpenSmedgeAction(_NoArgExecution):
@@ -251,11 +281,10 @@ class OpenGuerillaAction(_NullableNoArgExecution):
 
 class OpenKritaAction(_NullableNoArgExecution):
     ICON = 'krita'
-    EXES = KritaEdit.EXES
 
-    def get_environment_dict(self, button, for_rendering=False):
-        env = os.environ.copy()
-        return env
+    @classmethod
+    def get_default_executable(cls, button):
+        return KritaEdit.get_default_executable(button)
 
 
 class OpenBlenderAction(BlenderEdit):
@@ -376,13 +405,6 @@ class OpenEmptyVrakAction(VrakEdit):
         return None
 
 
-class OpenMusterAction(OpenMusterConsoleAction):
-
-    def run(self, button):
-        self._muster = self.root().project().muster
-        super(OpenMusterAction, self).run(button)
-
-
 class OpenVideoConverter(ConvertVideoAction):
     ICON = 'vide_convert'
 
@@ -396,3 +418,4 @@ class OpenVideoConverter(ConvertVideoAction):
 
     def source_path(self):
         return self.source.get()
+

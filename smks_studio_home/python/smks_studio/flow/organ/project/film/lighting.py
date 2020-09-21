@@ -125,7 +125,7 @@ class InitLightingJob(MayaLocalJob):
         if do_stage_init:
             step += 1
             worker.set_progress(step, nb_steps, 'Initializing VRAK Stage.')
-            self.init_stage_vrak(worker, force_scene_init)
+            self.init_stage_vrak(worker, force_stage_init)
 
         # This must be called to trigger next jobs in the pipeline:
         step += 1
@@ -315,7 +315,10 @@ class SendVrakToBank(flow.Action):
 
     def get_buttons(self):
         if not get_current_vrak_app():
-            self.message.set("Cannot find any Vrak instance bro !")
+            self.message.set("<font color='orange'>"
+                             "Cannot find any Vrak instance/window bro !"
+                             "</font><br/>"
+                             "Please open Vrak before run this action.")
             return [self.CANCEL]
 
         try:
@@ -1252,7 +1255,7 @@ class Lighting(ShotTask):
     
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
-            if self.stage.can_publish():
+            if self.stage.can_publish()[0]:
                 self.log.add_entry('Validate Scene', 'Auto Publish+Validate Stage')
                 self.stage.do_publish('Auto publish after scene validation', also_validate=True)
             else:

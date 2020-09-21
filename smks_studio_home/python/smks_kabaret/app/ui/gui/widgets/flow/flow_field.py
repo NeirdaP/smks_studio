@@ -31,7 +31,10 @@ class ActionsMenu(QtWidgets.QMenu):
         result = []
         for index, group, path, data in actions_info:
             if not group:
-                group = self.NO_GROUP
+                if len(path) > 1:
+                    group = path[0].title()
+                else:
+                    group = self.NO_GROUP
             else:
                 group = ' '.join((word.title() for word in group.split('_')))
 
@@ -111,17 +114,19 @@ class SmksActionsMenuButton(QtWidgets.QToolButton):
         p.drawComplexControl(QtWidgets.QStyle.CC_ToolButton, opt)
 
     def mousePressEvent(self, event):
-        self._show_menu()
+        self._show_menu(event)
 
-    def _show_menu(self):
+    def _show_menu(self, event):
         actions_info = self._session.cmds.Flow.get_object_actions(self.oid, self._context)
         if not actions_info:
             return
+        menu = self.menu()
         if len(actions_info) != len(self._actions_info):
             self._actions_info = actions_info
-            self.menu().load_actions(actions_info, self._action_callback)
-        self.menu().setMinimumWidth(QtGui.QFontMetrics(self.font()).width("Long Action Name")*1.5)
-        self.showMenu()
+            menu.load_actions(actions_info, self._action_callback)
+        menu.move(event.pos())
+        menu.setMinimumWidth(QtGui.QFontMetrics(self.font()).width("Long Action Name")*1.5)
+        menu.exec_(self.mapToGlobal(event.pos()))
 
 
 class ObjectSummary(QtWidgets.QWidget):

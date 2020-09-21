@@ -1,22 +1,19 @@
 import time
-import os
 
 from kabaret import flow
 
-
-import os
-import time
-
-from kabaret import flow
+from smks_studio.flow.common.file.file import Dependencies
 
 
 class SetStatusAction(flow.action.ChoiceValueSetAction):
 
     _task = flow.Parent(2)
+    _tasks = flow.Parent(3)
 
     def run(self, button):
         super(SetStatusAction, self).run(button)
-        self._task.touch() # ensure card's Tasks map show the change
+        self._task.touch()
+        self._tasks.touch()
 
 
 class SetDeprecatedAction(SetStatusAction):
@@ -145,7 +142,7 @@ class ProductVersion(Version):
     comment = flow.Param("").ui(editor="textarea")
     status = Version.status.ui(editable=False)
     dependencies = flow.Child(Dependencies)
-    outputs = flow.Child(ProductOutputs)
+    # outputs = flow.Child(ProductOutputs)
 
 
 class ProductVersionRef(flow.Object):

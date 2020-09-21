@@ -26,7 +26,7 @@ class TodoList(MapOfRefs):
 
     @classmethod
     def ref_target_type(cls):
-        return Task
+        return flow.Object
 
     def __init__(self, parent, name):
         super(TodoList, self).__init__(parent, name)
@@ -36,11 +36,22 @@ class TodoList(MapOfRefs):
         return ['Title', 'Type', 'Status']
 
     def _fill_row_cells(self, row, item):
-        row.update(dict(
-            Title=item.get().title.get(),
-            Type=item.get().TYPE,
-            Status=item.get().status.get(),
-        ))
+        object = item.get()
+        if isinstance(object, Task):
+            row.update(dict(
+                Title=object.title.get(),
+                Type=object.TYPE,
+                Status=object.status.get(),
+            ))
+        else:
+            row.update(dict(
+                Title=object.name().title(),
+                Type=object.__class__.__name__
+            ))
+            try:
+                row["Status"] = object.status.get()
+            except AttributeError:
+                pass
 
     def _fill_row_style(self, style, item, row):
         style['icon'] = item.get().get_icon_ref()

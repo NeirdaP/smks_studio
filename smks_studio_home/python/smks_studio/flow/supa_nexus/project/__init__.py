@@ -4,29 +4,36 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 
-from ..dpa.user.team import Users, Groups
-from ..dpa.task.tasks import TasksGroup
+from smks_studio.flow.muster import Muster
+
+from smks_studio.flow.common.project import SmksProject
+from smks_studio.flow.common.task.tasks import Tasks, AddTask
+
+from .admin import Admin
+
+# from .aquarium import AquariumClient
 
 
-class GoToCurrentUser(flow.Action):
+def register_work_files():
+    from smks_studio.flow.supa_nexus.dpa.task import ProductTask
 
-    _project = flow.Parent()
+    from smks_studio.flow.common.file import (
+        maya, nuke, afterfx, photoshop, krita, blender
+    )
+    ProductTask.register_work_file_class(maya.MayaScene)
+    ProductTask.register_work_file_class(blender.BlenderScene)
+    ProductTask.register_work_file_class(nuke.NukeScript)
+    ProductTask.register_work_file_class(afterfx.AfterFXScript)
+    ProductTask.register_work_file_class(photoshop.PhotoshopDocument)
+    ProductTask.register_work_file_class(krita.KritaDocument)
 
-    def needs_dialog(self):
-        return None
 
-    def run(self, button):
-        return self.get_result(goto=self._project.current_user.oid())
-
-
-class Productions(TasksGroup):
+class Productions(Tasks):
 
     ICON = 'supa_prod'
-
     _project = flow.Parent()
 
-    tasks = copy_child(TasksGroup.tasks).ui(expanded=True, label='')
-    add_task = flow.Child(TasksGroup.add_task.related_type).ui(label='Add Production')
+    add_task = copy_child(Tasks.add_task).ui(label="Add Production")
 
     def available_task_types(self):
         from smks_studio.flow.supa_nexus.project.production import Production
@@ -41,25 +48,34 @@ class Productions(TasksGroup):
     def get_user(self, name):
         return self._project.users.get_mapped(name)
 
+    def path(self):
+        return self._project.path()
 
-class NexusProject(flow.Object):
-    welcome = flow.SessionParam("<h3>Welcome</h3>").ui(editor='label').ui(label="")
-    users = flow.Child(Users).ui(hidden=True)
-    groups = flow.Child(Groups).ui(hidden=True)
+
+class NexusProject(SmksProject):
+    welcome = flow.Computed().ui(editor='label').ui(label="")
     productions = flow.Child(Productions).ui(expanded=True)
 
-    go_to_current_user = flow.Child(GoToCurrentUser).ui(label="Go To Your User Space")
+    with flow.group('Tech'):
+        muster = flow.Child(Muster)
+        admin = flow.Child(Admin)
 
     def __init__(self, parent, name):
         super(NexusProject, self).__init__(parent, name)
-        self.current_user = None
-        current_user = getpass.getuser()
-        if self.users.has_mapped_name(current_user):
-            self.set_user(self.users.get_mapped(current_user))
-        else:
-            self.set_user(self.users.add(current_user))
+        register_work_files()
+        # self.aquarium = AquariumClient()
+        # self.aquarium.connect("https://supamonks.fatfish.app", "steeve@supamonks.com", "supamonk09,")
 
-    def set_user(self, user):
-        self.current_user = user
-        self.welcome.set("<h3>Welcome %s</h3>" % self.current_user.name())
+    def versioning_system(self):
+        system_choice = self.admin.versioning_system.system
+        if system_choice.get() == system_choice.VERSA:
+            return self.admin.versioning_system.versa_system
+        return self.admin.versioning_system.reversion_system
+
+    def compute_child_value(self, child_value):
+        if child_value is self.welcome:
+            current_user = self.root().session().cmds.Flow.current_user()
+            self.welcome.set("<h3>Welcome %s</h3>" % current_user["name"])
+        else:
+            super(NexusProject, self).compute_child_value(child_value)
 

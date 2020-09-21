@@ -18,7 +18,7 @@ from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderCon
 from smks_studio.flow.common.action.nuke import NukePlayer
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from ...muster import submit as muster_submit
+from smks_studio.flow.muster import submit as muster_submit
 
 
 class FolderChoice(flow.values.ChoiceValue):
@@ -496,10 +496,10 @@ class RenderFolders(flow.Map, FolderMixin):
                 self.add_folder(f)
 
     def make_key(self, name):
-        return name.replace('.', '').replace('-', '_')
+        return 'F_' + name.replace('.', '').replace('-', '_')
 
     def add_folder(self, basename, mapped_type=None):
-        name = 'F_' + self.make_key(basename)
+        name = self.make_key(basename)
         folder = self.add(name, mapped_type)
         folder.basename.set(basename)
         return folder

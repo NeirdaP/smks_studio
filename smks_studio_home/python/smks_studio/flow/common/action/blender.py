@@ -1,9 +1,5 @@
-"""
-.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-"""
-
-import os
 import logging
+import os
 
 import kabaret.flow as flow
 
@@ -67,8 +63,29 @@ class BlenderEdit(EditAction):
     def is_batch_mode(self, button):
         return False
 
+    def get_environment_dict(self, button, for_rendering=False):
+        from smks_studio.flow.organ.organ_procs.blender import blender_scripts
+
+        import sys
+        import socket  # socket is imported from native Lib
+
+        env = super(BlenderEdit, self).get_environment_dict(button, for_rendering)
+
+        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
+
+        PYTHONPATH = [
+            os.path.abspath(path) for path in sys.path
+            if python_dir not in os.path.realpath(path).lower()
+        ]
+        env["PYTHONPATH"] = ';'.join(PYTHONPATH)
+
+        if not self.is_batch_mode(button):
+            env["BLENDER_USER_SCRIPTS"] = os.path.dirname(blender_scripts.__file__)
+
+        return env
+
     def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_startup, run_worker
+        from smks_studio.flow.organ.organ_procs.blender import run_worker
 
         executable, blender_dir = self.get_blender(button)
         template = self.initialize_blender_template(button)
@@ -79,12 +96,7 @@ class BlenderEdit(EditAction):
             args += ["--app-template", template]
 
         if self.is_batch_mode(button):
-            args.append('-b')
-            if logging.getLogger('kabaret.smks_studio.blender').level == logging.DEBUG:
-                args.append("--debug-python")
-            args += ["--python", run_worker.__file__.replace(".pyc", ".py")]
-        else:
-            args += ["--python", run_startup.__file__.replace(".pyc", ".py")]
+            args += ['-b', "--debug-python", "--python", run_worker.__file__.replace(".pyc", ".py")]
 
         edited_path = self._get_edited_path(button)
         if edited_path:
@@ -112,6 +124,8 @@ class BlenderEditor(AbstractEditor):
 
 class BABBlenderContext(BlenderContext):
 
+    param1 = flow.Param(1)
+
     _bab_action = flow.Parent()
 
     def load(self):
@@ -122,31 +136,26 @@ class BABBlenderContext(BlenderContext):
         from smks_studio.flow.organ.organ_procs.blender import utils
 
         super(BABBlenderContext, self).load()
-        argv = sys.argv
-        argv = argv[argv.index("--") + 1:]
-        images = list(self._bab_action.get_images(argv))
 
-        settings = self._bab_action.get_settings_dict()
-        utils.apply_settings(settings)
-
-        bpy.context.scene.sequence_editor.use_cache_final = False
-        bpy.context.scene.sequence_editor.use_cache_raw = True
-
-        bpy.context.preferences.system.memory_cache_limit = 12288
-        try:
-            user_path = os.environ["USERPROFILE"]
-        except KeyError:
-            user_path = os.path.expanduser('~')
-        proxy_dir = os.path.join(user_path, "Documents/blender/cache/%s" % self.root().project().name())
+        proxy_dir = os.path.expanduser("~/Documents/blender/cache/%s" % self.root().project().name())
         try:
             os.makedirs(proxy_dir)
         except OSError:
             pass
-        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
-        bpy.context.scene.sequence_editor.proxy_dir = proxy_dir
 
-        if images:
-            utils.import_media(images)
+        settings = self._bab_action.get_settings_dict()
+        utils.apply_settings(settings)
+        bpy.context.preferences.system.memory_cache_limit = 12288
+
+        for scene in bpy.data.scenes:
+            try:
+                scene.sequence_editor.use_cache_final = False
+            except AttributeError:
+                pass
+            else:
+                scene.sequence_editor.use_cache_raw = True
+                scene.sequence_editor.proxy_storage = 'PROJECT'
+                scene.sequence_editor.proxy_dir = proxy_dir
 
         if not self._bab_action.is_batch_mode(''):
             if "Default" in bpy.data.screens:
@@ -155,7 +164,10 @@ class BABBlenderContext(BlenderContext):
                         if isinstance(space, bpy.types.SpaceSequenceEditor):
                             space.proxy_render_size = "PROXY_50"
 
-            threading.Thread(target=bpy.ops.sequencer.rebuild_proxy).start()
+            threading.Timer(1.0, bpy.ops.sequencer.rebuild_proxy).start()
+
+            session = self.root().session()
+            session.create_view(bl_space_type="SEQUENCE_EDITOR")
 
 
 class BABBlenderEdit(BlenderEdit):
@@ -174,19 +186,13 @@ class BABBlenderEdit(BlenderEdit):
         """
         return []
 
-    def needs_dialog(self):
-        return False
-
-    def get_buttons(self):
-        return [self.OK]
-
     def initialize_blender_template(self, button):
         import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
         import shutil
 
         blender, blender_dir = self.get_blender(button)
 
-        template_directory = os.path.join(blender_dir, "scripts", "startup",
+        template_directory = os.path.join(blender_dir, "scripts", "blender_scripts",
                                           "bl_app_templates_system", "SMKS_BAB")
         if os.path.isdir(template_directory):
             shutil.rmtree(template_directory)
@@ -198,9 +204,7 @@ class BABBlenderEdit(BlenderEdit):
         return self._blender_context
 
     def get_environment_dict(self, button, for_rendering=False):
-        import smks_studio
         env = super(BABBlenderEdit, self).get_environment_dict(button, for_rendering)
         env["KABARET_CONTEXT_OID"] = str(self._blender_context.oid())
-        env["PYTHONPATH"] = os.path.dirname(os.path.dirname(smks_studio.__file__))
         return env
 

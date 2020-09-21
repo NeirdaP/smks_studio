@@ -188,6 +188,8 @@ class SmksFlowForm(FlowForm):
                 group = relation[4].get('group')  # ui_config.get
                 if not group:
                     group = self.NO_GROUP
+                else:
+                    group = group.title()
                 if group not in grouped_relations:
                     grouped_relations[group] = []
                 grouped_relations[group].append(relation)

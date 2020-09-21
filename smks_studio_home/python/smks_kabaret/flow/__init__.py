@@ -41,6 +41,8 @@ class VirtualChild(flow.Child):
         if issubclass(new_type, flow.Object):
             object_type = new_type
             new_type = new_type.__module__ + '.' + new_type.__name__
+            if 'flow.organ.action.' in new_type:  # workaround for kabaret refactor transition
+                new_type.replace('flow.organ.action.', 'flow.common.action.')
         else:
             object_type = parent._mng.qualified_type_name_to_type(type_name.get())
 
@@ -174,7 +176,7 @@ class SmksObjectType(flow.object.ObjectType):
 class SmksDocumented(six.with_metaclass(flow.object.ObjectType, object)):
     HELP_LINK = None
 
-    help__ = indexed_relation(flow.Child(HelpAction), 70).ui(label="Help")
+    help__ = flow.Child(HelpAction).ui(label="Help")
 
     def __init__(self, *args, **kwargs):
         super(SmksDocumented, self).__init__(*args, **kwargs)
@@ -320,9 +322,12 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
     Override of flow.Object which contain Help and Monkey patch actions
     """
+    USER_RESTRICTION = None
 
     with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60).ui(label="Monkey Patch...")
+        monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
+
+    help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
@@ -391,6 +396,16 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         return self.summary()
 
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+
+        if self.USER_RESTRICTION and not ui.get("hidden"):
+            try:
+                current_user = self.root().session().cmds.Flow.current_user()
+            except AttributeError:
+                return False
+            ui["hidden"] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(self.USER_RESTRICTION)
+
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
     CANCEL, OK = 'Cancel', 'Run'
@@ -398,7 +413,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     USER_RESTRICTION = None
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
-
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
@@ -456,7 +470,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 60).ui(label="Monkey Patch...")
+        monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
 
     def __init__(self, parent, name):
         super(SmksMap, self).__init__(parent, name)

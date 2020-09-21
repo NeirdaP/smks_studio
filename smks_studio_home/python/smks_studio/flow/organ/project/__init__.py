@@ -10,8 +10,6 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
-
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
@@ -27,89 +25,9 @@ from .admin import Admin
 from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
-from ..muster import Muster
+from smks_studio.flow.muster import Muster
 
 # icons
-
-class User(SmksObject):
-    pass
-
-
-class AddPeopleConnectAction(flow.ConnectAction):
-    _team = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        from smks_studio.flow.common import user
-        project = self._team.root().project()
-
-        dropable_objects = []
-        for o in objects:
-            if isinstance(o, user.User):
-                if not o.is_assigned_to(project):
-                    dropable_objects.append(o)
-        if not dropable_objects:
-            return None
-        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add %s to %s' % (', '.join(labels), project.name())
-
-    def run(self, objects, urls):
-        from smks_studio.flow.common import user
-
-        for o in objects:
-            if isinstance(o, user.User):
-                o.add_project(self._team.root().project())
-        self._team.touch()
-
-
-class Team(flow.DynamicMap):
-
-    ICON = ('icons.gui', 'group-profile-users')
-
-    _add_people_action = flow.Child(AddPeopleConnectAction)
-
-    def __init__(self, parent, name):
-        super(Team, self).__init__(parent, name)
-        self.references = dict()
-
-    @classmethod
-    def mapped_type(cls):
-        return User
-
-    def ref_of(self):
-        return self._mng.parent
-
-    def ref_source(self, ref):
-        return ref._mng.parent
-
-    def mapped_names(self, page_num=0, page_size=None):
-        ref_of = self.ref_of()
-        oids = ref_of._mng.refs()
-        error = False
-        self.references = dict()
-        for oid in list(oids):
-            try:
-                source_object = self.root().session().get_actor('Flow').get_object(oid)
-            except (flow.MappedNameError, flow.MissingChildError):
-                oids.remove(oid)
-                error = True
-            else:
-                self.references[oid] = source_object._mng.parent._mng.parent
-        if error:
-            ref_of._mng.value_store.set(ref_of.oid() + '.refs', oids)
-        return self.references.keys()
-
-    def get_mapped(self, name):
-        if not self.has_mapped_name(name):
-            raise flow.MappedNameError(self.oid(), name)
-        return self.references[name]
-
-    def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
-        try:
-            current_user = self.root().session().cmds.Flow.current_user()
-        except AttributeError:
-            return
-        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
 
 
 class OrganProject(SmksProject):
@@ -128,7 +46,6 @@ class OrganProject(SmksProject):
 
     edith = flow.Child(Edith)
     batches_map = flow.Child(BatchesMap)
-    team = flow.Child(Team)
 
     with flow.group('Tech'):
         muster = flow.Child(Muster)
@@ -139,7 +56,6 @@ class OrganProject(SmksProject):
 
     def __init__(self, parent, name):
         super(OrganProject, self).__init__(parent, name)
-        self._versa_system.set_server_address('192.168.1.189', 10042)
 
     def versioning_system(self):
         system_choice = self.admin.versioning_system.system
@@ -152,26 +68,11 @@ class OrganProject(SmksProject):
         return ["%s/%s" % (oid, child[0]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
                 if child and child[2]]
 
-    def path_basename(self):
-        return 'WORK'
-
-    def get_system_path(self):
-        return os.path.join(self.path_dirname(), 'SYSTEM')
-    
     def get_tools_path(self):
         return os.path.join(self.get_system_path(), 'TOOLS')
 
     def get_nuke_project_tools_path(self):
         return os.path.join(self.get_tools_path(), 'NUKE')
-    
-    def get_away_path(self):
-        return os.path.join(self.path_dirname(), 'AWAY')
-    
-    def get_refs_path(self):
-        return os.path.join(self.path_dirname(), 'REFS')
-    
-    def get_prod_path(self):
-        return os.path.join(self.path_dirname(), 'PROD')
 
     def get_maya_project_path(self):
         return os.path.join(self.get_away_path(), 'MayaProjects')

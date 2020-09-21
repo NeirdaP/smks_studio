@@ -135,7 +135,7 @@ class LauncherDialog(QtWidgets.QDialog):
         actions = []
         try:
             actions = self.session.cmds.Flow.call('/'+root_oid, 'get_launcher_actions_oid', [], {})
-        except AttributeError:
+        except (AttributeError, NotImplementedError):
             try:
                 self.session.cmds.Flow.ls('/Appz')
             except:

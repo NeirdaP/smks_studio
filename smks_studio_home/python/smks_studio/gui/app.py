@@ -15,7 +15,8 @@ import io
 
 from six import text_type
 
-from qtpy import QtCore
+from qtpy import QtCore, QtWidgets
+
 
 from kabaret.app.actors.flow.actor import Actor
 from kabaret.app.ui.gui.styles import StylesManager
@@ -53,9 +54,9 @@ else:
 try:
     from kabaret.ingrid.ingrid_view import InGridView
 except ImportError:
-    ingrid_view = InGridView
-else:
     ingrid_view = None
+else:
+    ingrid_view = InGridView
 
 
 class MessageBoxLogger(logging.Handler):
@@ -347,7 +348,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
         import logging
-        from qtpy import QtWidgets
 
         app = QtWidgets.QApplication(sys.argv)
 
@@ -466,7 +466,15 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             pass
 
     def register_view_types(self):
-        from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView
+        from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView, SmksFlowOnePageView
+
+        type_name = self.register_view_type(SmksFlowOnePageView)
+
+        current_user = self.cmds.Flow.current_user()
+        view = self.add_view(type_name, root_oid=current_user["oid"], area=QtCore.Qt.RightDockWidgetArea)
+        view.setMaximumWidth(550)
+        view.setMinimumWidth(350)
+
         type_name = self.register_view_type(SmksFlowView)
         self.add_view(type_name)
 
@@ -487,6 +495,26 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         if ingrid_view:
             type_name = self.register_view_type(ingrid_view)
             self.add_view(type_name, hidden=True)
+
+    def find_views(self, view_type_name=None):
+        if view_type_name is not None:
+            try:
+                self._view_types[view_type_name]
+            except KeyError:
+                raise ValueError(
+                    'Find View: Unknown view type %r' % (
+                        view_type_name,
+                    )
+                )
+
+        result = []
+
+        for this_view_id, view in self._views.items():
+            if view_type_name is not None and view.view_type_name() != view_type_name:
+                continue
+            result.append(view)
+
+        return result
 
     def _create_actors(self):
         '''

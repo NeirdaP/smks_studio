@@ -63,6 +63,7 @@ class BakeJob(MayaLocalJob):
             anim_scene_path = anim_scene.get_direct_read_path()
 
         alembic = self._bake_group.bake_task.archive
+        alembic.add_to_versioning()
         alembic.pull_empty()
         alembic_write_path = alembic.local_path()
 

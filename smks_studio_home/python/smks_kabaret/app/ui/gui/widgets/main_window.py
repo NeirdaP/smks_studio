@@ -41,7 +41,8 @@ class SmksMainWindow(MainWindow):
         else:
             for child in self.children():
                 if isinstance(child, QtWidgets.QDockWidget):
-                    self.resizeDocks([child], [child.maximumWidth()], QtCore.Qt.Horizontal)
+                    if child.maximumSize().width() < child.width():
+                        self.resizeDocks([child], [child.maximumWidth()], QtCore.Qt.Horizontal)
                     if child.maximumSize().height() < child.height():
                         self.resizeDocks([child], [child.maximumHeight()], QtCore.Qt.Vertical)
 

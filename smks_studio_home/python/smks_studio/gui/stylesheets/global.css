@@ -75,19 +75,77 @@ QTextEdit, QLineEdit, QComboBox, QSpinBox, QWidget QDateTimeEdit
     max-width: 800px;
 }
 
-QComboBox::drop-down {
-    border: none;
-    border-left: 1px solid palette(dark);
-}
 /*
-QComboBox::down-arrow {
-    image: url({icons.gui.sort-arrows-couple-pointing-up-and-down});
-    width: 16px;
-}
+###############################
+		ComboBox
+###############################
 */
-QComboBox QListView::item:checked, QComboBox QListView::item:selected
+QComboBox
 {
-     font-weight: bold;
+	background: palette(base);
+	border: 2px solid palette(dark);
+}
+QComboBox QAbstractItemView
+{
+	border: 1px solid palette(shadow);
+	border-top: none;
+}
+QComboBox QAbstractItemView::focus
+{
+	border: 1px solid palette(shadow);
+	border-top: none;
+}
+QComboBox:!editable
+{
+	border: 1px solid palette(dark);
+	padding: 5px;
+	text-align: center;
+}
+QComboBox:!editable:focus
+{
+	border: 1px solid palette(highlight);
+}
+
+QComboBox::!editable:on
+{}
+
+QComboBox::drop-down:!editable
+{
+	background: palette(mid);
+	border: none;
+    border-left: 1px solid palette(dark);
+    width: 1em;
+}
+
+QComboBox::drop-down:!editable:on
+{}
+
+QComboBox::drop-down
+{
+	background: palette(mid);
+	border: none;
+    border-left: 1px solid palette(dark);
+    width: 1em;
+}
+QComboBox::down-arrow
+{
+    border: none;
+    border-right: 3px solid palette(mid);
+    border-top: 4px solid palette(midlight);
+    border-left: 3px solid palette(mid);
+    width: 0;
+    height: 0;
+    background: transparent;
+}
+QComboBox::down-arrow:on
+{
+    border: none;
+    border-right: 3px solid palette(mid);
+    border-bottom: 4px solid palette(midlight);
+    border-left: 3px solid palette(mid);
+    width: 0;
+    height: 0;
+    background: transparent;
 }
 
 /**********  Map  ***************/

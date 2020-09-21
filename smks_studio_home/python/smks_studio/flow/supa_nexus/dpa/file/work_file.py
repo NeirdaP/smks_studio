@@ -5,7 +5,8 @@ from kabaret import flow
 from smks_kabaret.action import BasicAction
 from smks_kabaret.utils import inherited
 
-from . import File
+from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.path import FolderMixin
 
 
 class InitializeFileAction(BasicAction):
@@ -35,23 +36,6 @@ class InitializeFileAction(BasicAction):
         self._file.do_init(self.get_settings(), self.get_inputs(), self.asynchronous.get())
 
 
-class WorkFile(File):
-
-    initialize = flow.Child(InitializeFileAction)
-
-    def import_input(self, input):
-        pass
-
-    def do_init(self, settings, inputs, async):
-        working_path = self.working_path()
-        try:
-            os.makedirs(os.path.dirname(working_path))
-        except OSError:
-            pass
-        with open(working_path, 'w') as fp:
-            fp.write('#\n# init file for %s\n#\n' % (self.oid(),))
-
-
 class AvailableWorkType(flow.values.ChoiceValue):
 
     _task = flow.Parent(3)
@@ -61,11 +45,20 @@ class AvailableWorkType(flow.values.ChoiceValue):
         self.choices_dict = dict()
 
     def choices(self):
-        self.choices_dict = self._task.available_work_file_types()
+        if not self.choices_dict:
+            self.choices_dict = self._task.available_work_file_types()
+            default = self._task.default_work_file_type_name()
+            if default:
+                self.set(default)
+            elif not self.get():
+                try:
+                    self.set(next(iter(self.choices_dict.keys())))
+                except StopIteration:
+                    pass
         return self.choices_dict.keys()
 
     def get_type(self):
-        return self.choices_dict.get(self.get())
+        return self.choices_dict[self.get()]
 
 
 class AddWorkFileAction(BasicAction):
@@ -92,20 +85,23 @@ class AddWorkFileAction(BasicAction):
         self._task.touch()
 
 
-class WorkFiles(flow.Map):
+class WorkFiles(flow.Map, FolderMixin):
 
     _parent = flow.Parent()
     add_work_file = flow.Child(AddWorkFileAction)
 
     @classmethod
     def mapped_type(cls):
-        return WorkFile
+        return File
 
     def columns(self):
-        return ['Path']
+        return ['Path', 'Type']
 
     def _fill_row_cells(self, row, item):
-        row['Path'] = item.path()
+        from smks_studio.utils.python.string import titlelized
+
+        row['Path'] = os.path.relpath(item.path(), self._parent.path())
+        row['Type'] = titlelized(item.__class__.__name__)
 
     def new_entry_name(self):
         id = len(self)
@@ -113,17 +109,17 @@ class WorkFiles(flow.Map):
             id = id + 1
         return 'C%04i' % id
 
-    def add(self, filename, object_type=None):
-        if not filename:
-            filename = self._parent.name()
+    def add(self, basename, object_type=None):
+        if not basename:
+            basename = self._parent.name()
 
         current_files = self.mapped_items()
         new_entry = super(WorkFiles, self).add(self.new_entry_name(), object_type)
-        new_entry.filename.set(filename)
-        basename, ext = os.path.split(filename)
+        new_entry._basename.set(basename)
+        basename, ext = os.path.splitext(basename)
         i = 1
         for file in current_files:
-            if file.path() == new_entry.file_path():
+            if file.path() == new_entry.path():
                 i = i + 1
-                new_entry.file_path.set(basename + ('%02d' % i) + ext)
+                new_entry._basename.set('%s%02d%s' % (basename, i, ext))
         return new_entry
