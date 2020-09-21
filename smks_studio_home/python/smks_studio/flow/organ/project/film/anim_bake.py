@@ -58,12 +58,13 @@ class BakeJob(MayaLocalJob):
         anim_scene = self._bake_group.bake_task.shot.anim.scene
 
         pulled = False
+        anim_scene_path = anim_scene.get_direct_read_path()
         if not anim_scene.is_local():
             try:
                 anim_scene_path = anim_scene.pull_valid()
                 pulled = True
             except RuntimeError:  # more recent
-                anim_scene_path = anim_scene.get_direct_read_path()
+                pass
 
         alembic = self._bake_group.bake_task.archive
         alembic.add_to_versioning()
