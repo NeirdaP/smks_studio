@@ -28,7 +28,6 @@ def install_kabaret_client():
     import sys
 
     third_party.activate_kabaret_blender_session()
-    print(sys.path)
 
     from blender_session.session import BlenderEmbeddedSession
 
