@@ -201,8 +201,7 @@ class BlastRenderJob(MayaLocalJob):
         blast_folder = self._anim_group.blast.folder
 
         if self.version.get() == self.NEW_VERSION:
-            versions = blast_folder.get_versions()
-            next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
+            next_version = blast_folder.compute_new_version(prefix='B')
         else:
             next_version = self.version.get()
 
@@ -617,8 +616,7 @@ class PublishBlastAction(flow.Action):
             sound_file = None
 
         blast_folder = self._blast.folder
-        versions = blast_folder.get_versions()
-        next_version = blast_folder.get_next_version(versions, default_prefix='B', forced_prefix='B')
+        next_version = blast_folder.compute_new_version(prefix='B')
 
         log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
         log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))

@@ -184,6 +184,27 @@ class VersioningSystem(SmksObject):
         """
         raise NotImplementedError()
 
+    def get_next_version(self, file, default_prefix='V'):
+        '''
+        Returns the next version following the given ones.
+        (incremetal_versions must be ordered like the return value of get_versions())
+        '''
+        versions = self.get_versions(file)
+        if not versions:
+            return default_prefix + '1'
+        prefix = default_prefix
+        last = 0
+        for v in versions:
+            try:
+                _last = int(v[1:])
+            except (ValueError, TypeError):
+                pass
+            else:
+                if _last > last:
+                    last = _last
+                    prefix = v[0]
+        return '%s%s' % (prefix, last + 1)
+
     def get_direct_read_path(self, file, revision_path=False, in_repo=False):
         """
         return the read path of the file
@@ -1036,6 +1057,17 @@ class Versionable(SmksObject):
         if not vs_system.is_versioned(self):
             return []
         return vs_system.get_versions(self)
+
+    def compute_new_version(self, default_prefix='V'):
+        import re
+        versions = self.get_versions()
+
+        if not versions:
+            return "%s1" % default_prefix
+        else:
+            matcher = re.compile(r'(\d+)')
+            version_number = int(matcher.findall(versions[0])[0])
+            return matcher.sub(str(version_number+1), versions[0])
 
     def can_publish(self):
         vs_system = self.root().project().versioning_system()

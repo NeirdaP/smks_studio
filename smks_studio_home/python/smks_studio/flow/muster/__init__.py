@@ -307,7 +307,7 @@ class Muster(SmksObject):
         import time
         import threading
 
-        threading.Thread(target=cls.process_killer, args=[process, 120]).start()
+        threading.Thread(target=cls.process_killer, args=[process, 90]).start()
         errors = []
         out = []
 

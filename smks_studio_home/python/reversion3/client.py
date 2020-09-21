@@ -199,14 +199,15 @@ class Client(object):
         this.
         '''
         if not self.is_reversioned:
-            try:
-                os.makedirs(self.dir)
-            except OSError:
-                pass
-            try:
-                os.mknod(self.item_path)
-            except AttributeError:
-                os.open(self.item_path, os.O_CREAT | os.O_WRONLY)
+            if not os.path.exists(self.item_path):
+                try:
+                    os.makedirs(self.dir)
+                except OSError:
+                    pass
+                try:
+                    os.mknod(self.item_path)
+                except AttributeError:
+                    os.open(self.item_path, os.O_CREAT | os.O_WRONLY)
             os.makedirs(self.rvs_base)
             self.is_reversioned = True
     
