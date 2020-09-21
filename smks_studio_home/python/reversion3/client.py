@@ -120,7 +120,6 @@ class Client(object):
         self.dir = None
         self.base = None
         self.is_reversioned = False
-        self._locker = None
         self._setup_item()
     
     @classmethod
@@ -170,18 +169,16 @@ class Client(object):
     
     def _setup_item(self):
         self.rvs_base = '%s/.rvs/%s' % (self.dir, self.base)
-        self.lock_path = '%s/locks'%self.rvs_base
+        self.lock_path = '%s/locks' % self.rvs_base
         self.lock_file = os.path.join(self.lock_path, self.user)
-        self.revs_path = '%s/revisions'%self.rvs_base
-        self.vers_path = '%s/versions'%self.rvs_base
-        self.cmds_path = '%s/_CMDS_'%self.rvs_base
+        self.revs_path = '%s/revisions' % self.rvs_base
+        self.vers_path = '%s/versions' % self.rvs_base
+        self.cmds_path = '%s/_CMDS_' % self.rvs_base
         if self.dir and self.base:
             self.item_path = os.path.join(self.dir, self.base)
         else:
             self.item_path = 'ERROR'
-        
-        self._locker = None
-        
+
         self.is_reversioned = os.path.exists(self.rvs_base)
         
     def is_valid(self):
@@ -363,14 +360,11 @@ class Client(object):
         cost.
         
         '''
-        if not force_read and self._locker is not None:
-            return self._locker
         try:
             lock_files = os.listdir(self.lock_path)
         except OSError:
             return None
-        self._locker = lock_files and lock_files[0] or None
-        return self._locker
+        return lock_files and lock_files[0] or None
         
     @_needs_reversioned
     def set_version(self, version_name, revision_name):

@@ -7,6 +7,7 @@ from __future__ import absolute_import
 # lib imports
 
 import os
+import time
 import getpass
 
 import kabaret.flow as flow
@@ -43,8 +44,6 @@ class ReversionSystem(VersioningSystem):
         return rvs.is_reversioned
 
     def add_to_versioning(self, file):
-        import time
-
         rvs = self.get_client(file)
         if rvs.is_reversioned:
             return
@@ -53,7 +52,8 @@ class ReversionSystem(VersioningSystem):
 
     def get_locker(self, file):
         rvs = self.get_client(file)
-        return rvs.get_locker(), rvs.has_lock()
+        locker = rvs.get_locker()
+        return locker, locker == getpass.getuser()
 
     def can_edit(self, file):
         """
@@ -120,7 +120,6 @@ class ReversionSystem(VersioningSystem):
         return True, ""
 
     def publish(self, file, message, also_validate):
-        import time
         rvs = self.get_client(file)
 
         if not rvs.is_reversioned:
@@ -155,6 +154,7 @@ class ReversionSystem(VersioningSystem):
 
         if not ok:
             raise Exception(msg)
+        time.sleep(1)
         return None
 
     def trash_work(self, file):
