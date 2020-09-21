@@ -136,7 +136,6 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
 
         assets_module.init_file(filename, file_content=content, messager=messager)
         self._shad_render.stage.add_to_versioning()
-        self._shad_render.stage.do_publish('Initialized', True)
 
     def do_init_vsl(self, force):
         if not force:

@@ -138,6 +138,7 @@ class ReversionSystem(VersioningSystem):
         time.sleep(1.5)  # server acknowledgement
         if also_validate:
             return rvs.validate_version('HEAD')
+        time.sleep(1)
         return None
 
     def revision_is_valid(self, file, rev_id):

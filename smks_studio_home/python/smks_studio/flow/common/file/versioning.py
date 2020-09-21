@@ -785,8 +785,8 @@ class PublishWorkAction(VersioningAction):
                 return self.get_result(close=False)
 
         result = self._file.do_publish(publish_message, also_validate)
-        self.touch()
-        self._mng.parent.touch()
+        self._file.touch()
+        self._file._mng.parent.touch()
         return result
 
 

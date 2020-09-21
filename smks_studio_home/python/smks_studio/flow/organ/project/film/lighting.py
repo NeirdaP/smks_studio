@@ -315,7 +315,10 @@ class SendVrakToBank(flow.Action):
 
     def get_buttons(self):
         if not get_current_vrak_app():
-            self.message.set("Cannot find any Vrak instance bro !")
+            self.message.set("<font color='orange'>"
+                             "Cannot find any Vrak instance/window bro !"
+                             "</font><br/>"
+                             "Please open Vrak before run this action.")
             return [self.CANCEL]
 
         try:
