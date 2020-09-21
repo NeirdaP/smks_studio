@@ -365,13 +365,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         value = self.get()
 
         if value not in self._versions:
-            if not self._versions:
-                scene = self.get_muster_group().get_render_file_object()
-                value = scene.get_next_version([])
-            else:
-                matcher = re.compile(r'(\d+)')
-                version_number = int(matcher.findall(self._versions[0])[0])
-                value = matcher.sub(str(version_number+1), self._versions[0])
+            value = self.get_muster_group().get_render_file_object().compute_new_version()
             self._versions.insert(0, value)
 
         if '(' in value:

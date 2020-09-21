@@ -54,11 +54,14 @@ class RenderVersion(flow.values.ChoiceValue):
 
     _create_action = flow.Parent()
 
+    def __init__(self, parent, name):
+        super(RenderVersion, self).__init__(parent, name)
+        self._versions = []
+
     def choices(self):
         script = self._create_action._polish.script
-        versions = script.get_versions()
-        next = script.get_next_version(versions) + ' (Will be created)'
-        return [next] + versions
+        self._versions = script.get_versions()
+        return [self.DEFAULT] + self._versions
 
     def set_new_version(self):
         self.set(self.choices()[0])
@@ -77,13 +80,16 @@ class RenderVersion(flow.values.ChoiceValue):
         super(RenderVersion, self).set(value)
 
     def resolve_version(self):
+        if not self._versions:
+            self.choices()
         value = self.get()
-        if value == self.DEFAULT:
-            value = self.choices()[0]
+
+        if value not in self._versions:
+            value = self.self._create_action._polish.script.compute_new_version()
+            self._versions.insert(0, value)
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
-
         return value
 
 
@@ -272,8 +278,7 @@ class Polish(ShotTask):
         import logging
 
         if not version:
-            versions = self.script.get_versions()
-            version = self.script.get_next_version(versions)
+            version = self.script.compute_new_version()
 
         logger = logging.getLogger('kabaret.smks_studio.polish')
 

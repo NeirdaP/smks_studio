@@ -120,10 +120,8 @@ class SubmitVersion(flow.values.ChoiceValue):
 
     def choices(self):
         scene = self._owner.get_scene()
-        versions = scene.get_versions()
-        next = scene.get_next_version(versions) +' (Will be created)'
-        self.versions = [next]+versions
-        return self.versions
+        self.versions = scene.get_versions()
+        return [self.DEFAULT]+self.versions
 
     def _get_versions(self):
         if not self.versions:
@@ -149,7 +147,7 @@ class SubmitVersion(flow.values.ChoiceValue):
     def resolve_version(self):
         value = self.get()
         if value == self.DEFAULT:
-            value = self._get_versions()[0]
+            value = self._owner.get_scene().compute_new_version()
 
         if '(' in value:
             return value.split('(',1)[0].strip()

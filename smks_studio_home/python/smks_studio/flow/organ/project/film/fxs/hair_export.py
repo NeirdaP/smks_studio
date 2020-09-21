@@ -157,7 +157,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         if file_date <= self._last_update:
             return [self.DEFAULT] + self._versions
         if not os.path.exists(scene.path()):
-            return ['V0']
+            return ['V1']
         versions = scene.get_versions()
         self._dirty = True
         self._versions = versions
@@ -193,13 +193,7 @@ class SubmitVersion(flow.values.ChoiceValue):
         value = self.get()
 
         if value not in self._versions:
-            if not self._versions:
-                scene = self._owner.get_scene()
-                value = scene.get_next_version([])
-            else:
-                matcher = re.compile(r'(\d+)')
-                version_number = int(matcher.findall(self._versions[0])[0])
-                value = matcher.sub(str(version_number + 1), self._versions[0])
+            value = self._owner.get_scene().compute_new_version()
             self._versions.insert(0, value)
             self.set(value)
 

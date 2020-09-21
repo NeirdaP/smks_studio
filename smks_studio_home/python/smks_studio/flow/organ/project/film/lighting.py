@@ -363,6 +363,7 @@ class SendVrakToBank(flow.Action):
         root_opinions = affected_item[0].get_opinions(False)
         lighting_stage_path = self._lighting.stage.filename.get().replace('\\','/')
         asset_stage_path = asset.shad_render.stage.filename.get().replace('\\','/')
+        self._lighting.stage.add_to_versioning()
 
         lighting_stage = app.session().stage()
         asset_stage = None
