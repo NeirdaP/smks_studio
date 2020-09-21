@@ -1007,7 +1007,7 @@ class Versionable(SmksObject):
                             owner = ("#F85", locker)
                         sum_up = "<font color='%s'>%s lock this file.</font>" % owner
                     else:
-                        if self.can_publish():
+                        if self.can_publish()[0]:
                             sum_up = "<font color='#FD9'>Modified.</font>"
                         else:
                             sum_up = "<font color='#9CA'>Available.</font>"
