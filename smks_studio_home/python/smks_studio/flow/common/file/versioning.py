@@ -639,6 +639,7 @@ class StealWorkAction(VersioningAction):
             return self.get_result(close=False)
 
         self._file.touch()
+        self._file._mng.parent.touch()
 
 
 class TrashWorkAction(VersioningAction):

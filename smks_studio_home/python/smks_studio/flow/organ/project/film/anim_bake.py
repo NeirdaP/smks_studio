@@ -57,10 +57,13 @@ class BakeJob(MayaLocalJob):
 
         anim_scene = self._bake_group.bake_task.shot.anim.scene
 
-        try:
-            anim_scene_path = anim_scene.pull_valid()
-        except RuntimeError:  # more recent
-            anim_scene_path = anim_scene.get_direct_read_path()
+        pulled = False
+        if not anim_scene.is_local():
+            try:
+                anim_scene_path = anim_scene.pull_valid()
+                pulled = True
+            except RuntimeError:  # more recent
+                anim_scene_path = anim_scene.get_direct_read_path()
 
         alembic = self._bake_group.bake_task.archive
         alembic.add_to_versioning()
@@ -96,10 +99,13 @@ class BakeJob(MayaLocalJob):
             worker.message, samples=samples, progress_visitor=progress_visitor
         )
 
+        if pulled:
+            anim_scene.trash_local()
+
         alembic.push_to_remote(remove_local=True)
         alembic.do_publish('(Re)Baked', do_validate)
 
-        self._bake_group.bake_task.archive.touch()
+        alembic.touch()
         self._bake_group.bake_task.touch()
 
         if do_validate:
