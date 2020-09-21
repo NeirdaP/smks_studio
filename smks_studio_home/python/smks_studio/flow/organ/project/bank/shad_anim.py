@@ -486,6 +486,8 @@ class ShadAnim(AssetTask):
 
         worker.set_progress(1, NB_STEPS, 'Open Setup')
 
+        self.for_anim_scene.add_to_versioning()
+
         assets_module.open_scene(setup_scene, maya_settings, worker.message)
         assets_module.save_maya_scene(for_anim_scene, worker.message)
 
