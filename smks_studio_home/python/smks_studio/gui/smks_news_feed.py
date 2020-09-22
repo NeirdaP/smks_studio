@@ -452,10 +452,10 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._update_timer = QtCore.QTimer(self)
 
         self._animation_timer = QtCore.QTimeLine(self.ANIM_DURATION)
-        self._animation_timer.setCurveShape(QtCore.QTimeLine.LinearCurve)
         self._animation_timer.setLoopCount(0)
         self._animation_timer.setUpdateInterval(self.ANIM_DELAY)
         self._animation_timer.setFrameRange(0, self.ANIM_DURATION / self.ANIM_DELAY)
+        self._animation_timer.valueChanged.connect(self._update_media_pixmap)
 
         self._text_animation = QtWidgets.QGraphicsItemAnimation(self._scene)
         self._text_animation.setTimeLine(self._animation_timer)
@@ -464,8 +464,6 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._scene.addItem(self._information_item)
 
         self._news_timer = QtCore.QTimer(self)
-
-        self._animation_timer.valueChanged.connect(self._update_media_pixmap)
 
         self._manage_news_action = QtWidgets.QAction("Manage...", self)
         
@@ -533,8 +531,12 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         if self._media_player:
             self._media_player.stop()
             self._media_player.playlist().clear()
+        current_movie = self._background_lbl.movie()
+        if current_movie:
+            current_movie.stop()
+            current_movie.deleteLater()
+            self._background_lbl.setMovie(None)
         self._background_lbl.setPixmap(QtGui.QPixmap())
-        self._background_lbl.setMovie(None)
 
         self._media_pixmap.setPixmap(QtGui.QPixmap())
 
@@ -557,11 +559,13 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
             pixmap = QtGui.QPixmap(self._media_path)
             self._background_lbl.setFixedSize(pixmap.size())
             self._background_lbl.setPixmap(pixmap)
+            self._media_pixmap.setPixmap(pixmap)
         else:
             movie = QtGui.QMovie(self._media_path)
             self._background_lbl.setFixedSize(movie.currentPixmap().size())
             self._background_lbl.setMovie(movie)
             movie.start()
+        self.adjust_media_size()
 
     def end_transition(self):
         self._transition_timer.toggleDirection()
@@ -704,7 +708,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
     def _update_media_pixmap(self):
         if self._background_lbl.pixmap():
-            return
+            if not self._media_pixmap.pixmap() or self._media_pixmap.pixmap().isNull():
+                self._media_pixmap.setPixmap(self._background_lbl.pixmap())
         elif self._background_lbl.movie():
             if self._background_lbl.movie().state() == QtGui.QMovie.Running:
                 size = self._background_lbl.size()
@@ -720,7 +725,8 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
 
     def _player_update(self):
         if self._animation_timer.state() == QtCore.QTimeLine.Running:
-            if not self.window().isVisible() or not self.window().isActiveWindow():
+            if not self.isVisible() or \
+                    not self.window().isVisible() or not self.window().isActiveWindow():
                 self.stop()
             elif self._media_player and \
                     self._media_player.position() >= self._media_player.duration()-180:
