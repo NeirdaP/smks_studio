@@ -235,10 +235,8 @@ class VSL_Export(Render, EntityWithTargets):
         try:
             with open(vsl_path, 'w') as fh:
                 fh.write(scenes.to_script())
-        except IOError as e:
+        except (IOError, OSError) as e:
             raise RuntimeError("Cannot write into %r (%r)" % (vsl_path, e))
-        else:
-            pass
             
     
 @VSLFactory.register

@@ -16,7 +16,7 @@ class SupaMattesData(object):
     def __init__(self):    
         super(SupaMattesData, self).__init__()
         
-        self.names = {self.SHAPE: {}, self.MATERIAL: {}, self.SELECTION: {}} # name: id
+        self.names = {self.SHAPE: {}, self.MATERIAL: {}, self.SELECTION: {}}  # name: id
         self.ids = {self.SHAPE: {}, self.MATERIAL: {}, self.SELECTION: {}}  # name: id
         self._selected = []  # list of (type, name)
         
