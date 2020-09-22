@@ -134,8 +134,10 @@ class _VrayPluginWrapper(object):
         This is so b/c some subclasses will want to override this
         to work around some vray scene access bugs
         '''
-        for k, v in vray_params.items():
-            plugin.set(k, v)
+        for param in plugin.params():
+            value = vray_params.get(param)
+            if value is not None:
+                plugin.set(param, value)
                 
     def create(self, prefix, vray):
         try:
