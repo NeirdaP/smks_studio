@@ -283,13 +283,5 @@ def install_kabaret():
 
 
 def generic_init():
-    logging.getLogger('kabaret.organ.nuke').debug('Installing Organ Nuke GUI.')
-
-    menu = nuke.menu("Nodes")
-    smks_nodes_menu = menu.addMenu("S u p a m o n k S")
-    smks_nodes_menu.addCommand('Supa Mattes', '__import__("smks_nuke.supa_matte", fromlist=["smks_nuke"]).create_supa_mattes()')
-
-    nuke.toNode("preferences")['DAGBackColor'].setValue(824123903)
-
     install_kabaret()
 

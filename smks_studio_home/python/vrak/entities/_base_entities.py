@@ -715,7 +715,10 @@ class Render(Executable):
     def render(self, exec_context):
         exec_context.debug_log('Initializing Execution for entity %r.', self.eid)
         exec_context.build_all_entities()
-        self._configure_and_launch_maya_render(exec_context)
+        try:
+            self._configure_and_launch_maya_render(exec_context)
+        except Exception as e:
+            FormInput.message_box(exec_context.app, "Error when cooking VRAK", str(e))
 
     def get_report(self, app):
         report = super(Render, self).get_report(app)

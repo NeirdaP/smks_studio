@@ -734,6 +734,7 @@ class LightingVrakStage(VrakStage):
         return self._lighting.scene.path().rsplit('.', 1)[0]+'.'+self.path_extension()
     
     def do_initialize(self, messager):
+        self.add_to_versioning()
         content = ['#\n# Lighting Stage\n#\n\n']
         
         casting_vrak_path = self._lighting.casting_stage.get_valid_filename()

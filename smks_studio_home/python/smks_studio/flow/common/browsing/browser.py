@@ -591,7 +591,7 @@ class BABImageType(flow.values.ChoiceValue):
 
 
 class VersionChoice(flow.values.ChoiceValue):
-    DEFAULT = '<New Version>'
+    DEFAULT = '<Last Version>'
 
     _player_action = flow.Parent()
 
