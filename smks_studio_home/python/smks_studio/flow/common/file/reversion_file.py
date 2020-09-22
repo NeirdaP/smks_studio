@@ -206,25 +206,6 @@ class ReversionSystem(VersioningSystem):
             for entry in entries
         ])
 
-    @classmethod
-    def get_next_version(cls, incremetal_versions, default_prefix='V', forced_prefix=None):
-        '''
-        Returns the next version following the given ones.
-        (incremetal_versions must be ordered like the return value of get_versions())
-        '''
-        if not incremetal_versions:
-            return default_prefix + '1'
-        prefix = forced_prefix or incremetal_versions[0][0]
-        last = 0
-        for v in incremetal_versions:
-            try:
-                last = int(v[1:])
-            except (ValueError, TypeError):
-                pass
-            else:
-                break
-        return '%s%s' % (prefix, last + 1)
-
     def get_path(self, file, version=None, revision=None, in_repo=False):
         path = file.path()
         dir, name = os.path.split(path)

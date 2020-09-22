@@ -237,7 +237,7 @@ class CookJob(MayaLocalJob):
             else:
                 new_nodes = maya.import_file(path, namespace, worker.message)
             if namespace:
-                maya.set_vray_selection_attributes(new_nodes, namespace.split('_id')[0], worker.message)
+                maya.set_vray_selection_attributes(new_nodes, namespace.rsplit('_id', 1)[0], worker.message)
             self._anim_bake.on_cook_input_added(path, namespace)
 
         visited = set()

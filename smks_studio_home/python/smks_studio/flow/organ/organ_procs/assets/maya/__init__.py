@@ -865,7 +865,7 @@ def store_namespaces_into_smks_attributes(messager):
         messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
         if objects:
             set_smks_attribute(objects, namespace, messager)
-            set_vray_selection_attributes(objects, namespace.split('_id')[0], messager)
+            set_vray_selection_attributes(objects, namespace.rsplit('_id', 1)[0], messager)
 
 
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
@@ -1002,7 +1002,8 @@ def set_vray_selection_attributes(nodes, namespace, messager):
             except AttributeError:
                 maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
             # messager("Set vray attribute on %s: %s" % (node, namespace))
-            maya.cmds.setAttr(node + '.vrayUserAttributes', namespace + "=sel", type='string')
+            maya.cmds.setAttr(node + '.vrayUserAttributes', "ASSETNAME=%s;%s=sel;" % (namespace, namespace),
+                              type='string')
             setted = setted + 1
     messager('\t%d nodes set' % setted)
 
