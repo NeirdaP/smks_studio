@@ -193,11 +193,6 @@ class EditAction(SmksAction):
         if button == self.CANCEL:
             return
 
-        if self.is_running():
-            if button != 'Open another one...':
-                self.message.set(self.message.get() + '!!')
-                return
-
         if button == self.FORCE:
             return self.execute(button)
 
