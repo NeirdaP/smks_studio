@@ -223,16 +223,6 @@ class Environment(flow.Object):
 
         super(Environment, self).__init__(parent, name)
         self._env = {}
-        current_user_override = self.get_user_overrides()
-        session = self.root().session()
-        oid = self.oid()
-        relations, mapped_names = session.cmds.Flow.ls(oid)
-        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
-            if relation_name == self.user_override.name():
-                continue
-            if relation_type == 'Param' and relation_name not in current_user_override:
-                current_user_override[relation_name] = ""
-        self.user_override.set(current_user_override)
         self.version.set_default_value(self.DEFAULT_VERSION)
         if not self.version.get():
             self.version.set(self.DEFAULT_VERSION)
