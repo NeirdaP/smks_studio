@@ -87,7 +87,7 @@ class BakeHairJob(MayaLocalJob):
             fh.write('\n'.join(vrak_content) + '\n')
 
         if also_validate:
-            vs_system = self.root().project().versioning_system
+            vs_system = self.root().project().versioning_system()
             hair_cache = self._jobs.hair_task.hair_cache
             vs_system.validate_version(hair_cache, vs_system.get_head_version())
             hair_cache.trigger_on_validate()
@@ -240,4 +240,4 @@ class HairCacheFolder(Folder):
         return self.path_basename().rsplit('.', 1)[0] + '.vrak'
 
     def get_VALID_vrak_filename(self):
-        return self.get_version_folder(version='VALID', in_repo=False) + '/' + self.get_vrak_basename()
+        return self.get_version_path(version='VALID', in_repo=False) + '/' + self.get_vrak_basename()
