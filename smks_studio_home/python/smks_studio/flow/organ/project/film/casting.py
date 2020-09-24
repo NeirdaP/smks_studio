@@ -112,26 +112,26 @@ class AddCastingToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
-class DuplicateCastingItemAction(flow.Action):
+class DuplicateCastingItemAction(SmksAction):
 
     ICON = 'add'
 
     _casting_item = flow.Parent()
     count = flow.Param(1)
 
-    _CANCEL, _OK = "Cancel", "Duplicate"
-
-    def __init__(self, parent, name):
-        super(DuplicateCastingItemAction, self).__init__(parent, name)
+    OK = 'Duplicate'
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
         self.message.set("Duplicate %r:" % self._casting_item.name())
-        return [self._CANCEL, self._OK]
+        return super(DuplicateCastingItemAction, self).get_buttons()
 
     def run(self, button):
+        if button is self.CANCEL:
+            return
+
         try:
             count = int(self.count.get())
         except:
