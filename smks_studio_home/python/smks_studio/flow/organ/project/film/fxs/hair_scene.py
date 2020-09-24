@@ -21,11 +21,6 @@ class InitHairSceneJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._hair.scene.get_environment_namespace()
 
-    def get_hair_scene_filename(self):
-        scene = self._jobs.hair_task.scene
-        filename = scene.filename.get()
-        return filename
-
     def get_cooked_scene(self, assert_exists=False):
         scene = self._jobs.hair_task.shot.bake.scene
         filename = scene.get_valid_filename().replace('\\', '/')
@@ -35,7 +30,7 @@ class InitHairSceneJob(MayaLocalJob):
         return filename
 
     def get_log_filename(self):
-        scene_filename = self.get_hair_scene_filename()
+        scene_filename = self._jobs.hair_task.scene.path()
         log_path = os.path.normpath(
             scene_filename + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
@@ -43,10 +38,11 @@ class InitHairSceneJob(MayaLocalJob):
     def run_job(self, worker):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
         import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
-        from smks_studio.flow.organ.organ_procs import utils
 
-        hair_scene = self.get_hair_scene_filename()
+        hair_scene = self._jobs.hair_task.scene
         cooked_scene = self.get_cooked_scene(assert_exists=True)
+
+        hair_scene.add_to_versioning()
 
         maya_settings = self._hair.get_maya_settings()
         casting = self._hair.casting.mapped_items()
@@ -57,11 +53,9 @@ class InitHairSceneJob(MayaLocalJob):
         worker.set_progress(1, NB_STEPS, 'Initializing Hair Scene.')
 
         messager = worker.message
-        messager('====> cook_hair_scene %r' % hair_scene)
+        messager('====> cook_hair_scene %r' % hair_scene.path())
 
-        asset_hair_ns = 'Hair'
-
-        maya_module.open_new_scene(hair_scene, maya_settings.as_dict(), messager)
+        maya_module.open_new_scene(hair_scene.path(), maya_settings.as_dict(), messager)
         maya_module.ensure_yeti_loaded(worker.message)
 
         first, last = self._hair.get_shot().get_range_with_preroll()
@@ -92,7 +86,7 @@ class InitHairSceneJob(MayaLocalJob):
 
         worker.set_progress(8, NB_STEPS, 'Saving.')
         maya_module.save_scene(messager)
-        utils.publish_file(hair_scene, message='Initialized.', also_validate=False, messager=messager)
+        hair_scene.do_publish('Initialized.', also_validate=False)
         self._hair.scene.touch()
         self._hair.touch()
 
@@ -138,7 +132,7 @@ class SubmitInitHairSceneAction(RunJobAction):
         return self._parent.jobs
 
     def get_buttons(self):
-        if self.get_scene().exists.get():
+        if os.path.isfile(self.get_scene().path()):
             self.message.set('The Scene already exist !!!')
             return ['Overwrite and throw that work away.']
         else:
