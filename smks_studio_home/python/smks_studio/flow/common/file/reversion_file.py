@@ -129,7 +129,7 @@ class ReversionSystem(VersioningSystem):
                 err_msg, ok = rvs.grab_empty()
                 if not ok:
                     raise Exception('Error while Grabbing empty:\n%s' % err_msg)
-                time.sleep(0.5)
+                time.sleep(1.0)
             msg, ok = rvs.publish(message)
             if not ok:
                 raise Exception(msg)
@@ -269,8 +269,6 @@ class AddVersionAction(SmksAction):
         if not errors:
             self.message.set('Versions %r added.' % (versions,))
 
-        self._history._file.history.touch()
-
 
 class RemoveVersionAction(SmksAction):
     ICON = 'delete'
@@ -304,4 +302,3 @@ class RemoveVersionAction(SmksAction):
         else:
             self.message.set('Version %r removed.' % (version,))
 
-        self._history._file.history.touch()

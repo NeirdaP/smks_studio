@@ -201,7 +201,7 @@ class BlastRenderJob(MayaLocalJob):
         blast_folder = self._anim_group.blast.folder
 
         if self.version.get() == self.NEW_VERSION:
-            next_version = blast_folder.compute_new_version(prefix='B')
+            next_version = blast_folder.compute_new_version(default_prefix='B')
         else:
             next_version = self.version.get()
 
@@ -616,14 +616,14 @@ class PublishBlastAction(flow.Action):
             sound_file = None
 
         blast_folder = self._blast.folder
-        next_version = blast_folder.compute_new_version(prefix='B')
+        next_version = blast_folder.compute_new_version(default_prefix='B')
 
         log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
         log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
-        if anim_scene.can_publish()[0]:
+        if not anim_scene.can_publish()[0]:
             raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
 
         try:
@@ -634,19 +634,9 @@ class PublishBlastAction(flow.Action):
             log.error('Anim Scene:' + anim_scene.filename.get())
             log.error('Exception:' + str(e))
             raise
-        else:
-            anim_scene.history.touch()
-
-        # Create the blast folder revision and copy files to it:
-        if not blast_folder.is_versioned():
-            blast_folder.add_to_versioning()
-
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
-        def printer(text):
-            log.debug(text)
-
-        blast_folder.create_new_version(publish_message, True)
+        blast_folder.create_new_version(next_version, True, message=publish_message)
 
         log.debug('Listing Blast files to copy:')
         log.debug(src_path)

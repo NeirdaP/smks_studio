@@ -1634,6 +1634,12 @@ class Folder(Versionable, FolderMixin):
 
     def get_valid_dirname(self):
         return self.get_valid_filename()
+    
+    def add_to_versioning(self):
+        path = self.path()
+        if not os.path.isdir(path):
+            os.makedirs(path)
+        return super(Folder, self).add_to_versioning()
 
     @classmethod
     def ensure_folder_usable(cls, path):
@@ -1669,12 +1675,12 @@ class Folder(Versionable, FolderMixin):
         else:
             return versioned_path
 
-    def create_new_version(self, version, also_validate, in_repo=False):
-        return self.create_new_versions([version], also_validate, in_repo)
+    def create_new_version(self, version, also_validate, in_repo=False, message=''):
+        return self.create_new_versions([version], also_validate, in_repo, message)
 
-    def create_new_versions(self, versions, also_validate, in_repo=False):
+    def create_new_versions(self, versions, also_validate, in_repo=False, message=''):
         path = self.path()
-        if not os.path.exists(path):
+        if not os.path.isdir(path):
             os.makedirs(path)
 
         vs_system = self.root().project().versioning_system()
@@ -1682,7 +1688,8 @@ class Folder(Versionable, FolderMixin):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
-        vs_system.publish(self, "New Version", also_validate)
+        else:
+            vs_system.publish(self, message or "New Version", also_validate)
 
         head_rev = vs_system.get_version_revision(self, head_version)
 
