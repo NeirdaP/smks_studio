@@ -623,7 +623,7 @@ class PublishBlastAction(flow.Action):
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
-        if anim_scene.can_publish()[0]:
+        if not anim_scene.can_publish()[0]:
             raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
 
         try:
@@ -634,19 +634,9 @@ class PublishBlastAction(flow.Action):
             log.error('Anim Scene:' + anim_scene.filename.get())
             log.error('Exception:' + str(e))
             raise
-        else:
-            anim_scene.history.touch()
-
-        # Create the blast folder revision and copy files to it:
-        if not blast_folder.is_versioned():
-            blast_folder.add_to_versioning()
-
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
-        def printer(text):
-            log.debug(text)
-
-        blast_folder.create_new_version(publish_message, True)
+        blast_folder.create_new_version(next_version, True, message=publish_message)
 
         log.debug('Listing Blast files to copy:')
         log.debug(src_path)

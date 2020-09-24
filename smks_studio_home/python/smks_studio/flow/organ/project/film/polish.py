@@ -114,7 +114,6 @@ class CreateNewRenderVersionAction(flow.Action):
         self._polish.script.create_render(output_folder)
 
         self._polish.render.touch()
-        self._polish.render.history.touch()
 
 
 class PolishRenderFolder(ReviewableFolder):

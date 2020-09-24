@@ -1062,12 +1062,16 @@ class Versionable(SmksObject):
         import re
         versions = self.get_versions()
 
-        if not versions:
-            return "%s1" % default_prefix
-        else:
+        if versions:
             matcher = re.compile(r'(\d+)')
-            version_number = int(matcher.findall(versions[0])[0])
-            return matcher.sub(str(version_number+1), versions[0])
+            for version in versions:
+                try:
+                    version_number = int(matcher.findall(version)[0])
+                except:
+                    continue
+                else:
+                    return matcher.sub(str(version_number+1), version)
+        return "%s1" % default_prefix
 
     def can_publish(self):
         vs_system = self.root().project().versioning_system()

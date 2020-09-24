@@ -1212,13 +1212,13 @@ class PlayBlastManager(object):
 
         blast.published_version = '(publish in progress)'
         blast.write_info(allow_overwrite=True)
-        
-        info = self.publish_blast_action.run(blast_info=action_prms)
-            
-        published_version = info['version']
-        # published_path = info['published_path']
-        
-        blast.published_version = published_version
-        blast.write_info(allow_overwrite=True)
+        try:
+            info = self.publish_blast_action.run(blast_info=action_prms)
 
-        return
+            published_version = info['version']
+
+            blast.published_version = published_version
+        except:
+            blast.published_version = None
+            raise
+        blast.write_info(allow_overwrite=True)
