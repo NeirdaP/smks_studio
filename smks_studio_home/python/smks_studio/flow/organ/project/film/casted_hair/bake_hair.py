@@ -183,6 +183,7 @@ class BakeHairGroup(SmksObject):
     submit = flow.Child(SubmitBakeHairAction)
     jobs = flow.Child(BakeHairJobs).ui(sort_by="Date", sort_order="desc")
 
+
 class HairCacheFolder(CastedTaskFolder):
     
     hair_task = flow.Parent()
@@ -194,4 +195,4 @@ class HairCacheFolder(CastedTaskFolder):
         return self.path_basename().rsplit('.', 1)[0]+'.vrak'
     
     def get_VALID_vrak_filename(self):
-        return self.get_version_folder(version='VALID', in_repo=False)+'/'+self.get_vrak_basename()
+        return self.get_version_path(version='VALID', in_repo=False)+'/'+self.get_vrak_basename()
