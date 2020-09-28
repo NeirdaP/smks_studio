@@ -1068,7 +1068,8 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     maya.cmds.select(objects, replace=True)
 
     if with_cams:
-        cams = maya.cmds.ls(type='camera')
+        cams = [cam for cam in maya.cmds.ls(type='camera')
+                if cam.replace('Shape', '') not in ('front', 'persp', 'side', 'top',)]
         maya.cmds.select(cams, add=True)
 
     try:
