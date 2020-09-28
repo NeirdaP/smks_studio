@@ -4,5 +4,5 @@ kabaret.flow_button_pages
 kabaret.ingrid
 kabaret.script-view
 pywin32
-request
+requests
 ujson
