@@ -244,12 +244,11 @@ class SmksButtonHomePage(ButtonHomePage):
 
         result = []
 
-        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+        for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
             if is_action:
-                child_oid = "%s/%s" % (self.oid, relation_name)
                 text = ui_config.get('label')
                 if text is None:
-                    text = ' '.join(relation_name.split('_'))
+                    text = ' '.join(name.split('_'))
                     text = text.title()
                 action = QtWidgets.QAction(text, self)
                 self.addAction(action)

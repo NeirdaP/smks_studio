@@ -114,7 +114,7 @@ class ActivatePushPullModeAction(SmksAction):
 
 class SmksProject(SmksObject, FolderMixin):
 
-    supalib = flow.Child(Supalib).ui(hidden=True)
+    supalib = flow.Child(Supalib)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     with flow.group("Management"):

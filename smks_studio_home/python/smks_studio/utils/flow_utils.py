@@ -109,9 +109,8 @@ class OnValidateOptions(flow.Object):
         oid = self.oid()
         session = self.root().session()
         relations, mapped_names = session.cmds.Flow.ls(oid)
-        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+        for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
             if relation_type == 'Param':
-                child_oid = '/'.join((oid, relation_name))
                 value = session.cmds.Flow.get_value(child_oid)
                 try:
                     boolean = bool(value)
@@ -119,7 +118,7 @@ class OnValidateOptions(flow.Object):
                     continue
                 else:
                     value = "<font color='#0A0'>ON</font>" if boolean else "<font color='#A00'>OFF</font>"
-                result.append("\t%s:\t%s" % (relation_name.replace('_', ' ').title(), value))
+                result.append("\t%s:\t%s" % (name.replace('_', ' ').title(), value))
         return '<ul>%s</ul>' % '\n'.join(['<li>%s</li>' % item for item in result])
 
 

@@ -195,8 +195,8 @@ class Appz(SmksProject):
 
     def get_launcher_actions_oid(self):
         oid = self.applications.oid()
-        actions = ["%s/%s" % (oid, child[0]) for child in self.root().session().cmds.Flow.ls(oid)[0]
-                if child and child[2]]
+        actions = ["%s/%s" % (oid, child[1]) for child in self.root().session().cmds.Flow.ls(oid)[0]
+                if child and child[3]]
 
         oid = self.customs.oid()
         actions += ["%s/%s" % (oid, action)
