@@ -16,7 +16,7 @@ from smks_kabaret.flow import SmksAction, SmksObject
 
 from smks_studio.utils.flow_utils import OnValidateOptions
 
-from ..action.edit_action import ExploreEditAction, TextEditorsAction
+from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
 
 class VersioningSystem(SmksObject):
@@ -303,7 +303,7 @@ class VersioningSystem(SmksObject):
             self.add_to_versioning(file)
 
 
-class TextEditEntryAction(TextEditorsAction):
+class VersionEditAction(ExtensionBasedEditAction):
     _entry = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -392,7 +392,7 @@ class VersionHistoryEntry(flow.Object):
     use_this_as_work = flow.Child(UseThisVersionAsWorkAction)
 
     explore = flow.Child(VersionExploreAction)
-    text_edit = flow.Child(TextEditEntryAction)
+    edit = flow.Child(VersionEditAction)
 
     def __init__(self, parent, name):
         super(VersionHistoryEntry, self).__init__(parent, name)
@@ -841,6 +841,7 @@ class ValidateLastVersionAction(VersioningAction):
             return self.get_result(close=True)
         else:
             self._file.touch()
+            self._file._mng.parent.touch()
             return self._file.trigger_on_validate()
 
 

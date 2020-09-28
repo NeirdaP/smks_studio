@@ -54,6 +54,9 @@ class BakeJob(MayaLocalJob):
         from smks_studio.flow.organ.organ_procs.assets import maya
 
         worker.set_log_filename(self.get_log_filename())
+        NB_STEPS = 100
+
+        worker.set_progress(1, NB_STEPS, 'Pulling Anim.')
 
         anim_scene = self._bake_group.bake_task.shot.anim.scene
 
@@ -80,12 +83,8 @@ class BakeJob(MayaLocalJob):
         do_validate = self._anim_bake.is_workcase() or \
                       self.also_validate.get() or not os.path.exists(alembic.path())
 
-        NB_STEPS = 100
-
-        worker.set_progress(5, NB_STEPS, 'Baking Anim.')
-
         def progress_visitor(percent_progress):
-            worker.set_progress(10 + percent_progress * 0.8, NB_STEPS, 'Alembic Baking...')
+            worker.set_progress(10 + percent_progress * 0.75, NB_STEPS, 'Alembic Baking...')
 
         worker.set_progress(5, NB_STEPS, 'Opening Anim.')
         assets_module.open_scene(anim_scene_path, maya_settings, worker.message)
@@ -100,6 +99,7 @@ class BakeJob(MayaLocalJob):
             worker.message, samples=samples, progress_visitor=progress_visitor
         )
 
+        worker.set_progress(90, NB_STEPS, 'Pushing to Server.')
         if pulled:
             anim_scene.trash_local()
 
@@ -111,7 +111,7 @@ class BakeJob(MayaLocalJob):
 
         if do_validate:
             # This must be called to trigger next jobs in the pipeline:
-            worker.set_progress(90, 100, 'Triggering Validation Pipeline.')
+            worker.set_progress(95, 100, 'Triggering Validation Pipeline.')
             worker.action.on_validated_alembic_cache()
 
     def get_alembic_write_path(self):

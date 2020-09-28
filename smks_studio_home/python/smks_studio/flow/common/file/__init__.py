@@ -171,7 +171,7 @@ def targeted_search_n_replace(path, replacements, result_buffer, progress_visito
     with codecs.open(path, "rb", "latin1") as fp:
         while 1:
             data = fp.read(1)
-            if not data:
+            if not data or not ord(data):
                 break
             try:
                 data.encode('ascii')  # from binary to text
@@ -215,10 +215,10 @@ def targeted_search_n_replace(path, replacements, result_buffer, progress_visito
         if current_buffer:
             current_text = ''.join(current_buffer).strip()
             for pattern, new_path in current_replacement[1]:
-                current_text = current_text.replace(pattern, new_path)
+                current_text = pattern.sub(new_path, current_text)
             for current_replacement, next_replacement in replace_iterator:
                 for pattern, new_path in current_replacement[1]:
-                    current_text = current_text.replace(pattern, new_path)
+                    current_text = pattern.sub(new_path, current_text)
             result_buffer.append(current_text)
 
 

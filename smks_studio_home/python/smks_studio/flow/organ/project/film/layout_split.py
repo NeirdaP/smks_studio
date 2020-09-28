@@ -38,17 +38,16 @@ class SplitJob(MayaLocalJob):
             anim_casting = dict((info[4], info) for info in shot.casting.get_anim_casting_infos(usable_only=False))
             anim_scene = shot.anim.scene
 
-            namespaces_to_unload = set()
+            references = dict()
             for namespace in layout_casting_namespaces:
-                if namespace not in anim_casting:
-                    namespaces_to_unload.add(namespace)
+                references[namespace] = namespace in anim_casting
 
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot_name)
             assets_module.open_scene(layout_scene)
             anim_scene.add_to_versioning()
             assets_module.split_layout(
                 layout_scene, anim_scene.path(), shots_start_frame, first, last,
-                namespaces_to_unload, worker.message
+                references, worker.message
             )
             anim_scene.do_publish('Initialize', False)
 
