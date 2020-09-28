@@ -264,6 +264,8 @@ class InitAnimJob(MayaLocalJob):
             step += 1
             worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
             worker.action.on_validated_anim()
+        anim_scene.touch()
+        anim_scene._mng.parent.touch()
 
     def final(self):
         self._anim.scene.touch()

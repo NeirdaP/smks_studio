@@ -171,8 +171,10 @@ def targeted_search_n_replace(path, replacements, result_buffer, progress_visito
     with codecs.open(path, "rb", "latin1") as fp:
         while 1:
             data = fp.read(1)
-            if not data or not ord(data):
+            if not data:
                 break
+            if not ord(data):
+                raise RuntimeError("Cannot decode %s" % path)
             try:
                 data.encode('ascii')  # from binary to text
                 if ord(data) < 30 or ord(data) > 170:
