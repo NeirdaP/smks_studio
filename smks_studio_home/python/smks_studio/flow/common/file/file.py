@@ -1399,7 +1399,10 @@ class File(Versionable, FileMixin):
 
         result = []
         path = self.working_path()
-        targeted_search_n_replace(path, replacements, result, progress_visitor)
+        try:
+            targeted_search_n_replace(path, replacements, result, progress_visitor)
+        except:
+            return
         if progress_visitor:
             progress_visitor(99, "Writing file %r" % path)
         if result:

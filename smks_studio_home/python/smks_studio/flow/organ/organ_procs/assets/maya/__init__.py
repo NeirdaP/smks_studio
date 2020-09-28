@@ -1042,7 +1042,6 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     cb_script = "%s._ALEMBIC_PROGRESS((#FRAME#-%d)*100/%d*1.0)" % (__name__,
                                                                         start, nb_frames)
     jobArgs = [
-        '-file %s' % alembic_path,
         '-frameRange %i %i -step %f' % (start, end, step)
     ]
 
@@ -1077,8 +1076,10 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     except OSError:
         pass
 
+    jobArgs.append('-file %r' % alembic_path)
     args = ' '.join(jobArgs)
     messager("Bake with options: %s" % args)
+    messager("Bake of %d objects" % len(maya.cmds.ls(sl=True)))
     maya.cmds.AbcExport(jobArg=args, verbose=False, file=alembic_path)
 
     messager('Bake done in %s' % (alembic_path,))
