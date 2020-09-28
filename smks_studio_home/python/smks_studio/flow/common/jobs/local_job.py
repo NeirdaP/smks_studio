@@ -151,7 +151,7 @@ class LocalJob(SmksObject):
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
     stop_action = flow.Child(StopJobAction).ui(label="Stop")
 
-    show_console = flow.Param(True).ui(editor='bool')
+    show_console = flow.Param(False).ui(editor='bool')
 
     # if not empty, the job will be cancelled, should contains the name of the canceller
     _should_stop = flow.Param('').ui(editable=False)
@@ -333,7 +333,19 @@ class LocalJob(SmksObject):
 
     def stop(self):
         import getpass
+        import time
+
         self._should_stop.set(getpass.getuser())
+        i = 0
+        while self.status.get() not in (self.DONE_STATUS, self.ERROR_STATUS, self.CANCELLED_STATUS) and i < 5:
+            time.sleep(1)
+            i = i + 1
+        if i >= 5:
+            self.status.set(OrganLocalJob.CANCELLED_STATUS)
+            self.kill()
+            if isinstance(self._jobs, SingleRunningJobs):
+                if self._jobs.running_job.get() == self:
+                    self._jobs.unlock()
 
     def _create_process(self, command_args):
         import time
@@ -583,7 +595,7 @@ class RunJobAction(SmksAction):
 
     _parent = flow.Parent()
 
-    show_console = flow.BoolParam(True).ui(editor='bool', hidden=True)
+    show_console = flow.BoolParam(False).ui(editor='bool', hidden=True)
     force = flow.BoolParam(False).ui(editor="bool", hidden=True)
 
     def __init__(self, parent, name):

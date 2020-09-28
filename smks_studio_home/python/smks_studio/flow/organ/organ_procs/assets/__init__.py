@@ -287,13 +287,13 @@ def get_range(messager=None):
 
 
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
-                 namespaces_to_unload, messager=None):
+                 references, messager=None):
     from . import maya
 
     messager = messager or print_message
 
     messager('Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame))
-    messager(' namespaces to unload: %r' % namespaces_to_unload)
+    messager(' references: %r' % references)
 
     maya.open_scene(layout_scene, None, messager)
     original_first, original_last = maya.get_range(messager)
@@ -314,8 +314,14 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             shots_start_frame = first
             maya.set_range(first, last, messager)
 
-        for namespace in namespaces_to_unload:
-            maya.unload_reference(namespace, messager)
+        for namespace, to_load in references.items():
+            if not to_load:
+                maya.unload_reference(namespace, messager)
+            else:
+                try:
+                    maya.ensure_reference(maya.reference_path(namespace), namespace, messager)
+                except Exception as e:
+                    messager("Error when loading %r: %r" % (namespace, e))
         maya.save_scene_as(anim_scene, messager)
         if shots_start_frame != first:
             maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,

@@ -552,7 +552,9 @@ def ensure_reference(ref_scene_path, namespace, messager):
     except RuntimeError:
         return add_reference(ref_scene_path, namespace, messager)
     else:
-        return maya.cmds.ls(sl=True)
+        nodes = maya.cmds.ls(sl=True)
+        maya.cmds.file(ref_scene_path, loadReference=node)
+        return nodes
 
 
 def reload_reference(ref_scene_path, namespace, messager):
@@ -569,6 +571,14 @@ def reload_reference(ref_scene_path, namespace, messager):
         maya.cmds.file(ref_scene_path, unloadReference=node)
         maya.cmds.file(ref_scene_path, loadReference=node)
         return maya.cmds.file(ref_scene_path, selectAll=True)
+
+
+def reference_path(ref):
+    import maya.cmds
+    node = ref
+    if not node.endswith('RN'):
+        node += 'RN'
+    return maya.cmds.referenceQuery(node, filename=True)
 
 
 def import_file(scene_path, namespace, messager, preserve_references=False):
