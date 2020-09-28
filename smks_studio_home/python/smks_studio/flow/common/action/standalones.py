@@ -408,7 +408,7 @@ class OpenEmptyVrakAction(VrakEdit):
 class OpenVideoConverter(ConvertVideoAction):
     ICON = 'vide_convert'
 
-    source = flow.Param('').ui(editor='path', mode='r')
+    source = flow.Param('').ui(editor='path', multi=True, mode='r')
     conversion_preset = ConvertVideoAction.conversion_preset
     export_path = ConvertVideoAction.export_path
     export_name = ConvertVideoAction.export_name

@@ -84,7 +84,10 @@ class ExportSequenceAction(ConvertVideoAction):
         product = self._folder.default_product()
         path = self.source_path()
         preset = self.conversion_preset.get_preset()
-        frame_rate = preset.frame_rate.get()
+        if preset:
+            frame_rate = preset.frame_rate.get()
+        else:
+            frame_rate = 25
         return ConvertVideo.get_sequence_info(path, frame_rate, product[2], product[3])
 
     def _get_command_args(self, button):
@@ -95,12 +98,17 @@ class ExportSequenceAction(ConvertVideoAction):
                                    self.export_name.get())
         preset = self.conversion_preset.get_preset()
 
+        if preset:
+            parameters = preset.get_parameters()
+        else:
+            parameters = dict()
         product = self._folder.default_product()
         source_path = get_seq_pattern(product[1])
         start = product[2]
         duration = product[3] - product[2]
+
         args = ConvertVideo.build_sequence_conversion_command_args(source_path, start, export_path,
-                                                                   duration=duration, **preset.get_parameters())
+                                                                   duration=duration, **parameters)
         logging.getLogger('kabaret.organ.file').debug(repr(args))
         return args
 
@@ -118,6 +126,11 @@ class ExportSequenceAction(ConvertVideoAction):
                                    self.export_name.get())
         preset = self.conversion_preset.get_preset()
 
+        if preset:
+            parameters = preset.get_parameters()
+        else:
+            parameters = dict()
+
         product = self._folder.default_product()
         source_path = get_seq_pattern(product[1])
         converted_source_path = os.path.join(export_converted_path, os.path.basename(source_path))
@@ -129,7 +142,7 @@ class ExportSequenceAction(ConvertVideoAction):
                                        self.colorspace.output_space.get(), environ)
 
         command_args = ConvertVideo.build_sequence_conversion_command_args(converted_source_path, start, export_path,
-                                                                   duration=duration, **preset.get_parameters())
+                                                                   duration=duration, **parameters)
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
 
         command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?

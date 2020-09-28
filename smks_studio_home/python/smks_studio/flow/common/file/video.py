@@ -4,6 +4,10 @@
 
 import os
 import logging
+import tempfile
+from datetime import datetime
+import platform
+import subprocess
 
 from kabaret import flow
 
@@ -289,7 +293,6 @@ class ConvertVideo(object):
 
     @classmethod
     def get_video_info(cls, source_path):
-        import subprocess
         import re
 
         result = {}
@@ -415,6 +418,9 @@ class ConvertVideo(object):
                     args += ['-metadata:s:a', 'language=fra']
         args += ['-map', '0:v']
         args += ['-f', output_video_format]
+        if not destination_path.endswith(output_video_format):
+            destination_path += '.' + output_video_format
+
         args += ['-r', str(frame_rate)]
 
         if output_video_codec:
@@ -440,8 +446,6 @@ class ConvertVideo(object):
             args += ['-ac', '2']
 
         args += ['-threads', '0']
-        if not destination_path.endswith(output_video_format):
-            destination_path += '.' + output_video_format
         args.append(destination_path)
         try:
             os.makedirs(os.path.dirname(destination_path))
@@ -530,6 +534,7 @@ class ConvertVideo(object):
                 format = format.replace('\t', ' ').strip().split(' ')
                 format = [c for c in format if c]
                 result.append(format[0].upper() + ':\t' + ' '.join(format[1:]))
+        result.append("GIF:\tGraphics Interchange Format")
         return result
 
     @classmethod
@@ -629,10 +634,16 @@ class ConvertVideo(object):
 class ConversionPreset(flow.values.ChoiceValue):
 
     def choices(self):
-        admin = self.root().project().admin
-        return admin.conversion_presets.mapped_names()
+        try:
+            admin = self.root().project().admin
+        except AttributeError:
+            return []
+        else:
+            return admin.conversion_presets.mapped_names()
 
     def get_preset(self):
+        if not self.get():
+            return None
         admin = self.root().project().admin
         return admin.conversion_presets.get_mapped(self.get())
 
@@ -645,6 +656,7 @@ class ConvertVideoAction(EditAction):
     EDITOR_NAME = 'FFmpeg'
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
+    parameters = flow.Child(ConversionParameters)
     export_path = flow.Param("").ui(editor='path', mode='d')
     export_name = flow.Param("")
 
@@ -659,7 +671,10 @@ class ConvertVideoAction(EditAction):
     def get_sequence_info(self):
         path = self.source_path()
         preset = self.conversion_preset.get_preset()
-        frame_rate = preset.frame_rate.get()
+        if preset:
+            frame_rate = preset.frame_rate.get()
+        else:
+            frame_rate = 25
         return ConvertVideo.get_sequence_info(path, frame_rate)
 
     def get_buttons(self):
@@ -673,44 +688,53 @@ class ConvertVideoAction(EditAction):
             self.conversion_preset.set(self.conversion_preset.default())
 
         preset = self.conversion_preset.get_preset()
-
         path = self.source_path()
-        mins, seconds = "<minutes>", "<seconds>"
-        width, height = preset.frame_width.get(), preset.frame_height.get()
-        frame_rate = preset.frame_rate.get()
 
-        if self.export_name.get():
-            basename = self.export_name.get().split('[')[0]
-        else:
-            basename = os.path.basename(path)
-        if os.path.isdir(path):
-            info = self.get_sequence_info()
-            if info:
-                mins, seconds = info['minutes'], info['seconds']
-                if not width:
-                    width = info.get("width", width)
-                    height = info.get("height", height)
+        if ';' not in path:
+            if preset:
+                width, height = preset.frame_width.get(), preset.frame_height.get()
+                frame_rate = preset.frame_rate.get()
+                format = preset.output_video_format.get_format().lower()
             else:
-                try:
-                    seconds = len([filename for filename in os.listdir(path)
-                                   if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
-                except OSError:
-                    seconds = 0
-                mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
-        else:
-            info = ConvertVideo.get_video_info(path)
-            if info:
-                mins, seconds = info['minutes'], info['seconds']
-                if not width:
-                    width = info.get("width", width)
-                    height = info.get("height", height)
-        preset = self.conversion_preset.get_preset()
-        self.export_name.set("%s[%sx%s_%smin%s].%s" % (
-                                 basename, width, height,
-                                 str(mins), str(seconds),
-                                 preset.output_video_format.get_format().lower()
-                             ))
-        self.export_path.set(os.path.dirname(path))
+                width, height = 0, 0
+                frame_rate = 25
+                format = self.source_path().split('.', 1)[-1]
+
+            mins, seconds = "<minutes>", "<seconds>"
+
+            if self.export_name.get():
+                basename = self.export_name.get().split('[')[0].rsplit('.', 1)[0]
+            else:
+                basename = os.path.basename(path)
+            if os.path.isdir(path):
+                info = self.get_sequence_info()
+                if info:
+                    mins, seconds = info['minutes'], info['seconds']
+                    if not width:
+                        width = info.get("width", width)
+                        height = info.get("height", height)
+                else:
+                    try:
+                        seconds = len([filename for filename in os.listdir(path)
+                                       if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+                    except OSError:
+                        seconds = 0
+                    mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
+            else:
+                info = ConvertVideo.get_video_info(path)
+                if info:
+                    mins, seconds = info['minutes'], info['seconds']
+                    if not width:
+                        width = info.get("width", width)
+                        height = info.get("height", height)
+
+            if width and height:
+                self.export_name.set("%s[%sx%s_%smin%s].%s" % (
+                                     basename, width, height,
+                                     str(mins), str(seconds),
+                                     format
+                                     ))
+            self.export_path.set(os.path.dirname(path))
         self.message.set("Convert %r to:" % path)
         return [self.CANCEL, self.OK]
 
@@ -729,11 +753,12 @@ class ConvertVideoAction(EditAction):
     def allow_context(self, context):
         import os
         path = self.source_path()
+        if not os.path.exists(path):
+            return False
         return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
 
     def _get_edited_path(self, button):
-        path = self.source_path()
-        return path
+        return self.source_path()
 
     @classmethod
     def get_default_executable(cls, button):
@@ -743,13 +768,40 @@ class ConvertVideoAction(EditAction):
         return self.get_default_executable(button)
 
     def _get_command_args(self, button):
-        from datetime import datetime
-
         export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
                                    self.export_name.get())
         preset = self.conversion_preset.get_preset()
+        source = self._get_edited_path(button)
 
-        args = ConvertVideo.build_command_args(self._get_edited_path(button), export_path, **preset.get_parameters())
+        if preset:
+            parameters = preset.get_parameters()
+        else:
+            parameters = dict()
+
+        for key, value in self.parameters.get_parameters().items():
+            if value:
+                parameters[key] = value
+
+        if ';' in source:
+            sources = source.split(';')
+            if platform.system() == 'Windows':
+                suffix = '.bat'
+            else:
+                suffix = '.sh'
+            if not os.path.exists(export_path):
+                os.makedirs(export_path)
+            elif os.path.isfile(export_path):
+                export_path = os.path.dirname(export_path)
+            with tempfile.NamedTemporaryFile(mode='w', suffix=suffix, delete=False) as script_fp:
+                for source in sources:
+                    basename = os.path.splitext(os.path.basename(source))[0]
+                    destination = os.path.join(export_path, basename)
+                    args = ConvertVideo.build_command_args(source, destination, **parameters)
+                    script_fp.write(subprocess.list2cmdline(args) + '\n')
+            os.chmod(script_fp.name, 0o770)
+            return [script_fp.name]
+
+        args = ConvertVideo.build_command_args(source, export_path, **parameters)
         logging.getLogger('kabaret.organ.file').debug(repr(args))
         return args
 
