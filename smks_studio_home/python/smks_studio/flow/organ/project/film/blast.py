@@ -431,7 +431,7 @@ class SubmitBlastAction(RunJobAction):
     version = flow.Param(BlastRenderJob.NEW_VERSION).ui(placeholder='(New version is created by default)')  # muster_submit.SubmitVersion too long to load
     publish_message = flow.SessionParam('')
     validate = flow.SessionParam(False).ui(editor='bool')
-    show_console = flow.SessionParam(True).ui(editor='bool')
+    show_console = flow.SessionParam(False).ui(editor='bool')
 
     CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 

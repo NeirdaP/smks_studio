@@ -114,7 +114,8 @@ class Current_User(Cmd):
     def _execute(self):
         user = self.actor().current_user()
         return {
-            'name': user._complete_name.get(),
+            'name': user.name(),
+            'complete_name': user._complete_name.get(),
             'is_admin': user.is_admin(),
             'is_manager': user.is_manager(),
             'type': user.type.get(),
@@ -446,13 +447,12 @@ class SmksHome(button_home.ButtonHome):
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
+    go_to_workspace = flow.Child(GoToCurrentUser)
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap).ui(expanded=True)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
-
-    go_to_workspace = flow.Child(GoToCurrentUser)
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage

@@ -177,11 +177,10 @@ class FileViewer(QtWidgets.QDialog):
 
         self.reformat_path_label()
 
-        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
-            child_oid = self._current_oid + '/' + relation_name
+        for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
             text = ui_config.get('label')
             if text is None:
-                text = ' '.join(relation_name.split('_'))
+                text = ' '.join(name.split('_'))
                 text = text.title()
             self.make_field(child_oid, relation_type, ui_config, text, session)
 

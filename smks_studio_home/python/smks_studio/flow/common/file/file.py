@@ -1340,7 +1340,7 @@ class File(Versionable, FileMixin):
         self.filename.touch()
         self.touch()
 
-        self.pull_dependencies(progress_visitor)
+        # self.pull_dependencies(progress_visitor)
 
         self._user_who_pulled.add(self.session_uid(), 0)
         return local_path

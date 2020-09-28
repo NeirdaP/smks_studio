@@ -4,7 +4,7 @@ import six
 
 from qtpy import QtWidgets, QtGui, QtCore # those import are also to ease custom page dev
 
-from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost
+from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
 
 
@@ -43,6 +43,157 @@ class SmksFlowPage(FlowPage):
         self._navigator.add_on_current_changed(self.refresh)
 
         self._source_view_id = None
+
+    def show_action_dialog(self, action_oid):
+        if not self.session.cmds.Flow.action_needs_dialog(action_oid):
+            self.run_action(action_oid, None)
+            return
+
+        dialog = SmksDialogView(
+            self.session,
+            view_id=None,
+            source_view_id=self.view.view_id(),
+            parent_widget=self.view,
+            start_oid=action_oid,
+            root_oid=action_oid,
+            form_config=self.form.config()
+        )
+
+        dialog.show()
+
+    def sizeHint(self):
+        if self.form.isVisible():
+            size = self.form.sizeHint()
+        else:
+            size = self.custom_page_host.sizeHint()
+        size.setHeight(size.height()+self.nav_bar.sizeHint().height())
+        return size
+
+
+class DialogPage(SmksFlowPage):
+
+    def __init__(self, parent, view, start_oid, root_oid):
+        super(FlowPage, self).__init__(parent)
+
+        self.view = view
+        self.session = view.session
+
+        self._navigator = Navigator(
+            self.session, root_oid, start_oid
+        )
+        self._navigator.set_create_view_function(view.create_view)
+        self.form = SmksFlowForm(self, self)
+        self.custom_page_host = CustomPageHost(self)
+        self.custom_page_host.hide()
+        self.buttons = QtWidgets.QDialogButtonBox()
+
+        lo = QtWidgets.QVBoxLayout()
+        lo.setContentsMargins(0, 0, 0, 0)
+        lo.setSpacing(0)
+
+        lo.addWidget(self.form, 85)
+        lo.addWidget(self.custom_page_host, 85)
+        lo.addStretch(5)
+        lo.addWidget(self.buttons, 10)
+
+        self.setLayout(lo)
+
+        self._navigator.add_on_current_changed(self.refresh)
+        self._source_view_id = None
+
+    def refresh(self):
+        oid = self.current_oid()
+        view_title = self.session.cmds.Flow.get_source_display(oid)
+        self.view.set_view_title(view_title)
+
+        self.clear()
+
+        self.form.show()
+        self.form.build_roots(oid)
+
+        # build new buttons
+        buttons = self.session.cmds.Flow.get_action_buttons(oid)
+        self.buttons.clear()
+        for button in buttons:
+            b = self.buttons.addButton(button.title(), QtWidgets.QDialogButtonBox.ActionRole)
+            b.clicked.connect(
+                lambda checked=None, btn_text=button: self._on_button(btn_text)
+            )
+            icon = self._get_icon_for(button)
+            if icon is not None:
+                b.setIcon(icon)
+        self.adjust_buttons_size()
+
+    def _get_icon(self, icon_name, resource_folder='icons.flow'):
+        from kabaret.app import resources
+        if isinstance(icon_name, six.string_types):
+            icon_ref = (resource_folder, icon_name)
+        else:
+            icon_ref = icon_name
+        try:
+            icon = resources.get_icon(icon_ref, self)
+        except resources.NotFoundError as err:
+            return None
+        return icon
+
+    def _get_icon_for(self, text, resource_folder='icons.status'):
+        if text is None:
+            return None
+        first_word = text.split(' ', 1)[0]
+        return self._get_icon(first_word.upper(), resource_folder)
+
+    def _on_button(self, button):
+        self.run_action(self._navigator.current_oid(), button)
+
+    def resizeEvent(self, event):
+        super(DialogPage, self).resizeEvent(event)
+        self.adjust_buttons_size()
+
+    def adjust_buttons_size(self):
+        btn_size = self.width() / len(self.buttons.buttons())
+        btn_size /= 1.5
+        for button in self.buttons.buttons():
+            button.setMinimumWidth(btn_size)
+
+    def sizeHint(self):
+        if self.form.isVisible():
+            size = self.form.sizeHint()
+        else:
+            size = self.custom_page_host.sizeHint()
+        buttons_width = 0
+        buttons_height = 0
+        for button in self.buttons.buttons():
+            btn_size = button.sizeHint()
+            buttons_width += self.buttons.layout().spacing() + btn_size.width()
+            buttons_height = max(buttons_height, btn_size.height())
+        return QtCore.QSize(25+max(buttons_width, size.width()), 25+size.height()+buttons_height)
+
+
+class SmksDialogView(FlowDialogView):
+
+    def __init__(self, session, view_id, parent_widget, source_view_id, start_oid, root_oid, form_config):
+        super(FlowDialogView, self).__init__(session, view_id, parent_widget)
+
+        self.setWindowTitle(root_oid)
+        self.setLayout(QtWidgets.QVBoxLayout())
+        self.layout().setContentsMargins(0, 0, 0, 0)
+
+        self.flow_page = DialogPage(self, self, start_oid, root_oid)
+        self.flow_page.set_source_view_id(source_view_id)
+        self.flow_page.form.configure(**form_config)
+
+        self.layout().addWidget(self.flow_page)
+
+        sg = QtWidgets.QSizeGrip(self)
+        sg.setMinimumSize(5, 5)
+        self.layout().addWidget(sg, 0, QtCore.Qt.AlignRight)
+        self.setMinimumSize(400, 200)
+        self.flow_page.form.form_building_ended.connect(self.fitSize)
+
+    def fitSize(self):
+        size = self.flow_page.sizeHint()
+        self.setMinimumSize(size*0.7)
+        self.resize(size)
 
 
 class SmksFlowView(FlowView):
@@ -151,6 +302,14 @@ class SmksFlowOnePage(FlowPage):
 
     def current_oid(self):
         return self.session.cmds.Flow.resolve_path(self._oid or self._root_oid)
+
+    def sizeHint(self):
+        if self.form.isVisible():
+            size = self.form.sizeHint()
+        else:
+            size = self.custom_page_host.sizeHint()
+        return size
+
 
 
 class SmksFlowOnePageView(SmksFlowView):

@@ -734,7 +734,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                 self._media_player.setPosition(1)
                 self._media_player.play()
         else:
-            if self.window().isActiveWindow():
+            if self.isVisible() and self.window().isActiveWindow():
                 self.start()
 
     def on_show(self):

@@ -56,19 +56,18 @@ class BakeJob(MayaLocalJob):
         worker.set_log_filename(self.get_log_filename())
         NB_STEPS = 100
 
-        worker.set_progress(1, NB_STEPS, 'Pulling Anim.')
-
         anim_scene = self._bake_group.bake_task.shot.anim.scene
 
         pulled = False
         anim_scene_path = anim_scene.get_direct_read_path()
-        if not anim_scene.is_local():
-            try:
-                anim_scene_path = anim_scene.pull_valid()
-                pulled = True
-            except RuntimeError:  # more recent
-                pass
+        worker.set_progress(1, NB_STEPS, 'Pulling Anim.')
+        try:
+            anim_scene_path = anim_scene.pull_valid()
+            pulled = True
+        except RuntimeError:  # more recent
+            pass
 
+        worker.set_progress(3, NB_STEPS, 'Prepare Bake.')
         alembic = self._bake_group.bake_task.archive
         alembic.add_to_versioning()
         alembic.pull_empty()

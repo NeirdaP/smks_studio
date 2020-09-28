@@ -65,8 +65,8 @@ class OrganProject(SmksProject):
 
     def get_launcher_actions_oid(self):
         oid = self.open.oid()
-        return ["%s/%s" % (oid, child[0]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
-                if child and child[2]]
+        return ["%s/%s" % (oid, child[1]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
+                if child and child[3]]
 
     def get_tools_path(self):
         return os.path.join(self.get_system_path(), 'TOOLS')

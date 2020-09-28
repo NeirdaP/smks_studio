@@ -349,7 +349,7 @@ def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first
     #     messager("Search shapes to skip for set pattern %r" % pattern)
     #     shapes_to_skip.update(maya.get_shapes(maya.list_set_content(pattern), messager))
 
-    maya.export_alembic_cache(alembic_write_path, list(bksn_shapes), messager,
+    maya.export_alembic_cache(alembic_write_path, list(bksn_shapes), messager, with_cams=True,
                               samples=samples, progress_visitor=progress_visitor, start=first, end=last)
 
 

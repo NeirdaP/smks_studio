@@ -393,6 +393,7 @@ class PDPlayer(EditAction):
 
         filename = self._get_edited_path(button)
         executable = self._get_executable(button)
+        fps = self._get_fps()
         if os.path.isdir(filename):
             directory = filename
             meta_files = glob.glob1(directory, "*.meta")
@@ -411,9 +412,11 @@ class PDPlayer(EditAction):
                 sound_path = os.path.join(directory, sound["filename"])
                 command += [sound_path, "--begin=%s" % (int(sound["offset"]) + 3),
                             "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
+            fps = data.get("frame_rate", fps)
+
         command.append(filename)
         if data:
-            command += ["--fps=%s" % self._get_fps(), "--timeline=%s" % data.get('frame_count'), "--wa_begin=0",
+            command += ["--fps=%s" % fps, "--timeline=%s" % data.get('frame_count'), "--wa_begin=0",
                         "--wa_end=%s" % data.get('frame_count')]
         else:
             command.append("--fps=%s" % self._get_fps())

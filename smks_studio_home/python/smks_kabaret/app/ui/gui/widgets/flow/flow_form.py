@@ -3,14 +3,15 @@ from qtpy import QtWidgets, QtGui, QtCore
 from kabaret.app import resources
 
 from kabaret.app.ui.gui.widgets.flow.flow_form import (
-    FlowForm,
+    FlowForm, MapField,
     ObjectField, ObjectSummary, ReferencesField,
     ParamField, ParentField, ActionField,
-    ConnectionField, GroupField
+    ConnectionField, GroupField, ErrorField
 )
 
 from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
 from .map_field import SmksMapField
+
 
 class SmksObjectField(ObjectField):
 
@@ -118,6 +119,8 @@ class SmksGroupField(GroupField):
 
 class SmksFlowForm(FlowForm):
 
+    form_building_ended = QtCore.Signal()
+
     NO_GROUP = "_None_"
 
     def __init__(self, page, parent):
@@ -148,11 +151,22 @@ class SmksFlowForm(FlowForm):
         if relation_type == 'Child':
             return SmksObjectField(parent_item, session, related_oid, ui_config)
 
+        if relation_type == 'Relative':
+            # cmds.Flow.LS only lists Relative fields when the relation
+            # could not be resolved. Let's show it as an error:
+            field = ErrorField(parent_item, session, related_oid, ui_config)
+            field.set_message(
+                'Invalid oid for Relative "{}": {}'.format(
+                    name,
+                    related_oid
+                )
+            )
+            return field
+
         if relation_type == 'Connection':
             return ConnectionField(parent_item, session, related_oid, ui_config)
-
         raise ValueError(
-            'Unsupported relation %r %r' % (relation_type, related_oid)
+            'Unsupported relation %r under %r' % (relation_type, related_oid)
         )
 
     def _build_generator(self, oid, parent_item):
@@ -171,21 +185,17 @@ class SmksFlowForm(FlowForm):
 
         # Process Parent first so that layout is built top to bottom
         if oid == self.page.current_oid():
-            for (
-                relation_name, relation_type,
-                is_action, is_map, ui_config,
-            ) in relations:
+            for child_oid, name, relation_type, is_action, is_map, ui_config in relations:
                 if relation_type == 'Parent':
-                    related_oid = oid + '/' + relation_name
-                    ParentField(parent_item, session, related_oid, ui_config)
+                    ParentField(parent_item, session, child_oid, ui_config)
 
         grouped_relations = dict()
 
         if create_groups:
             for relation in relations:
-                if relation[1] == 'Parent':
+                if relation[2] == 'Parent':
                     continue
-                group = relation[4].get('group')  # ui_config.get
+                group = relation[5].get('group')  # ui_config.get
                 if not group:
                     group = self.NO_GROUP
                 else:
@@ -195,14 +205,13 @@ class SmksFlowForm(FlowForm):
                 grouped_relations[group].append(relation)
         else:
             for relation in relations:
-                if relation[1] == 'Parent':
+                if relation[2] == 'Parent':
                     continue
                 grouped_relations[self.NO_GROUP].append(relation)
 
         if self.NO_GROUP in grouped_relations:
-            for name, type, is_action, is_map, ui in grouped_relations[self.NO_GROUP]:
-                related_oid = oid + '/' + name
-                self.create_field(parent_item, related_oid, name, type, is_action, is_map, ui)
+            for child_oid, name, type, is_action, is_map, ui in grouped_relations[self.NO_GROUP]:
+                self.create_field(parent_item, child_oid, name, type, is_action, is_map, ui)
                 yield
 
         for group, relations in grouped_relations.items():
@@ -210,9 +219,8 @@ class SmksFlowForm(FlowForm):
                 continue
             SmksSpaceField(parent_item, 15)
             group_field = SmksGroupField(parent_item, group)
-            for name, type, is_action, is_map, ui in relations:
-                related_oid = oid + '/' + name
-                self.create_field(group_field, related_oid, name, type, is_action, is_map, ui)
+            for child_oid, name, type, is_action, is_map, ui in relations:
+                self.create_field(group_field, child_oid, name, type, is_action, is_map, ui)
             group_field.setExpanded(True)
             yield
 
@@ -226,7 +234,11 @@ class SmksFlowForm(FlowForm):
                 next(self._builders[-1])
             except StopIteration:
                 self._builders.pop(-1)
-            self._build_timer.start(60)
+                if not self._builders:
+                    self.form_building_ended.emit()
+                    return
+
+            self._build_timer.start(30)
 
     def _build(self, oid, parent_item):
         if self._build_timer.isActive():
@@ -234,4 +246,26 @@ class SmksFlowForm(FlowForm):
         if parent_item is self:
             self._builders = []
         self._builders.append(self._build_generator(oid, parent_item))
-        self._build_timer.start(30)
+        self._build_timer.start(15)
+
+    def sizeHint(self):
+        height = 20
+
+        columns_width = []
+
+        for i in range(self.columnCount()):
+            columns_width.append(self.columnWidth(i))
+
+        for i in range(self.invisibleRootItem().childCount()):
+            child = self.invisibleRootItem().child(i)
+            for column in range(self.columnCount()):
+                widget = self.itemWidget(child, column)
+                if widget:
+                    widget.update()
+                    height = height + widget.frameGeometry().height()
+
+                    for j in range(child.childCount()):
+                        height = height + self.visualItemRect(child.child(j)).height()
+                columns_width[column] = max(columns_width[column], child.sizeHint(column).width())
+
+        return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)

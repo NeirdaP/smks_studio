@@ -224,7 +224,7 @@ class EditMonkeyPatch(flow.Action):
         import threading
 
         from smks_studio.flow.common.action.edit_action import SublimeTextEditor
-        editor = SublimeTextEditor.get_default_executable('')
+        editor = SublimeTextEditor.get_default_executable()
 
         if self._process and self._process.poll() is None:
             subprocess.Popen([editor, self._temp_script])
@@ -241,7 +241,7 @@ class EditMonkeyPatch(flow.Action):
         import subprocess
 
         from smks_studio.flow.common.action.edit_action import SublimeTextEditor
-        editor = SublimeTextEditor.get_default_executable('')
+        editor = SublimeTextEditor.get_default_executable()
 
         if self._process and self._process.poll() is None:
             subprocess.Popen([editor, "--command", "openInCurrentTab %s" % self._temp_script]).wait()

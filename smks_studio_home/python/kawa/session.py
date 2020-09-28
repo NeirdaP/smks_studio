@@ -45,16 +45,15 @@ class KawaSession(KabaretSession):
             return params_list
         relations = sorted(relations, key=lambda x: x[0])
         params = []
-        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+        for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
             if relation_type == 'Param' or relation_type == 'Child':
-                child_oid = '/'.join((oid, relation_name))
                 if 'Child' in relation_type:
                     ui_config['editor_type'] = 'goto'
                     value = child_oid
                 else:
                     value = session.cmds.Flow.get_value(child_oid)
                 params.append((
-                    ui_config.get('label') or relation_name,
+                    ui_config.get('label') or name,
                     ui_config,
                     child_oid,
                     value
@@ -84,9 +83,9 @@ class KawaSession(KabaretSession):
                             relations, mapped_names = session.cmds.Flow.ls(new_oid[:-1])
                         except flow.MissingRelationError:
                             continue
-                        for (relation_name, relation_type, is_action, is_map, ui_config) in relations:
+                        for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
                             if relation_type == 'Child':
-                                new_oids.append(new_oid + relation_name)
+                                new_oids.append(child_oid)
                         for mapped_name in mapped_names:
                             new_oids.append(new_oid + mapped_name)
                     else:
