@@ -212,13 +212,23 @@ def get_session():
 
 
 def _init_session():
+    import time
     global _SESSION
     global _TICK_TIMER
 
     _SESSION = SmksNukeSession(session_name="SmksNuke")
     logging.getLogger('kabaret.smks_studio.client').debug('Installing Kabaret Embedded Session')
-    _SESSION.cmds.Cluster.connect_from_env()
-    logging.getLogger('kabaret.smks_studio.client').debug('Session Start')
+    i = 0
+    while i < 3:
+        try:
+            _SESSION.cmds.Cluster.connect_from_env()
+        except Exception as e:
+            logging.getLogger('kabaret.smks_studio.client').debug('Error while connecting Kabaret: %r' % e)
+            time.sleep(1)
+            i = i + 1
+        else:
+            logging.getLogger('kabaret.smks_studio.client').debug('Session Start')
+            break
 
     nuke.addOnScriptClose(uninit_session)
 
@@ -271,6 +281,9 @@ def first_root_creation_callback(to_call):
     nuke.removeOnCreate(first_root_creation_callback)
 
 def install_kabaret():
+    from smks_studio.utils.python.install_env import install_maya_python_environment
+
+    install_maya_python_environment()
     try:
         set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
         session = get_session()
