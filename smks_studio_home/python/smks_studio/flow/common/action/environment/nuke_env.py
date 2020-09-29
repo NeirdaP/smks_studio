@@ -101,10 +101,10 @@ class NukeEnvironment(Environment):
         import sys
         import socket  # socket is imported from native Lib
 
-        python_dir = os.path.dirname(os.path.dirname(socket.__file__))
+        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__)))
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
-            if python_dir not in path
+            if python_dir not in os.path.realpath(path)
         ]
         for path in self.additionnal_python_path.get():
             PYTHONPATH.append(os.path.abspath(path))
@@ -172,10 +172,10 @@ class MariEnvironment(Environment):
         import sys
         import socket  # socket is imported from native Lib
 
-        python_dir = os.path.dirname(os.path.dirname(socket.__file__))
+        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__)))
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
-            if python_dir not in path
+            if python_dir not in os.path.realpath(path)
         ]
         self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
 
