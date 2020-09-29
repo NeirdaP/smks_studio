@@ -8,4 +8,9 @@
 '''
 
 import smks_studio.flow.organ.organ_procs.nuke.config.ui as ui_config
-ui_config.generic_init()
+
+try:
+    ui_config.generic_init()
+except:
+    import traceback
+    traceback.print_exc()

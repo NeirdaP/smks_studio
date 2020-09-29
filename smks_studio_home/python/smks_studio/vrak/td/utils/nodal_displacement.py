@@ -20,7 +20,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
     keep_continuity = Param(1)
     static_subdiv = Param(1)
     cache_normals = Param(0)
-    dipslacement_tex = Param(None)
+    displacement_tex = Param(None)
     uvw_channel = Param(None)
     use_globals = Param(0)
 
@@ -41,7 +41,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
         vray.utils.addSceneContent(scene_file, prefix)
 
         try:
-            tex_file = self.dipslacement_tex
+            tex_file = self.displacement_tex
         except Exception as err:
             raise Exception('Invalid Value for parameter "intensity" of %r (%s)' % (self.eid, err))
         else:
@@ -83,7 +83,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
         ssm.set('displacement_tex_float', disptex)
 
         for param_name, value in self.get_params().items():
-            if param_name in ('targets', 'smooth_uv', 'dipslacement_tex', 'displacement_tex_float'):
+            if param_name in ('targets', 'smooth_uv', 'displacement_tex', 'displacement_tex_float'):
                 continue
             try:
                 value = value.to_vray()
