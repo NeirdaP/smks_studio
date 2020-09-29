@@ -18,11 +18,12 @@ class DisplacementMesh(GeomWithTargets):
     keep_continuity = Param(1)
     static_subdiv = Param(1)
     cache_normals = Param(0)
-    dipslacement_tex = FileParam()
+    displacement_tex = FileParam()
+    displacement_default_color = Param(Color(0, 0, 0))
     uvw_channel = Param(None)
     use_globals = Param(0)
     use_bounds = Param(0)
-    min_bound = Param(Color(-0.5,-0.5,-0.5))
+    min_bound = Param(Color(-0.5, -0.5, -0.5))
     max_bound = Param(Color(0.5, 0.5, 0.5))
 
     def get_report(self, app):
@@ -37,18 +38,16 @@ class DisplacementMesh(GeomWithTargets):
         # vray.utils.appendSceneContent(scene_file, prefix) does not work for several assignations :/
         vray.utils.addSceneContent(scene_file, prefix)
 
-        try:
-            tex_file = str(self.dipslacement_tex.get())
-        except Exception as err:
-            raise Exception('Invalid Value for parameter "intensity" of %r (%s)' % (self.eid, err))
-        else:
-            disp_plugin_name = prefix + 'disp_bitmapBuffer'
-            plugins = vray.utils.findByName(disp_plugin_name)
-            if not plugins:
-                raise Exception('?!? Could not find the %r plugin I just created :/' % (disp_plugin_name,))
-            else:
-                plugins[0].set('file', tex_file)
-                return vray.utils.findByName(prefix + 'max_displTexFloat')[0]
+        tex_file = str(self.displacement_tex.get())
+        disp_plugin_name = prefix + 'disp_bitmapBuffer'
+        plugins = vray.utils.findByName(disp_plugin_name)
+        plugins[0].set('file', tex_file)
+
+        tex_bitmap_name = prefix + "disp_file@disp_place2dTexture2"
+        plugins = vray.utils.findByName(tex_bitmap_name)
+        plugins[0].set('nouvw_color', self.displacement_default_color.to_vray())
+
+        return vray.utils.findByName(prefix + 'max_displTexFloat')[0]
 
     def set_uvchannel(self, vray):
         uvw_channel = self.uvw_channel
@@ -83,14 +82,13 @@ class DisplacementMesh(GeomWithTargets):
         ssm.set('displacement_tex_float', disptex)
 
         for param_name, value in self.get_params().items():
-            if param_name in ('targets', 'smooth_uv', 'dipslacement_tex', 'displacement_tex_float'):
+            if param_name in ('targets', 'smooth_uv', 'displacement_tex', 'uvw_channel', 'displacement_default_color', 'displacement_tex_float'):
                 continue
             try:
                 value = value.to_vray()
             except:
                 pass
-            if param_name is not 'uvw_channel':
-                ssm.set(param_name, value)
+            ssm.set(param_name, value)
 
         if self.smooth_uv in (True, False):
             ssm.get('mesh').set('smooth_uv', self.smooth_uv)
@@ -106,7 +104,7 @@ class DisplacementMesh(GeomWithTargets):
         if plugins:
             disptex = None
             try:
-                if self.dipslacement_tex is not None:
+                if self.displacement_tex is not None:
                     disptex = self.create_map(cook_context.get_vray())
             except Exception as e:
                 cook_context.log(str(e))
