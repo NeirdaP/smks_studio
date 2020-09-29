@@ -600,11 +600,10 @@ class MayaEnvironment(Environment):
         import sys
         import socket  # socket is imported from native Lib
 
-        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
-
+        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__)))
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
-            if python_dir not in os.path.realpath(path).lower()
+            if python_dir not in os.path.realpath(path)
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
