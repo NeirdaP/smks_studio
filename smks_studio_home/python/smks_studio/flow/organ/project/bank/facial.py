@@ -12,7 +12,10 @@ from smks_kabaret.flow import SmksObject
 
 from .asset_task import AssetTask, MayaTaskScene
 from ...event_log import EventLog
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
+)
 
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -97,12 +100,6 @@ class InitializeFacialAction(flow.Action):
         scene.trigger_on_validate()
 
 
-class MayaContextTools(MayaContext):
-
-    ICON = 'maya_tools'
-
-
-
 class OnValidateParams(SmksObject):
 
     ICON = 'rvs_valid'
@@ -133,6 +130,14 @@ class InitializeShortcut(ActionMirror):
     def __init__(self, parent, name):
         super(InitializeShortcut, self).__init__(parent, name)
         self._mirrored = self._task.scene.initialize
+
+
+class MayaContextTools(MayaContext):
+
+    add_to_BKSN = flow.Child(AddToBKSNAction)
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
+    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
 
 
 class Facial(AssetTask):
