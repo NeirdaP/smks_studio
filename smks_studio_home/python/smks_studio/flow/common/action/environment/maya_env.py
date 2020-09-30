@@ -67,9 +67,18 @@ class CustomPluginEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_MODULE_PATH', get_path(''))
         self.add_environment_path('PYTHONPATH', get_path('python'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_path('scripts'))
-        self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plugin/%s/win64" % maya_version))
-        self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plug-ins/maya%s_win" % maya_version))
-        self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("plug-ins"))
+        paths = [
+            get_path("plugin/%s/win64/" % maya_version + self.plugin_module.get()),
+            get_path("plugin/win64/%s/" % maya_version + self.plugin_module.get()),
+            get_path("plug-ins/win64/%s/" % maya_version + self.plugin_module.get()),
+            get_path("plug-ins/maya%s_win/" % maya_version + self.plugin_module.get()),
+            get_path("plug-ins/" + self.plugin_module.get()),
+            get_path('scripts')
+        ]
+        for path in paths:
+            if path:
+                self.add_environment_path('MAYA_MODULE_PATH', os.path.dirname(path))
+                self.add_environment_path('MAYA_PLUG_IN_PATH', os.path.dirname(path))
 
     def _load_plugin(self, maya_version):
         if self.plugin_module.get():
@@ -91,16 +100,19 @@ class CustomPluginEnvironment(PluginEnvironment):
 
         paths = [
             get_path("plugin/%s/win64/" % editor_version + self.plugin_module.get()),
+            get_path("plugin/win64/%s/" % editor_version + self.plugin_module.get()),
+            get_path("plug-ins/win64/%s/" % editor_version + self.plugin_module.get()),
             get_path("plug-ins/maya%s_win/" % editor_version + self.plugin_module.get()),
             get_path("plug-ins/" + self.plugin_module.get()),
             get_path('scripts')
         ]
         ok = False
+        path = ''
         for path in paths:
             if path:
                 ok = True
                 break
-        if not ok:
+        if not path or not ok:
             return False, "Cannot find %r or scripts folder" % self.plugin_module.get()
         return True, "Ready (Directory: %s)" % path
 
