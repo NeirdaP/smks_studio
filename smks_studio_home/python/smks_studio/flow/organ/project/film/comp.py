@@ -861,6 +861,12 @@ class OpenRenderShortcut(ActionMirror):
         super(OpenRenderShortcut, self).__init__(parent, name)
         self._mirrored = self._comp.layers.open_render
 
+    def get_buttons(self):
+        buttons = super(OpenRenderShortcut, self).get_buttons()
+        self.folder.set(self._mirrored.folder.get())
+        self.layer.set(self._mirrored.layer.get())
+        return buttons
+
     def child_value_changed(self, child_value):
         if child_value is self.folder:
             self.layer.refresh()
@@ -870,6 +876,11 @@ class OpenRenderShortcut(ActionMirror):
 
     def get_layers(self):
         return self._comp.layers
+
+    def run(self, button):
+        self._mirrored.folder.set(self.folder.get())
+        self._mirrored.layer.set(self.layer.get())
+        return super(OpenRenderShortcut, self).run(button)
 
 
 class SubmitMusterShortcut(ActionMirror):
