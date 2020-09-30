@@ -3,6 +3,7 @@
 # """
 
 import os
+import sys
 import logging
 
 from kabaret import flow
@@ -66,7 +67,21 @@ class CustomPluginEnvironment(PluginEnvironment):
 
         self.add_environment_path('MAYA_MODULE_PATH', get_path(''))
         self.add_environment_path('PYTHONPATH', get_path('python'))
+        self.add_environment_path('XBMLANGPATH', get_path('icons'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_path('scripts'))
+        self.add_environment_path('PYTHONPATH', get_path('scripts'))
+        sys.path.append(get_path('scripts'))
+
+        userSetup = get_path('scripts/userSetup.py')
+        if userSetup:
+            logging.getLogger('kabaret.organ.maya').debug("Execute %r" % userSetup)
+
+            try:
+                exec (open(userSetup).read(), locals(), globals())
+            except:
+                import traceback
+                traceback.print_exc()
+
         paths = [
             get_path("plugin/%s/win64/" % maya_version + self.plugin_module.get()),
             get_path("plugin/win64/%s/" % maya_version + self.plugin_module.get()),
@@ -174,7 +189,6 @@ class VrayEnvironment(PluginEnvironment):
         self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('maya_vray/bin'))
         self.add_environment_path('VRAY_PLUGINS_x64', get_vray_path('maya_vray/plug-ins'))
 
-        import sys
         sys.path.append(get_vray_path('maya_vray/scripts'))
 
     def _load_plugin(self, maya_version):
