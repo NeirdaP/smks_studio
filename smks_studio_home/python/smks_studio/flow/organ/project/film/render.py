@@ -351,7 +351,8 @@ class RenderChoice(flow.values.ChoiceValue):
         self.set_default_value(None)
 
     def choices(self, update=False):
-        if not self.layers:
+        if not self.layers or update:
+            self.layers = []
             layers = self._open_render.get_layers()
             renders = layers.mapped_names()
             if renders:
@@ -380,7 +381,8 @@ class LayerChoice(flow.values.ChoiceValue):
         self.choices(update=True)
 
     def choices(self, update=False):
-        if not self._folders_cache:
+        if not self._folders_cache or update:
+            self._folders_cache = dict()
             layer_name = self._open_render.folder.get()
 
             if not self._open_render.get_layers().has_mapped_name(layer_name):
@@ -401,7 +403,7 @@ class LayerChoice(flow.values.ChoiceValue):
 
     def get_folder(self):
         if not self._folders_cache:
-            if not self._folders_cache:
+            if not self.choices(True):
                 raise RuntimeError("Cannot find any folders")
         folder = self._folders_cache[self.get()][1]
         if os.path.isfile(folder):
@@ -434,6 +436,8 @@ class OpenRenderLayer(PDPlayer):
     def get_buttons(self):
         content = self.folder.choices(update=True)
         if content:
+            self.layer.refresh()
+            self.layer.touch()
             self.message.set("Choose a folder:")
             return [self.CANCEL_BTN, 'PDPlayer']
         self.message.set("No folder to open :(...")
@@ -512,6 +516,11 @@ class RenderFolders(flow.Map, FolderMixin):
             if create:
                 return self.add_folder(basename)
             raise KeyError("There is no folder with name %r" % basename)
+
+    def has_mapped_name(self, name):
+        if not name.startswith('F_'):
+            name = self.make_key(name)
+        return super(RenderFolders, self).has_mapped_name(name)
 
     def columns(self):
         return ['Layer Name', 'Validated']
