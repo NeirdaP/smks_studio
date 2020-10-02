@@ -23,7 +23,7 @@ class InitForCFXSceneJob(MayaLocalJob):
         return "Maya", self._task.cfx.get_environment_namespace()
 
     def get_log_filename(self):
-        for_cfx_scene_path = self.get_for_cfx_scene()
+        for_cfx_scene_path = self._group.cfx_task.for_cfx.path()
         log_path = os.path.normpath(
             for_cfx_scene_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
