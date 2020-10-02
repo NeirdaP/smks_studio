@@ -204,7 +204,7 @@ class InitCFXSceneJob(MayaLocalJob):
 
         worker.set_progress(nb_steps-1, nb_steps, 'Saving CFX.')
         assets_module.save_maya_scene(messager=worker.message)
-        utils.publish_file(cfx_scene.path(), 'Initialize CFX', False, worker.message)
+        cfx_scene.do_publish('Initialize CFX', False)
 
         worker.set_progress(nb_steps, nb_steps, 'End.')
 
