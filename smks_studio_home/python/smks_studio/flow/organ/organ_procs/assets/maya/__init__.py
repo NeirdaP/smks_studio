@@ -317,23 +317,25 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
     return list(all_export)
 
 
-def get_selection_shapes(messager):
+def get_selection_shapes(messager=None):
     import maya.cmds
 
     objects = maya.cmds.ls(selection=True)
     objects = objects + (maya.cmds.listRelatives(objects, allDescendents=True, path=True) or [])
     to_export = maya.cmds.ls(selection=True, transforms=True, shapes=True) + (maya.cmds.ls(objects, shapes=True) or [])
-    messager('  get %r shape(s).' % (len(to_export)))
+    if messager:
+        messager('  get %r shape(s).' % (len(to_export)))
     return to_export
 
 
-def get_shapes(objects, messager):
+def get_shapes(objects, messager=None):
     import maya.cmds  # @UnresolvedImport
     from . import roots
 
     objects = objects + (maya.cmds.listRelatives(objects, allDescendents=True, path=True) or [])
     to_export = set(maya.cmds.ls(objects, shapes=True, geometry=True) or [])
-    messager('  get %r shape(s).' % (len(to_export)))
+    if messager:
+        messager('  get %r shape(s).' % (len(to_export)))
     return to_export
 
 

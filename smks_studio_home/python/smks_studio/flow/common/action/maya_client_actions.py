@@ -111,6 +111,8 @@ class ExportSelectionAction(flow.Action):
     def configure_dialog(self, dialog):
         import maya.cmds as cmds
 
+        from qtpy import QtWidgets
+
         dialog.file_edit.setEnabled(False)
         dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
@@ -133,17 +135,17 @@ class ExportSelectionAction(flow.Action):
         index = dialog.file_form.category_box.findData(self.category())
         dialog.file_form.category_box.setCurrentIndex(index)
 
-    def export_selected(self, destination_file, namespace):
+    def export_selected(self, destination_file, namespace, **kwargs):
         import maya.cmds as cmds
         return cmds.file(destination_file, force=True, exportSelected=True,
                            relativeNamespace=namespace, shader=True, constraints=False,
                            constructionHistory=False, type="mayaAscii")
 
-    def export(self, destination_folder, destination_name, maya_objects):
+    def export(self, destination_folder, destination_name, maya_objects, **kwargs):
         import os
 
         import maya.cmds as cmds
-        from ..organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
 
         maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
         objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True)
@@ -236,18 +238,21 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
     @classmethod
     def to_export(cls):
         import maya.cmds as cmds
-        return cmds.ls(selection=True, shapes=True, geometry=True, materials=True, transforms=True)
+        from smks_studio.flow.organ.organ_procs.assets.maya import get_selection_shapes
+        selection = get_selection_shapes()
+
+        return cmds.ls(selection, shapes=True, geometry=True, materials=True, transforms=True)
 
     @classmethod
     def validate_import(cls, data):
         import maya.cmds as cmds
+        from smks_studio.flow.organ.organ_procs.assets.maya import get_selection_shapes
+        selection = cmds.ls(selection=True)
 
-        selected = cmds.ls(selection=True)
-        if not selected:
+        if not selection:
             return False, 'Please select something'
 
-        selected = selected + (cmds.listRelatives(selected, children=True) or [])
-        selected = cmds.ls(selected,  shapes=True, geometry=True)
+        selected = get_selection_shapes()
         if not selected:
             return False, 'Please select a geom'
         return True, ''
@@ -334,7 +339,7 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
     def to_export(cls):
         import maya.cmds as cmds
 
-        from ..organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
 
         current_selection = cmds.ls(selection=True)
         maya_objects = current_selection
@@ -359,7 +364,7 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
         import tempfile
         import os
 
-        from ..organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
 
         tmp_folder = tempfile.mkdtemp()
         shaders = self.to_export()
@@ -545,7 +550,7 @@ class RenderThumbnailAction(ThumbnailAction):
         import tempfile
         import os
 
-        from ..organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
 
         tmp_folder = tempfile.mkdtemp()
         current_selection = cmds.ls(selection=True)
