@@ -6,6 +6,10 @@ Each script is launched in an OrganLocalJob process
 .. seealso:: smks_studio.flow.organ.jobs.local_job.OrganLocalJob
 """
 
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import time
 import os
 
@@ -14,7 +18,8 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.common.file.file import FolderMixin
-from smks_studio.flow.common.jobs.local_job import OrganLocalJob, RunJobAction, Jobs
+
+from .local_job import OrganLocalJob, RunJobAction, Jobs
 
 
 def load_source_as_module(source, module_name, import_it=True):
@@ -293,7 +298,6 @@ class RemoveBatchAction(flow.Action):
 
     _batch = flow.Parent()
     _map = flow.Parent(2)
-
 
     CANCEL, OK = 'Cancel', 'Remove !'
 

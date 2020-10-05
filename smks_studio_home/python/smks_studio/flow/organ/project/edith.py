@@ -128,7 +128,7 @@ class RemoveShotTasksAction(flow.Action):
     def get_buttons(self):
         self.assets_to_delete.set([])
         self.confirm_param.set(False)
-        self.message.set("Select the assets to remove from casting:")
+        self.message.set("Select the asset to remove from casting:")
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -256,7 +256,7 @@ class AddCastingToCasting(flow.ConnectAction):
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add all assets from %s to %s' % (', '.join(labels), self._casting.shot.name())
+        return 'Add all asset from %s to %s' % (', '.join(labels), self._casting.shot.name())
 
     def run(self, objects, urls):
         for o in objects:
@@ -505,7 +505,7 @@ class LayerCasting(flow.Map):
 
     set_layers = flow.Child(CastingSetLayers)
 
-    remove_assets_action = flow.Child(RemoveShotTasksAction).ui(hidden=True, label='Remove many assets')
+    remove_assets_action = flow.Child(RemoveShotTasksAction).ui(hidden=True, label='Remove many asset')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
     force_usable = flow.Param(False).ui(editor='bool')
 

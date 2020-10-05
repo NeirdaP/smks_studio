@@ -714,7 +714,7 @@ class BrowserView(DockedView):
         self.object_menu = QtWidgets.QMenu(title="*", parent=self.menubar)
         self.menubar.addMenu(self.object_menu)
         self.object_toolbar = QtWidgets.QToolBar()
-        height = screen_geometry.height()*0.05
+        height = 25+screen_geometry.height()*0.05
         self.object_toolbar.setMinimumHeight(height*0.7)
         self.object_toolbar.setIconSize(QtCore.QSize(height*0.6, height*0.6))
         self.object_toolbar.setContentsMargins(2, 2, 2, 2)

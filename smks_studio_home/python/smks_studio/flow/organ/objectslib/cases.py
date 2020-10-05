@@ -8,13 +8,13 @@ from smks_kabaret.flow import SmksAction
 
 class GotoCaseAction(SmksAction):
     '''
-    Subclass this Action to provide case access to your assets.
+    Subclass this Action to provide case access to your asset.
         - Configure the class attributes:
             CASE_TYPE_NAME: string used in messages and logs
             CASE_TYPE:      string (name of film used for the case)
             CASE_CATEGORY:  string (name of the sequence for the case)
             
-        - Implement the _get_asset() method (return a smks_studio.flow.project.bank.asset.Asset)
+        - Implement the _get_asset() method (return a smks_studio.flow.project.asset.asset.Asset)
         - override the _get_log() if needed (return an objectslib like smks_studio.flow.organ.event_log.EventLog)
     
     Two pre-typed actions are available:

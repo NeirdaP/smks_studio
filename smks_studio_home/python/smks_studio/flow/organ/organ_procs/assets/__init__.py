@@ -252,7 +252,7 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
 
 def get_namespace(casting_info):
     # Last time I checked, layout_casting and each anim_casting where a list of:
-    # bank, asset_type, name, index, namespace, for_anim
+    # asset, asset_type, name, index, namespace, for_anim
     # so:
     return casting_info[4]
 

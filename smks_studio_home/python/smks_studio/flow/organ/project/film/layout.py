@@ -185,7 +185,7 @@ class Layout(Anim):
     def get_casting_infos(self):
         '''
         Return a list of:
-            [bank, asset_type, name, index, namespace, for_anim]
+            [asset, asset_type, name, index, namespace, for_anim]
 
         Used by some clients with client.cmds.Projects.call()
         '''

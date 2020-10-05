@@ -85,7 +85,7 @@ class RenderVersion(flow.values.ChoiceValue):
         value = self.get()
 
         if value not in self._versions:
-            value = self.self._create_action._polish.script.compute_new_version()
+            value = self._create_action._polish.script.compute_new_version()
             self._versions.insert(0, value)
 
         if '(' in value:

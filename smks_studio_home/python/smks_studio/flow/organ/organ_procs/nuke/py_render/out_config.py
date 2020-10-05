@@ -3,6 +3,7 @@
 # It maps the value of the file_type knob of the SMKS_Out gizmo
 # to a config.
 
+
 class OutConfig(object):
     _REGISTRY = {}
     _DEFAULT_CONFIG = None
