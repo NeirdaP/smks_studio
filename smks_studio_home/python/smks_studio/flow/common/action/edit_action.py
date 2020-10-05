@@ -56,7 +56,10 @@ class EditAction(SmksAction):
             try:
                 return edited.working_path()
             except AttributeError:
-                return edited.path()  # expecting that edited object is a PathMixin object
+                try:
+                    return edited.path()
+                except (AttributeError, TypeError):
+                    return edited.path.get()  # expecting that edited object is a PathMixin object
         return ''
 
     def _get_context_node(self, button):
@@ -165,13 +168,10 @@ class EditAction(SmksAction):
             pass
         else:
             if isinstance(file_object, File) and file_object.pull_jobs.locked():
-                self.message.set("<font color='#BBB'><b>Please wait while pulling assets...</b></font>")
+                self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
                 self._ask_wait = True
                 return True
         return False
-
-    def pull_progress_visitor(self, message, progress):
-        logging.getLogger('kabaret.smks_studio.file').info("Pulling: %s\nprogress:%f" % (message, progress))
 
     def pull_n_edit(self, file_object, button):
         """

@@ -165,6 +165,4 @@ layer.startTime = 2;
 layer.property("Transform").property("Scale").setValue([95, 95]);
 layer.property("Transform").property("Position").setValue([comp_settings['width']*0.5, comp_settings['height'] * 0.5 - 20 * scaled]);
 
-
-
 save_project();
