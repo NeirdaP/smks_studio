@@ -723,7 +723,7 @@ class RemoveBankAction(SmksAction):
         if bank_name in bank_names:
             return self.get_result(next_action=self.confirm.oid())
 
-        self.message.set('The asset %r doesn\'t exist.' % (bank_name,))
+        self.message.set('The bank %r doesn\'t exist.' % (bank_name,))
         return self.get_result(close=False)
 
     def do_it(self, action):
@@ -738,7 +738,7 @@ class Banks(SmksMap, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/banks"
 
-    ICON = 'asset'
+    ICON = 'bank'
 
     project = flow.Parent()
     default_bank = flow.Connection(Bank)

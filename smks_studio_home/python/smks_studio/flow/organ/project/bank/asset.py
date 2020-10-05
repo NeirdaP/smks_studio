@@ -639,7 +639,7 @@ This will reset the render cam name.
 This name must match the name of the camera inside the maya scene (with the namespace!!!).
 You can use some special tokens:
     %(AssetName)s -> the asset's name
-    %(BankName)s -> the asset's asset's name
+    %(BankName)s -> the bank's name
     %(AssetType)s -> the asset's type 
     
 '''
