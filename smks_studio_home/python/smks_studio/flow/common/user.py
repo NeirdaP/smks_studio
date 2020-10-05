@@ -318,7 +318,7 @@ class UserType(flow.values.ChoiceValue):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        ui['editable'] = current_user['is_admin'] or not self._user.is_admin()
+        ui['editable'] = current_user['is_admin'] or self._user.is_manager()
 
     def get_level(self):
         return self.CHOICES.get(self.get(), 0)
@@ -343,14 +343,18 @@ class UserDepartments(flow.values.MultiChoiceValue):
 
     @classmethod
     def default(cls):
-        return cls.CHOICES
+        return list(cls.CHOICES)
+
+    def choices(self):
+        return self.CHOICES
 
     def _fill_ui(self, ui):
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        ui['editable'] = current_user['is_admin'] or not self._user.is_admin()
+        ui['editable'] = current_user['is_admin'] or self._user.is_manager()
+        ui['hidden'] = not ui['editable']
 
 
 class EditUserInfoAction(flow.Action):
@@ -498,13 +502,15 @@ class User(flow.Object):
     edit_info = flow.Child(EditUserInfoAction)
     refresh = flow.Child(RefreshAction)
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
-    type = flow.Param(UserType.default(), UserType).ui(hidden=True, editable=False)
-    departments = flow.Param(UserDepartments.default(), UserDepartments).ui(hidden=True, editable=False)
 
     assign_project = flow.Child(AddProjectsProjectMirror).ui(hidden=True)
     working_projects = flow.Child(WorkingProjects)
     assigned_tasks = flow.Child(AssignedTasks).ui(expanded=True, columns_width=(40, 25, 10),
                                                   auto_fit=False, default_height=300)
+
+    with flow.group("Role"):
+        type = flow.Param(UserType.default(), UserType)
+        departments = flow.Param(UserDepartments.default(), UserDepartments)
 
     def __init__(self, parent, name):
         super(User, self).__init__(parent, name)

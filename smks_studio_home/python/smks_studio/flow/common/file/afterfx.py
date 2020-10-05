@@ -5,6 +5,7 @@
 # lib imports
 
 import os
+import logging
 
 import kabaret.flow as flow
 
@@ -84,7 +85,10 @@ class AfterFXScript(File):
                     break
                 error_chars.append(char)
         if error_chars:
-            logging.getLogger('kabaret.smks_studio').error(''.join(error_chars))
+            try:
+                logging.getLogger('kabaret.smks_studio').error(''.join(error_chars))
+            except UnicodeError:
+                print(''.join(error_chars))
             if return_code > 1:
                 raise RuntimeError("\tJS ERROR\n%s\n\n\tJS Return Code\n%d" % (''.join(error_chars), return_code))
 
@@ -166,11 +170,18 @@ class AfterFXScript(File):
 
         i = 0
         end = len(replacements_parameter)
+        errors = []
         while replacements_parameter[i:i+MAX]:
-            self.call_afterfx_worker(js_script_path, json.dumps(replacements_parameter[i:i+MAX]))
+            try:
+                self.call_afterfx_worker_with_timeout(js_script_path, 2*MAX, json.dumps(replacements_parameter[i:i+MAX]))
+            except Exception as e:
+                errors.append(e)
             if progress_visitor:
                 progress_visitor((100*i)/end, "Processing %s:%r" % (js_script_path, replacements_parameter[i]))
             i = i + MAX
+        if errors:
+            logging.getLogger('kabaret.smks_studio').error("Errors happened during path update:\n - %s" %
+                                                           "\n - ".join((str(e) for e in errors)))
 
     def do_init(self, settings, inputs):
         """
@@ -184,7 +195,7 @@ class AfterFXScript(File):
         self.add_to_versioning()
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
-        timeout = 10+len(inputs)*3
+        timeout = 15+len(inputs)*3.5
         self.call_afterfx_worker_with_timeout(js_script_path, timeout,
                                               self.main_comp_name(), json.dumps(settings), json.dumps(inputs))
         self.edit.run('')

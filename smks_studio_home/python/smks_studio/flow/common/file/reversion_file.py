@@ -19,7 +19,54 @@ from smks_kabaret.flow import SmksAction
 from .versioning import VersioningSystem
 
 
+LINUX_PATH_MAP = {
+    "X:": '/data/SMKS_DEV',
+    "P:": '/data/SMKS_SITE/WORKING'
+}
+
+
+class CreateMountScriptAction(flow.Action):
+    _rvs_admin = flow.Parent()
+
+    CANCEL, OK = 'Cancel', 'Ok'
+
+    def get_buttons(self):
+        sp = self.script_path()
+        if os.path.exists(sp):
+            self.message.set('This will overwrite the existing script !')
+        else:
+            self.message.set('This will create the mount script.')
+        return [self.CANCEL, self.OK]
+
+    def needs_dialog(self):
+        return True
+
+    def script_path(self):
+        rvs = self._rvs_admin
+        return os.path.join(os.path.dirname(rvs.get_repo_path(False)), 'rvs_mount.sh')
+
+    def create_linux_script(self):
+        import io
+
+        rvs = self._rvs_admin
+        script_content = rvs.get_mount_command()
+        script_path = self.script_path()
+        try:
+            os.makedirs(os.path.dirname(script_path))
+        except OSError:
+            pass
+        with io.open(script_path, 'w', newline='\n') as fh:
+            fh.write(script_content)
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self.create_linux_script()
+
+
 class ReversionSystem(VersioningSystem):
+
+    create_mount_script = flow.Child(CreateMountScriptAction)
 
     def __init__(self, parent, name):
         super(ReversionSystem, self).__init__(parent, name)
@@ -38,6 +85,62 @@ class ReversionSystem(VersioningSystem):
             self.file = file
             self._rvs_client.set_path(file.path())
         return self._rvs_client
+
+    def is_up(self):
+        work_path = self.get_work_path(linux=False)
+        return os.path.exists(os.path.join(work_path, '[REVERSION_ROOT]'))
+
+    def get_smks_studio_path(self, linux):
+        import smks_studio
+        path = os.path.abspath(os.path.dirname(os.path.dirname(smks_studio.__file__)))
+        network_path = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+        if os.path.exists(network_path):
+            path = network_path
+        if linux:
+            path = path.replace('\\', '/')
+            if path.startswith('X:'):
+                path = path.replace('X:', '/data/SMKS_DEV')
+            else:
+                path = path.replace('P:', '/data/SMKS_SITE/WORKING')
+        return path
+
+    def get_mount_command(self):
+        # commands for reversion3 are different:
+        commands = [
+            'if [ $(id -un) != "rvs_user" ]',
+            '  then',
+            '  (',
+            '     echo "You must su -l rvs_user to mount a reversion filesystem !"',
+            '  )',
+            '  else',
+            '  (',
+            '    export SMKS_STUDIO_HOME="%s"' % self.get_smks_studio_path(True),
+            '    export PYTHONPATH=$SMKS_STUDIO_HOME',
+            '    python -m reversion3.rvsfs "%s" "%s"' % (self.get_repo_path(True), self.get_work_path(True)),
+            '  )',
+            'fi',
+            ''
+        ]
+
+        return '\n'.join(commands)
+
+    def get_repo_path(self, linux=False):
+        path = os.path.join(self.root().project().get_system_path(), 'RVS', 'REPO')
+        path = os.path.abspath(path)
+        if linux:
+            path = path.replace('\\', '/')
+            for windows_path, linux_path in LINUX_PATH_MAP:
+                path = path.replace(windows_path, linux_path)
+        return path
+
+    def get_work_path(self, linux=False):
+        path = os.path.join(self.root().project().get_work_path())
+        path = os.path.abspath(path)
+        if linux:
+            path = path.replace('\\', '/')
+            for windows_path, linux_path in LINUX_PATH_MAP:
+                path = path.replace(windows_path, linux_path)
+        return path
 
     def is_versioned(self, file):
         rvs = self.get_client(file)

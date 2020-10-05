@@ -18,7 +18,7 @@ from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 
-from ..cloning import CloneAction
+from smks_studio.flow.common.file.cloning import CloneAction
 
 from .mod import Mod
 from .facial import Facial
@@ -639,7 +639,7 @@ This will reset the render cam name.
 This name must match the name of the camera inside the maya scene (with the namespace!!!).
 You can use some special tokens:
     %(AssetName)s -> the asset's name
-    %(BankName)s -> the asset's bank's name
+    %(BankName)s -> the bank's name
     %(AssetType)s -> the asset's type 
     
 '''

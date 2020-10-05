@@ -92,6 +92,9 @@ def copy_file(source, destination_folder, destination_name='',
 
     if do_it:
         logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        with open(destination, 'w'):
+            pass
+
         shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
@@ -111,9 +114,15 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
 
     destination_folder = os.path.join(destination_folder, destination_name)
     for root, dirs, files in os.walk(source):
-        new_root = os.path.join(destination_folder, os.path.relpath(root, source))
+        relative_dir = os.path.relpath(root, source)
+        if relative_dir == '.':
+            relative_dir = ''
+            new_root = destination_folder
+        else:
+            new_root = os.path.join(destination_folder, os.path.relpath(root, relative_dir))
+
         logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
-        logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), os.path.relpath(root, source)))
+        logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
         do_it = False
         if os.path.exists(new_root):
             if if_exists_behavior == REPLACE_IF_EXISTS:
@@ -122,7 +131,7 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
                 if abs(file_modification_date(source) - file_modification_date(destination_folder)) > 50:
                     do_it = True
             elif if_exists_behavior == RENAME_IF_EXISTS:
-                new_root_name = os.path.relpath(root, source) + "_%d"
+                new_root_name = relative_dir + "_%d" if relative_dir else "%d"
                 i = 2
                 while os.path.exists(os.path.join(destination_folder, new_root_name % i)):
                     i = i + 1

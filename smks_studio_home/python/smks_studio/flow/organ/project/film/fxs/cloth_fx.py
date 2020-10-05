@@ -139,7 +139,7 @@ class ApplyCastingAction(SmksAction):
     status = flow.Param('_').ui(editable=False)
 
     OK = 'Apply !'
-    DEFAULT_MESSAGE = 'Will add the missing reference to assets in casting.'
+    DEFAULT_MESSAGE = 'Will add the missing reference to asset in casting.'
 
     def __init__(self, parent, name):
         super(ApplyCastingAction, self).__init__(parent, name)

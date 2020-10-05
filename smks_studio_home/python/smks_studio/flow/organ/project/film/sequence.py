@@ -719,7 +719,7 @@ class Sequences(SmksMap, FolderMixin):
             if (
                 '.' not in name
                 and '-' not in name
-                and name != 'bank'
+                and name != 'asset'
                 and os.path.isdir(path+'/'+name)
             )
         ]

@@ -141,7 +141,6 @@ class InitCFXSceneJob(MayaLocalJob):
 
     def run_job(self, worker):
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs import utils
         from smks_studio.flow.organ.organ_procs import assets as assets_module
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
 

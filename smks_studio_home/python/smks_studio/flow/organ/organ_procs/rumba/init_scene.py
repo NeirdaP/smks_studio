@@ -38,7 +38,7 @@ def run(args):
         except Exception as e:
             print(str(e))
 
-    for asset in params.get("assets", []):
+    for asset in params.get("asset", []):
         try:
             node_name = asset[4]
             path = asset[6]

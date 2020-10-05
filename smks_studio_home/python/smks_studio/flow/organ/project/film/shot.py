@@ -13,7 +13,7 @@ from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
-from ..cloning import CloneAction
+from smks_studio.flow.common.file.cloning import CloneAction
 
 from .casting import Casting
 from .anim import Anim, RumbaAnim

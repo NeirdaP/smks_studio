@@ -16,7 +16,7 @@ from smks_studio.flow.common.browsing.browser import Browser
 
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
-from ..settings import ImageSettings, MayaSettings, Settings
+from ..settings import ImageSettings, Settings
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
@@ -165,7 +165,7 @@ class CreateMultiAction(_CreateAssetAction):
     type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
 
     def get_buttons(self):
-        self.message.set("Enter assets names separated by space")
+        self.message.set("Enter asset names separated by space")
         return ['Cancel', 'Create']
 
     def run(self, button):
@@ -300,7 +300,7 @@ class RemoveAssetsAction(SmksAction):
     password = flow.SessionParam('').ui(editor='password')
 
     MESSAGE = "<font color='orange'>WARNING: this action is not undoable</font>\n<br>" \
-              "Select the assets you want to remove (right-click > Select):"
+              "Select the asset you want to remove (right-click > Select):"
     CANCEL, OK = 'Cancel', 'Go for it man !'
 
     def allow_context(self, context):
@@ -514,7 +514,7 @@ class SupValue(CustomizableValue):
 
 class OpenBankReport(ShowInGridDialogAction):
     """
-    Open a grid displaying the status of all assets (It may be slow to display)
+    Open a grid displaying the status of all asset (It may be slow to display)
     """
     ICON = 'report'
 
@@ -647,7 +647,6 @@ class CreateBankAction(SmksAction):
     bank_name = flow.Param('Bank')
     create_camera = flow.Param(False).ui(editor='bool')
     image = flow.Child(ImageSettings).ui(label="Image Settings")
-    maya = flow.Child(MayaSettings).ui(label="Maya Settings")
     global_settings = flow.Child(GlobalSettings)
 
     def needs_dialog(self):
@@ -673,7 +672,6 @@ class CreateBankAction(SmksAction):
 
     def as_dict(self):
         result_dict = self.image.as_dict()
-        result_dict.update(self.maya.as_dict())
         result_dict.update(self.global_settings.as_dict())
         return result_dict
 

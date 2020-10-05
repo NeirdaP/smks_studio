@@ -259,7 +259,7 @@ class FileForm(QtWidgets.QWidget):
         thumbnail = ''
         if self.user_thumbnail:
             thumbnail = self.user_thumbnail
-        return {
+        data = {
             'name': self.name_edit.text(),
             'author': self.author_edit.text(),
             'thumbnail': thumbnail,
@@ -268,6 +268,7 @@ class FileForm(QtWidgets.QWidget):
             'tags': self.tags_edit.text(),
             '#brief': brief
         }
+        return data
 
     def eventFilter(self, source, event):
         if source is self.thumbnail_edit_btn:
@@ -305,8 +306,11 @@ class ImportDialog(QtWidgets.QDialog):
         self.file_edit = QtWidgets.QLineEdit(self)
         self.file_browse_btn = QtWidgets.QPushButton(self)
         self.file_form = FileForm(library, self)
+        self.extra_form = QtWidgets.QFormLayout()
         self.cancel_btn = QtWidgets.QPushButton(self)
         self.validate_btn = QtWidgets.QPushButton(self)
+
+        self.extra_fields = dict()
 
         self.build_ui()
         self.connect_actions()
@@ -320,13 +324,16 @@ class ImportDialog(QtWidgets.QDialog):
     def build_ui(self):
         main_layout = QtWidgets.QVBoxLayout(self)
         file_layout = QtWidgets.QHBoxLayout()
-        file_layout.addWidget(self.file_edit,90)
-        file_layout.addWidget(self.file_browse_btn,10)
+        file_layout.addWidget(self.file_edit, 90)
+        file_layout.addWidget(self.file_browse_btn, 10)
         self.file_edit.setPlaceholderText('File To Import')
         self.file_browse_btn.setMaximumSize(50, 50)
         self.file_browse_btn.setText('...')
+
         main_layout.addLayout(file_layout)
         main_layout.addWidget(self.file_form)
+        main_layout.addLayout(self.extra_form)
+
         button_layout = QtWidgets.QHBoxLayout()
         button_layout.addWidget(self.cancel_btn)
         button_layout.addWidget(self.validate_btn)
@@ -396,3 +403,10 @@ class ImportDialog(QtWidgets.QDialog):
         data = self.file_form.get_data()
         data['path'] = self.file_edit.text()
         return data
+
+    def add_extra_field(self, key, label, field):
+        self.extra_fields[key] = field
+        self.extra_form.addRow(label, field)
+
+    def get_extra_fields(self):
+        return self.extra_fields.items()

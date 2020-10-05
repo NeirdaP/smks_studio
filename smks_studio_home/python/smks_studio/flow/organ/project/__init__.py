@@ -13,13 +13,13 @@ import kabaret.flow as flow
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
+from smks_studio.flow.common.jobs.batch import BatchesMap
 
 from .prod.refs import Refs
 from .prod.prod import Prods
 from .bank import Banks
 from .edith import Edith
 from .film import Films
-from .film.batch import BatchesMap
 from .settings import Settings
 from .admin import Admin
 from .proj_vraks import ProjVraks

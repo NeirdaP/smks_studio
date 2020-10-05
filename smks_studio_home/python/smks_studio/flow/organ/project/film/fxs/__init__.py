@@ -125,10 +125,10 @@ def run_mayapy(worker, log_filename, maya_settings, script_path):
     if project_tools_path not in sys.path:
         sys.path.append(project_tools_path)
 
-    worker.message('Importing smks_studio.organ.assets')
+    worker.message('Importing smks_studio.organ.asset')
     import smks_studio.flow.organ.organ_procs.assets as assets_module
 
-    worker.message('Importing smks_studio.organ.assets.maya')
+    worker.message('Importing smks_studio.organ.asset.maya')
     import smks_studio.flow.organ.organ_procs.assets.maya
 
     worker.message('Applying Maya Settings')

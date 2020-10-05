@@ -402,7 +402,7 @@ class ShotLine(QtWidgets.QWidget):
         else:
             self._shot_actions = (
                 ('Set playback range', self._set_playback_range),
-                ('Select visibles assets', self._select_visible_assets),
+                ('Select visibles asset', self._select_visible_assets),
                 ('Define selected as casting', self._set_selected_as_shot_casting),
             )
             

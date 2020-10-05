@@ -1316,7 +1316,7 @@ class File(Versionable, FileMixin):
         else:
             original_path = self.original_path()
 
-        return self._pull(original_path, local_path, False, progress_visitor)
+        return self._pull(original_path, local_path, False, True, progress_visitor)
 
     def pull_empty(self, progress_visitor=None):
         """
@@ -1345,7 +1345,7 @@ class File(Versionable, FileMixin):
         self._user_who_pulled.add(self.session_uid(), 0)
         return local_path
 
-    def pull_valid(self, progress_visitor=None):
+    def pull_valid(self, pull_dependencies=False, progress_visitor=None):
         """
         :param progress_visitor: visitor function called to notify the progression of the pulling process.
         take two arguments: progression (0-100) and message
@@ -1359,9 +1359,9 @@ class File(Versionable, FileMixin):
 
         local_path = self.local_file.get()
         original_path = self.get_direct_read_path()
-        return self._pull(original_path, local_path, True, progress_visitor)
+        return self._pull(original_path, local_path, True, pull_dependencies, progress_visitor)
 
-    def _pull(self, original_path, local_path, force_local, progress_visitor):
+    def _pull(self, original_path, local_path, force_local, pull_dependencies, progress_visitor):
         import shutil
         from . import file_modification_date
 
@@ -1385,7 +1385,8 @@ class File(Versionable, FileMixin):
         self.filename.touch()
         self.touch()
 
-        self.pull_dependencies(progress_visitor)
+        if pull_dependencies:
+            self.pull_dependencies(progress_visitor)
 
         self._user_who_pulled.add(self.session_uid(), 0)
         return local_path
@@ -1414,6 +1415,7 @@ class File(Versionable, FileMixin):
         import re
         import shutil
         import logging
+        import hashlib
 
         from . import copy_folder, copy_file, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
 
@@ -1432,8 +1434,12 @@ class File(Versionable, FileMixin):
                 new_path = corresponding_object.path()
             return separator.join(new_path.replace('\\', '/').split('/'))
 
+        destination_name = os.path.basename(path).replace("=", "__")
         if dependency.is_seq():
-            destination_path = os.path.join(destination_root_path, os.path.basename(path).split('.', 1)[0])
+            destination_name = os.path.basename(path).split('.', 1)[0]
+            if len(destination_name) > 10:
+                destination_name = str(hashlib.sha224(destination_name.encode()).hexdigest())[:10]
+            destination_path = destination_root_path
             path = os.path.dirname(path)
         else:
             destination_path = os.path.join(destination_root_path, os.path.basename(os.path.dirname(path)))
@@ -1450,12 +1456,12 @@ class File(Versionable, FileMixin):
         try:
             if os.path.isfile(path):
                 new_path = copy_file(path, destination_path,
-                                     destination_name=os.path.basename(path).replace("=", "__"),
-                                     if_exists_behavior=if_exists_behavior, logger=logger.info)
+                                     destination_name=destination_name,
+                                     if_exists_behavior=if_exists_behavior, logger=logger.debug)
             else:
                 new_path = copy_folder(path, destination_path,
-                                       destination_name=os.path.basename(path).replace("=", "__"),
-                                       if_exists_behavior=if_exists_behavior, logger=logger.info)
+                                       destination_name=destination_name,
+                                       if_exists_behavior=if_exists_behavior, logger=logger.debug)
         except (IOError, shutil.Error) as e:
             logger.warning(str(e))
             new_path = pattern

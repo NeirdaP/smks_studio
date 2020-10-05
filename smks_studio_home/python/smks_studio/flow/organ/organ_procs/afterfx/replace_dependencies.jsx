@@ -36,9 +36,15 @@ for(var i = 1; i <= app.project.numItems; i++)
                     new_file = new File(new_path);
                     if (new_file.exists)
                     {
+                        stdout.writeln("Replace " + item.file.fsName + " with " + current_path);
                         if (end == start || current_source_data[3])
                         {
                             item.replace(new_file);
+                            try
+                            {
+                                item.mainSource.fieldSeparationType = current_source_data[1];
+                            }
+                            catch(e) {}
                         }
                         else
                         {
@@ -46,10 +52,6 @@ for(var i = 1; i <= app.project.numItems; i++)
                         }
                         item.name = current_name;
                         item.mainSource.alphaMode = current_source_data[0];
-                        if (item.mainSource.isStill)
-                        {
-                            item.mainSource.fieldSeparationType = current_source_data[1];
-                        }
                         item.mainSource.premulColor = current_source_data[2];
                     }
                     break;

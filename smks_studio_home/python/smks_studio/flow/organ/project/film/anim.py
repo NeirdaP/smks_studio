@@ -65,7 +65,7 @@ class InitRumbaSceneJob(OrganLocalJob):
         param_dict = {
             "override": self.override.get(),
             "montage_range": [first, last],
-            "assets": asset_infos,
+            "asset": asset_infos,
             "alembics_input": alembics,
             "settings": maya_settings
         }
@@ -433,7 +433,7 @@ class ApplyCastingAction(SmksAction):
     log = flow.Param('').ui(editable=False, editor='textarea')
 
     OK = 'Apply !'
-    DEFAULT_MESSAGE = 'Will add the missing reference to assets in casting.'
+    DEFAULT_MESSAGE = 'Will add the missing reference to asset in casting.'
 
     def __init__(self, parent, name):
         super(ApplyCastingAction, self).__init__(parent, name)
