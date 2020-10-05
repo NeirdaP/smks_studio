@@ -149,16 +149,13 @@ class RemoveCastingItemAction(SmksAction):
 
     _casting_item = flow.Parent()
 
+    DEFAULT_MESSAGE = 'Remove it from casting ?'
+
     def __init__(self, parent, name):
         super(RemoveCastingItemAction, self).__init__(parent, name)
 
-    def get_buttons(self):
-        self.message.set('Confirm? (no undo...)')
-        return ['Confirm']
-
     def run(self, button):
-        if button != 'Confirm':
-            self.message.set('Remove from casting canceled.')
+        if button is self.CANCEL:
             return
 
         casting = self._casting_item._casting
@@ -601,14 +598,8 @@ class BaseCasting(SmksMap):
         return casting_items
 
     def accepts_asset(self, asset):
-        # TMP FOR MAX (use cases needed for film's bank assets...)
         return True
 
-        # if asset.bank.is_film_bank():
-        #     if not asset.bank.get_film() == self.shot.sequence.film:
-        #         return False
-        # return True
-    
     def add_asset(self, asset, cast_id=None):
         if not self.accepts_asset(asset):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
