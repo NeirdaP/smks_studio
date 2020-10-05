@@ -99,7 +99,6 @@ class Settings(BaseSettings):
 
     def set_settings(self, settings):
         self.image.set_settings(settings.image)
-        self.maya.set_settings(settings.maya)
 
     def as_dict(self):
         result_dict = self.image.as_dict()
