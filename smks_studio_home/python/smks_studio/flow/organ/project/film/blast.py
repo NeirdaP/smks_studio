@@ -623,17 +623,14 @@ class PublishBlastAction(flow.Action):
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
-        if not anim_scene.can_publish()[0]:
-            raise Exception('Cannot Publish Anim Scene %r' % (anim_scene.filename.get(),))
 
-        try:
-            anim_scene.do_publish(publish_message, validate)
-        except Exception as e:
-            import traceback
-            log.error('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST:')
-            log.error('Anim Scene:' + anim_scene.filename.get())
-            log.error('Exception:' + str(e))
-            raise
+        vs_system = self.root().project().versioning_system()
+        locker, is_you = vs_system.get_locker(anim_scene)
+        if locker:
+            try:
+                anim_scene.do_publish(publish_message, validate)
+            except Exception as e:
+                raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
         blast_folder.create_new_version(next_version, True, message=publish_message)

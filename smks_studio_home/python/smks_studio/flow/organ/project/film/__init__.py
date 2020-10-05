@@ -10,15 +10,13 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.file import File
-from ..settings import ImageSettings, MayaSettings, \
-    LightingRenderSettings, CompoRenderSettings, Settings
+from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
 from ..bank import FilmBank
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.blender import BlenderScene
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
-from .batch import Deliveries
 from smks_studio.flow.common.file.video import QuickTime
 
 from smks_studio.flow.common.browsing.browser import BABImageType
@@ -203,14 +201,13 @@ class Film(SmksObject, FolderMixin):
     bank = flow.Child(FilmBank)
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
-    batches = flow.Child(Deliveries)
 
     with flow.group("Extra Files"):
         shared_vrak = flow.Child(SharedVraks)
         # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
 
     with flow.group("Film Actions"):
-        create_edit_cut = flow.Child(CreateEditCutAction).ui("Create Edit Cut From Film")
+        create_edit_cut = flow.Child(CreateEditCutAction).ui(label="Create Edit Cut From Film")
 
     def get_settings(self):
         return self.settings
@@ -279,7 +276,6 @@ class CreateFilmAction(SmksAction):
     image = flow.Child(ImageSettings).ui(label="Image Settings")
     lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
     compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
-    maya = flow.Child(MayaSettings).ui(label="Maya Settings")
 
     _create_print = flow.Child(CreatePrintAction)
 
