@@ -6,26 +6,23 @@
 
 from __future__ import with_statement
 
-try:
-    from io import StringIO
-except ImportError:
-    import StringIO
-import contextlib
+import os
+import sys
+import pwd  # @UnresolvedImport on windows
 import errno
+import contextlib
+import re
 import glob
+import time
+import shutil
+import StringIO
+import traceback
+import threading
+
 import logging
 import logging.handlers
-import os
-import re
-import shutil
-import sys
-import threading
-import time
-import traceback
 
-import pwd  # @UnresolvedImport on windows
-
-from ._fuse import FUSE, fuse_get_context, FuseOSError, Operations
+from _fuse import FUSE, fuse_get_context, FuseOSError, Operations, fuse_file_info
 
 
 #=========================
@@ -646,7 +643,7 @@ class RvsPath(object):
         self.filename = None
         self.more = None
 
-        self._is_reversioned = None
+        self._is_reversionned = None
 
     def _ensure_splitted(self):
         if self.dir is not None:
