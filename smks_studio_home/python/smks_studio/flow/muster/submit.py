@@ -667,8 +667,8 @@ class ExtensionValue(SettingValue, flow.values.ChoiceValue):
     set_default = flow.Child(SetDefaultValueAction)
 
     def choices(self):
-        from smks_studio.flow.organ.project.settings import LightingExtensionValue
-        return [''] + LightingExtensionValue.CHOICES
+        from smks_studio.flow.organ.project.settings import ImageExtensionValue
+        return [''] + ImageExtensionValue.CHOICES
 
     def get_default_value(self):
         return self.get_muster_group().get_default_extension()
@@ -1037,7 +1037,7 @@ class MusterSubmitGroup(flow.Object):
         scene_object = self.get_render_file_object()
         vrak_object = self.get_vrak_object()
         render_folders = self.get_render_folders()
-        maya_project_path = self.get_maya_settings().project_path.get()
+        maya_project_path = self.get_maya_settings().project_path
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
 
