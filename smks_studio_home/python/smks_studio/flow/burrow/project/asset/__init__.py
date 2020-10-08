@@ -37,17 +37,16 @@ class AssetTask(TasksGroupTask):
     tasks = flow.Child(AssetsTasks).ui(inline_view=True, default_height=150, expanded=True)
 
     def __init__(self, parent, name):
-        from smks_studio.flow.common.file.maya import MayaScene
-        from smks_studio.flow.common.file.blender import BlenderScene
+        from smks_studio.flow.burrow.work_files.maya.setup import MayaSetup
+        from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookDev
 
         super(AssetTask, self).__init__(parent, name)
         if not self.tasks.mapped_names():
             task = self.tasks.add("Modeling", ProductTask)
-            task.add_work_file("%s_Modeling" % self.name(), BlenderScene)
             task = self.tasks.add("Rigging", ProductTask)
-            task.add_work_file("%s_Rigging" % self.name(), MayaScene)
+            task.add_work_file("%s_Rigging" % self.name(), MayaSetup)
             task = self.tasks.add("LookDev", ProductTask)
-            task.add_work_file("%s_LookDev" % self.name(), BlenderScene)
+            task.add_work_file("%s_LookDev" % self.name(), BlenderLookDev)
 
     def path_dirname(self):
         return os.path.join(super(AssetTask, self).path_dirname(), self.FOLDER)
