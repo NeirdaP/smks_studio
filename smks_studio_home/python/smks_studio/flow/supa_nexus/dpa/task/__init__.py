@@ -13,32 +13,6 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 
 
-class TaskThumbnail(flow.ThumbnailInfo):
-
-    _product = flow.Parent()
-
-    def is_resource(self):
-        return False
-
-    def get_resource(self):
-        return None
-
-    def is_image(self):
-        return os.path.isfile(self.get_path())
-
-    def is_sequence(self):
-        return False
-
-    def get_path(self):
-        names = self._product.references.mapped_names()
-        if not len(names):
-            return ""
-        return self._product.references.get_mapped(names[0]).get_path()
-
-    def get_first_last_fps(self):
-        return 0, 0, 0
-
-
 class Reference(flow.ThumbnailInfo, FileMixin):
 
     basename = flow.Param("")
@@ -122,7 +96,6 @@ class ProductTask(UserTask):
     TYPE = "Product Creation"
 
     _tasks = flow.Parent()
-    _thumbnail = flow.Child(TaskThumbnail)
     references = flow.Child(References).ui(inline_view=True, expanded=True)
 
     works = flow.Child(Works).ui(expanded=True)
@@ -138,8 +111,11 @@ class ProductTask(UserTask):
         cls.AVAILABLE_FILE_TYPES[file_type] = work_file_class
         return work_file_class
 
-    def get_thumbnail_object(self):
-        return self._thumbnail
+    def get_thumbnail_path(self):
+        names = self.references.mapped_names()
+        if not len(names):
+            return ""
+        return self.references.get_mapped(names[0]).get_path()
 
     def available_work_file_types(self):
         return self.AVAILABLE_FILE_TYPES
