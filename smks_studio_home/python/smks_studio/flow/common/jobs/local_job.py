@@ -437,6 +437,7 @@ class OrganLocalJob(LocalJob):
 class MayaLocalJob(LocalJob):
 
     _parent = flow.Parent(3)
+    _task = flow.Parent(2)
 
     log_filename = flow.Param('').ui(editable=False)
 
@@ -455,7 +456,10 @@ class MayaLocalJob(LocalJob):
         return log_path
 
     def get_environment_namespace(self):
-        return "Maya"
+        try:
+            return "Maya", self._task.get_environment_namespace()
+        except:
+            return "Maya"
 
     def submit(self):
         import smks_studio.flow.common.jobs.worker.maya_worker as maya_worker
