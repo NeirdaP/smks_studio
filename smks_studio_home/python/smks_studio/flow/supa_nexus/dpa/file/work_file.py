@@ -2,38 +2,14 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.action import BasicAction
-from smks_kabaret.utils import inherited
+from smks_kabaret.flow import SmksAction
+from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 
-
-class InitializeFileAction(BasicAction):
-    _file = flow.Parent()
-
-    asynchronous = flow.SessionParam(False).ui(editor='bool', label='Run as background task')
-
-    MESSAGE = "You are about to initialize %s.<br/>\nContinue ?"
-    CANCEL, OK = "Cancel", "Initialize"
-
-    @inherited
-    def get_settings(self):
-        return dict()
-
-    @inherited
-    def get_inputs(self):
-        return []
-
-    def get_buttons(self):
-        self.message.set(self.MESSAGE % self._file.path())
-        return self.BUTTONS
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        self._file.do_init(self.get_settings(), self.get_inputs(), self.asynchronous.get())
+from smks_studio.flow.supa_nexus.dpa.file.input import Input
+from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -61,21 +37,22 @@ class AvailableWorkType(flow.values.ChoiceValue):
         return self.choices_dict[self.get()]
 
 
-class AddWorkFileAction(BasicAction):
+class AddWorkAction(SmksAction):
 
     _files = flow.Parent()
     _task = flow.Parent(2)
+    _group = flow.Parent(4)
 
     type = flow.Param('', AvailableWorkType)
     filename = flow.Param('')
 
-    MESSAGE = 'Add new work:'
+    DEFAULT_MESSAGE = 'Add new work:'
     OK = 'Add'
 
     def __init__(self, parent, name):
-        super(AddWorkFileAction, self).__init__(parent, name)
-        if not self.filename.get():
-            self.filename.set(self._task.name())
+        super(AddWorkAction, self).__init__(parent, name)
+        self.filename.set('')
+        self.filename.set_default_value("%s_%s" % (self._group.name(), self._task.name()))
 
     def run(self, button):
         if button == self.CANCEL:
@@ -85,23 +62,129 @@ class AddWorkFileAction(BasicAction):
         self._task.touch()
 
 
-class WorkFiles(flow.Map, FolderMixin):
-
-    _parent = flow.Parent()
-    add_work_file = flow.Child(AddWorkFileAction)
+class WorkInputs(flow.Map):
 
     @classmethod
     def mapped_type(cls):
-        return File
+        return Input
+
+
+class WorkProducts(flow.Map):
+
+    @classmethod
+    def mapped_type(cls):
+        return Product
+
+
+# class WorkFileWrapper(flow.Object):
+#     _works = flow.Parent(2)
+#     _work = flow.Parent()
+#
+#     file = flow.Child(File).injectable(True)
+#
+#     def path(self):
+#         return self._works.path()
+
+
+class InitializeAction(SmksAction):
+
+    _work = flow.Parent()
+
+    DEFAULT_MESSAGE = 'Initialize:'
+    OK, FORCE = 'Initialize', 'Override'
+
+    def get_buttons(self):
+        path = self._work.file.path()
+        if os.path.isfile(path):
+            self.set_warning_message("The file %s already exists" % path, "Override it ?")
+            return [self.CANCEL, self.FORCE]
+        self.message.set("Initialize %r" % path)
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        return self._work.initialize()
+
+
+class EditFile(ActionMirror):
+
+    _work = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(EditFile, self).__init__(parent, name)
+        self.set_mirrored_action(self._work.file.get_edit_action())
+
+
+class Work(flow.Object, flow.InjectionProvider, FolderMixin):
+    _works = flow.Parent()
+    _task = flow.Parent(2)
+
+    basename = flow.Param("").ui(hidden=True).watched()
+
+    with flow.group("Actions"):
+        initialize_action = flow.Child(InitializeAction).ui(label="Initialize")
+        edit = flow.Child(EditFile)
+
+    with flow.group("Files"):
+        inputs = flow.Child(WorkInputs).ui(expanded=False)
+        file = flow.Child(File).injectable(True).ui(expanded=True)
+        products = flow.Child(WorkProducts).ui(expanded=False)
+
+    def __init__(self, parent, name):
+        super(Work, self).__init__(parent, name)
+        if self.file._basename.get() != self.basename.get():
+            self.file._basename.set(self.basename.get())
+
+    def child_value_changed(self, child_value):
+        if child_value is self.basename:
+            self.file._basename.set(self.basename.get())
+
+    def _injection_provider(self, slot_name, default_type):
+        return None
+
+    def initialize(self):
+        try:
+            os.makedirs(os.path.dirname(self.file.path()))
+        except OSError:
+            pass
+        with open(self.file.path(), 'w'):
+            pass
+
+    def path(self):
+        return self._works.path()
+
+    def summary(self):
+        return self.file.summary()
+
+    def get_settings(self):
+        return self._task.get_settings()
+
+
+class Works(flow.Map, FolderMixin):
+
+    _parent = flow.Parent()
+    add_work_file = flow.Child(AddWorkAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return Work
+
+    def path_basename(self):
+        return super(Works, self).path_basename().upper()
 
     def columns(self):
-        return ['Path', 'Type']
+        return ['Name', 'Type', 'Summary']
 
     def _fill_row_cells(self, row, item):
         from smks_studio.utils.python.string import titlelized
 
-        row['Path'] = os.path.relpath(item.path(), self._parent.path())
+        try:
+            row['Name'] = os.path.relpath(item.file.path(), self.path())
+        except:
+            row['Name'] = os.path.relpath(item.path(), self.path())
         row['Type'] = titlelized(item.__class__.__name__)
+        row['Summary'] = item.summary()
 
     def new_entry_name(self):
         id = len(self)
@@ -114,12 +197,13 @@ class WorkFiles(flow.Map, FolderMixin):
             basename = self._parent.name()
 
         current_files = self.mapped_items()
-        new_entry = super(WorkFiles, self).add(self.new_entry_name(), object_type)
-        new_entry._basename.set(basename)
+        new_entry = super(Works, self).add(self.new_entry_name(), object_type)
+        new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1
         for file in current_files:
             if file.path() == new_entry.path():
                 i = i + 1
-                new_entry._basename.set('%s%02d%s' % (basename, i, ext))
+                new_entry.basename.set('%s%02d%s' % (basename, i, ext))
+        new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
