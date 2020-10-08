@@ -1,0 +1,243 @@
+"""
+Admin module
+"""
+
+# lib imports
+import os
+
+# kabaret.flow imports
+
+import kabaret.flow as flow
+from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
+
+from smks_kabaret.flow import SmksObject
+
+# smks_studio.flow.organ imports
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.video import ConversionParameters
+
+from smks_studio.flow.common.file.reversion_file import ReversionSystem
+from smks_studio.flow.common.file.versa_file import VersaSystem
+
+from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
+from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
+
+
+class ProjectMonkeyPatch(File):
+    
+    _admin = flow.Parent()
+
+    edit = flow.Child(TextEditorsAction)
+    
+    def path_extension(self):
+        return 'py'
+    
+    def path_dirname(self):
+        return self._admin.project.get_tools_path()
+    
+    def apply(self):
+        script_filename = self.filename.get()
+        if not os.path.isfile(script_filename):
+            return
+        
+        namespace = dict(
+            __file__=script_filename,
+            project=self._admin.project
+        )
+        try:
+            exec(open(script_filename).read(), namespace, namespace)
+        except:
+            import traceback
+            traceback.print_exc()
+
+
+class AddExportPresetAction(flow.Action):
+
+    _presets = flow.Parent()
+
+    preset_name = flow.SessionParam("")
+
+    CANCEL, OK = "Cancel", "Add"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("New preset:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        preset = self._presets.add(self.preset_name.get())
+        return self.get_result(goto=preset.oid())
+
+
+class ConversionPresets(flow.Map):
+
+    add_preset = flow.Child(AddExportPresetAction)
+
+    def mapped_type(cls):
+        return ConversionParameters
+
+
+class InitializeProject(flow.Action):
+
+    _admin = flow.Parent()
+    CANCEL, OK = 'Cancel', 'I know what i\'m doing !'
+
+    def needs_dialog(self):
+        return True
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
+
+    def get_buttons(self):
+        self.message.set("You are about to initialize the project in the server. Are you sure to do that ?")
+        return [self.CANCEL, self.OK]
+
+    def _get_folders(self):
+        project = self.root().project()
+        return {
+            'WORK': project.get_work_path(),
+            'SYSTEM': project.get_system_path(),
+            'TOOLS': project.get_tools_path(),
+            'TOOLS/NUKE': project.get_nuke_project_tools_path(),
+            'AWAY': project.get_away_path(),
+            'REFS': project.get_refs_path(),
+            'PROD': project.get_prod_path(),
+            'MayaProjects': project.get_maya_project_path(),
+        }
+
+    def run(self, button):
+        if button != self.OK:
+            return
+        for directory in self._get_folders().values():
+            try:
+                os.makedirs(directory)
+            except OSError:
+                pass
+
+
+class ChooseImageAction(flow.Action):
+
+    _value = flow.Parent()
+    _project = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from qtpy import QtWidgets
+        picture = self._value.get()
+        filename = QtWidgets.QFileDialog.getOpenFileName(None, "Open Image", picture,
+                                                         "Image Files (*.png *.jpg *.bmp)")
+        if filename[0]:
+            self._value.set(filename[0])
+
+
+class ThumbnailValue(flow.values.StringValue, flow.values.SessionValue):
+    choose_image = flow.Child(ChooseImageAction).ui(label="Choose File...")
+
+
+class SessionProjectStatusChoiceValue(ProjectStatusChoiceValue):
+
+    def __init__(self, parent, name):
+        super(SessionProjectStatusChoiceValue, self).__init__(parent, name)
+        self._value = None
+
+    def set_default_value(self, value):
+        super(SessionProjectStatusChoiceValue, self).set_default_value(value)
+        self._value = value
+
+    def set(self, value):
+        self._value = value
+        self._mng._on_value_changed()
+        self.notify()
+
+    def get(self):
+        return self._value
+
+
+class HomeSettings(SmksObject):
+    color = flow.SessionParam('').watched()
+    thumbnail = flow.Param('', ThumbnailValue).watched()
+    status = flow.Param('WIP', SessionProjectStatusChoiceValue).watched()
+
+    def __init__(self, parent, name):
+        super(HomeSettings, self).__init__(parent, name)
+        flow_cmds = self.root().session().cmds.Flow
+        project_name = self.root().project().name()
+
+        try:
+            project = flow_cmds.get_project(project_name)
+        except AttributeError:
+            pass
+        else:
+            self.status.set_default_value(project['status'])
+            self.thumbnail.set_default_value(project['settings'].get('thumbnail', ''))
+            self.color.set_default_value(project['settings'].get('color', ''))
+
+    def child_value_changed(self, child_value):
+        flow_cmds = self.root().session().cmds.Flow
+        project_name = self.root().project().name()
+        if child_value is self.status:
+            flow_cmds.update_project_info(project_name, dict(status=self.status.get()))
+        elif child_value is self.thumbnail:
+            flow_cmds.update_project_info(project_name, dict(settings=dict(thumbnail=self.thumbnail.get())))
+        elif child_value is self.color:
+            flow_cmds.update_project_info(project_name, dict(settings=dict(color=self.color.get())))
+
+
+class VersioningSystemChoice(flow.values.ChoiceValue):
+
+    REVERSION, VERSA = 'Reversion/Fuse', 'Versa'
+
+    CHOICES = [REVERSION, VERSA]
+
+    DEFAULT = REVERSION
+
+
+class VersioningSettings(SmksObject):
+
+    system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
+    reversion_system = flow.Child(ReversionSystem)
+    versa_system = flow.Child(VersaSystem)
+
+
+class ProdTrackerClientChoice(flow.values.ChoiceValue):
+    AQUARIUM, KITSU = 'Aquarium', 'Kitsu'
+    CHOICES = [AQUARIUM, KITSU]
+    DEFAULT = KITSU
+
+
+class ProdTrackerSettings(SmksObject):
+
+    system = flow.Param(VersioningSystemChoice.DEFAULT, ProdTrackerClientChoice)
+    aquarium = flow.Child(AquariumClient)
+    kitsu = flow.Child(KitsuClient)
+
+
+class Admin(SmksObject):
+
+    ICON = 'settings'
+
+    project = flow.Parent()
+
+    home_settings = flow.Child(HomeSettings)
+    initialize_project = flow.Child(InitializeProject)
+    conversion_presets = flow.Child(ConversionPresets)
+    versioning_system = flow.Child(VersioningSettings)
+    production_tracker = flow.Child(ProdTrackerSettings)
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
