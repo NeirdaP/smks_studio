@@ -87,7 +87,10 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self._on_updated()
 
     def get_edited_value(self):
-        return self._path_line_edit.text()
+        try:
+            return eval(self._path_line_edit.text().replace('\\', "\\\\"))
+        except Exception:
+            return self._path_line_edit.text()
 
     def _show_edited(self):
         self._path_line_edit.setProperty('edited', True)

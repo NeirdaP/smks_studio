@@ -20,80 +20,36 @@ bl_info = {
 
 
 def install_kabaret_client():
-    import bpy
+    from blender_session.session import BlenderEmbeddedSession
 
-    from kabaret.app.session import KabaretSession
-
-    class SmksBlenderSession(KabaretSession):
-
-        class EventThread(Thread):
-
-            def __init__(self, session, tick_every_ms):
-                super(SmksBlenderSession.EventThread, self).__init__()
-                self._session = session
-                self._interval = tick_every_ms/1000.0
-                self._continue = True
-
-            def stop(self):
-                self._continue = False
-
-            def run(self) -> None:
-                import time
-                while self._continue:
-                    self._session.tick()
-                    time.sleep(self._interval)
-                    try:
-                        bpy.context.scene
-                    except:
-                        break
+    class SmksBlenderSession(BlenderEmbeddedSession):
 
         @classmethod
         def get_context_oid(cls):
             return os.environ.get('KABARET_CONTEXT_OID')
 
-        def __init__(self, session_name='Kabaret', tick_every_ms=100):
-            super(SmksBlenderSession, self).__init__(session_name)
-            self.main_window_manager = None
-            self._event_thread = self.EventThread(self, tick_every_ms)
-            self.show_view_action = None
-            self.blender_properties = {}
+        def __init__(self, session_name='Kabaret'):
+            import kabaret
 
-        def __del__(self):
-            if self._event_thread.is_alive():
-                self.close()
-
-        def close(self):
-            self._event_thread.stop()
-            self._event_thread.join(1)
-            super(SmksBlenderSession, self).close()
-
-        def register_view_types(self):
-            pass
-
-        def create_view(self, **kwargs):
-            pass
+            super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name)
+            kabaret.session = self
+            print("Kabaret session registered with Context %s" % self.home_oid)
 
         def _context_load(self):
+            logger = logging.getLogger("kabaret.smks_studio.blender")
             context_oid = self.get_context_oid()
-            logging.getLogger("kabaret.smks_studio.blender").info("Context %r loading" % context_oid)
+            logger.info("Context %r loading" % context_oid)
             try:
                 self.cmds.Flow.call(context_oid, "load", [], dict())
             except Exception:
                 import traceback
-                logging.getLogger("kabaret.smks_studio.blender")\
-                    .info("Context %r loading failed:\n%s" % (context_oid, traceback.format_exc()))
+                logger.info("Context %r loading failed:\n%s" % (context_oid, traceback.format_exc()))
             else:
-                logging.getLogger("kabaret.smks_studio.blender").info("Context %r loaded" % context_oid)
+                logger.info("Context %r loaded" % context_oid)
 
         def start(self):
+            super(SmksBlenderSession, self).start()
             self._context_load()
-
-        def _on_cluster_connected(self):
-            super(SmksBlenderSession, self)._on_cluster_connected()
-            self.dispatch_event(
-                'cluster_connection',
-                cluter_name=self._cluster_actor.get_cluster_name()
-            )
 
         def log(self, context, *words):
             if 'cluster' in context.lower():

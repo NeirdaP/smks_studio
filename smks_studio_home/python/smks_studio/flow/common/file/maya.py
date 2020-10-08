@@ -24,6 +24,9 @@ class MayaScene(File):
     def path_extension(self):
         return 'ma'
 
+    def get_edit_action(self):
+        return self.maya_edit
+
 
 class MayaEdits(File):
     

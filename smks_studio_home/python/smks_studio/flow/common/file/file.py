@@ -1138,6 +1138,9 @@ class File(Versionable, FileMixin):
                     result.append((file, start, end, matched_product[1].replace('\\', '/'), matched_product[4]))
         return result
 
+    def get_edit_action(self):
+        return None
+
     def list_dependencies(self):
         import re
         import logging
@@ -1694,9 +1697,12 @@ class Folder(Versionable, FolderMixin):
 
         vs_system = self.root().project().versioning_system()
         head_version = vs_system.get_head_version()
+        valid_version = vs_system.get_valid_version()
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
+            if also_validate:
+                vs_system.add_version_to_version(self, valid_version, head_version)
         else:
             vs_system.publish(self, message or "New Version", also_validate)
 

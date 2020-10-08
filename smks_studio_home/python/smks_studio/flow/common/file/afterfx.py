@@ -58,6 +58,9 @@ class AfterFXScript(File):
 
     SEQ_MATCHER = None
 
+    def get_edit_action(self):
+        return self.edit
+
     def path_extension(self):
         return 'aep'
 

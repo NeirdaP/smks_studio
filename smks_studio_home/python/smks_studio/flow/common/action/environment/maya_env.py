@@ -581,7 +581,7 @@ class MayaEnvironment(Environment):
             self.project_tools_path.set(project.get_tools_path().replace('\\', '/'))
         elif child_value is self.maya_project_path:
             project = self.root().project()
-            self.maya_project_path.set(project.get_maya_project_path().replace('\\', '/'))
+            self.maya_project_path.set(os.path.join(project.get_away_path(), 'MayaProjects').replace('\\', '/'))
         elif child_value is self.user_away_path:
             project = self.root().project()
             self.user_away_path.set(project.get_user_away_path().replace('\\', '/'))

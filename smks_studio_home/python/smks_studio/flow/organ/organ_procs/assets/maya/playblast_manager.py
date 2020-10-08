@@ -593,6 +593,13 @@ class PlayBlastManager(object):
         v_offset = maya.cmds.getAttr(camera + '.verticalFilmOffset')
 
         messages = []
+        if isinstance(overscan, list):
+            overscan = overscan[0]
+        if isinstance(h_offset, list):
+            h_offset = h_offset[0]
+        if isinstance(v_offset, list):
+            v_offset = v_offset[0]
+
         if (overscan - 1) > 0.2:
             messages.append("The camera overscan is set to %r" % overscan)
         if abs(h_offset) > 0.2:

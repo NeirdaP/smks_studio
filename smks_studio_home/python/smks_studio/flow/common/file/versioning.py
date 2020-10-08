@@ -284,9 +284,9 @@ class VersioningSystem(SmksObject):
                 else:
                     text[0] = "<font color='#9BA'> Available</font>"
                     if not self.is_validated(file):
-                        text[0] += "<br/>\n<font color='#F85'> Last version not validated.</font>"
+                        text[0] += "<br/><font color='#F85'> Last version not validated.</font>"
                     else:
-                        text[0] += "<br/>\n<font color='#5F8'> Valid.</font>"
+                        text[0] += "<br/><font color='#5F8'> Valid.</font>"
         sum_up = '<table><tr>'
 
         if image:

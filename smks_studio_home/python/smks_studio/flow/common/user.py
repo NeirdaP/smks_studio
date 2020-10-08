@@ -1,5 +1,6 @@
 import os
 import hashlib
+import logging
 import collections
 from six import string_types as basestring
 
@@ -445,6 +446,9 @@ class AssignedTasks(flow.DynamicMap):
             except (flow.MappedNameError, flow.MissingChildError, flow.MissingRelationError):
                 oids.remove(oid)
                 error = True
+            except Exception:
+                import traceback
+                logging.getLogger("kabaret.smks_studio.user").error(traceback.format_exc())
             else:
                 task = source_object._mng.parent
                 if task:

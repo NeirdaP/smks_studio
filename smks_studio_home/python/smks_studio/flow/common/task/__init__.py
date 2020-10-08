@@ -3,6 +3,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
+from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType
 
@@ -14,6 +15,7 @@ class SetTodoAction(flow.action.ChoiceValueSetAction):
 
     def run(self, button):
         self._choice_value.set(TaskStatusValue.TODO)
+        self._choice_value.touch()
 
 
 class SetInProgressAction(flow.action.ChoiceValueSetAction):
@@ -93,55 +95,72 @@ class Planning(SmksObject):
         self._updating = False
 
 
+class TaskThumbnail(flow.ThumbnailInfo):
+
+    _task = flow.Parent()
+
+    def is_resource(self):
+        return False
+
+    def get_resource(self):
+        return None
+
+    def is_image(self):
+        return os.path.isfile(self.get_path())
+
+    def is_sequence(self):
+        return False
+
+    def get_path(self):
+        return self._task.get_thumbnail_path()
+
+    def get_first_last_fps(self):
+        return 0, 0, 0
+
+
 class Task(SmksObject, FolderMixin):
 
     TYPE = "Standard"
 
-    _thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
+    _thumbnail = flow.Child(TaskThumbnail)
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
     _comment = flow.Param("").ui(editor="textarea")
-    thumbnail_path = flow.Param("P:\\DEV\\NewPipeTest").ui(hidden=True)
     planning = flow.Child(Planning)
 
     def title(self):
         from smks_studio.utils.python.string import titlelized
         return titlelized(self.name())
 
+    def get_context_node(self):
+        return self
+
+    def get_thumbnail_object(self):
+        return self._thumbnail
+
+    def get_thumbnail_path(self):
+        return ""
+
     def compute_child_value(self, child_value):
         if child_value is self.head:
-            head = ["<div>"]
-            thumb = self.thumbnail_path.get()
+            head = ["<table cellspacing=10><tr>"]
+            thumb = self.get_thumbnail_path()
             if os.path.isfile(thumb):
-                head.append("<img src=\"%s\" float='left'></img>" % thumb)
-            head.append("<font style=\"font-size:16px\">%s</font>" % self.title())
-            head.append("</div>")
-            head.append("<div><font style=\"font-size:14px\">Status: <font color='%s'>%s</font></font></div>" %
-                        (self.status.get_status_color(), self.status.get()))
+                head.append("<td valign=middle><img src=\"%s\" height=100></img></td>" % thumb)
+            head.append("<td valign=middle>"
+                        "<font style=\"font-size:16px\">%s</font><br/>"
+                        "<font style=\"font-size:14px; margin-left:50px\" color='%s'>%s</font>"
+                        "</td>" %
+                        (self.title(), self.status.get_status_color(), self.status.get()))
             if self._comment.get():
-                head.append("<p><font style=\"font-size:12px\">%s</font></p>" %
+                head.append("<br/><font style=\"font-size:12px\">%s</font>" %
                             (self._comment.get()))
-            head.append("<p><font style=\"font-size:12px\">%s</font></p>" %
+            head.append("<br/><font style=\"font-size:12px\">%s</font>" %
                         (self.path()))
+            head.append("</tr></table>")
             self.head.set('\n'.join(head))
             return
-        if child_value == self._thumbnail:
-            self._thumbnail.set(self._get_thumbnail_path())
-            return
         return super(Task, self).compute_child_value(child_value)
-
-    def _get_thumbnail_path(self):
-        import tempfile
-
-        path = self.thumbnail_path.get()
-        if path:
-            if os.path.isfile(path) or path.endswith(".png"):
-                return path
-            if not os.path.isdir(path):
-                os.makedirs(path)
-        tmpfile = tempfile.NamedTemporaryFile(prefix=self.name(), suffix='_thumbnail.png', dir=path or None)
-        self.thumbnail_path.set(tmpfile.name)
-        return self.thumbnail_path.get()
 
     def get_task_duration(self):
         return self.planning.duration.get()
@@ -178,3 +197,9 @@ class Task(SmksObject, FolderMixin):
 
     def get_user(self, name):
         raise NotImplementedError()
+
+    def get_settings(self):
+        get_settings = find_attr_in_parents(self, "get_settings")
+        if get_settings:
+            return get_settings()
+        return dict()

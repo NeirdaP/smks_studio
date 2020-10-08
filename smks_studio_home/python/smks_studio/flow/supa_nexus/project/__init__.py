@@ -20,12 +20,7 @@ def register_work_files():
     from smks_studio.flow.common.file import (
         maya, nuke, afterfx, photoshop, krita, blender
     )
-    ProductTask.register_work_file_class(maya.MayaScene)
-    ProductTask.register_work_file_class(blender.BlenderScene)
-    ProductTask.register_work_file_class(nuke.NukeScript)
-    ProductTask.register_work_file_class(afterfx.AfterFXScript)
-    ProductTask.register_work_file_class(photoshop.PhotoshopDocument)
-    ProductTask.register_work_file_class(krita.KritaDocument)
+    pass
 
 
 class Productions(Tasks):
@@ -64,7 +59,7 @@ class NexusProject(SmksProject):
         super(NexusProject, self).__init__(parent, name)
         register_work_files()
         # self.aquarium = AquariumClient()
-        # self.aquarium.connect("https://supamonks.fatfish.app", "steeve@supamonks.com", "supamonk09,")
+        # self.aquarium.connect("https://api-supamonks.fatfish.app", "steeve@supamonks.com", "supamonk09,")
 
     def versioning_system(self):
         system_choice = self.admin.versioning_system.system

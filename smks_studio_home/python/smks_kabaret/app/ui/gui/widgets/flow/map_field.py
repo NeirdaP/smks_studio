@@ -1,5 +1,9 @@
-import six
-import logging
+import hashlib
+import functools
+import os
+
+from six import string_types as basestring
+
 from qtpy import QtWidgets, QtGui, QtCore
 
 from kabaret.app.ui.gui.widgets.flow.map_field import MapField, MapFieldFilterLineEdit, MapFieldTree
@@ -7,6 +11,218 @@ from kabaret.app.ui.gui.widgets.flow.flow_field import FormField, ObjectSummary
 from kabaret.app.ui.gui.widgets import event_filters
 
 from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
+
+
+def make_color(name):
+    name = name.encode()
+    max = (2 ** 32)
+    r = int(hashlib.sha1(name).hexdigest(), 16) % max
+    g = int(hashlib.sha224(name).hexdigest(), 16) % max
+    b = int(hashlib.sha256(name).hexdigest(), 16) % max
+    max = float(max - 1)
+    return int(255 * r / max), int(150 * g / max), int(230 * b / max)
+
+
+class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
+
+    def initStyleOption(self, option, index):
+        super(HtmlMapItemDelegate, self).initStyleOption(option, index)
+        option.text = index.data().replace('\n', '<br/>')
+
+    def paint(self, painter, option, index):
+        options = QtWidgets.QStyleOptionViewItem(option)
+        self.initStyleOption(options, index)
+        doc = QtGui.QTextDocument()
+        doc.setHtml("<div style='vertical-align: middle;'>%s</div>" % options.text)
+
+        style = options.widget.style() if options.widget else QtWidgets.QApplication.style()
+        options.text = ''
+        style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, options, painter, options.widget)
+
+        painter.save()
+        margin_x, margin_y = 5, 0
+        if options.icon and not options.icon.isNull():
+            margin_x += style.pixelMetric(QtWidgets.QStyle.PM_ListViewIconSize)
+        painter.translate(options.rect.left()+margin_x, options.rect.top()+margin_y)
+        doc.drawContents(painter, QtCore.QRect(0, 0, options.rect.width()-margin_x, options.rect.height()-margin_y))
+        painter.restore()
+        # super(HtmlMapItemDelegate, self).paint(painter, option, index)
+
+    def sizeHint(self, option, index):
+        size = super(HtmlMapItemDelegate, self).sizeHint(option, index)
+        doc = QtGui.QTextDocument()
+        doc.setHtml(index.data().replace('\n', '<br/>'))
+        return size.expandedTo(doc.size().toSize())
+
+
+class SmksMapFieldTree(MapFieldTree):
+
+    def __init__(self, field, parent):
+        super(SmksMapFieldTree, self).__init__(field, parent)
+        self._size_hint = QtCore.QSize()
+        self._items = set()
+        self._delegate = HtmlMapItemDelegate()
+        self.setItemDelegate(self._delegate)
+
+    def setSizeHint(self, *args):
+        if isinstance(args[0], QtCore.QSize):
+            self._size_hint = args[0]
+        elif len(args) >= 2:
+            self._size_hint = QtCore.QSize(args[0], args[1])
+
+    def sizeHint(self):
+        return self._size_hint if (not self._size_hint.isNull() and self._size_hint.isValid())\
+            else super(SmksMapFieldTree, self).sizeHint()
+
+    def set_items(self, items):
+        self._items = set([oid for (oid, row) in items])
+        super(SmksMapFieldTree, self).set_items(items)
+
+
+class SmksMapInlineItem(QtWidgets.QPushButton):
+
+    def __init__(self, oid, row, parent):
+        super(SmksMapInlineItem, self).__init__(parent)
+        self.oid = oid
+        self._row = dict()
+        self.color = QtGui.QColor(*make_color(self.oid.rsplit('/', 1)[-1]))
+        self.color = QtGui.QColor.fromHsl(self.color.hue(), 75, 100)
+        self.update_row(row)
+
+    def get_activate_oid(self, col):
+        style = self._row.get('_style', {})
+        return style.get('activate_oid', None)
+
+    def update_row(self, row):
+        self._row = row
+        style = row["_style"]
+        label = '\n'.join([value for value in row.values() if isinstance(value, basestring)])
+        self.setText(label)
+        color = style.get("color")
+        if color:
+            self.color = QtGui.QColor(*color)
+
+        parent = self.parent()
+        session = parent.session
+
+        thumbnail = session.cmds.Flow.get_thumbnail_info(self.oid)
+
+        style_css = dict({
+            "text-align": "center",
+            "background-color": "#%s" % hex(self.color.rgb())[2:],
+        })
+
+        if thumbnail and thumbnail["is_image"] and thumbnail["path"]:
+            path = thumbnail["path"]
+            if os.path.isfile(path):
+                style_css["border-image"] = "url(%r)" % path.replace('\\', '/')
+        else:
+            icon = style.get("icon")
+            if icon:
+                self.setIcon(parent.field._get_icon(icon))
+        self.setStyleSheet("QPushButton {%s}" % ";".join("%s: %s" % (key, value) for key, value in style_css.items()))
+
+
+class SmksMapFieldInline(QtWidgets.QScrollArea):
+
+    itemClicked = QtCore.Signal(SmksMapInlineItem, int)
+
+    def __init__(self, field, parent):
+        super(SmksMapFieldInline, self).__init__(parent)
+
+        self.field = field
+        self.session = field.session
+
+        self._size_hint = QtCore.QSize()
+        self._main_widget = QtWidgets.QWidget(self)
+        self._main_layout = QtWidgets.QHBoxLayout(self._main_widget)
+        self._main_layout.setContentsMargins(0, 0, 0, 0)
+        self._main_widget.setLayout(self._main_layout)
+        self.setWidget(self._main_widget)
+
+        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+
+        self._items = dict()
+
+    def apply_options(self, options):
+        pass
+
+    def has_item(self, oid):
+        return oid in self._items
+
+    def selectedItems(self):
+        return []
+
+    def itemAt(self, pos):
+        for item in self._items.values():
+            if item.geometry().contains(pos):
+                return item
+        return None
+
+    def _get_thumbnail(self, icon_name, resource_folder='icons.flow'):
+        from kabaret.app import resources
+        if isinstance(icon_name, basestring):
+            icon_ref = (resource_folder, icon_name)
+        else:
+            icon_ref = icon_name
+        try:
+            icon = resources.get(*icon_ref)
+        except resources.NotFoundError as err:
+            self.session.log_debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
+            return None
+        return icon
+
+    def resizeEvent(self, event):
+        size = self.size()
+        button_size = size.height() * 0.95
+        for item in self._items.values():
+            item.setFixedSize(button_size, button_size)
+        self._main_widget.resize(len(self._items) * (button_size+10), button_size)
+
+    def set_items(self, items):
+        size = self.size()
+        button_size = size.height() * 0.95
+        for item in items:
+            oid, info = item
+            button = SmksMapInlineItem(oid, info, self)
+            button.setFixedSize(button_size, button_size)
+            button.clicked.connect(functools.partial(self.itemClick, button))
+
+            self._main_layout.addWidget(button)
+            self._items[oid] = button
+
+        self._main_widget.resize(len(self._items) * (button_size+10), button_size)
+
+    def itemClick(self, button):
+        self.itemClicked.emit(button, 0)
+
+    def get_item(self, oid):
+        return self._items.get(oid)
+
+    def set_columns(self, columns):
+        pass
+
+    def clear(self):
+        if self._main_layout.count():
+            child = self._main_layout.takeAt(0)
+            while child:
+                self._main_layout.removeItem(child)
+                child = self._main_layout.takeAt(0)
+        self._items = dict()
+
+    def setSizeHint(self, *args):
+        if isinstance(args[0], QtCore.QSize):
+            self._size_hint = args[0]
+        elif len(args) >= 2:
+            self._size_hint = QtCore.QSize(args[0], args[1])
+
+    def sizeHint(self):
+        if not self._size_hint.isNull() and self._size_hint.isValid():
+            return self._size_hint
+        size = super(SmksMapFieldInline, self).sizeHint()
+        if size.height() < 100:
+            size.setHeight(100)
+        return size
 
 
 class _SmksMapField(FormField):
@@ -29,6 +245,7 @@ class SmksMapField(MapField):
     def __init__(self, parent, session, oid, ui_config=None):
         self._summary = None
         self._item_menu = None
+        self._filter_edit = None
         super(SmksMapField, self).__init__(parent, session, oid, ui_config)
 
     def build(self):
@@ -55,11 +272,20 @@ class SmksMapField(MapField):
         self._summary.load_summary(self.oid)
         top_lo.addWidget(self._summary)
         top_lo.addStretch()
+        if self.ui_config.get('show_filter', False):
+            self._filter_edit = MapFieldFilterLineEdit(top_w, self)
+            self._filter_edit.setVisible(False)
+            self._filter_edit.setPlaceholderText("Filter...")
+            top_lo.addWidget(self._filter_edit)
 
         self.setIcon(0, self._get_config_icon())
         self.setText(0, self._label)
         self.setItemWidget(1, top_w)
         self.show_may_have_children()
+
+    def apply_filter(self, filter):
+        if self._map_tree:
+            self._map_tree.apply_filter(filter)
 
     def build_children(self):
         tree = self.treeWidget()
@@ -74,36 +300,42 @@ class SmksMapField(MapField):
         lo.setSpacing(0)
         w.setLayout(lo)
 
-        self._map_tree = MapFieldTree(self, None)
-        self._map_tree.itemDoubleClicked.connect(
-            self._on_mapped_double_clicked
-        )
-        self._map_tree.customContextMenuRequested.connect(
-            self._on_mapped_context_menu
-        )
-        self._map_tree.installEventFilter(
-            event_filters.IgnoreMouseButton(self._map_tree)
-        )
-        self._map_tree.viewport().installEventFilter(
-            event_filters.IgnoreMouseButton(self._map_tree)
-        )
+        if self.ui_config.get("inline_view", False):
+            self._map_tree = SmksMapFieldInline(self, None)
+            self._map_tree.itemClicked.connect(
+                self._on_mapped_double_clicked
+            )
+            self._map_tree.customContextMenuRequested.connect(
+                self._on_mapped_context_menu
+            )
+        else:
+            self._map_tree = SmksMapFieldTree(self, None)
+
+            self._map_tree.itemDoubleClicked.connect(
+                self._on_mapped_double_clicked
+            )
+            self._map_tree.customContextMenuRequested.connect(
+                self._on_mapped_context_menu
+            )
+            self._map_tree.installEventFilter(
+                event_filters.IgnoreMouseButton(self._map_tree)
+            )
+            self._map_tree.viewport().installEventFilter(
+                event_filters.IgnoreMouseButton(self._map_tree)
+            )
 
         self._map_tree.apply_options(self.ui_config)
-
-        if self.ui_config.get('show_filter', False):
-            fle = MapFieldFilterLineEdit(w, self._map_tree)
-            fle.setVisible(True)
-            fle.setPlaceholderText("Filter...")
-            w.layout().addWidget(fle)
 
         lo.addWidget(self._map_tree)
 
         default_height = self.ui_config.get('default_height')
         if default_height:
-            w.setFixedHeight(default_height)
+            self._map_tree.setSizeHint(999, default_height)
 
         self.addChild(_SmksMapField(self, w))
         self.addChild(SmksSpaceField(self, 15))
+        if self._filter_edit:
+            self._filter_edit.show()
         self.update_content()
 
     def _on_mapped_context_menu(self, point):

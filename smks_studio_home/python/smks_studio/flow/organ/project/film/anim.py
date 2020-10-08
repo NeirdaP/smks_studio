@@ -65,7 +65,7 @@ class InitRumbaSceneJob(OrganLocalJob):
         param_dict = {
             "override": self.override.get(),
             "montage_range": [first, last],
-            "asset": asset_infos,
+            "assets": asset_infos,
             "alembics_input": alembics,
             "settings": maya_settings
         }

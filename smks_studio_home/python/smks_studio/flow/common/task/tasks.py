@@ -1,6 +1,7 @@
 from kabaret import flow
 
 from smks_kabaret.flow import SmksMap
+from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.file.path import FolderMixin
 
@@ -59,6 +60,7 @@ class AddTask(flow.Action):
             for task_name in task_names:
                 if tasks.has_mapped_name(task_name):
                     self.message.set("<font color='orange'>%r already exists</font>" % task_name)
+                    return self.get_result(close=False)
                 else:
                     task = tasks.add(self.task_name.get(), self.task_type.get_task_type())
                 tasks.touch()
@@ -71,12 +73,33 @@ class AddTask(flow.Action):
             return self.get_result(close=False)
 
 
+class ToggleShowDoneAction(flow.Action):
+
+    _tasks = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._tasks._show_done = not self._tasks._show_done
+        self._tasks.touch()
+
+    def _fill_ui(self, ui):
+        ui['label'] = "Show Done" if not self._tasks._show_done else "Hide Done"
+        ui['icon'] = "show" if not self._tasks._show_done else "hide"
+
+
 class Tasks(SmksMap, FolderMixin):
 
     _parent = flow.Parent()
     _tasks_group = flow.Parent(2)
 
+    toggle_show_done = flow.Child(ToggleShowDoneAction)
     add_task = flow.Child(AddTask)
+
+    def __init__(self, parent, name):
+        super(Tasks, self).__init__(parent, name)
+        self._show_done = False
 
     @classmethod
     def mapped_type(cls):
@@ -104,6 +127,15 @@ class Tasks(SmksMap, FolderMixin):
 
     def columns(self):
         return ['Title', 'Type', 'Status', 'Remaining', 'Date']
+
+    def rows(self):
+        page_num = self.current_page_num()
+        page_size = self.page_size()
+        rows = []
+        for item in self.mapped_items(page_num, page_size):
+            if self._show_done or item.status.get() != item.status.DONE:
+                rows.append(self.row(item))
+        return rows
 
     def _fill_row_cells(self, row, task):
         from time import strftime, gmtime, time
@@ -142,6 +174,12 @@ class Tasks(SmksMap, FolderMixin):
 
     def get_user(self, name):
         raise NotImplementedError()
+
+    def get_settings(self):
+        get_settings = find_attr_in_parents(self, "get_settings")
+        if get_settings:
+            return get_settings()
+        return dict()
 
 
 class TasksGroupTask(Task):
