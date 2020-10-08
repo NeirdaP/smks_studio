@@ -21,3 +21,6 @@ class NukeScript(File):
 
     def path_extension(self):
         return 'nk'
+
+    def get_edit_action(self):
+        return self.nuke_edit
