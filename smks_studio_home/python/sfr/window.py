@@ -1,4 +1,5 @@
 import os
+import functools
 
 from qtpy import QtWidgets, QtGui, QtCore
 
@@ -196,7 +197,7 @@ class Window(QtWidgets.QMainWindow):
         file_viewers.addWidget(self.destination_viewer)
         return file_viewers
 
-    def process_cloning(self):
+    def process_cloning(self, close_after_cloning):
         import time
         import shutil
 
@@ -218,7 +219,7 @@ class Window(QtWidgets.QMainWindow):
                         else:
                             fs.close()
                             raise RuntimeError("Cannot process replacement in %r" % source.path)
-                except (UnicodeError, OSError) as e:
+                except (UnicodeError, OSError, RuntimeError) as e:
                     print(str(e))
                     try:
                         print("Copy without replacement")
@@ -227,11 +228,18 @@ class Window(QtWidgets.QMainWindow):
                         print(str(e))
                 except Exception as e:
                     print(str(e))
-            time.sleep(0.3)  # let the time to abort if wanted
+            if i % 3 == 0:
+                time.sleep(0.7)  # let the time to abort if wanted
+            else:
+                time.sleep(0.2)  # let the time to abort if wanted
             i = i + 1
         self.progress_bar.setLabelText("Saving Files...")
         self.set_progress(0.99)
         QtWidgets.QMessageBox.information(self, "Success", "Success !")
+        time.sleep(4)
+        if close_after_cloning:
+            self.close()
+            QtWidgets.QApplication.instance().exit(0)
         return True
 
     def set_progress(self, progress):
@@ -273,9 +281,7 @@ class Window(QtWidgets.QMainWindow):
         button = msg_box.exec_()
         if not button or button == QtWidgets.QMessageBox.Rejected:
             return
-        if self.process_cloning():
-            QtWidgets.QApplication.instance().exit(0)
-            return
+        QtCore.QTimer.singleShot(20, functools.partial(self.process_cloning, True))
 
     def _handle_reject(self):
         QtWidgets.QApplication.instance().exit(1)

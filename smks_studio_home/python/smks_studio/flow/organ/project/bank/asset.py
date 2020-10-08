@@ -339,6 +339,11 @@ class GrabAction(CloneAction):
                         continue
                     if os.path.splitext(basename)[-1] in ('.db', ):
                         continue
+                    dirname = os.path.basename(os.path.dirname(file))
+                    if 'WIP' in dirname:
+                        continue
+                    if dirname.startswith('.'):
+                        continue
                     file_path = os.path.join(root, file)
                     rel_path = replacer.sub(dst_name, os.path.relpath(file_path, src_maps_path))
                     paths.append((file_path, os.path.join(dst_maps_path, rel_path)))

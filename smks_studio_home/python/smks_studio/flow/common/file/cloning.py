@@ -92,9 +92,9 @@ class CloneAction(flow.Action):
         logger = logging.getLogger('kabaret.smks_studio.cloning')
 
         if self.publish_and_validate_after_clone.get():
-            for destination in destinations:
+            for source, destination in zip(sources, destinations):
                 try:
-                    destination.publish.run(destination.publish.ok)
+                    destination.do_publish("Cloned from %s" % source, True)
                 except AttributeError as e:
                     logger.debug("Error with %s: %s" % (destination.path_basename(), str(e)))
 

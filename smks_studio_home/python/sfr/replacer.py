@@ -48,7 +48,7 @@ def process_cloning(data):
                     else:
                         fs.close()
                         raise RuntimeError("Cannot process replacement in %r" % source.path)
-            except (UnicodeError, OSError) as e:
+            except (UnicodeError, OSError, RuntimeError) as e:
                 print(str(e))
                 try:
                     print("Copy without replacement")
