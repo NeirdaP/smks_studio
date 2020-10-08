@@ -13,6 +13,11 @@ class ActionsMenu(QtWidgets.QMenu):
 
     NO_GROUP = "_None_"
 
+    def __init__(self, *args):
+        super(ActionsMenu, self).__init__(*args)
+        self._actions = dict()
+        self.setMinimumWidth(150)
+
     def event(self, event):
         if event.type() == QtCore.QEvent.ToolTip:
             tooltip = self.activeAction().toolTip() if self.activeAction() else ''
@@ -62,6 +67,7 @@ class ActionsMenu(QtWidgets.QMenu):
                 action.triggered.connect(functools.partial(action_callback, action_oid))
 
             actions[group].append(action)
+            self._actions[action_oid] = action
 
         if self.NO_GROUP in actions:
             for action in actions[self.NO_GROUP]:
@@ -86,6 +92,27 @@ class ActionsMenu(QtWidgets.QMenu):
                 result.append(action)
                 menu.addAction(action)
         return result
+
+    def update_actions(self, actions_info):
+        for index, group, path, data in actions_info:
+            action_oid = data['oid']
+            action = self._actions.get(action_oid)
+            if not action:
+                continue
+            ui = data.get('ui', {})
+            label = ui.get('label')
+            if not label:
+                label = ' '.join(word.title() for word in path[-1].split('_'))
+
+            icon_ref = data.get('action_icon') or 'action'
+            if isinstance(icon_ref, six.string_types):
+                icon_ref = ('icons.flow', icon_ref)
+
+            action.setIcon(resources.get_icon(icon_ref))
+            action.setText(label)
+            action.setEnabled(ui.get('enabled', True))
+            action.setToolTip(ui.get('tooltip', ''))
+            action.setStatusTip(ui.get('tooltip', ''))
 
 
 class SmksActionsMenuButton(QtWidgets.QToolButton):
@@ -124,6 +151,9 @@ class SmksActionsMenuButton(QtWidgets.QToolButton):
         if len(actions_info) != len(self._actions_info):
             self._actions_info = actions_info
             menu.load_actions(actions_info, self._action_callback)
+        else:
+            menu.update_actions(actions_info)
+
         menu.move(event.pos())
         menu.setMinimumWidth(QtGui.QFontMetrics(self.font()).width("Long Action Name")*1.5)
         menu.exec_(self.mapToGlobal(event.pos()))
