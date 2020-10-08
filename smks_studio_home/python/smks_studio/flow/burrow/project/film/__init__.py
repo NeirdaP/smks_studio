@@ -13,10 +13,6 @@ from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import ImageSettings
 
 from smks_studio.flow.common.file.path import FolderMixin
-from .shared_vrak import SharedVraks
-from .sequence import Sequences, PrintSequences
-
-
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 
@@ -84,19 +80,16 @@ class Film(SmksObject, FolderMixin):
 
     project = flow.Parent(2)
     
-    sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
+    # sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
-
-    with flow.group("Extra Files"):
-        shared_vrak = flow.Child(SharedVraks)
-        # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
 
     def get_settings(self):
         return self.settings
 
 
 class PrintFilm(Film):
-    sequences = flow.Child(PrintSequences).ui(expanded=True)
+    pass
+    # sequences = flow.Child(PrintSequences).ui(expanded=True)
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):
