@@ -166,7 +166,7 @@ class UserTask(Task):
 
     _parent = flow.Parent(2)
 
-    assigned = flow.Child(AssignedUser).ui(editable=False)
+    assigned = flow.Child(AssignedUser)
 
     def available_users(self):
         """
