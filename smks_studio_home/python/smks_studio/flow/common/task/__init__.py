@@ -3,6 +3,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
+from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType
 
@@ -14,6 +15,7 @@ class SetTodoAction(flow.action.ChoiceValueSetAction):
 
     def run(self, button):
         self._choice_value.set(TaskStatusValue.TODO)
+        self._choice_value.touch()
 
 
 class SetInProgressAction(flow.action.ChoiceValueSetAction):
@@ -178,3 +180,9 @@ class Task(SmksObject, FolderMixin):
 
     def get_user(self, name):
         raise NotImplementedError()
+
+    def get_settings(self):
+        get_settings = find_attr_in_parents(self, "get_settings")
+        if get_settings:
+            return get_settings()
+        return dict()
