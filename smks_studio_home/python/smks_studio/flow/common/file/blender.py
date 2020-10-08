@@ -17,10 +17,13 @@ class BlenderScene(File):
 
     ICON = 'blender'
 
-    blender_edit = flow.Child(BlenderEdit).ui(label='Open in Blender').ui(hidden=True)
+    blender_edit = flow.Child(BlenderEdit).ui(label='Open in Blender')
 
     def path_extension(self):
         return 'blend'
+
+    def get_edit_action(self):
+        return self.blender_edit
 
 
 class BlenderBAB(BlenderScene):
