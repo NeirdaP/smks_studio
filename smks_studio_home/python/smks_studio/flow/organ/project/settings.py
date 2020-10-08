@@ -77,10 +77,10 @@ class MayaSettings(SmksObject):
         return ret
 
     def get_maya_project_path(self):
-        return self.root().project().get_maya_project_path().replace('\\', '/')
+        return os.path.join(self.root().project().get_away_path(), 'MayaProjects').replace('\\', '/')
 
     def get_user_away_path(self):
-        return self.root().project().get_user_away_path().replace('\\', '/')
+        return os.path.join(self.root().project().get_away_path(), 'Users', os.environ['USERNAME'])
 
     def set_settings(self, settings):
         pass
