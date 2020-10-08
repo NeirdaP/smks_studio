@@ -28,8 +28,16 @@ class BlenderJob(LocalJob):
                 break
         return executable, blender_dir
 
+    def initialize_blender_template(self):
+        """
+        Initialize blender template by copying the template folder into blender folder,
+        if there is no blender template, do nothing
+        :return: the name of the template
+        """
+        return ""
+
     def submit(self):
-        from smks_studio.flow.organ.jobs.worker import blender_worker
+        from smks_studio.flow.common.jobs.worker import blender_worker
         template = self.initialize_blender_template()
 
         command_args = [self.get_blender_exe()]
