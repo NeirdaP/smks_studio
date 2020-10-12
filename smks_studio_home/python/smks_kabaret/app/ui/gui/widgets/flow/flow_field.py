@@ -52,7 +52,7 @@ class ActionsMenu(QtWidgets.QMenu):
             if not label:
                 label = ' '.join(word.title() for word in path[-1].split('_'))
 
-            icon_ref = data.get('action_icon') or 'action'
+            icon_ref = data['ui'].get('icon') or data.get('action_icon') or 'action'
             if isinstance(icon_ref, six.string_types):
                 icon_ref = ('icons.flow', icon_ref)
 
@@ -104,7 +104,7 @@ class ActionsMenu(QtWidgets.QMenu):
             if not label:
                 label = ' '.join(word.title() for word in path[-1].split('_'))
 
-            icon_ref = data.get('action_icon') or 'action'
+            icon_ref = data['ui'].get('icon') or data.get('action_icon') or 'action'
             if isinstance(icon_ref, six.string_types):
                 icon_ref = ('icons.flow', icon_ref)
 
