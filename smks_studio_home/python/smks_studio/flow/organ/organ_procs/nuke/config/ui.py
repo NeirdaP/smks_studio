@@ -46,6 +46,9 @@ class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
     def delete_on_close(self):
         return True
 
+    def set_show_navigation_bar(self, visible):
+        pass
+
     def build_page(self, main_parent):
         self.flow_page = FlowPage(
             main_parent, self, self.context_oid, self.context_oid
