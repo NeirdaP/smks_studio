@@ -6,4 +6,5 @@ kabaret.flow_button_pages
 kabaret.ingrid
 kabaret.script-view
 pywin32; python_version >= '3.6'
+gazu
 requests; python_version >= '3.6'

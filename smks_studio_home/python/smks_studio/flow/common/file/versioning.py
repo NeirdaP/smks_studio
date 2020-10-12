@@ -121,6 +121,14 @@ class VersioningSystem(SmksObject):
         """
         raise NotImplementedError()
 
+    def remove_version_from_revision(self, file, version_id, revision):
+        """
+        Remove a existing version from a revision
+        :type file: smks_studio.flow.common.file.versioning.Versionable
+        :param version_id: new version
+        """
+        raise NotImplementedError()
+
     def get_version_revision(self, file, version_id):
         """
         Return the revision corresponding to the given version
@@ -361,7 +369,7 @@ class UseThisVersionAsWorkAction(SmksAction):
         return True
 
     def get_buttons(self):
-        timestamp = self._entry.time.get()
+        timestamp = self._entry.timestamp.get()
         self.message.set("<font color='orange'><b>You are going to overwrite the current"
                          "version with this one (from %s)</b></font>" %
                          time.strftime("%a, %d %b %Y %H:%M:%S", time.localtime(timestamp)))
@@ -380,6 +388,58 @@ class UseThisVersionAsWorkAction(SmksAction):
         return self.get_result(goto=file.oid())
 
 
+class AddVersionAction(SmksAction):
+    ICON = 'add'
+
+    _entry = flow.Parent()
+    _history = flow.Parent(2)
+
+    new_versions = flow.Param('')
+    OK = 'Add'
+    DEFAULT_MESSAGE = 'Enter the names of the versions to add here (separated with space):'
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        vs_system = self.root().project().versioning_system()
+
+        vs_system.add_version_to_revision(self._history._file, self.new_versions.get(), self._entry._id)
+
+        self._history._file.touch()  # update parent summary
+        self._history.touch()
+
+
+class RemoveVersionAction(SmksAction):
+    ICON = 'delete'
+
+    _entry = flow.Parent()
+    _history = flow.Parent(2)
+
+    def get_buttons(self):
+        versions = self._entry.versions.get()
+        if versions:
+            self.message.set('Click the Version to remove')
+            return [self.CANCEL] + versions.split(', ')
+        else:
+            self.message.set('No version to remove here.')
+            return [self.CANCEL]
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        vs_system = self.root().project().versioning_system()
+
+        vs_system.remove_version_from_revision(self._history._file, button, self._entry._id)
+
+        self._history._file.touch()  # update parent summary
+        self._history.touch()
+
+
 class VersionHistoryEntry(flow.Object):
     _history = flow.Parent()
 
@@ -390,6 +450,8 @@ class VersionHistoryEntry(flow.Object):
 
     validate = flow.Child(ValidateAction)
     use_this_as_work = flow.Child(UseThisVersionAsWorkAction)
+    add_version = flow.Child(AddVersionAction)
+    remove_version = flow.Child(RemoveVersionAction)
 
     explore = flow.Child(VersionExploreAction)
     edit = flow.Child(VersionEditAction)

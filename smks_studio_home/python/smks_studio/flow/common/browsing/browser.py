@@ -598,18 +598,27 @@ class VersionChoice(flow.values.ChoiceValue):
 
     _player_action = flow.Parent()
 
+    def __init__(self, parent, name):
+        super(VersionChoice, self).__init__(parent, name)
+        self._versions = []
+
+    @classmethod
+    def get_default_value(cls):
+        return cls.DEFAULT
+
     def choices(self):
-        versions = self._player_action._get_versioned_folder().get_versions()
-        return versions
+        self._versions = self._player_action._get_versioned_folder().get_versions()
+        return self._versions
 
     def set_new_version(self):
         self.set(self.choices()[0])
 
     def get(self):
         v = super(VersionChoice, self).get()
-        choices = self.choices()
-        if choices and v not in choices:
-            v = choices[0]
+        if not self._versions:
+            self._versions = self.choices()
+        if self._versions and v not in self._versions:
+            v = self._versions[0]
         return v
 
     def set(self, value):
@@ -619,10 +628,12 @@ class VersionChoice(flow.values.ChoiceValue):
         super(VersionChoice, self).set(value)
 
     def resolve_version(self):
-        value = self.get()
-        if value == self.DEFAULT:
-            value = self.choices()[0]
-        return value
+        v = super(VersionChoice, self).get()
+        if not self._versions:
+            self._versions = self.choices()
+        if self._versions and v not in self._versions:
+            v = self._versions[0]
+        return v
 
 
 class PDPlayerVersions(PDPlayer):
@@ -636,6 +647,10 @@ class PDPlayerVersions(PDPlayer):
 
     CANCEL, OK = 'Cancel', 'Play'
 
+    def allow_context(self, context):
+        folder = self._get_versioned_folder()
+        return os.path.isdir(folder.path())
+
     def needs_dialog(self):
         return True
 
@@ -647,7 +662,7 @@ class PDPlayerVersions(PDPlayer):
 
     def _get_edited_path(self, button):
         folder = self._get_versioned_folder()
-        if self.version.get():
+        if self.version.get_default_value():
             return folder.get_version_path(version=self.version.get(), in_repo=True)
         return ''
 
