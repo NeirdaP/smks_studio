@@ -73,10 +73,6 @@ class ReversionSystem(VersioningSystem):
         self._rvs_client = reversion3.client.Client(user=getpass.getuser())
         self.file = ''
 
-    @classmethod
-    def is_revision_public(cls, revision_name):
-        return reversion3.client.Client.is_revision_public(revision_name)
-
     def get_client(self, file):
         if isinstance(file, reversion3.client.Client):
             return file
@@ -260,6 +256,15 @@ class ReversionSystem(VersioningSystem):
         time.sleep(1)
         return None
 
+    def remove_version_from_revision(self, file, version_id, revision_name):
+        rvs = self.get_client(file)
+        msg, ok = rvs.remove_version(version_id)
+
+        if not ok:
+            raise Exception(msg)
+        time.sleep(0.5)
+        return None
+
     def trash_work(self, file):
         return self.get_client(file).trash(False)
 
@@ -322,86 +327,3 @@ class ReversionSystem(VersioningSystem):
             repo_root, repo_path = self.root().project().get_repo_path(path)
             return os.path.join(repo_root, repo_path)
         return path
-
-
-class AddVersionAction(SmksAction):
-    ICON = 'add'
-
-    _entry = flow.Parent()
-    _history = flow.Parent(2)
-
-    new_versions = flow.Param('')
-
-    _USE_FIELD_BUTTON = 'Use "New Versions" field'
-    _NOTHING_BUTTON = 'Ok :/'
-
-    def _get_addable_user_versions(self):
-        versions = self._entry.versions.get()
-        return [v for v in self._history._file.get_user_version_names() if v not in versions]
-
-    def get_buttons(self):
-        if not self._history._file.is_revision_public(self._entry._revision.get()):
-            self.message.set('You can\'t add a version to a private revision.')
-            return [self._NOTHING_BUTTON]
-        else:
-            self.message.set(
-                'Enter the names of the versions to add here (separated with space) or click a version name to add it.')
-            return [self._USE_FIELD_BUTTON] + self._get_addable_user_versions()
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        if button == self._NOTHING_BUTTON:
-            return
-
-        if button == self._USE_FIELD_BUTTON:
-            versions = [v.strip() for v in self.new_versions.get().split()]
-        else:
-            versions = [button]
-
-        self.message.set('Adding %i version(s).' % (len(versions),))
-        revision_name = self._entry._revision.get()
-        rvs = self._history._file.get_client()
-        errors = []
-        for v in versions:
-            msg, ok = rvs.set_version(v, revision_name)
-            if not ok:
-                errors.append(msg)
-                self.message.set('ERROR: ' + '\n'.join(errors))
-        if not errors:
-            self.message.set('Versions %r added.' % (versions,))
-
-
-class RemoveVersionAction(SmksAction):
-    ICON = 'delete'
-
-    _entry = flow.Parent()
-    _history = flow.Parent(2)
-
-    _NOTHING_BUTTON = 'Ok :/'
-
-    def get_buttons(self):
-        versions = self._history._file.filter_user_version_names(self._entry.versions.get())
-        if versions:
-            self.message.set('Click the Version to remove')
-            return versions
-        else:
-            self.message.set('No version to remove here.')
-            return [self._NOTHING_BUTTON]
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        if button == self._NOTHING_BUTTON:
-            return
-
-        version = button
-        rvs = self._history._file.get_client()
-        msg, ok = rvs.remove_version(version)
-        if not ok:
-            self.message.set('Error: ' + msg)
-        else:
-            self.message.set('Version %r removed.' % (version,))
-
