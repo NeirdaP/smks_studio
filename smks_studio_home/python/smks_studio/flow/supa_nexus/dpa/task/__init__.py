@@ -42,6 +42,32 @@ class Reference(flow.ThumbnailInfo, FileMixin):
         return self.basename.get()
 
 
+class DiskReference(flow.ThumbnailInfo):
+
+    image_path = flow.SessionParam("")
+
+    def get_thumbnail_object(self):
+        return self
+
+    def is_resource(self):
+        return False
+
+    def get_resource(self):
+        return None
+
+    def is_image(self):
+        return os.path.isfile(self.image_path.get())
+
+    def is_sequence(self):
+        return False
+
+    def get_path(self):
+        return self.image_path.get()
+
+    def get_first_last_fps(self):
+        return 0, 0, 0
+
+
 class AddReferenceAction(flow.Action):
     _references = flow.Parent()
 
@@ -79,14 +105,41 @@ class AddReferenceAction(flow.Action):
 
 class References(flow.Map, FolderMixin):
 
+    _task = flow.Parent()
+
     add_reference = flow.Child(AddReferenceAction)
+
+    def __init__(self, parent, name):
+        super(References, self).__init__(parent, name)
+        self._prod_tracker_references = dict()
 
     @classmethod
     def mapped_type(cls):
-        return Reference
+        return flow.ThumbnailInfo
 
     def path_basename(self):
         return 'REFS'
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self._prod_tracker_references = dict()
+        if self._task._prod_tracker_id.get():
+            prod_tracker = self.root().project().production_tracker_client()
+            for preview in prod_tracker.get_previews(self._task._prod_tracker_id.get()):
+                key = 'K' + preview['id'].replace('-', '')
+                self._prod_tracker_references[key] = preview
+
+        return list(self._prod_tracker_references.keys()) + super(References, self).mapped_names()
+
+    def _configure_child(self, child):
+        if isinstance(child, DiskReference):
+            prod_tracker = self.root().project().production_tracker_client()
+            preview = self._prod_tracker_references[child.name()]
+            child.image_path.set(prod_tracker.download_preview(preview))
+
+    def _get_mapped_item_type(self, mapped_name):
+        if mapped_name in self._prod_tracker_references:
+            return DiskReference
+        return super(References, self)._get_mapped_item_type(mapped_name)
 
 
 class ProductTask(UserTask):
