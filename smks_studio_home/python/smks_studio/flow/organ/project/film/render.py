@@ -357,10 +357,14 @@ class RenderChoice(flow.values.ChoiceValue):
             renders = layers.mapped_names()
             if renders:
                 for render_name in renders:
-                    layer = layers.get_mapped(render_name)
-                    products = layer.products(update=update)
-                    if products:
-                        self.layers.append(layer.name())
+                    try:
+                        layer = layers.get_mapped(render_name)
+                    except flow.MappedNameError:
+                        layers.update_items()
+                    else:
+                        products = layer.products(update=update)
+                        if products:
+                            self.layers.append(layer.name())
         return self.layers
 
 
@@ -521,6 +525,11 @@ class RenderFolders(flow.Map, FolderMixin):
         if not name.startswith('F_'):
             name = self.make_key(name)
         return super(RenderFolders, self).has_mapped_name(name)
+
+    def get_mapped(self, name):
+        if not name.startswith('F_'):
+            name = self.make_key(name)
+        return super(RenderFolders, self).get_mapped(name)
 
     def columns(self):
         return ['Layer Name', 'Validated']
