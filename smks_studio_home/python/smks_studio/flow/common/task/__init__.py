@@ -126,7 +126,10 @@ class Task(SmksObject, FolderMixin):
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
     _comment = flow.Param("").ui(editor="textarea")
-    planning = flow.Child(Planning)
+
+    with flow.group("production"):
+        planning = flow.Child(Planning)
+        _prod_tracker_id = flow.Param(0)
 
     def title(self):
         from smks_studio.utils.python.string import titlelized

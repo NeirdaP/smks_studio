@@ -6,7 +6,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.organ.project.settings import Settings
 
 from smks_studio.flow.supa_nexus.dpa.task.tasks import TasksGroupTask
@@ -124,12 +124,63 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._assets.settings)
 
 
+class SyncWithProdTracker(SmksAction):
+
+    _assets = flow.Parent()
+
+    DEFAULT_MESSAGE = "Synchronise with production tracker:"
+    OK = "Synchronise"
+
+    PROD_TRACKER_TYPES = {
+        "Props": PropTask,
+        "FX": PropTask,
+        "Chars": CharTask,
+        "Characters": CharTask,
+        "Sets": SetTask,
+        "Environment": SetTask,
+        "Cams": CamTask,
+    }
+
+    def run(self, button):
+        prod_tracker = self.root().project().production_tracker_client()
+        prod_tracker_assets = prod_tracker.get_assets()
+        burrow_assets = self._assets.mapped_items()
+
+        for asset in prod_tracker_assets:
+            name = asset['name']
+            if not self._assets.has_mapped_name(name):
+                asset_object = self._assets.add(name, self.PROD_TRACKER_TYPES[asset["type"]])
+            else:
+                self._assets.change_type(name, self.PROD_TRACKER_TYPES[asset["type"]])
+                asset_object = self._assets.get_mapped(name)
+            asset_object._prod_tracker_id.set(asset['id'])
+            tasks = prod_tracker.get_tasks(asset)
+            print(name, "Tasks:", [task['type']['name'] for task in tasks])
+            for task in tasks:
+                task_name = task['type']['name']
+                if not asset_object.tasks.has_mapped_name(task_name):
+                    task_object = asset_object.tasks.add(task_name, ProductTask)
+                else:
+                    task_object = asset_object.tasks.get_mapped(task_name)
+                task_object._prod_tracker_id.set(task['id'])
+                asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+        self._assets.touch()
+
+    def _fill_ui(self, ui):
+        super(SyncWithProdTracker, self)._fill_ui(ui)
+        prod_tracker = self.root().project().production_tracker_client()
+        prod_tracker._fill_ui(ui)
+        ui['icon'] = prod_tracker.ICON
+
+
 class Assets(Tasks):
 
     TYPE = "Bank Production"
 
     settings = flow.Child(AssetsSettings)
     edit_settings = flow.Child(GoToSettings)
+    add_task = copy_child(Tasks.add_task).ui(label="Add Asset")
+    sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
 
     def available_task_types(self):
         return {

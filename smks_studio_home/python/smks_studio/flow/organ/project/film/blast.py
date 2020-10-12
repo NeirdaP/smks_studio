@@ -634,6 +634,7 @@ class PublishBlastAction(flow.Action):
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
         blast_folder.create_new_version(next_version, True, message=publish_message)
+        vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
 
         log.debug('Listing Blast files to copy:')
         log.debug(src_path)

@@ -162,10 +162,6 @@ class Tasks(SmksMap, FolderMixin):
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
 
-    def add(self, name, object_type=None):
-        task = super(Tasks, self).add(name.replace(' ', '_'), object_type)
-        return task
-
     def default_tasks_type(self):
         return next(iter(self.available_task_types().values()))
 

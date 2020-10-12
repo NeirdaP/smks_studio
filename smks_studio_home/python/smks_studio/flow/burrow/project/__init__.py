@@ -81,10 +81,14 @@ class BurrowProject(SmksProject):
         register_work_files()
 
     def production_tracker_client(self):
-        production_tracker = self.admin.production_tracker.client
+        production_tracker = self.admin.production_tracker.system
         if production_tracker.get() == production_tracker.AQUARIUM:
-            return self.admin.production_tracker.aquarium_client
-        return self.admin.production_tracker.kitsu_client
+            client = self.admin.production_tracker.aquarium
+        else:
+            client = self.admin.production_tracker.kitsu
+        if not client.is_connected():
+            client.connect()
+        return client
 
     def versioning_system(self):
         system_choice = self.admin.versioning_system.system
@@ -92,4 +96,5 @@ class BurrowProject(SmksProject):
             return self.admin.versioning_system.versa_system
         return self.admin.versioning_system.reversion_system
 
-
+    def get_work_path(self):
+        return self.path_dirname()

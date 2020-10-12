@@ -260,7 +260,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     LOG_PATH = './.errors'
 
     def __init__(self, session_name='Standalone', tick_every_ms=10, debug=False):
-        super(SmksGuiSession, self).__init__(session_name, tick_every_ms, debug)
+        super(SmksGuiSession, self).__init__(session_name, tick_every_ms, False)
+        self.debug_mode = debug
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
         self._current_view = None
