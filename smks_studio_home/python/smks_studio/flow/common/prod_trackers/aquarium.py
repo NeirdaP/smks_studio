@@ -1,11 +1,12 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-
 import requests
-from kabaret import flow
 
 from functools import wraps
+
+from . import ProdTrackerClient
+
 
 _aquarium_item_types = dict()
 
@@ -306,24 +307,24 @@ def need_session(function):
     return function_with_check
 
 
-class AquariumClient(flow.Object, User):
+class AquariumClient(ProdTrackerClient):
     API_VERSION = "v1"
 
     def __init__(self, parent, name):
-        flow.Object.__init__(self, parent, name)
-        User.__init__(self, self, '')
+        super(AquariumClient, self).__init__(parent, name)
+        self._user = User(self, '')
         self._request_header = {"Content-Type": "application/json"}
         self._api_url = ''
         self._items = dict()
 
-    def connect(self, client_url, email, password):
+    def connect(self):
         """
         Connect to the Aquarium api
-        :param client_url: api root with protocol e.g. "https://api-company.fatfish.app"
+        :param server_url: api root with protocol e.g. "https://api-company.fatfish.app"
         :param email: login
         :param password: password
         """
-        api_url = "%s/%s" % (client_url, self.API_VERSION)
+        api_url = "%s/%s" % (server_url, self.API_VERSION)
         auth = {'email': email, "password": password}
 
         login_response = requests.post('%s/signin' % api_url, data=auth)
@@ -561,40 +562,3 @@ class AquariumClient(flow.Object, User):
         if users:
             return self._make_item(self, users[0], None)
         raise AquariumNoResultError("Cannot find project %r" % name)
-
-
-if __name__ == '__main__':
-    import sys
-    import random
-
-    aquarium = AquariumClient()
-    aquarium.connect(*sys.argv[1:])
-
-    # project = print(aquarium.get_project("MyProject"))
-
-    for project in aquarium.get_projects()[1:]:
-        users = project.connected_users()
-        print("Using Project", project.name(), ':')
-        groups = project.find_children(name="PyAquariumTest")
-        if not groups:
-            group = project.create_group("PyAquariumTest")
-        else:
-            group = groups[0]
-
-        shot = group.create_shot("PyAquariumShot", description="Shot created from PyAquarium")
-
-        print("\tCreated group and shot:", group, shot)
-        print("\t", group.name(), "children:", group.get_children())
-        print("\tProject children", project.get_children())
-
-        shots = group.find_related(item_type='Shot', relation='Child')
-
-        for shot in shots:
-            shot.assign_to(users[random.randint(0, len(users) - 1)].name())
-
-        shots = project.find_all_related(item_type='Shot', relation='Child', depth=3)
-        print("\tProject shots", shots)
-
-        for shot in shots:
-            print("\t\tShot", shot, shot.get_assigned(), shot.find_all_related())
-        break
