@@ -80,7 +80,7 @@ class PhotoshopDocument(File):
                                         stdout=output_path, stderr=error_path, script_file=js_script_path,
                                         args=json.dumps(args).replace('\\\\', '/')))
 
-        Timer(15.0, lambda: os.remove(startup_path)).start()
+        Timer(360.0, lambda: os.remove(startup_path)).start()
         return output_path, error_path
 
     def do_init(self, settings, inputs, keep_open=False):
