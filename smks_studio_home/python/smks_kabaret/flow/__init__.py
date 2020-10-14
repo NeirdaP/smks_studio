@@ -511,7 +511,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             self._mapped_types.set_key(name, qualified_type_name)
             
     def get_mapped_type(self, mapped_name):
-        return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name))
+        return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', '_')))
     
     def _get_mapped_item_type(self, mapped_name):
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
@@ -554,7 +554,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         return super(SmksMap, self).add(name.replace(' ', '_'), object_type)
 
     def set_mapped_score(self, name, score):
-        self._mapped_names.set_score(name, score)
+        self._mapped_names.set_score(name.replace(' ', '_'), score)
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):

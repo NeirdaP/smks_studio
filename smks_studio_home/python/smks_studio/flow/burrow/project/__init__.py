@@ -71,8 +71,8 @@ class ProductsReferences(SmksMap):
 class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences)
-    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(20, 20, 10, 20), default_height=400, auto_fit=False)
-    films = flow.Child(Films).ui(show_filter=True, columns_width=(20, 20, 10, 20), default_height=400, auto_fit=False)
+    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(30, 10, 10, 20), default_height=400, auto_fit=False)
+    films = flow.Child(Films).ui(show_filter=True, columns_width=(30, 10, 10, 20), default_height=400, auto_fit=False)
 
     with flow.group('Tech'):
         muster = flow.Child(Muster)

@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 
 from kabaret import flow
 
@@ -32,7 +33,7 @@ class AssetTask(TasksGroupTask):
 
     ASSET_TYPE = 'Asset'
     FOLDER = 'assets'
-    TYPE = '%s Creation' % ASSET_TYPE
+    TYPE = ASSET_TYPE
 
     tasks = flow.Child(AssetsTasks).ui(inline_view=True, default_height=150, expanded=True)
 
@@ -41,12 +42,12 @@ class AssetTask(TasksGroupTask):
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookDev
 
         super(AssetTask, self).__init__(parent, name)
-        if not self.tasks.mapped_names():
-            task = self.tasks.add("Modeling", ProductTask)
-            task = self.tasks.add("Rigging", ProductTask)
-            task.add_work_file("%s_Rigging" % self.name(), MayaSetup)
-            task = self.tasks.add("LookDev", ProductTask)
-            task.add_work_file("%s_LookDev" % self.name(), BlenderLookDev)
+        # if not self.tasks.mapped_names():
+        #     task = self.tasks.add("Modeling", ProductTask)
+        #     task = self.tasks.add("Rigging", ProductTask)
+        #     task.add_work_file("%s_Rigging" % self.name(), MayaSetup)
+        #     task = self.tasks.add("LookDev", ProductTask)
+        #     task.add_work_file("%s_LookDev" % self.name(), BlenderLookDev)
 
     def path_dirname(self):
         return os.path.join(super(AssetTask, self).path_dirname(), self.FOLDER)
@@ -61,28 +62,28 @@ class PropTask(AssetTask):
     ASSET_TYPE = 'Prop'
     FOLDER = 'PROPS'
 
-    TYPE = '%s Creation' % ASSET_TYPE
+    TYPE = ASSET_TYPE
 
 
 class CharTask(AssetTask):
     ASSET_TYPE = 'Char'
     FOLDER = 'CHARS'
 
-    TYPE = '%s Creation' % ASSET_TYPE
+    TYPE = ASSET_TYPE
 
 
 class SetTask(AssetTask):
     ASSET_TYPE = 'Set'
     FOLDER = 'SETS'
 
-    TYPE = '%s Creation' % ASSET_TYPE
+    TYPE = ASSET_TYPE
 
 
 class CamTask(AssetTask):
     ASSET_TYPE = 'Cam'
     FOLDER = 'CAMS'
 
-    TYPE = '%s Creation' % ASSET_TYPE
+    TYPE = ASSET_TYPE
 
 
 class GlobalSettings(SmksObject):
@@ -128,6 +129,8 @@ class SyncWithProdTracker(SmksAction):
 
     _assets = flow.Parent()
 
+    _running = flow.BoolParam()
+
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
     OK = "Synchronise"
 
@@ -141,13 +144,24 @@ class SyncWithProdTracker(SmksAction):
         "Cams": CamTask,
     }
 
-    def run(self, button):
-        prod_tracker = self.root().project().production_tracker_client()
-        prod_tracker_assets = prod_tracker.get_assets()
-        burrow_assets = self._assets.mapped_items()
+    def __init__(self, parent, name):
+        super(SyncWithProdTracker, self).__init__(parent, name)
+        self._sync_process = None
 
-        for asset in prod_tracker_assets:
+    def get_buttons(self):
+        if self._running.get():
+            self.message.set("Synchronizing is currently running")
+            return [self.CANCEL]
+        return super(SyncWithProdTracker, self).get_buttons()
+
+    def synchronize(self, prod_tracker_assets):
+        prod_tracker = self.root().project().production_tracker_client()
+        logger = logging.getLogger('kabaret.smks_studio.asset')
+
+        max = float(len(prod_tracker_assets))
+        for i, asset in enumerate(prod_tracker_assets):
             name = asset['name']
+            logger.info("Synchronize %r\nprogress:%s" % (name, 100*(i+1)/max))
             if not self._assets.has_mapped_name(name):
                 asset_object = self._assets.add(name, self.PROD_TRACKER_TYPES[asset["type"]])
             else:
@@ -164,7 +178,25 @@ class SyncWithProdTracker(SmksAction):
                     task_object = asset_object.tasks.get_mapped(task_name)
                 task_object._prod_tracker_id.set(task['id'])
                 asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+        logger.info("Synchronizing Ended !")
+
+        self._running.set(False)
         self._assets.touch()
+
+    def run(self, button):
+        import threading
+
+        if button is self.CANCEL:
+            return
+
+        prod_tracker = self.root().project().production_tracker_client()
+        prod_tracker_assets = prod_tracker.get_assets()
+        burrow_assets = self._assets.mapped_items()
+
+        self._running.set(True)
+
+        self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_assets])
+        self._sync_process.start()
 
     def _fill_ui(self, ui):
         super(SyncWithProdTracker, self)._fill_ui(ui)
