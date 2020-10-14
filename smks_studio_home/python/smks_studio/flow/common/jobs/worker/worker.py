@@ -85,7 +85,8 @@ class WorkerSession(KabaretSession):
         try:
             script = self.job.get_script()
             self.job.start()
-            namespace = dict(worker=self)
+            namespace = globals()
+            namespace['worker'] = self
             exec (script, namespace, namespace)
         except Exception as err:
             import traceback

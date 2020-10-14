@@ -91,7 +91,7 @@ class ExportSequenceAction(ConvertVideoAction):
         return ConvertVideo.get_sequence_info(path, frame_rate, product[2], product[3])
 
     def _get_command_args(self, button):
-        from . import get_seq_pattern
+        from . import get_sequence_pattern
         from datetime import datetime
 
         export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
@@ -103,7 +103,7 @@ class ExportSequenceAction(ConvertVideoAction):
         else:
             parameters = dict()
         product = self._folder.default_product()
-        source_path = get_seq_pattern(product[1])
+        source_path = get_sequence_pattern(product[1])
         start = product[2]
         duration = product[3] - product[2]
 
@@ -114,7 +114,7 @@ class ExportSequenceAction(ConvertVideoAction):
 
     def color_spaced_run(self):
         import subprocess
-        from . import get_seq_pattern
+        from . import get_sequence_pattern
         from datetime import datetime
         import tempfile
 
@@ -132,7 +132,7 @@ class ExportSequenceAction(ConvertVideoAction):
             parameters = dict()
 
         product = self._folder.default_product()
-        source_path = get_seq_pattern(product[1])
+        source_path = get_sequence_pattern(product[1])
         converted_source_path = os.path.join(export_converted_path, os.path.basename(source_path))
         start = product[2]
         duration = product[3] - product[2]
