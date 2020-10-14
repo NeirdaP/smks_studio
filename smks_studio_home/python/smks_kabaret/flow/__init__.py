@@ -46,6 +46,9 @@ class VirtualChild(flow.Child):
         else:
             object_type = parent._mng.qualified_type_name_to_type(type_name.get())
 
+        if new_type == type_name.get():
+            return
+
         relations = parent._mng.relations()
         relation = [rel for rel in relations if rel.name == child_name][0]
         if relation.related_type:
@@ -399,6 +402,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
 
+        ui['icon'] = self.ICON
         if self.USER_RESTRICTION and not ui.get("hidden"):
             try:
                 current_user = self.root().session().cmds.Flow.current_user()
@@ -494,6 +498,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def change_type(self, mapped_name, object_type):
         mapped_names = []
         if mapped_name:
+            mapped_name = mapped_name.replace(' ', '_')
             if not self._mapped_types.has_key(mapped_name):
                 raise ValueError("Cannot find %r in %r" % (mapped_name, self.oid()))
             mapped_names = [mapped_name]
@@ -538,6 +543,18 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             _new_relations.append(new_relation)
         self._relations = _new_relations
         setattr(self, name, new_relation._create_object(self))
+
+    def get_mapped(self, name):
+        return super(SmksMap, self).get_mapped(name.replace(' ', '_'))
+
+    def has_mapped_name(self, name):
+        return super(SmksMap, self).has_mapped_name(name.replace(' ', '_'))
+
+    def add(self, name, object_type=None):
+        return super(SmksMap, self).add(name.replace(' ', '_'), object_type)
+
+    def set_mapped_score(self, name, score):
+        self._mapped_names.set_score(name, score)
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):
