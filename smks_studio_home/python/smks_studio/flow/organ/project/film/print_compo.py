@@ -131,12 +131,15 @@ class InitializeCompAction(RunJobAction):
         return True
 
     def get_buttons(self):
-        return [self.CANCEL, self.FORCE]
+        if os.path.exists(self._comp.document.path()):
+            self.set_warning_message("The file %s already exists !" % self._comp.document.path())
+            return [self.CANCEL, self.FORCE]
+        return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button == self.FORCE or not os.path.exists(self._comp.document.path()):
             self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
-            self._comp.document.add_to_reversion.run("")
+            self._comp.document.add_to_versioning()
             self._comp.document.touch()
             super(InitializeCompAction, self).run(button)
 
