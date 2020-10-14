@@ -1348,7 +1348,7 @@ class File(Versionable, FileMixin):
         self._user_who_pulled.add(self.session_uid(), 0)
         return local_path
 
-    def pull_valid(self, pull_dependencies=False, progress_visitor=None):
+    def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         """
         :param progress_visitor: visitor function called to notify the progression of the pulling process.
         take two arguments: progression (0-100) and message
@@ -1362,7 +1362,7 @@ class File(Versionable, FileMixin):
 
         local_path = self.local_file.get()
         original_path = self.get_direct_read_path()
-        return self._pull(original_path, local_path, True, pull_dependencies, progress_visitor)
+        return self._pull(original_path, local_path, force_local, pull_dependencies, progress_visitor)
 
     def _pull(self, original_path, local_path, force_local, pull_dependencies, progress_visitor):
         import shutil

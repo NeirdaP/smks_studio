@@ -1,8 +1,6 @@
-import os
-import traceback
 import six
 
-from qtpy import QtWidgets, QtGui, QtCore # those import are also to ease custom page dev
+from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custom page dev
 
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
@@ -198,6 +196,10 @@ class SmksDialogView(FlowDialogView):
 
 class SmksFlowView(FlowView):
 
+    def __init__(self, session, view_id=None, hidden=False, area=None, oid=None, root_oid=None):
+        self._cautioned = False
+        super(SmksFlowView, self).__init__(session, view_id, hidden, area, oid, root_oid)
+
     def build_top(self, top_parent, top_layout, header_parent, header_layout):
         super(SmksFlowView, self).build_top(top_parent, top_layout, header_parent, header_layout)
         self.menubar.setVisible(False)
@@ -227,6 +229,20 @@ class SmksFlowView(FlowView):
         main_parent.setLayout(lo)
         self.flow_page.refresh()
         self.layout().setContentsMargins(10, 0, 10, 5)
+
+    def receive_event(self, event, data):
+        # print('   --- FlowView got event', event, data)
+        if event == 'flow_touched':
+            try:
+                self.flow_page.receive_event(event, data)
+            except RuntimeError:
+                if not self._cautioned:
+                    QtWidgets.QMessageBox.critical(self, "Error while updating data",
+                                                   "Kabaret met an error while updating data\n"
+                                                   "You should restart Kabaret.")
+                    self._cautioned = True
+                else:
+                    raise
 
 
 class SmksFlowOnePage(FlowPage):

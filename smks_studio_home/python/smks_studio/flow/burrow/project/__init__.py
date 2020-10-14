@@ -19,20 +19,22 @@ from .admin import Admin
 
 def register_work_files():
     from smks_studio.flow.supa_nexus.dpa.task import ProductTask
-
-    from smks_studio.flow.common.file import (
-        maya, nuke, afterfx, photoshop, krita, blender
-    )
-    from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
     from ..work_files.blender.lookdev import BlenderLookDev
     from ..work_files.maya.setup import MayaSetup
 
     ProductTask.register_work_file_class(MayaSetup)
     ProductTask.register_work_file_class(BlenderLookDev)
-    ProductTask.register_work_file_class(nuke.NukeScript)
-    ProductTask.register_work_file_class(afterfx.AfterFXScript)
-    ProductTask.register_work_file_class(photoshop.PhotoshopDocument)
-    ProductTask.register_work_file_class(krita.KritaDocument)
+
+
+def register_products():
+    from smks_studio.flow.supa_nexus.dpa.task import ProductTask
+    from ..products.blender.surfacing import BlenderSurfacing
+    from ..products.maya.actor_anim import MayaActorAnim
+    from ..products.alembic.baked import AlembicBaked
+
+    ProductTask.register_product_file_class(BlenderSurfacing)
+    ProductTask.register_product_file_class(MayaActorAnim)
+    ProductTask.register_product_file_class(AlembicBaked)
 
 
 class Productions(Tasks):
@@ -69,8 +71,8 @@ class ProductsReferences(SmksMap):
 class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences)
-    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(20, 20, 10, 20), default_height=400, auto_fit=False)
-    films = flow.Child(Films).ui(show_filter=True, columns_width=(20, 20, 10, 20), default_height=400, auto_fit=False)
+    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(30, 10, 10, 20), default_height=400, auto_fit=False)
+    films = flow.Child(Films).ui(show_filter=True, columns_width=(30, 10, 10, 20), default_height=400, auto_fit=False)
 
     with flow.group('Tech'):
         muster = flow.Child(Muster)
@@ -79,14 +81,15 @@ class BurrowProject(SmksProject):
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
         register_work_files()
+        register_products()
 
-    def production_tracker_client(self):
+    def production_tracker_client(self, auto_connect=True):
         production_tracker = self.admin.production_tracker.system
         if production_tracker.get() == production_tracker.AQUARIUM:
             client = self.admin.production_tracker.aquarium
         else:
             client = self.admin.production_tracker.kitsu
-        if not client.is_connected():
+        if auto_connect and not client.is_connected():
             client.connect()
         return client
 

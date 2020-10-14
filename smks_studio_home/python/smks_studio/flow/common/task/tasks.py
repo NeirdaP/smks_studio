@@ -141,14 +141,16 @@ class Tasks(SmksMap, FolderMixin):
         from time import strftime, gmtime, time
 
         planning = task.planning
+        date = 'Undefined'
+        start, end = planning.start_date.get(), planning.end_date.get()
+        if start + end > 0:
+            date = "%s --> %s" % (strftime("%d-%m-%y", gmtime(start)), strftime("%d-%m-%y", gmtime(end)))
         row.update(dict(
             Title=task.name(),
             Type=task.TYPE,
             Status=task.status.get(),
             Remaining="%d days" % int(max(planning.end_date.get() - time(), 0) / 86400),
-            Date="%s --> %s" %
-                 (strftime("%d-%m-%y", gmtime(planning.start_date.get())),
-                  strftime("%d-%m-%y", gmtime(planning.end_date.get())))
+            Date=date
         ))
 
     def _fill_row_style(self, style, task, row):

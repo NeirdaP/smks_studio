@@ -9,7 +9,6 @@ from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Input
-from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -22,7 +21,7 @@ class AvailableWorkType(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.choices_dict:
-            self.choices_dict = self._task.available_work_file_types()
+            self.choices_dict = self._task.available_work_types()
             default = self._task.default_work_file_type_name()
             if default:
                 self.set(default)
@@ -62,30 +61,6 @@ class AddWorkAction(SmksAction):
         self._task.touch()
 
 
-class WorkInputs(flow.Map):
-
-    @classmethod
-    def mapped_type(cls):
-        return Input
-
-
-class WorkProducts(flow.Map):
-
-    @classmethod
-    def mapped_type(cls):
-        return Product
-
-
-# class WorkFileWrapper(flow.Object):
-#     _works = flow.Parent(2)
-#     _work = flow.Parent()
-#
-#     file = flow.Child(File).injectable(True)
-#
-#     def path(self):
-#         return self._works.path()
-
-
 class InitializeAction(SmksAction):
 
     _work = flow.Parent()
@@ -117,6 +92,7 @@ class EditFile(ActionMirror):
 
 
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
+
     _works = flow.Parent()
     _task = flow.Parent(2)
 
@@ -127,9 +103,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         edit = flow.Child(EditFile)
 
     with flow.group("Files"):
-        inputs = flow.Child(WorkInputs).ui(expanded=False)
         file = flow.Child(File).injectable(True).ui(expanded=True)
-        products = flow.Child(WorkProducts).ui(expanded=False)
 
     def __init__(self, parent, name):
         super(Work, self).__init__(parent, name)
@@ -186,18 +160,24 @@ class Works(flow.Map, FolderMixin):
         row['Type'] = titlelized(item.__class__.__name__)
         row['Summary'] = item.summary()
 
+    def _fill_row_style(self, style, item, row):
+        item.file._fill_ui(style)
+
     def new_entry_name(self):
         id = len(self)
-        while self.has_mapped_name('C%04i' % id):
+        while self.has_mapped_name('W%04i' % id):
             id = id + 1
-        return 'C%04i' % id
+        return 'W%04i' % id
 
     def add(self, basename, object_type=None):
         if not basename:
             basename = self._parent.name()
 
         current_files = self.mapped_items()
-        new_entry = super(Works, self).add(self.new_entry_name(), object_type)
+        try:
+            new_entry = super(Works, self).add(basename, object_type)
+        except (ValueError, TypeError):
+            new_entry = super(Works, self).add(self.new_entry_name(), object_type)
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1

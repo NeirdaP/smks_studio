@@ -23,6 +23,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
 
         self._filter = '*'
         self._mode = 'r'
+        self._multi = False
 
         self._path_line_edit = QtWidgets.QLineEdit()
         self._path_browse_btn = QtWidgets.QPushButton('...')
@@ -55,7 +56,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
                 dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptSave)
             else:
                 dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptOpen)
-            if '+' in self._mode:
+            if '+' in self._mode or self._multi:
                 dialog.setFileMode(QtWidgets.QFileDialog.ExistingFiles)
 
         dialog.setNameFilter(self._filter.replace(';', ' '))
@@ -71,6 +72,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
     def apply_options(self, options):
         self._filter = options.get('filters', '*')
         self._mode = options.get('mode', 'r')
+        self._multi = options.get('multi', self._multi)
 
     def set_editable(self, b):
         '''
