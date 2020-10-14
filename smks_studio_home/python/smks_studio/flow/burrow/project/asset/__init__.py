@@ -32,6 +32,7 @@ class AssetsTasks(Tasks):
 class AssetTask(TasksGroupTask):
 
     ASSET_TYPE = 'Asset'
+    ASSET_SHORT_TYPE = ''
     FOLDER = 'assets'
     TYPE = ASSET_TYPE
 
@@ -39,7 +40,7 @@ class AssetTask(TasksGroupTask):
 
     def __init__(self, parent, name):
         from smks_studio.flow.burrow.work_files.maya.setup import MayaSetup
-        from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookDev
+        from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdev
 
         super(AssetTask, self).__init__(parent, name)
         # if not self.tasks.mapped_names():
@@ -57,9 +58,13 @@ class AssetTask(TasksGroupTask):
             ProductTask.TYPE: ProductTask,
         }
 
+    def files_prefix(self):
+        return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
+
 
 class PropTask(AssetTask):
     ASSET_TYPE = 'Prop'
+    ASSET_SHORT_TYPE = 'PR'
     FOLDER = 'PROPS'
 
     TYPE = ASSET_TYPE
@@ -67,20 +72,23 @@ class PropTask(AssetTask):
 
 class CharTask(AssetTask):
     ASSET_TYPE = 'Char'
+    ASSET_SHORT_TYPE = 'CH'
     FOLDER = 'CHARS'
 
     TYPE = ASSET_TYPE
 
 
 class SetTask(AssetTask):
-    ASSET_TYPE = 'Set'
-    FOLDER = 'SETS'
+    ASSET_TYPE = 'Background'
+    ASSET_SHORT_TYPE = 'BG'
+    FOLDER = 'BGS'
 
     TYPE = ASSET_TYPE
 
 
 class CamTask(AssetTask):
     ASSET_TYPE = 'Cam'
+    ASSET_SHORT_TYPE = 'CAM'
     FOLDER = 'CAMS'
 
     TYPE = ASSET_TYPE

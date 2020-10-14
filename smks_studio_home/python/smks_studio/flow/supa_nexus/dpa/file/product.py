@@ -162,10 +162,16 @@ class AddProductAction(SmksAction):
         super(AddProductAction, self).__init__(parent, name)
         self.filename.set('')
         if self.type.get():
-            self.filename.set_default_value("%s_%s" % (self._group.name(), self.type.get_type().FAMILY))
+            try:
+                self.filename.set_default_value("%s-%s" % (self._group.files_prefix(), self.type.get_type().FAMILY))
+            except AttributeError:
+                self.filename.set_default_value("%s-%s" % (self._group.name(), self.type.get_type().FAMILY))
 
     def child_value_changed(self, child_value):
-        self.filename.set_default_value("%s_%s" % (self._group.name(), self.type.get_type().FAMILY))
+        try:
+            self.filename.set_default_value("%s-%s" % (self._group.files_prefix(), self.type.get_type().FAMILY))
+        except AttributeError:
+            self.filename.set_default_value("%s-%s" % (self._group.name(), self.type.get_type().FAMILY))
 
     def run(self, button):
         if button == self.CANCEL:

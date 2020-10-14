@@ -135,6 +135,9 @@ class Task(SmksObject, FolderMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(self.name())
 
+    def files_prefix(self):
+        return ''
+
     def get_context_node(self):
         return self
 
