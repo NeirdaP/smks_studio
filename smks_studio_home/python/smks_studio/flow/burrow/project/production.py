@@ -19,7 +19,7 @@ class Production(TasksGroupTask):
         return self.team
 
     @classmethod
-    def available_work_file_types(cls):
+    def available_work_types(cls):
         return dict()
 
     def available_users(self):
