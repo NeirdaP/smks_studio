@@ -7,4 +7,5 @@ kabaret.ingrid
 kabaret.script-view
 pywin32; python_version >= '3.6'
 gazu
+opentimelineio
 requests; python_version >= '3.6'

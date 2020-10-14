@@ -319,12 +319,25 @@ class ShotTaskPSDocument(PhotoshopDocument):
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
     def available_inputs(self):
+        from smks_studio.flow.common.file import get_sequence_pattern
         shot = self._shot_task.shot
+
+        result = dict()
 
         products = dict()
         products.update(shot.lighting.layers.products(update=True))
         products.update(shot.pre_comp.layers.products(update=True))
-        return products
+
+        for key, value in products.items():
+            if value[2] < value[3]:
+                path_pattern = get_sequence_pattern(value[1])
+                for i in range(value[2], value[3]+1):
+                    new_key = "%s_%d" % (key, i)
+                    new_path = path_pattern % i
+                    result[new_key] = [new_key, new_path, i, i] + list(value[4:])
+            else:
+                result[key] = value
+        return result
 
 
 class PrintComp(ShotTask):

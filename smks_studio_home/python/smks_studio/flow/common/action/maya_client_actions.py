@@ -758,7 +758,7 @@ class InitMayaSettings(flow.Action):
         return False
 
     def run(self, button):
-        from ..organ_procs.assets.maya import apply_maya_settings
+        from smks_studio.flow.organ.organ_procs.assets.maya import apply_maya_settings
 
         def messager(message):
             print(message)

@@ -142,9 +142,9 @@ class RenderLayerNukePlayer(NukePlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.common.file import get_nuke_seq_pattern
+        from smks_studio.flow.common.file import get_nuke_sequence_pattern
         path = self._open_with.get_images()[1]
-        return get_nuke_seq_pattern(path)
+        return get_nuke_sequence_pattern(path)
 
     def get_frames_range(self):
         images = self._open_with.get_images()
@@ -164,9 +164,9 @@ class RenderLayerMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.common.file import get_seq_pattern
+        from smks_studio.flow.common.file import get_sequence_pattern
         path = self._open_with.get_images()[1]
-        return get_seq_pattern(path)
+        return get_sequence_pattern(path)
 
     def get_environment_dict(self, button, for_rendering=False):
         env_dict = super(RenderLayerMRViewer, self).get_environment_dict( button, for_rendering)

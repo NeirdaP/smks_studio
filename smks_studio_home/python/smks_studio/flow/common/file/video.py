@@ -347,12 +347,12 @@ class ConvertVideo(object):
 
     @classmethod
     def get_bounded_sequence_info(cls, source_path, frame_rate, start, end):
-        from . import get_seq_pattern
+        from . import get_sequence_pattern
         import subprocess
         import re
 
         result = {}
-        source_path = get_seq_pattern(source_path)
+        source_path = get_sequence_pattern(source_path)
         result["pattern"] = source_path
         result["start"] = start
         result["duration"] = end - start

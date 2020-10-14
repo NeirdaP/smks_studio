@@ -51,7 +51,10 @@ class AddWorkAction(SmksAction):
     def __init__(self, parent, name):
         super(AddWorkAction, self).__init__(parent, name)
         self.filename.set('')
-        self.filename.set_default_value("%s_%s" % (self._group.name(), self._task.name()))
+        try:
+            self.filename.set_default_value("%s-%s" % (self._group.files_prefix(), self._task.name()))
+        except AttributeError:
+            self.filename.set_default_value("%s-%s" % (self._group.name(), self._task.name()))
 
     def run(self, button):
         if button == self.CANCEL:

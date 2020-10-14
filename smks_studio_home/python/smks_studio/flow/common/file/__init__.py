@@ -292,7 +292,7 @@ def seq_matcher():
     return SEQ_MATCHER
 
 
-def get_nuke_seq_pattern(frame_path):
+def get_nuke_sequence_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)
     if match:
@@ -301,7 +301,7 @@ def get_nuke_seq_pattern(frame_path):
     return frame_path
 
 
-def get_seq_pattern(frame_path):
+def get_sequence_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)
     if match:

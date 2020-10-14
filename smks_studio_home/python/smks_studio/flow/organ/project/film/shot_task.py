@@ -138,7 +138,7 @@ class ShotTask(Task):
 
     def is_workcase(self):
         return (
-                self.shot.sequence.name() == 'SHD' or
+                self.shot.sequence.name() == 'SHD' or self.shot.sequence.name() == 'HAIR' or
                 'Cases' in self.shot.sequence.film.name()
         )
 
