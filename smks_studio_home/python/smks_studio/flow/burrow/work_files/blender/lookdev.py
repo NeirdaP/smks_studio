@@ -71,7 +71,7 @@ class SubmitMakeBABJobs(RunJobAction):
         pass
 
 
-class BlenderLookDev(Work):
+class BlenderLookdev(Work):
 
     with flow.group("Pipe Stuff"):
         initialize_jobs = flow.Child(InitializeJobs)

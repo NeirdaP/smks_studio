@@ -19,11 +19,11 @@ from .admin import Admin
 
 def register_work_files():
     from smks_studio.flow.supa_nexus.dpa.task import ProductTask
-    from ..work_files.blender.lookdev import BlenderLookDev
+    from ..work_files.blender.lookdev import BlenderLookdev
     from ..work_files.maya.setup import MayaSetup
 
     ProductTask.register_work_file_class(MayaSetup)
-    ProductTask.register_work_file_class(BlenderLookDev)
+    ProductTask.register_work_file_class(BlenderLookdev)
 
 
 def register_products():
