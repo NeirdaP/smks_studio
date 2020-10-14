@@ -3,12 +3,15 @@
 # """
 import os
 import shutil
+import logging
 
 from kabaret import flow
 
 from smks_kabaret.values.map import MapOfRefs
 
 from smks_studio.flow.common.task.user_task import UserTask
+from smks_studio.flow.supa_nexus.dpa.file.product import Products
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 
@@ -123,7 +126,10 @@ class References(flow.Map, FolderMixin):
     def mapped_names(self, page_num=0, page_size=None):
         self._prod_tracker_references = dict()
         if self._task._prod_tracker_id.get():
-            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker = self.root().project().production_tracker_client()
+            except Exception:
+                logging.getLogger('kabaret.smks_studio').warning("Connexion with proudction tracker failed !")
             for preview in prod_tracker.get_previews(self._task._prod_tracker_id.get()):
                 key = 'K' + preview['id'].replace('-', '')
                 self._prod_tracker_references[key] = preview
@@ -145,13 +151,16 @@ class References(flow.Map, FolderMixin):
 class ProductTask(UserTask):
 
     AVAILABLE_FILE_TYPES = dict()
+    AVAILABLE_PRODUCT_TYPES = dict()
 
     TYPE = "Product Creation"
 
     _tasks = flow.Parent()
     references = flow.Child(References).ui(inline_view=True, expanded=True)
 
+    inputs = flow.Child(Inputs).ui(expanded=False)
     works = flow.Child(Works).ui(expanded=True)
+    outputs = flow.Child(Products).ui(expanded=False)
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
@@ -164,17 +173,30 @@ class ProductTask(UserTask):
         cls.AVAILABLE_FILE_TYPES[file_type] = work_file_class
         return work_file_class
 
+    @classmethod
+    def register_product_file_class(cls, product_file_class):
+        from smks_studio.utils.python.string import titlelized
+        file_type = titlelized(product_file_class.__name__)
+        cls.AVAILABLE_PRODUCT_TYPES[file_type] = product_file_class
+        return product_file_class
+
+    def available_product_types(self):
+        return self.AVAILABLE_PRODUCT_TYPES
+
+    def default_product_type_name(self):
+        return next(iter(self.available_product_types().keys()))
+
+    def available_work_types(self):
+        return self.AVAILABLE_FILE_TYPES
+
+    def default_work_file_type_name(self):
+        return next(iter(self.available_work_types().keys()))
+
     def get_thumbnail_path(self):
         names = self.references.mapped_names()
         if not len(names):
             return ""
         return self.references.get_mapped(names[0]).get_path()
-
-    def available_work_file_types(self):
-        return self.AVAILABLE_FILE_TYPES
-
-    def default_work_file_type_name(self):
-        return next(iter(self.AVAILABLE_FILE_TYPES.keys()))
 
     def get_inputs(self):
         return self.input.mapped_items()
