@@ -33,14 +33,14 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         options = QtWidgets.QStyleOptionViewItem(option)
         self.initStyleOption(options, index)
         doc = QtGui.QTextDocument()
-        doc.setHtml("<div style='vertical-align: middle;'>%s</div>" % options.text)
+        doc.setHtml(options.text)
 
         style = options.widget.style() if options.widget else QtWidgets.QApplication.style()
         options.text = ''
         style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, options, painter, options.widget)
 
         painter.save()
-        margin_x, margin_y = 5, 0
+        margin_x, margin_y = 2, (option.rect.height() - doc.size().height()) * 0.5
         if options.icon and not options.icon.isNull():
             margin_x += style.pixelMetric(QtWidgets.QStyle.PM_ListViewIconSize)
         painter.translate(options.rect.left()+margin_x, options.rect.top()+margin_y)
@@ -174,14 +174,15 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
 
     def resizeEvent(self, event):
         size = self.size()
-        button_size = size.height() * 0.95
+        button_size = size.height() * 0.85
         for item in self._items.values():
             item.setFixedSize(button_size, button_size)
-        self._main_widget.resize(len(self._items) * (button_size+10), button_size)
+        self._main_widget.setMinimumSize(len(self._items) * (button_size+2*self._main_layout.spacing()), button_size)
+        super(SmksMapFieldInline, self).resizeEvent(event)
 
     def set_items(self, items):
         size = self.size()
-        button_size = size.height() * 0.95
+        button_size = size.height() * 0.85
         for item in items:
             oid, info = item
             button = SmksMapInlineItem(oid, info, self)
@@ -191,7 +192,7 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
             self._main_layout.addWidget(button)
             self._items[oid] = button
 
-        self._main_widget.resize(len(self._items) * (button_size+10), button_size)
+        self._main_widget.setMinimumSize(len(self._items) * (button_size+2*self._main_layout.spacing()), button_size)
 
     def itemClick(self, button):
         self.itemClicked.emit(button, 0)
