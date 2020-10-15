@@ -212,8 +212,8 @@ class Appz(SmksProject):
     def get_nuke_project_tools_path(self):
         return os.path.join(self.get_tools_path(), 'NUKE')
 
-    def get_maya_project_path(self):
-        return os.path.join(self.path_dirname(), 'MAYA_PROJECT')
+    def get_away_path(self):
+        return self.path_dirname()
 
     def get_default_maya_settings_dict(self):
         return dict()
