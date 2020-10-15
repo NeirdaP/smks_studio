@@ -15,7 +15,7 @@ from smks_studio.flow.supa_nexus.dpa.task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks
 
 
-class AssetsTasks(Tasks):
+class AssetTasks(Tasks):
 
     def columns(self):
         return ["Title"]
@@ -36,7 +36,7 @@ class AssetTask(TasksGroupTask):
     FOLDER = 'assets'
     TYPE = ASSET_TYPE
 
-    tasks = flow.Child(AssetsTasks).ui(inline_view=True, default_height=150, expanded=True)
+    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=150, expanded=True)
 
     def __init__(self, parent, name):
         from smks_studio.flow.burrow.work_files.maya.setup import MayaSetup
@@ -137,7 +137,7 @@ class SyncWithProdTracker(SmksAction):
 
     _assets = flow.Parent()
 
-    _running = flow.BoolParam()
+    running = flow.BoolParam().ui(hidden=True)
 
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
     OK = "Synchronise"
@@ -157,7 +157,7 @@ class SyncWithProdTracker(SmksAction):
         self._sync_process = None
 
     def get_buttons(self):
-        if self._running.get():
+        if self.running.get():
             self.message.set("Synchronizing is currently running")
             return [self.CANCEL]
         return super(SyncWithProdTracker, self).get_buttons()
@@ -175,9 +175,10 @@ class SyncWithProdTracker(SmksAction):
             else:
                 self._assets.change_type(name, self.PROD_TRACKER_TYPES[asset["type"]])
                 asset_object = self._assets.get_mapped(name)
+
             asset_object._prod_tracker_id.set(asset['id'])
-            tasks = prod_tracker.get_tasks(asset)
-            print(name, "Tasks:", [task['type']['name'] for task in tasks])
+            tasks = prod_tracker.get_asset_tasks(asset)
+
             for task in tasks:
                 task_name = task['type']['name']
                 if not asset_object.tasks.has_mapped_name(task_name):
@@ -188,7 +189,7 @@ class SyncWithProdTracker(SmksAction):
                 asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
         logger.info("Synchronizing Ended !")
 
-        self._running.set(False)
+        self.running.set(False)
         self._assets.touch()
 
     def run(self, button):
@@ -201,7 +202,7 @@ class SyncWithProdTracker(SmksAction):
         prod_tracker_assets = prod_tracker.get_assets()
         burrow_assets = self._assets.mapped_items()
 
-        self._running.set(True)
+        self.running.set(True)
 
         self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_assets])
         self._sync_process.start()
