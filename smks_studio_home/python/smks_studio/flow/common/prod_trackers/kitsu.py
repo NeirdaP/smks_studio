@@ -45,10 +45,32 @@ class KitsuClient(ProdTrackerClient):
             assets.append(asset)
         return assets
 
-    def get_tasks(self, asset):
+    def get_shots(self):
+        shots = []
+        sequences = dict()
+        for shot in gazu.shot.all_shots_for_project(self.project):
+            sequence = shot['parent_id']
+            if sequence not in sequences:
+                sequences[sequence] = gazu.shot.get_sequence_from_shot(shot)
+            shot["sequence"] = sequences[sequence]
+            shots.append(shot)
+        return shots
+
+    def get_asset_tasks(self, asset):
         tasks = []
         types = dict()
         for task in gazu.task.all_tasks_for_asset(asset):
+            type = task["task_type_name"]
+            if type not in types:
+                types[type] = gazu.task.get_task_type_by_name(type)
+            task["type"] = types[type]
+            tasks.append(task)
+        return sorted(tasks, key=lambda x: int(x['type']['priority']))
+
+    def get_shot_tasks(self, shot):
+        tasks = []
+        types = dict()
+        for task in gazu.task.all_tasks_for_shot(shot):
             type = task["task_type_name"]
             if type not in types:
                 types[type] = gazu.task.get_task_type_by_name(type)
@@ -76,3 +98,6 @@ class KitsuClient(ProdTrackerClient):
         if not os.path.isfile(path):
             gazu.files.download_preview_file(preview['id'], path)
         return path
+
+    def update_shot_range(self, shot_id, frame_in, frame_out):
+        gazu.shot.update_shot_data(shot_id, dict(frame_in=frame_in, frame_out=frame_out))
