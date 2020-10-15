@@ -834,7 +834,7 @@ class SupaSaveClientAction(flow.Action):
             maya.cmds.confirmDialog(title='Fail', message="Something went wrong while saving:\n   "
                                                           "%s\n\nPublish aborted. " % err,
                                     button=['Ok'], defaultButton='Ok', dismissString='Ok')
-            return
+            return [self.CANCEL]
 
         publish_action = self._get_publish_action()
         buttons = publish_action.get_buttons()
