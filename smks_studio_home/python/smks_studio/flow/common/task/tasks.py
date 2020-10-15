@@ -18,7 +18,7 @@ class TaskTypes(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.types:
-            self.types = self._add_action.get_tasks().available_task_types()
+            self.types = self._add_action.get_asset_tasks().available_task_types()
             choices = self.types.keys()
             try:
                 self.set(next(iter(choices)))
@@ -125,9 +125,6 @@ class Tasks(SmksMap, FolderMixin):
             object_type = mapped_type
         return object_type
 
-    def columns(self):
-        return ['Title', 'Type', 'Status', 'Remaining', 'Date']
-
     def rows(self):
         page_num = self.current_page_num()
         page_size = self.page_size()
@@ -136,6 +133,9 @@ class Tasks(SmksMap, FolderMixin):
             if self._show_done or item.status.get() != item.status.DONE:
                 rows.append(self.row(item))
         return rows
+
+    def columns(self):
+        return ['Title', 'Type', 'Status', 'Date']
 
     def _fill_row_cells(self, row, task):
         from time import strftime, gmtime, time
@@ -146,10 +146,9 @@ class Tasks(SmksMap, FolderMixin):
         if start + end > 0:
             date = "%s --> %s" % (strftime("%d-%m-%y", gmtime(start)), strftime("%d-%m-%y", gmtime(end)))
         row.update(dict(
-            Title=task.name(),
+            Title=task.title(),
             Type=task.TYPE,
             Status=task.status.get(),
-            Remaining="%d days" % int(max(planning.end_date.get() - time(), 0) / 86400),
             Date=date
         ))
 
