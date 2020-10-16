@@ -135,7 +135,6 @@ class SmksSessionToolBar(SessionToolBar):
             self.message_btn.clicked.connect(self.open_message_dialog)
         else:
             self.message_btn.setVisible(False)
-            self.connect_btn.setVisible(False)
 
         for btn in self.buttons:
             btn.resize(size, size)
