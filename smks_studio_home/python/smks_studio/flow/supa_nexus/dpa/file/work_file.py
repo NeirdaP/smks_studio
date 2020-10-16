@@ -20,11 +20,12 @@ class AvailableWorkType(flow.values.ChoiceValue):
         self.choices_dict = dict()
 
     def choices(self):
+        from smks_studio.utils.python.string import titlelized
         if not self.choices_dict:
-            self.choices_dict = self._task.available_work_types()
-            default = self._task.default_work_file_type_name()
+            self.choices_dict = dict((titlelized(type.__name__), type) for type in self._task.available_work_types())
+            default = self._task.get_default_work_type()
             if default:
-                self.set(default)
+                self.set(titlelized(default.__name__))
             elif not self.get():
                 try:
                     self.set(next(iter(self.choices_dict.keys())))
@@ -40,7 +41,6 @@ class AddWorkAction(SmksAction):
 
     _files = flow.Parent()
     _task = flow.Parent(2)
-    _group = flow.Parent(4)
 
     type = flow.Param('', AvailableWorkType)
     filename = flow.Param('')
@@ -51,10 +51,7 @@ class AddWorkAction(SmksAction):
     def __init__(self, parent, name):
         super(AddWorkAction, self).__init__(parent, name)
         self.filename.set('')
-        try:
-            self.filename.set_default_value("%s-%s" % (self._group.files_prefix(), self._task.name()))
-        except AttributeError:
-            self.filename.set_default_value("%s-%s" % (self._group.name(), self._task.name()))
+        self.filename.set_default_value(self._task.get_work_default_name())
 
     def run(self, button):
         if button == self.CANCEL:
@@ -99,6 +96,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     _works = flow.Parent()
     _task = flow.Parent(2)
 
+    main_source = flow.Connection(flow.Object).ui(hidden=True)
     basename = flow.Param("").ui(hidden=True).watched()
 
     with flow.group("Actions"):
@@ -138,9 +136,51 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         return self._task.get_settings()
 
 
+class CopyInputsIntoWorks(SmksAction):
+
+    _works = flow.Parent()
+    _task = flow.Parent(2)
+
+    replace_existing = flow.BoolParam(False)
+    use_original_name = flow.BoolParam(True)
+
+    DEFAULT_MESSAGE = 'Copy inputs to work on it'
+    OK = "Do it bro !"
+
+    def run(self, button):
+        import shutil
+        if button is self.CANCEL:
+            return
+        for i, input in enumerate(self._works.get_inputs()):
+            filepath = input.path()
+            basename = os.path.basename(filepath)
+            work_type = self._works.get_default_work_type(for_basename=basename)
+
+            if self.use_original_name.get():
+                basename = basename.split('.', 1)[0]
+            else:
+                basename = "%s_%s" % (self._task.get_work_default_name(), i)
+
+            if work_type:
+                if self._works.has_mapped_name(basename):
+                    if not self.replace_existing.get():
+                        continue
+                    else:
+                        work = self._works.get_mapped(basename)
+                else:
+                    work = self._works.add(basename, work_type)
+                if not work.file.is_versioned():
+                    work.file.add_to_versioning()
+                shutil.copyfile(filepath, work.file.path())
+                work.file.do_publish("Copy from input %s" % basename, False)
+        self._works.touch()
+
+
 class Works(flow.Map, FolderMixin):
 
-    _parent = flow.Parent()
+    _task = flow.Parent()
+
+    copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
     add_work_file = flow.Child(AddWorkAction)
 
     @classmethod
@@ -172,11 +212,21 @@ class Works(flow.Map, FolderMixin):
             id = id + 1
         return 'W%04i' % id
 
+    def get_inputs(self):
+        return self._task.inputs.mapped_items()
+
+    def get_default_work_type(self, for_basename=''):
+        return self._task.get_default_work_type(for_basename=for_basename)
+
     def add(self, basename, object_type=None):
         if not basename:
-            basename = self._parent.name()
+            basename = self._task.name()
 
-        current_files = self.mapped_items()
+        current_works = self.mapped_items()
+
+        if not object_type:
+            return self.get_default_work_type(for_basename=basename)
+
         try:
             new_entry = super(Works, self).add(basename, object_type)
         except (ValueError, TypeError):
@@ -184,8 +234,8 @@ class Works(flow.Map, FolderMixin):
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1
-        for file in current_files:
-            if file.path() == new_entry.path():
+        for work in current_works:
+            if work.file.path() == new_entry.file.path():
                 i = i + 1
                 new_entry.basename.set('%s%02d%s' % (basename, i, ext))
         new_entry.file._basename.set(new_entry.basename.get())
