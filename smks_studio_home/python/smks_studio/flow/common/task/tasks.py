@@ -18,7 +18,7 @@ class TaskTypes(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.types:
-            self.types = self._add_action.get_asset_tasks().available_task_types()
+            self.types = self._add_action.get_tasks().available_task_types()
             choices = self.types.keys()
             try:
                 self.set(next(iter(choices)))
