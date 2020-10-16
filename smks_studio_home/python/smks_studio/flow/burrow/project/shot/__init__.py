@@ -3,7 +3,6 @@ Shot Module
 """
 import os
 import logging
-import opentimelineio
 
 from kabaret import flow
 
@@ -85,7 +84,7 @@ class ShotTasks(Tasks):
         ))
 
 
-class ShotTask(TasksGroupTask):
+class Shot(TasksGroupTask):
 
     SHOT_TYPE = 'Shot'
     SHOT_SHORT_TYPE = ''
@@ -102,10 +101,10 @@ class ShotTask(TasksGroupTask):
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=150, expanded=True)
 
     def __init__(self, parent, name):
-        super(ShotTask, self).__init__(parent, name)
+        super(Shot, self).__init__(parent, name)
 
     def path_dirname(self):
-        return os.path.join(super(ShotTask, self).path_dirname(), self.FOLDER)
+        return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
 
     def title(self):
         return "%s - %s" % (self.sequence.get(), self.shot.get())
@@ -175,7 +174,7 @@ class SyncWithProdTracker(SmksAction):
                 name = "%s_%s" % (shot['sequence']['name'], shot['name'])
                 logger.info("Synchronize %r\nprogress:%s" % (name, 100*(i+1)/max))
                 if not self._shots.has_mapped_name(name):
-                    shot_object = self._shots.add(name, ShotTask)
+                    shot_object = self._shots.add(name, Shot)
                 else:
                     shot_object = self._shots.get_mapped(name)
 
@@ -331,9 +330,13 @@ class Shots(Tasks):
     sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
     import_timeline = flow.Child(ImportTimelineFile)
 
+    @classmethod
+    def mapped_type(cls):
+        return Shot
+
     def available_task_types(self):
         return {
-            ShotTask.TYPE: ShotTask,
+            Shot.TYPE: Shot,
         }
 
     def get_settings(self):
