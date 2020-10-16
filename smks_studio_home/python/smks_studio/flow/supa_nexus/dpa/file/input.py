@@ -5,6 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from .product import ProductRef
 
@@ -18,6 +19,7 @@ class BaseInput(flow.Object, FileMixin):
 class DiskInput(BaseInput):
 
     file_path = flow.Param()
+    explore_edit = flow.Child(ExploreEditAction).ui(label="Explore")
 
     def path(self):
         return self.file_path.get()
@@ -73,13 +75,27 @@ class ImportDirectory(SmksAction):
 
         for root, folder, files in os.walk(self.path.get()):
             for file in files:
+                file_path = os.path.join(root, file)
                 input_name = os.path.basename(file).replace('-', '_').replace(' ', '_').split('.', 1)[0]
-                input = self._inputs.add(input_name, DiskInput)
-                input.file_path.set(file)
+                if not self._inputs.has_mapped_name(input_name):
+                    input = self._inputs.add(input_name, DiskInput)
+                else:
+                    input = self._inputs.get_mapped(input_name)
+                input.file_path.set(file_path)
         self._inputs.touch()
 
 
 class Inputs(flow.Map, FolderMixin):
+    EXTENSIONS = dict({
+        ".ma": "maya",
+        ".mb": "maya",
+        ".png": "image",
+        ".tx": "image",
+        ".jpg": "image",
+        ".psd": "photoshop",
+        ".abc": "alembic",
+        ".blend": "blender"
+    })
 
     import_files = flow.Child(ImportFilesAction)
     import_directory = flow.Child(ImportDirectory)
@@ -88,3 +104,15 @@ class Inputs(flow.Map, FolderMixin):
     @classmethod
     def mapped_type(cls):
         return BaseInput
+
+    def columns(self):
+        return ["Filename"]
+
+    def _fill_row_cells(self, row, item):
+        row['Filename'] = os.path.basename(item.path())
+
+    def _fill_row_style(self, style, item, row):
+        if isinstance(item, DiskInput):
+            style['activate_oid'] = item.explore_edit.oid()
+        extension = os.path.splitext(item.path())[-1]
+        style['icon'] = self.EXTENSIONS.get(extension, "file")
