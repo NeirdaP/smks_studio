@@ -141,6 +141,7 @@ class DialogPage(SmksFlowPage):
         return self._get_icon(first_word.upper(), resource_folder)
 
     def _on_button(self, button):
+        self.form.apply_all_edits()
         self.run_action(self._navigator.current_oid(), button)
 
     def resizeEvent(self, event):
