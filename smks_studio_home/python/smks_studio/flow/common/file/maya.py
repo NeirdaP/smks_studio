@@ -19,10 +19,26 @@ class MayaScene(File):
 
     ICON = 'maya'
 
+    binary = flow.BoolParam(False).ui(hidden=True)
     maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
 
     def path_extension(self):
+        if self.binary.get():
+            return 'mb'
         return 'ma'
+
+    def get_edit_action(self):
+        return self.maya_edit
+
+
+class MayaBinaryScene(File):
+
+    ICON = 'maya'
+
+    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
+
+    def path_extension(self):
+        return 'mb'
 
     def get_edit_action(self):
         return self.maya_edit

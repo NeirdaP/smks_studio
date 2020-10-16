@@ -8,6 +8,8 @@ import logging
 import os
 from collections import OrderedDict
 
+from six import string_types as basestring
+
 import kabaret.flow as flow
 from kabaret import flow, flow as flow
 from kabaret.app import resources
@@ -588,11 +590,13 @@ class FileHistory(flow.DynamicMap):
 
     def _fill_row_style(self, style, item, row):
         vers = item.versions.get()
+        if isinstance(vers, basestring):
+            vers = vers.split(',')
         if 'VALID' in vers:
             style['icon'] = 'rvs_valid'
-        elif "WORK" in vers.split(','):
+        elif "WORK" in vers:
             style['icon'] = 'rvs_work'
-        elif '_w_' in item._id:
+        elif isinstance(item._id, basestring) and '_w_' in item._id:
             style['icon'] = 'rvs_unnamed_ver'
         else:
             style['icon'] = 'rvs_ver'

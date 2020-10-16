@@ -62,11 +62,13 @@ class AvailableProductType(flow.values.ChoiceValue):
         self.choices_dict = dict()
 
     def choices(self):
+        from smks_studio.utils.python.string import titlelized
+
         if not self.choices_dict:
-            self.choices_dict = self._work.available_product_types()
-            default = self._work.default_product_type_name()
+            self.choices_dict = dict((titlelized(type.__name__), type) for type in self._work.available_product_types())
+            default = self._work.get_default_product_type()
             if default:
-                self.set(default)
+                self.set(titlelized(default.__name__))
             elif not self.get():
                 try:
                     self.set(next(iter(self.choices_dict.keys())))
@@ -75,8 +77,10 @@ class AvailableProductType(flow.values.ChoiceValue):
         return self.choices_dict.keys()
 
     def get_type(self):
+        from smks_studio.utils.python.string import titlelized
+
         if not self.choices_dict:
-            self.choices_dict = self._work.available_product_types()
+            self.choices_dict = dict((titlelized(type.__name__), type) for type in self._work.available_product_types())
         return self.choices_dict[self.get()]
 
 

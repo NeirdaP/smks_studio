@@ -29,7 +29,18 @@ class AssetTasks(Tasks):
         ))
 
 
-class AssetTask(TasksGroupTask):
+class AssetProductTask(ProductTask):
+
+    def get_default_work_type(self, for_basename=''):
+        from smks_studio.flow.burrow.work_files.maya import DefaultMayaWork, DefaultMayaBinaryWork
+        if for_basename.endswith('ma'):
+            return DefaultMayaWork
+        if for_basename.endswith('mb'):
+            return DefaultMayaBinaryWork
+        return super(AssetProductTask, self).get_default_work_type(for_basename)
+
+
+class Asset(TasksGroupTask):
 
     ASSET_TYPE = 'Asset'
     ASSET_SHORT_TYPE = ''
@@ -39,30 +50,25 @@ class AssetTask(TasksGroupTask):
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=150, expanded=True)
 
     def __init__(self, parent, name):
-        from smks_studio.flow.burrow.work_files.maya.setup import MayaSetup
-        from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdev
+        super(Asset, self).__init__(parent, name)
 
-        super(AssetTask, self).__init__(parent, name)
-        # if not self.tasks.mapped_names():
-        #     task = self.tasks.add("Modeling", ProductTask)
-        #     task = self.tasks.add("Rigging", ProductTask)
-        #     task.add_work_file("%s_Rigging" % self.name(), MayaSetup)
-        #     task = self.tasks.add("LookDev", ProductTask)
-        #     task.add_work_file("%s_LookDev" % self.name(), BlenderLookDev)
+    def reset_tasks_types(self):
+        for name in self.tasks.mapped_names():
+            self.tasks.change_type(name, AssetProductTask)
 
     def path_dirname(self):
-        return os.path.join(super(AssetTask, self).path_dirname(), self.FOLDER)
+        return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
         return {
-            ProductTask.TYPE: ProductTask,
+            AssetProductTask.TYPE: AssetProductTask,
         }
 
     def files_prefix(self):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
 
 
-class PropTask(AssetTask):
+class PropTask(Asset):
     ASSET_TYPE = 'Prop'
     ASSET_SHORT_TYPE = 'PR'
     FOLDER = 'PROPS'
@@ -70,7 +76,7 @@ class PropTask(AssetTask):
     TYPE = ASSET_TYPE
 
 
-class CharTask(AssetTask):
+class CharTask(Asset):
     ASSET_TYPE = 'Char'
     ASSET_SHORT_TYPE = 'CH'
     FOLDER = 'CHARS'
@@ -78,7 +84,7 @@ class CharTask(AssetTask):
     TYPE = ASSET_TYPE
 
 
-class SetTask(AssetTask):
+class SetTask(Asset):
     ASSET_TYPE = 'Background'
     ASSET_SHORT_TYPE = 'BG'
     FOLDER = 'BGS'
@@ -86,7 +92,7 @@ class SetTask(AssetTask):
     TYPE = ASSET_TYPE
 
 
-class CamTask(AssetTask):
+class CamTask(Asset):
     ASSET_TYPE = 'Cam'
     ASSET_SHORT_TYPE = 'CAM'
     FOLDER = 'CAMS'

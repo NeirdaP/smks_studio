@@ -28,11 +28,8 @@ class Production(TasksGroupTask):
         )
 
     def available_task_types(self):
-        from .asset import BankTask
-
         return {
             TasksGroupTask.TYPE: TasksGroupTask,
-            BankTask.TYPE: BankTask
         }
 
 

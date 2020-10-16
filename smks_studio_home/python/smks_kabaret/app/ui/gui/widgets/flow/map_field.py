@@ -112,7 +112,7 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
             "background-color": "#%s" % hex(self.color.rgb())[2:],
         })
 
-        if thumbnail and thumbnail["is_image"] and thumbnail["path"]:
+        if thumbnail and thumbnail.get("is_image") and thumbnail["path"]:
             path = thumbnail["path"]
             if os.path.isfile(path):
                 style_css["border-image"] = "url(%r)" % path.replace('\\', '/')

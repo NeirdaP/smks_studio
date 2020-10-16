@@ -95,7 +95,7 @@ class AddReferenceAction(flow.Action):
             self.message.set("<font color='#F05656'>The file %r does not exist</font>" % path)
             return self.get_result(close=False)
 
-        reference = self._references.add(entry_name)
+        reference = self._references.add(entry_name, Reference)
         reference.basename.set(os.path.basename(path))
 
         try:
@@ -139,8 +139,12 @@ class References(flow.Map, FolderMixin):
     def _configure_child(self, child):
         if isinstance(child, DiskReference):
             prod_tracker = self.root().project().production_tracker_client()
-            preview = self._prod_tracker_references[child.name()]
-            child.image_path.set(prod_tracker.download_preview(preview))
+            try:
+                preview = self._prod_tracker_references[child.name()]
+            except KeyError:
+                pass
+            else:
+                child.image_path.set(prod_tracker.download_preview(preview))
 
     def _get_mapped_item_type(self, mapped_name):
         if mapped_name in self._prod_tracker_references:
@@ -150,12 +154,13 @@ class References(flow.Map, FolderMixin):
 
 class ProductTask(UserTask):
 
-    AVAILABLE_FILE_TYPES = dict()
-    AVAILABLE_PRODUCT_TYPES = dict()
+    AVAILABLE_FILE_TYPES = set()
+    AVAILABLE_PRODUCT_TYPES = set()
 
     TYPE = "Product Creation"
 
     _tasks = flow.Parent()
+    _group = flow.Parent(2)
     references = flow.Child(References).ui(inline_view=True, expanded=True)
 
     inputs = flow.Child(Inputs).ui(expanded=False)
@@ -168,29 +173,29 @@ class ProductTask(UserTask):
 
     @classmethod
     def register_work_file_class(cls, work_file_class):
-        from smks_studio.utils.python.string import titlelized
-        file_type = titlelized(work_file_class.__name__)
-        cls.AVAILABLE_FILE_TYPES[file_type] = work_file_class
-        return work_file_class
+        cls.AVAILABLE_FILE_TYPES.add(work_file_class)
 
     @classmethod
     def register_product_file_class(cls, product_file_class):
-        from smks_studio.utils.python.string import titlelized
-        file_type = titlelized(product_file_class.__name__)
-        cls.AVAILABLE_PRODUCT_TYPES[file_type] = product_file_class
-        return product_file_class
+        cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
 
     def available_product_types(self):
         return self.AVAILABLE_PRODUCT_TYPES
 
-    def default_product_type_name(self):
-        return next(iter(self.available_product_types().keys()))
+    def get_default_product_type(self):
+        return None
 
     def available_work_types(self):
         return self.AVAILABLE_FILE_TYPES
 
-    def default_work_file_type_name(self):
-        return next(iter(self.available_work_types().keys()))
+    def get_default_work_type(self, for_basename=''):
+        return None
+
+    def get_work_default_name(self):
+        try:
+            return "%s-%s" % self._group.files_prefix(), self.name()
+        except AttributeError:
+            return "%s-%s" % self._group.name(), self.name()
 
     def get_thumbnail_path(self):
         names = self.references.mapped_names()
@@ -199,7 +204,7 @@ class ProductTask(UserTask):
         return self.references.get_mapped(names[0]).get_path()
 
     def get_inputs(self):
-        return self.input.mapped_items()
+        return self.inputs.mapped_items()
 
     def add_work_file(self, name, type):
         self.works.add(name, type)
