@@ -163,6 +163,7 @@ class SyncWithProdTracker(SmksAction):
         return super(SyncWithProdTracker, self).get_buttons()
 
     def synchronize(self, prod_tracker_shots):
+        import time
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.shot')
 
@@ -202,6 +203,8 @@ class SyncWithProdTracker(SmksAction):
                     shot_object.tasks.set_mapped_score(task_name, task['type']['priority'])
                 if i % 20 == 0:
                     self._shots.touch()
+                    time.sleep(1)
+                time.sleep(0.05)
         except Exception:
             self.running.set(False)
             raise

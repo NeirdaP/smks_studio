@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import getpass
 
 from kabaret import flow
 
@@ -101,3 +102,7 @@ class KitsuClient(ProdTrackerClient):
 
     def update_shot_range(self, shot_id, frame_in, frame_out):
         gazu.shot.update_shot_data(shot_id, dict(frame_in=frame_in, frame_out=frame_out))
+
+    def set_task_status(self, task_id, status):
+        status = gazu.task.get_task_status_by_short_name(status.lower())
+        gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())

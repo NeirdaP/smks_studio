@@ -1,4 +1,5 @@
 import os
+import logging
 
 from kabaret import flow
 
@@ -10,40 +11,63 @@ from smks_studio.flow.common.user import UserType
 from ..file.path import FolderMixin
 
 
-class SetTodoAction(flow.action.ChoiceValueSetAction):
+TODO, WIP, DONE, CANCELLED = 'To Do', 'In Progress', 'Done', 'Cancelled'
+
+
+class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
+
+    _task = flow.Parent(2)
+    PROD_TRACKER_STATUS = ''
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return False
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
+
+    def run(self, button):
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+
+
+class SetTodoAction(SetTaskStatusAction):
     ICON = ('icons.status', 'TODO')
-
-    def run(self, button):
-        self._choice_value.set(TaskStatusValue.TODO)
-        self._choice_value.touch()
+    VALUE_TO_SET = TODO
+    PROD_TRACKER_STATUS = "TODO"
 
 
-class SetInProgressAction(flow.action.ChoiceValueSetAction):
+class SetInProgressAction(SetTaskStatusAction):
     ICON = ('icons.status', 'WIP')
+    VALUE_TO_SET = WIP
+    PROD_TRACKER_STATUS = "WIP"
 
-    def run(self, button):
-        self._choice_value.set(TaskStatusValue.WIP)
 
-
-class SetDoneAction(flow.action.ChoiceValueSetAction):
+class SetDoneAction(SetTaskStatusAction):
     ICON = ('icons.status', 'DONE')
+    VALUE_TO_SET = DONE
+    PROD_TRACKER_STATUS = "SUP REV"
 
-    def run(self, button):
-        self._choice_value.set(TaskStatusValue.DONE)
 
-
-class SetCancelledAction(flow.action.ChoiceValueSetAction):
+class SetCancelledAction(SetTaskStatusAction):
     ICON = ('icons.status', 'OOP')
-
-    def run(self, button):
-        self._choice_value.set(TaskStatusValue.CANCELLED)
+    VALUE_TO_SET = CANCELLED
+    PROD_TRACKER_STATUS = "OOP"
 
 
 class TaskStatusValue(flow.values.ChoiceValue):
 
     _task = flow.Parent()
 
-    TODO, WIP, DONE, CANCELLED = 'To Do', 'In Progress', 'Done', 'Cancelled'
+    TODO, WIP, DONE, CANCELLED = TODO, WIP, DONE, CANCELLED
     CHOICES = [TODO, WIP, DONE, CANCELLED]
     COLOR = {
         TODO: '#9CF',
@@ -176,10 +200,10 @@ class Task(SmksObject, FolderMixin):
 
     def get_icon_ref(self):
         status_to_icon = {
-            TaskStatusValue.TODO: 'INV',
-            TaskStatusValue.WIP: 'WIP',
-            TaskStatusValue.DONE: 'DONE',
-            TaskStatusValue.CANCELLED: 'OOP'
+            TODO: 'INV',
+            WIP: 'WIP',
+            DONE: 'DONE',
+            CANCELLED: 'OOP'
         }
         icon = status_to_icon.get(self.status.get())
         if icon is None:
@@ -187,16 +211,16 @@ class Task(SmksObject, FolderMixin):
         return 'icons.status', icon
 
     def is_ready(self):
-        return self.status.get() == TaskStatusValue.TODO
+        return self.status.get() == TODO
 
     def is_alive(self):
-        return self.status.get() in (TaskStatusValue.WIP, )
+        return self.status.get() in (WIP, )
 
     def is_done(self):
-        return self.status.get() == TaskStatusValue.DONE
+        return self.status.get() == DONE
 
     def is_cancelled(self):
-        return self.status.get() == TaskStatusValue.CANCELLED
+        return self.status.get() == CANCELLED
 
     def available_user_names(self):
         raise NotImplementedError()
