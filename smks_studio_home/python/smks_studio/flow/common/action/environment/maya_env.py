@@ -715,13 +715,10 @@ class MayaEnvironment(Environment):
         import maya.utils  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
-        try:
-            maya_project = self.maya_project_path.get()
-        except KeyError:
-            logger.warning("env var not found :/ Using default.")
-        else:
-            if os.path.isdir(maya_project):
-                maya.mel.eval('setProject("%s")' % maya_project)
+        maya_project = self.maya_project_path.get()
+        logger.info("Maya Project: %s" % maya_project)
+        if os.path.isdir(maya_project):
+            maya.mel.eval('setProject("%s")' % maya_project)
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 

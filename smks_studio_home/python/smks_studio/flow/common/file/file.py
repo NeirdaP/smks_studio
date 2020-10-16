@@ -1224,7 +1224,7 @@ class File(Versionable, FileMixin):
 
     def can_publish(self):
         vs_system = self.root().project().versioning_system()
-        if os.path.exists(self.local_file.get()):
+        if self.is_local():
             locker, is_you = vs_system.get_locker(self)
             if not locker or is_you:
                 local_date = File.file_modification_date(self.local_file.get())
