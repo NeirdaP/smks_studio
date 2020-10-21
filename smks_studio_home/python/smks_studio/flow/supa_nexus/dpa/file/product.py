@@ -5,7 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import VirtualChild
 from smks_kabaret.flow import SmksAction
 
-from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
 
@@ -44,13 +44,15 @@ class MakeProductJobs(SingleRunningJobs):
     _product = flow.Parent()
     
     def mapped_type(cls):
-        return MakeProductJob
+        return LocalJob
 
-    def _get_mapped_item_type(self, mapped_name):
-        try:
-            return self._product.get_generation_job_type()
-        except (NotImplementedError, AttributeError):
-            return super(MakeProductJobs, self)._get_mapped_item_type(mapped_name)
+    def add(self, name, object_type=None):
+        if not object_type:
+            try:
+                object_type = self._product.get_make_product_job_type()
+            except (NotImplementedError, AttributeError):
+                object_type = MakeProductJob
+        return super(MakeProductJobs, self).add(name, object_type)
 
 
 class AvailableProductType(flow.values.ChoiceValue):
@@ -84,38 +86,31 @@ class AvailableProductType(flow.values.ChoiceValue):
         return self.choices_dict[self.get()]
 
 
-class UpdateProduct(RunJobAction):
-    ICON = 'job'
-
+class UpdateProductAction(SmksAction):
     _product = flow.Parent()
-    validate_after_init = flow.Param(False).ui(editor='bool')
-
     OK = 'Update'
 
-    def _get_jobs(self, button):
-        return self._product.make_product_jobs
-
-    def _configure_job(self, job, button):
-        self._product.configure_product_job(job)
+    def run(self, button):
+        self._product.update()
 
 
-class Product(flow.Object, flow.InjectionProvider, FileMixin):
+class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     FAMILY = 'Product'
 
     _parent = flow.Parent()
-    _work = flow.Parent(2)
+    _task = flow.Parent(2)
 
     basename = flow.Param("").ui(hidden=True).watched()
-    source = flow.Connection(flow.Object)
+    main_source = flow.Connection(flow.Object)
     auto_update = flow.BoolParam(False)
-    update = flow.Child(UpdateProduct)
-    file = flow.Child(File).injectable().ui(expanded=True)
+    update_action = flow.Child(UpdateProductAction).ui(label="Update...")
+    file = flow.Child(Versionable).injectable().ui(expanded=True)
 
     with flow.group("Pipe Stuff"):
         make_product_jobs = flow.Child(MakeProductJobs).ui(hidden=True)
 
     def __init__(self, parent, name):
-        super(Product, self).__init__(parent, name)
+        super(BaseProduct, self).__init__(parent, name)
         if not self.basename.get():
             self.basename.set(self.name())
         if self.file._basename.get() != self.basename.get():
@@ -131,23 +126,57 @@ class Product(flow.Object, flow.InjectionProvider, FileMixin):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
 
-    def get_generation_job_type(self):
+    def get_make_product_job_type(self):
         raise NotImplementedError()
-
-    def run_make_product_job(self):
-        job = self.make_product_jobs.create_job()
-        self.configure_product_job(job)
-        job.submit()
-        self.make_product_jobs.touch()
-        self.touch()
 
     def make_product(self, job, worker):
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
             pass
 
+    def _update_main_source(self):
+        source = None
+        sources = self._task.works.mapped_items()
+        if not sources:
+            sources = self._task.inputs.mapped_items()
+            if sources:
+                source = sources[0]
+        else:
+            source = sources[0].file
+        self.main_source.set(source)
+
+    def run_make_product_job(self):
+        if not self.main_source.get():
+            self._update_main_source()
+
+        job = self.make_product_jobs.create_job()
+        self.configure_product_job(job)
+        job.submit()
+        self.make_product_jobs.touch()
+        self.touch()
+        return job
+
+    def update(self):
+        return self.run_make_product_job()
+
     def path(self):
         return self._parent.path()
+
+
+class Product(BaseProduct):
+
+    def _injection_provider(self, slot_name, default_type):
+        if default_type == Versionable:
+            return File
+        return super(Product, self)._injection_provider(slot_name, default_type)
+
+
+class FolderProduct(BaseProduct):
+
+    def _injection_provider(self, slot_name, default_type):
+        if default_type == Versionable:
+            return Folder
+        return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
 
 class AddProductAction(SmksAction):
@@ -186,7 +215,7 @@ class AddProductAction(SmksAction):
 
 
 class Products(flow.Map, FolderMixin):
-    _parent = flow.Parent()
+    _task = flow.Parent()
     add_product = flow.Child(AddProductAction)
 
     @classmethod
@@ -194,7 +223,7 @@ class Products(flow.Map, FolderMixin):
         return Product
 
     def path_basename(self):
-        return "OUT"
+        return "OUTPUTS"
 
     def new_entry_name(self):
         id = len(self)
@@ -202,9 +231,14 @@ class Products(flow.Map, FolderMixin):
             id = id + 1
         return 'P%04i' % id
 
+    def add_product_from_input(self, input, object_type=None):
+        product = self.add('', object_type)
+        product.main_source.set(input)
+        return product
+
     def add(self, basename, object_type=None):
         if not basename:
-            basename = self._parent.name()
+            basename = self._task.get_default_product_name()
 
         current_files = self.mapped_items()
         try:
