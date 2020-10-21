@@ -619,12 +619,6 @@ class MayaEnvironment(Environment):
     def get_mayapy(self):
         return os.path.abspath(os.path.join(self.install_path.get(), 'bin', 'mayapy.exe'))
 
-    def setup_project_tools_path(self):
-        self._env['SMKS_PROJECT_TOOLS_PATH'] = os.path.abspath(str(self.project_tools_path.get()))
-
-    def setup_maya_project_path(self):
-        self._env['SMKS_MAYA_PROJECT_PATH'] = os.path.abspath(str(self.maya_project_path.get()))
-
     def setup_python_path(self):
         import sys
         import socket  # socket is imported from native Lib
@@ -684,12 +678,16 @@ class MayaEnvironment(Environment):
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
-        self.setup_maya_project_path()
-        self.setup_project_tools_path()
+
+        self._env['SMKS_PROJECT_TOOLS_PATH'] = os.path.abspath(str(self.project_tools_path.get()))
+        self._env['SMKS_MAYA_PROJECT_PATH'] = os.path.abspath(str(self.maya_project_path.get()))
+
+        bank = self.root().project().get_default_bank()
+        if bank:
+            self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(True)
 
         # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.get_value(self.script_root_path)
-        # self.log_env()
         super(MayaEnvironment, self).setup(context, for_rendering)
 
     def install_supa_tools(self, tools=None):

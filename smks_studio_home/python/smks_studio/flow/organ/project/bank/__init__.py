@@ -11,6 +11,7 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.user import UserDepartments
 
+from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 
@@ -522,6 +523,7 @@ class OpenBankReport(ShowInGridDialogAction):
 
     new_inGrid = flow.Param(False).ui(editor='bool', hidden=True)
     departments = flow.Param([], UserDepartments)
+    _report = flow.Child(BankReport)
 
     def _fill_ui(self, ui):
         if not ui.get('tooltip'):
@@ -563,6 +565,12 @@ class BankSettings(Settings):
         return result_dict
 
 
+class AnimBankFolder(Folder):
+
+    def path_basename(self):
+        return super(AnimBankFolder, self).path_basename().upper()
+
+
 class Bank(SmksObject, FolderMixin):
     """
     List of Assets
@@ -574,13 +582,13 @@ class Bank(SmksObject, FolderMixin):
 
     _banks = flow.Parent()
     
-    shared_vsl = flow.Child(SharedVSL)
+    shared_vsl = flow.Child(SharedVSL).ui(hidden=True)
+    settings = flow.Child(BankSettings)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name", expanded=True)
-    report = flow.Child(BankReport).ui(hidden=True)
+    anim_bank = flow.Child(AnimBankFolder)
     open_report = flow.Child(OpenBankReport)
 
     sources = flow.Child(Sources)
-    settings = flow.Child(BankSettings)
 
     with flow.group('Hook'):
         for_anim_script = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
@@ -593,12 +601,19 @@ class Bank(SmksObject, FolderMixin):
                 r'P:\DEV\dev\maya_tools\supa\projects\{}\hook.py'.format(self.root().project().name()))
             self.for_anim_script.revert_to_default()
 
+    def get_anim_bank_folder_path(self, create=False):
+        import os
+        path = self.anim_bank.path()
+        if create and not os.path.isdir(path):
+            os.makedirs(path)
+        return self.anim_bank.get_direct_write_path(in_repo=True)
+
     def get_asset_count(self):
         return len(self.assets)
 
     def get_ingrid_config_oids(self):
         return [
-            self.report.oid()
+            self.open_report._report.oid()
         ]
     
     def is_project_bank(self):
