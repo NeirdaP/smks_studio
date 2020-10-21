@@ -1611,6 +1611,7 @@ class Folder(Versionable, FolderMixin):
     ICON = 'folder'
 
     dirname = flow.Computed()
+    _basename = flow.Param("")
     _overridden_path = flow.Param("")
 
     create = flow.Child(CreateFolderAction)
@@ -1628,6 +1629,15 @@ class Folder(Versionable, FolderMixin):
             return overridden
         return FolderMixin.path(self)
 
+    def get_valid_dirname(self):
+        return self.get_valid_filename()
+
+    def path_basename(self):
+        _basename = self._basename.get()
+        if _basename:
+            return _basename
+        return super(Folder, self).path_basename()
+
     def is_folder(self):
         return True
 
@@ -1644,9 +1654,6 @@ class Folder(Versionable, FolderMixin):
             sum_up += "</tr></table>"
         return sum_up
 
-    def get_valid_dirname(self):
-        return self.get_valid_filename()
-    
     def add_to_versioning(self):
         path = self.path()
         if not os.path.isdir(path):
