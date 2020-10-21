@@ -328,7 +328,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     USER_RESTRICTION = None
 
     with flow.group("Tech"):
-        monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
+        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
 
@@ -555,6 +555,13 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def set_mapped_score(self, name, score):
         self._mapped_names.set_score(name.replace(' ', '_'), score)
+
+    def mapped_names(self, page_num=0, page_size=None):
+        if page_size is not None:
+            first = (page_num * page_size)
+            last = first + page_size
+            return self._mapped_names.get_range(first, last)
+        return self._mapped_names.get()
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):

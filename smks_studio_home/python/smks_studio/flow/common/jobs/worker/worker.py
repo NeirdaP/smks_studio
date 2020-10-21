@@ -42,7 +42,7 @@ class WriteTee(object):
 class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid, name):
-        super(WorkerSession, self).__init__(name, debug=True)
+        super(WorkerSession, self).__init__(name, debug=False)
         self.cmds.Cluster.connect_from_env()
 
         self._orig_stdout = None

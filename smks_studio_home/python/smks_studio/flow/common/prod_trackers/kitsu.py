@@ -4,6 +4,8 @@
 import os
 import getpass
 
+from six import string_types as basestring
+
 from kabaret import flow
 
 import gazu
@@ -26,23 +28,50 @@ class KitsuClient(ProdTrackerClient):
         if not self.project_name.get():
             self.project_name.set(self.root().project().name())
         self.project = dict()
+        self._task_types = dict()
+        self._status = dict()
+        self._asset_type = dict()
+        self._current_user = None
 
     def connect(self):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
         gazu.log_in(self.login.get(), self._password.get())
         self.project = gazu.project.get_project_by_name(self.project_name.get())
 
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        else:
+            self._current_user = self.find_user(email=current_user['email'], full_name=current_user['full_name'])
+
     def is_connected(self):
         return bool(self.project)
 
+    def find_user(self, email='', full_name=''):
+        person = None
+        if email:
+            try:
+                person = gazu.person.get_person_by_email(email)
+            except:
+                pass
+            else:
+                if person:
+                    return person
+        if full_name:
+            try:
+                person = gazu.person.get_person_by_full_name(full_name)
+            except:
+                pass
+        return person
+
     def get_assets(self):
         assets = []
-        types = dict()
         for asset in gazu.asset.all_assets_for_project(self.project):
             type = asset["entity_type_id"]
-            if type not in types:
-                types[type] = gazu.asset.get_asset_type(type)["name"]
-            asset["type"] = types[type]
+            if type not in self._asset_type:
+                self._asset_type[type] = gazu.asset.get_asset_type(type)["name"]
+            asset["type"] = self._asset_type[type]
             assets.append(asset)
         return assets
 
@@ -59,29 +88,32 @@ class KitsuClient(ProdTrackerClient):
 
     def get_asset_tasks(self, asset):
         tasks = []
-        types = dict()
         for task in gazu.task.all_tasks_for_asset(asset):
             type = task["task_type_name"]
-            if type not in types:
-                types[type] = gazu.task.get_task_type_by_name(type)
-            task["type"] = types[type]
+            if type not in self._task_types:
+                self._task_types[type] = gazu.task.get_task_type_by_name(type)
+            task["type"] = self._task_types[type]
             tasks.append(task)
         return sorted(tasks, key=lambda x: int(x['type']['priority']))
 
     def get_shot_tasks(self, shot):
         tasks = []
-        types = dict()
         for task in gazu.task.all_tasks_for_shot(shot):
             type = task["task_type_name"]
-            if type not in types:
-                types[type] = gazu.task.get_task_type_by_name(type)
-            task["type"] = types[type]
+            if type not in self._task_types:
+                self._task_types[type] = gazu.task.get_task_type_by_name(type)
+            task["type"] = self._task_types[type]
             tasks.append(task)
         return sorted(tasks, key=lambda x: int(x['type']['priority']))
 
     def get_previews(self, task):
         result = []
-        for comment in gazu.task.all_comments_for_task(task):
+        try:
+            comments = gazu.task.all_comments_for_task(task)
+        except gazu.exception.RouteNotFoundException:
+            return result
+
+        for comment in comments:
             previews = comment['previews']
             if not previews:
                 continue
@@ -100,9 +132,70 @@ class KitsuClient(ProdTrackerClient):
             gazu.files.download_preview_file(preview['id'], path)
         return path
 
+    def add_preview(self, task, preview_file, is_main_preview=False):
+        if not is_main_preview:
+            is_main_preview = len(self.get_previews(task)) == 0
+
+        if not isinstance(task, dict):
+            task = gazu.task.get_task(task)
+        task_status = task['task_status_id']
+        comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
+        preview_file = gazu.task.add_preview(task, comment, preview_file)
+        if is_main_preview:
+            gazu.task.set_main_preview(preview_file)
+
+    def post_task_comment(self, task, comment, status=None):
+        if status:
+            task_status = self.get_status_by_name(status)
+        else:
+            task_status = task['task_status_id']
+
+        gazu.task.add_comment(task, task_status, comment, self._current_user)
+
     def update_shot_range(self, shot_id, frame_in, frame_out):
         gazu.shot.update_shot_data(shot_id, dict(frame_in=frame_in, frame_out=frame_out))
+
+    def _update_status(self):
+        for status in gazu.task.all_task_statuses():
+            self._status[status['id']] = status
 
     def set_task_status(self, task_id, status):
         status = gazu.task.get_task_status_by_short_name(status.lower())
         gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())
+
+    def get_status_by_name(self, name):
+        self._update_status()
+        name = name.lower()
+        for status in self._status.values():
+            if status["name"].lower() == name:
+                return status
+        return None
+
+    def get_task_status(self, task):
+        if isinstance(task, basestring):
+            task = gazu.task.get_task(task)
+        if task['task_status_id'] not in self._status:
+            self._update_status()
+        return self._status[task['task_status_id']]['short_name'].upper()
+
+    def get_task_assigned_user(self, task):
+        if isinstance(task, basestring):
+            try:
+                task = gazu.task.get_task(task)
+            except gazu.exception.RouteNotFoundException:
+                return None
+        assigned = task.get("assigner")
+        if not assigned:
+            assigned = task.get("assigner_id")
+            if assigned:
+                assigned = gazu.person.get_person(assigned)
+            else:
+                return None
+        user = self.root().session().cmds.Flow.find_user(email=assigned['email'], full_name=assigned['full_name'])
+        return user
+
+    def get_task_link(self, task):
+        if not isinstance(task, dict):
+            task = gazu.task.get_task(task)
+        task['project_id'] = self.project['id']
+        return gazu.task.get_task_url(task)

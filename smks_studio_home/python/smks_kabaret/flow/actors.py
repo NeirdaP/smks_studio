@@ -113,16 +113,26 @@ class Current_User(Cmd):
 
     def _execute(self):
         user = self.actor().current_user()
-        return {
-            'name': user.name(),
-            'complete_name': user._complete_name.get(),
-            'is_admin': user.is_admin(),
-            'is_manager': user.is_manager(),
-            'type': user.type.get(),
-            'departments': user.departments.get(),
-            'picture': user._profile_picture.get(),
-            'oid': user.oid()
-        }
+        return user.info()
+
+
+@SmksFlowCmds.cmd
+class Find_User(Cmd):
+
+    def __init__(self, cmds):
+        super(Find_User, self).__init__(cmds)
+        self._args = []
+        self._kwargs = dict()
+
+    def _decode(self, *args, **kwargs):
+        self._args = args
+        self._kwargs = kwargs
+
+    def _execute(self):
+        user = self.actor().find_user(*self._args, **self._kwargs)
+        if not user:
+            return dict()
+        return user.info()
 
 
 @SmksFlowCmds.cmd
@@ -215,6 +225,19 @@ class UsersRoot(Root):
         if self.users.current_user.name() != getpass.getuser():
             self.users.reset_current_user()
         return self.users.current_user
+
+    def find_user(self, login='', email='', full_name=''):
+        if login:
+            try:
+                return self.users.get_mapped(login)
+            except flow.MappedNameError:
+                pass
+        for user in self.users.mapped_items():
+            if email and email == user._email.get():
+                return user
+            if full_name and full_name == user._full_name.get():
+                return user
+        return None
 
     def add_user(self, username):
         self.users.add(username)
@@ -559,7 +582,7 @@ class SmksFlow(Flow):
             ret.append((
                 user.oid(),
                 dict(
-                    name=user._complete_name.get(),
+                    name=user._full_name.get(),
                     picture=user.picture(),
                     type=user.type.get(),
                 )
@@ -581,6 +604,9 @@ class SmksFlow(Flow):
 
     def current_user(self):
         return self.users_root.current_user()
+
+    def find_user(self, *args, **kwargs):
+        return self.users_root.find_user(*args, **kwargs)
 
     def get_object(self, oid):
         if oid and oid.startswith(self.users_root.users.oid()):

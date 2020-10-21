@@ -1,6 +1,7 @@
 import os
 import hashlib
 import logging
+import getpass
 import collections
 from six import string_types as basestring
 
@@ -364,21 +365,24 @@ class EditUserInfoAction(flow.Action):
 
     _user = flow.Parent()
     picture = flow.SessionParam()
-    complete_name = flow.SessionParam()
+    full_name = flow.SessionParam()
+    email = flow.SessionParam()
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
         self.picture.set(self._user._profile_picture.get())
-        self.complete_name.set(self._user._complete_name.get())
+        self.full_name.set(self._user._full_name.get())
+        self.email.set(self._user._email.get())
         return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button == self.CANCEL:
             return
         self._user._profile_picture.set(self.picture.get())
-        self._user._complete_name.set(self.complete_name.get())
+        self._user._full_name.set(self.full_name.get())
+        self._user._email.set(self.email.get())
 
 
 class ProjectChoicesMirror(ProjectChoices):
@@ -416,10 +420,25 @@ class ToggleHideDoneAction(flow.Action):
         self._todo.touch()
 
 
+class ClearTasksAction(SmksAction):
+
+    _tasks = flow.Parent()
+
+    OK = "Clear"
+    DEFAULT_MESSAGE = "Are you sure to remove yourself from all these tasks ?"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._tasks.clear()
+        self.touch()
+
+
 class AssignedTasks(flow.DynamicMap):
 
     done_are_hidden = flow.Param(True).ui(editor="boolean", hidden=True)
     toggle_hide_done = flow.Child(ToggleHideDoneAction)
+    clear_tasks = flow.Child(ClearTasksAction)
 
     def __init__(self, parent, name):
         super(AssignedTasks, self).__init__(parent, name)
@@ -428,6 +447,14 @@ class AssignedTasks(flow.DynamicMap):
     @classmethod
     def mapped_type(cls):
         return flow.Object.ref_type()
+
+    def clear(self):
+        for name in self.mapped_names():
+            task = self.references[name]
+            for relation in task._mng.relations():
+                attribute = getattr(task, relation.name)
+                if isinstance(attribute, User.ref_type()):
+                    attribute.set(None)
 
     def ref_of(self):
         return self._mng.parent
@@ -502,7 +529,8 @@ class RefreshAction(flow.Action):
 class User(flow.Object):
 
     _profile_picture = flow.Param("L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_black.png")
-    _complete_name = flow.Param("")
+    _full_name = flow.Param("")
+    _email = flow.Param("")
     edit_info = flow.Child(EditUserInfoAction)
     refresh = flow.Child(RefreshAction)
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
@@ -518,7 +546,11 @@ class User(flow.Object):
 
     def __init__(self, parent, name):
         super(User, self).__init__(parent, name)
-        self._complete_name.set_default_value(name)
+        self._full_name.set_default_value(name)
+        self._email.set_default_value("%s@supamonks.com" % name)
+
+    def is_current_user(self):
+        return self.name() == getpass.getuser()
 
     def projects_list(self):
         return [project.name() for project in self.working_projects.mapped_items()]
@@ -534,7 +566,7 @@ class User(flow.Object):
             sum_up = '<table><tr>' \
                      '<td valign=\"middle\">'
             sum_up += '<img src="%s" height="80"/></td>' % self.picture()
-            sum_up += "<td width=\"25\"></td><td valign=\"middle\"><h2>%s</h2>" % self._complete_name.get()
+            sum_up += "<td width=\"25\"></td><td valign=\"middle\"><h2>%s</h2>" % self._full_name.get()
             self.sum_up.set(sum_up)
         else:
             super(User, self).compute_child_value(child_value)
@@ -544,6 +576,19 @@ class User(flow.Object):
         if not picture or not os.path.isfile(picture):
             picture = self._profile_picture._default_value
         return picture
+
+    def info(self):
+        return {
+            'name': self.name(),
+            'full_name': self._full_name.get(),
+            'email': self._email.get(),
+            'is_admin': self.is_admin(),
+            'is_manager': self.is_manager(),
+            'type': self.type.get(),
+            'departments': self.departments.get(),
+            'picture': self._profile_picture.get(),
+            'oid': self.oid()
+        }
 
     def add_project(self, project):
         self.working_projects.add_project(project)
@@ -564,13 +609,171 @@ class Users(flow.Map):
         return User
 
     def reset_current_user(self):
-        import getpass
-
         self.current_user = getpass.getuser()
         if not self.has_mapped_name(self.current_user):
             self.current_user = self.add(self.current_user)
         else:
             self.current_user = self.get_mapped(self.current_user)
+
+
+class AssignmentUserChoices(flow.values.ChoiceValue):
+    _task = flow.Parent(3)
+
+    def __init__(self, name, parent):
+        super(AssignmentUserChoices, self).__init__(name, parent)
+        self.users = {}
+        try:
+            self.set(self.choices()[0])
+        except IndexError:
+            pass
+
+    def choices(self):
+        if not self.users:
+            self.users = self._task.available_users()
+        return list(self.users.keys())
+
+    def get_user(self):
+        return self.users[self.get()]
+
+
+class AssignSomeone(SmksAction):
+    USER_RESTRICTION = UserType.LEAD_ARTIST
+
+    _task = flow.Parent(2)
+    _assigned_user = flow.Parent()
+    assigned = flow.Param("", AssignmentUserChoices)
+
+    CANCEL, OK = "Cancel", "Set"
+    DEFAULT_MESSAGE = "Assign a member:"
+
+    def get_buttons(self):
+        if self.assigned.choices():
+            return super(AssignSomeone, self).get_buttons()
+        else:
+            self.message.set("There is no member to assign :'(")
+            return [self.CANCEL]
+
+    def run(self, button):
+        if button == self.OK:
+            self._assigned_user.assign(self.assigned.get_user())
+            self._task.touch()
+
+
+class AssignYourself(SmksAction):
+    USER_RESTRICTION = UserType.LEAD_ARTIST
+
+    _assigned_user = flow.Parent()
+    _task = flow.Parent(2)
+
+    CANCEL, OK = "Cancel", "Set"
+    DEFAULT_MESSAGE = "Assign yourself ?"
+
+    def allow_context(self, context):
+        if not super(AssignYourself, self).allow_context(context):
+            return False
+        current_user = self.root().session().cmds.Flow.current_user()
+        return current_user["name"] in self._task.available_users()
+
+    def run(self, button):
+        if button == self.OK:
+            users = self._task.available_users()
+            current_user = self.root().session().cmds.Flow.current_user()
+            self._assigned_user.assign(users[current_user["name"]])
+            self._task.touch()
+
+
+class Reset(SmksAction):
+    USER_RESTRICTION = UserType.TD
+    _assigned_user = flow.Parent()
+
+    CANCEL, OK = "Nope !", "Do It !"
+
+    def allow_context(self, context):
+        if not super(Reset, self).allow_context(context):
+            return False
+        try:
+            return bool(self._assigned_user.get())
+        except flow.MissingRelationError:
+            return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Remove %s from this task ?" % self._assigned_user.get().name())
+        return super(Reset, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        if self._assigned_user.user.get():
+            self._assigned_user.reset()
+
+
+class AssignedUser(User.ref_type()):
+    _task = flow.Parent()
+
+    assign_someone = flow.Child(AssignSomeone).ui(hidden=True)
+    assign_yourself = flow.Child(AssignYourself).ui(hidden=True)
+    reset_action = flow.Child(Reset).ui(label="Reset", hidden=True)
+
+    def _assert_source_compatible(self, object):
+        pass
+
+    def _validate_source_object(self, source_object):
+        import inspect
+        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
+            return source_object
+        raise flow.values.RefSourceTypeError(
+            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
+
+    def set(self, new_source_object):
+        source_object = self.get()
+        if source_object:
+            source_object._mng.remove_ref(self)
+        super(flow.values.Ref, self).set(None)
+        super(AssignedUser, self).set(new_source_object)
+
+    def get(self):
+        if self.source_object is None:
+            source_oid = self.get_source_oid()
+            if source_oid is None:
+                return None
+            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+        return self.source_object
+
+    def assign(self, user):
+        self.set(user)
+        user.assigned_tasks.touch()
+        self.touch()
+
+    def reset(self):
+        if not self.get():
+            return
+        self.get().remove_task(self._task)
+        self.set(None)
+        self.touch()
+
+    def summary(self):
+        user = self.get()
+        if user:
+            return "<h4>%s</h4>" % user.name()
+        return "Nobody"
+
+    def update_from_prod_tracker(self):
+        prod_tracker = self.root().project().production_tracker_client()
+        task_id = self._task._prod_tracker_id.get()
+        if not task_id:
+            return
+        user = prod_tracker.get_task_assigned_user(task_id)
+        if user:
+            try:
+                user = self.root().project().get_user(user['name'])
+            except flow.MappedNameError:
+                user = None
+            else:
+                self.set(user)
 
 
 class AddPeopleConnectAction(flow.ConnectAction):

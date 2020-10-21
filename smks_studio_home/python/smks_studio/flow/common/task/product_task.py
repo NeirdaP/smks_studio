@@ -1,0 +1,234 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+import os
+import shutil
+import logging
+
+from kabaret import flow
+
+
+from smks_studio.flow.supa_nexus.dpa.file.product import Products
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
+
+from smks_studio.flow.common.file.path import FileMixin, FolderMixin
+
+from . import Task
+
+
+class Reference(flow.ThumbnailInfo, FileMixin):
+
+    basename = flow.Param("")
+
+    def get_thumbnail_object(self):
+        return self
+
+    def is_resource(self):
+        return False
+
+    def get_resource(self):
+        return None
+
+    def is_image(self):
+        return os.path.isfile(self.path())
+
+    def is_sequence(self):
+        return False
+
+    def get_path(self):
+        return self.path()
+
+    def get_first_last_fps(self):
+        return 0, 0, 0
+
+    def path_basename(self):
+        return self.basename.get()
+
+
+class DiskReference(flow.ThumbnailInfo):
+
+    image_path = flow.SessionParam("")
+
+    def get_thumbnail_object(self):
+        return self
+
+    def is_resource(self):
+        return False
+
+    def get_resource(self):
+        return None
+
+    def is_image(self):
+        return os.path.isfile(self.image_path.get())
+
+    def is_sequence(self):
+        return False
+
+    def get_path(self):
+        return self.image_path.get()
+
+    def get_first_last_fps(self):
+        return 0, 0, 0
+
+
+class AddReferenceAction(flow.Action):
+    _references = flow.Parent()
+
+    source = flow.Param('').ui(editor='path', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+    update_prod_tracker = flow.BoolParam(False)
+
+    CANCEL, OK = 'Cancel', 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Add a new reference in %r" % self._references.path())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        path = self.source.get()
+
+        if not os.path.isfile(path):
+            self.message.set("<font color='#F05656'>The file %r does not exist</font>" % path)
+            return self.get_result(close=False)
+
+        try:
+            self._references.add_reference_from_file(path, self.update_prod_tracker.get())
+        except flow.MappedNameError:
+            self.message.set("The file already exists")
+            return self.get_result(close=False)
+        else:
+            self.touch()
+
+
+class References(flow.Map, FolderMixin):
+
+    _task = flow.Parent()
+
+    add_reference = flow.Child(AddReferenceAction)
+
+    def __init__(self, parent, name):
+        super(References, self).__init__(parent, name)
+        self._prod_tracker_references = dict()
+
+    @classmethod
+    def mapped_type(cls):
+        return flow.ThumbnailInfo
+
+    def path_basename(self):
+        return 'REFS'
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self._prod_tracker_references = dict()
+        if self._task._prod_tracker_id.get():
+            try:
+                prod_tracker = self.root().project().production_tracker_client()
+            except Exception:
+                logging.getLogger('kabaret.smks_studio').warning("Connexion with proudction tracker failed !")
+            for preview in prod_tracker.get_previews(self._task._prod_tracker_id.get()):
+                key = 'K' + preview['id'].replace('-', '')
+                self._prod_tracker_references[key] = preview
+
+        return list(self._prod_tracker_references.keys()) + super(References, self).mapped_names()
+
+    def _configure_child(self, child):
+        if isinstance(child, DiskReference):
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                preview = self._prod_tracker_references[child.name()]
+            except KeyError:
+                pass
+            else:
+                child.image_path.set(prod_tracker.download_preview(preview))
+
+    def _get_mapped_item_type(self, mapped_name):
+        if mapped_name in self._prod_tracker_references:
+            return DiskReference
+        return super(References, self)._get_mapped_item_type(mapped_name)
+
+    def add_reference_from_file(self, path, update_prod_tracker=False):
+        basename = os.path.basename(path)
+        entry_name = basename.split('.', 1)[0].replace(' ', '_').replace('-', '_')
+
+        reference = self.add(entry_name, Reference)
+        reference.basename.set(basename)
+
+        try:
+            os.makedirs(os.path.dirname(reference.path()))
+        except OSError:
+            pass
+        shutil.copyfile(path, reference.path())
+
+        if update_prod_tracker:
+            prod_tracker = self.root().project().production_tracker_client()
+            task_id = self._task._prod_tracker_id.get()
+            if task_id:
+                prod_tracker.add_preview(task_id, reference.path())
+
+
+class ProductTask(Task):
+
+    AVAILABLE_FILE_TYPES = set()
+    AVAILABLE_PRODUCT_TYPES = set()
+
+    TYPE = "Product Creation"
+
+    _tasks = flow.Parent()
+    _group = flow.Parent(2)
+    references = flow.Child(References).ui(inline_view=True, expanded=True)
+
+    inputs = flow.Child(Inputs).ui(expanded=False)
+    works = flow.Child(Works).ui(expanded=True)
+    outputs = flow.Child(Products).ui(expanded=False)
+
+    def __init__(self, parent, name):
+        super(ProductTask, self).__init__(parent, name)
+        self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPE, self.title()))
+
+    @classmethod
+    def register_work_file_class(cls, work_file_class):
+        cls.AVAILABLE_FILE_TYPES.add(work_file_class)
+
+    @classmethod
+    def register_product_file_class(cls, product_file_class):
+        cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
+
+    def available_product_types(self):
+        return self.AVAILABLE_PRODUCT_TYPES
+
+    def get_default_product_type(self):
+        return None
+
+    def available_work_types(self):
+        return self.AVAILABLE_FILE_TYPES
+
+    def get_default_work_type(self, for_basename=''):
+        return None
+
+    def get_default_work_name(self):
+        try:
+            return "%s-%s" % (self._group.files_prefix(), self.name())
+        except AttributeError:
+            return "%s-%s" % (self._group.name(), self.name())
+
+    def get_default_product_name(self):
+        try:
+            return "%s-%s" % (self._group.files_prefix(), self.name())
+        except AttributeError:
+            return "%s-%s" % (self._group.name(), self.name())
+
+    def get_thumbnail_path(self):
+        names = self.references.mapped_names()
+        if not len(names):
+            return ""
+        return self.references.get_mapped(names[0]).get_path()
+
+    def get_inputs(self):
+        return self.inputs.mapped_items()
+
+    def add_work_file(self, name, type):
+        self.works.add(name, type)

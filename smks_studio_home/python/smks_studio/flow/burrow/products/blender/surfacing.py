@@ -1,26 +1,12 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
-import logging
-
-from kabaret import flow
-
-from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, LocalJob, RunJobAction
-from smks_studio.flow.common.jobs.blender_job import BlenderJob
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from smks_studio.flow.common.file.blender import BlenderScene
-from smks_studio.flow.common.jobs.blender_job import BlenderJob
 
-
-class MakeBlenderSurfacingJob(BlenderJob):
-
-    _product = flow.Parent(2)
-
-    def run_job(self, worker):
-        self._product.make_product(self, worker)
+from . import MakeBlenderProductJob
 
 
 class BlenderSurfacing(Product):
@@ -29,20 +15,18 @@ class BlenderSurfacing(Product):
     def _injection_provider(self, slot_name, default_type):
         return BlenderScene
 
-    def get_generation_job_type(self):
-        return MakeBlenderSurfacingJob
+    def get_make_product_job_type(self):
+        return MakeBlenderProductJob
 
     def make_product(self, job, worker):
         import bpy
 
         super(BlenderSurfacing, self).make_product(job, worker)
-
-        if not self.source.get():
-            self.source.set(self._work)
+        main_source = self.main_source.get()
 
         job.set_progress(0, 100, "Initialize")
 
-        bpy.ops.wm.open_mainfile(filepath=self.source.get().file.get_direct_read_path())
+        bpy.ops.wm.open_mainfile(filepath=self.main_source.get().file.get_direct_read_path())
 
         bpy.context.scene.sequence_editor.use_cache_final = False
         bpy.context.scene.sequence_editor.use_cache_raw = True

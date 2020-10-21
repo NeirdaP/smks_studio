@@ -20,7 +20,7 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import PublishAll
-from smks_studio.flow.common.task.user_task import UserTask
+from smks_studio.flow.common.task import Task as _Task
 
 
 class EmptyMayaContext(MayaContext):
@@ -107,7 +107,7 @@ class TrashFolder(SmksAction):
         Timer(0.1, zip_trash).start()
 
 
-class Task(UserTask):
+class Task(_Task):
 
     environment_namespace = flow.Computed().ui(hidden=True)
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)

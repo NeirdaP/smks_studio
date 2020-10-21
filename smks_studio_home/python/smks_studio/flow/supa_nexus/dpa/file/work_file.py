@@ -50,8 +50,11 @@ class AddWorkAction(SmksAction):
 
     def __init__(self, parent, name):
         super(AddWorkAction, self).__init__(parent, name)
+        
+    def allow_context(self, context):
         self.filename.set('')
-        self.filename.set_default_value(self._task.get_work_default_name())
+        self.filename.set_default_value(self._task.get_default_work_name())
+        return super(AddWorkAction, self).allow_context(context)
 
     def run(self, button):
         if button == self.CANCEL:
@@ -154,12 +157,12 @@ class CopyInputsIntoWorks(SmksAction):
         for i, input in enumerate(self._works.get_inputs()):
             filepath = input.path()
             basename = os.path.basename(filepath)
-            work_type = self._works.get_default_work_type(for_basename=basename)
+            work_type = self._task.get_default_work_type(for_basename=basename)
 
             if self.use_original_name.get():
                 basename = basename.split('.', 1)[0]
             else:
-                basename = "%s_%s" % (self._task.get_work_default_name(), i)
+                basename = "%s_%s" % (self._task.get_default_work_name(), i)
 
             if work_type:
                 if self._works.has_mapped_name(basename):
@@ -215,16 +218,14 @@ class Works(flow.Map, FolderMixin):
     def get_inputs(self):
         return self._task.inputs.mapped_items()
 
-    def get_default_work_type(self, for_basename=''):
-        return self._task.get_default_work_type(for_basename=for_basename)
-
     def add(self, basename, object_type=None):
         if not basename:
-            basename = self._task.name()
+            basename = self._task.get_default_work_name()
 
         current_works = self.mapped_items()
 
         if not object_type:
+
             return self.get_default_work_type(for_basename=basename)
 
         try:

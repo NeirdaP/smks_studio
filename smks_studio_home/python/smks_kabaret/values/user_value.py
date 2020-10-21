@@ -112,6 +112,8 @@ class CustomizableValue(UserValue):
 
 class CustomizableParam(flow.Param):
     _DEFAULT_VALUE_TYPE = CustomizableValue
+
+
 class MorphMap(Map):
 
     mirror = flow.Parent()

@@ -3,8 +3,12 @@ import logging
 from kabaret import flow
 
 
-def copy_child(relation):
-    return flow.Child(relation.related_type).ui(**relation._ui)
+def copy_child(relation, override_type=None):
+    if not override_type:
+        override_type = relation.related_type
+    clone = flow.Child(override_type).ui(**relation._ui)
+    clone.id = relation.id
+    return clone
 
 
 def find_attr_in_parents(start_object, attribute_name):

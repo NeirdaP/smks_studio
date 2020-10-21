@@ -105,6 +105,9 @@ class Tasks(SmksMap, FolderMixin):
     def mapped_type(cls):
         return Task
 
+    def path_basename(self):
+        return super(Tasks, self).path_basename().upper()
+
     def _get_mapped_item_type(self, mapped_name):
         '''
         Returns the type of the given mapped item.
@@ -126,16 +129,17 @@ class Tasks(SmksMap, FolderMixin):
         return object_type
 
     def rows(self):
+        from smks_studio.flow.common.task import STATUS_DONE
         page_num = self.current_page_num()
         page_size = self.page_size()
         rows = []
         for item in self.mapped_items(page_num, page_size):
-            if self._show_done or item.status.get() != item.status.DONE:
+            if self._show_done or item.status.get() != STATUS_DONE:
                 rows.append(self.row(item))
         return rows
 
     def columns(self):
-        return ['Title', 'Type', 'Status', 'Date']
+        return ['Title', 'Type', 'Status', 'Assigned', 'Date']
 
     def _fill_row_cells(self, row, task):
         from time import strftime, gmtime, time
@@ -149,6 +153,7 @@ class Tasks(SmksMap, FolderMixin):
             Title=task.title(),
             Type=task.TYPE,
             Status=task.status.get(),
+            Assigned=task.assigned.summary(),
             Date=date
         ))
 
@@ -189,6 +194,17 @@ class TasksGroupTask(Task):
 
     def get_tasks(self):
         return self.tasks
+
+    def get_task(self, task_name):
+        return self.tasks.get_mapped(task_name)
+
+    def available_task_types(self):
+        from .product_task import ProductTask
+
+        return {
+            ProductTask.TYPE: ProductTask,
+            TasksGroupTask.TYPE: TasksGroupTask,
+        }
 
     def get_task_duration(self):
         _max = 0

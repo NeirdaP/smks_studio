@@ -15,7 +15,7 @@ from .admin import Admin
 
 
 def register_work_files():
-    from smks_studio.flow.supa_nexus.dpa.task import ProductTask
+    from smks_studio.flow.common.task.product_task import ProductTask
 
     from smks_studio.flow.common.file import (
         maya, nuke, afterfx, photoshop, krita, blender

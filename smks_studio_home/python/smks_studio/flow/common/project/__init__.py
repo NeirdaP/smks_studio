@@ -88,7 +88,6 @@ class ProjectTeam(ReferencedUsers):
         except AttributeError:
             pass
 
-
     def add_user(self, user):
         user.working_projects.add_project(self._project)
 
@@ -214,3 +213,9 @@ class SmksProject(SmksObject, FolderMixin):
 
     def get_team(self):
         return self.team
+
+    def get_user(self, name):
+        return self.team.get_mapped(name)
+
+    def get_default_bank(self):
+        return None

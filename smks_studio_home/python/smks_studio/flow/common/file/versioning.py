@@ -201,7 +201,7 @@ class VersioningSystem(SmksObject):
         '''
         versions = self.get_versions(file)
         if not versions:
-            return default_prefix + '1'
+            return default_prefix + '001'
         prefix = default_prefix
         last = 0
         for v in versions:
@@ -213,7 +213,7 @@ class VersioningSystem(SmksObject):
                 if _last > last:
                     last = _last
                     prefix = v[0]
-        return '%s%s' % (prefix, last + 1)
+        return '%s%03d' % (prefix, last + 1)
 
     def get_direct_read_path(self, file, revision_path=False, in_repo=False):
         """
@@ -591,7 +591,7 @@ class FileHistory(flow.DynamicMap):
     def _fill_row_style(self, style, item, row):
         vers = item.versions.get()
         if isinstance(vers, basestring):
-            vers = vers.split(',')
+            vers = [v.strip() for v in vers.split(',')]
         if 'VALID' in vers:
             style['icon'] = 'rvs_valid'
         elif "WORK" in vers:

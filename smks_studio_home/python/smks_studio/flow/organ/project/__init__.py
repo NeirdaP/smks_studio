@@ -85,7 +85,10 @@ class OrganProject(SmksProject):
         settings_dict = settings.image.as_dict()
         settings_dict.update(settings.maya.as_dict())
         return settings_dict
-    
+
+    def get_default_bank(self):
+        return self.banks.get_default_bank()
+
     def get_repo_path(self, abs_work_path):
         '''
         return the repo_root, in_repo_path for the given absolute work path.
