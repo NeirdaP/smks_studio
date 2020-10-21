@@ -63,11 +63,12 @@ class ActionsMenu(QtWidgets.QMenu):
             if isinstance(action_oid, list):
                 for sub_oid in action_oid:
                     action.triggered.connect(functools.partial(action_callback, sub_oid))
+                    self._actions[sub_oid] = action
             else:
                 action.triggered.connect(functools.partial(action_callback, action_oid))
+                self._actions[action_oid] = action
 
             actions[group].append(action)
-            self._actions[action_oid] = action
 
         if self.NO_GROUP in actions:
             for action in actions[self.NO_GROUP]:
