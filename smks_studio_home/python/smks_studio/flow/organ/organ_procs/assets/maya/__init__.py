@@ -253,10 +253,14 @@ def export_scene_into(scene_path, messager):
 def save_scene(messager):
     import maya.cmds  # @UnresolvedImport
 
-    messager('Saving scene %r' % maya.cmds.file(q=True, sn=True))
+    file_path = maya.cmds.file(q=True, sn=True)
+    messager('Saving scene %r' % file_path)
 
     try:
-        maya.cmds.file(save=True, force=True, type="mayaAscii")
+        if file_path.endswith('.ma'):
+            maya.cmds.file(save=True, force=True, type="mayaAscii")
+        else:
+            maya.cmds.file(save=True, force=True, type="mayaBinary")
     except:
         maya.cmds.file(save=True, force=True)
 

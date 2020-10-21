@@ -54,9 +54,10 @@ class ImportFilesAction(SmksAction):
             return
 
         for path in self.path.get().split(';'):
-            input_name = os.path.basename(path).replace('-', '_').replace(' ', '_').split('.', 1)[0]
-            input = self._inputs.add(input_name, DiskInput)
-            input.file_path.set(path)
+            try:
+                self._inputs.add_input_from_file(path)
+            except flow.MappedNameError:
+                pass
         self._inputs.touch()
 
 
@@ -76,12 +77,10 @@ class ImportDirectory(SmksAction):
         for root, folder, files in os.walk(self.path.get()):
             for file in files:
                 file_path = os.path.join(root, file)
-                input_name = os.path.basename(file).replace('-', '_').replace(' ', '_').split('.', 1)[0]
-                if not self._inputs.has_mapped_name(input_name):
-                    input = self._inputs.add(input_name, DiskInput)
-                else:
-                    input = self._inputs.get_mapped(input_name)
-                input.file_path.set(file_path)
+                try:
+                    self._inputs.add_input_from_file(file_path)
+                except flow.MappedNameError:
+                    pass
         self._inputs.touch()
 
 
@@ -116,3 +115,9 @@ class Inputs(flow.Map, FolderMixin):
             style['activate_oid'] = item.explore_edit.oid()
         extension = os.path.splitext(item.path())[-1]
         style['icon'] = self.EXTENSIONS.get(extension, "file")
+
+    def add_input_from_file(self, file):
+        input_name = os.path.basename(file).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+        input = self.add(input_name, DiskInput)
+        input.file_path.set(file)
+        return input
