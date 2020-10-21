@@ -3,15 +3,15 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 
-from smks_studio.flow.common.user import UserType
+from smks_studio.flow.common.user import UserType, AssignedUser
 
 from ..file.path import FolderMixin
 
 
-TODO, WIP, DONE, CANCELLED = 'To Do', 'In Progress', 'Done', 'Cancelled'
+STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED = 'TODO', 'WIP', 'DONE', 'Cancelled'
 
 
 class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
@@ -37,37 +37,41 @@ class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
             except Exception:
                 logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
                                                                     self._task.name())
+        self._task.touch()
+        self._task.status.touch()
 
 
 class SetTodoAction(SetTaskStatusAction):
     ICON = ('icons.status', 'TODO')
-    VALUE_TO_SET = TODO
+    VALUE_TO_SET = STATUS_TODO
     PROD_TRACKER_STATUS = "TODO"
 
 
 class SetInProgressAction(SetTaskStatusAction):
     ICON = ('icons.status', 'WIP')
-    VALUE_TO_SET = WIP
+    VALUE_TO_SET = STATUS_WIP
     PROD_TRACKER_STATUS = "WIP"
 
 
 class SetDoneAction(SetTaskStatusAction):
     ICON = ('icons.status', 'DONE')
-    VALUE_TO_SET = DONE
+    VALUE_TO_SET = STATUS_DONE
     PROD_TRACKER_STATUS = "SUP REV"
 
 
 class SetCancelledAction(SetTaskStatusAction):
     ICON = ('icons.status', 'OOP')
-    VALUE_TO_SET = CANCELLED
+    VALUE_TO_SET = STATUS_CANCELLED
     PROD_TRACKER_STATUS = "OOP"
 
 
 class TaskStatusValue(flow.values.ChoiceValue):
 
+    STRICT_CHOICES = False
+
     _task = flow.Parent()
 
-    TODO, WIP, DONE, CANCELLED = TODO, WIP, DONE, CANCELLED
+    TODO, WIP, DONE, CANCELLED = STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED
     CHOICES = [TODO, WIP, DONE, CANCELLED]
     COLOR = {
         TODO: '#9CF',
@@ -90,7 +94,25 @@ class TaskStatusValue(flow.values.ChoiceValue):
         return self.CHOICES + self._task.get_additional_status()
 
     def get_status_color(self):
-        return self.COLOR[self.get()]
+        try:
+            return self.COLOR[self.get()]
+        except KeyError:
+            return self.COLOR.get(self.get().upper(), '#888')
+
+    def update_from_prod_tracker(self):
+        task_id = self._task._prod_tracker_id.get()
+        if task_id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                self.set(prod_tracker.get_task_status(task_id))
+            except Exception:
+                pass
+
+    def get(self):
+        assigned = self._task.assigned.get()
+        if assigned and assigned.is_current_user():
+            self.update_from_prod_tracker()
+        return super(TaskStatusValue, self).get()
 
 
 class Planning(SmksObject):
@@ -142,6 +164,19 @@ class TaskThumbnail(flow.ThumbnailInfo):
         return 0, 0, 0
 
 
+class OpenProdTracker(SmksAction):
+
+    _task = flow.Parent()
+
+    def run(self, button):
+        id = self._task._prod_tracker_id.get()
+        if not id:
+            return
+
+        prod_tracker = self.root().project().production_tracker_client()
+        os.startfile(prod_tracker.get_task_link(id))
+
+
 class Task(SmksObject, FolderMixin):
 
     TYPE = "Standard"
@@ -149,27 +184,14 @@ class Task(SmksObject, FolderMixin):
     _thumbnail = flow.Child(TaskThumbnail)
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
+    assigned = flow.Child(AssignedUser)
+
     _comment = flow.Param("").ui(editor="textarea")
 
     with flow.group("production"):
+        open_prod_tracker = flow.Child(OpenProdTracker)
         planning = flow.Child(Planning)
         _prod_tracker_id = flow.Param(0)
-
-    def title(self):
-        from smks_studio.utils.python.string import titlelized
-        return titlelized(self.name())
-
-    def files_prefix(self):
-        return ''
-
-    def get_context_node(self):
-        return self
-
-    def get_thumbnail_object(self):
-        return self._thumbnail
-
-    def get_thumbnail_path(self):
-        return ""
 
     def compute_child_value(self, child_value):
         if child_value is self.head:
@@ -190,7 +212,30 @@ class Task(SmksObject, FolderMixin):
             head.append("</tr></table>")
             self.head.set('\n'.join(head))
             return
-        return super(Task, self).compute_child_value(child_value)
+        else:
+            return super(Task, self).compute_child_value(child_value)
+
+    def available_users(self):
+        """
+        :return: a dict of (name, user_object) for each assignable user
+        """
+        return self.root().project().team.users()
+
+    def title(self):
+        from smks_studio.utils.python.string import titlelized
+        return titlelized(self.name())
+
+    def files_prefix(self):
+        return ''
+
+    def get_context_node(self):
+        return self
+
+    def get_thumbnail_object(self):
+        return self._thumbnail
+
+    def get_thumbnail_path(self):
+        return ""
 
     def get_task_duration(self):
         return self.planning.duration.get()
@@ -200,10 +245,11 @@ class Task(SmksObject, FolderMixin):
 
     def get_icon_ref(self):
         status_to_icon = {
-            TODO: 'INV',
-            WIP: 'WIP',
-            DONE: 'DONE',
-            CANCELLED: 'OOP'
+            STATUS_TODO: 'INV',
+            STATUS_WIP: 'WIP',
+            STATUS_WIP: 'WIP',
+            STATUS_DONE: 'DONE',
+            STATUS_CANCELLED: 'OOP'
         }
         icon = status_to_icon.get(self.status.get())
         if icon is None:
@@ -211,16 +257,16 @@ class Task(SmksObject, FolderMixin):
         return 'icons.status', icon
 
     def is_ready(self):
-        return self.status.get() == TODO
+        return self.status.get() == STATUS_TODO
 
     def is_alive(self):
-        return self.status.get() in (WIP, )
+        return self.status.get() in (STATUS_WIP,)
 
     def is_done(self):
-        return self.status.get() == DONE
+        return self.status.get() == STATUS_DONE
 
     def is_cancelled(self):
-        return self.status.get() == CANCELLED
+        return self.status.get() == STATUS_CANCELLED
 
     def available_user_names(self):
         raise NotImplementedError()

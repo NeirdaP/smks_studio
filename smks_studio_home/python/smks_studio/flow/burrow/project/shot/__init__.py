@@ -10,8 +10,8 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.organ.project.settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from smks_studio.flow.supa_nexus.dpa.task.tasks import TasksGroupTask
-from smks_studio.flow.supa_nexus.dpa.task import ProductTask
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks
 
 

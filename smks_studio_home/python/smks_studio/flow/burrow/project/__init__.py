@@ -18,7 +18,7 @@ from .admin import Admin
 
 
 def register_work_files():
-    from smks_studio.flow.supa_nexus.dpa.task import ProductTask
+    from smks_studio.flow.common.task.product_task import ProductTask
     from ..work_files.blender.lookdev import BlenderLookdev
     from ..work_files.maya.setup import MayaSetup
 
@@ -27,7 +27,7 @@ def register_work_files():
 
 
 def register_products():
-    from smks_studio.flow.supa_nexus.dpa.task import ProductTask
+    from smks_studio.flow.common.task.product_task import ProductTask
     from ..products.blender.surfacing import BlenderSurfacing
     from ..products.maya.actor_anim import MayaActorAnim
     from ..products.alembic.baked import AlembicBaked
