@@ -10,9 +10,12 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.organ.project.settings import Settings
 
-from smks_studio.flow.supa_nexus.dpa.task.tasks import TasksGroupTask
-from smks_studio.flow.supa_nexus.dpa.task import ProductTask
-from smks_studio.flow.common.task.tasks import Tasks
+from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
+from smks_studio.flow.common.task.product_task import ProductTask
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+
+from .ingest import IngestTask
+from .setup import SetupTask
 
 
 class AssetTasks(Tasks):
@@ -28,6 +31,14 @@ class AssetTasks(Tasks):
             Title=task.name()
         ))
 
+    def mapped_items(self, page_num=0, page_size=None):
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        for name in names:
+            if name.lower() != 'asset_status':
+                ret.append(self.get_mapped(name))
+        return ret
+
 
 class AssetProductTask(ProductTask):
 
@@ -40,6 +51,45 @@ class AssetProductTask(ProductTask):
         return super(AssetProductTask, self).get_default_work_type(for_basename)
 
 
+class AssetStatus(TaskStatusValue):
+
+    def update_from_prod_tracker(self):
+        try:
+            task = self._task.tasks.get_mapped("Asset_status")
+        except flow.MappedNameError:
+            return
+
+        task_id = task._prod_tracker_id.get()
+        if task_id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                self.set(prod_tracker.get_task_status(task_id))
+            except Exception:
+                pass
+
+
+class AssetAssignedUser(AssignedUser):
+
+    def update_from_prod_tracker(self):
+        try:
+            task = self._task.tasks.get_mapped("Asset_status")
+        except flow.MappedNameError:
+            return
+
+        task_id = task._prod_tracker_id.get()
+        if not task_id:
+            return
+        prod_tracker = self.root().project().production_tracker_client()
+        user = prod_tracker.get_task_assigned_user(task_id)
+        if user:
+            try:
+                user = self.root().project().get_user(user['name'])
+            except flow.MappedNameError:
+                user = None
+            else:
+                self.set(user)
+
+
 class Asset(TasksGroupTask):
 
     ASSET_TYPE = 'Asset'
@@ -47,6 +97,7 @@ class Asset(TasksGroupTask):
     FOLDER = 'assets'
     TYPE = ASSET_TYPE
 
+    status = copy_child(TasksGroupTask.status, AssetStatus)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=150, expanded=True)
 
     def __init__(self, parent, name):
@@ -148,7 +199,7 @@ class SyncWithProdTracker(SmksAction):
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
     OK = "Synchronise"
 
-    PROD_TRACKER_TYPES = {
+    PROD_TRACKER_ASSET_TYPES = {
         "Props": PropTask,
         "FX": PropTask,
         "Chars": CharTask,
@@ -156,6 +207,11 @@ class SyncWithProdTracker(SmksAction):
         "Sets": SetTask,
         "Environment": SetTask,
         "Cams": CamTask,
+    }
+
+    PROD_TRACKER_TASK_TYPES = {
+        "Ingest": IngestTask,
+        "Rig_body": SetupTask,
     }
 
     def __init__(self, parent, name):
@@ -169,6 +225,7 @@ class SyncWithProdTracker(SmksAction):
         return super(SyncWithProdTracker, self).get_buttons()
 
     def synchronize(self, prod_tracker_assets):
+        import time
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.asset')
 
@@ -177,9 +234,9 @@ class SyncWithProdTracker(SmksAction):
             name = asset['name']
             logger.info("Synchronize %r\nprogress:%s" % (name, 100*(i+1)/max))
             if not self._assets.has_mapped_name(name):
-                asset_object = self._assets.add(name, self.PROD_TRACKER_TYPES[asset["type"]])
+                asset_object = self._assets.add(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
             else:
-                self._assets.change_type(name, self.PROD_TRACKER_TYPES[asset["type"]])
+                self._assets.change_type(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
                 asset_object = self._assets.get_mapped(name)
 
             asset_object._prod_tracker_id.set(asset['id'])
@@ -188,11 +245,27 @@ class SyncWithProdTracker(SmksAction):
             for task in tasks:
                 task_name = task['type']['name']
                 if not asset_object.tasks.has_mapped_name(task_name):
-                    task_object = asset_object.tasks.add(task_name, ProductTask)
+                    task_object = asset_object.tasks.add(task_name,
+                                                         self.PROD_TRACKER_TASK_TYPES.get(task_name, AssetProductTask))
                 else:
+                    asset_object.tasks.change_type(task_name,
+                                             self.PROD_TRACKER_TASK_TYPES.get(task_name, AssetProductTask))
                     task_object = asset_object.tasks.get_mapped(task_name)
                 task_object._prod_tracker_id.set(task['id'])
                 asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+
+                task_object.assigned.update_from_prod_tracker()
+                task_object.status.set(prod_tracker.get_task_status(task))
+                if task_object.assigned.get():
+                    task_object.assigned.get().touch()
+
+            if i % 20 == 0:
+                self._assets.touch()
+                time.sleep(1)
+            time.sleep(0.05)
+            asset_object.status.update_from_prod_tracker()
+            asset_object.assigned.update_from_prod_tracker()
+
         logger.info("Synchronizing Ended !")
 
         self.running.set(False)
