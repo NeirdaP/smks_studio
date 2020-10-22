@@ -410,13 +410,13 @@ class Environment(flow.Object):
         self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
 
     def setup(self, context, for_rendering):
+        self.setup_kabaret_variable()
         if context:
             self.setup_context_oid(context.oid())
+        self.setup_smks_studio_home()
+        self.setup_editor_variable(for_rendering)
         if not for_rendering:  # set by the SMKS Template
             self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
-        self.setup_smks_studio_home()
-        self.setup_kabaret_variable()
-        self.setup_editor_variable(for_rendering)
 
     def status(self):
         try:
