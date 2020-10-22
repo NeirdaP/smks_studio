@@ -258,12 +258,6 @@ class InitAnimJob(MayaLocalJob):
         maya_assets_module.save_scene(worker.message)
 
         anim_scene.do_publish('Initialized.', also_validate)
-
-        if also_validate:
-            # This must be called to trigger next jobs in the pipeline:
-            step += 1
-            worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
-            worker.action.on_validated_anim()
         anim_scene.touch()
         anim_scene._mng.parent.touch()
 
@@ -321,7 +315,7 @@ class SubmitInitializeAction(RunJobAction):
     def run(self, button):
         if button == self.INIT_FROM_LAYOUT:
             shot = self._anim.shot
-            shot.sequence.layout.split.submit.run(shot.name())
+            shot.sequence.split.submit.run(shot.name())
             return
         return super(SubmitInitializeAction, self).run(button)
 
