@@ -1,6 +1,7 @@
 from __future__ import print_function
 
 import os
+import sys
 import time
 import logging
 import signal
@@ -43,6 +44,7 @@ class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid, name):
         super(WorkerSession, self).__init__(name, debug=False)
+        self.debug_mode = True
         self.cmds.Cluster.connect_from_env()
 
         self._orig_stdout = None
@@ -58,6 +60,14 @@ class WorkerSession(KabaretSession):
         self.action = None
 
         self.job_oid = job_oid
+
+        smks_logger = logging.getLogger("kabaret.smks_studio")
+        formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
+        smks_logger.setLevel(logging.DEBUG)
+
+        default_log_handler = logging.StreamHandler(sys.stdout)
+        default_log_handler.setFormatter(formatter)
+        smks_logger.addHandler(default_log_handler)
 
         for sig in (signal.SIGABRT, signal.SIGTERM):
             signal.signal(sig, self.cancel)

@@ -104,14 +104,8 @@ class BakeJob(MayaLocalJob):
 
         alembic.push_to_remote(remove_local=True)
         alembic.do_publish('(Re)Baked', do_validate)
-
         alembic.touch()
         self._bake_group.bake_task.touch()
-
-        if do_validate:
-            # This must be called to trigger next jobs in the pipeline:
-            worker.set_progress(95, 100, 'Triggering Validation Pipeline.')
-            worker.action.on_validated_alembic_cache()
 
     def get_alembic_write_path(self):
         archive = self._bake_group.bake_task.archive
@@ -223,8 +217,8 @@ class CookJob(MayaLocalJob):
         maya.open_new_scene(scene_path, maya_settings, worker.message)
 
         if not os.path.isfile(scene_path):
+            cooked_scene.add_to_versioning()
             maya.save_scene(worker.message)
-            vs_system.add_to_versioning(cooked_scene)
 
         worker.set_progress(2, NB_STEPS, 'Loading alembic archives.')
         maya._ensure_alembic_loaded(worker.message)
@@ -248,11 +242,7 @@ class CookJob(MayaLocalJob):
 
         worker.set_progress(6, NB_STEPS, 'Saving.')
         maya.save_scene(worker.message)
-        vs_system.publish(cooked_scene, '(Re)Cooked', True)
-
-        # This must be called to trigger next jobs in the pipeline:
-        worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
-        worker.action.on_validated_cooked()
+        cooked_scene.do_publish('(Re)Cooked', True)
 
     def get_alembic_read_path(self):
         # We must ensure it exists and is reversionned first!

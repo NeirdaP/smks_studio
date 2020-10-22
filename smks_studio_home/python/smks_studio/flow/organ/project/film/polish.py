@@ -292,7 +292,7 @@ class Polish(ShotTask):
 
         first_frame = self.shot.montage.first.get()
 
-        self.render.create_new_version(version, logger.debug)
+        self.render.create_new_version(version, False)
         path = vs_system.get_path(self.render, version=version, in_repo=False)
 
         first_frame = os.path.join(path, '%s.%04i.png' % (os.path.basename(path), first_frame))
