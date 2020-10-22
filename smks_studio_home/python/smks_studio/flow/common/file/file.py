@@ -1606,6 +1606,20 @@ class ExploreFolderEditAction(ExploreEditAction):
         return path.replace('/', '\\')
 
 
+class CreateNewVersionAction(SmksAction):
+
+    _task = flow.Parent(2)
+    _folder = flow.Parent()
+
+    OK = 'Create'
+    DEFAULT_MESSAGE = "Create a new version"
+
+    def run(self, button):
+        version = self._folder.compute_new_version()
+        self._folder.add_to_versioning()
+        self._folder.create_new_version(version, False)
+
+
 class Folder(Versionable, FolderMixin):
     
     ICON = 'folder'
@@ -1615,6 +1629,8 @@ class Folder(Versionable, FolderMixin):
     _overridden_path = flow.Param("")
 
     create = flow.Child(CreateFolderAction)
+    create_new_version_action = flow.Child(CreateNewVersionAction).ui(label="Create New Version")
+
     explore = flow.Child(ExploreFolderEditAction)
 
     def compute_child_value(self, child_value):

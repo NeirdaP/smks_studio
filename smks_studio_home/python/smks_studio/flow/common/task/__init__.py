@@ -94,6 +94,8 @@ class TaskStatusValue(flow.values.ChoiceValue):
         return self.CHOICES + self._task.get_additional_status()
 
     def get_status_color(self):
+        if not self.get():
+            return '#888'
         try:
             return self.COLOR[self.get()]
         except KeyError:
