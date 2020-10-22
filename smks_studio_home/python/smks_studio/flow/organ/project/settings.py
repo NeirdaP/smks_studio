@@ -63,13 +63,10 @@ class MayaSettings(SmksObject):
 
     def __init__(self, parent, name):
         super(MayaSettings, self).__init__(parent, name)
-        self.project_path = ''
-        self.user_away_path = ''
+        self.project_path = self.get_maya_project_path()
+        self.user_away_path = self.get_user_away_path()
 
     def as_dict(self):
-        if not self.project_path:
-            self.project_path = self.get_maya_project_path()
-            self.user_away_path = self.get_user_away_path()
         ret = dict(
             maya_project_path=self.project_path,
             user_away_path=self.user_away_path,
