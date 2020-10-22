@@ -216,11 +216,11 @@ class AddProductAction(SmksAction):
 
 class Products(flow.Map, FolderMixin):
     _task = flow.Parent()
-    add_product = flow.Child(AddProductAction)
+    add_product_action = flow.Child(AddProductAction).ui(label="Add Product")
 
     @classmethod
     def mapped_type(cls):
-        return Product
+        return BaseProduct
 
     def path_basename(self):
         return "OUTPUTS"
@@ -239,6 +239,8 @@ class Products(flow.Map, FolderMixin):
     def add(self, basename, object_type=None):
         if not basename:
             basename = self._task.get_default_product_name()
+        if not object_type:
+            object_type = self._task.get_default_product_type()
 
         current_files = self.mapped_items()
         try:

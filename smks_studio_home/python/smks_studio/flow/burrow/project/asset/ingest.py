@@ -49,6 +49,8 @@ class IngestOutputs(Products):
 
 
 class IngestTask(ProductTask):
+    TYPE = 'Ingest'
+
     _asset = flow.Parent(2)
 
     source_folder = flow.Param("").ui(editable=False)
@@ -62,10 +64,13 @@ class IngestTask(ProductTask):
         return [IngestFolderProduct]
 
     def ingest(self, source_folder=''):
+        import shutil
+
         from smks_studio.utils.file import is_image
 
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         from smks_studio.flow.burrow.products.maya import MayaProduct
+        from .surfacing import TexturesFolderProduct
 
         if not source_folder:
             source_folder = self.source_folder.get()
@@ -73,6 +78,7 @@ class IngestTask(ProductTask):
             self.source_folder.set(source_folder)
 
         handled = dict()
+        textures_product = None
 
         for root, folders, files in os.walk(source_folder):
             root_basename = os.path.basename(root)
@@ -82,21 +88,36 @@ class IngestTask(ProductTask):
                 except flow.MappedNameError:
                     pass
                 else:
+                    references = []
                     for file in files:
                         if is_image(file):
                             file_path = os.path.join(root, file)
 
                             try:
-                                reference_task.references.add_reference_from_file(file_path, True)
+                                references.append(file_path)
                             except ValueError:
                                 pass
                             else:
-                                handled[file_path] = "Update Kitsu"
+                                handled[file_path] = ["Update Kitsu"]
+                    if references:
+                        reference_task.references.add_references_from_file(references, True, True)
             elif root_basename == "surfacing":
-                pass
+                try:
+                    surfacing_task = self._asset.get_task("Surfacing")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    products = surfacing_task.outputs.mapped_items()
+                    for product in products:
+                        if isinstance(product, TexturesFolderProduct):
+                            textures_product = product
+                            break
+
+                    if not textures_product:
+                        textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
             elif root_basename == "setup":
                 try:
-                    rig_task = self._asset.get_task("Rig_body")
+                    rig_task = self._asset.get_task("Setup")
                 except flow.MappedNameError:
                     pass
                 else:
@@ -122,32 +143,53 @@ class IngestTask(ProductTask):
                         setup_product = None
                         baked_product = None
                         for product in products:
-                            if isinstance(product, MayaProduct):
-                                setup_product = product
-                            elif isinstance(product, MayaAlembicBaked):
+                            if isinstance(product, MayaAlembicBaked):
                                 baked_product = product
+                            elif isinstance(product, MayaProduct):
+                                setup_product = product
 
                         if not setup_product:
                             setup_product = rig_task.outputs.add_product_from_input(input, MayaProduct)
 
                         setup_product.main_source.set(input)
                         setup_product.update()
-                        handled[ani_input].append(os.path.basename(setup_product.file.path()))
+                        handled[ani_input].append(setup_product.file.path())
 
                         if not baked_product:
                             baked_product = rig_task.outputs.add_product_from_input(input, MayaAlembicBaked)
 
                         baked_product.main_source.set(input)
                         baked_product.update()
-                        handled[ani_input].append(os.path.basename(baked_product.file.path()))
+                        handled[ani_input].append(baked_product.file.path())
+
+            if 'surfacing' in root and textures_product:
+                handled[root] = []
+                for file in files:
+                    file_path = os.path.join(root, file)
+                    if is_image(file):
+                        if file.rsplit('.', 1)[-1] in ('png', 'jpg', 'jpeg'):
+                            quality_folder = TexturesFolderProduct.LOW_DIR
+                        else:
+                            quality_folder = TexturesFolderProduct.HIGH_DIR
+                        texture_path = textures_product.add_texture(os.path.basename(file), quality_folder)
+                        shutil.copyfile(file_path, texture_path)
+                        handled[root].append(texture_path)
+                if not handled[root]:
+                    del handled[root]
 
         prod_id = self._prod_tracker_id.get()
         if prod_id:
             prod_tracker = self.root().project().production_tracker_client()
+            handled_list = []
+            for key, values in handled.items():
+                handled_files = "\n\t * " + "\n\t * ".join((os.path.basename(v) for v in values))
+                handled_list.append(" * %s -> %s" % (os.path.relpath(key, source_folder), handled_files))
             prod_tracker.post_task_comment(
                 prod_id,
-                "Ingest processed with folder %s\n\nfile handled:\n\n-%s" % (source_folder,
-                    '\n\n-'.join("%s -> %s" % (key, ', '.join(value)) for key, value in handled.items())
+                "Ingest processed with folder %s into %s\n\nfile handled:\n\n%s" % (
+                        source_folder,
+                        self._asset.path(),
+                        '\n'.join(handled_list)
                 ),
                 "Supervisor review"
             )

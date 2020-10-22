@@ -107,19 +107,16 @@ class KitsuClient(ProdTrackerClient):
         return sorted(tasks, key=lambda x: int(x['type']['priority']))
 
     def get_previews(self, task):
-        result = []
         try:
             comments = gazu.task.all_comments_for_task(task)
         except gazu.exception.RouteNotFoundException:
-            return result
+            return []
 
         for comment in comments:
             previews = comment['previews']
-            if not previews:
-                continue
-            for preview in previews:
-                result.append(preview)
-        return result
+            if previews:
+                return previews
+        return []
 
     def download_preview(self, preview):
         import tempfile
@@ -143,6 +140,22 @@ class KitsuClient(ProdTrackerClient):
         preview_file = gazu.task.add_preview(task, comment, preview_file)
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
+
+    def add_previews(self, task, preview_files, is_main_preview=False):
+        if not is_main_preview:
+            is_main_preview = len(self.get_previews(task)) == 0
+
+        if not isinstance(task, dict):
+            task = gazu.task.get_task(task)
+        task_status = task['task_status_id']
+        comment = "Post new previews from file:\n%s" % "\n * ".join([''] + preview_files)
+        comment = gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=list(preview_files))
+
+        for preview_file in preview_files:
+            preview = gazu.task.add_preview(task, comment, preview_file)
+            if is_main_preview:
+                gazu.task.set_main_preview(preview)
+                is_main_preview = False
 
     def post_task_comment(self, task, comment, status=None):
         if status:

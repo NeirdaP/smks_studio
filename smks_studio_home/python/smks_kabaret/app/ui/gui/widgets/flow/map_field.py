@@ -80,6 +80,7 @@ class SmksMapFieldTree(MapFieldTree):
 
 
 class SmksMapInlineItem(QtWidgets.QPushButton):
+    PROXY_FOLDER = "_K_MAP_PROXY"
 
     def __init__(self, oid, row, parent):
         super(SmksMapInlineItem, self).__init__(parent)
@@ -92,6 +93,26 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
     def get_activate_oid(self, col):
         style = self._row.get('_style', {})
         return style.get('activate_oid', None)
+
+    def _make_proxy(self, path):
+        import tempfile
+        import hashlib
+
+        try:
+            from qtpy import QtGui, QtCore
+        except ImportError:
+            return path
+
+        proxy_folder = os.path.join(tempfile.gettempdir(), self.PROXY_FOLDER)
+        basename = hashlib.md5(path.encode()).hexdigest() + os.path.splitext(path)[1]
+        low_path = os.path.join(proxy_folder, basename)
+        if not os.path.isfile(low_path):
+            try:
+                os.makedirs(os.path.dirname(low_path))
+            except OSError:
+                pass
+            QtGui.QPixmap(path).scaled(512, 512, QtCore.Qt.KeepAspectRatioByExpanding).save(low_path)
+        return low_path
 
     def update_row(self, row):
         self._row = row
@@ -115,7 +136,8 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
         if thumbnail and thumbnail.get("is_image") and thumbnail["path"]:
             path = thumbnail["path"]
             if os.path.isfile(path):
-                style_css["border-image"] = "url(%r)" % path.replace('\\', '/')
+                low_path = self._make_proxy(path)
+                style_css["border-image"] = "url(%r)" % low_path.replace('\\', '/')
         else:
             icon = style.get("icon")
             if icon:

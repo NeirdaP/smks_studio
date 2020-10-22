@@ -104,16 +104,30 @@ class AddReferenceAction(flow.Action):
         else:
             self.touch()
 
+class SyncWithProdTracker(flow.Action):
+
+    _references = flow.Parent()
+
+    running = flow.BoolParam().ui(hidden=True)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._references.update_prod_tracker_references()
+
 
 class References(flow.Map, FolderMixin):
 
     _task = flow.Parent()
 
     add_reference = flow.Child(AddReferenceAction)
+    sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
+    _prod_tracker_refs = flow.Param({})
 
     def __init__(self, parent, name):
         super(References, self).__init__(parent, name)
-        self._prod_tracker_references = dict()
+        self._pt_references_cache = dict()
 
     @classmethod
     def mapped_type(cls):
@@ -122,31 +136,46 @@ class References(flow.Map, FolderMixin):
     def path_basename(self):
         return 'REFS'
 
-    def mapped_names(self, page_num=0, page_size=None):
-        self._prod_tracker_references = dict()
-        if self._task._prod_tracker_id.get():
-            try:
-                prod_tracker = self.root().project().production_tracker_client()
-            except Exception:
-                logging.getLogger('kabaret.smks_studio').warning("Connexion with proudction tracker failed !")
-            for preview in prod_tracker.get_previews(self._task._prod_tracker_id.get()):
-                key = 'K' + preview['id'].replace('-', '')
-                self._prod_tracker_references[key] = preview
+    def update_prod_tracker_references(self):
+        prod_id = self._task._prod_tracker_id.get()
+        if not prod_id:
+            return
 
-        return list(self._prod_tracker_references.keys()) + super(References, self).mapped_names()
+        self._pt_references_cache = dict()
+        try:
+            prod_tracker = self.root().project().production_tracker_client()
+        except Exception:
+            return
+
+        for preview in prod_tracker.get_previews(prod_id):
+            key = 'K' + preview['id'].replace('-', '')
+            self._pt_references_cache[key] = preview
+        self._prod_tracker_refs.set(self._pt_references_cache)
+
+    def _refresh_cache(self):
+        if not self._prod_tracker_refs.get():
+            self.update_prod_tracker_references()
+        else:
+            self._pt_references_cache = self._prod_tracker_refs.get()
+
+    def mapped_names(self, page_num=0, page_size=None):
+        self._refresh_cache()
+        return list(self._pt_references_cache.keys()) + super(References, self).mapped_names()
 
     def _configure_child(self, child):
         if isinstance(child, DiskReference):
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                preview = self._prod_tracker_references[child.name()]
+                preview = self._pt_references_cache[child.name()]
             except KeyError:
                 pass
             else:
                 child.image_path.set(prod_tracker.download_preview(preview))
 
     def _get_mapped_item_type(self, mapped_name):
-        if mapped_name in self._prod_tracker_references:
+        if not self._pt_references_cache:
+            self._refresh_cache()
+        if mapped_name in self._pt_references_cache:
             return DiskReference
         return super(References, self)._get_mapped_item_type(mapped_name)
 
@@ -168,6 +197,33 @@ class References(flow.Map, FolderMixin):
             task_id = self._task._prod_tracker_id.get()
             if task_id:
                 prod_tracker.add_preview(task_id, reference.path())
+
+    def add_references_from_file(self, paths, overwrite_existing=False, update_prod_tracker=False):
+        if update_prod_tracker:
+            prod_tracker = self.root().project().production_tracker_client()
+            task_id = self._task._prod_tracker_id.get()
+            if task_id:
+                prod_tracker.add_previews(task_id, paths)
+                self.update_prod_tracker_references()
+                return
+
+        for path in paths:
+            basename = os.path.basename(path)
+            entry_name = basename.split('.', 1)[0].replace(' ', '_').replace('-', '_')
+
+            try:
+                reference = self.add(entry_name, Reference)
+            except ValueError:
+                reference = self.get_mapped(entry_name)
+                if not overwrite_existing:
+                    continue
+            reference.basename.set(basename)
+            ref_path = reference.path()
+            try:
+                os.makedirs(os.path.dirname(ref_path))
+            except OSError:
+                pass
+            shutil.copyfile(path, ref_path)
 
 
 class ProductTask(Task):

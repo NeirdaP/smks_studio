@@ -16,6 +16,7 @@ from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 
 from .ingest import IngestTask
 from .setup import SetupTask
+from .surfacing import SurfacingTask
 
 
 class AssetTasks(Tasks):
@@ -113,6 +114,7 @@ class Asset(TasksGroupTask):
     def available_task_types(self):
         return {
             AssetProductTask.TYPE: AssetProductTask,
+            IngestTask.TYPE: IngestTask
         }
 
     def files_prefix(self):
@@ -211,7 +213,10 @@ class SyncWithProdTracker(SmksAction):
 
     PROD_TRACKER_TASK_TYPES = {
         "Ingest": IngestTask,
+        "Setup": SetupTask,
         "Rig_body": SetupTask,
+        "Surfacing": SurfacingTask,
+        "Lookdev": SurfacingTask,
     }
 
     def __init__(self, parent, name):
