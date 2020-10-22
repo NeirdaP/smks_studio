@@ -148,6 +148,10 @@ class VersaSystem(VersioningSystem):
             return result > 0
 
     def add_to_versioning(self, file):
+        try:
+            os.makedirs(os.path.dirname(file.path()))
+        except OSError:
+            pass
         if file.is_folder():
             self.send_command('add_folder "%s"' % file.path())
         else:
