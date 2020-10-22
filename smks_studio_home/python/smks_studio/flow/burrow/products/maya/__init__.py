@@ -39,6 +39,8 @@ class MayaProduct(Product):
 
     def make_product(self, job, worker):
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+        
+        super(MayaProduct, self).make_product(job, worker)
 
         source = self.main_source.get()
         product_file = self.file.path()
