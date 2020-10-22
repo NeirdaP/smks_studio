@@ -358,8 +358,7 @@ class LocalJob(SmksObject):
 
         env_dict = self.get_environment_dict()
 
-        logger.debug('### LocalJob Command Line ###\n' +
-                                                           subprocess.list2cmdline(command_args))
+        logger.debug('### LocalJob Command Line ###\n' + subprocess.list2cmdline(command_args))
         logger.info("Running Process %s\nprogress:0" % command_args[0])
         self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
         time.sleep(1.5)
