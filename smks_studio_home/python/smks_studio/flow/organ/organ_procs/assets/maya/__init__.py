@@ -871,7 +871,7 @@ def create_cfx_export_sets(asset_namespaces, messager):
             messager('Set %r already exists, skipping...' % (set_name,))
 
 
-def store_namespaces_into_smks_attributes(messager):
+def store_smks_attributes(attributes_per_namespace, messager):
     import maya.cmds
 
     messager('Register Namespaces:')
@@ -880,8 +880,10 @@ def store_namespaces_into_smks_attributes(messager):
         objects = list_objects_in_namespace(namespace, messager)
         messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
         if objects:
-            set_smks_attribute(objects, namespace, messager)
-            set_vray_selection_attributes(objects, namespace.rsplit('_id', 1)[0], messager)
+            attributes = attributes_per_namespace.get(namespace) or dict()
+            asset_name = attributes.get("ASSETNAME", namespace.rsplit('_id', 1)[0])
+            set_smks_attribute(objects, asset_name, messager)
+            set_vray_selection_attributes(objects, asset_name, attributes, messager)
 
 
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
@@ -999,13 +1001,14 @@ def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, sa
                          with_cams=with_cams, start=start, end=end, samples=samples)
 
 
-def set_vray_selection_attributes(nodes, namespace, messager):
+def set_vray_selection_attributes(nodes, asset_name, attributes, messager):
 
     import maya.cmds  # @UnresolvedImport
     nodes = maya.cmds.ls(nodes, transforms=True)
-    messager('Setting Vray Selection Attributes %r' % namespace)
+    messager('Setting Vray Selection Attributes %r' % asset_name)
     setted = 0
 
+    attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
     for node in nodes:
         if not maya.cmds.listRelatives(node, parent=True):
             continue
@@ -1018,7 +1021,8 @@ def set_vray_selection_attributes(nodes, namespace, messager):
             except AttributeError:
                 maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
             # messager("Set vray attribute on %s: %s" % (node, namespace))
-            maya.cmds.setAttr(node + '.vrayUserAttributes', "ASSETNAME=%s;%s=sel;" % (namespace, namespace),
+            maya.cmds.setAttr(node + '.vrayUserAttributes',
+                              ("%s=sel;" % asset_name) + attributes,
                               type='string')
             setted = setted + 1
     messager('\t%d nodes set' % setted)
