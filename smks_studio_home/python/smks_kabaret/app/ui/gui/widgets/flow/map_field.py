@@ -30,21 +30,31 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         option.text = index.data().replace('\n', '<br/>')
 
     def paint(self, painter, option, index):
-        options = QtWidgets.QStyleOptionViewItem(option)
-        self.initStyleOption(options, index)
+        item_option = QtWidgets.QStyleOptionViewItem(option)
+        self.initStyleOption(item_option, index)
         doc = QtGui.QTextDocument()
-        doc.setHtml(options.text)
 
-        style = options.widget.style() if options.widget else QtWidgets.QApplication.style()
-        options.text = ''
-        style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, options, painter, options.widget)
+        text = item_option.text
+        pen = index.data(QtCore.Qt.ForegroundRole)
+        if not pen:
+            color = option.palette.color(option.palette.Text)
+        else:
+            color = pen.color()
+
+        text = "<font color=\"#%s\">%s</font>" % (hex(color.rgb())[2:], text)
+        doc.setHtml(text)
+
+        style = item_option.widget.style() if item_option.widget else QtWidgets.QApplication.style()
+        item_option.text = ''
+        style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, item_option, painter, item_option.widget)
 
         painter.save()
         margin_x, margin_y = 2, (option.rect.height() - doc.size().height()) * 0.5
-        if options.icon and not options.icon.isNull():
+        if item_option.icon and not item_option.icon.isNull():
             margin_x += style.pixelMetric(QtWidgets.QStyle.PM_ListViewIconSize)
-        painter.translate(options.rect.left()+margin_x, options.rect.top()+margin_y)
-        doc.drawContents(painter, QtCore.QRect(0, 0, options.rect.width()-margin_x, options.rect.height()-margin_y))
+        painter.translate(item_option.rect.left()+margin_x, item_option.rect.top()+margin_y)
+
+        doc.drawContents(painter, QtCore.QRect(0, 0, item_option.rect.width()-margin_x, item_option.rect.height()-margin_y))
         painter.restore()
         # super(HtmlMapItemDelegate, self).paint(painter, option, index)
 
