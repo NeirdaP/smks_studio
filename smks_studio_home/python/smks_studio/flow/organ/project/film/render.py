@@ -58,8 +58,11 @@ class RenderLayerPlayer(PDPlayer):
     _render_layer = flow.Parent()
     layer = flow.Param('', FolderChoice)
 
+    def action_brief(self):
+        return "Open images sequence with PDPlayer"
+
     def allow_context(self, context):
-        return os.path.dirname(self._render_layer.path())
+        return os.path.dirname(self._render_layer.path_dirname())
     
     def needs_dialog(self):
         return len(self.layer.choices()) > 1
@@ -209,6 +212,9 @@ class OpenRenderWith(SmksAction):
 
     def needs_dialog(self):
         return True
+
+    def action_brief(self):
+        return "Open images sequence chosen player"
 
     def get_settings_dict(self):
         return self._shot_task.get_settings().as_dict()
@@ -425,11 +431,7 @@ class OpenRenderLayer(PDPlayer):
     CANCEL_BTN = 'Cancel'
 
     def action_brief(self):
-        content = self.folder.choices()
-        if content:
-            return "No Folder available"
-        else:
-            return "Read layer image sequence"
+        return "Open images sequence with PDPlayer"
 
     def allow_context(self, context):
         return True
