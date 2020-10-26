@@ -178,13 +178,14 @@ class EditAction(SmksAction):
         :type file_object: smks_studio.flow.common.file.file.File
         :type button: str
         """
-        logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
-                                                           "progress:0")
-        time.sleep(1)
-        job = file_object.pull_jobs.create_job()
-        job.notify_end.set(False)
-        job.submit()
-        job.wait()
+        if not file_object.is_local():
+            logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
+                                                               "progress:0")
+            time.sleep(1)
+            job = file_object.pull_jobs.create_job()
+            job.notify_end.set(False)
+            job.submit()
+            job.wait()
         self.execute(button)
 
     def run(self, button):
