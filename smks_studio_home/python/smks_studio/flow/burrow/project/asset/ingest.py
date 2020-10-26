@@ -120,8 +120,8 @@ class IngestTask(ProductTask):
                             break
 
                     if not textures_product:
-                        textures_product.folder.create_new_version('', False)
                         textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
+                    textures_product.folder.create_new_version('', False)
             elif root_basename == "setup":
                 try:
                     setup_task = self._asset.get_task("Setup")
