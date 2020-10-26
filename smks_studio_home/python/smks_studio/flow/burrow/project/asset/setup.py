@@ -17,6 +17,12 @@ from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
+from smks_studio.flow.burrow.work_files.maya.setup import MayaSetupWork
+
+
+class MayaModAlembic(MayaAlembicBaked):
+    FAMILY = 'Mod'
+
 
 class SetupProduct(MayaProduct):
     pass
@@ -25,8 +31,14 @@ class SetupProduct(MayaProduct):
 class SetupTask(ProductTask):
     _asset = flow.Parent()
 
+    def available_work_types(self):
+        return [MayaSetupWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaSetupWork
+
     def available_product_types(self):
-        return [SetupProduct, MayaAlembicBaked]
+        return [SetupProduct, MayaModAlembic]
 
     def get_default_product_type(self):
         return SetupProduct

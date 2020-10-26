@@ -44,11 +44,11 @@ class AssetTasks(Tasks):
 class AssetProductTask(ProductTask):
 
     def get_default_work_type(self, for_basename=''):
-        from smks_studio.flow.burrow.work_files.maya import DefaultMayaWork, DefaultMayaBinaryWork
+        from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
         if for_basename.endswith('ma'):
-            return DefaultMayaWork
+            return MayaWork
         if for_basename.endswith('mb'):
-            return DefaultMayaBinaryWork
+            return MayaBinaryWork
         return super(AssetProductTask, self).get_default_work_type(for_basename)
 
 
