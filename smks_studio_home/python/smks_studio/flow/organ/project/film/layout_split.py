@@ -19,7 +19,9 @@ class SplitJob(MayaLocalJob):
         import smks_studio.flow.organ.organ_procs.assets as assets_module
 
         shots = self._sequence.shots
-        shots_names = shots.mapped_names()
+        shots_names = self.split_only_shots.get()
+        if not shots_names:
+            shots_names = shots.mapped_names()
 
         nb_steps = len(shots_names) + 1
         worker.set_log_filename(self.get_log_filename())
