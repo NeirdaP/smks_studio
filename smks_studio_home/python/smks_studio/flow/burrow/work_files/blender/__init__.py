@@ -13,7 +13,7 @@ class BuildBlenderWorkJob(BlenderJob):
     _work = flow.Parent(2)
 
     def run_job(self, worker):
-        self._work.make_work(self, worker)
+        self._work.build_work(self, worker)
 
 
 class BlenderWork(Work):
