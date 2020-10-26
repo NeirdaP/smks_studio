@@ -8,7 +8,7 @@ from smks_studio.flow.common.file.alembic import AlembicArchive
 
 
 class AlembicBaked(Product):
-    FAMILY = 'Bake'
+    FAMILY = 'Baked'
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive
