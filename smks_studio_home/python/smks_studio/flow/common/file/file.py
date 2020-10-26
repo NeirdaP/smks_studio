@@ -1729,10 +1729,14 @@ class Folder(Versionable, FolderMixin):
             vs_system.publish(self, message or "New Version", also_validate)
 
         head_rev = vs_system.get_version_revision(self, head_version)
+        work_rev = vs_system.get_version_revision(self, "WORK")
 
         versioned_path = ''
         for version in versions:
-            vs_system.add_version_to_revision(self, version, head_rev)
+            try:
+                vs_system.add_version_to_revision(self, version, head_rev)
+            except:
+                vs_system.add_version_to_revision(self, version, work_rev)
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
             self.ensure_folder_usable(versioned_path)
 
