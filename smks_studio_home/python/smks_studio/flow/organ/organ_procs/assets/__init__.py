@@ -321,7 +321,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 try:
                     maya.ensure_reference(maya.reference_path(namespace), namespace, messager)
                 except Exception as e:
-                    messager("Error when loading %r: %r" % (namespace, e))
+                    import traceback
+                    messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
         maya.save_scene_as(anim_scene, messager)
         if shots_start_frame != first:
             maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,

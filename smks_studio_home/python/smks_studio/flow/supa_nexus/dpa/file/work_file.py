@@ -5,10 +5,12 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
 
-from smks_studio.flow.supa_nexus.dpa.file.input import Input
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -68,6 +70,9 @@ class InitializeAction(SmksAction):
 
     _work = flow.Parent()
 
+    publish = flow.BoolParam(True)
+    validate = flow.BoolParam(False)
+
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
 
@@ -82,7 +87,7 @@ class InitializeAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        return self._work.initialize()
+        self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
 class EditFile(ActionMirror):
@@ -94,20 +99,56 @@ class EditFile(ActionMirror):
         self.set_mirrored_action(self._work.file.get_edit_action())
 
 
+class InitWorkJob(LocalJob):
+
+    _work = flow.Parent(2)
+
+    def run_job(self, worker):
+        self._work.build_work()
+
+
+class InitWorkJobs(SingleRunningJobs):
+    _product = flow.Parent()
+
+    def mapped_type(cls):
+        return LocalJob
+
+    def add(self, name, object_type=None):
+        if not object_type:
+            try:
+                object_type = self._product.get_build_work_job_type()
+            except (NotImplementedError, AttributeError):
+                object_type = InitWorkJob
+        return super(InitWorkJobs, self).add(name, object_type)
+
+
+class InitWorkAction(SmksAction):
+    _product = flow.Parent()
+    OK = 'Update'
+
+    def run(self, button):
+        self._product.update()
+
+
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     _works = flow.Parent()
     _task = flow.Parent(2)
+    _asset = flow.Parent(4)
 
     main_source = flow.Connection(flow.Object).ui(hidden=True)
     basename = flow.Param("").ui(hidden=True).watched()
+    _maya_context = flow.Child(MayaContext)
 
     with flow.group("Actions"):
-        initialize_action = flow.Child(InitializeAction).ui(label="Initialize")
+        initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
         edit = flow.Child(EditFile)
 
     with flow.group("Files"):
         file = flow.Child(File).injectable(True).ui(expanded=True)
+
+    with flow.group("Pipe Stuff"):
+        build_work_jobs = flow.Child(InitWorkJobs).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(Work, self).__init__(parent, name)
@@ -118,25 +159,83 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
 
+    def get_maya_context(self):
+        return self._maya_context
+
     def _injection_provider(self, slot_name, default_type):
         return None
 
-    def initialize(self):
-        try:
-            os.makedirs(os.path.dirname(self.file.path()))
-        except OSError:
-            pass
-        with open(self.file.path(), 'w'):
-            pass
-
     def path(self):
         return self._works.path()
+
+    def file_path(self):
+        return self.file.path()
 
     def summary(self):
         return self.file.summary()
 
     def get_settings(self):
         return self._task.get_settings()
+
+    def configure_work_job(self, job, **kwargs):
+        for key, value in kwargs.items():
+            try:
+                getattr(job, key).set(value)
+            except AttributeError:
+                pass
+
+    def get_build_work_job_type(self):
+        raise NotImplementedError()
+
+    def build_work(self, job, worker):
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+    def _update_main_source(self):
+        source = None
+        sources = self._task.works.mapped_items()
+        if not sources:
+            sources = self._task.inputs.mapped_items()
+            if sources:
+                source = sources[0]
+        else:
+            source = sources[0].file
+        self.main_source.set(source)
+
+    def run_build_work_job(self, **kwargs):
+        if not self.main_source.get():
+            self._update_main_source()
+
+        job = self.build_work_jobs.create_job()
+        self.configure_work_job(job, **kwargs)
+        job.submit()
+        self.build_work_jobs.touch()
+        self.touch()
+        return job
+
+    def initialize(self, **kwargs):
+        return self.run_build_work_job(**kwargs)
+
+    def update_from_source(self):
+        pass
+
+    def on_validate(self, file):
+        refs = file._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        print("ON VALIDATE ", file.oid())
+        for oid in refs:
+            print("ON VALIDATE UPDATE REF", oid)
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [], dict())
+                except Exception as e:
+                    print("Cannot update ", oid, e)
 
 
 class CopyInputsIntoWorks(SmksAction):
@@ -217,6 +316,11 @@ class Works(flow.Map, FolderMixin):
 
     def get_inputs(self):
         return self._task.inputs.mapped_items()
+
+    def add_work_from(self, source, object_type=None):
+        work = self.add('', object_type)
+        work.main_source.set(source)
+        return work
 
     def add(self, basename, object_type=None):
         if not basename:

@@ -126,7 +126,10 @@ class KitsuClient(ProdTrackerClient):
         if not os.path.isdir(previews_folder):
             os.makedirs(previews_folder)
         if not os.path.isfile(path):
-            gazu.files.download_preview_file(preview['id'], path)
+            try:
+                gazu.files.download_preview_file(preview['id'], path)
+            except gazu.exception.RouteNotFoundException:
+                return ''
         return path
 
     def add_preview(self, task, preview_file, is_main_preview=False):

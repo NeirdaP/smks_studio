@@ -559,6 +559,7 @@ def ensure_reference(ref_scene_path, namespace, messager):
         return add_reference(ref_scene_path, namespace, messager)
     else:
         nodes = maya.cmds.ls(sl=True)
+        node = maya.cmds.referenceQuery(ref_scene_path, referenceNode=True)
         maya.cmds.file(ref_scene_path, loadReference=node)
         return nodes
 
@@ -1994,6 +1995,44 @@ def select_roots(messager):
 
     messager("Select %r" % roots)
     cmds.select(list(roots))
+
+
+def repath_broken_path(new_folder_path, messager):
+    import maya.cmds as cmds
+
+    file_nodes = cmds.ls(type='file')
+    textures = dict()
+
+    for root, folders, files in os.walk(new_folder_path):
+        for file in files:
+            textures[file] = os.path.join(root, file).replace('\\', '/')
+
+    for node in file_nodes:
+        old_path = cmds.getAttr(node + '.fileTextureName')
+        if not os.path.isfile(old_path):
+            basename = os.path.basename(old_path)
+            new_path = textures.get(basename)
+            if new_path:
+                cmds.setAttr(node + '.fileTextureName', new_path, type='string')
+
+
+def repath_path(new_folder_path, messager):
+    import maya.cmds as cmds
+
+    file_nodes = cmds.ls(type='file')
+    textures = dict()
+
+    for root, folders, files in os.walk(new_folder_path):
+        for file in files:
+            textures[file] = os.path.join(root, file).replace('\\', '/')
+
+    for node in file_nodes:
+        old_path = cmds.getAttr(node + '.fileTextureName')
+        basename = os.path.basename(old_path)
+        new_path = textures.get(basename)
+        if new_path:
+            messager("Repath from %s to %s" % (old_path, new_path))
+            cmds.setAttr(node + '.fileTextureName', new_path, type='string')
 
 
 def create_transform(name, parent=''):

@@ -80,6 +80,7 @@ def listAllMsh():
 
     return assetList
 
+
 def moveGeo(parentGroup):
     for asset in listAllMsh():
         cmds.parent(asset, parentGroup)

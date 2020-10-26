@@ -55,6 +55,14 @@ class MakeProductJobs(SingleRunningJobs):
         return super(MakeProductJobs, self).add(name, object_type)
 
 
+class UpdateProductAction(SmksAction):
+    _product = flow.Parent()
+    OK = 'Update'
+
+    def run(self, button):
+        self._product.update()
+
+
 class AvailableProductType(flow.values.ChoiceValue):
 
     _work = flow.Parent(3)
@@ -86,14 +94,6 @@ class AvailableProductType(flow.values.ChoiceValue):
         return self.choices_dict[self.get()]
 
 
-class UpdateProductAction(SmksAction):
-    _product = flow.Parent()
-    OK = 'Update'
-
-    def run(self, button):
-        self._product.update()
-
-
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     FAMILY = 'Product'
 
@@ -103,8 +103,8 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = flow.Connection(flow.Object)
     auto_update = flow.BoolParam(False)
-    update_action = flow.Child(UpdateProductAction).ui(label="Update...")
     file = flow.Child(Versionable).injectable().ui(expanded=True)
+    update_action = flow.Child(UpdateProductAction).ui(label="Update...")
 
     with flow.group("Pipe Stuff"):
         make_product_jobs = flow.Child(MakeProductJobs).ui(hidden=True)
@@ -116,8 +116,14 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
 
-    def configure_product_job(self, job):
-        pass
+    def get_direct_read_path(self):
+        return self.file.get_direct_read_path()
+
+    def get_version_path(self, version, in_repo=True):
+        return self.file.get_version_path(version, in_repo=in_repo)
+
+    def file_path(self):
+        return self.path()
 
     def _injection_provider(self, slot_name, default_type):
         return None
@@ -125,6 +131,9 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     def child_value_changed(self, child_value):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
+
+    def configure_product_job(self, job):
+        pass
 
     def get_make_product_job_type(self):
         raise NotImplementedError()
@@ -156,8 +165,11 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         self.touch()
         return job
 
-    def update(self):
+    def generate(self):
         return self.run_make_product_job()
+
+    def update_from_source(self):
+        self.generate()
 
     def path(self):
         return self._parent.path()
@@ -172,6 +184,12 @@ class Product(BaseProduct):
 
 
 class FolderProduct(BaseProduct):
+
+    ICON = 'folder'
+
+    def __init__(self, parent, name):
+        super(FolderProduct, self).__init__(parent, name)
+        self.folder = self.file
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:
@@ -196,15 +214,15 @@ class AddProductAction(SmksAction):
         self.filename.set('')
         if self.type.get():
             try:
-                self.filename.set_default_value("%s-%s" % (self._group.files_prefix(), self.type.get_type().FAMILY))
+                self.filename.set_default_value("%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY))
             except AttributeError:
-                self.filename.set_default_value("%s-%s" % (self._group.name(), self.type.get_type().FAMILY))
+                self.filename.set_default_value("%s-%s" % (self._work.name(), self.type.get_type().FAMILY))
 
     def child_value_changed(self, child_value):
         try:
-            self.filename.set_default_value("%s-%s" % (self._group.files_prefix(), self.type.get_type().FAMILY))
+            self.filename.set_default_value("%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY))
         except AttributeError:
-            self.filename.set_default_value("%s-%s" % (self._group.name(), self.type.get_type().FAMILY))
+            self.filename.set_default_value("%s-%s" % (self._work.name(), self.type.get_type().FAMILY))
 
     def run(self, button):
         if button == self.CANCEL:
@@ -231,7 +249,7 @@ class Products(flow.Map, FolderMixin):
             id = id + 1
         return 'P%04i' % id
 
-    def add_product_from_input(self, input, object_type=None):
+    def add_product_from(self, input, object_type=None):
         product = self.add('', object_type)
         product.main_source.set(input)
         return product
@@ -243,8 +261,11 @@ class Products(flow.Map, FolderMixin):
             object_type = self._task.get_default_product_type()
 
         current_files = self.mapped_items()
+
+        if object_type and not basename.endswith(object_type.FAMILY):
+            basename = "%s_%s" % (basename, object_type.FAMILY)
         try:
-            new_entry = super(Products, self).add(basename, object_type)
+            new_entry = super(Products, self).add(basename.replace('-', '_'), object_type)
         except (ValueError, TypeError):
             new_entry = super(Products, self).add(self.new_entry_name(), object_type)
         new_entry.basename.set(basename)
