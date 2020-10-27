@@ -655,9 +655,9 @@ class PackageJob(OrganLocalJob):
         for old_path, new_path in package_replacements:
             positions = dependencies[old_path]
             for position in positions:
-                replacements_set = replacements.get(position, set())
-                replacements_set.add((old_path, new_path))
-                replacements[position] = replacements_set
+                if position not in replacements:
+                    replacements[position] = set()
+                replacements[position].add((old_path, new_path))
             new_dependencies.append((new_path, positions))
 
         self._file.replace_paths_in_file(replacements,
@@ -1142,6 +1142,10 @@ class File(Versionable, FileMixin):
         return None
 
     def list_dependencies(self):
+        """
+        :return: dict which associate dependencies path with some data helping for path replacement, by default these
+        data is the different locations in byte in the file
+        """
         import re
         import sys
         import logging

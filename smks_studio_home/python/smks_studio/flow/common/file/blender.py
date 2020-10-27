@@ -10,7 +10,43 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.blender import BlenderEdit, BABBlenderEdit
+from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.file.file import File
+
+
+class BlenderListDependenciesJob(BlenderJob):
+
+    _scene = flow.Parent()
+    _dependencies = flow.Param([])
+
+    def get_blender_exe(self):
+        return self._scene.blender_edit._get_executable()
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import list_dependencies_path
+        self._dependencies.set(list_dependencies_path())
+
+    def dependencies(self):
+        return self._dependencies.get()
+
+
+class BlenderReplacePathJob(BlenderJob):
+
+    _scene = flow.Parent()
+    _replacements = flow.Param()
+
+    def get_blender_exe(self):
+        return self._scene.blender_edit.get_executable()
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import replace_path_everywhere
+
+        for position, paths in self._replacements.get():
+            for old_path, new_path in paths:
+                replace_path_everywhere(old_path, new_path)
+
+    def set_replacements(self, replacements):
+        return self._replacements.get(replacements)
 
 
 class BlenderScene(File):
@@ -18,12 +54,32 @@ class BlenderScene(File):
     ICON = 'blender'
 
     blender_edit = flow.Child(BlenderEdit).ui(label='Open in Blender')
+    _list_dependencies_job = flow.Child(BlenderListDependenciesJob)
+    _replace_path_job = flow.Child(BlenderReplacePathJob)
 
     def path_extension(self):
         return 'blend'
 
     def get_edit_action(self):
         return self.blender_edit
+
+    def list_dependencies(self):
+        self._list_dependencies_job.submit()
+        self._list_dependencies_job.wait()
+
+        dependencies = dict()
+        for path in self._list_dependencies_job.dependencies():
+            dependencies[path] = [0]
+
+        return dependencies
+
+    def replace_paths_in_file(self, replacements, progress_visitor=None):
+        """
+        :param replacements: dict of (file position, iterable replacements (old, new))
+        """
+        self._replace_path_job.set_replacements(replacements)
+        self._replace_path_job.submit()
+        self._replace_path_job.wait()
 
 
 class BlenderBAB(BlenderScene):

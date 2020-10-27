@@ -6,10 +6,10 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
-from smks_studio.flow.common.task.product_task import ProductTask
+from . import AssetProductTask
 
 
-class SurfacingTask(ProductTask):
+class SurfacingTask(AssetProductTask):
     TYPE = 'Surfacing'
 
     _asset = flow.Parent(2)

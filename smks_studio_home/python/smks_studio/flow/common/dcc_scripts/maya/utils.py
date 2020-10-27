@@ -1,0 +1,666 @@
+"""
+This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
+"""
+import os
+import datetime
+import logging
+import contextlib
+
+try:
+    import maya.cmds as cmds
+    import maya.mel as mel
+except ImportError:
+    logging.getLogger("kabaret.smks_studio.maya").warning("Cannot import cmds ! You should use this module in Maya")
+    cmds = None
+    mel = None
+
+
+logger = None
+_to_unit = {
+    15: 'game', 24: 'film', 25: 'pal',
+    30: 'ntsc', 48: 'show', 50: 'palf',
+    60: 'ntscf',
+}
+_to_rate = dict([(value, key) for key, value in _to_unit.items()])
+SMKS_ATTRIBUTE = 'smks_asset_namespace'
+
+
+def print_message(text, *args):
+    global logger
+    if logger is None:
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+    logger.info(text, *args)
+
+
+@contextlib.contextmanager
+def tempory_context():
+    import maya.cmds
+    maya.cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    finally:
+        maya.cmds.undoInfo(closeChunk=True)
+        try:
+            maya.cmds.undo()
+        except RuntimeError:  # There are no more commands to undo.
+            pass
+
+
+def ls(filter):
+    return cmds.ls(filter)
+
+
+def ensure_file_exists(path, force, default_file_content=None, messager=None):
+    if os.path.exists(path) and not force:
+        return False
+
+    try:
+        os.makedirs(os.path.dirname(path))
+    except OSError:
+        pass
+
+    if not default_file_content:
+        default_file_content = default_maya_content(path)
+    with open(path, 'w') as fh:
+        fh.write(default_file_content)
+
+
+def init_file(filename, file_content=None, messager=None):
+    messager = messager or print_message
+    ensure_file_exists(filename, True, file_content, messager)
+
+
+def default_maya_content(scene_filename):
+    file_content = \
+        "//Maya ASCII 2015 scene" \
+        "//Name: %s" \
+        "//Last modified: %s" \
+        "//Codeset: 1252" \
+        "requires maya \"2015\";"
+    return file_content % (scene_filename, datetime.datetime.now().isoformat().replace('T', ' '))
+
+
+def init_maya_scene(scene_filename, messager=None):
+    default_content = default_maya_content(scene_filename)
+    return init_file(scene_filename, default_content, messager)
+
+
+def get_maya_time_unit(frame_rate):
+    return _to_unit.get(frame_rate, '%sfps' % frame_rate)
+
+
+def apply_maya_settings(settings, messager):
+    """
+
+    :param settings: dict with
+     * padding=4
+     * pixel_aspect_ratio=1.0
+     * height=1080
+     * frame_rate=25
+     * start=-1 # do not set range start
+     * end=-1 # do not set range end
+     * width=1920
+     * maya_project_path=<str>
+     * user_away_path=<str>
+    :param messager:
+    :return:
+    """
+    frame_rate = settings.get('frame_rate') or 25
+
+    def set_frame_rate(rate):
+        units = get_maya_time_unit(rate)
+        cmds.currentUnit(time=units)
+        cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
+
+    set_frame_rate(frame_rate)
+
+    w = settings.get('width', 10)
+    h = settings.get('height', 10)
+    if w != -1:
+        cmds.setAttr("defaultResolution.width", w)
+    if h != -1:
+        cmds.setAttr("defaultResolution.height", h)
+
+    padding = settings.get('padding', 4)
+    cmds.setAttr("defaultRenderGlobals.extensionPadding", padding)
+
+    calculated_dar = w / (h * 1.0)
+    cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar)
+
+    par = settings.get('pixel_aspect_ratio', 1.0)
+    cmds.setAttr("defaultResolution.pixelAspect", par)
+
+    start = settings.get('start', -1)
+    if start >= 0:
+        cmds.playbackOptions(min=start)
+    end = settings.get('end', -1)
+    if end >= 0:
+        cmds.playbackOptions(max=end)
+
+    proj_path = settings.get('maya_project_path')
+    if proj_path is None:
+        messager('   Warning: Maya Project Path not found in settings.')
+    else:
+        try:
+            os.makedirs(proj_path)
+        except OSError:
+            pass
+        mel.eval('setProject("%s")' % proj_path)
+
+    color_config = settings.get("ocio_config_file")
+    if color_config and os.path.exists(color_config):
+        rendering_space = settings.get("rendering_color_space")
+        color_config = color_config.replace("\\", "/")
+        messager('Applying color space %r' % rendering_space)
+        cmds.colorManagementPrefs(e=True, configFilePath=color_config)
+        cmds.colorManagementPrefs(e=True, cmEnabled=True)
+        cmds.colorManagementPrefs(e=True, cmConfigFileEnabled=True)
+        cmds.colorManagementPrefs(e=True, ocioRulesEnabled=True)
+
+        monitor_space = settings.get("monitor_color_space")
+        if not monitor_space.endswith("(ACES)"):
+            monitor_space = monitor_space + " (ACES)"
+        cmds.colorManagementPrefs(e=True, viewTransformName=monitor_space)
+        cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
+        cmds.colorManagementFileRules('Default', edit=True, colorSpace='Utility - sRGB - Texture')
+
+    user_away_path = settings.get('user_away_path')
+    if user_away_path is None:
+        messager('   Warning: User Away Path not found in settings.')
+    else:
+        try:
+            os.makedirs(proj_path)
+        except OSError:
+            pass
+
+
+def open_new_scene(scene_filename, maya_settings, messager=None):
+    messager = messager or print_message
+
+    messager('Opening Empty Scene for %r' % scene_filename)
+
+    try:
+        os.makedirs(os.path.dirname(scene_filename))
+    except OSError:
+        pass
+
+    cmds.file(newFile=True, force=True)
+    cmds.file(rename=scene_filename)
+
+    apply_maya_settings(maya_settings, messager)
+
+
+def open_scene(scene_filename, maya_settings=None, messager=None):
+    """
+    Opens the scene and apply settings (unless maya_settings is None)
+    """
+    messager = messager or print_message
+
+    messager('Opening Scene %r' % scene_filename)
+    try:
+        if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_filename):
+            cmds.file(scene_filename, open=True, force=True)
+            messager('Current Scene: %r' % cmds.file(sn=True, q=True))
+        else:
+            messager('Current Scene is already %r' % scene_filename)
+    except Exception:
+        import traceback
+        messager(traceback.format_exc())
+    cmds.file(rename=scene_filename)
+    if maya_settings is not None:
+        apply_maya_settings(maya_settings, messager)
+
+
+def rename_current_scene(scene_path, messager):
+    messager('Rename scene into %r' % scene_path)
+    try:
+        os.makedirs(os.path.dirname(scene_path))
+    except:
+        pass
+    cmds.file(rename=scene_path)
+
+
+def save_scene(scene_filename='', messager=None):
+    messager = messager or print_message
+
+    try:
+        os.makedirs(os.path.dirname(scene_filename))
+    except OSError:
+        pass
+    if scene_filename:
+        ext = scene_filename.rsplit('.', 1)[-1]
+        if ext not in ('ma', 'mb'):
+            scene_filename = scene_filename + ".ma"
+        if os.path.abspath(scene_filename) != os.path.abspath(cmds.file(q=True, sn=True)):
+            cmds.file(rename=scene_filename)
+            
+    file_path = scene_filename or cmds.file(q=True, sn=True)
+    messager('Saving scene %r' % file_path)
+
+    try:
+        if file_path.endswith('.ma'):
+            cmds.file(save=True, force=True, type="mayaAscii")
+        else:
+            cmds.file(save=True, force=True, type="mayaBinary")
+    except:
+        cmds.file(save=True, force=True)
+
+
+def reap_references(messager=None):
+    messager = messager or print_message
+    messager('Reaping scene references')
+
+    ref_paths = cmds.file(query=True, reference=True)
+    visited = set()
+    while ref_paths:
+        for path in ref_paths:
+            messager("Import file %s" % path)
+            visited.add(path)
+            try:
+                namespace = cmds.referenceQuery(path, namespace=True)
+            except RuntimeError:
+                pass
+            else:
+                cmds.file(path, importReference=True)
+                if namespace:
+                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
+
+        paths = cmds.file(query=True, reference=True) or list()
+        ref_paths = [path for path in paths if path not in visited]
+
+
+def list_objects_in_namespace(namespace, messager):
+    try:
+        return cmds.ls(
+            cmds.namespaceInfo(namespace, lod=True, r=True, dp=True),
+            dagObjects=True
+        )
+    except RuntimeError:
+        messager("WARNING: Cannot find %r namespace" % namespace)
+    return []
+
+
+def copy_attrs(src, dst, messager, to_skip=None):
+    messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
+
+    if not to_skip:
+        to_skip = {'visibility'}
+
+    src_attrs = [attr for attr in cmds.listAttr(src, write=True) if attr not in to_skip]
+    try:
+        cmds.copyAttr(src, dst, values=True, attribute=sorted(src_attrs))
+    except RuntimeError as e:
+        messager(str(e))
+
+
+def get_shapes(objects, messager=None):
+    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
+    if messager:
+        messager('  get %r shape(s).' % (len(to_export)))
+    return to_export
+
+
+def get_shape_parent(shape):
+    result = cmds.listRelatives(shape, parent=True, fullPath=True)
+    if result:
+        return result[0]
+    return ''
+
+
+def clean_unsed_transforms(dag_object):
+    parent = dag_object
+    while parent:
+        try:
+            if cmds.listRelatives(parent, allDescendents=True):
+                break
+        except ValueError:
+            break
+        to_delete = parent
+        parent = get_shape_parent(parent)
+        cmds.delete(to_delete)
+
+
+def get_smks_attribute(object, max_level=3):
+    i = 0
+    parent = object
+    smks_namespace = None
+    while cmds.ls(parent) and i < max_level:
+        try:
+            smks_namespace = cmds.getAttr('%s.%s' % (parent, SMKS_ATTRIBUTE))
+        except:
+            smks_namespace = None
+            parent = cmds.listRelatives(parent, p=True, fullPath=True)
+            if parent:
+                parent = parent[0]
+        else:
+            break
+        i = i + 1
+    return smks_namespace
+
+
+def set_smks_attribute(nodes, ref_namespace, messager=None):
+    messager = messager or print_message
+
+    messager("Set attribute smks_asset_namespace: %r on %d nodes" % (ref_namespace, len(nodes)))
+
+    for node in (cmds.ls(nodes, transforms=True, geometry=True)):
+        if not cmds.attributeQuery(SMKS_ATTRIBUTE, node=node, exists=True):
+            cmds.addAttr(node, ln=SMKS_ATTRIBUTE, dt="string")
+            cmds.setAttr('%s.%s' % (node, SMKS_ATTRIBUTE), e=True, channelBox=True)
+        cmds.setAttr('%s.%s' % (node, SMKS_ATTRIBUTE), ref_namespace, type="string")
+
+
+def check_smks_attribute(object, value):
+    return get_smks_attribute(object) == value
+
+
+def smks_attribute_match(object1, object2):
+    return get_smks_attribute(object1) == get_smks_attribute(object2)
+
+
+def add_objects_to_set(objects, set_name, messager):
+    cmds.select(objects)
+    add_selection_to_set(set_name, messager)
+
+
+def assert_selection_set_exists(selection_set_name, messager):
+    messager('Ensuring the selection set %r exists' % (selection_set_name,))
+
+    try:
+        cmds.select(selection_set_name)
+        selection = cmds.sets(selection_set_name, q=True)
+        if not selection:
+            raise Exception('There is no element in %r' % selection_set_name)
+    except ValueError:
+        raise Exception('Could not select the %r selection set.' % (selection_set_name,))
+
+
+def list_set_content(set_name):
+    sets = cmds.ls(set_name, sets=True)
+    if not sets:
+        return []
+    try:
+        content = cmds.sets(sets, q=True)
+    except ValueError:
+        return []
+    if content:
+        return content + (cmds.listRelatives(content, allDescendents=True, f=True) or [])
+    return []
+
+
+def ensure_group_exists(group_path, messager):
+    messager('Ensuring Group exists: %r' % group_path)
+
+    import maya.cmds  # @UnresolvedImport
+    from . import ent
+
+    group = ent.Ent(group_path)
+
+    if not group.exists():
+        root = group[1]  # first one is '' (the world)
+        if not root.exists():
+            maya.cmds.group(name=root, world=True, empty=True)
+        parent = root
+        path = parent
+        for name in group[2:]:
+            path = parent | name
+            if not path.exists():
+                maya.cmds.group(name=path[-1], parent=parent, empty=True)
+            parent = path
+        while path:
+            for attr in ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'):
+                maya.cmds.setAttr(path + '.' + attr, lock=True)
+            path = path.parent()
+
+
+def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
+                     ref_namespace, for_anim_scene, messager=None, namespaced_group=False):
+    messager = messager or print_message
+    messager('Ensuring is casted: %r' % asset_name)
+    messager('Adding asset for anim: %r' % (for_anim_scene,))
+    messager('Bank: %r' % (bank_name,))
+    messager('Asset Type: %r' % (asset_type,))
+    messager('Asset Name: %r' % (asset_name,))
+    messager('Ref Index: %r' % (ref_index,))
+    messager('Ref Namespace: %r' % (ref_namespace,))
+
+    import maya.cmds  # @UnresolvedImport
+    from . import namespace
+    from . import ent
+    import os
+
+    # This get ride of namespaces left after unloading refs.
+    # I have no idea whether it is dangerous or not :P
+    namespace.prune_all()
+
+    ROOT = ent.Ent.WORLD | '_ASSETS_'
+    group = ROOT | bank_name | asset_type | asset_name | 'id' + str(ref_index)
+    if namespaced_group:
+        namespaced_group = ref_namespace
+    else:
+        namespaced_group = ''
+
+    if not os.path.exists(for_anim_scene):
+        raise ValueError("The For Anim scene does not exist on disk: %s" % (for_anim_scene,))
+
+    if namespace.exists(ref_namespace):
+        messager('=> Skipped, (namespace %r already exists)' % (ref_namespace,))
+        new_nodes = list_objects_in_namespace(ref_namespace, messager)
+    else:
+        with namespace.context(':'):
+            new_nodes = maya.cmds.file(
+                for_anim_scene,
+                reference=True,
+                type="mayaAscii",
+                namespace=ref_namespace,
+                returnNewNodes=True,
+            )
+        messager('=> Added.')
+
+    # find the root dag objectslib of the referenced scene:
+    roots = set()
+    locks = dict()
+    if namespaced_group:
+        group = group.set_namespace(namespaced_group)
+    ensure_group_exists(group, messager)
+    for node in maya.cmds.ls(new_nodes, l=True):
+        locks[node] = maya.cmds.lockNode(node, q=True, lock=True)[0]
+        maya.cmds.lockNode(node, lock=False)
+        if group not in node and '|' in node:
+            root = node.split('|', 2)
+            if len(root) > 1:
+                if root[0]:
+                    roots.add(root[0])
+                else:
+                    roots.add('|'.join(root[:2]))
+
+    new_roots = []
+    if not roots:
+        messager("[WARNING] No DAG Object found in this Asset scene: %r" % (for_anim_scene,))
+    else:
+        if len(roots) > 1:
+            messager(
+                "[WARNING] The Asset scene %r has more "
+                "than one root DAG objectslib: %s" % (for_anim_scene, roots)
+            )
+
+        for root in roots:
+            maya.cmds.lockNode(root, lock=False)
+            try:
+                new_roots.append(ent.Ent(maya.cmds.parent(root, group)[0]))
+            except Exception as e:
+                messager("[WARNING] Cannot reparent %r : %s" % (root, e))
+                new_roots.append(root)
+        messager('=> Moved to group %s' % (group,))
+    return new_roots
+
+
+def get_range(messager=None):
+    return cmds.playbackOptions(q=True, min=True), cmds.playbackOptions(q=True, max=True)
+
+
+def set_range(first, last, messager):
+    messager('Updating Playback and Animation Range to %s->%s' % (first, last))
+    cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
+
+
+def import_files(files_by_namespace, messager=None):
+    messager = messager or print_message
+
+    for namespace, files in files_by_namespace.items():
+        for file in files:
+            messager(file)
+            base, ext = os.path.splitext(file)
+            if ext in ('.ma', '.mb'):
+                add_reference(file, namespace, messager)
+
+
+def add_reference(scene_path, namespace='', messager=None):
+    messager = messager or print_message
+    messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
+
+    file_type = "mayaAscii"
+    if scene_path.endswith('.abc'):
+        file_type = "Alembic"
+    elif scene_path.endswith('.mb'):
+        file_type = "mayaBinary"
+
+    new_nodes = cmds.file(
+        scene_path,
+        reference=True,
+        type=file_type,
+        namespace=namespace,
+        returnNewNodes=True,
+    )
+    return new_nodes
+
+
+def unload_reference(ref, messager=None):
+    messager = messager or print_message
+
+    messager('Unloading Reference %s' % ref)
+    if os.path.dirname(ref):  # is path
+        node = cmds.referenceQuery(ref, referenceNode=True)
+        ref_scene_path = ref
+    else:  # is namespace
+        node = ref
+        if not node.endswith('RN'):
+            node += 'RN'
+        try:
+            ref_scene_path = cmds.referenceQuery(node, filename=True)
+        except Exception as e:
+            messager("ERROR when unloading %r: %r" % (node, e))
+            return
+    cmds.file(ref_scene_path, unloadReference=node)
+
+
+def ensure_reference(ref_scene_path, namespace, messager=None):
+    messager = messager or print_message
+
+    messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
+
+    try:
+        cmds.file(ref_scene_path, selectAll=True)
+    except RuntimeError:
+        return add_reference(ref_scene_path, namespace, messager)
+    else:
+        nodes = cmds.ls(sl=True)
+        node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
+        cmds.file(ref_scene_path, loadReference=node)
+        return nodes
+
+
+def reload_reference(ref_scene_path, namespace, messager=None):
+    messager = messager or print_message
+
+    messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
+
+    try:
+        cmds.file(ref_scene_path, selectAll=True)
+    except RuntimeError:
+        messager("Cannot find %s, going to add it !" % ref_scene_path)
+        return add_reference(ref_scene_path, namespace, messager)
+    else:
+        node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
+        cmds.file(ref_scene_path, unloadReference=node)
+        cmds.file(ref_scene_path, loadReference=node)
+        return cmds.file(ref_scene_path, selectAll=True)
+
+
+def reference_path(ref):
+    import maya.cmds
+    node = ref
+    if not node.endswith('RN'):
+        node += 'RN'
+    return maya.cmds.referenceQuery(node, filename=True)
+
+
+def import_file(scene_path, namespace='', preserve_references=True, messager=None):
+    messager = messager or print_message
+
+    file_type = "mayaAscii"
+    if scene_path.endswith('.abc'):
+        file_type = "Alembic"
+
+    messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
+    if not os.path.isfile(scene_path):
+        raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
+
+    if namespace:
+        new_nodes = cmds.file(
+            scene_path,
+            i=True,
+            type=file_type,
+            namespace=namespace,
+            returnNewNodes=True,
+            preserveReferences=preserve_references
+        )
+    else:
+        new_nodes = cmds.file(
+            scene_path,
+            i=True,
+            type=file_type,
+            returnNewNodes=True,
+            preserveReferences=preserve_references
+        )
+    return new_nodes
+
+
+def handle_baked_assignations(messager):
+    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    assign_from_baked_assignations(None)
+
+
+def add_selection_to_set(name, messager=None):
+    messager = messager or print_message
+
+    selected = cmds.ls(sl=True) or []
+    messager('Populate %r set with %r.' % (name, selected))
+    try:
+        assert_selection_set_exists(name, messager)
+        cmds.sets(selected, addElement=name)
+    except:
+        cmds.sets(name=name)
+
+
+def repath_texture(new_texture_folder_path, messager):
+    import maya.cmds as cmds
+
+    file_nodes = cmds.ls(type='file')
+    textures = dict()
+
+    for root, folders, files in os.walk(new_texture_folder_path):
+        for file in files:
+            textures[file] = os.path.join(root, file).replace('\\', '/')
+
+    for node in file_nodes:
+        old_path = cmds.getAttr(node + '.fileTextureName')
+        basename = os.path.basename(old_path)
+        new_path = textures.get(basename)
+        if new_path:
+            messager("Repath from %s to %s" % (old_path, new_path))
+            cmds.setAttr(node + '.fileTextureName', new_path, type='string')

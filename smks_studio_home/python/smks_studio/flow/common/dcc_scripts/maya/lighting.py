@@ -1,0 +1,104 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+import os
+import logging
+
+from . import utils
+from . import substitution
+
+
+try:
+    import maya.cmds as cmds
+    import maya.mel as mel
+except ImportError:
+    logging.getLogger("kabaret.smks_studio.maya").warning("Cannot import cmds ! You should use this module in Maya")
+    cmds = None
+    mel = None
+
+
+def apply_vray_settings(settings, messager=None):
+    w = settings.get('width', -1)
+    h = settings.get('height', -1)
+
+    if w != -1:
+        cmds.setAttr("vraySettings.width", w)
+    if h != -1:
+        cmds.setAttr("vraySettings.height", h)
+
+    calculated_dar = w / (h * 1.0)
+    cmds.setAttr("vraySettings.aspectRatio", calculated_dar)
+    cmds.setAttr('vraySettings.imageFormatStr', 'exr', type="string")
+    if 'aces' in settings.get('rendering_color_space', '').lower():
+        cmds.setAttr("vraySettings.rgbColorSpace", 2)
+
+
+def create_global_render_layer(layer_name, messager=None):
+    messager = messager or utils.print_message
+
+    messager('Creating Global Render Layer %r' % layer_name)
+
+    if int(cmds.about(version=True)) > 2015:
+        import maya.app.renderSetup.model.renderSetup as renderSetup
+        import maya.app.renderSetup.model.selector as selector
+
+        rs = renderSetup.instance()
+
+        rl = rs.createRenderLayer(layer_name)
+
+        c = rl.createCollection("All")
+
+        c.getSelector().setPattern('*')
+        c.getSelector().setFilterType(selector.Filters.kAll)  # ("All")
+
+        rs.switchToLayer(rl)
+    else:
+        cmds.createRenderLayer(g=True, name=layer_name, makeCurrent=True)
+        cmds.editRenderLayerAdjustment('defaultRenderGlobals.currentRenderer', layer=layer_name)
+
+
+def activate_vray(messager=None):
+    messager = messager or utils.print_message
+    
+    messager('loading VRay')
+    try:
+        cmds.loadPlugin('vrayformaya.mll', quiet=True)
+        cmds.setAttr('defaultRenderGlobals.currentRenderer', "vray", type="string")
+        mel.eval('vrayCreateVRaySettingsNode();')
+        messager('VRay loaded')
+    except Exception as err:
+        import traceback
+        traceback.print_exc()
+        messager('Error Loading VRay: %s' % (err,))
+
+
+def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
+                        replacements_namespaces, messager):
+    messager = messager or utils.print_message
+
+    utils.open_new_scene(lighting_scene, maya_settings, messager)
+
+    if not os.path.isfile(lighting_scene):
+        utils.save_scene(messager)
+
+    activate_vray(messager)
+    create_global_render_layer('VRAK', messager)
+    utils.apply_maya_settings(maya_settings, messager)
+    apply_vray_settings(maya_settings, messager)
+    utils.set_range(first, last, messager)
+
+    for input in inputs:
+        path = input["path"]
+        namespace = input.get("namespace")
+        if input.get("as_reference", True):
+            utils.add_reference(path, namespace or '', messager)
+        else:
+            utils.import_file(path, namespace or '', messager)
+
+    visited = set()
+    for to_replace_namespace, replacer_namespace in replacements_namespaces:
+        substitution.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+                                         False, visited, False, True,
+                                         messager=messager, handle_lo_to_hi=True)
+
+    utils.save_scene(lighting_scene, messager)

@@ -1254,10 +1254,8 @@ def find_matching_shape(shape_path, namespace, messager):
 
 def copy_missing_attrs(src, dst, messager):
     messager('Copying missing attributes from %r to %r' % (src, dst))
-
     messager('Except Maya sucks and cant do that on shape so fuck it...')
-    return
-
+    """
     import maya.cmds  # @UnresolvedImport
 
     src_attrs = set(maya.cmds.listAttr(src))
@@ -1267,6 +1265,8 @@ def copy_missing_attrs(src, dst, messager):
 
     missing = src_attrs.difference(dst_attrs)
     maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(missing))
+    """
+    return
 
 
 def copy_attrs(src, dst, messager, to_skip=None):

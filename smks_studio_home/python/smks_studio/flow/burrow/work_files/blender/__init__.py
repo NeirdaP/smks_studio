@@ -26,13 +26,14 @@ class BlenderWork(Work):
 
     def build_work(self, job, worker):
         import bpy
+        import os
 
         super(BlenderWork, self).build_work(job, worker)
         main_source = self.main_source.get()
 
         job.set_progress(0, 100, "Initialize")
 
-        if main_source:
+        if main_source and os.path.isfile(main_source.path()):
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
 
         bpy.context.scene.sequence_editor.use_cache_final = False
