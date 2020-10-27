@@ -92,12 +92,18 @@ class SmksMapFieldTree(MapFieldTree):
 class SmksMapInlineItem(QtWidgets.QPushButton):
     PROXY_FOLDER = "_K_MAP_PROXY"
 
-    def __init__(self, oid, row, parent):
+    def __init__(self, oid, row, map_field, parent=None):
         super(SmksMapInlineItem, self).__init__(parent)
         self.oid = oid
         self._row = dict()
         self.color = QtGui.QColor(*make_color(self.oid.rsplit('/', 1)[-1]))
         self.color = QtGui.QColor.fromHsl(self.color.hue(), 75, 100)
+
+        self._map_field = map_field
+
+        self.drag_position = None
+        self.drag_action = None
+
         self.update_row(row)
 
     def get_activate_oid(self, col):
@@ -133,8 +139,7 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
         if color:
             self.color = QtGui.QColor(*color)
 
-        parent = self.parent()
-        session = parent.session
+        session = self._map_field.session
 
         thumbnail = session.cmds.Flow.get_thumbnail_info(self.oid)
 
@@ -151,8 +156,49 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
         else:
             icon = style.get("icon")
             if icon:
-                self.setIcon(parent.field._get_icon(icon))
+                self.setIcon(self._map_field.field._get_icon(icon))
         self.setStyleSheet("QPushButton {%s}" % ";".join("%s: %s" % (key, value) for key, value in style_css.items()))
+
+    def start_drag(self):
+        session = self._map_field.session
+
+        drag = QtGui.QDrag(self)
+        oids = [self.oid]
+        mime_data = QtCore.QMimeData()
+        md = session.cmds.Flow.to_mime_data(oids)
+        for data_type, data in md.items():
+            mime_data.setData(data_type, data)
+        drag.setMimeData(mime_data)
+
+        self.drag_action = drag.exec_(QtCore.Qt.CopyAction)
+
+    def eventFilter(self, target, event):
+        if event.type() == QtCore.QEvent.MouseButtonRelease:
+            self._pressed_item = None
+            if target is self:
+                if event.button() == QtCore.Qt.LeftButton:
+                    event.accept()
+                    if self.drag_action is None:
+                        self.deselect()
+                    else:
+                        self.drag_position = None
+                        self.drag_action = None
+                    return True
+            else:
+                return False
+        return super(SmksMapInlineItem, self).eventFilter(target, event)
+
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.drag_position = event.pos()
+            self.drag_action = None
+        super(SmksMapInlineItem, self).mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.drag_position is not None and self.drag_action is None:
+            if (event.pos() - self.drag_position).manhattanLength() > QtWidgets.QApplication.startDragDistance():
+                self.start_drag()
+        super(SmksMapInlineItem, self).mouseMoveEvent(event)
 
 
 class SmksMapFieldInline(QtWidgets.QScrollArea):
