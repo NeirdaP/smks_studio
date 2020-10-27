@@ -1,8 +1,9 @@
-from maya import cmds, mel
-
 """
 Create a clean asset hierarchy from ingest asset and export it to alembic for lookdev
 """
+from maya import cmds, mel
+
+from . import utils
 
 
 def errorWarning(message='', raiseError=False):
@@ -150,6 +151,9 @@ def exportAlembicToPath(path, assetGroup, animated=False):
 
     Used the mel.eval instead of cmds.AbcExport() only because I find it easier to read.
     """
+    from .bake import _ensure_alembic_loaded
+
+    _ensure_alembic_loaded()
     if animated is True:
         rangeMin, rangeMax = getFrameRangeFromPlaybackOptions()
     else:
@@ -165,11 +169,18 @@ def exportAlembicToPath(path, assetGroup, animated=False):
     mel.eval(command)
 
 
-def generateAlembic(path):
+def generateAlembic(objects, path):
     """
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
     """
-    meshList = listAllMsh()
+    if isinstance(objects, list):
+        meshList = objects
+    else:
+        meshList = utils.list_set_content(objects)
+
+    if not meshList:  # if empty:
+        meshList = listAllMsh()
+
     cleanAssetFromList(meshList)
 
     assetGroup = createAssetGroup()
