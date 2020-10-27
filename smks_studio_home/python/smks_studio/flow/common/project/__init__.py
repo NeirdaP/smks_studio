@@ -174,9 +174,9 @@ class SmksProject(SmksObject, FolderMixin):
         if local_store:
             return local_store
         try:
-            user_path = os.environ["USERPROFILE"]
+            user_path = os.environ["USERPROFILE"].replace('\\', '/').split('/', 1)[0] + os.path.sep
         except KeyError:
-            user_path = os.path.expanduser('~')
+            user_path = os.path.expanduser('~').replace('\\', '/').split('/', 1)[0] + os.path.sep
         return os.path.join(user_path, "K", self.name() + "Work")
 
     def local_trash_path(self):
