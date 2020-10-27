@@ -97,8 +97,9 @@ class AvailableProductType(flow.values.ChoiceValue):
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     FAMILY = 'Product'
 
-    _parent = flow.Parent()
+    _products = flow.Parent()
     _task = flow.Parent(2)
+    _asset = flow.Parent(4)
 
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = flow.Connection(flow.Object)
@@ -172,7 +173,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         self.generate()
 
     def path(self):
-        return self._parent.path()
+        return self._products.path()
 
 
 class Product(BaseProduct):
@@ -212,17 +213,25 @@ class AddProductAction(SmksAction):
     def __init__(self, parent, name):
         super(AddProductAction, self).__init__(parent, name)
         self.filename.set('')
+
+    def allow_context(self, context):
         if self.type.get():
             try:
-                self.filename.set_default_value("%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY))
+                default = "%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY)
             except AttributeError:
-                self.filename.set_default_value("%s-%s" % (self._work.name(), self.type.get_type().FAMILY))
+                default = "%s-%s" %(self._work.name(), self.type.get_type().FAMILY)
+            self.filename.set_default_value(default)
+            self.filename.set(default)
+        return super(AddProductAction, self).allow_context(context)
 
     def child_value_changed(self, child_value):
-        try:
-            self.filename.set_default_value("%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY))
-        except AttributeError:
-            self.filename.set_default_value("%s-%s" % (self._work.name(), self.type.get_type().FAMILY))
+        if self.type.get():
+            try:
+                default = "%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY)
+            except AttributeError:
+                default = "%s-%s" %(self._work.name(), self.type.get_type().FAMILY)
+            self.filename.set_default_value(default)
+            self.filename.set(default)
 
     def run(self, button):
         if button == self.CANCEL:
@@ -234,6 +243,8 @@ class AddProductAction(SmksAction):
 
 class Products(flow.Map, FolderMixin):
     _task = flow.Parent()
+    _asset = flow.Parent(3)
+
     add_product_action = flow.Child(AddProductAction).ui(label="Add Product")
 
     @classmethod

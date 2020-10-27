@@ -55,7 +55,9 @@ class AddWorkAction(SmksAction):
         
     def allow_context(self, context):
         self.filename.set('')
-        self.filename.set_default_value(self._task.get_default_work_name())
+        default = self._task.get_default_work_name()
+        self.filename.set_default_value(default)
+        self.filename.set(default)
         return super(AddWorkAction, self).allow_context(context)
 
     def run(self, button):
@@ -193,14 +195,11 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
             pass
 
     def _update_main_source(self):
-        source = None
-        sources = self._task.works.mapped_items()
-        if not sources:
-            sources = self._task.inputs.mapped_items()
-            if sources:
-                source = sources[0]
+        sources = self._task.inputs.mapped_items()
+        if sources:
+            source = sources[0]
         else:
-            source = sources[0].file
+            source = None
         self.main_source.set(source)
 
     def run_build_work_job(self, **kwargs):
