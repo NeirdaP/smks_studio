@@ -1,7 +1,15 @@
-from maya import cmds
+from maya import cmds, mel
+
+"""
+Create a clean asset hierarchy from ingest asset and export it to alembic for lookdev
+"""
+
 
 def errorWarning(message='', raiseError=False):
-
+    """
+    Error function.
+    Here only in order to avoid typing error calls again and again
+    """
     if raiseError is True:
         raise RuntimeError(message)
     else:
@@ -9,6 +17,10 @@ def errorWarning(message='', raiseError=False):
 
 
 def createAssetGroup():
+    """
+    We create the asset group which will be the export root, and name it with the getAssetNameFromPath() value
+    the error raised if the group is already created does not break, simple warning.
+    """
     assetName = getAssetNameFromPath()
     cmds.select(clear=True)
 
@@ -23,7 +35,10 @@ def createAssetGroup():
 
 
 def findWorldGroupInScene():
-
+    """
+    Search for the ctrl named WORLD.
+    raise blocking error if there is nothing named WORLD in scene
+    """
     worldGroup = cmds.ls('WORLD')
 
     if not worldGroup:
@@ -32,13 +47,20 @@ def findWorldGroupInScene():
         return worldGroup[0]
 
 def getAssetNameFromPath():
-
+    """
+    We get the asset name from the path.
+    Not my favorite method to do so. Replace it with an input argument (from Kabaret for exemple)
+    in order to avoid splitting the path
+    """
     path = cmds.file(query=True, sceneName=True)
     assetName = path.split('/')[7]
 
     return assetName
 
 def createNewHierarchy(assetGroup):
+    """
+    We create the new hierarchy under the new [ASSET]_MODEL group
+    """
     worldGroup = findWorldGroupInScene()
     newWorldGroup = cmds.duplicate(worldGroup)[0]
     for asset in cmds.listRelatives(newWorldGroup, children=True, fullPath=True, noIntermediate=True):
@@ -53,6 +75,14 @@ def createNewHierarchy(assetGroup):
     return cmds.ls(newWorldGroup, long=True)[0]
 
 def cleanAssetFromList(assetList):
+    """
+    CLeaning process on every asset from the input list.
+    (the input as to be a list)
+    for each asset :
+    - delete history
+    - reset pivots
+    - freeze transforms
+    """
     for asset in assetList:
         cmds.delete(asset, constructionHistory=True)
         cmds.xform(asset, pivots=[0, 0, 0], worldSpace=True)
@@ -65,6 +95,11 @@ def cleanAssetFromList(assetList):
         )
 
 def listAllMsh():
+    """
+    List all meshes in scene.
+    THIS METHOD NEED TO BE EDITED. THERE IS NOT ENOUGH CONSISTENCY IN THE ASSET NAMING.
+    MUST USE THE BKSN INSTEAD
+    """
     assetList = []
 
     for shape in cmds.ls(type='mesh'):
@@ -81,17 +116,64 @@ def listAllMsh():
     return assetList
 
 def moveGeo(parentGroup):
+    """
+    move all geo from listAllMsh() into the input parentGroup
+    """
     for asset in listAllMsh():
         cmds.parent(asset, parentGroup)
 
 
-def generateAlembic():
+def getFrameRangeFromPlaybackOptions():
+    """
+    query the frame range from the timeline option.
+    Might be better to query it from the render settings if scenes are properly set
+    """
+    rangeMin = cmds.playbackOptions(minTime=True, query=True)
+    rangeMax = cmds.playbackOptions(maxTime=True, query=True)
+
+    return int(rangeMin), int(rangeMax)
+
+
+def exportAlembicToPath(path, assetGroup, animated=False):
+    """
+    export alembic with the following options :
+    - UV write (-uvWrite)
+    - Whole Frame Geo (-wholeFrameGeo)
+    - Write Visibility (-writeVisibility)
+    - Write Creases (-autoSubd)
+    - Write UV Sets (-writeUVSets)
+
+    export format = ogawa
+    default export option (animated=False) export at frame 1. If True, export the whole timeline.
+    Select the input assetGroup as export root.
+
+    Used the mel.eval instead of cmds.AbcExport() only because I find it easier to read.
+    """
+    if animated is True:
+        rangeMin, rangeMax = getFrameRangeFromPlaybackOptions()
+    else:
+        rangeMin = rangeMax = 1
+
+    command = 'AbcExport -j "-frameRange {0} {1} -uvWrite -wholeFrameGeo -writeVisibility -autoSubd -writeUVSets -dataFormat ogawa -root |{2} -file {3}";'.format(
+        rangeMin,
+        rangeMax,
+        assetGroup,
+        path
+        )
+
+    mel.eval(command)
+
+
+def generateAlembic(path):
+    """
+    call this function with the alembic full path (directory + file_name) arg to execute the tool.
+    """
     meshList = listAllMsh()
     cleanAssetFromList(meshList)
 
     assetGroup = createAssetGroup()
     createNewHierarchy(assetGroup)
     moveGeo(assetGroup)
-
+    exportAlembicToPath(path, assetGroup)
 
 
