@@ -20,9 +20,9 @@ from .admin import Admin
 def register_work_files():
     from smks_studio.flow.common.task.product_task import ProductTask
     from ..work_files.blender.lookdev import BlenderLookdev
-    from ..work_files.maya.setup import MayaSetup
+    from ..work_files.maya.setup import MayaSetupWork
 
-    ProductTask.register_work_file_class(MayaSetup)
+    ProductTask.register_work_file_class(MayaSetupWork)
     ProductTask.register_work_file_class(BlenderLookdev)
 
 

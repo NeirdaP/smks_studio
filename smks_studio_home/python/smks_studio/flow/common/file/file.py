@@ -1143,6 +1143,7 @@ class File(Versionable, FileMixin):
 
     def list_dependencies(self):
         import re
+        import sys
         import logging
         path = self.original_path()
         if not os.path.isfile(path):
@@ -1150,9 +1151,10 @@ class File(Versionable, FileMixin):
 
         dependencies = dict()
 
-        matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
-                             r"(\w[\w&=\-. \[\]]*[\\/]+)+"
-                             r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")
+        if sys.platform == "win32":
+            matcher = re.compile(r"([a-zA-Z]:([\\/]+))"
+                                 r"(\w[\w&=\-. \[\]]*[\\/]+)+"
+                                 r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")
         begin_matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
                                    r"\w[\w&\-. ]*")
         logger = logging.getLogger('kabaret.smks_studio.file')
@@ -1207,12 +1209,7 @@ class File(Versionable, FileMixin):
         return dependencies
 
     def summary(self):
-        if not os.path.exists(self.path()):
-            return "<font color='#C42'>File not initialized.</font>"
-        vs_system = self.versioning_system()
-        if vs_system:
-            return vs_system.file_sum_up(self)
-        return "Available"
+        return self.file_sum_up()
 
     def is_local(self):
         if os.path.exists(self.local_file.get()):
@@ -1711,6 +1708,8 @@ class Folder(Versionable, FolderMixin):
             return versioned_path
 
     def create_new_version(self, version, also_validate, in_repo=False, message=''):
+        if not version:
+            version = self.compute_new_version()
         return self.create_new_versions([version], also_validate, in_repo, message)
 
     def create_new_versions(self, versions, also_validate, in_repo=False, message=''):
@@ -1730,10 +1729,14 @@ class Folder(Versionable, FolderMixin):
             vs_system.publish(self, message or "New Version", also_validate)
 
         head_rev = vs_system.get_version_revision(self, head_version)
+        work_rev = vs_system.get_version_revision(self, "WORK")
 
         versioned_path = ''
         for version in versions:
-            vs_system.add_version_to_revision(self, version, head_rev)
+            try:
+                vs_system.add_version_to_revision(self, version, head_rev)
+            except:
+                vs_system.add_version_to_revision(self, version, work_rev)
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
             self.ensure_folder_usable(versioned_path)
 

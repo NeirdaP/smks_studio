@@ -68,9 +68,10 @@ class IngestTask(ProductTask):
 
         from smks_studio.utils.file import is_image
 
-        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        from smks_studio.flow.burrow.work_files.maya.setup import MayaSetupWork
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
         from smks_studio.flow.burrow.products.maya import MayaProduct
-        from .surfacing import TexturesFolderProduct
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
         if not source_folder:
             source_folder = self.source_folder.get()
@@ -79,6 +80,11 @@ class IngestTask(ProductTask):
 
         handled = dict()
         textures_product = None
+        setup_task = None
+        setup_work = None
+        setup_product = None
+        baked_product = None
+        ani_input = ''
 
         for root, folders, files in os.walk(source_folder):
             root_basename = os.path.basename(root)
@@ -115,9 +121,10 @@ class IngestTask(ProductTask):
 
                     if not textures_product:
                         textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
+                    textures_product.folder.create_new_version('', False)
             elif root_basename == "setup":
                 try:
-                    rig_task = self._asset.get_task("Setup")
+                    setup_task = self._asset.get_task("Setup")
                 except flow.MappedNameError:
                     pass
                 else:
@@ -135,31 +142,36 @@ class IngestTask(ProductTask):
                         handled[ani_input] = []
 
                         try:
-                            input = rig_task.inputs.add_input_from_file(ani_input)
+                            input = setup_task.inputs.add_input_from_file(ani_input)
                         except (flow.MappedNameError, ValueError):
-                            input = rig_task.inputs.mapped_items(page_size=1, page_num=0)[0]
+                            input = setup_task.inputs.mapped_items(page_size=1, page_num=0)[0]
 
-                        products = rig_task.outputs.mapped_items()
-                        setup_product = None
-                        baked_product = None
+                        works = setup_task.works.mapped_items()
+                        for work in works:
+                            if isinstance(work, MayaSetupWork):
+                                setup_work = work
+                                break
+                        if not setup_work:
+                            setup_work = setup_task.works.add_work_from(input, MayaSetupWork)
+
+                        setup_work.main_source.set(input)
+
+                        products = setup_task.outputs.mapped_items()
+
                         for product in products:
-                            if isinstance(product, MayaAlembicBaked):
+                            if isinstance(product, MayaModAlembic):
                                 baked_product = product
                             elif isinstance(product, MayaProduct):
                                 setup_product = product
 
                         if not setup_product:
-                            setup_product = rig_task.outputs.add_product_from_input(input, MayaProduct)
-
-                        setup_product.main_source.set(input)
-                        setup_product.update()
-                        handled[ani_input].append(setup_product.file.path())
+                            setup_product = setup_task.outputs.add_product_from(setup_work, MayaProduct)
 
                         if not baked_product:
-                            baked_product = rig_task.outputs.add_product_from_input(input, MayaAlembicBaked)
+                            baked_product = setup_task.outputs.add_product_from(setup_work, MayaModAlembic)
 
-                        baked_product.main_source.set(input)
-                        baked_product.update()
+                        handled[ani_input].append(setup_work.file.path())
+                        handled[ani_input].append(setup_product.file.path())
                         handled[ani_input].append(baked_product.file.path())
 
             if 'surfacing' in root and textures_product:
@@ -176,6 +188,15 @@ class IngestTask(ProductTask):
                         handled[root].append(texture_path)
                 if not handled[root]:
                     del handled[root]
+
+        if textures_product:
+            textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
+            if setup_work:
+                setup_task.inputs.add_input_from_product(textures_product)
+        if setup_work:
+            baked_product.main_source.set(setup_work.file)
+            setup_product.main_source.set(setup_work.file)
+            setup_work.initialize(do_publish=True, publish_message="Ingest from %s" % ani_input, do_validate=True)
 
         prod_id = self._prod_tracker_id.get()
         if prod_id:

@@ -7,8 +7,6 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from .product import ProductRef
-
 
 class BaseInput(flow.Object, FileMixin):
 
@@ -18,22 +16,49 @@ class BaseInput(flow.Object, FileMixin):
 
 class DiskInput(BaseInput):
 
+    EXTENSIONS = dict({
+        ".ma": "maya",
+        ".mb": "maya",
+        ".png": "image",
+        ".tx": "image",
+        ".jpg": "image",
+        ".psd": "photoshop",
+        ".abc": "alembic",
+        ".blend": "blender"
+    })
+
     file_path = flow.Param()
     explore_edit = flow.Child(ExploreEditAction).ui(label="Explore")
 
     def path(self):
         return self.file_path.get()
 
+    def _fill_ui(self, ui):
+        ui['activate_oid'] = self.explore_edit.oid()
+        extension = os.path.splitext(self.path())[-1]
+        ui['icon'] = self.EXTENSIONS.get(extension, "file")
 
-class Input(BaseInput):
+
+class ProductRefInput(BaseInput):
 
     product = flow.Connection(flow.Object)
+    version = flow.Param("VALID")
 
     def path(self):
         product = self.product.get()
+        version = self.version.get()
         if product:
-            return product.get_direct_read_path()
+            if not version or version == "VALID":
+                return product.get_direct_read_path()
+            else:
+                return product.get_version_path(version)
         return ''
+
+    def _fill_ui(self, ui):
+        product = self.product.get()
+        if product:
+            ui['icon'] = product.ICON
+            product._fill_ui(ui)
 
 
 class ImportProductsAction(SmksAction):
@@ -84,21 +109,36 @@ class ImportDirectory(SmksAction):
         self._inputs.touch()
 
 
+class AddProductConnectAction(flow.ConnectAction):
+
+    _inputs = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from .product import Product
+        if urls:
+            return None
+        for o in objects:
+            if not isinstance(o, Product) or not isinstance(o, Product.ref_type()):
+                return None
+        return "Add %i Assets to the Casting" % (len(objects,))
+
+    def run(self, objects, urls):
+        from .product import Product
+
+        for product in objects:
+            if isinstance(product, Product.ref_type()):
+                product = product.get()
+            self._inputs.add_input_from_product(product)
+        self._inputs.touch()
+
+
 class Inputs(flow.Map, FolderMixin):
-    EXTENSIONS = dict({
-        ".ma": "maya",
-        ".mb": "maya",
-        ".png": "image",
-        ".tx": "image",
-        ".jpg": "image",
-        ".psd": "photoshop",
-        ".abc": "alembic",
-        ".blend": "blender"
-    })
 
     import_files = flow.Child(ImportFilesAction)
     import_directory = flow.Child(ImportDirectory)
     import_products = flow.Child(ImportProductsAction)
+
+    _AddProductConnectAction = flow.Child(AddProductConnectAction)
 
     @classmethod
     def mapped_type(cls):
@@ -111,13 +151,20 @@ class Inputs(flow.Map, FolderMixin):
         row['Filename'] = os.path.basename(item.path())
 
     def _fill_row_style(self, style, item, row):
-        if isinstance(item, DiskInput):
-            style['activate_oid'] = item.explore_edit.oid()
-        extension = os.path.splitext(item.path())[-1]
-        style['icon'] = self.EXTENSIONS.get(extension, "file")
+        item._fill_ui(style)
+
 
     def add_input_from_file(self, file):
         input_name = os.path.basename(file).replace('-', '_').replace(' ', '_').split('.', 1)[0]
         input = self.add(input_name, DiskInput)
         input.file_path.set(file)
+        return input
+
+    def add_input_from_product(self, product):
+        for input in self.mapped_items():
+            if isinstance(input, ProductRefInput) and input.product.get() == product:
+                return input
+        input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+        input = self.add(input_name, ProductRefInput)
+        input.product.set(product)
         return input

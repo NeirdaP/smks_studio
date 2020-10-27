@@ -22,6 +22,10 @@ class MakeMayaProductJob(MayaLocalJob):
 
     _product = flow.Parent(2)
 
+    do_publish = flow.BoolParam()
+    do_validate = flow.BoolParam()
+    publish_message = flow.Param()
+
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._product.make_product(self, worker)
@@ -46,13 +50,17 @@ class MayaProduct(Product):
         product_file = self.file.path()
 
         worker.set_progress(0, 2, 'Initializing Scene.')
-        maya_assets_module.open_scene(source.path(), self.get_maya_settings(), worker.message)
+        if source:
+            maya_assets_module.open_scene(source.path(), self.get_maya_settings(), worker.message)
+        else:
+            maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
         worker.set_progress(1, 2, 'Initializing Scene.')
         maya_assets_module.save_scene_as(product_file, worker.message)
 
         worker.set_progress(2, 2, 'Publishing Scene.')
-        self.file.do_publish("Product Generation", True)
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Product Generation", True)
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

@@ -88,30 +88,18 @@ def save_maya_scene(scene_filename='', messager=None):
 
 
 def update_facial(mod_filename, facial_filename, publish_message, messager=None):
-    messager = messager or print_message
-    
-    messager('Updating Facial Scene...')
-    ok = utils.copy_file_and_publish(mod_filename, facial_filename, publish_message, also_validate=True, messager=messager)
-    if ok:
-        messager('Facial Scene Updated.')
+    import shutil
+    shutil.copyfile(mod_filename, facial_filename)
 
 
 def update_setup(mod_filename, setup_filename, publish_message, messager=None):
-    messager = messager or print_message
-    
-    messager('Updating Setup Scene...')
-    ok = utils.copy_file_and_publish(mod_filename, setup_filename, publish_message, also_validate=True, messager=messager)
-    if ok:
-        messager('Setup Scene Updated.')
+    import shutil
+    shutil.copyfile(mod_filename, setup_filename)
 
 
 def update_cfx_setup(mod_filename, setup_filename, publish_message, messager=None):
-    messager = messager or print_message
-
-    messager('Updating Setup Scene...')
-    ok = utils.copy_file_and_publish(mod_filename, setup_filename, publish_message, also_validate=True, messager=messager)
-    if ok:
-        messager('Setup Scene Updated.')
+    import shutil
+    shutil.copyfile(mod_filename, setup_filename)
 
 
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
@@ -250,35 +238,6 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
     )
 
 
-def get_namespace(casting_info):
-    # Last time I checked, layout_casting and each anim_casting where a list of:
-    # asset, asset_type, name, index, namespace, for_anim
-    # so:
-    return casting_info[4]
-
-
-def str_change_in_file(src_path, replace_map, dst_path):
-    '''
-    Reads src_path content, apply replace_map, save to dst_path
-    replace_map must be a 2D list of (regexp, new_value_with_capture_tokens)
-    '''
-
-    import re
-
-    with open(src_path, 'rb') as r:
-        content = r.read()
-
-    for (pattern, repl) in replace_map:
-        content = re.sub(pattern, repl, content)
-    # time.sleep(0.5) # We has issue that come from the rvs file-system (But I think this is useless.)
-
-    dst_dir = os.path.dirname(dst_path)
-    if not os.path.exists(dst_dir):
-        os.makedirs(dst_dir)
-    with open(dst_path, 'wb') as w:
-        w.write(content)
-
-
 def get_range(messager=None):
     from . import maya
 
@@ -300,20 +259,23 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     duration = last-first
     start_frame_to_keep = int(original_first - duration)
     end_frame_to_keep = int(original_last + duration)
-    with maya.tempory_context():
-        if shots_start_frame:
-            if maya.has_keyframes(start_frame_to_keep, end_frame_to_keep):
-                pass
+
+    shift = 0
+    if shots_start_frame:
+        shift = shots_start_frame - first
+        if maya.has_keyframes(start_frame_to_keep, end_frame_to_keep):
             try:
-                maya.shift_keys(start_frame_to_keep, end_frame_to_keep, shots_start_frame-first,
-                                messager)
+                maya.shift_keys(start_frame_to_keep, end_frame_to_keep, shift, messager)
             except RuntimeError as e:
                 messager("ERROR: %r" % e)
-            maya.set_range(shots_start_frame, shots_start_frame + duration, messager)
         else:
-            shots_start_frame = first
-            maya.set_range(first, last, messager)
+            shift = 0
+        maya.set_range(shots_start_frame, shots_start_frame + duration, messager)
+    else:
+        shots_start_frame = first
+        maya.set_range(first, last, messager)
 
+    with maya.tempory_context():
         for namespace, to_load in references.items():
             if not to_load:
                 maya.unload_reference(namespace, messager)
@@ -321,12 +283,14 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 try:
                     maya.ensure_reference(maya.reference_path(namespace), namespace, messager)
                 except Exception as e:
-                    messager("Error when loading %r: %r" % (namespace, e))
+                    import traceback
+                    messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
         maya.save_scene_as(anim_scene, messager)
-        if shots_start_frame != first:
-            maya.shift_keys(0-duration, 200+duration, first - shots_start_frame,
-                            messager)
-        maya.set_range(original_first, original_last, messager)
+
+    if shots_start_frame != first:
+        maya.shift_keys(start_frame_to_keep+shift, end_frame_to_keep+shift, -shift, messager)
+    maya.set_range(original_first, original_last, messager)
+
     maya.rename_current_scene(layout_scene, messager)
 
 
@@ -428,37 +392,6 @@ def import_file(reference_path, namespace='', messager=None):
 
     from . import maya
     return maya.import_file(reference_path, namespace, messager)
-
-
-def init_lighting_stage(vrak_stage, pipe_stages, asset_stages, messager):
-    messager = messager or print_message
-    
-    messager('Init Lighting Vrak Stage')
-    
-    stage_script = []
-    stage_script += ['#']
-    stage_script += ['# Lighting Stage %s' % (vrak_stage,)]
-    stage_script += ['# Initalized by %s.init_lighting_stage()' % (__name__,)]
-    stage_script += ['#']
-
-    stage_script += ['']
-    stage_script += ['# - Pipe Stages -']
-    messager('Adding Pipe Stages Layers...')
-    for stage_path in pipe_stages:
-        messager('Adding Layer %r'%stage_path)
-        stage_script += ['include(%r, under="")' % (stage_path,)]
-        
-    stage_script += ['']
-    stage_script += ['# - Asset Stages -']
-    messager('Adding Asset Stages Layers...')
-    for stage_path in asset_stages:
-        messager('Adding Layer %r'%stage_path)
-        stage_script += ['include(%r, under="")' % (stage_path,)]
-    
-    stage_script += ['']
-
-    utils.save_to_file(vrak_stage, stage_script, messager)
-    utils.publish_file(vrak_stage, message='Initialized.', also_validate=True, messager=messager)
 
 
 def handle_baked_assignations(messager):

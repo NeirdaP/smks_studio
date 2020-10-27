@@ -10,13 +10,11 @@ from collections import OrderedDict
 
 from six import string_types as basestring
 
-import kabaret.flow as flow
 from kabaret import flow, flow as flow
 from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction, SmksObject
-
-from smks_studio.utils.flow_utils import OnValidateOptions
+from smks_kabaret.utils import find_attr_in_parents
 
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
@@ -1137,8 +1135,8 @@ class Versionable(SmksObject):
                 except:
                     continue
                 else:
-                    return matcher.sub(str(version_number+1), version)
-        return "%s1" % default_prefix
+                    return matcher.sub("%03d" % (version_number+1), version)
+        return "%s001" % default_prefix
 
     def can_publish(self):
         vs_system = self.root().project().versioning_system()
@@ -1192,7 +1190,7 @@ class Versionable(SmksObject):
             else:
                 try:
                     session.cmds.Flow.set_value(parent_oid + '/dirty', True)
-                except (AttributeError, TypeError):
+                except (AttributeError, TypeError, flow.MissingRelationError):
                     pass
         for oid in to_remove:
             class FakeObject:
@@ -1204,7 +1202,11 @@ class Versionable(SmksObject):
         try:
             self._mng.parent.on_validate
         except AttributeError:
-            return None
+            on_validate_func = find_attr_in_parents(self._mng.parent, "on_validate")
+            if on_validate_func:
+                return on_validate_func(self)
+            else:
+                return None
         else:
             return self._mng.parent.on_validate(self)
 
@@ -1220,3 +1222,49 @@ class Versionable(SmksObject):
         return self.root().project().versioning_system().get_direct_read_path(self,
                                                                               revision_path=revision_path,
                                                                               in_repo=in_repo)
+
+    def file_sum_up(self):
+        """
+        Return a html formatted text describing the file status
+        """
+        if not os.path.exists(self.path()):
+            return "<font color='#C42'>File not initialized.</font>"
+
+        text = ['Available']
+
+        vs_system = self.root().project().versioning_system()
+        image = ""
+
+        if vs_system:
+            if not vs_system.is_versioned(self):
+                image = resources.get('icons.flow', 'dead_file')
+                text[0] = "<font color='#C42'> Not reversioned</font>"
+            else:
+                locker, is_you = vs_system.get_locker(self)
+                if locker:
+                    if is_you:
+                        owner = ("edit", "#9FB", "<b>You are working on</b>")
+                    else:
+                        owner = ("lock", "#F85", locker)
+                    image = resources.get('icons.flow', owner[0])
+                    text[0] = "<font color='%s'> %s</font>" % (owner[1], owner[2])
+                else:
+                    image = resources.get('icons.flow', 'unlock')
+                    if self.can_publish()[0]:
+                        text[0] = "<font color='#FE7'>Modified.</font>"
+                    else:
+                        text[0] = "<font color='#9BA'> Available</font>"
+                        if not vs_system.is_validated(self):
+                            text[0] += "<br/><font color='#F85'> Last version not validated.</font>"
+                        else:
+                            text[0] += "<br/><font color='#5F8'> Valid.</font>"
+        sum_up = '<table><tr>'
+
+        if image:
+            sum_up += '<td valign=\"middle\"><img src="%s" height="20"/></td>' % image
+        sum_up += "<td valign=\"middle\"> %s</font></td></tr>" % text[0]
+        for t in text[1:]:
+            sum_up += "<tr><td valign=\"middle\"> %s</font></td></tr>" % t
+
+        sum_up += "</table>"
+        return sum_up

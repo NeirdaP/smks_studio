@@ -127,11 +127,6 @@ class InitLightingJob(MayaLocalJob):
             worker.set_progress(step, nb_steps, 'Initializing VRAK Stage.')
             self.init_stage_vrak(worker, force_stage_init)
 
-        # This must be called to trigger next jobs in the pipeline:
-        step += 1
-        worker.set_progress(step, nb_steps, 'Triggering Validation Pipeline.')
-        worker.action.on_validated_lighting()
-
     def init_casting_vrak(self, worker, force):
         vrak_stage = self._lighting.casting_stage
         if not os.path.exists(vrak_stage.path()) or force:
