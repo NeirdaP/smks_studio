@@ -60,7 +60,7 @@ class UpdateProductAction(SmksAction):
     OK = 'Update'
 
     def run(self, button):
-        self._product.update()
+        self._product.generate()
 
 
 class AvailableProductType(flow.values.ChoiceValue):

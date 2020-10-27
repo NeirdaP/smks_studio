@@ -22,7 +22,7 @@ def createAssetGroup():
     We create the asset group which will be the export root, and name it with the getAssetNameFromPath() value
     the error raised if the group is already created does not break, simple warning.
     """
-    assetName = getAssetNameFromPath()
+    assetName = 'RABBID'
     cmds.select(clear=True)
 
     newName = '%s_MODEL' % assetName
@@ -70,6 +70,8 @@ def createNewHierarchy(assetGroup):
 
         cmds.delete(asset)
 
+    print 'newWorldGroup : ', newWorldGroup
+    print 'assetGroup : ', assetGroup
     cmds.parent(newWorldGroup, assetGroup)
     newWorldGroup = cmds.rename(newWorldGroup, 'WORLD')
 
@@ -94,6 +96,7 @@ def cleanAssetFromList(assetList):
             rotate=True,
             scale=True
         )
+
 
 def listAllMsh():
     """
@@ -176,7 +179,7 @@ def generateAlembic(objects, path):
     if isinstance(objects, list):
         meshList = objects
     else:
-        meshList = utils.list_set_content(objects)
+        meshList = cmds.ls(utils.list_set_content(objects), transforms=True)
 
     if not meshList:  # if empty:
         meshList = listAllMsh()
