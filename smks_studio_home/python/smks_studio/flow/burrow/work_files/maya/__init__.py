@@ -1,12 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
-import logging
 
 from kabaret import flow
-
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
@@ -36,11 +32,12 @@ class MayaWork(Work):
         return BuildMayaWorkJob
 
     def build_work(self, job, worker):
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-        from smks_studio.flow.burrow.dcc_scripts.maya.generate_alembic import listAllMsh
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         super(MayaWork, self).build_work(job, worker)
 
@@ -49,21 +46,19 @@ class MayaWork(Work):
 
         worker.set_progress(1, 2, 'Initializing Scene.')
         if source:
-            maya_assets_module.open_scene(source.path(), self.get_maya_settings(), worker.message)
+            maya_utils.open_scene(source.path(), self.get_maya_settings(), worker.message)
             for input in self._task.inputs.mapped_items():
                 print(input, input.name())
                 if isinstance(input, ProductRefInput):
                     product = input.product.get()
                     if isinstance(product, TexturesFolderProduct):
                         texture_path = product.folder.path()
-                        maya_assets_module.repath_path(texture_path, worker.message)
+                        maya_utils.repath_texture(texture_path, worker.message)
         else:
-            maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+            maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
-        maya_assets_module.select(listAllMsh())
-        maya_assets_module.add_selection_to_set("%s_BKSN" % self._asset.name(), worker.message)
-
-        maya_assets_module.save_scene_as(product_file, worker.message)
+        maya_utils.add_objects_to_set(generate_alembic.listAllMsh(), get_bksn_name(self._asset.name()), worker.message)
+        maya_utils.save_scene(product_file, worker.message)
 
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
