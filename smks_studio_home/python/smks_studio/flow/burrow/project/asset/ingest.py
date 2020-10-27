@@ -11,8 +11,7 @@ from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products, FolderProduct
 
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
-from smks_studio.flow.common.task.product_task import ProductTask
+from .asset_task import AssetProductTask
 
 
 class IngestFolderProduct(FolderProduct):
@@ -48,7 +47,7 @@ class IngestOutputs(Products):
         return super(IngestOutputs, self).add(basename, object_type)
 
 
-class IngestTask(ProductTask):
+class IngestTask(AssetProductTask):
     TYPE = 'Ingest'
 
     _asset = flow.Parent(2)
@@ -56,8 +55,8 @@ class IngestTask(ProductTask):
     source_folder = flow.Param("").ui(editable=False)
     ingest_folder = flow.Child(IngestAction)
 
-    inputs = copy_child(ProductTask.inputs).ui(hidden=True)
-    works = copy_child(ProductTask.works).ui(hidden=True)
+    inputs = copy_child(AssetProductTask.inputs).ui(hidden=True)
+    works = copy_child(AssetProductTask.works).ui(hidden=True)
     outputs = flow.Child(IngestOutputs).ui(hidden=True)
 
     def available_product_types(self):

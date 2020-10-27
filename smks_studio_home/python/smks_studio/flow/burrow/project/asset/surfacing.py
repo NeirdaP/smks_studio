@@ -6,7 +6,7 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
-from . import AssetProductTask
+from .asset_task import AssetProductTask
 
 
 class SurfacingTask(AssetProductTask):
