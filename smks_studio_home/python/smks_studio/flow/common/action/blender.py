@@ -28,6 +28,7 @@ class BlenderEdit(EditAction):
     ICON = 'blender'
 
     EDITOR_NAME = 'Blender'
+    ACCEPT_PULL = True
 
     _scene = flow.Parent()
     _blender_context = flow.Child(BlenderContext)
