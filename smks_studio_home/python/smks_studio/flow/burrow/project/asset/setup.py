@@ -12,12 +12,13 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.supa_nexus.dpa.file.product import Products, FolderProduct
 
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
-from smks_studio.flow.common.task.product_task import ProductTask
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya.setup import MayaSetupWork
+
+from . import AssetProductTask
 
 
 class MayaModAlembic(MayaAlembicBaked):
@@ -28,7 +29,7 @@ class SetupProduct(MayaProduct):
     pass
 
 
-class SetupTask(ProductTask):
+class SetupTask(AssetProductTask):
     _asset = flow.Parent()
 
     def available_work_types(self):
