@@ -58,7 +58,7 @@ class BlenderJob(LocalJob):
 class BlenderBABJob(BlenderJob):
 
     def initialize_blender_template(self):
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import smks_studio.flow.common.dcc_scripts.blender.bab as bab_template
         import shutil
 
         blender_exe, blender_dir = self.get_blender()

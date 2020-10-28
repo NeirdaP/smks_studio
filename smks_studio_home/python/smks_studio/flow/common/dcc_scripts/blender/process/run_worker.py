@@ -13,7 +13,8 @@ if __name__ == '__main__':
 
     script_path = os.path.join(os.path.dirname(__file__), "worker.py")
     import importlib.util
-    spec = importlib.util .spec_from_file_location("blender_scripts", script_path)
+
+    spec = importlib.util.spec_from_file_location("blender_scripts", script_path)
     startup = importlib.util.module_from_spec(spec)
     logging.getLogger("kabaret.blender").info("Loading Kabaret")
     print("Loading Kabaret")

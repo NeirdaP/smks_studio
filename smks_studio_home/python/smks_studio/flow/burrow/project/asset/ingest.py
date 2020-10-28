@@ -26,13 +26,26 @@ class IngestAction(SmksAction):
     DEFAULT_MESSAGE = "Update Asset from receptions"
     OK = 'Ingest'
 
+    def __init__(self, parent, name):
+        super(IngestAction, self).__init__(parent, name)
+        self._ingest_process = None
+
+    def get_buttons(self):
+        if self._ingest_process and self._ingest_process.is_alive():
+            self.set_warning_message("An ingest process is already being processed !")
+            return [self.CANCEL]
+        return super(IngestAction, self).get_buttons()
+
     def run(self, button):
+        import threading
         if button is self.CANCEL:
             return
-        if not os.path.isdir(self.source_folder.get()):
+        folder = self.source_folder.get()
+        if not os.path.isdir(folder):
             self.set_error_message("%s is not a valid folder" % self.source_folder.get())
             return self.get_result(close=False)
-        return self._task.ingest(self.source_folder.get())
+        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder])
+        self._ingest_process.start()
 
 
 class IngestOutputs(Products):
@@ -86,6 +99,7 @@ class IngestTask(AssetProductTask):
         setup_product = None
         baked_product = None
         lookdev_work = None
+        copies_to_process = []
         ani_input = ''
 
         try:
@@ -93,8 +107,17 @@ class IngestTask(AssetProductTask):
         except flow.MappedNameError:
             lookdev_task = self._asset.add_task("Lookdev", LookdevTask)
 
+        max_step = float(len(os.listdir(source_folder)) * 10)
+        i = 0
+        logger = logging.getLogger("kabaret.smks_studio.ingest")
+
         for root, folders, files in os.walk(source_folder):
             root_basename = os.path.basename(root)
+            step = i * 10
+            if os.path.dirname(root) == source_folder:
+                i = i + 1
+                logger.info("Ingest %s\nprogress:%s" % (root_basename, 70*step/max_step))
+
             if root_basename == "design":
                 try:
                     reference_task = self._asset.get_task("Reference")
@@ -102,7 +125,9 @@ class IngestTask(AssetProductTask):
                     pass
                 else:
                     references = []
-                    for file in files:
+                    nb_files = float(len(files))
+                    for j, file in enumerate(files):
+                        logger.info("Updating Kitsu refs with %s\nprogress:%s" % (file, 70 * (step+10*j/nb_files) / max_step))
                         if is_image(file):
                             file_path = os.path.join(root, file)
 
@@ -146,6 +171,7 @@ class IngestTask(AssetProductTask):
                             ani = os.path.join(root, file)
                     ani_input = ani_uv or ani
                     if ani_input:
+                        logger.info("Ingest %s\nprogress:%s" % (ani_input, 70 * (step+2) / max_step))
                         handled[ani_input] = []
 
                         try:
@@ -176,6 +202,7 @@ class IngestTask(AssetProductTask):
 
                         if not baked_product:
                             baked_product = setup_task.outputs.add_product_from(setup_work, MayaModAlembic)
+                        logger.info("Ingest %s\nprogress:%s" % (ani_input, 70 * (step+6) / max_step))
 
                         handled[ani_input].append(setup_work.file.path())
                         handled[ani_input].append(setup_product.file.path())
@@ -184,6 +211,7 @@ class IngestTask(AssetProductTask):
             if 'surfacing' in root and textures_product:
                 handled[root] = []
                 for file in files:
+                    logger.info("Ingest %s\nprogress:%s" % (file, 70 * step / max_step))
                     file_path = os.path.join(root, file)
                     if is_image(file):
                         if file.rsplit('.', 1)[-1] in ('png', 'jpg', 'jpeg'):
@@ -191,17 +219,27 @@ class IngestTask(AssetProductTask):
                         else:
                             quality_folder = TexturesFolderProduct.HIGH_DIR
                         texture_path = textures_product.add_texture(os.path.basename(file), quality_folder)
-                        shutil.copyfile(file_path, texture_path)
+                        copies_to_process.append((file_path, texture_path))
                         handled[root].append(texture_path)
                 if not handled[root]:
                     del handled[root]
 
+        step = 0
+        max_step = len(copies_to_process)
+        for source, destination in copies_to_process:
+            step = step + 1
+            logger.info("Copy %s\nprogress:%s" % (source, 70 + 20 * step / max_step))
+            shutil.copyfile(source, destination)
+
         if textures_product:
+            logger.info("Make Textures Product %s\nprogress:91" % textures_product.path())
             textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
             if setup_work:
                 setup_task.inputs.add_input_from_product(textures_product)
             lookdev_task.inputs.add_input_from_product(textures_product)
         if setup_work:
+            logger.info("Make Setup and Lookdev Works %s\nprogress:92" % setup_work.path())
+
             baked_product.main_source.set(setup_work.file)
             setup_product.main_source.set(setup_work.file)
             input = lookdev_task.inputs.add_input_from_product(baked_product)
@@ -218,6 +256,7 @@ class IngestTask(AssetProductTask):
 
         prod_id = self._prod_tracker_id.get()
         if prod_id:
+            logger.info("Update Kitsu\nprogress:95")
             prod_tracker = self.root().project().production_tracker_client()
             handled_list = []
             for key, values in handled.items():

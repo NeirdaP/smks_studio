@@ -62,8 +62,6 @@ def install_kabaret_client():
 
         def start(self):
             super(SmksBlenderSession, self).start()
-
-            # need to be run after due to restricted data
             bpy.app.timers.register(self._context_load, first_interval=1.0, persistent=True)
 
         def create_view(self, **kwargs):
