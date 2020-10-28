@@ -217,7 +217,8 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         return self.run_build_work_job(**kwargs)
 
     def update_from_source(self):
-        pass
+        if not os.path.exists(self.file.path()):
+            return self.initialize(do_publish=True)
 
     def on_validate(self, file):
         refs = file._mng.refs()

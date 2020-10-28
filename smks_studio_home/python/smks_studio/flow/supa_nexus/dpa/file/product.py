@@ -57,10 +57,24 @@ class MakeProductJobs(SingleRunningJobs):
 
 class UpdateProductAction(SmksAction):
     _product = flow.Parent()
-    OK = 'Update'
+    publish = flow.BoolParam(True)
+    validate = flow.BoolParam(False)
+
+    DEFAULT_MESSAGE = 'Initialize:'
+    OK, FORCE = 'Initialize', 'Override'
+
+    def get_buttons(self):
+        path = self._product.file.path()
+        if os.path.isfile(path):
+            self.set_warning_message("The file %s already exists" % path, "Override it ?")
+            return [self.CANCEL, self.FORCE]
+        self.message.set("Initialize %r" % path)
+        return [self.CANCEL, self.OK]
 
     def run(self, button):
-        self._product.generate()
+        if button is self.CANCEL:
+            return
+        self._product.generate(do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
 class AvailableProductType(flow.values.ChoiceValue):
@@ -117,6 +131,9 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
 
+    def path(self):
+        return self._products.path()
+
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
 
@@ -124,7 +141,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         return self.file.get_version_path(version, in_repo=in_repo)
 
     def file_path(self):
-        return self.path()
+        return self.file.path()
 
     def _injection_provider(self, slot_name, default_type):
         return None
@@ -133,8 +150,12 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
 
-    def configure_product_job(self, job):
-        pass
+    def configure_product_job(self, job, **kwargs):
+        for key, value in kwargs.items():
+            try:
+                getattr(job, key).set(value)
+            except AttributeError:
+                pass
 
     def get_make_product_job_type(self):
         raise NotImplementedError()
@@ -155,25 +176,39 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
             source = sources[0].file
         self.main_source.set(source)
 
-    def run_make_product_job(self):
+    def run_make_product_job(self, **kwargs):
         if not self.main_source.get():
             self._update_main_source()
 
         job = self.make_product_jobs.create_job()
-        self.configure_product_job(job)
+        self.configure_product_job(job, **kwargs)
         job.submit()
         self.make_product_jobs.touch()
         self.touch()
         return job
 
-    def generate(self):
-        return self.run_make_product_job()
+    def generate(self, **kwargs):
+        return self.run_make_product_job(**kwargs)
 
     def update_from_source(self):
         self.generate()
 
-    def path(self):
-        return self._products.path()
+    def on_validate(self, file):
+        refs = file._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        print("ON VALIDATE ", file.oid())
+        for oid in refs:
+            print("ON VALIDATE UPDATE REF", oid)
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [], dict())
+                except Exception as e:
+                    print("Cannot update ", oid, e)
 
 
 class Product(BaseProduct):
