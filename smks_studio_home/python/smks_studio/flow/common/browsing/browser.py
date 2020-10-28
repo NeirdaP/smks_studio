@@ -425,7 +425,7 @@ class PDPlayer(EditAction):
                 else:
                     command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
         if sound:
-            command += [os.path.join(directory, sound["filename"]), "--begin=%s" % (int(sound["offset"]) + 3),
+            command += [os.path.join(directory, sound["filename"]), "--begin=%s" % int(sound["offset"]),
                         "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if self.occ_multiply.get():
