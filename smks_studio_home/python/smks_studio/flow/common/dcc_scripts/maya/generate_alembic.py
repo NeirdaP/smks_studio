@@ -17,12 +17,12 @@ def errorWarning(message='', raiseError=False):
         cmds.warning(message)
 
 
-def createAssetGroup():
+def createAssetGroup(asset_name):
     """
     We create the asset group which will be the export root, and name it with the getAssetNameFromPath() value
     the error raised if the group is already created does not break, simple warning.
     """
-    assetName = 'RABBID'
+    assetName = asset_name
     cmds.select(clear=True)
 
     newName = '%s_MODEL' % assetName
@@ -70,8 +70,6 @@ def createNewHierarchy(assetGroup):
 
         cmds.delete(asset)
 
-    print 'newWorldGroup : ', newWorldGroup
-    print 'assetGroup : ', assetGroup
     cmds.parent(newWorldGroup, assetGroup)
     newWorldGroup = cmds.rename(newWorldGroup, 'WORLD')
 
@@ -166,13 +164,14 @@ def exportAlembicToPath(path, assetGroup, animated=False):
         rangeMin,
         rangeMax,
         assetGroup,
-        path
+        path.replace('\\', '/')
         )
 
+    print(command)
     mel.eval(command)
 
 
-def generateAlembic(objects, path):
+def generateAlembic(asset_name, objects, path):
     """
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
     """
@@ -186,7 +185,7 @@ def generateAlembic(objects, path):
 
     cleanAssetFromList(meshList)
 
-    assetGroup = createAssetGroup()
+    assetGroup = createAssetGroup(asset_name)
     createNewHierarchy(assetGroup)
     moveGeo(assetGroup)
     exportAlembicToPath(path, assetGroup)

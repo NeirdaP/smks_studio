@@ -20,13 +20,19 @@ class MayaAlembicBaked(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
         source = self.main_source.get()
         product_file = self.file.path()
 
         worker.set_progress(0, 2, 'Opening Scene.')
-        maya_utils.open_scene(source.path(), self.get_maya_settings(), worker.message)
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
 
         worker.set_progress(1, 2, 'Baking Scene.')
-        generate_alembic.generateAlembic(get_bksn_name(self._asset.name()), product_file)
+        generate_alembic.generateAlembic(self._asset.name(), get_bksn_name(self._asset.name()), product_file)
 
-        worker.set_progress(2, 2, 'Done.')
+        worker.set_progress(2, 2, 'Publishing Bake.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
