@@ -395,6 +395,8 @@ class PDPlayer(EditAction):
         executable = self._get_executable(button)
         fps = self._get_fps()
         sound = dict()
+        frame_count = 0
+
         if os.path.isdir(filename):
             directory = filename
             meta_files = glob.glob1(directory, "*.meta")
@@ -412,8 +414,8 @@ class PDPlayer(EditAction):
             fps = data.get("frame_rate", fps)
 
         if data:
-            command += ["--fps=%s" % fps, "--timeline=%s" % data.get('frame_count'), "--wa_begin=0",
-                        "--wa_end=%s" % data.get('frame_count')]
+            frame_count = data.get('frame_count')
+            command += ["--fps=%s" % fps]
         else:
             command.append("--fps=%s" % self._get_fps())
             shot = self._get_shot()
@@ -423,13 +425,16 @@ class PDPlayer(EditAction):
                 except AttributeError:
                     pass
                 else:
-                    command += ["--timeline=%s" % wa_end, "--wa_begin=0", "--wa_end=%s" % wa_end]
+                    frame_count = wa_end
         if sound:
             command += [os.path.join(directory, sound["filename"]), "--begin=%s" % int(sound["offset"]),
                         "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
         if self.occ_multiply.get():
             command.append('--blend=multiply')
+
+        if frame_count:
+            command += ["--timeline=%s" % frame_count, "--wa_begin=0", "--wa_end=%s" % frame_count]
         return command
 
 
