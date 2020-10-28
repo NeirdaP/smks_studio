@@ -186,7 +186,17 @@ class LocalJob(SmksObject):
         return env_dict
 
     def get_log_filename(self):
-        raise NotImplementedError(self.__class__.__name__)
+        from smks_kabaret.utils import find_attr_in_parents
+
+        parent_path = find_attr_in_parents(self, "path")()
+        log_path = os.path.abspath(
+            parent_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
+        i = 0
+        while os.path.isfile(log_path):
+            log_path = os.path.abspath(
+                parent_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
+            i = i + 1
+        return log_path
 
     def get_script(self):
         try:
@@ -441,18 +451,6 @@ class MayaLocalJob(LocalJob):
     log_filename = flow.Param('').ui(editable=False)
 
     open_log = flow.Child(LocalJobLogEditAction)
-
-    def get_log_filename(self):
-        anim_path = self._parent.path()
-        log_path = os.path.abspath(
-            anim_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        i = 0
-        while os.path.isfile(log_path):
-            log_path = os.path.abspath(
-                anim_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
-            i = i + 1
-            print(log_path)
-        return log_path
 
     def get_environment_namespace(self):
         try:

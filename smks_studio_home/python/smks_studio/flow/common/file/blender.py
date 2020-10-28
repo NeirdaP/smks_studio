@@ -20,7 +20,7 @@ class BlenderListDependenciesJob(BlenderJob):
     _dependencies = flow.Param([])
 
     def get_blender_exe(self):
-        return self._scene.blender_edit._get_executable()
+        return self._scene.blender_edit._get_executable('')
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import list_dependencies_path
@@ -46,7 +46,7 @@ class BlenderReplacePathJob(BlenderJob):
                 replace_path_everywhere(old_path, new_path)
 
     def set_replacements(self, replacements):
-        return self._replacements.get(replacements)
+        return self._replacements.set(replacements)
 
 
 class BlenderScene(File):

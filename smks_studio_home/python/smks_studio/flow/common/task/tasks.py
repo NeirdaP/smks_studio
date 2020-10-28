@@ -198,6 +198,9 @@ class TasksGroupTask(Task):
     def get_task(self, task_name):
         return self.tasks.get_mapped(task_name)
 
+    def add_task(self, task_name, task_type=None):
+        return self.tasks.add(task_name, task_type)
+
     def available_task_types(self):
         from .product_task import ProductTask
 
