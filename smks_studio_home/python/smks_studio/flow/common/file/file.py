@@ -1429,7 +1429,11 @@ class File(Versionable, FileMixin):
         separator_regex = re.compile(r"[\\/]+")
         path = dependency.full_path.get() or dependency.pattern.get()
         pattern = dependency.pattern.get()
-        separator = separator_regex.search(pattern).group()
+        separator = separator_regex.search(pattern)
+        if separator:
+            separator = separator.group()
+        else:
+            return path
 
         if isinstance(corresponding_object, File):
             try:

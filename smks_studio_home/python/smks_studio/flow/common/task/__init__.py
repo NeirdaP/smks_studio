@@ -179,6 +179,21 @@ class OpenProdTracker(SmksAction):
         os.startfile(prod_tracker.get_task_link(id))
 
 
+class RemoveTask(SmksAction):
+
+    _group = flow.Parent(3)
+    _tasks = flow.Parent(2)
+    _task = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure you want to remove this task ?"
+    OK = "Don't ask ! Just remove !!"
+
+    def run(self, button):
+        group = self._group
+        self._tasks.remove(self._task.name())
+        return self.get_result(goto=group.oid())
+
+
 class Task(SmksObject, FolderMixin):
 
     TYPE = "Standard"
@@ -189,6 +204,7 @@ class Task(SmksObject, FolderMixin):
     assigned = flow.Child(AssignedUser)
 
     _comment = flow.Param("").ui(editor="textarea")
+    remove_task = flow.Child(RemoveTask).ui(hidden=True)
 
     with flow.group("production"):
         open_prod_tracker = flow.Child(OpenProdTracker)
@@ -281,3 +297,10 @@ class Task(SmksObject, FolderMixin):
         if get_settings:
             return get_settings()
         return dict()
+
+    def get_outputs(self):
+        """
+        :return: Returns list of smks_studio.flow.supa_nexus.dpa.file.product.BaseProduct or
+        smks_studio.flow.common.file.versioning.Versionable
+        """
+        raise RuntimeError()
