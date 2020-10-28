@@ -102,7 +102,8 @@ def bake_progress(start_frame, current_frame, nb_frames):
     print('Bake progress: %.2f%%' % (((current_frame - start_frame) * 100) / nb_frames * 1.0,))
 
 
-def _ensure_alembic_loaded(messager):
+def _ensure_alembic_loaded(messager=None):
+    messager = messager or utils.print_message
     messager('Ensuring Alembic plugins are loaded.')
     if (
             not cmds.pluginInfo('AbcExport', loaded=True, q=True)

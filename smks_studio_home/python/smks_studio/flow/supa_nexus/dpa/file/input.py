@@ -13,6 +13,9 @@ class BaseInput(flow.Object, FileMixin):
     def path(self):
         raise NotImplementedError()
 
+    def file_path(self):
+        return self.path()
+
 
 class DiskInput(BaseInput):
 
@@ -49,7 +52,10 @@ class ProductRefInput(BaseInput):
         version = self.version.get()
         if product:
             if not version or version == "VALID":
-                return product.get_direct_read_path()
+                path = product.get_direct_read_path()
+                if os.path.exists(path):
+                    return path
+                return product.file_path()
             else:
                 return product.get_version_path(version)
         return ''
@@ -115,12 +121,14 @@ class AddProductConnectAction(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         from .product import Product
-        if urls:
-            return None
+
+        products = []
         for o in objects:
-            if not isinstance(o, Product) or not isinstance(o, Product.ref_type()):
-                return None
-        return "Add %i Assets to the Casting" % (len(objects,))
+            if isinstance(o, Product) or isinstance(o, Product.ref_type()):
+                products.append(o)
+        if products:
+            return "Add %i products" % len(products)
+        return None
 
     def run(self, objects, urls):
         from .product import Product
@@ -128,7 +136,42 @@ class AddProductConnectAction(flow.ConnectAction):
         for product in objects:
             if isinstance(product, Product.ref_type()):
                 product = product.get()
+            if not isinstance(product, Product):
+                continue
             self._inputs.add_input_from_product(product)
+        self._inputs.touch()
+
+
+class AddTaskConnectAction(flow.ConnectAction):
+
+    _inputs = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from smks_studio.flow.common.task import Task
+
+        tasks = []
+        for o in objects:
+            if isinstance(o, Task) or isinstance(o, Task.ref_type()):
+                tasks.append(o)
+        if tasks:
+            return "Add tasks products"
+        return None
+
+    def run(self, objects, urls):
+        import logging
+
+        from smks_studio.flow.common.task import Task
+
+        for task in objects:
+            if isinstance(task, Task.ref_type()):
+                task = task.get()
+            if not isinstance(task, Task):
+                continue
+            try:
+                for product in task.get_outputs():
+                    self._inputs.add_input_from_product(product)
+            except NotImplementedError:
+                logging.getLogger("kabaret.smks_studio").error("Cannot use %s as Input" % task.name())
         self._inputs.touch()
 
 
@@ -139,6 +182,7 @@ class Inputs(flow.Map, FolderMixin):
     import_products = flow.Child(ImportProductsAction)
 
     _AddProductConnectAction = flow.Child(AddProductConnectAction)
+    _AddTaskConnectAction = flow.Child(AddTaskConnectAction)
 
     @classmethod
     def mapped_type(cls):

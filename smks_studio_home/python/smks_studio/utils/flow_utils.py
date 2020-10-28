@@ -155,9 +155,5 @@ class ActionMirror(flow.Action):
     def _fill_ui(self, ui):
         if not self._mirrored:
             return
-        new_ui = self.root().session().cmds.Flow.get_object_ui(self._mirrored.oid())
-        for key, value in new_ui.items():
-            if value is not None and ui[key] is None:
-                ui[key] = value
-
-
+        ui['icon'] = self._mirrored.ICON
+        self._mirrored._fill_ui(ui)

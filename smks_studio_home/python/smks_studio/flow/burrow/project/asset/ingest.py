@@ -11,8 +11,8 @@ from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products, FolderProduct
 
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
-from smks_studio.flow.common.task.product_task import ProductTask
+from .asset_task import AssetProductTask
+from .lookdev import LookdevTask
 
 
 class IngestFolderProduct(FolderProduct):
@@ -48,7 +48,7 @@ class IngestOutputs(Products):
         return super(IngestOutputs, self).add(basename, object_type)
 
 
-class IngestTask(ProductTask):
+class IngestTask(AssetProductTask):
     TYPE = 'Ingest'
 
     _asset = flow.Parent(2)
@@ -56,8 +56,8 @@ class IngestTask(ProductTask):
     source_folder = flow.Param("").ui(editable=False)
     ingest_folder = flow.Child(IngestAction)
 
-    inputs = copy_child(ProductTask.inputs).ui(hidden=True)
-    works = copy_child(ProductTask.works).ui(hidden=True)
+    inputs = copy_child(AssetProductTask.inputs).ui(hidden=True)
+    works = copy_child(AssetProductTask.works).ui(hidden=True)
     outputs = flow.Child(IngestOutputs).ui(hidden=True)
 
     def available_product_types(self):
@@ -69,6 +69,7 @@ class IngestTask(ProductTask):
         from smks_studio.utils.file import is_image
 
         from smks_studio.flow.burrow.work_files.maya.setup import MayaSetupWork
+        from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
         from smks_studio.flow.burrow.products.maya import MayaProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
@@ -84,7 +85,13 @@ class IngestTask(ProductTask):
         setup_work = None
         setup_product = None
         baked_product = None
+        lookdev_work = None
         ani_input = ''
+
+        try:
+            lookdev_task = self._asset.get_task("Lookdev")
+        except flow.MappedNameError:
+            lookdev_task = self._asset.add_task("Lookdev", LookdevTask)
 
         for root, folders, files in os.walk(source_folder):
             root_basename = os.path.basename(root)
@@ -193,9 +200,20 @@ class IngestTask(ProductTask):
             textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
             if setup_work:
                 setup_task.inputs.add_input_from_product(textures_product)
+            lookdev_task.inputs.add_input_from_product(textures_product)
         if setup_work:
             baked_product.main_source.set(setup_work.file)
             setup_product.main_source.set(setup_work.file)
+            input = lookdev_task.inputs.add_input_from_product(baked_product)
+
+            works = lookdev_task.works.mapped_items()
+            for work in works:
+                if isinstance(work, BlenderLookdevWork):
+                    lookdev_work = work
+                    break
+            if not lookdev_work:
+                lookdev_work = lookdev_task.works.add_work_from(input, BlenderLookdevWork)
+
             setup_work.initialize(do_publish=True, publish_message="Ingest from %s" % ani_input, do_validate=True)
 
         prod_id = self._prod_tracker_id.get()
@@ -214,3 +232,4 @@ class IngestTask(ProductTask):
                 ),
                 "Supervisor review"
             )
+        self._asset.touch()

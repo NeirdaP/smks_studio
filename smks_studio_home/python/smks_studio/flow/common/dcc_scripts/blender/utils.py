@@ -151,3 +151,18 @@ def replace_path_everywhere(old_path, new_path):
     for image in bpy.data.images:
         if old_path in image.filepath:
             image.filepath = image.filepath.replace(old_path, new_path)
+
+
+def add_shader_from_texture_folder(texture_folder):
+    from smks_studio.utils.file import is_image
+    import bpy
+
+    bpy.ops.material.new()
+
+    for root, folders, files in os.walk(texture_folder):
+        for file in files:
+            if is_image(file):
+                file_path = os.path.join(root, file).replace('\\', '/')
+                name = file.split('.')[0]
+                texture = bpy.data.textures.new(name, 'IMAGE')
+                texture.image = bpy.data.images.load(file_path)

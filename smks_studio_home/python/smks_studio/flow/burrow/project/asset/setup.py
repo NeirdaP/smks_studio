@@ -18,7 +18,7 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya.setup import MayaSetupWork
 
-from . import AssetProductTask
+from .asset_task import AssetProductTask
 
 
 class MayaModAlembic(MayaAlembicBaked):

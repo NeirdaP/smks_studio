@@ -17,12 +17,12 @@ def errorWarning(message='', raiseError=False):
         cmds.warning(message)
 
 
-def createAssetGroup():
+def createAssetGroup(asset_name):
     """
     We create the asset group which will be the export root, and name it with the getAssetNameFromPath() value
     the error raised if the group is already created does not break, simple warning.
     """
-    assetName = getAssetNameFromPath()
+    assetName = asset_name
     cmds.select(clear=True)
 
     newName = '%s_MODEL' % assetName
@@ -95,6 +95,7 @@ def cleanAssetFromList(assetList):
             scale=True
         )
 
+
 def listAllMsh():
     """
     List all meshes in scene.
@@ -163,27 +164,28 @@ def exportAlembicToPath(path, assetGroup, animated=False):
         rangeMin,
         rangeMax,
         assetGroup,
-        path
+        path.replace('\\', '/')
         )
 
+    print(command)
     mel.eval(command)
 
 
-def generateAlembic(objects, path):
+def generateAlembic(asset_name, objects, path):
     """
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
     """
     if isinstance(objects, list):
         meshList = objects
     else:
-        meshList = utils.list_set_content(objects)
+        meshList = cmds.ls(utils.list_set_content(objects), transforms=True)
 
     if not meshList:  # if empty:
         meshList = listAllMsh()
 
     cleanAssetFromList(meshList)
 
-    assetGroup = createAssetGroup()
+    assetGroup = createAssetGroup(asset_name)
     createNewHierarchy(assetGroup)
     moveGeo(assetGroup)
     exportAlembicToPath(path, assetGroup)

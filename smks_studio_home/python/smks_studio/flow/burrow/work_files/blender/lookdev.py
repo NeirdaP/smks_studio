@@ -4,5 +4,5 @@
 from . import BlenderWork
 
 
-class BlenderLookdev(BlenderWork):
+class BlenderLookdevWork(BlenderWork):
     pass

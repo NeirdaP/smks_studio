@@ -11,9 +11,9 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.organ.project.settings import Settings
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
-from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 
+from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .setup import SetupTask
 from .surfacing import SurfacingTask
@@ -39,22 +39,6 @@ class AssetTasks(Tasks):
             if name.lower() != 'asset_status':
                 ret.append(self.get_mapped(name))
         return ret
-
-
-class AssetProductTask(ProductTask):
-
-    _asset = flow.Parent(2)
-
-    def get_default_work_type(self, for_basename=''):
-        from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
-        if for_basename.endswith('ma'):
-            return MayaWork
-        if for_basename.endswith('mb'):
-            return MayaBinaryWork
-        return super(AssetProductTask, self).get_default_work_type(for_basename)
-
-    def title(self):
-        return "%s %s" % (self._asset.name().title(), self.name().title())
 
 
 class AssetStatus(TaskStatusValue):
@@ -259,7 +243,7 @@ class SyncWithProdTracker(SmksAction):
                                                          self.PROD_TRACKER_TASK_TYPES.get(task_name, AssetProductTask))
                 else:
                     asset_object.tasks.change_type(task_name,
-                                             self.PROD_TRACKER_TASK_TYPES.get(task_name, AssetProductTask))
+                                                   self.PROD_TRACKER_TASK_TYPES.get(task_name, AssetProductTask))
                     task_object = asset_object.tasks.get_mapped(task_name)
                 task_object._prod_tracker_id.set(task['id'])
                 asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
