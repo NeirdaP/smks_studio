@@ -280,7 +280,7 @@ class MakeMovFromBABJob(BlenderBABJob):
         import bpy
         import threading
 
-        from smks_studio.flow.organ.organ_procs.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender import utils
 
         NB_STEPS = 10
 
@@ -410,7 +410,7 @@ class MakeBABJob(BlenderBABJob):
         import tempfile
         import shutil
 
-        from smks_studio.flow.organ.organ_procs.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender import utils
 
         settings = self._bab_group.get_settings()
         utils.apply_settings(settings)

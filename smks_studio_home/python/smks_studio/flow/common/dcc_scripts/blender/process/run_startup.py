@@ -1,6 +1,8 @@
 if __name__ == '__main__':
     from threading import Timer
-    import sys, os
+    import sys
+    import os
+
     for path in os.getenv("PYTHONPATH", "").split(";"):
         sys.path.append(path)
     from smks_studio.utils.python.install_env import install_blender_environment
@@ -11,7 +13,7 @@ if __name__ == '__main__':
         import os
         import logging
 
-        script_path = os.path.join(os.path.dirname(__file__), "blender_scripts", "startup", "__init__.py")
+        script_path = os.path.join(os.path.dirname(__file__), "blender_scripts", "startup", "smks_session.py")
         import importlib.util
         spec = importlib.util .spec_from_file_location("startup", script_path)
         startup = importlib.util.module_from_spec(spec)

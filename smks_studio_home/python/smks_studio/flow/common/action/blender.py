@@ -65,7 +65,7 @@ class BlenderEdit(EditAction):
         return False
 
     def get_environment_dict(self, button, for_rendering=False):
-        from smks_studio.flow.organ.organ_procs.blender import blender_scripts
+        from smks_studio.flow.common.dcc_scripts.blender import blender_scripts
 
         import sys
         import socket  # socket is imported from native Lib
@@ -86,7 +86,7 @@ class BlenderEdit(EditAction):
         return env
 
     def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.blender import run_worker
+        from smks_studio.flow.common.dcc_scripts.blender.process import run_worker
 
         executable, blender_dir = self.get_blender(button)
         template = self.initialize_blender_template(button)
@@ -134,7 +134,7 @@ class BABBlenderContext(BlenderContext):
         import sys
         import threading
 
-        from smks_studio.flow.organ.organ_procs.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender import utils
 
         super(BABBlenderContext, self).load()
 
@@ -188,7 +188,7 @@ class BABBlenderEdit(BlenderEdit):
         return []
 
     def initialize_blender_template(self, button):
-        import smks_studio.flow.organ.organ_procs.blender.bab as bab_template
+        import smks_studio.flow.common.dcc_scripts.blender.bab as bab_template
         import shutil
 
         blender, blender_dir = self.get_blender(button)
