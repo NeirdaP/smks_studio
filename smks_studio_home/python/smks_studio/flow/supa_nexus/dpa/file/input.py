@@ -5,6 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 
@@ -30,11 +31,11 @@ class DiskInput(BaseInput):
         ".blend": "blender"
     })
 
-    file_path = flow.Param()
+    file = flow.Param()
     explore_edit = flow.Child(ExploreEditAction).ui(label="Explore")
 
     def path(self):
-        return self.file_path.get()
+        return self.file.get()
 
     def _fill_ui(self, ui):
         ui['activate_oid'] = self.explore_edit.oid()
@@ -65,6 +66,26 @@ class ProductRefInput(BaseInput):
         if product:
             ui['icon'] = product.ICON
             product._fill_ui(ui)
+
+
+class VersionableRefInput(BaseInput):
+
+    file = flow.Connection(flow.Object)
+
+    def path(self):
+        file = self.file.get()
+        if file:
+            path = file.get_direct_read_path()
+            if os.path.exists(path):
+                return path
+            return file.path()
+        return ''
+
+    def _fill_ui(self, ui):
+        file = self.file.get()
+        if file:
+            ui['icon'] = file.ICON
+            file._fill_ui(ui)
 
 
 class ImportProductsAction(SmksAction):
@@ -112,6 +133,27 @@ class ImportDirectory(SmksAction):
                     self._inputs.add_input_from_file(file_path)
                 except flow.MappedNameError:
                     pass
+        self._inputs.touch()
+
+
+class AddFileConnectAction(flow.ConnectAction):
+
+    _inputs = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        files = []
+        for o in objects:
+            if isinstance(o, Versionable):
+                files.append(o)
+        if files:
+            return "Add %i files" % len(files)
+        return None
+
+    def run(self, objects, urls):
+        for file in objects:
+            if not isinstance(file, Versionable):
+                continue
+            self._inputs.add_input_from_file(file)
         self._inputs.touch()
 
 
@@ -181,8 +223,9 @@ class Inputs(flow.Map, FolderMixin):
     import_directory = flow.Child(ImportDirectory)
     import_products = flow.Child(ImportProductsAction)
 
-    _AddProductConnectAction = flow.Child(AddProductConnectAction)
-    _AddTaskConnectAction = flow.Child(AddTaskConnectAction)
+    _add_file_connect_action = flow.Child(AddFileConnectAction)
+    _add_product_connect_action = flow.Child(AddProductConnectAction)
+    _add_task_connect_action = flow.Child(AddTaskConnectAction)
 
     @classmethod
     def mapped_type(cls):
@@ -197,11 +240,18 @@ class Inputs(flow.Map, FolderMixin):
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
 
+    def add_input_from_file(self, file, input_name=''):
+        if isinstance(file, Versionable):
+            path = file.path()
+            input_type = VersionableRefInput
+        else:
+            path = file
+            input_type = DiskInput
 
-    def add_input_from_file(self, file):
-        input_name = os.path.basename(file).replace('-', '_').replace(' ', '_').split('.', 1)[0]
-        input = self.add(input_name, DiskInput)
-        input.file_path.set(file)
+        if not input_name:
+            input_name = os.path.basename(path).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+        input = self.add(input_name, input_type)
+        input.file.set(file)
         return input
 
     def add_input_from_product(self, product):
