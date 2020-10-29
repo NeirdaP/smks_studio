@@ -22,7 +22,7 @@ from .asset_task import AssetProductTask
 
 
 class MayaModAlembic(MayaAlembicBaked):
-    FAMILY = 'Mod'
+    FAMILY = 'MeshExport'
 
 
 class SetupProduct(MayaProduct):

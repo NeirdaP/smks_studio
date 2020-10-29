@@ -3,13 +3,16 @@ import getpass
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow import SmksMap, SmksObject
 
 from smks_studio.flow.muster import Muster
 
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.task.tasks import Tasks, AddTask
 from smks_studio.flow.common.product import Product
+
+from smks_studio.flow.common.file.blender import BlenderScene
+from smks_studio.flow.common.file.path import PathMixin
 
 from .shot import Shots
 from .asset import Assets
@@ -68,9 +71,20 @@ class ProductsReferences(SmksMap):
         return Product.ref_type()
 
 
+class CommonResources(SmksObject, PathMixin):
+
+    ICON = 'bank'
+
+    lookdev_render_set = flow.Child(BlenderScene)
+
+    def path_basename(self):
+        return super(CommonResources, self).path_basename().upper()
+
+
 class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
+    common_resources = flow.Child(CommonResources)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(25, 20, 10, 20), default_height=400, auto_fit=False)
     shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20), default_height=400, auto_fit=False)
 

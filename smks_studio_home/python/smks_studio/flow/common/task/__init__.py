@@ -7,6 +7,7 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType, AssignedUser
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from ..file.path import FolderMixin
 
@@ -194,12 +195,21 @@ class RemoveTask(SmksAction):
         return self.get_result(goto=group.oid())
 
 
+class ExploreTaskAction(ExploreEditAction):
+
+    _task = flow.Parent()
+
+    def _get_edited_path(self, button):
+        return self._task.path()
+
+
 class Task(SmksObject, FolderMixin):
 
     TYPE = "Standard"
 
     _thumbnail = flow.Child(TaskThumbnail)
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
+    explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
     assigned = flow.Child(AssignedUser)
 

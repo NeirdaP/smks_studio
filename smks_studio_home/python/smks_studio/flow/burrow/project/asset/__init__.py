@@ -288,7 +288,7 @@ class SyncWithProdTracker(SmksAction):
 
 
 class Assets(Tasks):
-
+    ICON = 'bank'
     TYPE = "Bank Production"
 
     settings = flow.Child(AssetsSettings)

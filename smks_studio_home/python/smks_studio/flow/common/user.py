@@ -556,10 +556,10 @@ class User(flow.Object):
         return [project.name() for project in self.working_projects.mapped_items()]
 
     def is_manager(self):
-        return self.is_admin() or self.type.get() == UserType.PROD or self.name() in ("zwib", "firegreen")
+        return self.is_admin() or self.type.get() >= UserType.PROD
 
     def is_admin(self):
-        return self.type.get() in (UserType.TECH, UserType.SUP)
+        return self.type.get() >= UserType.SUP or self.name() in ("zwib", "firegreen")
 
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:

@@ -115,6 +115,10 @@ class KitsuClient(ProdTrackerClient):
         for comment in comments:
             previews = comment['previews']
             if previews:
+                attachments = comment["attachment_files"]
+                if attachments and len(attachments) == len(previews):
+                    for preview, attachment in zip(previews, attachments):
+                        preview['file'] = attachment
                 return previews
         return []
 
@@ -145,8 +149,19 @@ class KitsuClient(ProdTrackerClient):
             gazu.task.set_main_preview(preview_file)
 
     def add_previews(self, task, preview_files, is_main_preview=False):
+        previews = self.get_previews(task)
+        existing_files = [preview['file']['name'] for preview in previews]
+        filtered_files = []
+
+        for preview_file in preview_files:
+            if os.path.basename(preview_file) not in existing_files:
+                filtered_files.append(preview_file)
+
         if not is_main_preview:
-            is_main_preview = len(self.get_previews(task)) == 0
+            is_main_preview = len(preview_files) == 0
+
+        if not filtered_files:
+            return
 
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
@@ -154,7 +169,7 @@ class KitsuClient(ProdTrackerClient):
         comment = "Post new previews from file:\n%s" % "\n * ".join([''] + preview_files)
         comment = gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=list(preview_files))
 
-        for preview_file in preview_files:
+        for preview_file in filtered_files:
             preview = gazu.task.add_preview(task, comment, preview_file)
             if is_main_preview:
                 gazu.task.set_main_preview(preview)

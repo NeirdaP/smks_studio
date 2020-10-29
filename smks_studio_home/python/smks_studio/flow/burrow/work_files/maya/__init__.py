@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
 
 from kabaret import flow
 
@@ -42,20 +43,29 @@ class MayaWork(Work):
         super(MayaWork, self).build_work(job, worker)
 
         source = self.main_source.get()
+        source_path = ''
+        if source:
+            source_path = source.file_path()
         product_file = self.file.path()
 
         worker.set_progress(1, 2, 'Initializing Scene.')
-        if source:
+        if source_path and os.path.isfile(source_path):
             maya_utils.open_scene(source.path(), self.get_maya_settings(), worker.message)
-            for input in self._task.inputs.mapped_items():
-                print(input, input.name())
-                if isinstance(input, ProductRefInput):
-                    product = input.product.get()
-                    if isinstance(product, TexturesFolderProduct):
-                        texture_path = product.folder.path()
-                        maya_utils.repath_texture(texture_path, worker.message)
         else:
             maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+
+        for input in self._task.inputs.mapped_items():
+            print(input, input.name())
+            if isinstance(input, ProductRefInput):
+                product = input.product.get()
+                if isinstance(product, TexturesFolderProduct):
+                    texture_path = product.folder.path()
+                    maya_utils.repath_texture(texture_path, worker.message)
+                else:
+                    input_path = input.file_path()
+                    if os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
+                        if os.path.abspath(input_path) != os.path.abspath(source_path):
+                            maya_utils.add_reference(input_path)
 
         maya_utils.add_objects_to_set(generate_alembic.listAllMsh(), get_bksn_name(self._asset.name()), worker.message)
         maya_utils.save_scene(product_file, worker.message)

@@ -1,4 +1,11 @@
 import os
+import logging
+
+try:
+    import bpy
+except ImportError:
+    logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! You should use this module in Blender")
+    bpy = None
 
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
@@ -56,7 +63,7 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
     """
     https://blender.stackexchange.com/questions/187962/blender-2-82-does-not-appear-to-be-using-gpu
     """
-    import bpy
+
 
     preferences = bpy.context.preferences
     cycles_preferences = preferences.addons["cycles"].preferences
@@ -86,7 +93,6 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
 
 
 def apply_settings(settings):
-    import bpy
 
     for scene in bpy.data.scenes:
         scene.render.engine = 'CYCLES'
@@ -105,7 +111,7 @@ def apply_settings(settings):
 
 
 def import_media(images, proxy_res=(50, 100,), notify_progress=None):
-    import bpy
+
     import time
 
     if not notify_progress:
@@ -132,7 +138,7 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
 
 
 def list_dependencies_path():
-    import bpy
+
     dependencies = []
     for library in bpy.data.libraries:
         dependencies.append(library.filepath)
@@ -143,7 +149,7 @@ def list_dependencies_path():
 
 
 def replace_path_everywhere(old_path, new_path):
-    import bpy
+
     for library in bpy.data.libraries:
         if old_path in library.filepath:
             library.filepath = library.filepath.replace(old_path, new_path)
@@ -153,11 +159,8 @@ def replace_path_everywhere(old_path, new_path):
             image.filepath = image.filepath.replace(old_path, new_path)
 
 
-def add_shader_from_texture_folder(texture_folder):
+def add_shader_from_texture_folder(shader_name, texture_folder):
     from smks_studio.utils.file import is_image
-    import bpy
-
-    bpy.ops.material.new()
 
     for root, folders, files in os.walk(texture_folder):
         for file in files:
@@ -166,3 +169,15 @@ def add_shader_from_texture_folder(texture_folder):
                 name = file.split('.')[0]
                 texture = bpy.data.textures.new(name, 'IMAGE')
                 texture.image = bpy.data.images.load(file_path)
+
+
+def append_blender_objects(blender_path, destination_scene=None):
+    with bpy.data.libraries.load(blender_path, link=False) as (data_src, data_dst):
+        data_dst.objects = data_src.objects
+
+    if not destination_scene:
+        destination_scene = bpy.data.scenes[0]
+    for obj in data_dst.objects:
+        destination_scene.collection.objects.link(obj)
+
+    return data_dst.objects

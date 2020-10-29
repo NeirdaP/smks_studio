@@ -646,9 +646,6 @@ class AddToVersioningAction(VersioningAction):
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
 
-        if not super(AddToVersioningAction, self).allow_context(context):
-            return False
-
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -656,7 +653,7 @@ class AddToVersioningAction(VersioningAction):
         else:
             if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.TECH):
                 return False
-        return not self.get_versioning_system().is_versioned(self._file)
+        return True
 
     def run(self, button):
         self.get_versioning_system().add_to_versioning(self._file)
@@ -1047,6 +1044,7 @@ class Versionable(SmksObject):
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 
     with flow.group('versioning'):
+        add_to_versioning_action = flow.Child(AddToVersioningAction).ui(label="Add to Versioning")
         steal_work = flow.Child(StealWorkAction)
         trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
         open_history = flow.Child(OpenHistoryAction)
