@@ -16,11 +16,13 @@ from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
 def make_color(name):
     name = name.encode()
     max = (2 ** 32)
-    r = int(hashlib.sha1(name).hexdigest(), 16) % max
-    g = int(hashlib.sha224(name).hexdigest(), 16) % max
-    b = int(hashlib.sha256(name).hexdigest(), 16) % max
+    part_size = int(len(name) / 3)
+
+    r = int(hashlib.sha1(name[:part_size]).hexdigest(), 16) % max
+    g = int(hashlib.sha224(name[part_size:-part_size]).hexdigest(), 16) % max
+    b = int(hashlib.sha256(name[-part_size:]).hexdigest(), 16) % max
     max = float(max - 1)
-    return int(255 * r / max), int(150 * g / max), int(230 * b / max)
+    return int(255 * r / max), int(150 * g / max), int(150 * b / max)
 
 
 class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
@@ -96,8 +98,16 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
         super(SmksMapInlineItem, self).__init__(parent)
         self.oid = oid
         self._row = dict()
-        self.color = QtGui.QColor(*make_color(self.oid.rsplit('/', 1)[-1]))
-        self.color = QtGui.QColor.fromHsl(self.color.hue(), 75, 100)
+        style = self._row.get('_style', {})
+
+        self.color = style.get("color")
+        if not self.color:
+            self.color = QtGui.QColor(*make_color(self.oid.rsplit('/', 1)[-1]))
+            self.color = QtGui.QColor.fromHsl(self.color.hue(), 75, 100)
+
+        palette = self.palette()
+        palette.setColor(palette.ButtonText, palette.buttonText().color().lighter(120))
+        self.setPalette(palette)
 
         self._map_field = map_field
 
@@ -157,6 +167,8 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
             icon = style.get("icon")
             if icon:
                 self.setIcon(self._map_field.field._get_icon(icon))
+
+        style_css["color"] = "#%s" % hex(self.palette().buttonText().color().rgb())[2:]
         self.setStyleSheet("QPushButton {%s}" % ";".join("%s: %s" % (key, value) for key, value in style_css.items()))
 
     def start_drag(self):
