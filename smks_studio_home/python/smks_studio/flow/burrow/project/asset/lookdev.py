@@ -1,17 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
-import logging
-
 from kabaret import flow
-
-from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
-
-from smks_studio.flow.supa_nexus.dpa.file.product import Products, FolderProduct
-
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
 
@@ -26,6 +16,20 @@ class LookdevProduct(MayaProduct):
 
 class LookdevTask(AssetProductTask):
     _asset = flow.Parent()
+
+    LOOKDEV_INPUT = "LookdevSet"
+
+    def __init__(self, parent, name):
+        super(AssetProductTask, self).__init__(parent, name)
+        try:
+            lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
+        except flow.MappedNameError:
+            project = self.root().project()
+            lookdev_set = self.inputs.add_input_from_file(project.common_resources.lookdev_render_set,
+                                                          self.LOOKDEV_INPUT)
+        if not len(self.works.mapped_names()):
+            work = self.works.add('', BlenderLookdevWork)
+            work.main_source.set(lookdev_set)
 
     def available_work_types(self):
         return [BlenderLookdevWork]
