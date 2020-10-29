@@ -132,17 +132,30 @@ class InitWorkAction(SmksAction):
         self._product.update()
 
 
+class ResetMainSourceAction(SmksAction):
+
+    _work = flow.Parent()
+
+    def allow_context(self, context):
+        return bool(self._work.main_source.get())
+
+    def run(self, button):
+        self._work.main_source.set(None)
+        self._work.touch()
+
+
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     _works = flow.Parent()
     _task = flow.Parent(2)
     _asset = flow.Parent(4)
 
-    main_source = flow.Connection(flow.Object).ui(hidden=True)
+    main_source = flow.Connection(flow.Object)
     basename = flow.Param("").ui(hidden=True).watched()
     _maya_context = flow.Child(MayaContext)
 
     with flow.group("Actions"):
+        reset_main_source = flow.Child(ResetMainSourceAction)
         initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
         edit = flow.Child(EditFile)
 
@@ -194,18 +207,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         with open(self.file.path(), 'w'):
             pass
 
-    def _update_main_source(self):
-        sources = self._task.inputs.mapped_items()
-        if sources:
-            source = sources[0]
-        else:
-            source = None
-        self.main_source.set(source)
-
     def run_build_work_job(self, **kwargs):
-        if not self.main_source.get():
-            self._update_main_source()
-
         job = self.build_work_jobs.create_job()
         self.configure_work_job(job, **kwargs)
         job.submit()

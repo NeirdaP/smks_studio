@@ -36,12 +36,12 @@ class BlenderReplacePathJob(BlenderJob):
     _replacements = flow.Param()
 
     def get_blender_exe(self):
-        return self._scene.blender_edit.get_executable()
+        return self._scene.blender_edit._get_executable('')
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import replace_path_everywhere
 
-        for position, paths in self._replacements.get():
+        for paths in self._replacements.get():
             for old_path, new_path in paths:
                 replace_path_everywhere(old_path, new_path)
 
@@ -77,7 +77,10 @@ class BlenderScene(File):
         """
         :param replacements: dict of (file position, iterable replacements (old, new))
         """
-        self._replace_path_job.set_replacements(replacements)
+        _replacements = []
+        for replacement in replacements.values():
+            _replacements += list(replacement)
+        self._replace_path_job.set_replacements(_replacements)
         self._replace_path_job.submit()
         self._replace_path_job.wait()
 
