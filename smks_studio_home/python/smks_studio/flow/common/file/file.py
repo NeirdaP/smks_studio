@@ -1078,6 +1078,10 @@ class File(Versionable, FileMixin):
 
     def __init__(self, parent, name):
         super(File, self).__init__(parent, name)
+        
+    def touch(self):
+        self.sum_up.touch()
+        return super(File, self).touch()
 
     def compute_child_value(self, child_value):
         if child_value is self.filename:
