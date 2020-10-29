@@ -1,92 +1,120 @@
-import json
-import bpy
-from pprint import pprint
+"""
+CREATION DES ELEMENTS DANS BLENDER A PARTIR DES DATAS
+.. codeauthor:: Meddy Boy <https://gitlab.com/meddyboy>
 
-##----------------------------------------------------------------------------------------------------------------##
-# FONCTIONS : CREATION DES ELEMENTS DANS BLENDER A PARTIR DES DATAS
-##----------------------------------------------------------------------------------------------------------------##
+helper:
 
-#Renommage du shader
-def RenameShader(NewName):
-    #print ("Rename du Shader" + NewName)
-    #Rennomage du Shader de Base
-    bpy.context.object.active_material.name = NewName
-
-#Nouvelle Valeur du Roughness
-def RoughnessCreate(NewValueRoughness):
-    #print("Nouvelle valeur du roughness")
-    #Nouvelle valeur du roughness
-    bpy.data.materials["shd_steveTvSpec_eyeSpec"].node_tree.nodes["Principled BSDF"].inputs[7].default_value = 0.5
-
-#Creation de la map DiffColor
-def DiffuseColorCreateMap(link):
-    
     #Creation du node MIX
     bpy.data.materials["shd_steveTvSpec_eyeSpec"].node_tree.nodes.new("ShaderNodeMixRGB")
-  
+
     #Creation du node RGB
     bpy.data.materials["shd_steveTvSpec_eyeSpec"].node_tree.nodes.new("ShaderNodeRGB")
-    
+
     #Creation du node IMAGE
     bpy.data.materials["shd_steveTvSpec_eyeSpec"].node_tree.nodes.new("ShaderNodeTexImage")
-    #bpy.ops.image.open(filepath="E:\system\profiles\mboukhedouma\Desktop\download.jpg")
-    
-    
-    
-    
-    ## ---------->>>>>>> J'en suis la ou je dois lié les nodes dans le shader...... :=) <<<<<<<<<<<<<<---------------
-    
 
+
+Change log:
+    rename functions and variables into snake_case
+    add material parameter for changing parameters to the given material
+    add find_material_output_node to get the BSDF node
+"""
+
+import json
+import bpy
+import os
+from pprint import pprint
+
+
+def rename_material(material, name):
+    """
+    Rename the given material, if material is None, rename the active material
+    """
+    if not material:
+        material = bpy.context.object.active_material
+    material.name = name
+
+
+def find_material_output_node(material):
+    """
+    Find the material Output and shaders connected to its "Surface" input
+    """
+    node_tree = material.node_tree
+
+    if not node_tree:
+        return None, []
+
+    for node in node_tree.nodes:
+        if 'OUTPUT' in node.bl_static_type:
+            if node.is_active_output:
+                input = node.inputs["Surface"]
+                return node, [link.node for link in input.links]
+
+    raise RuntimeError("Cannot find material shader node")
+
+
+def set_material_roughness(material, roughness):
+    output, shaders = find_material_output_node(material)
+    shader = shaders[0]
+    shader.inputs["Roughness"].default_value = roughness
+
+
+def create_texture_node_from_image(material, image):
+    """
+    :param image: Blender loaded image or path (str)
+    """
+    tex_image_node = material.node_tree.nodes.new("ShaderNodeTexImage")
+    if isinstance(image, str):
+        image = bpy.data.images.load(image)
+    tex_image_node.image = image
+    return tex_image_node
+
+
+def connect_texture_to_material(texture_node, material, destination_node, input_name):
+    material.node_tree.links.new(destination_node.inputs[input_name], texture_node.outputs["Color"])
      
 
 ##----------------------------------------------------------------------------------------------------------------##
 # LECTURE DU FICHIER JSON : RECUPERATION DES DATAS
 ##----------------------------------------------------------------------------------------------------------------##
 
-path = "E:\system\profiles\mboukhedouma\Desktop\AssignementShaders\STEVE_TV_shading_assignmnent.json"
 
-with open(path) as data_file: #This line throws this error : "Python script fail, look in the console for now..."
-    data = json.load(data_file)
+def make_shader_from_json(json_path):
+    # open(path) -> file object
+    with open(json_path) as reader:
+        data = json.load(reader)
 
-#RECUPERATION DU NOM DE LA SHAPE GEO
-ObjectName = data['shaders']['shd_steveTvSpec_eyeSpec']['shapes']
-for elementMesh in ObjectName:
-    #print ("Nom du mesh : " + elementMesh)
+    for shader_name, shader in data["shaders"].items():
+        # RECUPERATION DU NOM DE LA SHAPE GEO
+        # RECUPERATION DU 'material_name'
+        material = bpy.data.materials.new(shader['material_name'])
+        output, shader_nodes = find_material_output_node(material)
+        shader_node = shader_nodes[0]
 
+        for mesh in shader['shapes']:
+            pass
 
-    #RECUPERATION DU 'material_name'
-    MaterialName = data['shaders']['shd_steveTvSpec_eyeSpec']['material_name']
-    #print ("Nom du shader : " + MaterialName)
+        # VERIFICATION DE LA PRESENCE DE LA DIFFUSE COLOR DANS LE SHADER
+        for texture in shader['data']['textures']:
+            # Traitement pour les differents types de channel a pluger dans le shader
+            if texture['channel'] == "diffuseColor":
+                # RECUPERATION DU LINK DE LA MAP DIFFUSECOLOR
+                map = texture['map']
+                if '/' in map or '\\' in map:
+                    map_basename = os.path.basename(map)
+                    try:
+                        image = bpy.data.images[map_basename]
+                    except:
+                        image = map
+                    texture_node = create_texture_node_from_image(material, image)
+                    connect_texture_to_material(texture_node, material, shader_node, "Base Color")
 
-    #Renomage du Shader Name avec le nom donnée dans le Json
-    RenameShader(MaterialName)
+        #RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
+        roughness = shader['data']['attributes']['roughness']
 
-
-#VERIFICATION DE LA PRESENCE DE LA DIFFUSE COLOR DANS LE SHADER
-Verification = data['shaders']['shd_steveTvSpec_eyeSpec']['data']['textures']
-for elementVerif in Verification:
-    
-    #RECUPERATION DES DIFFERENTS ELEMENTS DU SHADER A RECUPERER
-    #print (elementVerif['channel'])
-
-    #Traitement pour les differents types de channel a pluger dans le shader
-    if elementVerif['channel'] == "diffuseColor":
-        #print (elementVerif['channel'])
-        #RECUPERATION DU LINK DE LA MAP DIFFUSECOLOR
-        linkMapDifColor = elementVerif['map']
-        #print (linkMapDifColor)
-        
-        #FONCTION A FAIRE : CREER UNE MAP DIFFUSE COLOR DS LE SHADER
-        DiffuseColorCreateMap(linkMapDifColor)
-
-
-    #RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
-    NewValueRougness = data['shaders']['shd_steveTvSpec_eyeSpec']['data']['attributes']['roughness']
-    
-    #Mise de la nouvelle valeur de roughness dans le shader
-    if ( NewValueRougness != "" ):
-        #print(NewValueRougness)
-        RoughnessCreate(NewValueRougness)
+        #Mise de la nouvelle valeur de roughness dans le shader
+        if roughness:
+            set_material_roughness(material, roughness)
         
         
         

@@ -463,7 +463,9 @@ class ExploreEditAction(EditAction):
         '''
         Subclasses may return None here to cancel the command.
         '''
-        filename = self._get_edited_path(button)
+        filename = self._get_edited_path(button).replace('/', '\\')
         executable = self._get_executable(button)
-        return [executable, '/select,%s' % filename]
+        if os.path.isfile(filename):
+            return [executable, '/select,%s' % filename]
+        return [executable, filename]
 
