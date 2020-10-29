@@ -326,7 +326,7 @@ class ImportTimelineFile(SmksAction):
 
 
 class Shots(Tasks):
-
+    ICON = 'sequence'
     TYPE = "Bank Production"
 
     settings = flow.Child(ShotsSettings)
