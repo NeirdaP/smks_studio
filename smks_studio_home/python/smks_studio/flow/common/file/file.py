@@ -918,10 +918,7 @@ class PullJob(OrganLocalJob):
         only_dependencies = self.only_dependencies.get()
 
         if not only_dependencies and not self.force.get():
-            local_file = self._file.local_path()
-            original_path = self._file.original_path()
-
-            if File.file_modification_date(local_file) >= File.file_modification_date(original_path):
+            if not self._file.local_file_is_outadated():
                 only_dependencies = True
 
         if only_dependencies:
@@ -1219,11 +1216,16 @@ class File(Versionable, FileMixin):
     def summary(self):
         return self.file_sum_up()
 
+    def local_file_is_outadated(self):
+        local_date = File.file_modification_date(self.local_file.get())
+        remote_date = File.file_modification_date(self.original_path())
+        return remote_date - local_date > 30
+
     def is_local(self):
         if os.path.exists(self.local_file.get()):
             if self.force_local.get():
                 return True
-            if (File.file_modification_date(self.local_file.get())+1) >= File.file_modification_date(self.original_path()):
+            if not self.local_file_is_outadated():
                 return True
         return False
 
@@ -1232,9 +1234,7 @@ class File(Versionable, FileMixin):
         if self.is_local():
             locker, is_you = vs_system.get_locker(self)
             if not locker or is_you:
-                local_date = File.file_modification_date(self.local_file.get())
-                remote_date = File.file_modification_date(self.original_path())
-                if local_date - remote_date > 30:
+                if not self.local_file_is_outadated():
                     return True, ""
                 else:
                     return False, "Your file version is outdated or not modified"
@@ -1545,15 +1545,11 @@ class File(Versionable, FileMixin):
 
     def push_to_remote(self, remove_local, progress_visitor=None):
         import shutil
-        from . import file_modification_date
 
         local_path = self.local_path()
         original_path = self.original_path()
 
-        local_date = file_modification_date(local_path)
-        original_date = file_modification_date(original_path)
-
-        if local_date <= original_date:
+        if self.local_file_is_outadated():
             raise RuntimeError("You local version is outdated !")
 
         changements = dict({0: set()})

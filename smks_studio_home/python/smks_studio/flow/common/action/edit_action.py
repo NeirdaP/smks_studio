@@ -20,7 +20,7 @@ class EditAction(SmksAction):
     ACCEPT_PULL = False
     EDITOR_NAME = 'Editor'
 
-    CANCEL, OK, FORCE = 'Cancel', 'Open', 'Open Anyway'
+    CANCEL, OK, FORCE, FORCE_PULL = 'Cancel', 'Open as it', 'Open Anyway', 'Pull N Edit'
 
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
@@ -149,9 +149,20 @@ class EditAction(SmksAction):
         return True
 
     def get_buttons(self):
+        from ..file.file import File
+
         if self.is_running():
             self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
             return [self.FORCE]
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            pass
+        else:
+            if isinstance(file_object, File) and file_object.local_file_is_outadated():
+                self.set_warning_message("Your local version is outdated, pull before editing ?")
+                return [self.CANCEL, self.OK, self.FORCE_PULL]
+
         if self._ask_wait:
             return [self.CANCEL, self.FORCE]
         return []
@@ -167,22 +178,26 @@ class EditAction(SmksAction):
         except (AttributeError, NotImplementedError) as e:
             pass
         else:
-            if isinstance(file_object, File) and file_object.pull_jobs.locked():
-                self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
-                self._ask_wait = True
-                return True
+            if isinstance(file_object, File):
+                if file_object.local_file_is_outadated():
+                    return True
+                if file_object.pull_jobs.locked():
+                    self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
+                    self._ask_wait = True
+                    return True
         return False
 
-    def pull_n_edit(self, file_object, button):
+    def pull_n_edit(self, file_object, button, force=False):
         """
         :type file_object: smks_studio.flow.common.file.file.File
         :type button: str
         """
-        if not file_object.is_local():
+        if force or not file_object.is_local():
             logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
                                                                "progress:0")
             time.sleep(1)
             job = file_object.pull_jobs.create_job()
+            job.force.set(force)
             job.notify_end.set(False)
             job.submit()
             job.wait()
@@ -197,13 +212,17 @@ class EditAction(SmksAction):
         if button == self.FORCE:
             return self.execute(button)
 
+        force_pull = False
+        if button == self.FORCE_PULL:
+            force_pull = True
+
         if self.ACCEPT_PULL and self.root().project().push_pull_mode.get():
             try:
                 file_object = self._get_edited_object()
             except (AttributeError, NotImplementedError) as e:
                 file_object = None
             if isinstance(file_object, File):
-                threading.Thread(target=self.pull_n_edit, args=[file_object, button]).start()
+                threading.Thread(target=self.pull_n_edit, args=[file_object, button, force_pull]).start()
                 return
 
         return self.execute(button)

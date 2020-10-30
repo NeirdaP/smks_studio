@@ -4,6 +4,8 @@
 
 from __future__ import absolute_import
 
+import os
+
 import kabaret.flow as flow
 
 # kabaret.flow.objects imports
@@ -43,7 +45,8 @@ class BlenderReplacePathJob(BlenderJob):
 
         for paths in self._replacements.get():
             for old_path, new_path in paths:
-                replace_path_everywhere(old_path, new_path)
+                if os.path.exists(new_path):
+                    replace_path_everywhere(old_path, new_path)
 
     def set_replacements(self, replacements):
         return self._replacements.set(replacements)

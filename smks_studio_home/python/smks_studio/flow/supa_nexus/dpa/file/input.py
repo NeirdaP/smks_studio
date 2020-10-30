@@ -78,7 +78,7 @@ class DiskInput(BaseInput):
     explore_edit = flow.Child(ExploreEditAction).ui(label="Explore")
 
     def path(self):
-        return self.file.get()
+        return self.file.get() or ''
 
     def _fill_ui(self, ui):
         ui['activate_oid'] = self.explore_edit.oid()

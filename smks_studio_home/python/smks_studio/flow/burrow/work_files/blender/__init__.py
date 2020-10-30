@@ -49,6 +49,12 @@ class BlenderWork(Work):
         bpy.ops.object.select_all(action='SELECT')
         bpy.ops.object.delete(use_global=False, confirm=False)
 
+        bpy.context.scene.sequence_editor.use_cache_final = False
+        bpy.context.scene.sequence_editor.use_cache_raw = True
+        bpy.context.preferences.system.memory_cache_limit = 12288
+        bpy.context.preferences.filepaths.use_relative_paths = False
+        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
+
         if os.path.isfile(source_path) and source_path.endswith('.blend'):
             bpy.ops.wm.open_mainfile(filepath=source_path)
 
@@ -74,16 +80,12 @@ class BlenderWork(Work):
                     texture_path = product.folder.path()
                     blender_utils.add_shader_from_texture_folder("%sShader" % self._asset.name(), texture_path)
 
-        bpy.context.scene.sequence_editor.use_cache_final = False
-        bpy.context.scene.sequence_editor.use_cache_raw = True
-        bpy.context.preferences.system.memory_cache_limit = 12288
-
-        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
-
         try:
             os.remove(self.file.path())
         except OSError:
             pass
+
+        print("Use relative path:", bpy.context.preferences.filepaths.use_relative_paths)
         bpy.ops.wm.save_as_mainfile(filepath=self.file.path())
 
         job.set_progress(80, 100, "Publishing")
