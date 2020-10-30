@@ -169,6 +169,8 @@ def add_shader_from_texture_folder(shader_name, texture_folder):
                 name = file.split('.')[0]
                 texture = bpy.data.textures.new(name, 'IMAGE')
                 texture.image = bpy.data.images.load(file_path)
+                texture.image.filepath = os.path.abspath(file_path)
+                print(texture.image, texture.image.filepath)
 
 
 def append_blender_objects(blender_path, destination_scene=None):
