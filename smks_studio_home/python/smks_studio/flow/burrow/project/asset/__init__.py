@@ -7,6 +7,8 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
+from smks_studio.utils.flow_utils import ActionMirror
+
 from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.organ.project.settings import Settings
 
@@ -17,6 +19,27 @@ from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .setup import SetupTask
 from .surfacing import SurfacingTask
+
+
+class IngestAction(ActionMirror):
+
+    _asset = flow.Parent()
+    source_folder = flow.Param("").ui(editor="path", mode="d")
+
+    def __init__(self, parent, name):
+        super(IngestAction, self).__init__(parent, name)
+        try:
+            self._mirrored = self._asset.get_task("Ingest").ingest_folder
+        except:
+            pass
+        
+    def get_buttons(self):
+        self.source_folder.set(self._mirrored.source_folder.get())
+        return super(IngestAction, self).get_buttons()
+        
+    def run(self, button):
+        self._mirrored.source_folder.set(self.source_folder.get())
+        return super(IngestAction, self).run(button)
 
 
 class AssetTasks(Tasks):
@@ -88,6 +111,7 @@ class Asset(TasksGroupTask):
     TYPE = ASSET_TYPE
 
     status = copy_child(TasksGroupTask.status, AssetStatus)
+    ingest = flow.Child(IngestAction).ui(hidden=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=150, expanded=True)
 
     def __init__(self, parent, name):

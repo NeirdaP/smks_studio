@@ -17,6 +17,8 @@ class BuildBlenderWorkJob(BlenderJob):
     publish_message = flow.Param()
 
     def run_job(self, worker):
+        worker.set_log_filename(self.get_log_filename())
+        print(worker._log_filename)
         self._work.build_work(self, worker)
 
 
@@ -65,6 +67,7 @@ class BlenderWork(Work):
 
             if ext == '.abc':
                 bpy.ops.wm.alembic_import(filepath=input_path)
+                print(input_path)
             elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(source_path):
                 blender_utils.append_blender_objects(input_path)
             elif ext == '.json':
@@ -73,20 +76,19 @@ class BlenderWork(Work):
                 except:
                     import traceback
                     traceback.print_exc()
-
             elif isinstance(input, ProductRefInput):
                 product = input.product.get()
                 if isinstance(product, TexturesFolderProduct):
                     texture_path = product.folder.path()
                     blender_utils.add_shader_from_texture_folder("%sShader" % self._asset.name(), texture_path)
 
+        bpy.ops.file.make_paths_absolute()
+
         try:
             os.remove(self.file.path())
         except OSError:
             pass
-
-        print("Use relative path:", bpy.context.preferences.filepaths.use_relative_paths)
-        bpy.ops.wm.save_as_mainfile(filepath=self.file.path())
+        bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
 
         job.set_progress(80, 100, "Publishing")
         if job.do_publish.get():
