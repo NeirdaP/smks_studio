@@ -39,6 +39,7 @@ def find_material_output_node(material):
     """
     Find the material Output and shaders connected to its "Surface" input
     """
+    material.use_nodes = True
     node_tree = material.node_tree
 
     if not node_tree:
@@ -48,7 +49,7 @@ def find_material_output_node(material):
         if 'OUTPUT' in node.bl_static_type:
             if node.is_active_output:
                 input = node.inputs["Surface"]
-                return node, [link.node for link in input.links]
+                return node, [link.from_node for link in input.links]
 
     raise RuntimeError("Cannot find material shader node")
 
@@ -88,6 +89,7 @@ def make_shader_from_json(json_path):
         # RECUPERATION DU NOM DE LA SHAPE GEO
         # RECUPERATION DU 'material_name'
         material = bpy.data.materials.new(shader['material_name'])
+        material.use_fake_user = True
         output, shader_nodes = find_material_output_node(material)
         shader_node = shader_nodes[0]
 
@@ -104,14 +106,22 @@ def make_shader_from_json(json_path):
                     map_basename = os.path.basename(map)
                     try:
                         image = bpy.data.images[map_basename]
-                    except:
-                        image = map
-                    texture_node = create_texture_node_from_image(material, image)
-                    connect_texture_to_material(texture_node, material, shader_node, "Base Color")
+                    except KeyError:
+                        map_basename = map_basename.replace('_lnf.t', '.t').replace('.tx', '.tif')
+                        try:
+                            image = bpy.data.images[map_basename]
+                        except KeyError:
+                            image = map
+                    try:
+                        texture_node = create_texture_node_from_image(material, image)
+                    except RuntimeError as e:
+                        print("Error when loading image %s: %s" % (map, e))
+                    else:
+                        connect_texture_to_material(texture_node, material, shader_node, "Base Color")
 
         #RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
         roughness = shader['data']['attributes']['roughness']
-
+        print(roughness)
         #Mise de la nouvelle valeur de roughness dans le shader
         if roughness:
             set_material_roughness(material, roughness)
