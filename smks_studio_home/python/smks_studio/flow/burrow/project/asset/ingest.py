@@ -115,6 +115,8 @@ class IngestTask(AssetProductTask):
                         handled[file_path] = ["Update Kitsu"]
             if references:
                 reference_task.references.add_references_from_file(references, True, True)
+                return reference_task
+        return None
 
     def _ingest_surfacing(self):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
@@ -246,6 +248,7 @@ class IngestTask(AssetProductTask):
         baked_product = None
         lookdev_work = None
         assignment_file = None
+        references = None
         copies_to_process = []
         ani_input = ''
 
@@ -266,10 +269,10 @@ class IngestTask(AssetProductTask):
                 i = i + 1
                 logger.info("Ingest %s\nprogress:%s" % (root_basename, step * coef))
 
-            if root_basename in ("design", "rendu", "render"):
-                self._ingest_design(root, files, found_files, lambda message, progress: logger.info(
+            if root_basename.lower() in ("design", "rendu", "render"):
+                references = self._ingest_design(root, files, found_files, lambda message, progress: logger.info(
                     "%s\nprogress:%s" % (message, (step + 10 * progress) * coef)
-                ))
+                )) or references
             elif root_basename == "surfacing":
                 textures_product = self._ingest_surfacing()
             elif root_basename == "setup":
@@ -282,6 +285,7 @@ class IngestTask(AssetProductTask):
                     lambda message, progress: logger.info("%s\nprogress:%s" % (message, step * coef))
                 )
                 if _result:
+                    found_files[_result] = ["Referenced in Lookdev"]
                     assignment_file = _result
 
             if root not in found_files:
@@ -290,6 +294,13 @@ class IngestTask(AssetProductTask):
                     if file_path not in found_files:
                         found_files[file_path] = []
 
+        if textures_product:
+            logger.info("Make Textures Product %s\nprogress:70" % textures_product.path())
+            textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
+            if setup_task:
+                setup_task.inputs.add_input_from_product(textures_product)
+            lookdev_task.inputs.add_input_from_product(textures_product)
+
         step = 0
         max_step = len(copies_to_process)
         for source, destination in copies_to_process:
@@ -297,15 +308,11 @@ class IngestTask(AssetProductTask):
             logger.info("Copy %s\nprogress:%s" % (source, 70 + 20 * step / max_step))
             shutil.copyfile(source, destination)
 
-        if textures_product:
-            logger.info("Make Textures Product %s\nprogress:91" % textures_product.path())
-            textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
-            if setup_task:
-                setup_task.inputs.add_input_from_product(textures_product)
-            lookdev_task.inputs.add_input_from_product(textures_product)
-
         if lookdev_task and assignment_file:
-            lookdev_task.inputs.add_input_from_file(assignment_file)
+            try:
+                lookdev_task.inputs.add_input_from_file(assignment_file, priority=20, copy=True)
+            except ValueError:
+                pass
 
         if setup_work:
             logger.info("Make Setup and Lookdev Works %s\nprogress:92" % setup_work.path())
@@ -322,7 +329,10 @@ class IngestTask(AssetProductTask):
             if not lookdev_work:
                 lookdev_work = lookdev_task.works.add_work_from(input, BlenderLookdevWork)
 
-            setup_work.initialize(do_publish=True, publish_message="Ingest from %s" % ani_input, do_validate=True)
+            setup_work.initialize(force=True,
+                                  do_publish=True,
+                                  publish_message="Ingest from %s" % ani_input,
+                                  do_validate=True)
 
         prod_id = self._prod_tracker_id.get()
         if prod_id:
@@ -334,7 +344,19 @@ class IngestTask(AssetProductTask):
                     handled_files = "\n\t * " + "\n\t * ".join((os.path.basename(v) for v in values))
                     handled_list.append(" * %s -> %s" % (os.path.relpath(key, source_folder), handled_files))
                 else:
-                    handled_list.append(" * <span style=\"color:red\">%s</span>" % os.path.relpath(key, source_folder))
+                    handled_list.append(" * <span style=\"color:orange\">%s</span>" % os.path.relpath(key, source_folder))
+
+            if not textures_product:
+                handled_list.append(" * <span style=\"color:#ef5566\">Textures Not Found</span>")
+            if not setup_task:
+                handled_list.append(" * <span style=\"color:#ef5566\">Setup Not Found</span>")
+            if not assignment_file:
+                handled_list.append(" * <span style=\"color:#ef5566\">Assignment.json Not Found</span>")
+            if not lookdev_task:
+                handled_list.append(" * <span style=\"color:#ef5566\">Lookdev was not created</span>")
+            if not references:
+                handled_list.append(" * <span style=\"color:#ef5566\">References/Thumbnails not found</span>")
+
             prod_tracker.post_task_comment(
                 prod_id,
                 "Ingest processed with folder %s into %s\n\nfile handled:\n\n%s" % (

@@ -163,7 +163,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         file = flow.Child(File).injectable(True).ui(expanded=True)
 
     with flow.group("Pipe Stuff"):
-        build_work_jobs = flow.Child(InitWorkJobs).ui(hidden=True)
+        build_work_jobs = flow.Child(InitWorkJobs)
 
     def __init__(self, parent, name):
         super(Work, self).__init__(parent, name)
@@ -208,7 +208,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
             pass
 
     def run_build_work_job(self, **kwargs):
-        job = self.build_work_jobs.create_job()
+        job = self.build_work_jobs.create_job(force=kwargs.get("force", False))
         self.configure_work_job(job, **kwargs)
         job.submit()
         self.build_work_jobs.touch()
