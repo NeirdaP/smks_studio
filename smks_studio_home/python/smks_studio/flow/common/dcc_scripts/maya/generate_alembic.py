@@ -107,7 +107,7 @@ def listAllMsh():
     for shape in cmds.ls(type='mesh'):
         transformList = cmds.listRelatives(shape, parent=True)
         for rel in transformList:
-            if not rel.startswith('msh_'):
+            if not rel.startswith('msh_') and not '_msh_' in rel:
                 continue
             if '_shape' in rel:
                 continue
