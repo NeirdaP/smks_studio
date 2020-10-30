@@ -320,7 +320,7 @@ class UserType(flow.values.ChoiceValue):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        ui['editable'] = current_user['is_admin'] or self._user.is_manager()
+        ui['editable'] = current_user['is_manager']
 
     def get_level(self):
         return self.CHOICES.get(self.get(), 0)
