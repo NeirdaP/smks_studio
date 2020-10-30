@@ -46,6 +46,7 @@ class MayaWork(Work):
         source_path = ''
         if source:
             source_path = source.file_path()
+            print("Source", source_path)
         product_file = self.file.path()
 
         worker.set_progress(1, 2, 'Initializing Scene.')
@@ -55,7 +56,9 @@ class MayaWork(Work):
             maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
         for input in self._task.inputs.mapped_items():
-            print(input, input.name())
+            input_path = input.file_path()
+            ext = os.path.splitext(input_path)[1]
+
             if isinstance(input, ProductRefInput):
                 product = input.product.get()
                 if isinstance(product, TexturesFolderProduct):
@@ -66,6 +69,8 @@ class MayaWork(Work):
                     if os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
                         if os.path.abspath(input_path) != os.path.abspath(source_path):
                             maya_utils.add_reference(input_path)
+            elif ext in ('.mb', '.ma') and input_path != source_path:
+                maya_utils.import_file(input_path, preserve_references=False)
 
         maya_utils.add_objects_to_set(generate_alembic.listAllMsh(), get_bksn_name(self._asset.name()), worker.message)
         maya_utils.save_scene(product_file, worker.message)

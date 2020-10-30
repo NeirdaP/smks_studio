@@ -314,7 +314,10 @@ class Inputs(flow.Map, FolderMixin):
 
         if not input_name:
             input_name = basename.replace('-', '_').replace(' ', '_').split('.', 1)[0]
-        input = self.add(input_name, input_type)
+        try:
+            input = self.add(input_name, input_type)
+        except ValueError:
+            input = self.get_mapped(input_name)
         input.file.set(file)
         if priority >= 0:
             input.priority.set(priority)
