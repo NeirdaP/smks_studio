@@ -9,7 +9,50 @@ from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 
+class SetPriorityAction(SmksAction):
+    _input = flow.Parent()
+    _inputs = flow.Parent(2)
+
+    priority = flow.SessionParam(0)
+    OK = "Set"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.priority.set(self._input.priority.get())
+        return super(SetPriorityAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._input.priority.set(self.priority.get())
+        self._input.touch()
+        self._inputs.touch()
+
+
+class RemoveInputAction(SmksAction):
+
+    _input = flow.Parent()
+    _inputs = flow.Parent(2)
+    _group = flow.Parent(3)
+
+    DEFAULT_MESSAGE = "Are you sure you want to remove this input"
+    OK = "Remove !"
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        _group = self._group
+        self._inputs.remove(self._input.name())
+        return self.get_result(goto=_group.oid())
+
+
 class BaseInput(flow.Object, FileMixin):
+
+    priority = flow.Param(0)
+    set_priority = flow.Child(SetPriorityAction)
+    remove_input = flow.Child(RemoveInputAction)
 
     def path(self):
         raise NotImplementedError()
@@ -240,7 +283,17 @@ class Inputs(flow.Map, FolderMixin):
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
 
-    def add_input_from_file(self, file, input_name=''):
+    def mapped_items(self, page_num=0, page_size=None):
+        items = super(Inputs, self).mapped_items(page_num, page_size)
+        return sorted(items, key=lambda x: x.priority.get())
+
+    def add(self, name, object_type=None):
+        input = super(Inputs, self).add(name, object_type)
+        input.priority.set(10 + len(self.mapped_names()))
+        return input
+
+    def add_input_from_file(self, file, input_name='', priority=-1, copy=False):
+        import shutil
         if isinstance(file, Versionable):
             path = file.path()
             input_type = VersionableRefInput
@@ -248,10 +301,23 @@ class Inputs(flow.Map, FolderMixin):
             path = file
             input_type = DiskInput
 
+        basename = os.path.basename(path)
+
+        if copy:
+            try:
+                os.makedirs(self.path())
+            except:
+                pass
+            shutil.copyfile(path, os.path.join(self.path(), basename))
+            file = os.path.join(self.path(), basename)
+            input_type = DiskInput
+
         if not input_name:
-            input_name = os.path.basename(path).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+            input_name = basename.replace('-', '_').replace(' ', '_').split('.', 1)[0]
         input = self.add(input_name, input_type)
         input.file.set(file)
+        if priority >= 0:
+            input.priority.set(priority)
         return input
 
     def add_input_from_product(self, product):
