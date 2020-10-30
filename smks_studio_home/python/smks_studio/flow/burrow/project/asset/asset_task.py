@@ -6,6 +6,8 @@ from kabaret import flow
 from smks_studio.flow.common.task.product_task import ProductTask
 
 
+
+
 class AssetProductTask(ProductTask):
 
     _asset = flow.Parent(2)

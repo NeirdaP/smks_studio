@@ -71,19 +71,81 @@ def create_texture_node_from_image(material, image):
     return tex_image_node
 
 
-def connect_texture_to_material(texture_node, material, destination_node, input_name):
-    material.node_tree.links.new(destination_node.inputs[input_name], texture_node.outputs["Color"])
+def connect_material_nodes(material, source_node, output_name, destination_node, input_name):
+    material.node_tree.links.new(destination_node.inputs[input_name], source_node.outputs[output_name])
      
 
 ##----------------------------------------------------------------------------------------------------------------##
 # LECTURE DU FICHIER JSON : RECUPERATION DES DATAS
 ##----------------------------------------------------------------------------------------------------------------##
 
+def create_and_connect_texture(texture_path, material, shader_node, shader_attribute="Base Color", color_space='sRGB'):
+    if '/' in texture_path or '\\' in texture_path:
+        map_basename = os.path.basename(texture_path)
+        try:
+            image = bpy.data.images[map_basename]
+        except KeyError:
+            map_basename = map_basename.replace('_lnf.t', '.t').replace('.tx', '.tif')
+            try:
+                image = bpy.data.images[map_basename]
+            except KeyError:
+                image = texture_path
+        try:
+            texture_node = create_texture_node_from_image(material, image)
+        except RuntimeError as e:
+            print("Error when loading image %s: %s" % (texture_path, e))
+        else:
+            texture_node.image.colorspace_settings.name = color_space
+            connect_material_nodes(material, texture_node, "Color", shader_node, shader_attribute)
+            return texture_node
+    return None
+
+
+def create_and_connect_normal_texture(texture_path, material, shader_node):
+    if '/' in texture_path or '\\' in texture_path:
+        map_basename = os.path.basename(texture_path)
+        try:
+            image = bpy.data.images[map_basename]
+        except KeyError:
+            map_basename = map_basename.replace('_lnf.t', '.t').replace('.tx', '.tif')
+            try:
+                image = bpy.data.images[map_basename]
+            except KeyError:
+                image = texture_path
+
+        try:
+            texture_node = create_texture_node_from_image(material, image)
+        except RuntimeError as e:
+            print("Error when loading image %s: %s" % (texture_path, e))
+        else:
+            normal_map = material.node_tree.nodes.new("ShaderNodeNormalMap")
+            texture_node.image.colorspace_settings.name = 'Non-Color'
+            connect_material_nodes(material, texture_node, "Color", normal_map, "Color")
+            connect_material_nodes(material, normal_map, "Normal", shader_node, "Normal")
+            return texture_node
+    return None
+
+
+def set_shader_color(material, shader_node, input_name, color, weight=1.0):
+    pass
+
 
 def make_shader_from_json(json_path):
     # open(path) -> file object
     with open(json_path) as reader:
         data = json.load(reader)
+
+    for _, smooth_list in data["smooth_data"].items():
+        for smooth in smooth_list:
+            obj_name = smooth['name'].rsplit('|', 1)[-1]
+            try:
+                obj = bpy.data.objects[obj_name]
+            except KeyError:
+                print("Cannot find %r" % obj_name)
+            else:
+                sub_surf_modifier = obj.modifiers.new("BaseSmooth", "SUBSURF")
+                sub_surf_modifier.levels = smooth['smooth_level']
+                sub_surf_modifier.render_levels = smooth['smooth_level']
 
     for shader_name, shader in data["shaders"].items():
         # RECUPERATION DU NOM DE LA SHAPE GEO
@@ -93,38 +155,52 @@ def make_shader_from_json(json_path):
         output, shader_nodes = find_material_output_node(material)
         shader_node = shader_nodes[0]
 
+        diffuse_tex = None
+        normal_tex = None
+        spec_tex = None
+        opacity_tex = None
+
         for mesh in shader['shapes']:
-            pass
+            obj_name = mesh.rsplit('|', 1)[-1]
+            try:
+                obj = bpy.data.objects[obj_name]
+            except KeyError:
+                print("Cannot find %r" % obj_name)
+            else:
+                obj.active_material = material
 
         # VERIFICATION DE LA PRESENCE DE LA DIFFUSE COLOR DANS LE SHADER
-        for texture in shader['data']['textures']:
+        for texture in shader['data'].get('textures', []):
             # Traitement pour les differents types de channel a pluger dans le shader
             if texture['channel'] == "diffuseColor":
                 # RECUPERATION DU LINK DE LA MAP DIFFUSECOLOR
-                map = texture['map']
-                if '/' in map or '\\' in map:
-                    map_basename = os.path.basename(map)
-                    try:
-                        image = bpy.data.images[map_basename]
-                    except KeyError:
-                        map_basename = map_basename.replace('_lnf.t', '.t').replace('.tx', '.tif')
-                        try:
-                            image = bpy.data.images[map_basename]
-                        except KeyError:
-                            image = map
-                    try:
-                        texture_node = create_texture_node_from_image(material, image)
-                    except RuntimeError as e:
-                        print("Error when loading image %s: %s" % (map, e))
-                    else:
-                        connect_texture_to_material(texture_node, material, shader_node, "Base Color")
+                diffuse_tex = create_and_connect_texture(texture['map'], material, shader_node, "Base Color")
+            elif texture['channel'] == "shadingNormal":
+                normal_tex = create_and_connect_normal_texture(texture['map'], material, shader_node)
+            elif texture['channel'] == "ambientColor":
+                # TODO:
+                pass
+            elif texture['channel'] == "specularColor":
+                spec_tex = create_and_connect_texture(texture['map'], material, shader_node, "Specular", 'Non-Color')
+            elif texture['channel'] == "opacity":
+                opacity_tex = create_and_connect_texture(texture['map'], material, shader_node, "Alpha", 'Non-Color')
 
-        #RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
-        roughness = shader['data']['attributes']['roughness']
-        print(roughness)
-        #Mise de la nouvelle valeur de roughness dans le shader
-        if roughness:
-            set_material_roughness(material, roughness)
+        # RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
+        attributes = shader['data'].get('attributes')
+        # Mise de la nouvelle valeur de roughness dans le shader
+        if attributes:
+            roughness = attributes.get('roughness')
+            if roughness:
+                shader_node.inputs["Roughness"].default_value = (1-roughness)
+            specular = attributes.get('specularWeight')
+            if specular is not None:
+                shader_node.inputs["Specular"].default_value = specular
+
+            diffuse = attributes.get('diffuseColor')
+            if diffuse:
+                shader_node.inputs["Base Color"].default_value = diffuse
+
+
         
         
         
