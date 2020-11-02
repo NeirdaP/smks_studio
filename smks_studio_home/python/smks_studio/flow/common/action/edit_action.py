@@ -166,7 +166,7 @@ class EditAction(SmksAction):
 
         if self._ask_wait:
             return [self.CANCEL, self.FORCE]
-        return []
+        return [self.OK]
 
     def needs_dialog(self):
         from ..file.file import File
@@ -174,18 +174,19 @@ class EditAction(SmksAction):
         self._ask_wait = False
         if self.is_running():
             return True
-        try:
-            file_object = self._get_edited_object()
-        except (AttributeError, NotImplementedError) as e:
-            pass
-        else:
-            if isinstance(file_object, File):
-                if file_object.local_file_is_outadated():
-                    return True
-                if file_object.pull_jobs.locked():
-                    self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
-                    self._ask_wait = True
-                    return True
+        if self.root().project().push_pull_mode.get():
+            try:
+                file_object = self._get_edited_object()
+            except (AttributeError, NotImplementedError) as e:
+                pass
+            else:
+                if isinstance(file_object, File):
+                    if file_object.local_file_is_outadated():
+                        return True
+                    if file_object.pull_jobs.locked():
+                        self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
+                        self._ask_wait = True
+                        return True
         return False
 
     def pull_n_edit(self, file_object, button, force=False):
