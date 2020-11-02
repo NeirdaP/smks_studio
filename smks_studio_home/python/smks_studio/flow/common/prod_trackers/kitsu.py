@@ -149,16 +149,24 @@ class KitsuClient(ProdTrackerClient):
             gazu.task.set_main_preview(preview_file)
 
     def add_previews(self, task, preview_files, is_main_preview=False):
+        import tempfile
+        from smks_studio.utils.file import is_video
+        from smks_studio.flow.common.file.video import ConvertVideo
+
         previews = self.get_previews(task)
         existing_files = [preview['file']['name'] for preview in previews]
         filtered_files = []
 
         for preview_file in preview_files:
+            if is_video(preview_file):
+                dst_file = tempfile.NamedTemporaryFile(suffix='.mp4', delete=False).name
+                ConvertVideo.convert(preview_file, dst_file, 'mp4')
+                preview_file = dst_file
             if os.path.basename(preview_file) not in existing_files:
                 filtered_files.append(preview_file)
 
         if not is_main_preview:
-            is_main_preview = len(preview_files) == 0
+            is_main_preview = len(existing_files) == 0
 
         if not filtered_files:
             return
@@ -166,8 +174,8 @@ class KitsuClient(ProdTrackerClient):
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
         task_status = task['task_status_id']
-        comment = "Post new previews from file:\n%s" % "\n * ".join([''] + preview_files)
-        comment = gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=list(preview_files))
+        comment = "Post new previews from file:\n%s" % "\n * ".join([''] + filtered_files)
+        comment = gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=list(filtered_files))
 
         for preview_file in filtered_files:
             preview = gazu.task.add_preview(task, comment, preview_file)
