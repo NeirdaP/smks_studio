@@ -1,11 +1,86 @@
 import bpy
 
 """
-
+Create Lookdev scene by importing the alembic and reorganizing it properly.
+Import the alembic
+Create the collection and put the alembic inside
+Reset all transforms
+Add the "initial_name" a "smooth" extra attribute on every obj and obj.data
+Save the scene
 """
 
 
-def _listAllMeshes():
+def create_collection(collectionName, parent=None):
+    """
+    Create a collection if doesn't exists
+
+    Args:
+        collectionName (str): the collection name to create.
+        parent (blender object): a collection to link inside
+    Returns:
+        blender object: the collection
+    """
+    if not collectionName in [col.name for col in bpy.data.collections]:
+        collection = bpy.data.collections.new(collectionName)
+        if parent:
+            parent.children.link(collection)
+        else:
+            bpy.context.scene.collection.children.link(collection)
+    else:
+        # get the collection if it existed
+        collection = bpy.data.collections[collectionName]
+
+    return collection
+
+
+def find_layer_collection(col_name, layer_col=None):
+    """find recursively layer collection by collection
+
+    Args:
+        col_name (str): collection name
+        layer_col (layerCollection, optional): the layer collection to start
+            research. Defaults to None.
+    Returns:
+        layerCollection: the layer collection found
+    """
+    print('ici ta mere')
+    if not layer_col:
+        layer_col = bpy.context.view_layer.layer_collection
+
+    print('layer_col : ', layer_col)
+    if layer_col.name == col_name:
+        print('layer_col.name : ', layer_col.name)
+        return layer_col
+
+    for layer in layer_col.children:
+        print('layer : ',layer)
+        col = find_layer_collection(col_name, layer_col=layer)
+        print('col :: ', col)
+        if col:
+            return col
+
+
+def set_active_collection(col_name):
+    """Set active collection
+
+    Args:
+        col_name (str): the collection name to set active.
+    Returns:
+        blender object: the collection or None if failed.
+    """
+    if col_name.name not in [col.name for col in bpy.data.collections]:
+        return None
+
+    col = find_layer_collection(col_name.name)
+    bpy.context.view_layer.active_layer_collection = col
+    return col
+
+
+def link_obj_to_collection(objName, collectionName):
+    collectionName.objects.link(objName)
+
+
+def list_all_meshes():
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
     """
@@ -18,26 +93,28 @@ def _listAllMeshes():
 
             meshList.append(asset)
 
+        if asset.name == 'WORLD':
+            meshList.append(asset)
+
     return meshList
 
 
-def importAsset(assetPath):
+def import_asset(abcPath):
     """
     import alembic asset from assetPath
     """
-    bpy.ops.wm.alembic_import(filepath=assetPath, relative_path=False, as_background_job=True)
+    bpy.ops.wm.alembic_import(filepath=abcPath, relative_path=False)
 
 
-def saveScene(fileDirectory, fileName):
+def save_scene(filePath):
     """
     save scene as new version.
     save as .v000 if does not exists
     """
-    bpy.context.space_data.params.directory = fileDirectory
-    bpy.context.space_data.params.filename = fileName
+    bpy.ops.wm.save_as_mainfile(filepath=filePath)
 
 
-def setObjectAsCurrent(obj):
+def set_object_as_current(obj):
     """
     set current object as active and force its selection
     """
@@ -45,7 +122,7 @@ def setObjectAsCurrent(obj):
     activeObject.select_set(state=True)
 
 
-def resetTransforms():
+def reset_transforms():
     """
     reset selected object translate, rotate and scale transforms
     """
@@ -54,37 +131,49 @@ def resetTransforms():
     bpy.ops.object.scale_clear(clear_delta=False)
 
 
-def addExtraAttributes(obj):
+def add_initial_name_attribute(obj):
     """
     Add all extra attributes needed on [selected] obj
     attribute list = [attribute_list]
     """
-    initialName = obj.name
-
-    bpy.ops.wm.properties_edit(
-        data_path="object",
-        property="initial_name",
-        value='toto'
-    )
+    bpy.context.object["initial_name"] = obj.name
+    bpy.context.object.data["initial_name"] = obj.data.name
 
 
-def executeInBlender():
-    '''
-    assetPath = "M:/KABARET_PROJECTS/RRSPECIAL/[template]/[project_name]/asset/CH/RABBID/rig/OUTPUT/CH_RABBID-meshExport.v000.abc"
-    importAsset(assetPath)
+def add_smooth_value_attribute(smoothValue):
+    bpy.context.object["smooth"] = smoothValue
+    bpy.context.object.data["smooth"] = smoothValue
 
-    fileDirectory = "M:/KABARET_PROJECTS/RRSPECIAL/[template]/[project_name]/asset/CH/RABBID/lookdev/VERSIONS"
-    fileName = "test"
 
-    saveScene(fileDirectory, fileName)
-    '''
+def execute_in_blender(asset, abcPath=None, savePath=None, smoothValue=1):
+    """
+    Need to be executed in a blender lookdev scene. (open default light set before execution)
 
-    meshList = _listAllMeshes()
+    Args:
+        asset (str): '[ASSET_NAME]'
+        abcPath (str): '[path_to_abc_file]'
+        savePath (str): '[path_to_asset_lookdev]'
+        smoothValue (int): obj smooth value
+    """
+    # asset = 'RABBID'
+    collectionName = '{0}:MODEL'.format(asset)
+
+    colName = create_collection(collectionName, parent=None)
+    set_active_collection(colName)
+
+    # assetPath = "M:/KABARET_PROJECTS/RRSPECIAL/[template]/[project_name]/asset/CH/RABBID/rig/OUTPUT/CH_RABBID-meshExport.v000.abc"
+    import_asset(abcPath)
+
+    save_scene(savePath)
+
+    meshList = list_all_meshes()
+
     for mesh in meshList:
-        setObjectAsCurrent(mesh)
-        resetTransforms()
-        addExtraAttributes(mesh)
+        set_object_as_current(mesh)
+        reset_transforms()
+        add_initial_name_attribute(mesh)
+        add_smooth_value_attribute(smoothValue)
 
 
 if __name__ == "__main__":
-    executeInBlender()
+    execute_in_blender()
