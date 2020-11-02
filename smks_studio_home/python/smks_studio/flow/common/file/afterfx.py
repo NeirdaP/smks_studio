@@ -195,12 +195,15 @@ class AfterFXScript(File):
         import json
         from smks_studio.flow.organ.organ_procs import afterfx
 
-        self.add_to_versioning()
-
+        try:
+            os.makedirs(self.path_dirname())
+        except OSError:
+            pass
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
         timeout = 15+len(inputs)*3.5
         self.call_afterfx_worker_with_timeout(js_script_path, timeout,
                                               self.main_comp_name(), json.dumps(settings), json.dumps(inputs))
+        self.add_to_versioning()
         self.edit.run('')
 
     def add_inputs(self, inputs):
