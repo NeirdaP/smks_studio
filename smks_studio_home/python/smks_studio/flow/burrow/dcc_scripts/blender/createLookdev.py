@@ -30,7 +30,7 @@ def create_collection(collectionName, parent=None):
         # get the collection if it existed
         collection = bpy.data.collections[collectionName]
 
-    return collection
+    return collection.name
 
 
 def find_layer_collection(col_name, layer_col=None):
@@ -43,19 +43,14 @@ def find_layer_collection(col_name, layer_col=None):
     Returns:
         layerCollection: the layer collection found
     """
-    print('ici ta mere')
     if not layer_col:
         layer_col = bpy.context.view_layer.layer_collection
 
-    print('layer_col : ', layer_col)
     if layer_col.name == col_name:
-        print('layer_col.name : ', layer_col.name)
         return layer_col
 
     for layer in layer_col.children:
-        print('layer : ',layer)
         col = find_layer_collection(col_name, layer_col=layer)
-        print('col :: ', col)
         if col:
             return col
 
@@ -68,15 +63,22 @@ def set_active_collection(col_name):
     Returns:
         blender object: the collection or None if failed.
     """
-    if col_name.name not in [col.name for col in bpy.data.collections]:
+    if col_name not in [col.name for col in bpy.data.collections]:
         return None
 
-    col = find_layer_collection(col_name.name)
+    col = find_layer_collection(col_name)
     bpy.context.view_layer.active_layer_collection = col
     return col
 
 
 def link_obj_to_collection(objName, collectionName):
+    """
+    simply link object [objName] to collection [collectionName]
+
+    Args:
+        objName (str): object name
+        collectionName (str) : collection name
+    """
     collectionName.objects.link(objName)
 
 
@@ -141,6 +143,12 @@ def add_initial_name_attribute(obj):
 
 
 def add_smooth_value_attribute(smoothValue):
+    """
+    Add the smooth value [smoothValue] to every object
+
+    Args:
+        smoothValue (int) : smooth to apply to the object
+    """
     bpy.context.object["smooth"] = smoothValue
     bpy.context.object.data["smooth"] = smoothValue
 
