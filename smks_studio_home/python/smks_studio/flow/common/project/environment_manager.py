@@ -8,6 +8,7 @@ from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.common.action.environment import EditorEnvironments, CustomEnvironments
 from smks_studio.flow.common.action.environment.maya_env import MayaEnvironments
+from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironments
 from smks_studio.flow.common.action.environment.nuke_env import NukeEnvironments, MariEnvironments
 from smks_studio.flow.common.action.environment.afterfx_env import AfterFXEnvironments, PhotoshopEnvironments
 from smks_studio.flow.common.action.environment.vrak_env import VrakEnvironments
@@ -25,6 +26,7 @@ class EnvironmentsMap(flow.DynamicMap):
     _custom_names = flow.OrderedStringSetParam()
 
     PREDEFINED = {
+        'Blender': BlenderEnvironments,
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
         'Mari': MariEnvironments,
@@ -78,7 +80,11 @@ class EnvironmentsMap(flow.DynamicMap):
             pass
 
     def mapped_names(self, page_num=0, page_size=None):
-        return self._custom_names.get() + list(self.PREDEFINED.keys())
+        names = self._custom_names.get()
+        for name in self.PREDEFINED:
+            if name not in names:
+                names.append(name)
+        return names
 
     def _get_mapped_item_type(self, mapped_name):
         env = self.PREDEFINED.get(mapped_name)

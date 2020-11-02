@@ -13,7 +13,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Products, FolderProduct
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from smks_studio.utils.file import is_image
+from smks_studio.utils.file import is_image, is_video
 
 from .asset_task import AssetProductTask
 from .lookdev import LookdevTask
@@ -104,7 +104,7 @@ class IngestTask(AssetProductTask):
             nb_files = float(len(files))
             for j, file in enumerate(files):
                 progress_visitor("Updating Kitsu refs with %s" % file, j / nb_files)
-                if is_image(file):
+                if is_image(file) or is_video(file):
                     file_path = os.path.join(root, file)
 
                     try:
@@ -258,6 +258,10 @@ class IngestTask(AssetProductTask):
             lookdev_task = self._asset.add_task("Lookdev", LookdevTask)
 
         max_step = float(len(os.listdir(source_folder)) * 10)
+
+        if not max_step:
+            raise RuntimeError("This directory is not valid")
+
         i = 0
         logger = logging.getLogger("kabaret.smks_studio.ingest")
         coef = 70 / max_step

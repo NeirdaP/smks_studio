@@ -387,7 +387,9 @@ class ConvertVideo(object):
 
         args = [cls.executable(), '-hide_banner']
         if os.path.isdir(source_path):
-            args += ['-f', 'image2', '-r', str(frame_rate)]
+            args += ['-f', 'image2']
+            if frame_rate:
+                args += ['-r', str(frame_rate)]
             start_frame, pattern = cls.get_pattern_from_sequence_directory(source_path)
             if not pattern:
                 raise RuntimeError("Cannot find images in %r" % source_path)
@@ -421,7 +423,8 @@ class ConvertVideo(object):
         if not destination_path.endswith(output_video_format):
             destination_path += '.' + output_video_format
 
-        args += ['-r', str(frame_rate)]
+        if frame_rate:
+            args += ['-r', str(frame_rate)]
 
         if output_video_codec:
             args += ['-c:v', output_video_codec]
@@ -445,7 +448,7 @@ class ConvertVideo(object):
         if double_audio:
             args += ['-ac', '2']
 
-        args += ['-threads', '0']
+        args += ['-threads', '0', '-y']
         args.append(destination_path)
         try:
             os.makedirs(os.path.dirname(destination_path))
@@ -516,6 +519,21 @@ class ConvertVideo(object):
         except OSError:
             pass
         return args
+
+    @classmethod
+    def convert(cls, source_path, destination_path, output_video_format, frame_rate=None, resolution=(0, 0),
+                sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+                output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+                audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
+        command_args = ConvertVideo.build_command_args(source_path, destination_path, output_video_format, frame_rate,
+                                                       resolution, sound_file, input_decode_mode,
+                                                       output_video_codec, output_pixel_format,
+                                                       output_encode_mode, video_bits_rate, output_audio_codec,
+                                                       audio_sampling_frequency, audio_bits_rate, double_audio)
+        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
+
+        environ = os.environ.copy()
+        subprocess.check_call(command_args, env=environ)
 
     @classmethod
     def available_formats(cls):
