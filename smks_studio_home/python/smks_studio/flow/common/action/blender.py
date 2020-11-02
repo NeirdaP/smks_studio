@@ -71,7 +71,6 @@ class BlenderEdit(EditAction):
         import socket  # socket is imported from native Lib
 
         env = super(BlenderEdit, self).get_environment_dict(button, for_rendering)
-
         python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
 
         PYTHONPATH = [
