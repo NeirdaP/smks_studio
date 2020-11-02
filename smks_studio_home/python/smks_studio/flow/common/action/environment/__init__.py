@@ -114,7 +114,7 @@ class PluginEnvironment(flow.Object):
     def add_environment_path(key, value):
         if os.environ.get(key):
             value = ';'.join((os.environ[key], value))
-            if len(value) > 2000:
+            if len(value) > 2500:
                 logging.getLogger("kabaret.smks_studio").error("Cannot set %s with %s\nThe value is too long" % (key, value))
             else:
                 os.environ[key] = value
