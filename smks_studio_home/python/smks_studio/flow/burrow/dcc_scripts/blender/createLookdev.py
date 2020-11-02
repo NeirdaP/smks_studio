@@ -108,6 +108,60 @@ def import_asset(abcPath):
     bpy.ops.wm.alembic_import(filepath=abcPath, relative_path=False)
 
 
+def rename_root(asset):
+    rootName = bpy.data.objects['{0}_MODEL'.format(asset)]
+    rootName.name = '{0}_ROOT'.format(asset)
+
+
+def rename_object(asset, obj, isObjectData=False):
+    if obj.name == ('WORLD'):
+        newObjectName = '{0}:CTRL_WORLD.001'.format(asset)
+        obj.name = newObjectName
+        return obj.name
+
+    if 'tpl_world' in obj.name:
+        objectTypeName = 'CTRL'
+        objectDescription = 'WORLD'
+        isObjectData = True
+        objectSide = ''
+
+    if obj.name.startswith('msh_') or '_msh_' in obj.name:
+        objectTypeName = 'MSH'
+        objectType = obj.name.split('_')[0]
+        objectDescription = obj.name.split('_')[1]
+
+        if obj.name.split('_')[-1] == objectDescription:
+            objectSide = ''
+        else:
+            objectSide = '_{0}'.format(obj.name.split('_')[-1])
+
+    if isObjectData is True:
+        shapeName = '.shape'
+    else:
+        shapeName = ''
+
+    newObjectName = '{0}:{1}_{2}{3}{4}.001'.format(
+        asset,
+        objectTypeName,
+        objectDescription,
+        objectSide,
+        shapeName
+    )
+
+    obj.name = newObjectName
+
+    return obj.name
+
+
+def rename_object_data(obj, objectName):
+    objName, increment = objectName.split('.')
+    objDataName = '{0}.shape.{1}'.format(objName, increment)
+
+    obj.data.name = objDataName
+
+    return obj.data.name
+
+
 def save_scene(filePath):
     """
     save scene as new version.
@@ -172,7 +226,7 @@ def execute_in_blender(asset, abcPath=None, savePath=None, smoothValue=1):
     # assetPath = "M:/KABARET_PROJECTS/RRSPECIAL/[template]/[project_name]/asset/CH/RABBID/rig/OUTPUT/CH_RABBID-meshExport.v000.abc"
     import_asset(abcPath)
 
-    save_scene(savePath)
+    rename_root(asset)
 
     meshList = list_all_meshes()
 
@@ -181,7 +235,14 @@ def execute_in_blender(asset, abcPath=None, savePath=None, smoothValue=1):
         reset_transforms()
         add_initial_name_attribute(mesh)
         add_smooth_value_attribute(smoothValue)
+        objectName = rename_object(asset, mesh)
+        objectDataName = rename_object_data(mesh, objectName)
+
+    save_scene(savePath)
 
 
 if __name__ == "__main__":
-    execute_in_blender()
+    asset = "RABBID"
+    abcPath = "M:/KABARET_PROJECTS/RRSPECIAL/[template]/[project_name]/asset/CH/RABBID/rig/OUTPUT/CH_RABBID-meshExport.v000.abc"
+    savePath = "E:/dev_workspace/TEST/CH_RABBID-lookdev.v003.blend"
+    execute_in_blender(asset, abcPath, savePath)
