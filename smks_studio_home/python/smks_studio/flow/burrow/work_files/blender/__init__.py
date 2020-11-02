@@ -48,7 +48,11 @@ class BlenderWork(Work):
 
         job.set_progress(0, 100, "Initialize")
 
-        bpy.ops.object.select_all(action='SELECT')
+        for obj in bpy.data.objects:
+            try:
+                obj.select = True
+            except AttributeError:
+                obj.select_set(True)
         bpy.ops.object.delete(use_global=False, confirm=False)
 
         bpy.context.scene.sequence_editor.use_cache_final = False
