@@ -114,7 +114,7 @@ class PluginEnvironment(flow.Object):
     def add_environment_path(key, value):
         if os.environ.get(key):
             value = ';'.join((os.environ[key], value))
-            if len(value) > 2500:
+            if len(value) > 2800:
                 logging.getLogger("kabaret.smks_studio").error("Cannot set %s with %s\nThe value is too long" % (key, value))
             else:
                 os.environ[key] = value
@@ -310,22 +310,17 @@ class Environment(flow.Object):
         install_path = None
         for path in self.get_install_paths():
             path = os.path.join(path, self.executable_name())
-            logger.debug('   ' + path)
             found = glob.glob(path)
             if found:
                 logger.debug('    Found!')
                 install_path = found[0]
                 break
-            logger.debug('    Missing.')
-
         for path in self.get_install_paths():
-            logger.debug('   ' + path)
             found = glob.glob(path)
             if found:
                 logger.debug('    Found!')
                 install_path = found[0]
                 break
-            logger.debug('    Missing.')
 
         if install_path is None:
             if self.DEFAULT_INSTALL_PATH:
