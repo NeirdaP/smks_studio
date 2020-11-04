@@ -1219,7 +1219,7 @@ class File(Versionable, FileMixin):
     def local_file_is_outadated(self):
         local_date = File.file_modification_date(self.local_file.get())
         remote_date = File.file_modification_date(self.original_path())
-        return remote_date - local_date > 30
+        return remote_date - local_date > 60
 
     def is_local(self):
         if os.path.exists(self.local_file.get()):
@@ -1597,8 +1597,7 @@ class CreateFolderAction(flow.Action):
         self.message.set('Creating Path %r' % (self._folder.path()))
         self._folder.path_ensure_exists()
         self.message.set('Path created')
-
-        self._folder.exists.touch()        
+        self._folder.touch()
         return self.get_result(close=True)
 
 

@@ -102,6 +102,7 @@ class AfterFXScript(File):
         import subprocess
         import tempfile
         import json
+        import shutil
         import logging
         import codecs
         from smks_studio.flow.organ.organ_procs import afterfx
@@ -110,11 +111,12 @@ class AfterFXScript(File):
         worker_path =  os.path.abspath(str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')))
         exe_path = self.edit._get_executable('')
 
-        output_path = tempfile.NamedTemporaryFile(delete=False).name.replace('\\', '/')
-        error_path = tempfile.NamedTemporaryFile(delete=False).name.replace('\\', '/')
+        output_path = tempfile.NamedTemporaryFile(prefix='KabaretAfterLog', suffix='.log', delete=False).name.replace('\\', '/')
+        error_path = tempfile.NamedTemporaryFile(prefix='KabaretAfterLog', suffix='.log', delete=False).name.replace('\\', '/')
+        result_path = tempfile.NamedTemporaryFile(prefix='KabaretAfterResult', suffix='.aep', delete=False).name.replace('\\', '/')
 
         js_script_path = js_script_path.replace('\\', '/')
-        paths = [self.path(), js_script_path, output_path, error_path]
+        paths = [result_path, js_script_path, output_path, error_path]
         paths = [os.path.abspath(path).replace('\\', '/') for path in paths]
         args = paths + list(args)
         args = ', '.join(["'%s'" % a for a in args])
@@ -129,6 +131,8 @@ class AfterFXScript(File):
                                         timeout=timeout)
         except:
             return_code = -1
+
+        shutil.copy(result_path, self.path())
 
         try:
             self._handle_error(error_path, return_code)
@@ -199,8 +203,11 @@ class AfterFXScript(File):
             os.makedirs(self.path_dirname())
         except OSError:
             pass
+        with open(self.path(), 'w'):
+            pass
+
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
-        timeout = 15+len(inputs)*3.5
+        timeout = 25+len(inputs)*3.5
         self.call_afterfx_worker_with_timeout(js_script_path, timeout,
                                               self.main_comp_name(), json.dumps(settings), json.dumps(inputs))
         self.add_to_versioning()
