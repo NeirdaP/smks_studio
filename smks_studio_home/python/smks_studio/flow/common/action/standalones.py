@@ -57,7 +57,7 @@ class OpenEmptyMayapyAction(OpenEmptyMayaAction):
             return
         env = self.get_environment_dict(button)
 
-        command_args = ['cmd', '/C'] + command_args
+        command_args = ['start', 'cmd', '/K'] + command_args
 
         try:
             si = subprocess.STARTUPINFO()
