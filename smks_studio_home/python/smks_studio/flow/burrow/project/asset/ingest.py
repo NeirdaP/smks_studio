@@ -93,7 +93,7 @@ class IngestTask(AssetProductTask):
 
     def __init__(self, parent, name):
         super(IngestTask, self).__init__(parent, name)
-        self.textures_lib_path = self.root().project().common_resources.library.textures_lib.path()
+        self.textures_lib = self.root().project().common_resources.library.textures_lib
 
     def available_product_types(self):
         return [IngestFolderProduct]
@@ -221,23 +221,23 @@ class IngestTask(AssetProductTask):
                         assets = dict()
                         for name in assets_map.mapped_names():
                             assets[name.upper()] = name
+                    path = os.path.join(lib_root, path)
+                    if not os.path.isfile(path):
+                        path = path.replace('_lnf.', '.')
+                    map_name = os.path.basename(path)
+
                     try:
                         surfacing = assets_map.get_mapped(assets[asset_name.upper()]).get_task('Surfacing')
                     except (KeyError, ValueError):
-                        path = os.path.join(lib_root, path)
                         if os.path.isfile(path):
-                            dst = os.path.join(self.textures_lib_path, os.path.basename(path))
-                            shutil.copyfile(path, dst)
-                            path = dst
+                            path = self.textures_lib.add_file(path, asset_name)
+                            dependencies.add(path)
                     else:
-                        map_name = splitted_path[-1]
                         for product in surfacing.outputs.mapped_items():
                             new_path = ''
                             if isinstance(product, TexturesFolderProduct):
                                 if product.files_list.has_key(map_name):
                                     new_path = product.files_list.get_key(map_name)
-                                if product.files_list.has_key(map_name.replace('_lnf.', '.')):
-                                    new_path = product.files_list.get_key(map_name.replace('_lnf.', '.'))
                             if new_path:
                                 path = new_path
                                 dependencies.add(product)
@@ -299,11 +299,6 @@ class IngestTask(AssetProductTask):
             source_folder = self.source_folder.get()
         else:
             self.source_folder.set(source_folder)
-
-        try:
-            os.makedirs(self.textures_lib_path)
-        except OSError:
-            pass
 
         found_files = dict()
         textures_product = None
@@ -381,7 +376,10 @@ class IngestTask(AssetProductTask):
         if lookdev_task and assignment_file:
             assignment_maps, lookdev_dependencies = self.list_dependencies_from_assignment_file(assignment_file)
             for dependency in lookdev_dependencies:
-                lookdev_task.inputs.add_input_from_product(dependency)
+                if isinstance(dependency, str):
+                    lookdev_task.inputs.add_input_from_file(dependency)
+                else:
+                    lookdev_task.inputs.add_input_from_product(dependency)
             try:
                 lookdev_task.inputs.add_input_from_file(assignment_file, priority=20, copy=True)
             except ValueError:
@@ -401,6 +399,7 @@ class IngestTask(AssetProductTask):
                     break
             if not lookdev_work:
                 lookdev_work = lookdev_task.works.add_work_from(input, BlenderLookdevWork)
+                lookdev_work.main_source.set(input)
 
             setup_work.initialize(force=True,
                                   do_publish=True,

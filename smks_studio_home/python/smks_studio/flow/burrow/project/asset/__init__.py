@@ -7,6 +7,7 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
+from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_kabaret.flow import SmksObject, SmksAction
@@ -111,6 +112,7 @@ class Asset(TasksGroupTask):
     FOLDER = 'assets'
     TYPE = ASSET_TYPE
 
+    source_name = flow.Param('').ui(hidden=True)
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=150, expanded=True)
@@ -142,6 +144,7 @@ class PropTask(Asset):
     ASSET_TYPE = 'Prop'
     ASSET_SHORT_TYPE = 'PR'
     FOLDER = 'PROPS'
+    LONG_TYPE = ASSET_TYPE
 
     TYPE = ASSET_TYPE
 
@@ -150,6 +153,7 @@ class CharTask(Asset):
     ASSET_TYPE = 'Char'
     ASSET_SHORT_TYPE = 'CH'
     FOLDER = 'CHARS'
+    LONG_TYPE = 'Character'
 
     TYPE = ASSET_TYPE
 
@@ -166,6 +170,7 @@ class CamTask(Asset):
     ASSET_TYPE = 'Cam'
     ASSET_SHORT_TYPE = 'CAM'
     FOLDER = 'CAMS'
+    LONG_TYPE = 'Camera'
 
     TYPE = ASSET_TYPE
 
@@ -262,6 +267,8 @@ class SyncWithProdTracker(SmksAction):
                 asset_object = self._assets.get_mapped(name)
 
             asset_object._prod_tracker_id.set(asset['id'])
+            if asset['data']:
+                asset_object.source_name.set(asset['data']['source_name'])
             tasks = prod_tracker.get_asset_tasks(asset)
 
             for task in tasks:
@@ -275,6 +282,7 @@ class SyncWithProdTracker(SmksAction):
                     task_object = asset_object.tasks.get_mapped(task_name)
                 task_object._prod_tracker_id.set(task['id'])
                 asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+                # asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
 
                 task_object.assigned.update_from_prod_tracker()
                 task_object.status.set(prod_tracker.get_task_status(task))
@@ -315,12 +323,54 @@ class SyncWithProdTracker(SmksAction):
         ui['icon'] = prod_tracker.ICON
 
 
+class AssetsChoices(SmksMultiChoice):
+
+    _assets = flow.Parent(2)
+
+    def choices(self):
+        return self._assets.mapped_names()
+
+
+class IngestAssets(SmksAction):
+
+    _assets = flow.Parent()
+
+    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\ORIGINAL_S4\assets")\
+        .ui(editor="path", mode="d")
+    assets = flow.Param([], AssetsChoices)
+
+    DEFAULT_MESSAGE = "Update Asset from receptions"
+    OK = 'Ingest'
+
+    def process(self):
+        import time
+
+        max = len(self.assets.get())
+        for i, asset_name in enumerate(self.assets.get()):
+            logging.getLogger("kabaret.smks_studio").info("Asset Ingesting %d/%d \nprogress:%s" % (i+1, max, 100*i/max))
+            asset = self._assets.get_mapped(asset_name)
+            try:
+                ingest = asset.get_task("Ingest")
+            except flow.MappedNameError:
+                pass
+            else:
+                name = asset.source_name.get() or asset.name()
+                ingest.ingest_folder.source_folder.set(os.path.join(self.source_folder.get(), asset.LONG_TYPE + 'S', name))
+                ingest.ingest_folder.run(ingest.ingest_folder.OK)
+                time.sleep(5)
+
+    def run(self, button):
+        import threading
+        threading.Thread(target=self.process).start()
+
+
 class Assets(Tasks):
     ICON = 'bank'
     TYPE = "Bank Production"
 
     settings = flow.Child(AssetsSettings)
     edit_settings = flow.Child(GoToSettings)
+    ingest = flow.Child(IngestAssets)
     add_task = copy_child(Tasks.add_task).ui(label="Add Asset")
     sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
 

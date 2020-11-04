@@ -1,4 +1,5 @@
-import getpass
+import os
+import shutil
 
 from kabaret import flow
 
@@ -75,7 +76,20 @@ class ProductsReferences(SmksMap):
 
 
 class TexturesLib(Folder):
-    pass
+
+    files = flow.HashParam()
+
+    def add_file(self, source_path, subfolder):
+        destination_dir = os.path.join(self.path(), subfolder)
+        try:
+            os.makedirs(destination_dir)
+        except OSError:
+            pass
+        basename = os.path.basename(source_path)
+        destination = os.path.join(destination_dir, basename)
+        shutil.copyfile(source_path, destination)
+        self.files.set_key(os.path.relpath(destination, self.path()), source_path)
+        return destination
 
 
 class Library(SmksObject, FolderMixin):
