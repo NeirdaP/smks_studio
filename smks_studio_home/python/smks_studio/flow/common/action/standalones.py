@@ -57,7 +57,7 @@ class OpenEmptyMayapyAction(OpenEmptyMayaAction):
             return
         env = self.get_environment_dict(button)
         for key in list(env):
-            if 'python' in key.lower():
+            if 'python' in key.lower() and key != "PYTHONPATH":
                 del env[key]
 
         command_args = ['start'] + command_args
