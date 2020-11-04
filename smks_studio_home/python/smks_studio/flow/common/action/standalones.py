@@ -56,19 +56,12 @@ class OpenEmptyMayapyAction(OpenEmptyMayaAction):
         if command_args is None:
             return
         env = self.get_environment_dict(button)
+        for key in list(env):
+            if 'python' in key.lower():
+                del env[key]
 
-        command_args = ['start', 'cmd', '/K'] + command_args
-
-        try:
-            si = subprocess.STARTUPINFO()
-            si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
-        except (AttributeError, NameError):
-            popen = subprocess.Popen(command_args, env=env, shell=True)  # Not windows
-        else:
-            try:
-                popen = subprocess.Popen(command_args, env=env, startupinfo=si, shell=True)
-            except OSError as e:
-                popen = subprocess.Popen(command_args, env=env, shell=True)
+        command_args = ['start'] + command_args
+        popen = subprocess.Popen(command_args, env=env, shell=True)
 
         if self.TRACK_PROCESS:
             self.popen = popen
