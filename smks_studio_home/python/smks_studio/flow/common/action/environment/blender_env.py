@@ -284,9 +284,6 @@ class BlenderEnvironment(Environment):
     def executable_name(self):
         return 'blender.exe'
 
-    def get_blender_exe(self):
-        return os.path.abspath(os.path.join(self.install_path.get(), 'blender.exe'))
-
     def setup_python_path(self):
         import sys
         import socket  # socket is imported from native Lib
@@ -315,7 +312,7 @@ class BlenderEnvironment(Environment):
 
     def setup_editor_variable(self, for_rendering):
         super(BlenderEnvironment, self).setup_editor_variable(for_rendering)
-        self._env['BLENDER'] = self.get_blender_exe()
+        self._env['BLENDER'] = self.find_exe()
 
     def setup(self, context, for_rendering):
         self.setup_python_path()

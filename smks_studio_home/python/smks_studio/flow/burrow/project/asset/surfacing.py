@@ -14,11 +14,11 @@ class SurfacingTask(AssetProductTask):
 
     _asset = flow.Parent(2)
 
+    def available_product_types(self):
+        return [TexturesFolderProduct]
+
     def get_default_product_type(self):
         return TexturesFolderProduct
 
     def get_default_product_name(self):
-        try:
-            return "%s-TexturesMap" % self._group.files_prefix()
-        except AttributeError:
-            return "%s-TexturesMap" % self._group.name()
+        return self._group.name()

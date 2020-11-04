@@ -273,9 +273,9 @@ class ProductTask(Task):
 
     def get_default_product_name(self):
         try:
-            return "%s-%s" % (self._group.files_prefix(), self.name())
+            return self._group.files_prefix()
         except AttributeError:
-            return "%s-%s" % (self._group.name(), self.name())
+            return self._group.name()
 
     def get_thumbnail_path(self):
         names = self.references.mapped_names()
