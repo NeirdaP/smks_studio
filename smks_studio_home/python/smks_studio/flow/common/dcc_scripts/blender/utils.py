@@ -183,3 +183,133 @@ def append_blender_objects(blender_path, destination_scene=None):
         destination_scene.collection.objects.link(obj)
 
     return data_dst.objects
+
+
+def create_collection(collectionName, parent=None, objects=None):
+    """
+    Create a collection if doesn't exists
+
+    Args:
+        collectionName (str): the collection name to create.
+        parent (blender object): a collection to link inside
+    Returns:
+        blender object: the collection
+    """
+    try:
+        collection = bpy.data.collections[collectionName]
+    except KeyError:
+        collection = bpy.data.collections.new(collectionName)
+        if parent:
+            parent.children.link(collection)
+        else:
+            bpy.context.scene.collection.children.link(collection)
+    if objects:
+        for object in objects:
+            collection.objects.link(object)
+    return collection
+
+
+def find_layer_collection(col_name, layer_col=None):
+    """find recursively layer collection by collection
+
+    Args:
+        col_name (str): collection name
+        layer_col (layerCollection, optional): the layer collection to start
+            research. Defaults to None.
+    Returns:
+        layerCollection: the layer collection found
+    """
+    if not layer_col:
+        layer_col = bpy.context.view_layer.layer_collection
+
+    if layer_col.name == col_name:
+        return layer_col
+
+    for layer in layer_col.children:
+        col = find_layer_collection(col_name, layer_col=layer)
+        if col:
+            return col
+
+
+def set_active_collection(colName):
+    """Set active collection
+
+    Args:
+        colName (str): the collection name to set active.
+    Returns:
+        blender object: the collection or None if failed.
+    """
+    layer_col = find_layer_collection(colName)
+    bpy.context.view_layer.active_layer_collection = layer_col
+    return layer_col
+
+
+def link_obj_to_collection(objName, collectionName):
+    """
+    simply link object [objName] to collection [collectionName]
+
+    Args:
+        objName (str): object name
+        collectionName (str) : collection name
+    """
+    collectionName.objects.link(objName)
+
+
+def list_all_meshes():
+    """
+    List all meshes in scene to meshList, except the ones from the lookdev base scene
+    """
+    meshList = []
+
+    for asset in bpy.context.scene.objects:
+        if asset.type == 'MESH':
+            if 'CAM_LOOKDEV_TURN' in str(asset):
+                continue
+
+            meshList.append(asset)
+
+        if asset.name == 'WORLD':
+            meshList.append(asset)
+
+    return meshList
+
+
+def save_scene(filePath):
+    """
+    save scene as new version.
+    save as .v000 if does not exists
+    """
+    bpy.ops.wm.save_as_mainfile(filepath=filePath)
+
+
+def set_object_as_current(obj):
+    """
+    set current object as active and force its selection
+    """
+    activeObject = bpy.context.view_layer.objects.active = obj
+    activeObject.select_set(state=True)
+
+
+def reset_transforms():
+    """
+    reset selected object translate, rotate and scale transforms
+    """
+    bpy.ops.object.location_clear(clear_delta=False)
+    bpy.ops.object.rotation_clear(clear_delta=False)
+    bpy.ops.object.scale_clear(clear_delta=False)
+
+
+def remove_all():
+    for obj in bpy.data.objects:
+        try:
+            obj.select = True
+        except AttributeError:
+            obj.select_set(True)
+    bpy.ops.object.delete(use_global=False, confirm=False)
+
+
+def get_root_object():
+    root = bpy.data.objects[0]
+    while root.parent and root.parent.name:
+        root = root.parent
+    return root
