@@ -51,6 +51,7 @@ class Launchers(SmksObject):
     make_tx = flow.Child(MakeTXAction).ui(group='Others')
     make_tx_ui = flow.Child(MakeTXUIAction).ui(group='Others')
     open_library = flow.Child(OpenLibraryBrowserAction).ui(group='Others')
+    mayapy = flow.Child(OpenEmptyMayapyAction).ui(group='Others')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')

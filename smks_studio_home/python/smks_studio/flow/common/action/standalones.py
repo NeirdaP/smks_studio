@@ -42,6 +42,38 @@ class OpenEmptyMayaAction(MayaEdit):
         return None
 
 
+class OpenEmptyMayapyAction(OpenEmptyMayaAction):
+
+    ICON = 'mayapy'
+
+    def _get_executable(self, button):
+        executable = super(OpenEmptyMayapyAction, self)._get_executable(button)
+        return executable.replace('maya.', 'mayapy.')
+
+    def execute(self, button):
+        import subprocess
+        command_args = self._get_command_args(button)
+        if command_args is None:
+            return
+        env = self.get_environment_dict(button)
+
+        command_args = ['cmd', '/C'] + command_args
+
+        try:
+            si = subprocess.STARTUPINFO()
+            si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
+        except (AttributeError, NameError):
+            popen = subprocess.Popen(command_args, env=env, shell=True)  # Not windows
+        else:
+            try:
+                popen = subprocess.Popen(command_args, env=env, startupinfo=si, shell=True)
+            except OSError as e:
+                popen = subprocess.Popen(command_args, env=env, shell=True)
+
+        if self.TRACK_PROCESS:
+            self.popen = popen
+
+
 class OpenEmptyRumbaAction(RumbaEdit):
     _empty_maya_context = flow.Child(EmptyMayaContext)
 
