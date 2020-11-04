@@ -1,7 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-
+import bpy
 
 
 def find_material_output_node(material):
