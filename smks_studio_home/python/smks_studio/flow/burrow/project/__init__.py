@@ -12,7 +12,8 @@ from smks_studio.flow.common.task.tasks import Tasks, AddTask
 from smks_studio.flow.common.product import Product
 
 from smks_studio.flow.common.file.blender import BlenderScene
-from smks_studio.flow.common.file.path import PathMixin
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.file import Folder
 
 from .shot import Shots
 from .asset import Assets
@@ -34,10 +35,12 @@ def register_products():
     from ..products.blender.surfacing import BlenderSurfacing
     from ..products.maya.actor_anim import MayaActorAnim
     from ..products.alembic.baked import AlembicBaked
+    from ..products.images import TexturesFolderProduct
 
     ProductTask.register_product_file_class(BlenderSurfacing)
     ProductTask.register_product_file_class(MayaActorAnim)
     ProductTask.register_product_file_class(AlembicBaked)
+    ProductTask.register_product_file_class(TexturesFolderProduct)
 
 
 class Productions(Tasks):
@@ -71,11 +74,21 @@ class ProductsReferences(SmksMap):
         return Product.ref_type()
 
 
-class CommonResources(SmksObject, PathMixin):
+class TexturesLib(Folder):
+    pass
+
+
+class Library(SmksObject, FolderMixin):
+    ICON = 'folder'
+    textures_lib = flow.Child(TexturesLib)
+
+
+class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
 
     lookdev_render_set = flow.Child(BlenderScene)
+    library = flow.Child(Library)
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()

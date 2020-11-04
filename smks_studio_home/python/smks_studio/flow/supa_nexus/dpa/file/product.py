@@ -105,7 +105,10 @@ class AvailableProductType(flow.values.ChoiceValue):
 
         if not self.choices_dict:
             self.choices_dict = dict((titlelized(type.__name__), type) for type in self._work.available_product_types())
-        return self.choices_dict[self.get()]
+        try:
+            return self.choices_dict[self.get()]
+        except KeyError:
+            return None
 
 
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
@@ -236,7 +239,7 @@ class FolderProduct(BaseProduct):
 class AddProductAction(SmksAction):
 
     _products = flow.Parent()
-    _work = flow.Parent(2)
+    _task = flow.Parent(2)
     _group = flow.Parent(4)
 
     type = flow.Param('', AvailableProductType).watched()
@@ -250,21 +253,14 @@ class AddProductAction(SmksAction):
         self.filename.set('')
 
     def allow_context(self, context):
-        if self.type.get():
-            try:
-                default = "%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY)
-            except AttributeError:
-                default = "%s-%s" %(self._work.name(), self.type.get_type().FAMILY)
-            self.filename.set_default_value(default)
-            self.filename.set(default)
+        self.child_value_changed(self.type)
         return super(AddProductAction, self).allow_context(context)
 
     def child_value_changed(self, child_value):
-        if self.type.get():
-            try:
-                default = "%s-%s" % (self._work.files_prefix(), self.type.get_type().FAMILY)
-            except AttributeError:
-                default = "%s-%s" %(self._work.name(), self.type.get_type().FAMILY)
+        object_type = self.type.get_type()
+        if object_type:
+            basename = self._task.get_default_product_name()
+            default = "%s_%s" % (basename, object_type.FAMILY)
             self.filename.set_default_value(default)
             self.filename.set(default)
 
@@ -273,7 +269,7 @@ class AddProductAction(SmksAction):
             return
         self._products.add(self.filename.get(), self.type.get_type())
         self._products.touch()
-        self._work.touch()
+        self._task.touch()
 
 
 class Products(flow.Map, FolderMixin):
