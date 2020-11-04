@@ -148,7 +148,7 @@ class KitsuClient(ProdTrackerClient):
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
 
-    def add_previews(self, task, preview_files, is_main_preview=False):
+    def add_previews(self, task, preview_files, is_main_preview=False, status=None):
         import tempfile
         from smks_studio.utils.file import is_video
         from smks_studio.flow.common.file.video import ConvertVideo
@@ -175,7 +175,11 @@ class KitsuClient(ProdTrackerClient):
 
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
-        task_status = task['task_status_id']
+
+        if status:
+            task_status = self.get_status_by_name(status)
+        else:
+            task_status = task['task_status_id']
         comment = "Post new previews from files:\n%s" % "\n * ".join([''] + filtered_files)
         comment = gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=list(filtered_files))
 

@@ -198,12 +198,12 @@ class References(flow.Map, FolderMixin):
             if task_id:
                 prod_tracker.add_preview(task_id, reference.path())
 
-    def add_references_from_file(self, paths, overwrite_existing=False, update_prod_tracker=False):
+    def add_references_from_file(self, paths, overwrite_existing=False, update_prod_tracker=False, status=None):
         if update_prod_tracker:
             prod_tracker = self.root().project().production_tracker_client()
             task_id = self._task._prod_tracker_id.get()
             if task_id:
-                prod_tracker.add_previews(task_id, paths)
+                prod_tracker.add_previews(task_id, paths, status=status)
                 self.update_prod_tracker_references()
                 return
 

@@ -118,7 +118,7 @@ class IngestTask(AssetProductTask):
                     else:
                         handled[file_path] = ["Update Kitsu"]
             if references:
-                reference_task.references.add_references_from_file(references, True, True)
+                reference_task.references.add_references_from_file(references, True, True, status="Supervisor review")
                 return reference_task
         return None
 
