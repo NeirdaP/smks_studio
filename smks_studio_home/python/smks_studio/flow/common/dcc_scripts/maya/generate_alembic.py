@@ -75,6 +75,7 @@ def createNewHierarchy(assetGroup):
 
     return cmds.ls(newWorldGroup, long=True)[0]
 
+
 def cleanAssetFromList(assetList):
     """
     CLeaning process on every asset from the input list.
@@ -85,8 +86,14 @@ def cleanAssetFromList(assetList):
     - freeze transforms
     """
     for asset in assetList:
+
         cmds.delete(asset, constructionHistory=True)
         cmds.xform(asset, pivots=[0, 0, 0], worldSpace=True)
+
+        for att in ['translate', 'rotate', 'scale']:
+            for axe in ['X', 'Y', 'Z']:
+                cmds.delete('{0}.{1}{2}'.format(asset, att, axe), inputConnectionsAndNodes=True)
+
         cmds.makeIdentity(
             asset,
             apply=True,
@@ -107,7 +114,7 @@ def listAllMsh():
     for shape in cmds.ls(type='mesh'):
         transformList = cmds.listRelatives(shape, parent=True, fullPath=True)
         for rel in transformList:
-            if not rel.startswith('msh_') and not '_msh_' in rel:
+            if rel.startswith('msh_') and not '_msh_' in rel:
                 continue
             if '_shape' in rel:
                 continue
@@ -186,8 +193,8 @@ def generateAlembic(asset_name, objects, path):
     cleanAssetFromList(meshList)
 
     assetGroup = createAssetGroup(asset_name)
-    createNewHierarchy(assetGroup)
-    moveGeo(assetGroup)
+    worldGroup = createNewHierarchy(assetGroup)
+    moveGeo(worldGroup)
     exportAlembicToPath(path, assetGroup)
 
 
