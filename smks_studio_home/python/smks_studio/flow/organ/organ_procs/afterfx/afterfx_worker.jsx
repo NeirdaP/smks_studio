@@ -5,7 +5,8 @@ Date.now||(Date.now=function(){return(new Date).getTime()}),Date.prototype.toISO
 function error(message)
 {
     alert(message);
-    progress_dialog.close();
+    if (progress_dialog)
+        progress_dialog.close();
     app.exitCode = 2;
     throw new Error(message);
 }
@@ -15,9 +16,18 @@ if (typeof(args) === "undefined")
 }
 app.beginSuppressDialogs();
 
-var progress_dialog = new Window("palette{text:'Kabaret Processing...',bounds:[100,100,580,140]," +
+var progress_dialog = null;
+try{
+    var progress_dialog = new Window("palette{text:'Kabaret Processing...',bounds:[100,100,580,140]," +
                                          "progress: Progressbar{bounds:[20,10,460,30] , minvalue:0, maxvalue:100}};" );
+}
+catch(e){
+    stderr.writeln(e.toString());
+}
+
 function progress(value) {
+    if (!progress_dialog)
+        return;
     progress_dialog.progress.value = value;
     if (value > 98)
     {
@@ -37,7 +47,7 @@ var stderr = new File(args[3]) ;
 stdout.open("w");
 stderr.open("w");
 
-function err(errString) { stderr.writeln(errString); progress_dialog.close();}
+function err(errString) { stderr.writeln(errString); if (progress_dialog) progress_dialog.close();}
 app.onError = err;
 
 var current_project_file = null;
@@ -129,7 +139,8 @@ if (!app.exitAfterLaunchAndEval)
 args = [args[1]].concat(args.slice(4, args.length))
 $.evalFile(script_file);
 progress(100);
-progress_dialog.close();
+if (progress_dialog)
+        progress_dialog.close();
 stdout.close();
 stderr.close();
 app.endSuppressDialogs(false);
