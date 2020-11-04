@@ -19,6 +19,7 @@ from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .setup import SetupTask
 from .surfacing import SurfacingTask
+from .lookdev import LookdevTask
 
 
 class IngestAction(ActionMirror):
@@ -127,6 +128,9 @@ class Asset(TasksGroupTask):
     def available_task_types(self):
         return {
             AssetProductTask.TYPE: AssetProductTask,
+            SurfacingTask.TYPE: SurfacingTask,
+            SetupTask.TYPE: SetupTask,
+            LookdevTask.TYPE: LookdevTask,
             IngestTask.TYPE: IngestTask
         }
 

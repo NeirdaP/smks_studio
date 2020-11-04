@@ -91,6 +91,10 @@ class IngestTask(AssetProductTask):
     works = copy_child(AssetProductTask.works).ui(hidden=True)
     outputs = flow.Child(IngestOutputs).ui(hidden=True)
 
+    def __init__(self, parent, name):
+        super(IngestTask, self).__init__(parent, name)
+        self.textures_lib_path = self.root().project().common_resources.library.textures_lib.path()
+
     def available_product_types(self):
         return [IngestFolderProduct]
 
@@ -202,6 +206,63 @@ class IngestTask(AssetProductTask):
                 handled[ani_input].append(baked_product.file.path())
         return setup_task, setup_work, setup_product, baked_product
 
+    def _list_dependencies_from_data(self, lib_root, data_path, data, maps, dependencies, assets=None):
+        import shutil
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+
+        for key, value in data.items():
+            if key == 'map':
+                assets_map = self.root().project().assets
+                path = value
+                if '/' in value:
+                    splitted_path = path.split('/')
+                    asset_name = splitted_path[2]
+                    if not assets:
+                        assets = dict()
+                        for name in assets_map.mapped_names():
+                            assets[name.upper()] = name
+                    try:
+                        surfacing = assets_map.get_mapped(assets[asset_name.upper()]).get_task('Surfacing')
+                    except (KeyError, ValueError):
+                        path = os.path.join(lib_root, path)
+                        if os.path.isfile(path):
+                            dst = os.path.join(self.textures_lib_path, os.path.basename(path))
+                            shutil.copyfile(path, dst)
+                            path = dst
+                    else:
+                        map_name = splitted_path[-1]
+                        for product in surfacing.outputs.mapped_items():
+                            new_path = ''
+                            if isinstance(product, TexturesFolderProduct):
+                                if product.files_list.has_key(map_name):
+                                    new_path = product.files_list.get_key(map_name)
+                                if product.files_list.has_key(map_name.replace('_lnf.', '.')):
+                                    new_path = product.files_list.get_key(map_name.replace('_lnf.', '.'))
+                            if new_path:
+                                path = new_path
+                                dependencies.add(product)
+                                break
+                maps[data_path+'/'+key] = path
+            elif isinstance(value, dict):
+                self._list_dependencies_from_data(lib_root, data_path+'/'+key, value,
+                                                  maps, dependencies, assets)
+            elif isinstance(value, list):
+                for i, sub_value in enumerate(value):
+                    if isinstance(sub_value, dict):
+                        self._list_dependencies_from_data(lib_root, data_path+'/'+key+'/%d' % i, sub_value,
+                                                          maps, dependencies, assets)
+
+    def list_dependencies_from_assignment_file(self, file_path):
+        import json
+
+        lib_root = os.path.realpath(file_path + '/../../../../..')
+        maps = dict()
+        dependencies = set()
+        with open(file_path) as fp:
+            data = json.load(fp)
+            self._list_dependencies_from_data(lib_root, '', data, maps, dependencies)
+        return maps, dependencies
+
     def _ingest_surfacing_sub_folder(self, root, files, textures_product, handled, copies_to_process, progress_visitor):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
@@ -234,11 +295,15 @@ class IngestTask(AssetProductTask):
         import shutil
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 
-
         if not source_folder:
             source_folder = self.source_folder.get()
         else:
             self.source_folder.set(source_folder)
+
+        try:
+            os.makedirs(self.textures_lib_path)
+        except OSError:
+            pass
 
         found_files = dict()
         textures_product = None
@@ -298,13 +363,6 @@ class IngestTask(AssetProductTask):
                     if file_path not in found_files:
                         found_files[file_path] = []
 
-        if textures_product:
-            logger.info("Make Textures Product %s\nprogress:70" % textures_product.path())
-            textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
-            if setup_task:
-                setup_task.inputs.add_input_from_product(textures_product)
-            lookdev_task.inputs.add_input_from_product(textures_product)
-
         step = 0
         max_step = len(copies_to_process)
         for source, destination in copies_to_process:
@@ -312,7 +370,18 @@ class IngestTask(AssetProductTask):
             logger.info("Copy %s\nprogress:%s" % (source, 70 + 20 * step / max_step))
             shutil.copyfile(source, destination)
 
+        if textures_product:
+            logger.info("Make Textures Product %s\nprogress:70" % textures_product.path())
+            textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
+            if setup_task:
+                setup_task.inputs.add_input_from_product(textures_product)
+            lookdev_task.inputs.add_input_from_product(textures_product)
+
+        assignment_maps = dict()
         if lookdev_task and assignment_file:
+            assignment_maps, lookdev_dependencies = self.list_dependencies_from_assignment_file(assignment_file)
+            for dependency in lookdev_dependencies:
+                lookdev_task.inputs.add_input_from_product(dependency)
             try:
                 lookdev_task.inputs.add_input_from_file(assignment_file, priority=20, copy=True)
             except ValueError:
@@ -360,6 +429,15 @@ class IngestTask(AssetProductTask):
                 handled_list.append(" * <span style=\"color:#ef5566\">Lookdev was not created</span>")
             if not references:
                 handled_list.append(" * <span style=\"color:#ef5566\">References/Thumbnails not found</span>")
+
+            if assignment_maps:
+                handled_list.append('\n\n * Assignment json dependencies:')
+                handled_files = "\n\t * " + "\n\t * ".join((
+                    "%s = %s" % (key, map) if ('/' in map or '\\' in map) and os.path.isfile(map)
+                    else "<span style=\"color:#ef5566\">%s = %s</span>" % (key, map)
+                    for key, map in assignment_maps.items()
+                ))
+                handled_list.append(handled_files)
 
             prod_tracker.post_task_comment(
                 prod_id,
