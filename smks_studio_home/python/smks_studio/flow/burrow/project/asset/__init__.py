@@ -335,7 +335,7 @@ class IngestAssets(SmksAction):
 
     _assets = flow.Parent()
 
-    source_folder = flow.Param("//192.168.1.203/ftpubisoftanima/ubisoft/From_Ubisoft/ORIGINAL_S4/assets")\
+    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\ORIGINAL_S4\assets")\
         .ui(editor="path", mode="d")
     assets = flow.Param([], AssetsChoices)
 
