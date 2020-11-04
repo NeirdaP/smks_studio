@@ -69,6 +69,8 @@ class DiskInput(BaseInput):
         ".png": "image",
         ".tx": "image",
         ".jpg": "image",
+        ".tif": "image",
+        ".tiff": "image",
         ".psd": "photoshop",
         ".abc": "alembic",
         ".blend": "blender"

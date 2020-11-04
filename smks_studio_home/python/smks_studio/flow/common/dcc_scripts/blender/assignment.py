@@ -79,7 +79,7 @@ def add_smooth_value_attribute(obj, smoothValue):
     obj.data["smooth"] = smoothValue
 
 
-def make_shader_from_json(json_path):
+def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
     with open(json_path) as reader:
         data = json.load(reader)
 
@@ -100,7 +100,8 @@ def make_shader_from_json(json_path):
     for shader_name, shader in data["shaders"].items():
         # RECUPERATION DU NOM DE LA SHAPE GEO
         # RECUPERATION DU 'material_name'
-        material = bpy.data.materials.new(shader['material_name'])
+        material_name = shader['material_name'].replace('shd_', 'MAT_')
+        material = bpy.data.materials.new("%s%s%s" % (material_prefix, material_name, material_suffix))
         material.use_fake_user = True
         output, shader_nodes = shading.find_material_output_node(material)
         shader_node = shader_nodes[0]
@@ -131,7 +132,9 @@ def make_shader_from_json(json_path):
                 # TODO:
                 pass
             elif texture['channel'] == "specularColor":
-                spec_tex = create_and_connect_texture(texture['map'], material, shader_node, "Specular", 'Non-Color')
+                # NOTE: do not use spec
+                # spec_tex = create_and_connect_texture(texture['map'], material, shader_node, "Specular", 'Non-Color')
+                pass
             elif texture['channel'] == "opacity":
                 opacity_tex = create_and_connect_texture(texture['map'], material, shader_node, "Alpha", 'Non-Color')
 
@@ -140,12 +143,12 @@ def make_shader_from_json(json_path):
         # Mise de la nouvelle valeur de roughness dans le shader
         if attributes:
             roughness = attributes.get('roughness')
-            if roughness:
+            if roughness is not None:
                 shader_node.inputs["Roughness"].default_value = (1-roughness)
             specular = attributes.get('specularWeight')
             if specular is not None:
                 shader_node.inputs["Specular"].default_value = specular
 
             diffuse = attributes.get('diffuseColor')
-            if diffuse:
+            if diffuse is not None:
                 shader_node.inputs["Base Color"].default_value = diffuse
