@@ -130,6 +130,18 @@ def set_shader_color(material, shader_node, input_name, color, weight=1.0):
     pass
 
 
+def add_smooth_value_attribute(obj, smoothValue):
+    """
+    Add the smooth value [smoothValue] to every object
+
+    Args:
+        obj (str) : blender object
+        smoothValue (int) : smooth to apply to the object
+    """
+    obj["smooth"] = smoothValue
+    obj.data["smooth"] = smoothValue
+
+
 def make_shader_from_json(json_path):
     # open(path) -> file object
     with open(json_path) as reader:
@@ -144,6 +156,7 @@ def make_shader_from_json(json_path):
                 print("Cannot find %r" % obj_name)
             else:
                 sub_surf_modifier = obj.modifiers.new("BaseSmooth", "SUBSURF")
+                add_smooth_value_attribute(obj, sub_surf_modifier)
                 sub_surf_modifier.levels = smooth['smooth_level']
                 sub_surf_modifier.render_levels = smooth['smooth_level']
 
