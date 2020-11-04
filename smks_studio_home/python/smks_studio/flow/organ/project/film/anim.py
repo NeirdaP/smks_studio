@@ -987,6 +987,7 @@ class OpenBlastAction(flow.Action):
         return False
 
     def run(self, button):
+        self._anim_parent.blast.play.version.set("VALID")
         self._anim_parent.blast.play.run(button)
 
 
