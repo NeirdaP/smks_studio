@@ -132,7 +132,7 @@ class AfterFXScript(File):
         except:
             return_code = -1
 
-        shutil.copy(result_path, self.path())
+        shutil.copyfile(result_path, self.path())
 
         try:
             self._handle_error(error_path, return_code)
