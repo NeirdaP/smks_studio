@@ -86,6 +86,7 @@ class IngestTask(AssetProductTask):
     source_folder = flow.Param("").ui(editable=False)
     ingest_folder = flow.Child(IngestAction)
     explore_source = flow.Child(ExploreIngestSource)
+    status = flow.Param("").ui(editable=False, editor="textarea")
 
     inputs = copy_child(AssetProductTask.inputs).ui(hidden=True)
     works = copy_child(AssetProductTask.works).ui(hidden=True)
@@ -124,22 +125,22 @@ class IngestTask(AssetProductTask):
 
     def _ingest_surfacing(self):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
 
         textures_product = None
         try:
             surfacing_task = self._asset.get_task("Surfacing")
         except flow.MappedNameError:
-            pass
-        else:
-            products = surfacing_task.outputs.mapped_items()
-            for product in products:
-                if isinstance(product, TexturesFolderProduct):
-                    textures_product = product
-                    break
+            surfacing_task = self._asset.add_task("Surfacing", SurfacingTask)
+        products = surfacing_task.outputs.mapped_items()
+        for product in products:
+            if isinstance(product, TexturesFolderProduct):
+                textures_product = product
+                break
 
-            if not textures_product:
-                textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
-            textures_product.folder.create_new_version('', False)
+        if not textures_product:
+            textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
+        textures_product.folder.create_new_version('', False)
         return textures_product
 
     def _ingest_setup(self, root, files, handled, progress_visitor):
@@ -430,11 +431,20 @@ class IngestTask(AssetProductTask):
                 handled_list.append(" * <span style=\"color:#ef5566\">References/Thumbnails not found</span>")
 
             if assignment_maps:
+                handled_files = []
+                for key, map in assignment_maps.items():
+                    if ('/' in map or '\\' in map) and os.path.isfile(map):
+                        handled_files.append((key, map, True))
+                    else:
+                        handled_files.append((key, map, False))
+
+                handled_files = sorted(handled_files, key=lambda x:x[2])
+
                 handled_list.append('\n\n * Assignment json dependencies:')
                 handled_files = "\n\t * " + "\n\t * ".join((
-                    "%s = %s" % (key, map) if ('/' in map or '\\' in map) and os.path.isfile(map)
+                    "%s = %s" % (key, map) if exists
                     else "<span style=\"color:#ef5566\">%s = %s</span>" % (key, map)
-                    for key, map in assignment_maps.items()
+                    for key, map, exists in handled_files
                 ))
                 handled_list.append(handled_files)
 
