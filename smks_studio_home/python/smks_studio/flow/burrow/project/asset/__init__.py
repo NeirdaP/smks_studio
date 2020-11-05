@@ -268,7 +268,8 @@ class SyncWithProdTracker(SmksAction):
 
             asset_object._prod_tracker_id.set(asset['id'])
             if asset['data']:
-                asset_object.source_name.set(asset['data']['source_name'])
+                if 'source_name' in asset['data']:
+                    asset_object.source_name.set(asset['data']['source_name'])
             tasks = prod_tracker.get_asset_tasks(asset)
 
             for task in tasks:
@@ -327,7 +328,7 @@ class AssetsChoices(SmksMultiChoice):
 
     _assets = flow.Parent(2)
 
-    def choices(self):
+    def unfiltered_choices(self):
         return self._assets.mapped_names()
 
 
