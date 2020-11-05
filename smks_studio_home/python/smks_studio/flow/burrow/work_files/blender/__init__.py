@@ -45,11 +45,18 @@ class BlenderWork(Work):
 
         input_path = input.file_path()
         ext = os.path.splitext(input_path)[1]
+        asset_name = self._asset.name()
+
+        namespace = ''
+        try:
+            namespace = input.namespace.get()
+        except AttributeError as e:
+            print(e)
 
         if ext == '.abc':
-            bpy.ops.wm.alembic_import(filepath=input_path)
+            blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
-            blender_utils.append_blender_objects(input_path)
+            blender_utils.append_blender_objects(input_path, namespace)
         elif ext == '.json':
             try:
                 assignment.make_shader_from_json(input_path, material_prefix=self._asset.name().upper()+':')

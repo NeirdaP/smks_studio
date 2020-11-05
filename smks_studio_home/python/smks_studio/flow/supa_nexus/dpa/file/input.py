@@ -51,6 +51,7 @@ class RemoveInputAction(SmksAction):
 class BaseInput(flow.Object, FileMixin):
 
     priority = flow.Param(0)
+    namespace = flow.Param('')
     set_priority = flow.Child(SetPriorityAction)
     remove_input = flow.Child(RemoveInputAction)
 

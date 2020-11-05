@@ -2,11 +2,32 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+from kabaret import flow
+
+from smks_kabaret.flow import SmksAction
+
+from smks_studio.flow.common.action.blender import BlenderContext
 
 from . import BlenderWork
 
 
+class SubmitBlenderRender(SmksAction):
+
+    OK = 'Submit'
+    DEFAULT_MESSAGE = "Submit render"
+
+
+class LookdevContext(BlenderContext):
+
+    submit_to_muster = flow.Child(SubmitBlenderRender)
+
+
 class BlenderLookdevWork(BlenderWork):
+
+    _context = flow.Child(LookdevContext)
+
+    def get_context_node(self):
+        return self._context
 
     def build_work(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -32,12 +53,9 @@ class BlenderLookdevWork(BlenderWork):
         asset_name = self._asset.name()
         root = createLookdev.rename_root(asset_name)
 
-        model_collections = '{0}:MODEL'.format(asset_name)
         meshList = blender_utils.list_all_meshes()
         meshList = [msh for msh in meshList if msh.parent == root]
         createLookdev.clean_n_configure_meshes(meshList, asset_name)
-        blender_utils.create_collection(model_collections, objects=meshList)
-
         bpy.ops.file.make_paths_absolute()
         bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
 

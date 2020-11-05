@@ -392,6 +392,7 @@ class IngestTask(AssetProductTask):
             baked_product.main_source.set(setup_work.file)
             setup_product.main_source.set(setup_work.file)
             input = lookdev_task.inputs.add_input_from_product(baked_product)
+            input.namespace.set("%s:MODEL" % self._asset.name())
 
             works = lookdev_task.works.mapped_items()
             for work in works:

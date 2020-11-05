@@ -184,16 +184,27 @@ def add_image(file_path):
     texture.use_fake_user = True
 
 
-def append_blender_objects(blender_path, destination_scene=None):
+def append_blender_objects(blender_path, namespace='', destination_scene=None):
     with bpy.data.libraries.load(blender_path, link=False) as (data_src, data_dst):
         data_dst.objects = data_src.objects
 
     if not destination_scene:
         destination_scene = bpy.data.scenes[0]
+    if namespace:
+        collection = create_collection(namespace)
+    else:
+        collection = destination_scene.collection
+    print(collection, collection.name)
     for obj in data_dst.objects:
-        destination_scene.collection.objects.link(obj)
+        collection.objects.link(obj)
 
     return data_dst.objects
+
+
+def import_alembic(alembic_path, namespace):
+    create_collection(namespace)
+    set_active_collection(namespace)
+    bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
 
 
 def create_collection(collectionName, parent=None, objects=None):
@@ -317,6 +328,8 @@ def remove_all():
         except AttributeError:
             obj.select_set(True)
     bpy.ops.object.delete(use_global=False, confirm=False)
+    for collection in list(bpy.data.collections):
+        bpy.data.collections.remove(collection)
 
 
 def get_root_object():
