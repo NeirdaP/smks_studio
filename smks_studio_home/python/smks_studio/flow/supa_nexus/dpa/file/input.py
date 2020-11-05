@@ -112,6 +112,21 @@ class ProductRefInput(BaseInput):
             ui['icon'] = product.ICON
             product._fill_ui(ui)
 
+    def update_from_source(self):
+        session = self.root().session()
+        to_remove = []
+        refs = self._mng.refs() + self.product._mng.refs()
+        for oid in refs:
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [], dict())
+                except Exception as e:
+                    print("Cannot update ", oid, e)
+
 
 class VersionableRefInput(BaseInput):
 
