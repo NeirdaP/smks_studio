@@ -6,7 +6,7 @@ from maya import cmds, mel
 from . import utils
 
 
-def errorWarning(message='', raiseError=False):
+def error_warning(message='', raiseError=False):
     """
     Error function.
     Here only in order to avoid typing error calls again and again
@@ -17,7 +17,7 @@ def errorWarning(message='', raiseError=False):
         cmds.warning(message)
 
 
-def createAssetGroup(asset_name):
+def create_asset_group(asset_name):
     """
     We create the asset group which will be the export root, and name it with the getAssetNameFromPath() value
     the error raised if the group is already created does not break, simple warning.
@@ -30,12 +30,12 @@ def createAssetGroup(asset_name):
     if not cmds.ls(newName):
         cmds.group(name=newName, empty=True, world=True)
     else:
-        errorWarning('Asset already created')
+        error_warning('Asset already created')
 
     return newName
 
 
-def findWorldGroupInScene():
+def find_world_group_in_scene():
     """
     Search for the ctrl named WORLD.
     raise blocking error if there is nothing named WORLD in scene
@@ -43,11 +43,12 @@ def findWorldGroupInScene():
     worldGroup = cmds.ls('WORLD')
 
     if not worldGroup:
-        errorWarning('No WORLD group to copy', raiseError=True)
+        error_warning('No WORLD group to copy', raiseError=True)
     else:
         return worldGroup[0]
 
-def getAssetNameFromPath():
+
+def get_asset_name_from_path():
     """
     We get the asset name from the path.
     Not my favorite method to do so. Replace it with an input argument (from Kabaret for exemple)
@@ -58,11 +59,12 @@ def getAssetNameFromPath():
 
     return assetName
 
-def createNewHierarchy(assetGroup):
+
+def create_new_hierarchy(assetGroup):
     """
     We create the new hierarchy under the new [ASSET]_MODEL group
     """
-    worldGroup = findWorldGroupInScene()
+    worldGroup = find_world_group_in_scene()
     newWorldGroup = cmds.duplicate(worldGroup)[0]
     for asset in cmds.listRelatives(newWorldGroup, children=True, fullPath=True, noIntermediate=True):
         if asset.endswith('Shape'):
@@ -76,7 +78,7 @@ def createNewHierarchy(assetGroup):
     return cmds.ls(newWorldGroup, long=True)[0]
 
 
-def cleanAssetFromList(assetList):
+def clean_asset_from_list(assetList):
     """
     CLeaning process on every asset from the input list.
     (the input as to be a list)
@@ -103,7 +105,7 @@ def cleanAssetFromList(assetList):
         )
 
 
-def listAllMsh():
+def list_all_msh():
     """
     List all meshes in scene.
     THIS METHOD NEED TO BE EDITED. THERE IS NOT ENOUGH CONSISTENCY IN THE ASSET NAMING.
@@ -125,15 +127,15 @@ def listAllMsh():
     return assetList
 
 
-def moveGeo(parentGroup):
+def move_geo(parentGroup):
     """
     move all geo from listAllMsh() into the input parentGroup
     """
-    for asset in listAllMsh():
+    for asset in list_all_msh():
         cmds.parent(asset, parentGroup)
 
 
-def getFrameRangeFromPlaybackOptions():
+def get_frame_range_from_playback_options():
     """
     query the frame range from the timeline option.
     Might be better to query it from the render settings if scenes are properly set
@@ -144,7 +146,7 @@ def getFrameRangeFromPlaybackOptions():
     return int(rangeMin), int(rangeMax)
 
 
-def exportAlembicToPath(path, assetGroup, animated=False):
+def export_alembic_to_path(path, assetGroup, animated=False):
     """
     export alembic with the following options :
     - UV write (-uvWrite)
@@ -163,7 +165,7 @@ def exportAlembicToPath(path, assetGroup, animated=False):
 
     _ensure_alembic_loaded()
     if animated is True:
-        rangeMin, rangeMax = getFrameRangeFromPlaybackOptions()
+        rangeMin, rangeMax = get_frame_range_from_playback_options()
     else:
         rangeMin = rangeMax = 1
 
@@ -188,13 +190,13 @@ def generateAlembic(asset_name, objects, path):
         meshList = cmds.ls(utils.list_set_content(objects), transforms=True)
 
     if not meshList:  # if empty:
-        meshList = listAllMsh()
+        meshList = list_all_msh()
 
-    cleanAssetFromList(meshList)
+    clean_asset_from_list(meshList)
 
-    assetGroup = createAssetGroup(asset_name)
-    worldGroup = createNewHierarchy(assetGroup)
-    moveGeo(worldGroup)
-    exportAlembicToPath(path, assetGroup)
+    assetGroup = create_asset_group(asset_name)
+    #worldGroup = create_new_hierarchy(assetGroup)
+    move_geo(assetGroup)
+    export_alembic_to_path(path, assetGroup)
 
 
