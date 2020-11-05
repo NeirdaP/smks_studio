@@ -29,36 +29,27 @@ class BlenderLookdevWork(BlenderWork):
     def get_context_node(self):
         return self._context
 
-    def build_work(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender import createLookdev
+    def _ingest_input(self, main_source_path, input):
         import bpy
 
-        self.file.add_to_versioning()
-        main_source = self.main_source.get()
-        source_path = ''
-        if main_source:
-            source_path = main_source.file_path()
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender import createLookdev
 
-        job.set_progress(0, 100, "Initialize")
-        blender_utils.remove_all()
-        self._init_blender_settings()
-
-        if os.path.isfile(source_path) and source_path.endswith('.blend'):
-            bpy.ops.wm.open_mainfile(filepath=source_path)
-
-        for input in self._task.inputs.mapped_items():
-            self._ingest_input(source_path, input)
-
+        input_path = input.file_path()
+        ext = os.path.splitext(input_path)[1]
         asset_name = self._asset.name()
-        root = createLookdev.rename_root(asset_name)
 
-        meshList = blender_utils.list_all_meshes()
-        meshList = [msh for msh in meshList if msh.parent == root]
-        createLookdev.clean_n_configure_meshes(meshList, asset_name)
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
+        namespace = ''
+        try:
+            namespace = input.namespace.get()
+        except AttributeError as e:
+            namespace = input.name()
 
-        job.set_progress(80, 100, "Publishing")
-        if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+        if ext == '.abc':
+            objects = blender_utils.import_alembic(input_path, namespace)
+            createLookdev.rename_root(asset_name)
+            createLookdev.clean_n_configure_meshes(objects, asset_name)
+            bpy.ops.file.make_paths_absolute()
+            bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
+        else:
+            return super(BlenderLookdevWork, self)._ingest_input(main_source_path, input)

@@ -33,8 +33,6 @@ class BlenderWork(Work):
         return BuildBlenderWorkJob
 
     def _ingest_input(self, main_source_path, input):
-        import bpy
-
         from smks_studio.utils.file import is_image
 
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -59,7 +57,7 @@ class BlenderWork(Work):
             blender_utils.append_blender_objects(input_path, namespace)
         elif ext == '.json':
             try:
-                assignment.make_shader_from_json(input_path, material_prefix=self._asset.name().upper()+':')
+                return assignment.make_shader_from_json(input_path, material_prefix=self._asset.name().upper()+':')
             except:
                 import traceback
                 traceback.print_exc()

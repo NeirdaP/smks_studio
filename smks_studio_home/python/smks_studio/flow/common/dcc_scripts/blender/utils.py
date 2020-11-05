@@ -202,9 +202,10 @@ def append_blender_objects(blender_path, namespace='', destination_scene=None):
 
 
 def import_alembic(alembic_path, namespace):
-    create_collection(namespace)
+    collection = create_collection(namespace)
     set_active_collection(namespace)
     bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
+    return collection.all_objects
 
 
 def create_collection(collectionName, parent=None, objects=None):

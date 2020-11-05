@@ -24,11 +24,10 @@ def rename_root(asset):
     return root
 
 
-def rename_object(asset, obj, isObjectData=False):
+def rename_object(asset, obj):
     objectTypeName = 'MSH'
     objectDescription = ''
     objectSide = ''
-    isObjectData = False
 
     if obj.name == 'WORLD':
         newObjectName = '{0}:CTRL_WORLD.001'.format(asset)
@@ -37,11 +36,9 @@ def rename_object(asset, obj, isObjectData=False):
     elif 'tpl_world' in obj.name:
         objectTypeName = 'CTRL'
         objectDescription = 'WORLD'
-        isObjectData = True
         objectSide = ''
     elif obj.name.startswith('msh_') or '_msh_' in obj.name:
         objectTypeName = 'MSH'
-        objectType = obj.name.split('_')[0]
         objectDescription = obj.name.split('_')[1]
 
         if obj.name.split('_')[-1] == objectDescription:
@@ -49,20 +46,21 @@ def rename_object(asset, obj, isObjectData=False):
         else:
             objectSide = '_{0}'.format(obj.name.split('_')[-1])
 
-    if isObjectData:
-        shapeName = '.shape'
-    else:
-        shapeName = ''
-
-    newObjectName = '{0}:{1}_{2}{3}{4}.001'.format(
+    obj.name = '{0}:{1}_{2}{3}.001'.format(
         asset,
         objectTypeName,
         objectDescription,
-        objectSide,
-        shapeName
+        objectSide
     )
-
-    obj.name = newObjectName
+    try:
+        obj.data.name = '{0}:{1}_{2}{3}_data.001'.format(
+            asset,
+            objectTypeName,
+            objectDescription,
+            objectSide
+        )
+    except AttributeError as e:
+        print(e)
 
     return obj.name
 
@@ -71,9 +69,11 @@ def rename_object_data(obj, objectName):
     objName, increment = objectName.split('.')
     objDataName = '{0}.shape.{1}'.format(objName, increment)
 
-    obj.data.name = objDataName
-
-    return obj.data.name
+    try:
+        obj.data.name = objDataName
+        return obj.data.name
+    except AttributeError:
+        return obj.name
 
 
 def add_initial_name_attribute(obj):
@@ -81,8 +81,12 @@ def add_initial_name_attribute(obj):
     Add all extra attributes needed on [selected] obj
     attribute list = [attribute_list]
     """
-    bpy.context.object["initial_name"] = obj.name
-    bpy.context.object.data["initial_name"] = obj.data.name
+    obj["initial_name"] = obj.name
+
+    try:
+        obj.data["initial_name"] = obj.data.name
+    except AttributeError:
+        pass
 
 
 def clean_n_configure_meshes(meshes, asset_name):
@@ -90,8 +94,7 @@ def clean_n_configure_meshes(meshes, asset_name):
         utils.set_object_as_current(mesh)
         utils.reset_transforms()
         add_initial_name_attribute(mesh)
-        objectName = rename_object(asset_name, mesh)
-        objectDataName = rename_object_data(mesh, objectName)
+        print(rename_object(asset_name, mesh))
 
 
 if __name__ == "__main__":
@@ -103,4 +106,3 @@ if __name__ == "__main__":
     meshList = utils.list_all_meshes()
     rename_root(asset)
     clean_n_configure_meshes(meshList, asset)
-    utils.create_collection(collectionName, objects=meshList)
