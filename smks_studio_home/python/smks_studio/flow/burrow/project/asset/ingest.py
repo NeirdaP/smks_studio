@@ -86,6 +86,7 @@ class IngestTask(AssetProductTask):
     source_folder = flow.Param("").ui(editable=False)
     ingest_folder = flow.Child(IngestAction)
     explore_source = flow.Child(ExploreIngestSource)
+    status = flow.Param("").ui(editable=False, editor="textarea")
 
     inputs = copy_child(AssetProductTask.inputs).ui(hidden=True)
     works = copy_child(AssetProductTask.works).ui(hidden=True)
@@ -93,7 +94,7 @@ class IngestTask(AssetProductTask):
 
     def __init__(self, parent, name):
         super(IngestTask, self).__init__(parent, name)
-        self.textures_lib_path = self.root().project().common_resources.library.textures_lib.path()
+        self.textures_lib = self.root().project().common_resources.library.textures_lib
 
     def available_product_types(self):
         return [IngestFolderProduct]
@@ -124,22 +125,22 @@ class IngestTask(AssetProductTask):
 
     def _ingest_surfacing(self):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
 
         textures_product = None
         try:
             surfacing_task = self._asset.get_task("Surfacing")
         except flow.MappedNameError:
-            pass
-        else:
-            products = surfacing_task.outputs.mapped_items()
-            for product in products:
-                if isinstance(product, TexturesFolderProduct):
-                    textures_product = product
-                    break
+            surfacing_task = self._asset.add_task("Surfacing", SurfacingTask)
+        products = surfacing_task.outputs.mapped_items()
+        for product in products:
+            if isinstance(product, TexturesFolderProduct):
+                textures_product = product
+                break
 
-            if not textures_product:
-                textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
-            textures_product.folder.create_new_version('', False)
+        if not textures_product:
+            textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
+        textures_product.folder.create_new_version('', False)
         return textures_product
 
     def _ingest_setup(self, root, files, handled, progress_visitor):
@@ -221,23 +222,23 @@ class IngestTask(AssetProductTask):
                         assets = dict()
                         for name in assets_map.mapped_names():
                             assets[name.upper()] = name
+                    path = os.path.join(lib_root, path)
+                    if not os.path.isfile(path):
+                        path = path.replace('_lnf.', '.')
+                    map_name = os.path.basename(path)
+
                     try:
                         surfacing = assets_map.get_mapped(assets[asset_name.upper()]).get_task('Surfacing')
                     except (KeyError, ValueError):
-                        path = os.path.join(lib_root, path)
                         if os.path.isfile(path):
-                            dst = os.path.join(self.textures_lib_path, os.path.basename(path))
-                            shutil.copyfile(path, dst)
-                            path = dst
+                            path = self.textures_lib.add_file(path, asset_name)
+                            dependencies.add(path)
                     else:
-                        map_name = splitted_path[-1]
                         for product in surfacing.outputs.mapped_items():
                             new_path = ''
                             if isinstance(product, TexturesFolderProduct):
                                 if product.files_list.has_key(map_name):
                                     new_path = product.files_list.get_key(map_name)
-                                if product.files_list.has_key(map_name.replace('_lnf.', '.')):
-                                    new_path = product.files_list.get_key(map_name.replace('_lnf.', '.'))
                             if new_path:
                                 path = new_path
                                 dependencies.add(product)
@@ -299,11 +300,6 @@ class IngestTask(AssetProductTask):
             source_folder = self.source_folder.get()
         else:
             self.source_folder.set(source_folder)
-
-        try:
-            os.makedirs(self.textures_lib_path)
-        except OSError:
-            pass
 
         found_files = dict()
         textures_product = None
@@ -381,7 +377,10 @@ class IngestTask(AssetProductTask):
         if lookdev_task and assignment_file:
             assignment_maps, lookdev_dependencies = self.list_dependencies_from_assignment_file(assignment_file)
             for dependency in lookdev_dependencies:
-                lookdev_task.inputs.add_input_from_product(dependency)
+                if isinstance(dependency, str):
+                    lookdev_task.inputs.add_input_from_file(dependency)
+                else:
+                    lookdev_task.inputs.add_input_from_product(dependency)
             try:
                 lookdev_task.inputs.add_input_from_file(assignment_file, priority=20, copy=True)
             except ValueError:
@@ -401,6 +400,7 @@ class IngestTask(AssetProductTask):
                     break
             if not lookdev_work:
                 lookdev_work = lookdev_task.works.add_work_from(input, BlenderLookdevWork)
+                lookdev_work.main_source.set(input)
 
             setup_work.initialize(force=True,
                                   do_publish=True,
@@ -431,11 +431,20 @@ class IngestTask(AssetProductTask):
                 handled_list.append(" * <span style=\"color:#ef5566\">References/Thumbnails not found</span>")
 
             if assignment_maps:
+                handled_files = []
+                for key, map in assignment_maps.items():
+                    if ('/' in map or '\\' in map) and os.path.isfile(map):
+                        handled_files.append((key, map, True))
+                    else:
+                        handled_files.append((key, map, False))
+
+                handled_files = sorted(handled_files, key=lambda x:x[2])
+
                 handled_list.append('\n\n * Assignment json dependencies:')
                 handled_files = "\n\t * " + "\n\t * ".join((
-                    "%s = %s" % (key, map) if ('/' in map or '\\' in map) and os.path.isfile(map)
+                    "%s = %s" % (key, map) if exists
                     else "<span style=\"color:#ef5566\">%s = %s</span>" % (key, map)
-                    for key, map in assignment_maps.items()
+                    for key, map, exists in handled_files
                 ))
                 handled_list.append(handled_files)
 

@@ -1,4 +1,6 @@
 import getpass
+import os
+
 from six import text_type as unicode
 
 from kabaret import flow
@@ -15,6 +17,16 @@ from smks_studio.flow.common.user import Users, User
 
 class SmksFlowCmds(FlowCmds):
     pass
+
+
+@SmksFlowCmds.cmd
+class Get_Global_Settings(Cmd):
+
+    def _decode(self, *args, **kwargs):
+        pass
+
+    def _execute(self):
+        return self.actor().home_root().Home.settings.as_dict()
 
 
 @SmksFlowCmds.cmd
@@ -466,6 +478,45 @@ class GoToUsersAction(flow.Action):
         return self.get_result(goto=self._home.users.oid())
 
 
+class Settings(flow.Object):
+
+    _maya_licenses = flow.HashParam()
+    _licenses_sheet_last_update = flow.Param(0)
+
+    maya_licenses_sheet = flow.Param(r"P:\SYSTEM\MayaLicWorkstation.csv")
+
+    def __init__(self, parent, name):
+        import time
+        import logging
+        import csv
+
+        from smks_studio.utils.file import file_modification_date
+        super(Settings, self).__init__(parent, name)
+
+        licenses_path = self.maya_licenses_sheet.get()
+        if licenses_path and os.path.isfile(licenses_path):
+            modif_date = file_modification_date(licenses_path)
+            if modif_date > self._licenses_sheet_last_update.get():
+                self._licenses_sheet_last_update.set(time.time())
+                with open(licenses_path, 'r') as csvfile:
+                    csv_reader = csv.reader(csvfile, delimiter=':')
+                    for row in csv_reader:
+                        self._maya_licenses.set_key(row[0].lower(), row[1:])
+                logging.getLogger('kabaret.smks_studio.sequence').debug("CSV imported from %r" % licenses_path)
+
+    def get_maya_license_info(self):
+        hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME")
+        try:
+            return self._maya_licenses.get_key(hostname.lower())
+        except (ValueError, KeyError):
+            return ""
+
+    def as_dict(self):
+        return dict(
+            maya_license_info=self.get_maya_license_info()
+        )
+
+
 class SmksHome(button_home.ButtonHome):
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
@@ -476,6 +527,7 @@ class SmksHome(button_home.ButtonHome):
     projects = flow.Child(OrganProjectMap).ui(expanded=True)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
+    settings = flow.Child(Settings)
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage

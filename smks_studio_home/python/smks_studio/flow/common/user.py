@@ -563,11 +563,20 @@ class User(flow.Object):
 
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:
-            sum_up = '<table><tr>' \
-                     '<td valign=\"middle\">'
-            sum_up += '<img src="%s" height="80"/></td>' % self.picture()
-            sum_up += "<td width=\"25\"></td><td valign=\"middle\"><h2>%s</h2>" % self._full_name.get()
-            self.sum_up.set(sum_up)
+            global_settings = self.root().session().cmds.Flow.get_global_settings()
+            maya_license_info = '<br/>'.join(global_settings.get("maya_license_info"))
+            hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME", '')
+            user_info = "<h3>%s</h3><h4>%s</h4>%s" % (self._full_name.get(), hostname, maya_license_info)
+            sum_up = [
+                '<table><tr>',
+                '<td valign=\"middle\"><img src="%s" height="80"/></td>' % self.picture(),
+                "<td width=\"25\"></td>"
+                "<td valign=\"middle\">%s</td>" % user_info,
+                "</tr>",
+                "<tr><td width=\"100\"></td><td></td><td></td></tr>",
+                "</table>"
+            ]
+            self.sum_up.set('\n'.join(sum_up))
         else:
             super(User, self).compute_child_value(child_value)
 

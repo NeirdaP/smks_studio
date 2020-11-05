@@ -197,7 +197,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         self.generate()
 
     def on_validate(self, file):
-        refs = file._mng.refs()
+        refs = file._mng.refs() + self._mng.refs()
         session = self.root().session()
         to_remove = []
         print("ON VALIDATE ", file.oid())

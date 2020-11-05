@@ -1,7 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-
+import bpy
 
 
 def find_material_output_node(material):
@@ -27,9 +27,9 @@ def create_texture_node_from_image(material, image):
     """
     :param image: Blender loaded image or path (str)
     """
-    tex_image_node = material.node_tree.nodes.new("ShaderNodeTexImage")
     if isinstance(image, str):
         image = bpy.data.images.load(image)
+    tex_image_node = material.node_tree.nodes.new("ShaderNodeTexImage")
     tex_image_node.image = image
     return tex_image_node
 

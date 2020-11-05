@@ -694,8 +694,6 @@ def reap_references(messager):
 
 
 def unlock_all(messager):
-    import maya.cmds  # @UnresolvedImport
-
     messager("Unlock all nodes")
     maya.cmds.lockNode(maya.cmds.ls('*'), lock=False)
 

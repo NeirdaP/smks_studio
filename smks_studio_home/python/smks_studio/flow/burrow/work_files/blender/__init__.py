@@ -35,6 +35,8 @@ class BlenderWork(Work):
     def _ingest_input(self, main_source_path, input):
         import bpy
 
+        from smks_studio.utils.file import is_image
+
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
@@ -46,20 +48,21 @@ class BlenderWork(Work):
 
         if ext == '.abc':
             bpy.ops.wm.alembic_import(filepath=input_path)
-            print(input_path)
         elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
             blender_utils.append_blender_objects(input_path)
         elif ext == '.json':
             try:
-                assignment.make_shader_from_json(input_path)
+                assignment.make_shader_from_json(input_path, material_prefix=self._asset.name().upper()+':')
             except:
                 import traceback
                 traceback.print_exc()
+        elif is_image(input_path):
+            blender_utils.add_image(input_path)
         elif isinstance(input, ProductRefInput):
             product = input.product.get()
             if isinstance(product, TexturesFolderProduct):
                 texture_path = product.folder.path()
-                blender_utils.add_shader_from_texture_folder("%sShader" % self._asset.name(), texture_path)
+                blender_utils.add_images(texture_path)
 
     def _init_blender_settings(self):
         import bpy

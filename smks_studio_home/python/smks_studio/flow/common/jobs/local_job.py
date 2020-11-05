@@ -390,6 +390,8 @@ class LocalJob(SmksObject):
         if self._process:
             if self._process.poll() is None:
                 self._process.wait()
+        else:
+            timeout = 10
         elapsed = 0
         while self.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
                                         OrganLocalJob.CANCELLED_STATUS):

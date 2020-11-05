@@ -159,7 +159,7 @@ def replace_path_everywhere(old_path, new_path):
             image.filepath = image.filepath.replace(old_path, new_path)
 
 
-def add_shader_from_texture_folder(shader_name, texture_folder):
+def add_images(texture_folder):
     from smks_studio.utils.file import is_image
 
     for root, folders, files in os.walk(texture_folder):
@@ -170,7 +170,18 @@ def add_shader_from_texture_folder(shader_name, texture_folder):
                 texture = bpy.data.textures.new(name, 'IMAGE')
                 texture.image = bpy.data.images.load(file_path)
                 texture.image.filepath = os.path.abspath(file_path)
-                print(texture.image, texture.image.filepath)
+                texture.use_fake_user = True
+
+
+def add_image(file_path):
+    name = file_path.split('.')[0]
+    try:
+        texture = bpy.data.textures[name]
+    except KeyError:
+        texture = bpy.data.textures.new(name, 'IMAGE')
+    texture.image = bpy.data.images.load(file_path)
+    texture.image.filepath = os.path.abspath(file_path)
+    texture.use_fake_user = True
 
 
 def append_blender_objects(blender_path, destination_scene=None):

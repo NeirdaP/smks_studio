@@ -37,3 +37,33 @@ class FilterChoices(flow.Action):
     def run(self, button):
         self._choices._filter.set(self.filter.get())
         self._choices.touch()
+
+
+class SmksMultiChoice(flow.values.MultiChoiceValue):
+    clear_selection = flow.Child(ClearChoices).ui(hidden=True)
+    select_all = flow.Child(SelectAllChoices).ui(hidden=True)
+    filter = flow.Child(FilterChoices).ui(hidden=True)
+    _filter = flow.SessionParam('')
+
+    def unfiltered_choices(self):
+        return self.CHOICES
+
+    def choices(self):
+        filter = self._filter.get()
+        choices = self.unfiltered_choices()
+        if filter:
+            filter = filter.lower()
+            return [name for name in choices if filter in name.lower()]
+        else:
+            return choices
+
+    def set(self, value):
+        if self.STRICT_CHOICES:
+            choices = self.unfiltered_choices()
+            if not isinstance(value, list):
+                value = [value]
+            for v in value:
+                if v not in choices:
+                    raise ValueError(
+                        'Invalid value %r. Should be one of %r' % (v, self.choices()))
+        flow.values.Value.set(self, value)
