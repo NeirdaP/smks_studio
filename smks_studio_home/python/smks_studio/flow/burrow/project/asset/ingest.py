@@ -293,6 +293,7 @@ class IngestTask(AssetProductTask):
         return assignment_file
 
     def ingest(self, source_folder=''):
+        import tempfile
         import shutil
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 
@@ -449,6 +450,18 @@ class IngestTask(AssetProductTask):
                 ))
                 handled_list.append(handled_files)
 
+            errors = []
+            attachments = []
+            for info in handled_list:
+                if '#ef5566' in info:
+                    errors.append(info)
+            if errors:
+                error_file = os.path.join(tempfile.gettempdir(), "%s_errors.md" % self._asset.name())
+                with open(error_file, 'w') as fp:
+                    fp.writelines(errors)
+
+                attachments.append(error_file)
+
             prod_tracker.post_task_comment(
                 prod_id,
                 "Ingest processed with folder %s into %s\n\nfile handled:\n\n%s" % (
@@ -456,6 +469,7 @@ class IngestTask(AssetProductTask):
                         self._asset.path(),
                         '\n'.join(handled_list)
                 ),
-                "Supervisor review"
+                "Supervisor review",
+                attachments
             )
         self._asset.touch()
