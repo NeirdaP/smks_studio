@@ -23,6 +23,7 @@ _to_unit = {
 }
 _to_rate = dict([(value, key) for key, value in _to_unit.items()])
 SMKS_ATTRIBUTE = 'smks_asset_namespace'
+TRANSFORM_ATTRS = ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz')
 
 
 def print_message(text, *args):
@@ -47,6 +48,11 @@ def tempory_context():
             maya.cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
+
+
+def unlock_transforms(object):
+    for attr in TRANSFORM_ATTRS:
+        cmds.setAttr("%s.%s" % (object, attr), lock=False)
 
 
 def ls(filter):

@@ -86,14 +86,13 @@ def cleanAssetFromList(assetList):
     - freeze transforms
     """
     for asset in assetList:
-
+        utils.unlock_transforms(asset)
         cmds.delete(asset, constructionHistory=True)
         cmds.xform(asset, pivots=[0, 0, 0], worldSpace=True)
 
         for att in ['translate', 'rotate', 'scale']:
             for axe in ['X', 'Y', 'Z']:
                 cmds.delete('{0}.{1}{2}'.format(asset, att, axe), inputConnectionsAndNodes=True)
-
         cmds.makeIdentity(
             asset,
             apply=True,
