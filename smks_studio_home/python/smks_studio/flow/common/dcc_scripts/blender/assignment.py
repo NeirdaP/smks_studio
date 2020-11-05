@@ -79,6 +79,18 @@ def add_smooth_value_attribute(obj, smoothValue):
     obj.data["smooth"] = smoothValue
 
 
+def find_obj(obj_name):
+    try:
+        return bpy.data.objects[obj_name]
+    except KeyError:
+        for object in bpy.data.objects:
+            try:
+                if object["initial_name"] == obj_name:
+                    return object
+            except KeyError:
+                pass
+    return None
+
 def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
     with open(json_path) as reader:
         data = json.load(reader)
@@ -86,9 +98,8 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
     for _, smooth_list in data["smooth_data"].items():
         for smooth in smooth_list:
             obj_name = smooth['name'].rsplit('|', 1)[-1]
-            try:
-                obj = bpy.data.objects[obj_name]
-            except KeyError:
+            obj = find_obj(obj_name)
+            if not obj:
                 print("Cannot find %r" % obj_name)
             else:
                 smooth_value = smooth['smooth_level']
@@ -113,9 +124,8 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
 
         for mesh in shader['shapes']:
             obj_name = mesh.rsplit('|', 1)[-1]
-            try:
-                obj = bpy.data.objects[obj_name]
-            except KeyError:
+            obj = find_obj(obj_name)
+            if not obj:
                 print("Cannot find %r" % obj_name)
             else:
                 obj.active_material = material
