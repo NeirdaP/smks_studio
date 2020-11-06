@@ -1,10 +1,6 @@
 ''' Muster 8 Maya Vray base template class '''
 
 ''' Import Muster base modules '''
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
 import MClientAPI
 import MTemplateAPI
 
@@ -25,13 +21,14 @@ def install_python_environment(job=None):
     system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
-        return
+        virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
     exec(open(activate_this).read(), {'__file__': activate_this})
 
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
-        smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
+        if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
+            smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
     sys.path.append(smks_path)
     return smks_path
 
@@ -42,7 +39,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
     def __init__(self):
         MTemplateAPI.MTemplate.__init__(self)
 
-        install_python_environment()
+        smks_path = install_python_environment()
 
         from kabaret.app.session import KabaretSession
         from kabaret.app.actors.flow import Flow
@@ -564,6 +561,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
             self.session = self.WorkerSession(job)
         environment = existingEnvironment
         smks_path = install_python_environment(job=job)
+        self.session.muster_log(smks_path, job)
 
         import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
 
@@ -571,11 +569,13 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         if existingEnvironment.hasValue('PYTHONPATH'):
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
         userSetup_path = os.path.dirname(maya_startup.__file__)
-        PYTHONPATH.append(smks_path)
+        PYTHONPATH.append(SMKS_PYTHON_PATH)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
-        environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))
-        environment.setValue('KABARET_ENVIRONMENT_OID', self.session.env_oid)
+        environment.setValue('SMKS_STUDIO_HOME', SMKS_PYTHON_PATH.replace('\\', '/'))
+        environment.setValue('KABARET_ENVIRONMENT_OID', job.attributeGetString("ENV_OID"))
+        self.session.muster_log("JOB ENV ATTRIBUTE: " + job.attributeGetString("ENV_OID"))
+        self.session.muster_log("ENV: " + environment.getValue('KABARET_ENVIRONMENT_OID'))
 
         return environment
 
